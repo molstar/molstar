@@ -82,7 +82,9 @@ without inheriting the look.
   toolbar button holds it.
 - **A family of commands opens the command menu at its group.** A visible button that names a family (Preset, Styles,
   Show as, Color by, Select, Measure; the selection bar's Color and Show as too, the selection as the target) opens the
-  command menu filtered to that group, at that button, with search and keys as everywhere; it never grows its own
+  command menu filtered to that group, in its usual place (centred, a modal: the author, "it might end up being too
+  small"; an anchored menu was weighed and set aside for now), with search and keys as everywhere; Escape or Backspace
+  on an empty search steps out to every command; it never grows its own
   picker. A one-off action runs its command directly. Why: the families grow with extensions and settings, and one
   picker to learn is shorter than many (the author: "many things should open the command menu").
 - **Commands read as sentences**: params inline, completions, the defaults said, a Run. A command whose params need

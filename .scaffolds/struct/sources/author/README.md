@@ -137,3 +137,5 @@ more submodules will follow. Its first is the viewer, a new implementation built
     almost same font, no separator etc .. i am sure there is a better pattern for this."
   - On the cartoon icon's third try (a ribbon that can read as an "M" at 12–16 px; a tilted helix offered): "Keep the
     ribbon".
+  - On an anchored command menu (opening under its button, locked to its group): "i think it might end up being too
+    small and we should keep it in the center, at least for now".

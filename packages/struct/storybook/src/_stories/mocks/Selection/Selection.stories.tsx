@@ -93,7 +93,7 @@ export const Selected: StoryObj = {
           'check: the bar is a toolbar pill: the summary as a menu (structures, Focus, Make a component, Measure, Clip…, More in Selection), then Color, Show as, Hide, Clear; Color and Show as open the command menu at their group (Color, Color by; Show as) with the selection as the target; their runs are the same representation.add-layer and representation.set commands',
           'check: Hide dims the residues and runs representation.hide; Unfocus appears in the bar while focused (double-click a residue)',
           'check: the (…) menu holds Previous selection, History, Named selections (Apply, Remove, Save as…), Invert, Expand, Around: the body stays the actions',
-          "gap: CommandMenu opens as a scrim overlay at the top of the stage, not anchored at the bar's button, and only inside a group (its crumb); Escape or backspace on the empty input goes up to the whole list, which a group-locked menu would not",
+          "check: the bar's Color and Show as open the command menu in its usual place (centred, a modal), filtered to their group with the selection as the target; Escape on an empty search steps out to every command",
           'gap: a preset target has no hidden form in the menu; the commands carry the selection as a hidden target param (default selection) and run with { select: { selection: true } }',
           'gap: the section\'s "(1) layers" meta and the footer info are text only; Expandable has no muted meta style of its own to check against',
           'gap: ShellViewDef.heading is a string or a view, not a state, so the title stays "Selection" and the summary rides in the kind slot',
