@@ -74,6 +74,11 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
     heading xs muted on the text column. Labels are never cut (§2). The chosen one of a choice takes the accent text,
     not bold. A menu below or above its button is shifted by its padding, so its icon slot lies under the button's icon.
     Why: the bar's icons and the menu's share a column.
+  - A button with a menu shows a corner mark; with an action too, a press runs it, and a press held (`MenuHoldMs`) or a
+    press on the mark opens the menu (as hover does with a mouse, a tap on touch). A **badge** (`badge`) is a 12px icon
+    on the button's corner, in its color, naming a setting the button works at (the picking level on a select button);
+    it takes the mark's place and opens the menu as the mark does. Why: a mode and its level read as one button, and the
+    level is seen without opening the menu.
 
 ## 5. Alignment
 
@@ -100,7 +105,18 @@ Things that belong together visually share a column; each column is a token, so 
 - **Values start where controls write** (`--msui-control-inset`): a plain value (`.msui-value`) starts where a control's
   text does, so read-only and editable rows line up.
 - **A control sits in a row** (§4): a form beside a list lines up row by row.
-- **Numbers by place** (`.msui-num`): tabular, right-aligned; units in their own column.
+- **Numbers by place** (`.msui-num`): tabular, right-aligned; units in their own column. A params form writes a number's
+  unit (`ParamsForm`'s `units`, by the param's name: "%", "×", "Å") after its field, muted; a slider reads it with its
+  value (`aria-valuetext`).
+- **The narrow form**: where a form's value column would be under about 120 px beside its labels (a form under 220 px
+  inside its padding: a docked group near its least), each label goes over its value (a switch stays beside its label);
+  a slider narrower than about 120 px drops its track and keeps its number (a container of its own). Why: a 48 px number
+  box beside a track under 20 px is neither a slider nor a field, and a fading label beside a squeezed value hides both.
+- **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
+  own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
+  column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). Why: the
+  caption says in words which one is picked, also when the strip cannot show it; a label beside the strip only repeated
+  what its icons show.
 - **On the grid** (§3, §2): sizes, gaps and line heights.
 - The Alignment stories draw the columns over a panel built with the primitives, and over the same content laid out ad
   hoc.
@@ -132,6 +148,11 @@ Things that belong together visually share a column; each column is a token, so 
   wider; where there is no panel, it is as wide as its content, at most 340px. Why: a floating panel wider than the
   column it opens from overhangs the layout and reads as detached from it.
 - A fill that touches its parent's edge (no inset) takes the parent's radius on the touching corners and none inside.
+- **Picked tiles** (`Swatches`, any strip of painted choices): the picked one is ringed by `--msui-picked-ring` (2px of
+  `--msui-focus`) at `--msui-picked-offset` (2px) outside it, an outline, so it follows the tile's radius and corner
+  shape (concentric); tiles are two units apart, so a ring keeps a unit clear of its neighbour. Tiles take the controls'
+  shape (`--msui-radius-md`), 32 × 24 (a header by a row), in a strip padded a unit above and below. Why: a thick box
+  around a tile outweighs the colors it marks; a thin concentric ring marks it without covering them.
 
 ## 7. Motion
 
@@ -213,11 +234,17 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   row would otherwise sit on.
 - Heights: a docked header 36 (§8.1), a window's or a lower group's 32; a section header 32 (`--msui-header`; flat, a
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
-- The title is md (14/20), strong, one line, fading when cut (§2); the header's parts are a unit apart.
+- The title is md (14/20), strong, one line, fading when cut (§2); the header's parts are a unit apart. A view's `kind`
+  (what the title names: "Representation" under "Polymer") follows it, sm, regular, muted, whole; a header under 240 px
+  drops it before the title fades (the title is what the view is for).
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
   the body's gap and `ViewStack`'s default); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the
   outermost `ViewStack` fills the body; a stack inside it takes its content's height, so nothing below a fold moves when
   the fold opens. An open section has a unit under its header and two at its bottom (`Expandable`).
+- **A section's action is in its well** (`Expandable`'s `footer`, an `ActionFooter`): its last row, two units under the
+  body's content and a unit above the well's bottom; set defaults at its start, the action (the accent) at its end. A
+  view's own action stays in `ViewFooter`. Why: the action belongs to the section's settings, and a panel of several
+  sections has one action each.
 - `ViewEmpty` pads two units around its line and its action; `ViewHeading` two units above it, xs strong muted.
 
 ### 8.4 Composition

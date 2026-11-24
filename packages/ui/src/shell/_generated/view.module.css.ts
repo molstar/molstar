@@ -27,6 +27,7 @@ export const classes = {
   'headerButton': 'msui-shell-view-headerButton',
   'heading': 'msui-shell-view-heading',
   'host': 'msui-shell-view-host',
+  'kind': 'msui-shell-view-kind',
   'row': 'msui-shell-view-row',
   'rowDescription': 'msui-shell-view-rowDescription',
   'rowLabel': 'msui-shell-view-rowLabel',
@@ -59,6 +60,7 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   flex: none;
   min-width: 0;
   display: flex;
+  container: msui-view-header / inline-size;
 
   &[data-head="rail"] {
     height: var(--msui-shell-head, var(--msui-header));
@@ -86,6 +88,15 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
   overflow: visible;
   mask-image: none;
+}
+
+.msui-shell-view-kind {
+  padding-inline: var(--msui-space-1);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  white-space: nowrap;
+  flex: none;
 }
 
 .msui-shell-view-actions {
@@ -256,6 +267,12 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   font-weight: var(--msui-weight-strong);
   line-height: var(--msui-leading-xs);
   margin: 0;
+}
+
+@container msui-view-header (width < 240px) {
+  .msui-shell-view-kind {
+    display: none;
+  }
 }
 }
 `);

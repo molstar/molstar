@@ -107,6 +107,14 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   &[hidden] {
     display: none;
   }
+
+  &[data-footer] {
+    padding-block-end: var(--msui-space-1);
+
+    & > :last-child {
+      margin-block-start: var(--msui-space-2);
+    }
+  }
 }
 
 .msui-expandable-expandable[data-variant="flat"] {

@@ -9,11 +9,8 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
-  'head': 'msui-segmented-head',
-  'label': 'msui-segmented-label',
   'segment': 'msui-segmented-segment',
   'segmented': 'msui-segmented-segmented',
-  'value': 'msui-segmented-value',
   'well': 'msui-segmented-well',
 } as const;
 
@@ -41,23 +38,6 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
     --msui-segmented-height: var(--msui-header);
     --msui-segmented-icon: var(--msui-icon-lg);
   }
-}
-
-.msui-segmented-head {
-  column-gap: var(--msui-space-2);
-  flex-wrap: wrap;
-  min-width: 0;
-  display: flex;
-}
-
-.msui-segmented-label {
-  color: var(--msui-text-muted);
-  white-space: nowrap;
-}
-
-.msui-segmented-value {
-  color: var(--msui-text);
-  white-space: nowrap;
 }
 
 .msui-segmented-well {

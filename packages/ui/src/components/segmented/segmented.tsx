@@ -9,6 +9,7 @@
 import { derive, isState, State } from '@molstar/core/reactive';
 import { type MaybeReactive, toStream, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
+import { Caption } from '../caption/caption.js';
 import { radioGroup } from '../choices/radio-group.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { classes } from './_generated/segmented.module.css.js';
@@ -31,8 +32,16 @@ export interface SegmentedProps<T> {
   value: State<T> | MaybeReactive<T | undefined>;
   /** Told the picked value (after a `State` or a plain value took it). */
   onChange?(value: T): void;
-  /** What is picked: a heading over the segments, the chosen option's name after it; the group's accessible name. */
+  /**
+   * What is picked: a caption over the segments (`Caption`: the name muted, the chosen option's name strong after it);
+   * the group's accessible name.
+   */
   label?: string;
+  /**
+   * The caption's value when the options do not name it: a value the strip has no shortcut for (the strip's options are
+   * the common ones of a longer list). Default: the picked option's label, empty when none is picked.
+   */
+  valueLabel?: MaybeReactive<string | undefined>;
   /** Only the icons: each option's label is its accessible name and its tooltip. */
   iconOnly?: boolean;
   /**
@@ -50,8 +59,8 @@ export interface SegmentedProps<T> {
 /**
  * A segmented picker: one option of a few (a representation's type: cartoon, ball & stick, spacefill, surface), as a
  * row of equal segments in a quiet well (`--msui-surface-sunken`), the chosen one raised in it (a raised segment with a
- * hairline, its icon and text in the accent); with `label`, a heading over it, the label muted, then the chosen
- * option's name. Segments share the width equally, each at least as wide as its content (a label is never cut, styles
+ * hairline, its icon and text in the accent); with `label`, a caption over it (`Caption`), the label muted, then
+ * the chosen option's name strong. Segments share the width equally, each at least as wide as its content (a label is never cut, styles
  * §2): a picker with long text labels needs their room (`Choices` wraps instead). A single-select WAI-ARIA radio group
  * (`radioGroup`: one tab stop, the arrows, Home and End move and pick), so a change rewrites the two segments it
  * concerns. Use it where the options are few and seen at once, their icons the way they are told apart; `Choices` for a
@@ -121,14 +130,15 @@ export function Segmented<T>(props: SegmentedProps<T>) {
   return (
     <div class={props.class ? `${classes.segmented} ${props.class}` : classes.segmented} data-size={props.size ?? 'md'}>
       {props.label ? (
-        <div class={classes.head}>
-          <span class={classes.label} id={labelId}>
-            {props.label}
-          </span>
-          <span class={classes.value}>
-            {derive(value, (v) => options.find((o) => Object.is(o.value, v))?.label ?? '')}
-          </span>
-        </div>
+        <Caption
+          label={props.label}
+          id={labelId}
+          value={
+            props.valueLabel !== undefined
+              ? props.valueLabel
+              : derive(value, (v) => options.find((o) => Object.is(o.value, v))?.label ?? '')
+          }
+        />
       ) : null}
       {well}
     </div>

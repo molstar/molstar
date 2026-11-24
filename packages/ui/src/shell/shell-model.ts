@@ -158,6 +158,12 @@ export interface ShellViewDef {
   readonly heading?: string | (() => Child);
   readonly icon: IconName;
   readonly render: ViewRenderer<ShellViewContext>;
+  /**
+   * What kind of thing the view shows now, when its title names the thing ("Representation" under a title "Polymer"):
+   * a muted word in its header after the title, before the actions; a narrow header drops it before the title fades
+   * (styles §8.3).
+   */
+  readonly kind?: string | ReadonlyState<string>;
   /** What goes in its header after the title (a page's own tabs, a view's actions). */
   readonly actions?: ViewRenderer<ShellViewContext>;
   /** Its place among the views of its group (across contributors). */

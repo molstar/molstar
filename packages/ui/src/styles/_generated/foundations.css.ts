@@ -143,6 +143,8 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-logo-4: light-dark(#3f86ad, #79bfe6);
     --msui-accent-strong: color-mix(in oklab, var(--msui-accent), var(--msui-shade) 12%);
     --msui-focus: var(--msui-accent);
+    --msui-picked-ring: 2px solid var(--msui-focus);
+    --msui-picked-offset: 2px;
     --msui-scrim: #00000059;
     --msui-field-edge: transparent;
     --msui-selected-edge: transparent;

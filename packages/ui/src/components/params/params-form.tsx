@@ -75,6 +75,11 @@ export function ParamsForm(props: {
    */
   search?: ReadonlyState<ParamsSearch | undefined>;
   labels?: Partial<ParamsFormLabels>;
+  /**
+   * Units of numbers by their param's name, at any depth ("%" for an opacity in percent, "×" for a scale, "Å"): written
+   * after the number in a column of its own (styles §5, numbers by place).
+   */
+  units?: { readonly [name: string]: string };
 }) {
   const labels = props.labels ? { ...DefaultParamsFormLabels, ...props.labels } : DefaultParamsFormLabels;
   const search = props.search;
@@ -82,7 +87,7 @@ export function ParamsForm(props: {
   const filter = search && derive(search, (s) => s?.query ?? '');
   return (
     <div class={classes.form}>
-      <FormRows form={props.form} filter={filter} search={search} level={0} labels={labels} />
+      <FormRows form={props.form} filter={filter} search={search} level={0} labels={labels} units={props.units} />
     </div>
   );
 }
@@ -94,6 +99,7 @@ function FormRows(props: {
   search?: ReadonlyState<ParamsSearch | undefined>;
   level: number;
   labels: ParamsFormLabels;
+  units?: { readonly [name: string]: string };
 }) {
   const { form } = props;
   return (
@@ -102,7 +108,7 @@ function FormRows(props: {
       field={(name) => ({ value: form.field(name), set: (v) => form.set(name, v) })}
       visible={(name) => (form.params[name].hideIf ? form.visible(name) : undefined)}
       filter={props.filter}
-      place={{ form, path: '', level: props.level, search: props.search, labels: props.labels }}
+      place={{ form, path: '', level: props.level, search: props.search, labels: props.labels, units: props.units }}
     />
   );
 }
@@ -117,6 +123,8 @@ interface Place {
   search?: ReadonlyState<ParamsSearch | undefined>;
   /** The form's words. */
   labels: ParamsFormLabels;
+  /** Units of numbers by their param's name (`ParamsForm`'s `units`). */
+  units?: { readonly [name: string]: string };
 }
 
 const at = (place: Place, path: string, deeper = false): Place => ({
@@ -125,6 +133,7 @@ const at = (place: Place, path: string, deeper = false): Place => ({
   level: deeper ? place.level + 1 : place.level,
   search: place.search,
   labels: place.labels,
+  units: place.units,
 });
 
 /** A block of rows one level deeper: its labels step in, the label column shrinks as much (styles §5). */
@@ -503,7 +512,7 @@ function ParamRow(props: {
     case 'script':
       return wrap(<ScriptControl head={head} label={label} labelId={labelId} binding={binding} place={place} />);
     default:
-      return wrap(<Row head={head}>{control(param, binding, labelId, label, place.labels)}</Row>);
+      return wrap(<Row head={head}>{control(param, binding, labelId, label, place.labels, place.units?.[name])}</Row>);
   }
 }
 
@@ -627,12 +636,13 @@ function control(
   labelId: string,
   label: string,
   labels: ParamsFormLabels,
+  unit?: string,
 ): Child {
   switch (param.type) {
     case 'boolean':
       return <Toggle binding={binding} labelId={labelId} />;
     case 'number':
-      return <NumberControl param={param} binding={binding} labelId={labelId} />;
+      return <NumberControl param={param} binding={binding} labelId={labelId} unit={unit} />;
     case 'text':
       return (
         <TextControl binding={binding} labelId={labelId} placeholder={param.placeholder} multiline={param.multiline} />
@@ -693,8 +703,15 @@ function Toggle(props: { binding: FieldBinding<boolean>; labelId?: string }) {
   return el;
 }
 
-function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>; labelId?: string }) {
-  const { param, binding, labelId } = props;
+function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>; labelId?: string; unit?: string }) {
+  const { param, binding, labelId, unit } = props;
+  // Its unit after the number, a column of its own (styles §5); the slider reads it with its value (`aria-valuetext`).
+  const unitEl = () =>
+    unit ? (
+      <span class={classes.unit} aria-hidden="true">
+        {unit}
+      </span>
+    ) : null;
   // Typed numbers keep to whichever bounds exist and to the step's decimals (`holdNumber`).
   const box = (cls: string) =>
     (
@@ -710,7 +727,13 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
   if (param.min === undefined || param.max === undefined) {
     const input = box(`${classes.input} ${classes.numeric}`);
     watch([binding.value], () => setValue(input, formatNumber(binding.value.value, param.step)));
-    return input;
+    if (!unit) return input;
+    return (
+      <div class={classes.numberWithUnit}>
+        {input}
+        {unitEl()}
+      </div>
+    );
   }
   const min = param.min;
   const max = param.max;
@@ -739,11 +762,15 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
     // The filled part of the track (no native accent fill: a setting is not the action).
     setStyle(range, '--msui-params-progress', `${(100 * (v - min)) / (max - min || 1)}%`);
     setValue(number, formatNumber(v, param.step));
+    // The unit is read with the value (it is shown beside the field, not in it).
+    if (unit) setAttr(range, 'aria-valuetext', `${formatNumber(v, param.step)} ${unit}`);
   });
   return (
-    <div class={classes.slider}>
+    // A container: below about 120 px it drops its track and keeps the number (styles §5, the narrow form).
+    <div class={classes.slider} data-unit={unit ? '' : undefined}>
       {range}
       {number}
+      {unitEl()}
     </div>
   );
 }

@@ -27,6 +27,8 @@
    ends where a section's chevron and a field's chevron do). 32 high, or a rail button tall beside the rail
    (`data-head="rail"`), so the content starts where the rail's first button ends. */
 .header {
+  /* A container: a narrow header lets its kind word go before the title fades (styles §8.3). */
+  container: msui-view-header / inline-size;
   display: flex;
   flex: none;
   align-items: center;
@@ -64,6 +66,17 @@
   overflow: visible;
   mask-image: none;
   animation: none;
+}
+
+/* What kind of thing the view shows (`kind`): muted, regular, whole, a unit before the actions (the header's gap) and a
+   unit more after the title; in a narrow header it goes before the title fades. */
+.kind {
+  flex: none;
+  padding-inline: var(--msui-space-1);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  white-space: nowrap;
 }
 
 .actions {
@@ -266,4 +279,10 @@
   font-size: var(--msui-text-xs);
   font-weight: var(--msui-weight-strong);
   line-height: var(--msui-leading-xs);
+}
+
+@container msui-view-header (width < 240px) {
+  .kind {
+    display: none;
+  }
 }

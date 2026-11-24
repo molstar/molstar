@@ -1,0 +1,31 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A caption over a strip (styles §5, captions): sm text on a line of its own, the name muted, the value strong a gap
+   after it; the value wraps under the name whole rather than being cut (styles §2). */
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--msui-space-2);
+  min-width: 0;
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+}
+
+.label {
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+}
+
+.value {
+  color: var(--msui-text);
+  font-weight: var(--msui-weight-strong);
+  white-space: nowrap;
+
+  &:empty {
+    display: none;
+  }
+}

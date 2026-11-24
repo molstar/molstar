@@ -163,6 +163,10 @@
     /* The accent pressed or hovered on an accent fill. */
     --msui-accent-strong: color-mix(in oklab, var(--msui-accent), var(--msui-shade) 12%);
     --msui-focus: var(--msui-accent);
+    /* A picked tile or swatch (styles §6, picked): a thin ring of the focus color a little outside it, concentric (an
+       outline follows its radius and corner shape); 2 px out and 2 px wide, a unit in all. */
+    --msui-picked-ring: 2px solid var(--msui-focus);
+    --msui-picked-offset: 2px;
     /* Behind what covers the page (a dialog). */
     --msui-scrim: rgb(0 0 0 / 0.35);
     /* A field's edge and a selected control's: none where the fill marks them, a line where contrast matters. */

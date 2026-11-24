@@ -15,6 +15,7 @@ import { state } from '../../../state.js';
 import { countListeners, stubPointerCapture } from '../../../testing/gestures.js';
 import {
   MenuCloseDelayMs,
+  MenuHoldMs,
   Toolbar,
   type ToolbarFace,
   type ToolbarGroup,
@@ -261,6 +262,63 @@ describe('Toolbar: the menu button pattern', () => {
     select.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await settle();
     expect(t.menu()).toBeNull();
+  });
+
+  it('a press on the corner mark opens the menu of a button with its own action, which does not run', async () => {
+    const run = vi.fn();
+    const t = mount({ groups: groups({ select: { run } }) });
+    const mark = t.button('Select').querySelector('[data-toolbar-mark]')!;
+    mark.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(run).not.toHaveBeenCalled();
+    expect(t.rows().map((r) => r.textContent)).toEqual(['Atom', 'Residue']);
+    t.button('Select').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('a press held opens the menu, and the click that ends it does not run', async () => {
+    vi.useFakeTimers();
+    const run = vi.fn();
+    const t = mount({ groups: groups({ select: { run } }) });
+    const select = t.button('Select');
+    select.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+    vi.advanceTimersByTime(MenuHoldMs);
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    select.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+    select.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(run).not.toHaveBeenCalled();
+    expect(t.menu()).not.toBeNull();
+    // A short press runs.
+    t.button('Rotate').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    select.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    vi.advanceTimersByTime(MenuHoldMs / 2);
+    select.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    select.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    vi.advanceTimersByTime(MenuHoldMs);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("a badge on the corner follows its state, takes the mark's place and opens the menu", async () => {
+    const level = state<'pick-atom' | 'pick-residue' | undefined>('pick-residue');
+    const run = vi.fn();
+    const t = mount({ groups: groups({ select: { run, badge: level } }) });
+    const select = t.button('Select');
+    const badge = select.querySelector<HTMLElement>('[data-toolbar-mark]')!;
+    expect(select.querySelectorAll('[data-toolbar-mark]').length).toBe(1);
+    expect(badge.querySelector('svg')).not.toBeNull();
+    expect(select.hasAttribute('data-badged')).toBe(true);
+    level.set(undefined);
+    flush();
+    expect(badge.querySelector('svg')).toBeNull();
+    expect(select.hasAttribute('data-badged')).toBe(false);
+    level.set('pick-atom');
+    flush();
+    badge.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(run).not.toHaveBeenCalled();
+    expect(t.menu()).not.toBeNull();
   });
 
   it('closes on a press outside it and its button', async () => {

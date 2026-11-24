@@ -42,15 +42,16 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 pure function on it ending in `normalize`, so the model only ever holds a valid layout.
 
 - **A view** (`ShellViewDef`): `id`, `title` (its name: the rail's tooltip, a tab's label, its header), `heading?`
-  (shorter text or a view for its header), `icon`, `render` (a `ViewRenderer`: this runtime's, a custom element,
-  React's), `actions?` (rendered in its header), `order?` (among its group's views, across contributors), `place?`
-  (`head` | `strip` | `foot` on the rail), `visible?` (a reactive flag), `priority?` (More, §3.2), `compactBar?`,
-  `size?` (as a window; default `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it), `home?`,
-  `region?` (§2.1), `canvas?` (§2.1), `instances?`, `remember?`, `persistent?` (a card that stays on a press outside),
-  `fill?` (the content fills the body and scrolls its own parts). `registerViews` returns its undo (an extension
-  unloads); an unregistered view keeps its place in the layout (it lands there when registered again) and leaves any
-  layer it was open in. A view registered again under its id replaces the one before (its `visible` flag followed
-  instead, a new rail button); the undo of the one before then does nothing. Why: an extension reloads.
+  (shorter text or a view for its header), `kind?` (a muted word after the title, what the view shows now:
+  `styles §8.3`), `icon`, `render` (a `ViewRenderer`: this runtime's, a custom element, React's), `actions?` (rendered
+  in its header), `order?` (among its group's views, across contributors), `place?` (`head` | `strip` | `foot` on the
+  rail), `visible?` (a reactive flag), `priority?` (More, §3.2), `compactBar?`, `size?` (as a window; default
+  `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it), `home?`, `region?` (§2.1), `canvas?` (§2.1),
+  `instances?`, `remember?`, `persistent?` (a card that stays on a press outside), `fill?` (the content fills the body
+  and scrolls its own parts). `registerViews` returns its undo (an extension unloads); an unregistered view keeps its
+  place in the layout (it lands there when registered again) and leaves any layer it was open in. A view registered
+  again under its id replaces the one before (its `visible` flag followed instead, a new rail button); the undo of the
+  one before then does nothing. Why: an extension reloads.
 - **Sections** (`ShellSection`: `slot`, `title`, `heading?`, `order`, `when?`, `whenChanged?`, `open?`, `render`): what
   extensions add to another view's slot instead of a view of their own (`registerSections`). A section shows while its
   `when` holds, asked again as the view's subject changes and as its `whenChanged` does (a value fetched for the
@@ -238,10 +239,10 @@ keeps its state (a canvas is not rebuilt).
 
 ### 3.1 Views and their bodies
 
-- **One frame** (`ViewFrame`): a header (the title or a group's tabs, the view's `actions`, a ⋯ layout menu, a ✕) over
-  one body (`viewBody`: a `ScrollArea`, or with `fill` a box the view fills). The same in every place (`placement`:
-  `docked`, `window`, `card`, `page`, `modal`, `sheet`; the view reads it from its context). Why: a view looks the same
-  wherever a person puts it.
+- **One frame** (`ViewFrame`): a header (the title or a group's tabs, the view's `kind`, its `actions`, a ⋯ layout menu,
+  a ✕) over one body (`viewBody`: a `ScrollArea`, or with `fill` a box the view fills). The same in every place
+  (`placement`: `docked`, `window`, `card`, `page`, `modal`, `sheet`; the view reads it from its context). Why: a view
+  looks the same wherever a person puts it.
 - **The tree is rebuilt only when its structure changes** (`sameShape`: nodes, order, direction, the rail's group);
   which nodes show and which are folded, which takes the rest, the sizes and the splitters' sides are written in place
   (`applyState`, a size only when it changed; whether a node shows asked once a node). `applyState` runs only when what

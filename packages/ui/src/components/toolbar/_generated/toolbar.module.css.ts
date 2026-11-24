@@ -9,6 +9,7 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'badge': 'msui-toolbar-badge',
   'button': 'msui-toolbar-button',
   'caption': 'msui-toolbar-caption',
   'check': 'msui-toolbar-check',
@@ -182,8 +183,28 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   border-top: var(--msui-space-1) solid transparent;
   border-right: var(--msui-space-1) solid currentColor;
   opacity: .5;
-  pointer-events: none;
   position: absolute;
+
+  &:before {
+    content: "";
+    right: calc(-1 * var(--msui-space-1));
+    bottom: calc(-1 * var(--msui-space-1));
+    width: var(--msui-space-3);
+    height: var(--msui-space-3);
+    position: absolute;
+  }
+}
+
+.msui-toolbar-badge {
+  --msui-icon-size: var(--msui-icon-sm);
+  display: inline-flex;
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+
+  &:empty {
+    display: none;
+  }
 }
 
 .msui-toolbar-menuRoot, .msui-toolbar-level {

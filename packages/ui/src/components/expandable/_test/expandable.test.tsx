@@ -151,4 +151,19 @@ describe('Expandable', () => {
     m.dispose();
     expect(cleaned).toHaveBeenCalledTimes(1);
   });
+
+  it('holds a footer as the last row of its body, rendered and kept with it', () => {
+    const m = mount(() => (
+      <Expandable title="Geometry" footer={() => <footer>Download</footer>}>
+        {() => <p>body</p>}
+      </Expandable>
+    ));
+    expect(m.body().hasAttribute('data-footer')).toBe(true);
+    expect(m.body().querySelector('footer')).toBeNull();
+    m.header().click();
+    flush();
+    expect(m.body().lastElementChild?.tagName).toBe('FOOTER');
+    expect(m.body().firstElementChild?.tagName).toBe('P');
+    m.dispose();
+  });
 });

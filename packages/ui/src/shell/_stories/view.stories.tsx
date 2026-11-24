@@ -241,6 +241,7 @@ const headerActions = domView(() => (
 interface FrameOptions {
   title?: string;
   heading?: string;
+  kind?: string;
   actions?: boolean;
   menu?: boolean;
   close?: boolean;
@@ -262,6 +263,7 @@ function Framed(props: { view: () => Child; options?: FrameOptions }) {
     id,
     title: o.title ?? 'Layers',
     heading: o.heading,
+    kind: o.kind,
     icon: 'layers',
     fill: o.fill,
     actions: o.actions ? headerActions : undefined,
@@ -337,6 +339,15 @@ export const Headers = stage(() => (
       <Framed
         view={Paragraph}
         options={{ height: 120, title: 'Measurements, labels and annotations of the selection', menu: true }}
+      />
+    </Labelled>
+    <Labelled label="Its kind (muted, before the actions)">
+      <Framed view={Paragraph} options={{ height: 120, title: 'Polymer', kind: 'Representation', actions: true }} />
+    </Labelled>
+    <Labelled label="Narrow: the kind goes first">
+      <Framed
+        view={Paragraph}
+        options={{ height: 120, width: 200, title: 'Polymer of chain A', kind: 'Representation', actions: true }}
       />
     </Labelled>
     <Labelled label="A heading other than the title">

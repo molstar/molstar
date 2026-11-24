@@ -33,6 +33,7 @@ export const classes = {
   'labelText': 'msui-params-params-form-labelText',
   'meta': 'msui-params-params-form-meta',
   'number': 'msui-params-params-form-number',
+  'numberWithUnit': 'msui-params-params-form-numberWithUnit',
   'numeric': 'msui-params-params-form-numeric',
   'presets': 'msui-params-params-form-presets',
   'range': 'msui-params-params-form-range',
@@ -41,6 +42,7 @@ export const classes = {
   'swatch': 'msui-params-params-form-swatch',
   'switch': 'msui-params-params-form-switch',
   'textarea': 'msui-params-params-form-textarea',
+  'unit': 'msui-params-params-form-unit',
   'unsupported': 'msui-params-params-form-unsupported',
 } as const;
 
@@ -161,6 +163,41 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   grid-template-columns: minmax(0, 1fr) 48px;
   width: 100%;
   display: grid;
+  container-type: inline-size;
+
+  &[data-unit] {
+    column-gap: var(--msui-space-1);
+    grid-template-columns: minmax(0, 1fr) 48px auto;
+  }
+}
+
+@container (width < 120px) {
+  .msui-params-params-form-slider > .msui-params-params-form-range {
+    display: none;
+  }
+
+  .msui-params-params-form-slider > .msui-params-params-form-number {
+    grid-column: 1 / 3;
+  }
+
+  .msui-params-params-form-slider > .msui-params-params-form-unit {
+    grid-column: 3;
+  }
+}
+
+.msui-params-params-form-unit {
+  min-width: var(--msui-space-3);
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+  flex: none;
+}
+
+.msui-params-params-form-numberWithUnit {
+  align-items: center;
+  gap: var(--msui-space-1);
+  width: 100%;
+  min-width: 0;
+  display: flex;
 }
 
 .msui-params-params-form-range {
@@ -440,6 +477,28 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
   .msui-params-params-form-itemRow:hover > &, &:focus-visible, [data-open] > .msui-params-params-form-itemRow > & {
     opacity: 1;
+  }
+}
+
+@container (width < 220px) {
+  .msui-params-params-form-row {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > .msui-params-params-form-label, & > .msui-params-params-form-control {
+      grid-column: 1;
+    }
+
+    & > .msui-params-params-form-label {
+      min-width: 0;
+    }
+
+    &:has( > .msui-params-params-form-control > .msui-params-params-form-switch) {
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      & > .msui-params-params-form-control {
+        grid-column: 2;
+      }
+    }
   }
 }
 

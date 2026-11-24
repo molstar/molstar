@@ -327,4 +327,24 @@ describe('ParamsForm', () => {
     await flush();
     expect(help()).toBe(false);
   });
+
+  it("writes a number's unit after it and reads it with a slider's value", async () => {
+    const form = new ParamsFormModel({
+      opacity: PD.Numeric(40, { min: 0, max: 100, step: 1 }),
+      width: PD.Numeric(1920),
+      size: PD.Numeric(1, { min: 0, max: 3, step: 0.01 }),
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(() => <ParamsForm form={form} units={{ opacity: '%', width: 'px' }} />, container);
+    const rows = [...container.querySelectorAll<HTMLElement>('[data-field]')];
+    expect(rows[0].textContent).toContain('%');
+    expect(rows[0].querySelector('input[type=range]')!.getAttribute('aria-valuetext')).toBe('40 %');
+    expect(rows[1].textContent).toContain('px');
+    // No unit given: none written, the slider's value read as is.
+    expect(rows[2].querySelector('input[type=range]')!.hasAttribute('aria-valuetext')).toBe(false);
+    form.set('opacity', 75);
+    await flush();
+    expect(rows[0].querySelector('input[type=range]')!.getAttribute('aria-valuetext')).toBe('75 %');
+  });
 });

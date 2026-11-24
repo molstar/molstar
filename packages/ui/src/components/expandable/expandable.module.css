@@ -104,6 +104,16 @@
   &[hidden] {
     display: none;
   }
+
+  /* A footer (an `ActionFooter`, a row) is the well's last row: two units under the body's content, a unit over the
+     well's bottom, so its action reads as the section's, not as one more field. */
+  &[data-footer] {
+    padding-block-end: var(--msui-space-1);
+
+    & > :last-child {
+      margin-block-start: var(--msui-space-2);
+    }
+  }
 }
 
 /* Flat: inside a surface that already is one; no backgrounds, a header a row high, the hover in its text. */

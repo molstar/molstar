@@ -49,6 +49,11 @@ export interface ExpandableProps {
    * inert and paused (`activity`: its bindings hold no subscriptions), so what lives in it (a scroll, a draft) stays.
    */
   children: () => Child;
+  /**
+   * The well's last row, inside it under the body while open (an `ActionFooter`: set defaults at the start, an info
+   * line, the section's one action at the end). Placed in the body, so Enter in a field of the body applies it.
+   */
+  footer?: () => Child;
   /** Render the body at once, not on first open. */
   eager?: boolean;
   class?: string;
@@ -56,8 +61,8 @@ export interface ExpandableProps {
 
 /**
  * An expandable panel: a header (its title, what trails it, a chevron that turns) that opens and closes a body under it.
- * Opened, it is a quiet well (`variant="well"`) holding both, the header its top; closed, only the header shows, a row
- * that hovers. Opening grows the body in, closing plays it back (styles §7.1, `Motion.close`) before it hides. The body
+ * Opened, it is a quiet well (`variant="well"`) holding both, the header its top and an optional `footer` its bottom;
+ * closed, only the header shows, a row that hovers. Opening grows the body in, closing plays it back (styles §7.1, `Motion.close`) before it hides. The body
  * stays mounted once rendered, inert and paused while closed (dom §6). Stack several in a grid (`ExpandableList`): each
  * keeps its own state. WAI-ARIA disclosure in an accordion's markup: a button in a heading, `aria-expanded`,
  * `aria-controls` the body, a region named by the header.
@@ -151,11 +156,25 @@ export function Expandable(props: ExpandableProps) {
         id={`${id}-body`}
         role="region"
         aria-labelledby={`${id}-header`}
+        data-footer={props.footer ? '' : undefined}
         ref={(el: HTMLElement) => (body = el)}
       >
         {/* Kept once rendered; closed, inert and paused (`activity`). Its `hidden` is written outside it (below), or it
             would pause with it. */}
-        <Show when={rendered}>{() => activity(shown.asReadonly, props.children)}</Show>
+        <Show when={rendered}>
+          {() =>
+            activity(shown.asReadonly, () =>
+              props.footer ? (
+                <>
+                  {props.children()}
+                  {props.footer()}
+                </>
+              ) : (
+                props.children()
+              ),
+            )
+          }
+        </Show>
       </div>
     </section>
   ) as HTMLElement;

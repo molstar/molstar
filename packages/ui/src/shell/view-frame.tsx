@@ -179,6 +179,7 @@ export function ViewFrame(props: ViewFrameProps) {
               {typeof heading === 'function' ? heading() : heading}
             </h2>
           )}
+          {def.kind !== undefined && !props.tabs ? <span class={classes.kind}>{def.kind}</span> : null}
           {def.actions ? <ViewHost renderer={def.actions} ctx={ctx} class={classes.actions} /> : null}
           {props.menu && props.menuButton ? (
             <span

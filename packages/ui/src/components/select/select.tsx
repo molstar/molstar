@@ -392,6 +392,13 @@ export function Floating(props: {
     }
     // The side it took (a flip counts), for its entrance (styles §7.1); written when it changes.
     if (el.dataset.side !== side) el.dataset.side = side;
+    // Its anchor scrolled out of the window (a long page): hidden until the anchor is back, never kept on screen
+    // without it (the clamp below would pin it to the window's edge, over unrelated content).
+    // A box with no layout (an anchor not laid out, jsdom) says nothing about where it is.
+    const away =
+      (r.width > 0 || r.height > 0) &&
+      (r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth);
+    if (el.hidden !== away) el.hidden = away;
     // Kept on screen: one that grew past the bottom (a submenu opened in place) moves up, over its anchor if it must.
     el.style.left = `${Math.max(8, Math.min(left, window.innerWidth - 8 - w))}px`;
     el.style.top = `${Math.max(4, Math.min(top, window.innerHeight - 8 - h))}px`;

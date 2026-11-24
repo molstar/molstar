@@ -38,25 +38,6 @@
   }
 }
 
-/* The name of what is picked, muted, then the chosen option's name; on one line while they fit, else the value wraps
-   under it whole (neither is cut, styles §2). */
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--msui-space-2);
-  min-width: 0;
-}
-
-.label {
-  color: var(--msui-text-muted);
-  white-space: nowrap;
-}
-
-.value {
-  color: var(--msui-text);
-  white-space: nowrap;
-}
-
 /* The well: equal columns sharing the width, each at least its segment's content (a label is never cut). */
 .well {
   display: grid;

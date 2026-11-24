@@ -323,6 +323,35 @@ describe('Floating', () => {
     expect(floating.style.width).toBe('150px');
   });
 
+  it('hides while its anchor is out of the window, and shows when it is back', async () => {
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    let top = 100;
+    anchor.getBoundingClientRect = () =>
+      ({ top, bottom: top + 20, left: 10, right: 110, width: 100, height: 20, x: 10, y: top }) as DOMRect;
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Floating anchor={anchor}>
+          <div />
+        </Floating>
+      ),
+      container,
+    );
+    const floating = container.firstElementChild as HTMLElement;
+    await flush();
+    expect(floating.hidden).toBe(false);
+    top = -50;
+    window.dispatchEvent(new Event('scroll'));
+    expect(floating.hidden).toBe(true);
+    top = 100;
+    window.dispatchEvent(new Event('scroll'));
+    expect(floating.hidden).toBe(false);
+    container.remove();
+    anchor.remove();
+  });
+
   it('over: centers the current option on its anchor, measured once', async () => {
     const anchor = document.createElement('button');
     document.body.append(anchor);

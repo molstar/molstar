@@ -33,6 +33,11 @@
       "types": "./lib/components/button/command-button.d.ts",
       "import": "./lib/components/button/command-button.js"
     },
+    "./components/caption/caption": {
+      "molstar-src": "./src/components/caption/caption.tsx",
+      "types": "./lib/components/caption/caption.d.ts",
+      "import": "./lib/components/caption/caption.js"
+    },
     "./components/choices/choices": {
       "molstar-src": "./src/components/choices/choices.tsx",
       "types": "./lib/components/choices/choices.d.ts",
@@ -183,6 +188,11 @@
       "types": "./lib/components/splash/splash.d.ts",
       "import": "./lib/components/splash/splash.js"
     },
+    "./components/swatches/swatches": {
+      "molstar-src": "./src/components/swatches/swatches.tsx",
+      "types": "./lib/components/swatches/swatches.d.ts",
+      "import": "./lib/components/swatches/swatches.js"
+    },
     "./components/text-input/text-input": {
       "molstar-src": "./src/components/text-input/text-input.tsx",
       "types": "./lib/components/text-input/text-input.d.ts",
@@ -287,6 +297,8 @@
     "./components/action-footer/_test/*": null,
     "./components/button/_stories/*": null,
     "./components/button/_test/*": null,
+    "./components/caption/_stories/*": null,
+    "./components/caption/_test/*": null,
     "./components/choices/_stories/*": null,
     "./components/choices/_test/*": null,
     "./components/color/_stories/*": null,
@@ -326,6 +338,8 @@
     "./components/skeleton/_test/*": null,
     "./components/splash/_stories/*": null,
     "./components/splash/_test/*": null,
+    "./components/swatches/_stories/*": null,
+    "./components/swatches/_test/*": null,
     "./components/text-input/_stories/*": null,
     "./components/text-input/_test/*": null,
     "./components/toolbar/_stories/*": null,
