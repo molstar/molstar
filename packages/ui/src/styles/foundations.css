@@ -359,6 +359,12 @@
     color: var(--msui-text-muted);
   }
 
+  /* A block with no label of its own in a view's body or a section's well (a strip under its caption, a caption, a
+     plot, a preview): on the text column, as a form or a row is (styles §8.3). */
+  .msui-block {
+    padding-inline: var(--msui-inner);
+  }
+
   /* A form: the label column, then the values; every row a list row's height (a control sits in it). */
   .msui-form {
     display: grid;

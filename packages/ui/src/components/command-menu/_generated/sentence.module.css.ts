@@ -247,6 +247,7 @@ defineStyles('components/command-menu/sentence.module.css', `@layer msui.compone
 
 .msui-command-menu-sentence-form {
   border-top: 1px solid var(--msui-line);
+  padding: var(--msui-space-1) var(--msui-surface-pad);
 }
 
 .msui-command-menu-sentence-proposed {

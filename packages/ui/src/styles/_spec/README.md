@@ -58,6 +58,11 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - **An icon takes its size from where it sits.** The container sets `--msui-icon-size` (a button by its size, a slot, a
   header, a menu); an icon reads it (else `--msui-icon`). `Icon`'s `size` prop overrides it, for the rare icon that
   stands alone. Why: a button and its icon cannot drift apart, and one change to a container's size resizes its icons.
+- **Molecular glyphs are drawn to Lucide's optical size** (`icon/molecular.ts`): about 18 of the 24 units for a compact
+  shape, up to 20-22 for a round or wide one, about a Lucide icon's ink, nothing finer than reads at 12px (a hollow
+  circle of r 1.75 or more, a unit clear between parallel strokes). Why: they sit in the same rows and strips as Lucide
+  icons at the same size; one drawn larger, heavier or busier reads as more important, and detail under a pixel blurs at
+  12px (the contact sheet: `Components/Icon`, Contact sheet).
 - An icon's slot keeps its width (`--msui-icon-slot`, 16) whatever the icon's size, so text stays in its column; a 12px
   icon is centered in it. An icon-only button is square at its height, the icon centered.
 - Stroke icons scale their stroke with their size (a 24 viewBox, stroke 2): don't resize an icon by transform.
@@ -217,9 +222,14 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   the rail, two units (8) as loose.
 - **Text on one column**, the view's padding plus a block's own (`--msui-inner`): 6 + 8 = 14. The header pads its start
   by the same sum; each block in the body (a section's header, a form, a list's rows, `ViewToolbar`, `ViewEmpty`,
-  `ViewError`, `ViewHeading`) pads `--msui-inner` inside the body's padding. A view never pads its own content again. A
-  field at either end of a `ViewToolbar` (a search) is the exception: it pads its own text, so its box sits at the block
-  edge, in line with the sections' wells, and its text still lands on the column.
+  `ViewError`, `ViewHeading`) pads `--msui-inner` inside the body's padding; any other block (a strip under its caption,
+  a caption, a plot, a preview), in a body or a section's well, takes `.msui-block`, which pads the same. A view never
+  pads its own content again. **A slot that takes another's content** (a section's body, a popover, the command menu's
+  own form) pads as the view does, never zero, so a form or a row lands on the column and a `.msui-block` with it; a
+  block that pads nothing (a bare strip) is the one mistake left, and it shows as a block left of the column. Why: the
+  container owns the column; a slot that leaves it to its content puts the content on its edge. A field at either end of
+  a `ViewToolbar` (a search) is the exception: it pads its own text, so its box sits at the block edge, in line with the
+  sections' wells, and its text still lands on the column.
 - **Trailing controls end on one column**, a unit inside the text column's mirror (18 from the right edge): where a
   field's chevron ends (the view's padding, the form's `--msui-inner`, the unit a field keeps after its chevron: 6 + 8 +
   4). The header pads its end by the same 14 and a sm icon button's 12 icon sits 4 inside it; an `Expandable`'s chevron:

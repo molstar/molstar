@@ -289,6 +289,10 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     display: inline-flex;
   }
 
+  .msui-block {
+    padding-inline: var(--msui-inner);
+  }
+
   .msui-form {
     grid-template-columns: var(--msui-label) minmax(0, 1fr);
     column-gap: var(--msui-space-3);

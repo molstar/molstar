@@ -23,3 +23,7 @@
   title fades.
 - A floating menu or list whose anchor scrolls out of the window hides until the anchor is back, instead of staying
   pinned to the window's edge over other content.
+- `.msui-block`: a block with no label of its own (a strip, a caption, a plot) on a view's or a well's text column.
+- Molecular icons drawn to one optical size: Lucide's, so a row or a strip of them (the representation types, the
+  scene tree's kinds) reads even beside Lucide icons; the cartoon is one helix, spacefill a sphere in front of another.
+- The command menu pads a command's own form as its Options fold does, so the form lands on the menu's column.

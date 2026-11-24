@@ -237,8 +237,11 @@
   }
 }
 
+/* A command's own form, padded as the Options fold is (a surface pad): a form or a row pads its own `--msui-inner`, a
+   strip or a caption takes `.msui-block`, and each lands on the head's column (styles §8.3). */
 .form {
   border-top: 1px solid var(--msui-line);
+  padding: var(--msui-space-1) var(--msui-surface-pad);
 }
 
 /* Over a sentence the assistant proposed: where it came from. */
