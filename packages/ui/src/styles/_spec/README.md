@@ -52,7 +52,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   - 16px where an icon identifies an object: in a list or tree row (24px), a header, a default (24px) button.
   - 12px where an icon marks a control or a command: in a 20px control (a small button, a select's chevron, a field's
     clear), in a menu or an option list (an item's icon, a check, a submenu chevron), next to small text.
-  - 20px with large text and in empty states. Why: 12px text beside a 16px command icon reads heavy; an object's icon is
+  - 20px with large text, in empty states, and in a strip of primary choices (`Segmented`'s `lg`: 32px segments, a
+    representation's type at the top of its inspector), where the icons are the choices. Why: 12px text beside a 16px command icon reads heavy; an object's icon is
     what a row is recognized by, so it keeps the larger size.
 - **An icon takes its size from where it sits.** The container sets `--msui-icon-size` (a button by its size, a slot, a
   header, a menu); an icon reads it (else `--msui-icon`). `Icon`'s `size` prop overrides it, for the rare icon that
@@ -86,7 +87,8 @@ Things that belong together visually share a column; each column is a token, so 
 - **A level is a slot** (`--msui-indent` = slot + gap, 16 + 4 = 20px): a child's icon sits under its parent's text
   (`--msui-level`). Why so small: a tree goes several levels deep in a narrow panel.
 - **One label column** for every form (`.msui-form`): `--msui-label` (112px), or wider when a form's longest label needs
-  it, up to about half the form's width; one width for the whole form, so values line up across its sections. Labels
+  it, up to about half the form's width; in a narrow form, at most 40% of it (the form is a size container), so the
+  values keep room at a docked group's least width; one width for the whole form, so values line up across its sections. Labels
   never wrap: a label past the cap stays on one line and fades at its end, with its full text in its tooltip. Why: a
   wrapped label makes a row two or three rows tall and breaks the form's rhythm; a field's label is the name of a
   parameter, recognizable from its start.
@@ -213,7 +215,8 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
 - The title is md (14/20), strong, one line, fading when cut (§2); the header's parts are a unit apart.
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
-  the body's gap and `ViewStack`'s default); sections one (`ExpandableList`, `ViewStack gap="sections"`). An open
+  the body's gap and `ViewStack`'s default); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the outermost `ViewStack` fills the
+  body; a stack inside it takes its content's height, so nothing below a fold moves when the fold opens. An open
   section has a unit under its header and two at its bottom (`Expandable`).
 - `ViewEmpty` pads two units around its line and its action; `ViewHeading` two units above it, xs strong muted.
 

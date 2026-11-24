@@ -53,6 +53,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   line-height: var(--msui-leading-sm);
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   display: grid;
+  container-type: inline-size;
 }
 
 .msui-params-params-form-field, .msui-params-params-form-fields, .msui-params-params-form-fold, .msui-params-params-form-item, .msui-params-params-form-row {
@@ -84,7 +85,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 }
 
 .msui-params-params-form-label {
-  min-width: var(--msui-label);
+  min-width: min(var(--msui-label), 40cqi);
   padding-block: var(--msui-space-1);
   color: var(--msui-text-muted);
   white-space: nowrap;

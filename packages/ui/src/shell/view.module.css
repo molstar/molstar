@@ -158,6 +158,13 @@
   &[data-gap="sections"] {
     gap: var(--msui-space-1);
   }
+
+  /* A stack inside a stack takes its content's height: only the outermost fills the body. Two growing siblings would
+     split the free space, so a section header below one would sit lower while its fold is closed and jump up when it
+     opens (styles §8.3). */
+  & .stack {
+    flex-grow: 0;
+  }
 }
 
 /* Tools for the whole view: a row high, its text at the inset (the surface pad is the body's). */

@@ -163,6 +163,10 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   &[data-gap="sections"] {
     gap: var(--msui-space-1);
   }
+
+  & .msui-shell-view-stack {
+    flex-grow: 0;
+  }
 }
 
 .msui-shell-view-toolbar {

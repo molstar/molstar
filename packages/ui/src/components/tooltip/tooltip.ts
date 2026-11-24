@@ -28,8 +28,20 @@ export function installTooltips(root: HTMLElement): () => void {
   const tip = document.createElement('div');
   tip.className = classes.tooltip;
   tip.setAttribute('role', 'tooltip');
+  // In the top layer (a manual popover, as Select's floating options): its fixed position is the viewport's whatever
+  // its ancestors are. Without it, a transformed, filtered or contained ancestor (a host's dialog, an animated panel, a
+  // docs page's story frame) would be the box it is placed in, and the tip would land offset by that box.
+  tip.setAttribute('popover', 'manual');
   tip.hidden = true;
   root.append(tip);
+  const reveal = () => {
+    tip.hidden = false;
+    if (typeof tip.showPopover === 'function' && tip.isConnected && !tip.matches(':popover-open')) tip.showPopover();
+  };
+  const conceal = () => {
+    tip.hidden = true;
+    if (typeof tip.hidePopover === 'function' && tip.matches(':popover-open')) tip.hidePopover();
+  };
 
   let target: HTMLElement | undefined;
   // Whether the pointer (not the keyboard focus) brought the tip: it then ends when the pointer is not over the anchor.
@@ -52,7 +64,7 @@ export function installTooltips(root: HTMLElement): () => void {
     else tip.textContent = el.dataset.tip ?? el.textContent ?? '';
     tip.dataset.kind = row ? 'row' : '';
     tip.style.paddingBlock = '';
-    tip.hidden = false;
+    reveal();
     // A row's card on one line is the row's height, its text level with the row's; wrapped (a long text), it keeps its
     // own padding.
     if (row) {
@@ -120,7 +132,7 @@ export function installTooltips(root: HTMLElement): () => void {
     pending = undefined;
     watch?.disconnect();
     target = undefined;
-    tip.hidden = true;
+    conceal();
   };
 
   const showNow = (el: HTMLElement) => {
@@ -140,7 +152,7 @@ export function installTooltips(root: HTMLElement): () => void {
     // down, so text that fits can read 1 px over).
     if (el.dataset.tip === undefined && !cutOff(el)) {
       target = undefined;
-      tip.hidden = true;
+      conceal();
       return;
     }
     target = el;
