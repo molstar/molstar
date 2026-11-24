@@ -1,0 +1,91 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The frame every design mock sits in: a UI root (styles adopted, bindings disposed with the story), the mock itself,
+// and under it the commands it ran (so a reviewer sees that every action is a command) and its design notes (what the
+// mock showed about the drafts: gaps, questions). Crude on purpose: the mocks are for the design gate, deleted when the
+// built view lands.
+
+import { type Child, defineElements, For } from '@molstar/ui/dom';
+import { UiElement } from '@molstar/ui/elements/ui-element';
+import type { FakeStructPlugin } from './fake-plugin.js';
+
+class MockRoot extends UiElement<() => Child> {
+  static readonly tag = 'struct-mock-root';
+  protected render(content: () => Child): Child {
+    return content();
+  }
+}
+
+defineElements([MockRoot]);
+
+/** A Storybook `render` result for a mock's JSX, on the theme's base color. */
+export function mock(content: () => Child): HTMLElement {
+  const el = document.createElement(MockRoot.tag) as MockRoot;
+  el.style.cssText =
+    'display: block; min-height: 100vh; background: var(--msui-bg); color: var(--msui-text); font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);';
+  el.model = content;
+  return el;
+}
+
+const strip =
+  'display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted);';
+
+/** The commands a mock ran, newest last: id, args and the result's class. */
+export function RanStrip(props: { plugin: FakeStructPlugin }) {
+  return (
+    <div style={strip} data-mock="ran">
+      <strong style="color: var(--msui-text);">Commands run</strong>
+      <For
+        each={props.plugin.models.runs}
+        by={(run) => run.at + run.id}
+        fallback={() => <span>None yet: every action here runs a command.</span>}
+      >
+        {(run) => (
+          <code>
+            {run.id} {JSON.stringify(run.args)} →{' '}
+            {run.result.ok ? (run.result.changed ? 'ok' : 'ok, unchanged') : run.result.class}
+          </code>
+        )}
+      </For>
+    </div>
+  );
+}
+
+/** What the mock showed about the drafts: one line each, "gap:", "question:" or "check:". */
+export function DesignNotes(props: { notes: readonly string[] }) {
+  return (
+    <div style={strip} data-mock="notes">
+      <strong style="color: var(--msui-text);">Design notes</strong>
+      {props.notes.map((n) => (
+        <span>{n}</span>
+      ))}
+    </div>
+  );
+}
+
+/** A mock in a fixed box (the viewer's size), its ran strip and notes below. */
+export function MockFrame(props: {
+  plugin?: FakeStructPlugin;
+  width?: string;
+  height?: string;
+  notes?: readonly string[];
+  children: Child;
+}) {
+  return (
+    <div style="display: grid; align-content: start;">
+      <div
+        style={`width: ${props.width ?? '100%'}; height: ${props.height ?? '640px'}; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);`}
+      >
+        {props.children}
+      </div>
+      {props.plugin ? <RanStrip plugin={props.plugin} /> : null}
+      {props.notes?.length ? <DesignNotes notes={props.notes} /> : null}
+    </div>
+  );
+}

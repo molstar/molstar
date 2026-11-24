@@ -581,6 +581,12 @@
       "path": "packages/seq/storybook",
       "kind": "storybook",
       "private": true
+    },
+    {
+      "name": "@molstar/struct-storybook",
+      "path": "packages/struct/storybook",
+      "kind": "storybook",
+      "private": true
     }
   ]
 }
