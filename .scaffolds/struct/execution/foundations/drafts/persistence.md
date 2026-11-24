@@ -43,8 +43,8 @@ interface StructStorage {
 }
 ```
 
-- **The library keeps nothing by default** (`options.storage` none: an in-memory store for the run). The app passes
-  `browserStorage()`: IndexedDB for every store, with a `localStorage` mirror of the theme and layout for `readSync`
+- **The plugin keeps nothing by default** (`options.storage`: an in-memory store for the run; the plugin imports no
+  DOM). The app passes `browserStorage()` (`@molstar/struct-viewer`, over `@molstar/ui`'s storage adapter): IndexedDB for every store, with a `localStorage` mirror of the theme and layout for `readSync`
   (no flash of the wrong theme). Node: in memory; tests: a fake store with injectable failures.
 - **Keys**: `<persistKey>/<store>/v<version>[/<id>]` (`struct-viewer/settings/v1`, `struct-viewer/sessions/v1/<id>`).
   One plugin per `persistKey` on a page (composition.md, Several plugins); two tabs with the same key share it, last
@@ -61,7 +61,7 @@ interface StructStorage {
 | `recents` | ids, URLs (no credentials, EC-288), file names (no bytes), with time | on a load by the person | 50 items | oldest first |
 | `presets` | saved looks (presets.md, data presets) | by the person's command | 100 items, 2 MB | none (fails with a code) |
 | `sessions` | sessions saved in the browser (the tree form, held files included up to the budget) | by `session.save({ to: 'storage' })` | 20 items, 500 MB | none (fails with a code, the hint to download) |
-| `restore` | the light restore (F-SESS-9): the scene without held files, after each step | after each commit, debounced, only when on | one, 10 MB | replaced |
+| `restore` | the light restore (F-SESS-9): the session serialized without held files (session.md), after each step | after each commit, debounced, only when on | one, 10 MB | replaced |
 
 Every number is a configuration item (`config.persist.<store>.*`). A store's value carries its version; a reader
 migrates a known older version, and drops an unknown or newer one with one info line in the log (never an error).
@@ -92,7 +92,7 @@ forget something in Storage).
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `options.storage` | none (in memory for the run) | a library keeps nothing unless asked | `browserStorage()`, a host's store |
+| `options.storage` | in memory for the run | a library keeps nothing unless asked | `browserStorage()` (`@molstar/struct-viewer`), a host's store |
 | `options.persistKey` | none; the app's `struct-viewer` | namespaces every key; one plugin per key | a host's |
 | `config.persist.recents` | on in the app | reopening what was open is the common case | off |
 | `config.persist.restore` | off (the app with `?restore`) | keeping the scene is a choice | on |
@@ -135,10 +135,6 @@ In [features.md](features.md): F-STORE-4 to F-STORE-7.
 ## Edge cases
 
 In [edge-cases.md](edge-cases.md), Storage: EC-290 to EC-295.
-
-## Edits to other drafts
-
-Applied (2026-11-24).
 
 ## Gate questions
 

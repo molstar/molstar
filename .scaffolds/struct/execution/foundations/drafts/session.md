@@ -1,8 +1,9 @@
 # Session: one `repr` tree, snapshots as steps over it, v5 files translated on open
 
-**Provisional.** The direction is the author's (2026-11-24: "new session format based on core/src/repr? and maybe at
-least partially compatible with the v5 version (translate on open)"); the details below are a proposal. Gate 0 settles
-them (Gate questions, at the end).
+**Provisional: for review with the other drafts.** The direction is the author's (2026-11-24: "new session format based
+on core/src/repr? and maybe at least partially compatible with the v5 version (translate on open)"); review 1's A1 (the
+author, 2026-11-24, "Yes, as recommended"): the engine's state tree is the truth for the `data` level in v6, and the
+session tree is its serialized form.
 
 ## Intent
 
@@ -45,7 +46,7 @@ every issue (§one-recursive-form, §versioned-representations). Its root holds 
 
 ```
 session                     version, title, description, requires (extensions and their versions)
-├── data                    the scene: the state tree's cells as nodes                       committed
+├── data                    the scene: the engine state tree's cells, serialized at save     committed
 ├── scene                   canvas look by view id (background, lighting, effects, fog, clipping),
 │                           the data palette, look defaults, component options, interactivity committed
 ├── behaviors               settings of the composition's behaviors that differ from defaults committed
@@ -60,18 +61,20 @@ session                     version, title, description, requires (extensions an
 
 | Place | What | Saved | Undone |
 |---|---|---|---|
-| committed | `data`, `scene`, `behaviors`, `sequences`, `selections` | yes | yes: a checkpoint is a revision of these levels |
-| saved view | `view` (camera, current snapshot), `snapshots`, `assets` | yes | no: viewing is not editing; the snapshot list is its own edits |
+| committed | `data`, `scene`, `behaviors`, `sequences`, `selections` | yes | yes: a checkpoint is the engine's state-tree snapshot for `data` plus a revision of the plugin's levels ([plugin-context.md](plugin-context.md), Undo) |
+| saved view | `view` (camera, current snapshot), `snapshots`, `assets` | yes | no: viewing is not editing; the snapshot list's edits are not undone either (plugin-context.md, Undo) |
 | transient | hover, highlight, the live selection, focus, a preview, a drag, open panels, a running animation's frame | no | no |
 
 Layout and preferences are neither: they are the viewer's, kept in the preferences store, never in a session. The canvas's device settings (pixel scale, backend, antialiasing, frame-rate cap, XR) are preferences (canvas.md, The look and the device).
 Selection and focus are transient while a person works; a selection they name ("Save as selection") becomes a
 `selections` node, a query, and so survives a reload and a change of the structure (Rejected alternatives: bundles).
 
-### The data level: cells as nodes
-A structure's style layers are `struct:layer` nodes under its `looks` node ([themes.md](themes.md), Style layers are
-nodes over targets).
+### The data level: cells as nodes, written at save
 
+When a session is saved, each cell of the engine's state tree is written as one node; when it is opened, each node is
+built back as a cell. Between the two the engine's tree is the truth (below). A structure's style layers are
+`struct:layer` nodes under its `looks` node ([themes.md](themes.md)): plugin-owned nodes, not transformers, compiled
+into the engine's layer cells (themes.md) and serialized from the plugin's own `looks` model.
 
 A cell of the state tree is one node:
 
@@ -82,37 +85,49 @@ A cell of the state tree is one node:
 ```
 
 - **Kind = the transformer**, its namespace the owner's: `molstar:` names are written bare (the language's own), an
-  extension's carry its namespace (`anvil:membrane-orientation`). The language's kinds are generated from the transformer
-  registry of the composition: each transformer's parameter definition becomes its kind's params, so a session
-  validates against exactly what the composition can build.
+  extension's carry its namespace (`anvil:membrane-orientation`). The language's kinds are generated from the
+  transformers **the composition lists** (each feature and extension declares the transformers it brings; the engine's
+  transformer registry is process-wide, so it is not read for this): each transformer's parameter definition becomes its
+  kind's params, so a session validates against exactly what the composition can build.
 - **Params = the transformer's params**, in the parameter definitions' JSON spelling (a mapped choice is
-  `{ name, params }`, a color an integer, a vector a list); declared columns for large arrays (raw data, per-atom
-  values, a transfer function's points) are typed columns (§bulk-data-not-nodes holds for files: those are assets).
-- **The cell's own state** is in the `cell:` namespace (repr's extension params): `cell:hidden`, `cell:collapsed`,
-  `cell:locked`, `cell:ghost`, `cell:tags`. Why: no transformer param can collide with it, and a transformer's params are
-  validated with nothing else mixed in.
-- **Ids are the cells' refs.** A node's `id` is its cell's ref, unique across the whole `data` level (a plugin check
-  stricter than repr's sibling rule), so the runtime's ref and the session's id are one word and an address
-  (`/data/model-1-asm/polymer/cartoon`) and a bare id (`cartoon in /data`) name the same cell. A cell that refers to
-  another (a dependency, an external theme's structure, a measurement's selection) holds a `ref` param.
-- **The order of children is the cells' order.** The tree is the data; no version hash per node: identity is repr's
-  Merkle hash (§identity-and-hashing), computed, never stored.
+  `{ name, params }`, a color an integer, a vector a list). **Bulk data is never in the tree** (§bulk-data-not-nodes):
+  raw data (a file's or a pasted string's bytes), per-atom columns and element bundles past
+  `config.session.inlineMaxBytes` are written as assets (hashed, in the archive, referenced by id); small typed columns
+  (a transfer function's points) stay inline. A param whose value is not plain JSON (a function, a live object) is
+  listed by slice 0's spike; each gets a serializer or the transformer is marked "not saved" (a placeholder on open).
+- **The cell's own state** is in the `cell:` namespace: `cell:hidden`, `cell:collapsed`, `cell:locked`, `cell:ghost`,
+  `cell:tags` (the engine's `isHidden`, `isCollapsed`, `isLocked`, `isGhost`, `tags`). The namespace is **declared in the
+  session language** (a typed record on every data kind), so it is validated; repr would otherwise keep a foreign
+  namespace unchecked. Why: no transformer param can collide with it.
+- **Ids are mapped from refs at the edge.** The engine's refs are its own (generated refs may start with `-`, which
+  repr's ids reject; MolViewSpec refs are any string). At save, each ref is written as an id: the ref itself when it is
+  a valid id, else a stable escape (`r_` plus the ref with invalid characters encoded), unique across the `data` level
+  (a plugin check stricter than repr's sibling rule); at open, each id is mapped back to the ref it came from, or to a
+  new ref for a node written by another tool. References between cells (a dependency, an external theme's structure, a
+  measurement's atoms) are `ref` params rewritten through the same map. Addresses (`/data/model-1-asm/polymer/cartoon`)
+  name nodes in the file; the plugin's own types name cells by ref.
+- **The order of children is the cells' order** at save. Identity is repr's Merkle hash (§identity-and-hashing),
+  computed, never stored.
 
-### The session tree is the truth; the state tree is its runtime
+### The engine's tree is the truth for `data`; the session is its serialized form
 
-Committed state lives in the session tree (§declarative-representations, §executors-not-truth). The plugin keeps the
-state tree (`@molstar/core/state`) as the runtime that builds objects from it: a commit is a repr patch over the
-`data` level, applied to the session tree, then given to the state tree as the matching builder operations (set →
-update params, insert → apply, remove → delete, move → reorder). A command never edits the state tree directly.
+Review 1, A1 (the author, 2026-11-24): for v6, the engine's state tree owns the `data` level. The engine writes that
+tree by itself (the focus representation, volume streaming, computed interactions, the structure managers), its builder
+has no positional insert, reorder or rename, and its refs are not repr ids; a session tree kept as the truth beside it
+would be a second truth read back on every change. So:
 
-- **Checkpoints are revisions.** The undo history (`@molstar/ui`'s `HistoryModel`) holds revisions of the committed
-  levels: immutable roots sharing structure, so a checkpoint is a pointer, cheap at any size. Undo applies the diff
-  from the current revision to the checkpoint. A Seq\* edit is one participant of the same history: its spec is the
-  `sequences` subtree, one revision with the rest.
-- **Changes outside the commands** (a host reaching into the state tree) are read back into the session tree as a
-  patch on the next settle, and the history marks earlier checkpoints unsafe, said in History.
-- **A large scene** keeps undo: a revision costs no copy. The size bound that turns undo off is not needed; a time bound
-  on applying a step stays (Configuration).
+- **`data` is serialized at save and built at open.** Commands that commit change the engine's tree through its builder
+  inside one engine transaction with a checkpoint ([plugin-context.md](plugin-context.md), Commands and undo); nothing
+  is mirrored into a session tree between saves.
+- **The plugin's own levels are `repr`-native from the start**: `selections`, `view`, `snapshots`, `sequences` (Seq\*'s
+  spec), the plugin-owned parts of `scene` (the look by view, the data palette) and the `looks` nodes live as `repr`
+  trees in the plugin's models; a commit on them is a repr patch, and their checkpoint is a revision (cheap, shared
+  structure).
+- **Undo** holds, per checkpoint, the engine's state-tree snapshot for `data` and the revisions of the plugin's levels
+  (plugin-context.md, Undo). A checkpoint's cost grows with the scene; `config.history.limit` and
+  `config.history.maxCheckpointBytes` bound it.
+- **Later**: the session tree as the truth (commits as patches, the engine as its runtime) is a row of the replacement
+  list, with its trigger (plugin-context.md, Guardrail 5).
 
 ### Snapshots: steps over the levels
 
@@ -157,7 +172,8 @@ One command, `session.open`, for every source (a file, bytes, a URL, a state ser
 2. **Translate** (v5 only) and **migrate** (an older session) to the current tree, collecting issues.
 3. **Load extensions** the session requires (lazy ones first); validate the whole tree against the composition's
    language: every unknown kind is found **before anything changes**.
-4. **Register assets**, then **apply**: replace the committed and saved levels in one commit, in the fixed order (scene
+4. **Register assets**, then **apply**: replace the committed and saved levels in one engine transaction with a
+   checkpoint (one undo step: undoing an open restores the scene before it), in the fixed order (scene
    and component options first, since their effect is baked into the cells; behaviors; data; sequences; selections;
    view; the current snapshot).
 5. **Report**: one message with counts ("opened; 3 parts could not be made: <first issue>"), the rest in the log. A
@@ -226,19 +242,21 @@ const { session, issues } = translateV5(JSON.parse(text), { translators: composi
 const json = sessionCodecs.json.encode(session);
 
 // An extension registers its translator with its kinds.
-export const AnvilExtension = defineStructExtension({
-    name: 'anvil',
+export const AnvilExtension: StructExtension = {
+  id: 'anvil', title: 'Membrane orientation',
+  session: {
     kinds: [MembraneOrientationKind],
-    v5: { 'ms-plugin.membrane-orientation-3d': (cell, ctx) => ctx.node('anvil:membrane-orientation', cell.params) },
-});
+    translate: [{ v5: 'ms-plugin.membrane-orientation-3d', to: (cell, ctx) => ctx.node('anvil:membrane-orientation', cell.params) }],
+  },
+};
 
 // Snapshots: a step is a patch over the levels it includes.
 await plugin.commands.run('snapshot.add', { title: 'Binding site', include: ['data', 'camera'] });
 await plugin.commands.run('snapshot.apply', { id: 'binding-site' }); // viewing: no undo step
-const steps = plugin.session.state.value.snapshots.children;            // read-only, reactive
+const steps = plugin.models.snapshots.steps.value;                       // read-only, reactive
 ```
 
-- **Views**: `view` keeps a camera per view id (plugin-context.md, Views); a session saved with one view opens in a
+**Views**: `view` keeps a camera per view id (plugin-context.md, Views); a session saved with one view opens in a
   plugin with one, a camera for a view that is not attached is kept and applied when a view of that id attaches, and a
   step's camera names its view (default `'main'`).
 
@@ -246,12 +264,13 @@ const steps = plugin.session.state.value.snapshots.children;            // read-
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `session.form` | `archive` when a held file exists, else `tree` | a session that reopens | always ask |
-| `session.maxHeldBytes` | 1 GiB | a browser holds the zip in memory | host's |
-| `session.include` | data, scene, behaviors, sequences, camera; selections off | what a person expects back | per save |
-| `session.stepForm` | patch, full state past half the base's size | small files, stable steps | always full |
-| `history.applyBudgetMs` | 500 | a step that takes longer is said, undo stays on | off |
-| `session.encoding` | JSON; MessagePack when a column exceeds 64 kB | readable by default | always MessagePack |
+| `config.session.form` | `archive` when a held file exists, else `tree` | a session that reopens | always ask |
+| `config.session.maxHeldBytes` | 1 GiB | a browser holds the zip in memory | host's |
+| `config.session.include` | data, scene, behaviors, sequences, camera; selections off | what a person expects back | per save |
+| `config.session.stepForm` | patch, full state past half the base's size | small files, stable steps | always full |
+| `config.history.applyBudgetMs` | 500 | a step that takes longer is said, undo stays on | off |
+| `config.session.encoding` | JSON; MessagePack when a column exceeds 64 kB | readable by default | always MessagePack |
+| `config.session.inlineMaxBytes` | 64 kB | past it, raw data, columns and bundles are assets | a host's |
 
 ## Rejected alternatives
 
@@ -260,32 +279,32 @@ const steps = plugin.session.state.value.snapshots.children;            // read-
   than carrying it.
 - **MolViewSpec as the session.** It cannot hold what the plugin built that MVS does not describe (extension cells,
   cell state, component options, behaviors, undo revisions); extending it would fork MVS.
-- **The state tree as the truth, serialized at save.** Simpler at first, but undo then needs its own snapshots of the
-  state tree, a session and a checkpoint drift apart, and every change outside the commands goes unseen. Kept as the
-  fallback if the patch bridge proves costly (Tensions).
+- **The session tree as the truth for `data`, commits bridged into the engine as patches** (the first draft): the
+  engine writes the data tree outside commands, has no positional insert or reorder, and its refs are not repr ids, so
+  the tree would be read back on every settle (a second truth and a whole-tree diff). Kept as a replacement-list row.
 - **Selections as index bundles.** Tied to one structure's hash and unit layout; a query survives a rebuild.
 - **The behavior tree in the file.** The composition decides which behaviors exist; a session sets only their settings.
 
 ## Consequences
 
-- `@molstar/struct-plugin` gains a session module: the language (generated from the composition's registry), codecs,
-  the archive, `session.save`, `session.open`, `session.clear`, the v5 translator, the MVS bridge, and the patch bridge
-  to the state tree. `plugin-context.md` and `commands.md` take its commands; `composition.md` its registry of
+- `@molstar/struct-plugin` gains a session module: the language (generated from the composition's listed
+  transformers), codecs, the archive, the ref ↔ id map, `session.save`, `session.open`, `session.clear`, the v5
+  translator and the MVS bridge. `plugin-context.md` and `commands.md` take its commands; `composition.md` its registry of
   translators; `formats.md` the sniffing on open; `extensions.md` how an extension adds kinds and translators.
 - `@molstar/core/repr` may need: a language generated at run time from a registry (its kinds not known at build time),
   and a check for ids unique across a level (or the plugin's own check). Each is the author's call (packages draft).
 - The MVS runtime builds cells through the new context's builder (its port is `plugin-context.md`'s).
-- Performance representatives: open, save and translate a session of 2,000 cells and 20 steps; a checkpoint at 10,000
-  cells (no allocation proportional to the scene); undo of a one-cell change (proportional to the change).
+- Performance representatives (budgets in plugin-context.md, Performance): open, save and translate a session of 2,000
+  cells and 20 steps; a checkpoint at 10,000 cells (time and bytes); undo of a one-cell change.
+- Slice 0's spike: save then open round-trips every built-in transformer's params; the non-JSON ones listed.
 - Edge cases: a session needing a missing extension; a held file missing in the tree form; a v5 file with unknown
   transformer ids; a bundle whose structure differs; a step whose patch no longer applies to its base (the step is said
   stale and offered as Retake); a partial camera; two refs that remap to the same id; a cell failing to build on open.
 
 ## Tensions
 
-- **The patch bridge.** Every commit goes session tree → patch → state builder. Its cost and the cases where a
-  transformer's params are not plain data (functions, live objects) decide whether the session tree can be the truth;
-  measured first in the plugin's first slice, with the fallback above.
+- **Checkpoints of the engine's tree** cost with the scene (not shared structure); bounded by count and bytes, and
+  the reason the session tree as the truth stays on the replacement list.
 - **Generated language vs a fixed one.** A language generated from the registry validates exactly what the composition
   builds, but its version moves with every transformer; the language's own version covers only the levels and the cell
   namespace, the transformers' params are versioned by the extensions that own them.
@@ -304,7 +323,7 @@ report: covered by `selections` and `scene`; it also explains layout loss, which
 |---|---|
 | one language, its levels and their places | plugin › Session |
 | cells as nodes, `cell:` namespace, ids as refs | plugin › Session › Data |
-| the session tree as the truth, checkpoints as revisions | plugin › Session › Runtime |
+| the engine's tree as the truth for `data`, serialized at save; the plugin's levels repr-native | plugin › Session › Runtime |
 | snapshots as steps | plugin › Session › Snapshots |
 | assets and the archive | plugin › Session › Archive |
 | opening, its order and report | plugin › Session › Opening |
@@ -313,8 +332,8 @@ report: covered by `selections` and `scene`; it also explains layout loss, which
 
 ## Gate questions
 
-1. **The session tree as the truth** (the state tree its runtime, commits as patches), with "serialize at save" as the
-   fallback if the bridge costs? Recommended: yes, measured in the first slice.
+1. ~~The session tree as the truth~~: decided (review 1, A1): the engine's tree is the truth for `data`, serialized at
+   save; the plugin's own levels repr-native.
 2. **Cell state in the `cell:` namespace** (`cell:hidden`, `cell:tags`) rather than a nested params group? Recommended:
    yes.
 3. **Snapshots as steps** (patch or full state per step) rather than v5's whole state per entry? Recommended: yes, as

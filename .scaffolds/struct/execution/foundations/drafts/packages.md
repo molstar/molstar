@@ -36,8 +36,8 @@ The app's package name follows the repository's app convention (`kind: app` in t
 ```
 apps/struct-viewer ──► struct-viewer ──► struct-plugin ──► plugin (core), mvs (runtime), seqx-core, model, graphics, io, core
                           │                    │
-                          ├──► ui (views)       └──► ui (headless models only)
-                          └──► seqx-viewer
+                          ├──► ui (views)       ├──► ui (headless models only)
+                          └──► seqx-viewer      └──► seqx-viewer (headless modules only)
 extensions/<x>/src/struct-plugin.ts ──► struct-plugin
 extensions/<x>/src/struct-viewer.tsx ──► struct-viewer (+ struct-plugin)
 ```
@@ -46,8 +46,10 @@ extensions/<x>/src/struct-viewer.tsx ──► struct-viewer (+ struct-plugin)
   React UI), `@molstar/mvs`, `@molstar/seqx-core`, and `@molstar/ui`'s headless models only: `commands` (the manager,
   registry, keymap, invocation), `history`, `log`, `status`, `forms` (`ParamsFormModel`). Why: the plugin's commands,
   undo, log and status are those models; a custom UI then binds the same objects the default one does. It imports no
-  `.tsx`, no `@molstar/ui/dom`, no `@molstar/ui/shell` or `stage` (the UI's), no `@molstar/seqx-viewer` (the plugin
-  holds the SeqViewSpec document and the structure side of the link; the viewer draws it).
+  `.tsx`, no `@molstar/ui/dom`, no `@molstar/ui/shell` or `stage` (the UI's). From `@molstar/seqx-viewer` it imports
+  only its headless modules: the spec model (the history participant), the ports, the structure link
+  (`StructureSide`) and `createSeqViewer` with no target (headless); never its views. Why: those live in seqx-viewer
+  today (review 1); moving them into seqx-core is the alternative, the author's call with Seq\*.
 - **`@molstar/struct-viewer`** imports `@molstar/struct-plugin`, `@molstar/ui` (any module), `@molstar/seqx-viewer`,
   and nothing of `@molstar/plugin` directly (the engine is the plugin's: `plugin-context.md`, Guardrail 1).
   `@molstar/graphics` only for what the canvas host needs (the canvas element's attach), through the plugin's canvas
@@ -65,8 +67,9 @@ Biome `noRestrictedImports` overrides (architecture, not style):
 
 | Files | Forbidden |
 |---|---|
-| `packages/struct/plugin/**` | `@molstar/ui/dom*`, `@molstar/ui/shell*`, `@molstar/ui/stage*`, `@molstar/ui/components/*`, `@molstar/ui/react*`, `@molstar/ui/elements/*`, `**/*.tsx`, `@molstar/seqx-viewer*`, `@molstar/plugin-ui*`, `@molstar/struct-viewer*`, `rxjs` (except the engine bridge, `src/engine/bridge*.ts`) |
+| `packages/struct/plugin/**` | `@molstar/ui/dom*`, `@molstar/ui/shell*`, `@molstar/ui/stage*`, `@molstar/ui/components/*`, `@molstar/ui/react*`, `@molstar/ui/elements/*`, `**/*.tsx`, `@molstar/seqx-viewer`'s view modules (its headless modules allowed by path), `@molstar/plugin-ui*`, `@molstar/struct-viewer*`, `rxjs` (except the one engine bridge file, `src/engine/bridge.ts`: plugin-context.md, Guardrail 4) |
 | `packages/struct/viewer/**` | `@molstar/plugin/*`, `@molstar/plugin-ui*`, `rxjs` |
+| `apps/struct-viewer/**` | `@molstar/plugin/*`, `rxjs` |
 | `packages/extensions/*/src/struct-plugin*.ts` | `@molstar/struct-viewer*`, `@molstar/ui/dom*`, `**/*.tsx` |
 
 `check:workspace` keeps the dependency direction; `inventory.json` gets the four packages; the root `tsconfig.json`
@@ -87,8 +90,8 @@ The recommendation is per row.
 | `dom/drop-target` | a per-element file drop target (the shell's whole-area drop exists) | yes | **add** (small; Home's drop zone, a volume card) |
 | `forms`: the complete params form | `ParamsForm` today draws flat fields only (text, boolean, select, number, slider); a structure viewer's params are among the deepest in Mol\* (representation and theme params are mapped unions of groups). The addition: a renderer for every `ParamDefinition` type with nesting, folds and "N at default" summaries, and one **editor registry** (by param type, by field format, by provider) read by every form (below) | yes: settings, command forms, any inspector | **add** (slice 1: the scene inspector needs it); the largest `@molstar/ui` item |
 | `components/preview-card` | a card frame with a preview area, a size readout and a footer of actions | maybe | **don't add yet**: the export card composes `SectionList`, `Segmented`, `ParamsForm` and `ActionFooter`; promote when a second card needs the frame (§promote-on-reuse) |
-| storage adapter | a namespaced `localStorage` store implementing the models' stores (layout, keymap, recents) that tolerates throwing | yes | **add** (tiny); the plugin's `storage` port default uses it |
-| `commands`: `CommandManager.run(id, args)` | run a registered command by id with typed args, returning its result (no invocation UI) | yes: every headless host and test | **add** ([commands.md](commands.md)) |
+| storage adapter | a namespaced store implementing the models' stores (layout, keymap, recents) over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | yes | **add** (small); used by the app's `browserStorage()`, never the plugin's default (the plugin's default is memory) |
+| `commands`: `CommandManager.run(id, args, options)` and concurrency | run a registered command by id with typed args, returning its result (no invocation UI), with an `AbortSignal` and `dryRun`; today the manager holds one run in flight and refuses others: `view` and `read` runs go beside a running `commit`, commits queue | yes: every headless host and test, a click during a load | **add** (slice 1; review 1, A3) ([commands.md](commands.md), [plugin-context.md](plugin-context.md), Commands and undo) |
 | `commands`: non-flat params in the menu's fold | the command menu's Options fold renders the full `ParamsForm` (groups, lists, mapped params) for a command whose params are not flat | yes | **add**, with the `editors` row above ([commands.md](commands.md), [ux-principles.md](ux-principles.md)) |
 | `stage`: crop box | a drag-to-size box over the stage with handles and a size readout (the image export's crop) | maybe | **keep in the viewer** until a second user ([views.md](views.md)) |
 
@@ -150,7 +153,7 @@ packages/struct/plugin/
   src/
     plugin.ts                createStructPlugin, StructPlugin
     spec.ts                  StructPluginSpec, StructFeature, StructExtension, DefaultStructPluginSpec, MinimalStructPluginSpec
-    engine/                  the engine spec, the bridge (shape adapters; no rxjs), adapters
+    engine/                  the engine spec, the bridge (`bridge.ts`, the only rxjs), adapters
     models/                  scene, selection, focus, hover, camera, snapshots, session, history, log, tasks, settings, ...
     commands/                one file per area: structure, selection, focus, measure, volume, export, session, ...
     session/                 the language, save, open, the v5 translator
@@ -184,8 +187,6 @@ None: packages and layers are not configurable.
 
 ## Tensions
 
-- **`@molstar/ui`'s `commands` index re-exports a view** (the help view); the plugin imports the models by their
-  modules, not the index, or the index is split. Settled in slice 1.
 - **The app's package name** `@molstar/struct-viewer-app` vs `@molstar/struct-viewer` (taken by the library);
   recommended the former.
 
@@ -209,8 +210,11 @@ None: packages and layers are not configurable.
 
 ## Gate questions
 
-1. **The `@molstar/ui` additions**: tree, grouped list, toast host, tasks view, drop target, form editors, storage
-   adapter recommended; tabs when needed; preview card not yet. Which do you approve?
+1. **The `@molstar/ui` additions**: `CommandManager.run` with concurrency (decided, review 1 A3), the complete params
+   form, tree, grouped list, toast host, tasks view, drop target, storage adapter recommended; tabs when needed;
+   preview card not yet. Which do you approve?
+6. **The plugin imports seqx-viewer's headless modules** by path, or they move into seqx-core: recommended the
+   former now, the move with Seq\*'s next slice.
 2. **The plugin imports `@molstar/ui`'s headless models** (commands, history, log, status, forms): recommended yes.
 3. **Extensions' two entry points** (`src/struct-plugin.ts`, `src/struct-viewer.tsx`) in the extension's own package:
    recommended yes.

@@ -38,7 +38,7 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-LOAD-6 | Load a volume | From URL, data or file with format; iso levels (absolute or relative to sigma, color, opacity); which volume of a multi-volume file; lazy reading of only what the view needs | `data.load-volume` / Home form, command | planned | default iso 1.5 sigma |
 | F-LOAD-7 | Load MolViewSpec | `.mvsj` and `.mvsx` (a zip) from URL, data, file or drop; options: keep the camera or only its orientation, append the snapshots to the list or replace it, which snapshot first, the Mol\* MVS extensions on or off | `data.load-mvs` over the MVS runtime / Home, drop, command | planned | its snapshots become the snapshot list (F-SNAP-*) |
 | F-LOAD-8 | Load SeqViewSpec | A sequence document (JSON or its archive) loads into the sequence view and links to the matching loaded structure; structures an archive carries open as files | `data.load-svs` / drop, command | new | on the current Seq\* |
-| F-LOAD-9 | Load actions from the registry | Each loading action the registry holds (download structure, download density, load trajectory, open session, extensions') is a form with its own apply label, busy state and Reset | `load.action` / Home blocks | planned | the first is open |
+| F-LOAD-9 | Load actions from the registry | Each loading action the registry holds (download structure, download density, load trajectory, open session, extensions') is a form with its own apply label, busy state and Reset | `data.run-action` / Home blocks | planned | the first is open |
 | F-LOAD-10 | Lazy owners of formats | A file owned by a lazily loaded extension (particles, kinemage, scripts) loads that extension first, then the file; a file whose extension does not name its owner is sniffed | extension stubs / none | planned | |
 | F-LOAD-11 | Default hierarchy on load | A structure opens as its first assembly when there is one, else the model, with a representation preset chosen by size; another hierarchy preset (all models, unit cell, supercell, crystal contacts) or representation preset can be chosen at load and later | presets in the plugin / load forms, structure menu | planned | design: presets.md |
 | F-LOAD-12 | Annotation offer after load | A structure that carries an annotation beyond the built-ins (confidence, quality, validation) gets a one-line offer "<label> has <annotation>" with Show (one step) and Dismiss; each structure asked once | annotations model / Home line | planned | |
@@ -62,7 +62,7 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-SCENE-4 | Search and selection filter | A search field filters rows (after a short pause; lazy contents searched into); a chip limits rows to the structures, components and representations holding the selection; Backspace in the empty field removes the chip; the chip clears with the selection | scene filter model / tree header | planned | |
 | F-SCENE-5 | Inspector | A fixed-height pane under the tree for the picked node: facts, quick settings, the parameters form, contents, levels, transfer function, extensions' sections; a hint when nothing is picked; the picked node's removal closes it | inspector model / inspector view | planned | |
 | F-SCENE-6 | Rename | Components (and other user-named nodes) renamed in the inspector title; Enter renames, Esc cancels without closing the panel | `component.rename` / inspector | planned | |
-| F-SCENE-7 | Contents | Expanding Entities lists entities then chains with counts (entities, chains, residues, atoms, models); an entity row: kind dot, name, chains, atoms; menu: Select, Focus, Make a component; an eye hides an entity or chain | `contents.get`, `contents.visibility` / tree rows | planned | |
+| F-SCENE-7 | Contents | Expanding Entities lists entities then chains with counts (entities, chains, residues, atoms, models); an entity row: kind dot, name, chains, atoms; menu: Select, Focus, Make a component; an eye hides an entity or chain | `contents.get`, `contents.set-visibility` / tree rows | planned | |
 | F-SCENE-8 | Extension rows | Extensions add rows under a structure's Other group or elsewhere: label, line, optional eye (turning it on picks the row), one row height, shown only when it applies | row contributions / tree | planned | |
 | F-SCENE-9 | Scene as text | The scene described in words for a host or a log | `scene.describe` / none | planned | |
 | F-SCENE-10 | Scene model | The scene as data derived from the session tree: nodes with stable ids, kinds, labels, tags, visibility, state; lazy groups and facts; one changed node re-derives one node | `plugin.models.scene` / the scene panel | new | a host's own panel reads the same model |
@@ -76,14 +76,14 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
 | F-STRUCT-1 | Structure menu | Preset, Assembly (when more than the deposited model), Crystal symmetry (mates, unit cells, off, when a space group is known), Stream density (when available), extensions' offers, Reset transform, Remove | structure commands / row menu | planned | |
-| F-STRUCT-2 | Assembly and symmetry | Model, assembly n, symmetry mates by radius, unit cells with cells around, custom symmetry generators; editable at any time | `structure.assembly`, `structure.symmetry` / inspector form | planned | radius 5 Å, 1 cell |
-| F-STRUCT-3 | Bonds | Where bonds come from (built-in, perception, others), with each provider's options | `structure.bonds` / inspector field | planned | hidden when only the built-in exists |
-| F-STRUCT-4 | Unit cell | Show or hide the unit cell as its own row, with color and opacity | `structure.unit-cell` / row, inspector | planned | |
-| F-STRUCT-5 | Presets and quick styles | A command per representation preset (auto, atomic detail, polymer cartoon, polymer and ligand, protein and nucleic, coarse surface, illustrative, molecular surface, level of detail, mesoscale, empty) and per quick style (default, cartoon, spacefill, surface; looks plain and illustrative) | `structure.preset`, `styles.apply` / Preset and Styles buttons opening the command group | planned | design: presets.md |
-| F-STRUCT-6 | Transform a structure | Move or rotate a structure about its center by values, or reset | `structure.transform`, `structure.transform-reset` / inspector form | planned | |
+| F-STRUCT-2 | Assembly and symmetry | Model, assembly n, symmetry mates by radius, unit cells with cells around, custom symmetry generators; editable at any time | `structure.set-assembly`, `structure.set-symmetry` / inspector form | planned | radius 5 Å, 1 cell |
+| F-STRUCT-3 | Bonds | Where bonds come from (built-in, perception, others), with each provider's options | `structure.set-bonds` / inspector field | planned | hidden when only the built-in exists |
+| F-STRUCT-4 | Unit cell | Show or hide the unit cell as its own row, with color and opacity | `structure.show-unit-cell` / row, inspector | planned | |
+| F-STRUCT-5 | Presets and quick styles | A command per representation preset (auto, atomic detail, polymer cartoon, polymer and ligand, protein and nucleic, coarse surface, illustrative, molecular surface, level of detail, mesoscale, empty) and per quick style (default, cartoon, spacefill, surface; looks plain and illustrative) | `structure.apply-preset`, `structure.apply-style` / Preset and Styles buttons opening the command group | planned | design: presets.md; wrapped (engine) presets apply for real with no hover preview, pure ones preview |
+| F-STRUCT-6 | Transform a structure | Move or rotate a structure about its center by values, or reset | `structure.transform`, `structure.reset-transform` / inspector form | planned | |
 | F-STRUCT-7 | Remove | Remove a structure; with several loaded it needs a name | `structure.remove` / row menu | planned | |
 | F-STRUCT-8 | Several current structures | Operations apply to a named structure, else the focused one, else the one holding the selection, else every loaded one; a one-structure operation takes the only one or fails ambiguous; the result says which rule chose | target scoping in the plugin / none | planned | |
-| F-STRUCT-9 | Custom properties | Computed properties (secondary structure, interactions, valence, accessible surface, SIFTS) turned on or off per model or structure | `structure.properties` / inspector | planned | |
+| F-STRUCT-9 | Custom properties | Computed properties (secondary structure, interactions, valence, accessible surface, SIFTS) turned on or off per model or structure | `structure.compute-properties` / inspector | planned | |
 
 ## Components (COMP)
 
@@ -92,8 +92,8 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-COMP-1 | Add a component | From a target (the selection, a keyword, a query, an address), with an optional label and an initial representation or none; the same structure and target does not duplicate | `component.add` / row menu, selection bar, command | planned | label "Selection" from the selection |
 | F-COMP-2 | Modify by selection | Include, subtract or intersect the current selection; three icons on the row, disabled with nothing selected | `component.modify` / row icons | planned | |
 | F-COMP-3 | Component menu | Add representation… (the command prefilled with this component), Set coloring… (prefilled; a keyword target for preset components), Modify by selection, Select this, Remove last in danger color | component commands / row menu | planned | |
-| F-COMP-4 | Show, hide, remove, list | Per component | `component.visibility`, `.remove`, `.list` / eye, menu | planned | |
-| F-COMP-5 | Hide entities and chains | Hide an entity or chain from the components without removing it; an emptied component comes back when shown | `contents.visibility` / entity rows | planned | |
+| F-COMP-4 | Show, hide, remove, list | Per component | `component.set-visibility`, `.remove`, `.list` / eye, menu | planned | |
+| F-COMP-5 | Hide entities and chains | Hide an entity or chain from the components without removing it; an emptied component comes back when shown | `contents.set-visibility` / entity rows | planned | |
 
 ## Representations (REPR)
 
@@ -102,14 +102,15 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-REPR-1 | Show as | Show a component as a type (cartoon, ball-and-stick, surface, …) with the type's parameters; changing type starts from the new type's defaults and keeps opacity | `representation.set` / command form with a type grid, row menu | planned | the command's own form (EC: custom parameter UI) |
 | F-REPR-2 | Update, remove, show, hide | By component and type, all of them, or by node | `representation.update`, `.remove`, `.visibility` / inspector, row | planned | |
 | F-REPR-3 | Quick settings | Over a representation's form: the type as an icon strip, the color theme as tiles painted with the theme's colors on this structure (uniform: a swatch row; the full picker behind a chevron), opacity, size; a drag is one undo step | representation quick model / inspector strip | planned | sliders hidden for types without them |
-| F-REPR-4 | Color a target | A uniform color or a registered theme on any target; only themes that apply are offered; the theme picker shows painted tiles, a search, and keyboard order | `representation.color`, `representation.color-theme` / command form, quick settings | planned | |
-| F-REPR-5 | Style layers | Color, transparency, glow, material, clipping exclusion and size layers over any target, without changing components; a list with swatch, where, value in words, inline edit, remove, Clear all | `representation.layer-*` / Selection panel section | planned |; layers as nodes: F-REPR-11, themes.md |
-| F-REPR-6 | Default data palette | Categorical themes take a palette: the default, the Mol\* standard one, or colorblind-safe (Okabe-Ito); kept in the session's scene level (`scene.palette`, themes.md); a session without one opens with the standard one | `representation.palette` / Settings, URL | planned | |
+| F-REPR-4 | Color a target | A uniform color or a registered theme on any target; only themes that apply are offered; the theme picker shows painted tiles, a search, and keyboard order | `representation.color`, `representation.color-by` / command form, quick settings | planned | |
+| F-REPR-5 | Style layers | Color, transparency, glow, material, and clipping exclusion layers over any target, without changing components; a list with swatch, where, value in words, inline edit, remove, Clear all | `representation.layer-*` / Selection panel section | planned |; layers as nodes: F-REPR-11, themes.md |
+| F-REPR-6 | Default data palette | Categorical themes take a palette: the default, the Mol\* standard one, or colorblind-safe (Okabe-Ito); kept in the session's scene level (`scene.palette`, themes.md); a session without one opens with the standard one | `representation.set-palette` / Settings, URL | planned | |
 | F-REPR-7 | Color legend | The legend of a representation's color theme, with the theme's help text | theme legend from the registry / inspector, legend card | planned | |
 | F-REPR-8 | Procedural animation | Wiggle with speed and amplitude presets (uniform, by B-factor or RMSF, none) | `representation.wiggle` / inspector | planned | |
 | F-REPR-9 | Themes as providers | Color and size themes from the registry and extensions, each with params in the one form, an "applies to" check per structure, a legend and the data it needs (attached on apply) | `models.themes` / theme picker, inspector | planned | refines F-REPR-4, F-REPR-7 |
 | F-REPR-10 | Painted previews | Each theme's tile painted with the colors it would give this structure, computed headless, cached by structure version and params, within a frame budget | `models.themes.preview` / theme picker tiles | planned | |
 | F-REPR-11 | Layers as nodes | Style layers are nodes under a structure's looks node with a target query, a kind and a value; later wins within a kind; compiled into the engine per representation; apply to representations added later | `models.layers`, `representation.layer-*` / Selection tab | planned | refines F-REPR-5 |
+| F-REPR-12 | Size layers | Size layers over a target | — | deferred | the engine has no size layer; an engine addition; trigger: the engine gains one |
 
 ## Look (LOOK)
 
@@ -117,27 +118,27 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 |---|---|---|---|---|---|
 | F-LOOK-1 | Scene defaults | Hydrogens, quality, ignore light, material, solid surface, interior, animation, clip, interactions: values every representation follows unless it has its own; changing one reaches those on the old default and keeps the rest | `look.set`, `look.get`, `look.reset` / Look popover | planned | |
 | F-LOOK-2 | Overrides | A value other than the default is an override (read from the parameters, not stored apart); marks on the popover and tree rows; each override offers "Use default" and "Apply to all"; the node inspector has the same form scoped to it | look model / marks, inspector | planned | |
-| F-LOOK-3 | Canvas and UI themes apart | The canvas background is the look (saved); the UI theme is the person's; theme colors never change with dark mode | canvas look, viewer preference / Settings | planned | `canvas.background.followUi` for hosts |
+| F-LOOK-3 | Canvas and UI themes apart | The canvas background is the look (saved); the UI theme is the person's; theme colors never change with dark mode | canvas look, viewer preference / Settings | planned | `config.canvas.background.followUi` for hosts |
 
 ## Annotations (ANNOT)
 
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
-| F-ANNOT-1 | List and apply | What a structure carries (B-factors, secondary structure, extensions' providers) and applying one as color | `annotations.list`, `annotations.apply` / offer line, structure menu | planned | |
+| F-ANNOT-1 | List and apply | What a structure carries (B-factors, secondary structure, extensions' providers) and applying one as color | `annotation.list`, `annotation.apply` / offer line, structure menu | planned | |
 
 ## Selection (SEL)
 
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
-| F-SEL-1 | Interact and Select modes | A canvas switch: Interact (click focuses, drag rotates) or Select (click selects, with the picking level as a badge) | `select.mode` / canvas switch | planned | Interact by default |
-| F-SEL-2 | Picking level | What a click selects: atom, residue, chain, entity, structure, and the multi-instance levels; a menu over the switch; choosing a level turns Select on | `select.granularity` / mode menu | planned | residue |
-| F-SEL-3 | Canvas gestures | Shift+click adds; Shift+click a second residue selects everything between; click on empty space clears; a tool's own handles claim their clicks | interactivity in the plugin / canvas | planned | |
-| F-SEL-4 | Select by target | Replace, add, remove or intersect with a keyword, an address list, or query text; an empty result fails not-found and changes nothing | `select.set` / command | planned | |
-| F-SEL-5 | All, clear, invert, around, expand | Everything; nothing; the complement; the surroundings within a radius as whole residues; to whole residues, chains or entities | `select.all`, `.clear`, `.invert`, `.around`, `.expand` / commands, menus | planned | radius 5 Å |
+| F-SEL-1 | Interact and Select modes | A canvas switch: Interact (click focuses, drag rotates) or Select (click selects, with the picking level as a badge) | `selection.set-mode` / canvas switch | planned | Interact by default |
+| F-SEL-2 | Picking level | What a click selects: atom, residue, chain, entity, structure, and the multi-instance levels; a menu over the switch; choosing a level turns Select on | `selection.set-granularity` / mode menu | planned | residue |
+| F-SEL-3 | Canvas gestures | Shift+click extends from the last picked; Cmd/Ctrl+click toggles, in both modes (Interact selects only with a modifier); a press that moved past the click slop is a rotate and clears nothing; a click on empty space clears in Select mode with Restore; right-click opens the atom menu; a tool's handles claim their clicks | interactivity in the plugin / canvas | planned | A5; ux-principles.md's matrix |
+| F-SEL-4 | Select by target | Replace, add, remove or intersect with a keyword, an address list, or query text; an empty result fails not-found and changes nothing | `selection.set` / command | planned | |
+| F-SEL-5 | All, clear, invert, around, expand | Everything; nothing; the complement; the surroundings within a radius as whole residues; to whole residues, chains or entities | `selection.all`, `.clear`, `.invert`, `.around`, `.expand` / commands, menus | planned | radius 5 Å |
 | F-SEL-6 | Select command group | A group with a shared mode (Replace, Add, Remove, Intersect) under the input; "By query" lists the registry's queries by category; "In the loaded structures" lists entities, chains, ligands and other residues, elements, made on demand; the highlighted row lights its atoms and says its count | generated commands / command menu | planned | "Nothing is loaded." when empty |
 | F-SEL-7 | Target words | Keywords in any case and number (all, polymer, protein, nucleic, ligand, ion, water, branched, coarse, selection, focus) | target reader / none | planned | |
 | F-SEL-8 | Addresses | Author numbering read permissively (`A/120`, `A 120-130`, trailing comma), atoms by name, id, index, element, instance | target reader / none | planned | |
-| F-SEL-9 | Query languages | Query text in PyMOL (default), VMD, Jmol, MolScript or MolQL JSON; a host bundles fewer; the language field shows only while the text reads as a query | language entries in the spec / target fields | planned | |
+| F-SEL-9 | Query languages | Query text in PyMOL (the default composition's default), VMD, Jmol, MolScript (the minimal composition's only one) or MolQL JSON; a host bundles fewer; the language field shows only while the text reads as a query | `config.targets.languages`, `config.targets.defaultLanguage` / target fields | planned | selection.md settles the default |
 | F-SEL-10 | Selection bar | While something is selected: Unfocus (when focused), the summary as a menu (Focus, Show in the scene tree, Make a component, extensions' rows, More in the Selection panel), Clear | selection model / canvas bar | planned | |
 | F-SEL-11 | Selection panel | The summary in Mol\* words, a line per structure, Focus and Clear; empty: how to select; folded sections for style, make a component, measure and label, superpose, clipping, move | selection model / Selection tab | planned | |
 | F-SEL-12 | Selection history | The order of additions, used by measurements and superposition; remapped when a structure changes, dropped with it | selection manager / measure points | planned | |
@@ -145,6 +146,8 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-SEL-14 | Named selections | The selection saved under a name as a query (an address list where it fits), applied again later; in the session, an undo step | `selection.save-named`, `.apply-named`, `.remove-named` / Select group, target field | new | replaces "groups" |
 | F-SEL-15 | Keywords by extensions | An extension adds target keywords with a description and an expression; unknown without it | keyword registry / target field completions | new | |
 | F-SEL-16 | Numbering | Addresses read author numbering by default, label numbering by a prefix or an option; picks and labels print in the same numbering | target reader / hover label, target field | new | `targets.numbering` |
+| F-SEL-17 | Selection history | Replacing or clearing a selection keeps the one before (bounded); "Selection cleared · Restore" after a clear; Previous selection in the menu | `selection.previous` / selection bar, Selection | new | review 1, A5 |
+| F-SEL-18 | Atom menu | Right-click (long press on touch) an atom or residue, in both modes: Select, Add to selection, Focus, Show surroundings, Color…, Show as…, Measure from here, Make a component, Copy address; extensions add rows | commands / canvas menu | new | A5 |
 
 ## Focus, highlight, hover (FOCUS)
 
@@ -156,6 +159,7 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-FOCUS-4 | Highlight | Highlight a target from code (and in the sequence) and clear it | `highlight.set`, `highlight.clear` / none | planned | |
 | F-FOCUS-5 | Marks | A view puts residue ranges on the 3D view and the sequence until cleared, per owner, in two tones; optionally dims the rest and zooms the sequence; not selection, not a step, not saved | `highlight.mark`, `highlight.unmark` / used by cards | planned | |
 | F-FOCUS-6 | Hover label | What is under the pointer, in the canvas corner (clear of panels and toolbar) or beside the cursor; long labels cut and faded; long press on touch | label providers in the plugin / stage hover label | planned | corner |
+| F-FOCUS-8 | Keep this view | The focus (transient) made a component with the focus look, so a session keeps it; saving while focused says focus is not saved, with this as the action | `focus.keep` / selection bar | new | review 1; EC-186 |
 
 ## Hover and interaction (HOVER)
 
@@ -163,7 +167,7 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 |---|---|---|---|---|---|
 | F-HOVER-1 | One hover everywhere | A hover from any surface (3D, scene, sequence, selection, command, host) lights the same target on every surface and in the label | `plugin.models.hover`, channels / every view | planned | |
 | F-HOVER-2 | Label lines from extensions | Extensions add lines to the hover label (validation, charge, genome position, NtC class, confidence); the sequence card shows the same | label registry / hover label, sequence card | planned | plain text |
-| F-HOVER-3 | Picking level per gesture | Hover, select, measure, focus and lasso each normalize to their own level; the toolbar sets hover and select | `interaction.set-granularity` / canvas toolbar | planned | |
+| F-HOVER-3 | Picking level per gesture | Hover, select, measure, focus and lasso each normalize to their own level; the toolbar sets hover and select | `selection.set-granularity` / canvas toolbar | planned | |
 | F-HOVER-4 | Highlight channels | Hover, preview, search, measurement and owners' marks lit at once with their own colors and priority | channels / every view | planned | |
 | F-HOVER-5 | Touch and pen hover | Press and hold shows the label and lights the target; a pen hovers where the device reports it | interaction / stage | planned | |
 
@@ -171,25 +175,26 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
-| F-MEAS-1 | Measure and label | From the latest selections in order (the first four; shown, reorderable, removable, click focuses): distance (2), angle (3), dihedral (4), label (1), orientation and plane of the whole selection; each button enabled once enough points | `measure.distance`, `.angle`, `.dihedral`, `.label`, `.orientation`, `.plane` / Selection panel section | planned | |
-| F-MEAS-2 | Measurement list | Measurements are scene nodes in their own group (an eye that hides and restores them); listed with icon, label, value, eye, style, remove; the same kind and targets does not duplicate | `measure.list`, `.visibility`, `.remove` / list, tree | planned | |
-| F-MEAS-3 | Options | Distance unit label, text size and color | `measure.options` / section | planned | |
+| F-MEAS-1 | Measure and label | From the latest selections in order (the first four; shown, reorderable, removable, click focuses): distance (2), angle (3), dihedral (4), label (1), orientation and plane of the whole selection; each button enabled once enough points | `measurement.add-distance`, `.angle`, `.dihedral`, `.label`, `.orientation`, `.plane` / Selection panel section | planned | |
+| F-MEAS-2 | Measurement list | Measurements are scene nodes in their own group (an eye that hides and restores them); listed with icon, label, value, eye, style, remove; the same kind and targets does not duplicate | `measurement.list`, `.visibility`, `.remove` / list, tree | planned | |
+| F-MEAS-3 | Options | Distance unit label, text size and color | `measurement.set-options` / section | planned | |
+| F-MEAS-4 | Measure tool | A tool mode (M, the toolbar): picks add points instead of selecting; two atoms a distance, three an angle, four a dihedral; Escape ends | `tool.set` (`measure`) / toolbar, hint | new | review 1; extensions' place "Tool mode" |
 
 ## Superposition (SUP)
 
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
-| F-SUP-1 | Superpose | With two or more structures: by chains (sequence alignment, trace only), TM-align, UniProt/SIFTS, ligands, atoms in selection order; what each structure contributes, with why when unusable; the first is the reference | `superpose.chains`, `.tm-align`, `.db`, `.ligands`, `.atoms` / Selection panel section | planned | |
-| F-SUP-2 | Superposed list | A row per result ("1W0E onto 1TQN by chains, RMSD 0.78 Å"), × puts that structure back, Clear all | `superpose.list`, `superpose.remove` / list | planned | |
+| F-SUP-1 | Superpose | With two or more structures: by chains (sequence alignment, trace only), TM-align, UniProt/SIFTS, ligands, atoms in selection order; what each structure contributes, with why when unusable; the first is the reference | `superposition.by-chains`, `.tm-align`, `.db`, `.ligands`, `.atoms` / Selection panel section | planned | |
+| F-SUP-2 | Superposed list | A row per result ("1W0E onto 1TQN by chains, RMSD 0.78 Å"), × puts that structure back, Clear all | `superposition.list`, `superposition.remove` / list | planned | |
 
 ## Trajectories (TRAJ)
 
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
-| F-TRAJ-1 | Frame row | A structure with several frames says so ("10 models", "frames" for simulations) and has a row: the frame shown 1-based, a scrubber (one request in flight, the latest wins), previous and next (wrapping), play | `trajectory.frame`, `trajectory.get` / tree row, inspector | planned | |
+| F-TRAJ-1 | Frame row | A structure with several frames says so ("10 models", "frames" for simulations) and has a row: the frame shown 1-based, a scrubber (one request in flight, the latest wins), previous and next (wrapping), play | `trajectory.set-frame`, `trajectory.get` / tree row, inspector | planned | |
 | F-TRAJ-2 | Playback | Loop, palindrome or once; seconds per pass; starting one stops the previous; a structure with one frame fails; viewing, not a step | `trajectory.play`, `trajectory.stop` / row, canvas bar | planned | loop, 5 s |
 | F-TRAJ-3 | Canvas trajectory bar | Follows the structure that plays: a compact chip while its row is on screen, the full bar otherwise | trajectory model / canvas bar | planned | |
-| F-TRAJ-4 | Periodic boxes | Molecules whole, into the box, no jumps, or as in the file; centered on the box or on the polymers; periodic images | `trajectory.periodic` / bar menu | planned | |
+| F-TRAJ-4 | Periodic boxes | Molecules whole, into the box, no jumps, or as in the file; centered on the box or on the polymers; periodic images | `trajectory.set-periodic` / bar menu | planned | |
 | F-TRAJ-5 | Models as frames | NMR and other multi-model entries as frames of one structure, or each as its own structure | load option / load forms | planned | |
 
 ## Volumes (VOL)
@@ -197,10 +202,10 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
 | F-VOL-1 | Volume rows | Volumes and their representations (isosurface, direct volume, slice, dots, segments) with eye and remove; facts: grid, voxel size, sigma | `volume.list`, `.visibility`, `.remove`, `.representation` / tree, inspector | planned | |
-| F-VOL-2 | Iso value | In sigma or map units, for a volume or one representation | `volume.isovalue` / levels control, command | planned | 1.5 σ |
+| F-VOL-2 | Iso value | In sigma or map units, for a volume or one representation | `volume.set-isovalue` / levels control, command | planned | 1.5 σ |
 | F-VOL-3 | Levels control | A histogram of map values with a marker per level (drag, arrow keys in sigma steps); a row per level: color, opacity, value in either unit (one unit toggle for all maps), name; negative levels enclose below; one control for loaded maps and streamed channels; a drag is one step | levels model / inspector | planned | |
 | F-VOL-4 | Transfer function | For direct volume: an opacity curve over the values and a color strip with stops (add, remove, drag, keys, snap); colors at peaks; presets from the map statistics | transfer model / inspector | planned | |
-| F-VOL-5 | Density streaming | Per structure: on or off; view (auto: around the structure or the selection; selection; camera target; off), radius, detail, channels (2Fo-Fc, Fo-Fc ±, EM) with their style | `volume.streaming`, `.streaming-view` / Other row, inspector | planned | only for single-model structures that likely have density |
+| F-VOL-5 | Density streaming | Per structure: on or off; view (auto: around the structure or the selection; selection; camera target; off), radius, detail, channels (2Fo-Fc, Fo-Fc ±, EM) with their style | `volume.set-streaming`, `.streaming-view` / Other row, inspector | planned | only for single-model structures that likely have density |
 | F-VOL-6 | Color from another volume | Color a volume's surface by another volume's values | `volume.color-from` / inspector | planned | |
 | F-VOL-7 | Transform a volume | Move or rotate a volume loaded on its own; refused for streamed density, which follows its structure | `volume.transform` / Move section | planned | |
 
@@ -209,9 +214,9 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
 | F-PART-1 | Particle lists | STAR, TBL, NDJSON, EM, Simularium and mmCIF assemblies of particles; a row says count and targets; representation, color, targets, focus, unit cell, source form | `particles.*` / tree, inspector | planned | a lazy feature |
-| F-PART-2 | Targets | What stands for a particle: a file, a PDB id or a URL | `particles.targets` / inspector | planned | |
+| F-PART-2 | Targets | What stands for a particle: a file, a PDB id or a URL | `particles.set-targets` / inspector | planned | |
 | F-PART-3 | Size | Without radii, half the typical nearest-neighbor distance; an explicit size wins | particles model / none | planned | |
-| F-PART-4 | Particle frames | A frame row, play and stop; the canvas bar follows | `particles.frame`, `.play`, `.stop` / row, bar | planned | |
+| F-PART-4 | Particle frames | A frame row, play and stop; the canvas bar follows | `particles.set-frame`, `.play`, `.stop` / row, bar | planned | |
 
 ## Shapes (SHAPE)
 
@@ -233,8 +238,8 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-CLIP-1 | Cuts | Plane, sphere, box, cylinder, cone; each applies to chosen representations, may be inverted; placed from its target; the same cut again returns the existing; changing shape keeps place, direction, twist, size | `clipping.add`, `.update`, `.apply`, `.remove`, `.clear`, `.list` / Clipping section | planned | |
 | F-CLIP-2 | Clipping section | A row per cut (shape, name, what it cuts, drawn toggle, remove); one active cut with its editor (shape strip, flip, what it cuts through, kept whole, position and size, in the scene); settings: by pixel or instance, solid surface, ghost look | clipping model / Selection panel section | planned | |
 | F-CLIP-3 | Handles | 3D handles for the active cut, fixed on-screen size, drawn above the scene; they claim their clicks | gizmo in the plugin / canvas | planned | |
-| F-CLIP-4 | Keep whole | Atoms kept whole around chosen atoms against a cut | `clipping.keep`, `clipping.release` / section | planned | |
-| F-CLIP-5 | Draw a cut | Translucent walls and edges in the scene, saved with the state | `clipping.show` / toggle | planned | |
+| F-CLIP-4 | Keep whole | Atoms kept whole around chosen atoms against a cut | `clipping.keep-whole`, `clipping.release` / section | planned | |
+| F-CLIP-5 | Draw a cut | Translucent walls and edges in the scene, saved with the state | `clipping.show-cut` / toggle | planned | |
 | F-CLIP-6 | Entry points | "Clip…" in the selection menu; "Clip this…" in row menus of components, representations, volumes, particles | commands / menus | planned | |
 
 ## Move by hand (MOVE)
@@ -258,8 +263,8 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-SEQ-1 | Sequence band | A band over the canvas top showing one structure's sequence (tracks or text); hover, selection and focus linked both ways with 3D; past a size, whole chains | link adapter, sequence model / stage top band | new | on the current Seq\*; the adapter between a structure and Seq\* is new |
 | F-SEQ-2 | Which structure | A named structure, else the focused one, else the one whose selection grew last, else the first loaded | `sequence.follow` / Sequence node eye | planned | |
 | F-SEQ-3 | Sequence node | A row under each structure with polymers: what is shown; eye = the band follows it; menu: add track, chains (all, polymers, every copy apart), style, letter colors, follow automatically, legend; children are tracks | `sequence.*` / tree, inspector | planned | |
-| F-SEQ-4 | Tracks and colors | Ruler, letters, secondary structure by default; extensions add tracks; a track's colorings color the 3D polymer; letter schemes; legend; "N hidden" with Show all | `sequence.track.*`, `sequence.colors` / band, inspector | planned | |
-| F-SEQ-5 | Show or hide | No sequence, text, tracks | `sequence.none`, `.text`, `.tracks` / canvas button | planned | |
+| F-SEQ-4 | Tracks and colors | Ruler, letters, secondary structure by default; extensions add tracks; a track's colorings color the 3D polymer; letter schemes; legend; "N hidden" with Show all | `sequence.track.*`, `sequence.set-colors` / band, inspector | planned | |
+| F-SEQ-5 | Show or hide | No sequence, text, tracks | `sequence.set-style` (none, text, tracks) / canvas button | planned | |
 | F-SEQ-6 | Camera below the band | Reset and focus frame the scene in the canvas below the band | camera framing insets / stage | planned | |
 | F-SEQ-7 | Frames keep the document | A trajectory frame rebinds the link without rebuilding the sequence | link adapter / none | planned | |
 
@@ -267,15 +272,15 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
-| F-SHELL-1 | Canvas first | The canvas fills the viewer; panels float over it in glass; chrome appears when relevant (camera tools once loaded, playback with snapshots, the selection bar while selected) | stage model / shell, stage | planned | |
+| F-SHELL-1 | Canvas first | The canvas fills the main area; panels dock beside it, never floating over it (A4); only the stage's chrome sits on the canvas, appearing when relevant (camera tools once loaded, playback with snapshots, the selection bar while selected) | stage model / shell, stage | planned | |
 | F-SHELL-2 | Panel with tabs | One tabbed panel at the right; the active tab's rail button collapses it; header with title, pin, close; resizable edge; other docks for apps | shell model / shell | planned | |
-| F-SHELL-3 | Pin | A pinned panel sits beside the canvas; Esc and outside clicks leave it; desktop only | shell model / pin | planned | pinned by default on desktop |
+| F-SHELL-3 | Pin | A pinned panel sits beside the canvas | none | dropped | review 1 (A4): panels dock, so there is nothing to pin; plots beside the canvas are F-SHELL-17 |
 | F-SHELL-4 | Rail | Icon column: Home at the head, the feature tabs, the foot tabs (History, Settings, Help), theme and command menu; density steps with height; overflow to More | rail items / shell rail | planned | |
 | F-SHELL-5 | Hide, show, reset tabs | A tab's context menu: Hide, Show each hidden one, Reset layout; asking for a hidden tab shows it | `view.reset-layout`, `view.show-tabs` / rail menu | planned | |
-| F-SHELL-6 | Cards | Short tasks open as one card in the panel's place (Export, Canvas, Animation, Story, Remote states); Esc, × or outside click closes (persistent cards stay); sections opened by id | `view.open` / shell card layer | planned | |
+| F-SHELL-6 | Cards | Short tasks open as one card in the panel's place, never floating (Export, Canvas, Animation, Story, Remote states); Back, Esc or × returns to the panel (persistent cards stay); sections opened by id | `view.open` / shell card layer | planned | A4 |
 | F-SHELL-7 | Escape ladder | Esc closes the innermost thing, one per press | shell / shell | planned | |
 | F-SHELL-8 | Expand and fullscreen | Expand hides panels so the canvas fills the viewer; Fullscreen where the page allows (greyed with the reason where not) | `view.expand`, `view.fullscreen` / toolbar | planned | |
-| F-SHELL-9 | Compact | Below 720 px of the viewer's own width: a bottom sheet with a compact tab bar; cards in the sheet; larger targets | shell mode / shell | planned | |
+| F-SHELL-9 | Compact | Below 720 px of the viewer's own width (or 480 px of its height: a landscape phone): a bottom sheet (a side sheet when landscape) with a compact tab bar; cards in the sheet; larger targets | shell mode / shell | planned | `viewerSpec.layout.compactBelowPx`, `compactBelowHeightPx` |
 | F-SHELL-10 | Embedded | Rail behind a button in the canvas corner, canvas edge to edge, nothing pinned, nothing opens at start, layout not kept | option / shell mode | planned | |
 | F-SHELL-11 | Status column | Bottom-left: the latest message (fades; errors stay until dismissed; click opens the log), each running task with progress and Cancel | status model / stage status | planned | |
 | F-SHELL-12 | Busy overlay | A blocking task holds the app with a scrim, progress and Cancel | task bridge / shell busy | planned | |
@@ -283,6 +288,7 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-SHELL-14 | Canvas ink | Chrome over the canvas follows the canvas background's luminance, apart from the UI theme | stage model / stage | planned | |
 | F-SHELL-15 | Pinch scoping | Ctrl+wheel and pinch zoom the canvas only over it; over panels the page zooms | none / stage | planned | |
 | F-SHELL-16 | Panel slots | Extensions add sections to panels and cards (Home import, Export, Selection, Settings, inspector by node kind, canvas settings), tabs that show only while they apply, cards, toolbar items, rows, menu actions; never rail buttons of their own | slot contributions / shell | planned | |
+| F-SHELL-17 | The stage pane | A pane docked beside the canvas (right or bottom, kept) for plots next to the structure (PAE, Ramachandran, RMSD); resizable, tabs when several; a sheet when compact | shell model / stage pane | new | review 1, A4 (this id was "Pin", dropped with floating panels); extensions' place "Stage pane" |
 
 ## Canvas and camera (CANVAS)
 
@@ -293,14 +299,16 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-CANVAS-3 | Host button switches | The host turns off reset, screenshot, expand, fullscreen, settings, selection mode, animation, trajectory, or any part by id | spec overrides / toolbar | planned | |
 | F-CANVAS-4 | Camera operations | Reset, zoom, orient to principal axes, align with axes, set (position, target, up; also a MolViewSpec camera), get; animated, cuts under reduced motion | `camera.*` / toolbar, commands | planned |; rules in canvas.md |
 | F-CANVAS-5 | Canvas settings card | Background (color, transparent, styles), lighting and effects (occlusion, shadow, outline, fog, depth of field, illumination), camera (projection, field of view), clipping, XR, advanced, graphics backend when more than one | `canvas.*` / card | planned | each edit one step, debounced |
-| F-CANVAS-6 | Backend switch | The scene is kept; when the device cannot make the asked backend, the choice snaps back | `canvas.backend` / card | planned | |
-| F-CANVAS-7 | XR | Shown where WebXR exists, always, or never | `canvas.xr` / toolbar | planned | untried on a headset |
+| F-CANVAS-6 | Backend switch | The scene is kept; when the device cannot make the asked backend, the choice snaps back | `canvas.set-backend` / card | planned | |
+| F-CANVAS-7 | XR | Shown where WebXR exists, always, or never | `canvas.toggle-xr` / toolbar | planned | untried on a headset |
 | F-CANVAS-8 | Canvas keys | Spin, rock, reset view, illumination, fly mode, movement keys, snapshot keys; the canvas's own bindings, never overridden by commands | canvas bindings / Help | planned | |
 | F-CANVAS-9 | Views | The plugin's canvases are views with ids (`'main'` first); cameras, canvas settings, pointer events, camera commands and the session's cameras are keyed by view; a one-view host never names one | `plugin.views`, `attachCanvas` → `StructView` / the stage | new | v6 has one view (`views.max`); the API is plural so more need no break |
 | F-CANVAS-10 | Several viewports of one scene | Two or more views drawing the one scene with their own cameras (split view, picture-in-picture, a fixed overview) in one graphics context | views / the stage's split | deferred | trigger: v6.x, after slice 1; no data-model change |
 | F-CANVAS-11 | A scene per view | Per-view visibility and representations | — | deferred | trigger: 7.0 (the author: "changes the data model a lot"); designed then |
 | F-CANVAS-12 | Look and device | Canvas settings are either the look (saved in the session, undone, per view) or the device's (a preference, never saved or undone); the settings card marks the device's | canvas model per view, settings model / canvas settings card | new | |
 | F-CANVAS-13 | Camera rules | Reset frames the visible scene, frame the selection, orient to axes; the first load into an empty scene frames it; every move is a transition of a configured duration, a cut under reduced motion, interrupted by a gesture | `models.camera`, `camera.*` / toolbar, keys | planned | refines F-CANVAS-4 |
+| F-CANVAS-14 | Camera history | Every camera move that is not a drag in progress is kept (bounded); Back steps it; Reset is never triggered by a stray click or Escape | `camera.back` / B, alt+←, canvas menu | new | review 1, A5 |
+| F-CANVAS-15 | Canvas overlay | Legends and scales in the stage's corners (built-in and extensions'), out of the center; optional in the image | overlay place / stage corners | new | extensions' place "Canvas overlay" |
 
 ## Commands (CMD)
 
@@ -324,15 +332,17 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-CMD-16 | Agent tools | The commands exposed to a language model, with an Ask row in the palette | none / none | deferred | the author: no agent support in this version, still command-driven; trigger: the author asks |
 | F-CMD-17 | One editor registry | Every surface that edits params (the command menu's sentence and fold, the inspector, Settings, cards) draws them with one form and one registry of editors: by command, by provider (a representation, theme or property contributes a quick view and an editor of its params), by field format, by param type; an extension's editor shows up wherever its params do | none (a viewer part) / the registry in the viewer spec, extensions' viewer parts | new | headless hosts draw their own; edits are always commands |
 | F-CMD-18 | The complete params form | Every parameter type drawn, nested: groups as folds with what differs from the defaults, mapped unions switching in place, conditioned params, object lists, color lists, intervals, transfer functions, vectors, files, queries, node refs; a param no editor claims shows its value and where to edit it | `@molstar/ui` forms (model headless) / the form view | new | an addition to `@molstar/ui` (packages) |
+| F-CMD-19 | Dry run | A command whose effect is computable without the engine (pure presets, the plugin's own levels) says what it would change, changing nothing | `run(id, args, { dryRun: true })` / previews | new | plugin-context.md, Commands and undo |
+| F-CMD-20 | File keys | mod+S saves the session file, mod+O opens one, mod+E opens the image export | keymap / global | planned | review 1 |
 
 ## History (HIST)
 
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
-| F-HIST-1 | Undo and redo | One history for every undoable step: the scene (data, look, canvas settings, sequence edits, hidden contents), never camera, selection, focus, mode, frame, snapshot list or panels; a failed run restores its checkpoint; undo while a run is in flight is disabled with the reason | history port over the plugin / Undo, Redo | planned | the latest 10 steps undoable (1–100) |
+| F-HIST-1 | Undo and redo | One history for every undoable step, as plugin-context.md's undo table says: the scene, the look, sequence edits, hidden contents, opening or clearing a session; never camera, selection, focus, mode, frame, snapshot steps applied or the snapshot list's edits, panels (those keep their own short histories: selection Restore, camera Back, the list's Restore step); a failed run restores its checkpoint; undo while a commit runs is disabled with the reason | `history.*` over the engine's checkpoints / History, mod+Z | planned | |
 | F-HIST-2 | One stack with Seq\* | Sequence edits and the scene share one undo stack | history participants / none | new | |
 | F-HIST-3 | History panel | Steps newest first: origin, what it targeted and changed, undone ones struck through; Undo, Redo; older steps "Too old to undo"; pages | history model / History tab | planned | |
-| F-HIST-4 | Large scene guard | Checkpoints turn off for a scene past its size or time budget, said once; Settings turns them back on; clearing the scene does | history limits / status, Settings | planned | |
+| F-HIST-4 | History budget | Checkpoints are bounded by `config.history.limit` steps and `config.history.maxCheckpointBytes`; past the bytes the oldest are dropped, said once | history limits / status, Settings | planned | |
 | F-HIST-5 | Changes outside commands | Plugin changes made outside the commands make earlier steps unsafe; History says so | history invalidation / History | planned | |
 | F-HIST-6 | Session record | Every finished run, undo, redo and session open, clear and save recorded in memory, values summarized; kept to the browser on request; read-only reopening | record model / History | deferred | trigger: the author decides whether a record without agent turns is worth keeping |
 
@@ -363,12 +373,13 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-EXPORT-3 | Image size | Viewport, HD, Full HD, Ultra HD, 8K, or custom (128–8192 px a side), rendered at that size whatever the canvas | `export.image` / size choice | planned | |
 | F-EXPORT-4 | Format, transparency, overlays | PNG, JPEG, WebP with quality; transparent background (PNG, WebP); axes and scale line | `export.image` / fields | planned | |
 | F-EXPORT-5 | Crop | Auto-crop to the content, or a box dragged, resized and moved by keys; shared with animation exports | `export.image` / crop over the preview | planned | auto |
-| F-EXPORT-6 | Download and copy | Save with a name (bad characters replaced, extension added, else from the loaded entries) or copy to the clipboard; the result says the name and size | `export.image`, `export.image-copy` / buttons | planned | |
+| F-EXPORT-6 | Download and copy | Save with a name (bad characters replaced, extension added, else from the loaded entries) or copy to the clipboard; the result says the name and size | `export.image`, `export.copy-image` / buttons | planned | |
 | F-EXPORT-7 | Exports are not steps | Exports change nothing in the scene, run one at a time, and restore the helper settings they changed | export queue / none | planned | |
 | F-EXPORT-8 | Camera section | The camera's position, target, direction, up, distance, field of view, live; copy as a MolViewSpec camera | camera model / section | planned | |
-| F-EXPORT-9 | Viewport state | Export camera and canvas settings as a file; load one from a file, pasted text, a saved session's camera or a MolViewSpec camera | `export.viewport`, `load.viewport` / section | planned | |
+| F-EXPORT-9 | Viewport state | Export camera and canvas settings as a file; load one from a file, pasted text, a saved session's camera or a MolViewSpec camera | `export.viewport`, `export.load-viewport` / section | planned | |
 | F-EXPORT-10 | Picture exporters | Extensions add exporters (animations) that share the frame (size, axes, scale, crop) | exporter contributions / Image switch | planned | |
 | F-EXPORT-11 | One image path | Screenshots, previews, video frames and headless images take one path: frame, offscreen render (tiled past the device's limit), overlays, crop, encode; the scene untouched | `export.image`, `StructView.image` / export card | new | tiling is an engine addition |
+| F-EXPORT-12 | Print size and legend | Image size as a print size (mm or in at a DPI); an optional legend of the color themes in use; a larger preview while the image section shows | `export.image` (`print`, `legend`) / export card | new | review 1 |
 
 ## Sessions (SESS)
 
@@ -383,16 +394,17 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-SESS-7 | Held files limit | A session whose held files pass the host's limit fails naming the file and size, and points at the state | `session.save` / result | planned | |
 | F-SESS-8 | Remote states | With the setting on: list the states on a state server (pinned first, then newest), open (one step), upload the current state (name, description, play on load), remove; the server address is editable | `session.remote.*` / card, Home section, Export section | planned | off in the library, on in the app |
 | F-SESS-9 | Light restore | Optionally, the tab's scene without data is kept after each step and brought back on a reload with nothing to load | restore store / none | planned | the app with `?restore` |
+| F-SESS-10 | Share link | A link that opens the same entry (or entries by id) and the same view: the camera and the representation preset as URL parameters; a scene that is not reproducible from public ids says so and offers the session file | `session.share-link` (output) / Share in the toolbar's menu | planned | within security.md's rules; the session itself stays a file (a link never carries data) |
 
 ## Snapshots and stories (SNAP)
 
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
 | F-SNAP-1 | Snapshot list | Named snapshots: add (with what it includes), apply, retake, rename, key, Markdown description, show-for time, reorder (drag or Alt+Up/Down), remove, clear; thumbnails; keys unique | `snapshot.*` / Snapshots tab | planned | |
-| F-SNAP-2 | Snapshots are viewing | Applying and stepping is not a step; the list is not undone | snapshot model / none | planned | |
+| F-SNAP-2 | Snapshots are viewing | Applying and stepping is not an undo step; the list's edits are saved but not undone (the last removal has Restore) | snapshot model / none | planned | plugin-context.md's undo table |
 | F-SNAP-3 | Playback | Play the list (wraps; a delay per list or per snapshot); previous and next keys | `snapshot.play`, `.stop`, `.next`, `.previous` / deck | planned | 1.5 s |
 | F-SNAP-4 | Story card | A persistent card with the step row, the current description rendered with links to snapshots and commands, a transition scrubber, audio controls; opens by itself when a load brings two or more snapshots or one with a description | story model / card | planned | |
-| F-SNAP-5 | Transitions | A snapshot may carry a transition (frames); it autoplays and can be scrubbed | `snapshot.seek`, `snapshot.transition` / scrubber | planned | |
+| F-SNAP-5 | Transitions | A snapshot may carry a transition (frames); it autoplays and can be scrubbed | `snapshot.seek`, `snapshot.set-transition` / scrubber | planned | |
 | F-SNAP-6 | Commands in descriptions | Links in a description run commands (focus, apply a snapshot, visibility) and on-load commands run once when applied | markdown command dispatch / Markdown view | planned |; only commands flagged safe (F-SEC-4) |
 
 ## Security (SEC)
@@ -404,6 +416,7 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-SEC-3 | Bounds | Everything a file sizes is bounded and refused before allocating, each bound configurable | readers / issues | new | |
 | F-SEC-4 | Safe links | Links and on-load commands run only commands flagged safe (view effects and reads); others render as text naming the command | `safe` flag, origin `link` / Markdown view | new | narrows F-SNAP-6 |
 | F-SEC-5 | Plain text from data | Every text from data is shown as text, control and bidi characters stripped, cut with the full text on hover; Markdown only where the format says, without HTML | none / every view | new | EC-229 |
+| F-SEC-6 | Locations redacted | A location in a message, an issue or the log is written without credentials, query or fragment | reporting / Log, status | new | security.md {#redact-locations} |
 
 ## URL parameters (URL)
 
@@ -417,9 +430,9 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 
 | Id | Feature | What (invariant) | Plugin / UI | Status | Notes |
 |---|---|---|---|---|---|
-| F-STORE-1 | Preferences | Theme (once changed), layout, key remaps kept in the browser under the viewer's key, each versioned and bounded; blocked storage fails nothing | stores (a port) / none | planned |; persistence.md |
+| F-STORE-1 | Preferences | Theme (once changed), layout, key remaps kept between visits only when the composition passes a store (the app's `browserStorage()`; the plugin keeps nothing by default), each versioned and bounded; blocked storage fails nothing | stores (the `storage` port) / none | planned | persistence.md |
 | F-STORE-2 | Kept layout | Docks, sizes, pin, hidden tabs, open tabs kept and restored; host parts stay the host's; Reset layout | layout store / shell | planned | not for the embedded layout |
-| F-STORE-3 | Storage view | What the viewer keeps in this browser with size and age; forget one or everything | storage model / end of Settings | planned | |
+| F-STORE-3 | Storage view | What the viewer keeps with size and age; forget one or everything; "keeps nothing" when no store is passed | `storage.*` / end of Settings | planned | |
 | F-STORE-4 | Recents | The ids, URLs and file names a person loaded, newest first, reopened from Home; no contents, no credentials; off by a setting | `recents` store / Home | planned | |
 | F-STORE-5 | Sessions kept in the browser | Save a session into this browser and open it later, within a budget; past it, the hint to download | `sessions` store, `session.save({ to: 'storage' })` / Session card, Home | planned | |
 | F-STORE-6 | Clear stored data | Forget one store's item, a store, or everything kept under this viewer's key | `storage.forget`, `storage.clear` / Storage view | planned | with F-STORE-3 |
@@ -437,6 +450,7 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-API-6 | Custom element | An element taking a spec, a theme and an entry, with ready and error | element in the viewer / element | planned | |
 | F-API-7 | Several viewers on a page | Each its own keys, languages, persistence key (a second with the same key refused); keys go to the focused one; live canvases bounded, out-of-view ones released | page registry / none | planned | |
 | F-API-8 | Dispose | Everything made is disposed in reverse; a failed creation undoes what it made | lifecycle / none | planned | |
+| F-API-9 | Parts mountable alone | The scene tree, the inspector form, the theme picker, the type strip, the sequence band, the command menu and the image export mount on any element without the shell | `@molstar/struct-viewer` exports / any page | new | review 1; views.md |
 
 ## Composition (COMPOSE)
 

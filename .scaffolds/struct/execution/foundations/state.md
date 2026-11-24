@@ -4,11 +4,10 @@ Branch: `struct-viewer`
 
 ## Where it stands
 
-The scaffold is started and its checks pass. Stage 1 has 22 drafts in `drafts/` (index and the questions by weight in
-`drafts/README.md`): 285 feature rows, 238 edge cases, every cited id resolving. The author's decisions so far, in
-`sources/author`: wrap the Mol\* plugin engine whole; parametrize everything; the engine (and graphics) off rxjs onto
-`@molstar/core/reactive`; events beside states (both forms where a current value exists); a plural view API with one
-view in v6, a scene per view in 7.0. Nothing is committed yet.
+Stage 1's 22 drafts are revised after review 1 (`reviews/README.md`; the author took A1 to A5 as recommended): the
+engine's state tree is the data's truth, the rxjs move waits for the replaced viewer's deletion, engine capabilities
+stated as they are, docked panels with a stage pane, a selection history. 299 feature rows, 260 edge cases, every
+cited id and command id resolving; the scaffold's checks pass.
 
 ## In progress
 
@@ -16,8 +15,9 @@ None.
 
 ## Next
 
-1. The author reviews the drafts as a whole and answers `drafts/README.md`'s questions.
-2. The drafts revised and promoted into `design/`; then stage 2, the storybook package and the mocks.
+1. The author reviews the revised drafts (`drafts/README.md`: decided A1–A5, the remaining questions), including the
+   new defaults phase 2 introduced (click slop, histories, toast time, export card width, DPI, debounces, limits).
+2. The drafts promoted into `design/`; then stage 2 (the storybook package, the mocks) and slice 0's spike.
 
 ## Blockers and open questions
 

@@ -43,6 +43,10 @@ more submodules will follow. Its first is the viewer, a new implementation built
   v5 version (translate on open)". v5 session files are not a format of the viewer; they are translated on open.
 - **Classic plugin**: keep the state tree, transforms, Canvas3D and representations; rebuild the context, managers,
   behaviors' wiring, commands and layout (as recommended).
+- **The engine, wrapped** (2026-11-24, on the MolViewSpec loader needing the full plugin context): "ok .. i am
+  thinking for now, we wrap the basic plugincontext as a whole, but ignore most of its functinality." The plugin's
+  context wraps the Mol\* plugin engine whole; what is rebuilt is the plugin's own layer over it (models, commands,
+  events, the session), with the engine's parts replaced one by one later.
 - **Storybook**: a top-level Struct\* group. "Struct › Viewer › Design ... with mocks being another subfolder? because
   there will be "non ui" design components too": `Struct*/Viewer/Design/` holds the design pages, `Design/Mocks/` the UI
   mocks.
@@ -61,3 +65,16 @@ more submodules will follow. Its first is the viewer, a new implementation built
   now".
 - **Events and behaviors** (2026-11-24): "some of these (like hover) are naturally behaviors .. but maybe we should
   have both event and behavior/stateful version of these?"
+- **Review 1's decisions** (2026-11-24, "Yes, as recommended", to the consolidated review's A1 to A5):
+  - A1: the engine's state tree is the truth for the `data` level in v6; the session tree is its serialized form,
+    written at save and read at open (refs mapped to `repr` ids at the edge); the plugin's own levels (selections,
+    view, snapshots, looks it owns) are `repr`-native. A spike before slice 1 lists the non-JSON params.
+  - A2: the engine moves off rxjs after the replaced viewer and its packages are deleted, in its own lane; until then
+    one bridge file is the only rxjs in Struct\*.
+  - A3: wrapped presets apply for real (one undo step, no hover preview), pure presets preview; the engine gains
+    attaching a canvas after a load; highlight channels are a plugin concept, one mark in 3D in v6; the read policy
+    wraps the asset manager's `resolve`, with the origin from the load's scope; tiled export is an engine change in
+    the export slice; `@molstar/ui`'s `CommandManager` gains `run` and concurrent runs for view and read effects.
+  - A4: panels dock; cards open in the panel's place; a stage pane beside the canvas for plots.
+  - A5: a bounded selection history with a Restore toast, a drag threshold before a press is a click, Shift/Cmd+click
+    selects in Interact mode, an atom context menu in both modes.

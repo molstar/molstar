@@ -38,8 +38,12 @@ F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-14
 - **A load's result** says what it made (the new nodes' refs, the structures by label), what it skipped and why (an
   entry already loaded, EC-50), and its issues (code, message, hint). A result with issues and something made is a
   partial success: a warning with the count and the first issue (F-SESS-5's rule, used by every load).
-- **Origins**: each load carries its origin (`person`, `url`, `host`, `session`, `story`, `extension`). The UI uses it
-  for the Home rule (F-HOME-3: only a person's load moves the panel); nothing else branches on it.
+- **Origins**: each load runs in a command scope carrying its origin (security.md's `person`, `host`, `url`, `file`,
+  `link`), and the policy-checking asset manager judges every read the load makes by it (security.md, A3). The UI
+  also uses it for the Home rule (F-HOME-3: only a person's load moves the panel).
+- **A canvas first**: until the engine change that adds existing representations on attach lands, the viewer attaches
+  its canvas before the first load (plugin-context.md, Lifetime); a headless host attaching after a load gets
+  `struct.view.attach-after-load` (EC-340).
 
 ### The format registry
 
@@ -67,7 +71,8 @@ F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-14
 
 - `data.load-mvs` takes a URL, data, a file, or bytes of an `.mvsx`; options: keep the camera or only its orientation,
   append the snapshots or replace them, which snapshot first, the Mol\* MVS extensions on or off (F-LOAD-7).
-- It runs the MVS runtime on the wrapped engine: `.mvsj` is parsed, an `.mvsx` is read with its files registered as
+- It runs the MVS runtime on the wrapped engine, which writes the engine's tree directly (the truth for `data`, A1) and
+  its snapshot list: `.mvsj` is parsed, an `.mvsx` is read with its files registered as
   assets, then `loadMVS` builds the snapshots. The MVS behavior is registered in the engine when the composition
   includes the `mvs` feature; without it, MolViewSpec is not a known format.
 - Its snapshots fill the session's `snapshots` level (EC-58); in the first version they are translated from the
@@ -75,7 +80,9 @@ F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-14
 
 ### SeqViewSpec and the sequence link
 
-- The `sequence` feature owns one Seq\* viewer per plugin, created headless (`createSeqViewer(spec)` with no element);
+- The `sequence` feature owns one Seq\* viewer per plugin, created headless (`createSeqViewer(spec)` with no element;
+  the plugin imports seqx-viewer's headless modules (the spec model, the ports, `StructureSide`) by path, never its
+  views: packages.md);
   the default UI mounts it in the band over the canvas (F-SEQ-1). A host with no UI still has the sequence model,
   its commands and its link.
 - `data.load-svs` reads a SeqViewSpec (JSON, or a `.seqx` archive through Seq\*'s `readArchive` with its limits) and calls
@@ -157,12 +164,15 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| database providers (`pdb`, `emdb`, `map`) | PDBe | Mol\*'s default | RCSB |
-| volume streaming server | the provider's | follows the provider | a URL; off |
-| iso level of a loaded volume | 1.5 σ | readable on most maps | absolute |
-| MVS extensions | on | MolViewSpec files written for Mol\* use them | off |
-| drop target | on with the default UI | the commonest way to open a file | off (a host handles drops) |
-| sequence key bindings on conflict | the plugin's win | one keymap, the viewer's first | Seq\*'s win |
+| `config.data.providers` (`pdb`, `emdb`, `map`) | PDBe | Mol\*'s default | RCSB |
+| `config.data.volumeStreaming.server` | the provider's | follows the provider | a URL; off |
+| `config.data.volume.isoLevel` | 1.5 σ | readable on most maps | absolute |
+| `config.mvs.extensions` | on | MolViewSpec files written for Mol\* use them | off |
+| `viewerSpec.files.dropTarget` | on with the default UI | the commonest way to open a file | off (a host handles drops) |
+| `config.sequence.keysOnConflict` | the plugin's win | one keymap, the viewer's first | Seq\*'s win |
+| `config.sequence.maxChains` | 500 | past it the band lists entities and opens one chain at a time (EC-350) | any |
+| `config.data.fetch.slowMs` | 2,000 ms | past it a fetch is a task with Cancel (EC-351) | any |
+| `config.data.volume.maxBytes` | 512 MB | a larger map is offered streamed or downsampled, never loaded whole silently (EC-352) | any |
 
 ## Rejected alternatives
 

@@ -82,6 +82,10 @@ Struct*/
   outcome (the models' state, the commands run, the undo steps). Examples get a twin that loads and renders an image
   headless when the GL backend is there (the medium lane), skipped otherwise.
 - Twins are quick-lane tests unless their fixture is large (then medium), per the repository's lanes.
+- **Plugins in stories and twins**: a twin creates its plugin with `testStructPlugin()` (composition.md, Tests share
+  one composition: headless, fixtures only, Node-safe ports), **one plugin per test file** in the quick lane, reset
+  between tests; a story creates its plugin with `domPorts()` (the viewer's DOM ports) and the same composition, so
+  story and twin differ only in their ports.
 
 ### Fixtures
 
@@ -113,7 +117,7 @@ Struct*/
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| group name | `Struct*` | the module's name | `Struct* (next)` while it replaces another |
+| `Struct*` (the sidebar group's name) | `Struct*` | the module's name | `Struct* (next)` while it replaces another |
 | online stories | marked, out of the smoke run | no flakes from the network | none at all |
 | extensions' stories | in the storybook package | one fixture set, no Storybook dependency in extensions | in each extension |
 

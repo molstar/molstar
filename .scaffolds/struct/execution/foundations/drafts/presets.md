@@ -1,4 +1,4 @@
-# Presets: a preset is data out, applied as one patch
+# Presets: a preset is data out, applied as one undo step
 
 **Provisional: for review with the other drafts.**
 
@@ -58,8 +58,9 @@ interface PresetResult {
 
 ### Applying a preset
 
-`structure.apply-preset({ target, preset, params, mode })` (commands.md) builds the result and applies it as **one
-patch**: one commit, one undo step, one history label ("Preset: Atomic detail"). Modes:
+`structure.apply-preset({ target, preset, params, mode })` (commands.md) builds the result and applies it in **one
+engine transaction with a checkpoint** ([plugin-context.md](plugin-context.md), Commands and undo): one commit, one undo
+step, one history label ("Preset: Atomic detail"). Modes:
 
 | Mode | What happens | Default for |
 |---|---|---|
@@ -69,8 +70,10 @@ patch**: one commit, one undo step, one history label ("Preset: Atomic detail").
 
 - **Tags**: every node a preset makes carries `preset:<id>` and its params' hash; a person's own nodes carry none. The
   scene panel tells them apart (EC-34), `keep-mine` reads them, and the session keeps them.
-- **Preview**: hovering a preset in the menu (after the browse delay) applies its patch as a transient preview and
-  reverts it on leave; never a commit (ux-principles, preview).
+- **Preview, pure presets only**: hovering a pure preset in the menu (after the browse delay) builds its result
+  (a dry run) and shows it as a transient overlay, reverted on leave, never a commit, and only under
+  `config.preview.maxAtoms` (plugin-context.md, Commands and undo). A wrapped preset has no hover preview: its row
+  shows its thumbnail and description, and it applies on click (review 1, A3).
 - **The session records the result and the preset**: the nodes (the truth) and, on the structure, `appliedPreset: { id,
   params }`, so "Apply again" and "Reset to preset" work after a reload, and a session opened without the preset's
   extension still draws (the nodes are there; the preset is greyed with its reason).
@@ -86,12 +89,14 @@ may bring its own quick view (a tile with a painted thumbnail) and editor.
 
 ### The engine's presets, wrapped
 
-Until each is ported, an engine preset is wrapped as a `StructPreset` whose `build` is not pure: the adapter applies
-the engine preset on a scratch branch of the state tree, reads back the components and representations it made as
-nodes, discards the branch, and returns them. Same result shape, same apply, same undo, same session record; only
-preview costs a build in the engine. A wrapped preset says so (`wrapped: true`), its tests need the engine, and each is
-a row of plugin-context.md's replacement list (trigger: a preset used in previews often enough that its cost shows, or
-the engine's builder in the way). The built-in catalog is ported first (it is data-shaped already: components by
+Until each is ported, an engine preset is wrapped as a `StructPreset` with `wrapped: true` and no `build`: it **applies
+for real**. The engine's state tree has no branches, and an engine preset commits through the builders step by step,
+reads the component manager's options and updates the focus representation, so it cannot be run aside and read back
+(review 1, A3). Applying a wrapped preset takes the command's checkpoint, runs the engine preset inside the command's
+transaction, and records `appliedPreset` and the `preset:<id>` tags on what it made (the cells added under the
+structure during the run); undo restores the checkpoint. What a wrapped preset lacks: hover previews, a dry run, a Node
+test without the engine. Each is a row of plugin-context.md's replacement list (trigger: the preset wanted in previews,
+or the engine's builder in the way). The built-in catalog is ported first (it is data-shaped already: components by
 static type, representations with a theme); extensions' presets stay wrapped until their packages port them.
 
 ### The automatic choice
@@ -155,7 +160,7 @@ await plugin2.api.data.loadEntry({ ids: ['1cbs'], hierarchy: 'default', preset: 
 | `config.presets.auto.gapRatio` | 3 (residues per gap) | below it, a cartoon breaks too often to read | a host's number |
 | `config.presets.auto.qualityTheme` | on | a predicted model's confidence is the first thing to see | off |
 | `config.presets.applyMode` | `replace`; `keep-mine` when the person has components | a person's work is never lost silently | per call (`mode`) |
-| `config.presets.preview` | on, after the menu's browse delay | see before choosing | off |
+| `config.presets.preview` | on for pure presets, after the menu's browse delay, under `config.preview.maxAtoms` | see before choosing | off |
 | `config.presets.saved` | none | a library ships no looks of its own beyond the catalog | an app's data presets |
 | `config.presets.omit` | none | a composition may hide catalog presets | ids to leave out of the menu |
 
@@ -175,8 +180,8 @@ await plugin2.api.data.loadEntry({ ids: ['1cbs'], hierarchy: 'default', preset: 
   the menu's Preset group reads `plugin.models.presets`.
 - formats.md: loads take `hierarchy` and `preset` (names or `{ id, params }`); URL parameters map onto them.
 - session.md: `appliedPreset` on a structure node; `preset:<id>` tags on the nodes a preset made.
-- plugin-context.md: the presets row of the ownership table becomes "new model (registry, apply) over wrapped engine
-  presets"; a replacement-list row per wrapped preset group.
+- plugin-context.md: the presets row of the ownership table (registry, apply in one transaction with a checkpoint,
+  over wrapped engine presets); a replacement-list row per wrapped preset group.
 - views.md: the structure menu's Preset group with painted thumbnails, the mode toggle when the structure has the
   person's components, "Apply again" and "Reset to preset" in the inspector, "Save look as preset" in the structure
   menu. Mock: `Mocks/Presets` (the group with thumbnails and a preview; keep-mine; a preset that does not apply with its
@@ -185,10 +190,11 @@ await plugin2.api.data.loadEntry({ ids: ['1cbs'], hierarchy: 'default', preset: 
   preset forms are editors (`preset:<id>`).
 - Edge cases: EC-34 (preset components and a person's), EC-252 to EC-255 below.
 - Tests: every built-in preset's `build` in Node against a fixture's facts (snapshot of its nodes); apply then undo
-  restores the tree exactly; each wrapped preset's adapter against the engine's own result (the same nodes); a session
+  restores the tree exactly; each wrapped preset applied and undone through the engine (the medium lane); a session
   saved after a preset opens with the same nodes when the preset is missing.
-- Performance: `build` for the catalog on a 1,000,000-atom structure's facts under one frame; facts computed once per
-  structure; a preview's patch applied and reverted without rebuilding untouched representations.
+- Performance (budgets in plugin-context.md, Performance): `build` for the catalog on a 1,000,000-atom structure's facts
+  within one frame; facts computed once per structure; a preview shown as an overlay without rebuilding untouched
+  representations.
 
 ## Edge cases
 
@@ -197,15 +203,15 @@ In [edge-cases.md](edge-cases.md), Presets: EC-252 to EC-255, and EC-34.
 
 ## Tensions
 
-- **Wrapped presets' previews cost an engine build**: acceptable for the menu's hover (after the browse delay), not for
-  scrubbing; carried until the catalog is ported.
+- **Wrapped presets have no preview** until ported; the catalog is ported first, so the menu's common presets preview
+  from the start.
 - **Generalizing a saved look's components into queries** is heuristic (chain names by role); what cannot be
   generalized is kept as written, and the preset then applies only where those names exist (said by `applies`).
 - **MolViewSpec as a preset format**: close in shape; whether a one-structure MVS file is a preset is a gate question.
 
 ## Self-check
 
-The claim: a preset is a pure function from facts to nodes, applied as one patch. Negated: a preset must observe the
+The claim: a preset is a pure function from facts to nodes, applied as one undo step. Negated: a preset must observe the
 built scene as it goes (a later component depends on what an earlier representation computed). The engine's presets
 do not today beyond reading the structure and the configuration; a preset that did would stay wrapped. Carried as the
 wrapped form.
@@ -214,7 +220,7 @@ wrapped form.
 
 | Decision | Where |
 |---|---|
-| A preset is pure data out, applied as one patch | plugin › Presets |
+| A preset is pure data out, applied in one transaction; wrapped presets apply for real | plugin › Presets |
 | Apply modes and tags | plugin › Presets › Apply |
 | The automatic choice and its configuration | plugin › Presets › Auto |
 | Wrapped engine presets | plugin › Presets › Wrapped |

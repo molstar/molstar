@@ -66,19 +66,26 @@ type Address =
 - **Parse once, resolve per structure**: a query is parsed and compiled when read (errors with their position, never
   run, EC-5); the compiled expression runs per structure.
 - **Numbering**: addresses read **author** numbering by default (chain, residue number and insertion code as papers
-  print them, `targets.numbering`); `numbering: 'label'` or a `label:` prefix reads label numbering. The hover label
+  print them, `config.targets.numbering`); `numbering: 'label'` or a `label:` prefix reads label numbering. The hover label
   and the address printed for a pick use the same numbering, so a person can type back what they read.
 - **Keywords** are a registry: each a name, a description and an expression; the built-in set (protein, nucleic,
   ligand, water, ions, polymer, branched, backbone, sidechain, hydrogens, …) and an extension's
   (`StructFeature.targets.keywords`: `membrane-residues`, `clashes`). A keyword an extension owns is unknown when the
   extension is not composed (`not-found`, naming the extension when the session says it).
-- **Languages** are composed (`StructFeature.languages`): MolScript is built in; PyMOL, VMD and Jmol come from
-  `@molstar/query-language`'s transpilers as features, so a minimal plugin carries none.
+- **Languages** are composed (`StructFeature.targets.languages`): MolScript is built in; PyMOL, VMD and Jmol come
+  from `@molstar/query-language`'s transpilers as features, so a minimal plugin carries none.
+- **The default language** of typed query text (`config.targets.defaultLanguage`) is **PyMOL** in the default
+  composition and MolScript in the minimal one (the only one it carries). Why: typed text is what people already know
+  (PyMOL's selection syntax is the most widely typed in structural biology); MolScript stays the form every language
+  compiles to and the one a `Target` stores once compiled (`expression`), so the stored form does not depend on the
+  default. Settles features (F-SEL-9) and this draft, which said both.
 
 ### The live selection
 
-`plugin.models.selection`: what is selected now, **view state**: never saved, never an undo step (commands.md,
-effects; session.md, three places).
+`plugin.models.selection`: what is selected now, **view state**: never saved, never an undo step (plugin-context.md's
+undo table), with its own short history instead (below). It is written **through the engine's selection manager**
+(an adapter): the engine's select behavior re-applies its marks from that manager on every representation rebuild,
+so the plugin's model and the engine's manager never disagree.
 
 ```ts
 interface SelectionModel {
@@ -86,6 +93,7 @@ interface SelectionModel {
   readonly summary: ReadonlyState<{ label: string; count: Counts; structures: readonly string[] }>;
   readonly additions: ReadonlyState<readonly Target[]>;    // the order of additions (F-SEL-12), newest last
   readonly granularity: ReadonlyState<Granularity>;        // what a click selects (F-SEL-2)
+  readonly previous: ReadonlyState<readonly SelectionEntry[]>;  // the selection history, newest first, bounded
   asTarget(): Target;                                       // the selection as a target: an address list, else bundles
 }
 ```
@@ -99,6 +107,14 @@ interface SelectionModel {
   (`selection.additions.limit`), remapped when a structure changes (as components are), dropped with it. They are not
   an undo history.
 - **On a structure switch** the selection re-resolves from `asTarget()` taken before the switch (scene-model.md).
+- **The selection history** (the author's A5): every change that replaces or clears a non-empty selection pushes the
+  one before it (as `asTarget()` plus its label and count) onto `previous`, bounded by `config.selection.historySize`;
+  `selection.previous` restores the newest (again: the one before). A clear says "Selection cleared · Restore" (a toast
+  with the action, for `config.selection.restoreToastMs`); a stray click cannot clear it at all when the press moved
+  past `viewerSpec.interaction.clickSlopPx` (a rotate). Transient: never saved, never undone; a structure removed drops
+  its entries.
+- **In a session**, a bundle past `config.session.inlineMaxBytes` (a named selection, a component made from a large
+  selection) is written as an asset (session.md).
 
 ### Named selections (no "groups")
 
@@ -194,6 +210,9 @@ In [edge-cases.md](edge-cases.md), Selection: EC-270 to EC-279.
 |---|---|---|---|
 | `config.targets.numbering` | `auth` | what papers and people read | `label` |
 | `config.targets.languages` | MolScript; PyMOL, VMD, Jmol in the default composition | a minimal plugin carries no transpilers | per composition |
+| `config.targets.defaultLanguage` | `pymol` (default composition), `molscript` (minimal) | what people type | any composed language |
+| `config.selection.historySize` | 10 | a lost selection is one Restore away | 0 (off), any |
+| `config.selection.restoreToastMs` | 8,000 ms | time to notice and press Restore | any |
 | `config.selection.additions.limit` | 64 | measurements need four, superposition a few; bound the memory | a host's number |
 | `config.selection.granularity` | residue | what a click means to most people | any level |
 | `config.focus.history.limit` | 10 | "Focus again" lists recent ones | a host's number |
@@ -249,10 +268,6 @@ them, and fails honestly when the version is gone; carried as that limit.
 | Hover, highlight, selection, focus, marks | plugin › Selection › Channels |
 | Measurements by bundle and structure hash | plugin › Measurements |
 | `queries` in the shared principles package | design-only: a principles change, the author's call |
-
-## Edits to other drafts
-
-Applied (2026-11-24).
 
 ## Gate questions
 

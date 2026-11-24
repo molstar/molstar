@@ -35,7 +35,7 @@ card, the layers list in the Selection tab (views.md).
 
 ```ts
 interface ThemeInfo {
-  kind: 'color' | 'size';
+  kind: 'color';                     // size layers: an engine addition, deferred (the engine has no size layer)
   name: string; label: string; category: string;      // the picker's groups: Chain and entity, Residue, Atom, Quality, …
   description?: string;
   params(target: ThemeTarget): PD.Params;               // drawn by the one form; provider key `color-theme:<name>`
@@ -66,8 +66,8 @@ sample of its residues in sequence order, or of its chains for categorical theme
 - **Computed headless**: the theme's color function run over the sample in the plugin (no GPU, no canvas), so a preview
   exists in Node and in a test.
 - **Cached** by the structure's version (its data cell's version), the theme's name, its params' hash and the palette:
-  a change to any of them invalidates; `themes.preview.cacheSize` entries kept, least recent dropped.
-- **Bounded**: at most `themes.preview.maxElements` sampled; painted in idle time within `themes.preview.budgetMs` per
+  a change to any of them invalidates; `config.themes.preview.cacheSize` entries kept, least recent dropped.
+- **Bounded**: at most `config.themes.preview.maxElements` sampled; painted in idle time within `config.themes.preview.budgetMs` per
   frame, the tiles filling in as they come (a placeholder strip until then); a theme that needs data shows its
   placeholder with "needs <property>" rather than fetching for a preview (EC-312).
 
@@ -79,12 +79,12 @@ sample of its residues in sequence order, or of its chains for categorical theme
 - **What it is**: the list of colors categorical themes (chain, entity, polymer, operator, model, and extensions'
   categorical themes) draw from, by name: `default` (Mol\* v6's), `standard` (the earlier Mol\* one), `colorblind`
   (Okabe-Ito), or a custom list.
-- **Committed**: `representation.palette` is a `commit`: one undo step, every categorical theme on the scene
+- **Committed**: `representation.set-palette` is a `commit`: one undo step, every categorical theme on the scene
   re-colored in one patch.
-- **New scene**: `themes.palette.default`; **a session without one** (and every translated v5 session) opens with
+- **New scene**: `config.themes.palette.default`; **a session without one** (and every translated v5 session) opens with
   `standard`, so old figures keep their colors.
 - **A theme's own palette param** still wins for that representation (an override, F-LOOK-2's marks).
-- **Swatches** (the uniform color picker's row) are the palette's colors followed by `themes.swatches.extra`.
+- **Swatches** (the uniform color picker's row) are the palette's colors followed by `config.themes.swatches.extra`.
 
 ### Uniform colors
 
@@ -106,8 +106,9 @@ data
         └── layer #l3  kind: color         target: (chain A 10-17)   value: clear
 ```
 
-- **In the session tree**: layers are nodes of the plugin's own kind (`struct:layer`) under the structure's `looks`
-  node in the `data` level, so they are committed, undone, saved and addressable like components.
+- **Owned by the plugin** (A1): layers are the plugin's `looks` model, repr-native: `struct:layer` nodes under the
+  structure's `looks` node in the session (session.md), never engine transformers; committed, undone, saved and
+  addressable like components, and compiled into the engine (below).
 - **Targets are queries** (selection.md: `Target`), resolved against the structure; a layer whose target matches
   nothing after a structure change stays, marked "matches nothing", never deleted silently (EC-313).
 - **Scope**: by default a layer applies to every representation of the structure; `scope: <component>` narrows it to
@@ -116,12 +117,14 @@ data
   `clear` value removes earlier layers of its kind from its target. The list's order is the tree's order; reordering
   is a commit.
 - **Compiled into the engine**: per representation in scope and per kind, the plugin writes the engine's layer cell
-  (overpaint, transparency, emissive, substance, clipping, size) with the layers in order, their targets resolved to the
+  (overpaint, transparency, emissive, substance, clipping) with the layers in order, their targets resolved to the
   representation's structure. Compilation touches only the representations whose layers changed; adding a
   representation compiles the existing layers onto it.
 - **Undo**: adding, editing, removing, reordering, clearing all are one step each; an inline value drag coalesces at
   release.
-- **Bounds**: `themes.layers.maxPerStructure` layers before a warning ("many layers slow updates"); never refused.
+- **No size layers in v6**: the engine has overpaint, transparency, emissive, substance, clipping, wiggle and theme
+  strength layers, no size; a size layer is an engine addition, deferred (F-REPR-12).
+- **Bounds**: `config.themes.layers.maxPerStructure` layers before a warning ("many layers slow updates"); never refused.
 
 ### The look's defaults
 
@@ -140,7 +143,7 @@ color, symmetry color, focus theme) are drawn by each theme's provider editor; c
 
 - **The UI theme** (light, dark, system) is the viewer's preference: panels, rail, cards.
 - **The canvas background** is the look (canvas.md), saved in the session: a figure's colors do not change with the
-  reader's UI theme. A host may set `canvas.background.followUi` (off by default) for an app where the canvas should
+  reader's UI theme. A host may set `config.canvas.background.followUi` (off by default) for an app where the canvas should
   follow.
 - **Chrome over the canvas** follows the canvas's luminance, not the UI theme (`@molstar/ui`'s canvas ink).
 - **Theme colors never change with dark mode**; legends and swatches draw on a neutral raised surface in both.
@@ -152,11 +155,11 @@ color, symmetry color, focus theme) are drawn by each theme's provider editor; c
 await plugin.commands.run('representation.color-by', { target: '(polymer)', theme: 'chain-id' });
 
 // The palette: committed, every categorical theme re-colored at once.
-await plugin.commands.run('representation.palette', { palette: 'colorblind' });
+await plugin.commands.run('representation.set-palette', { palette: 'colorblind' });
 
 // A style layer over a target, without a component.
-await plugin.commands.run('representation.layer-add', { target: '(ligand)', kind: 'color', value: '#ff8800' });
-await plugin.commands.run('representation.layer-add', { target: '(not (ligand))', kind: 'transparency', value: 0.5 });
+await plugin.commands.run('representation.add-layer', { target: '(ligand)', kind: 'color', value: '#ff8800' });
+await plugin.commands.run('representation.add-layer', { target: '(not (ligand))', kind: 'transparency', value: 0.5 });
 
 // Painted previews, headless (a host's own picker).
 const strip = await plugin.models.themes.preview('@structure-1', { kind: 'color', name: 'sequence-id' });   // colors
@@ -191,14 +194,14 @@ palettes and swatches.
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `themes.palette.default` | `default` | the v6 palette for new scenes | `standard`, `colorblind`, a custom list |
-| `themes.palette.legacy` | `standard` | sessions without a palette keep their colors | any |
-| `themes.swatches.extra` | white, light grey, grey, dark grey, black | neutrals beside the palette | a host's list |
-| `themes.preview.maxElements` | 512 | a strip has a few hundred pixels | any |
-| `themes.preview.budgetMs` | 4 ms a frame | previews never take a frame | any |
-| `themes.preview.cacheSize` | 256 | the picker's tiles for a few structures | any |
-| `themes.layers.maxPerStructure` | 64 (a warning, not a refusal) | compiling many layers slows every update | any |
-| `canvas.background.followUi` | off | a figure's colors do not depend on the reader's UI | on |
+| `config.themes.palette.default` | `default` | the v6 palette for new scenes | `standard`, `colorblind`, a custom list |
+| `config.themes.palette.legacy` | `standard` | sessions without a palette keep their colors | any |
+| `config.themes.swatches.extra` | white, light grey, grey, dark grey, black | neutrals beside the palette | a host's list |
+| `config.themes.preview.maxElements` | 512 | a strip has a few hundred pixels | any |
+| `config.themes.preview.budgetMs` | 4 ms a frame | previews never take a frame | any |
+| `config.themes.preview.cacheSize` | 256 | the picker's tiles for a few structures | any |
+| `config.themes.layers.maxPerStructure` | 64 (a warning, not a refusal) | compiling many layers slows every update | any |
+| `config.canvas.background.followUi` | off | a figure's colors do not depend on the reader's UI | on |
 
 ## Rejected alternatives
 
@@ -217,13 +220,13 @@ palettes and swatches.
 - scene-model.md (being drafted): the `looks` node among a structure's children; custom properties attached by themes.
 - selection.md (being drafted): `Target` as the layer's and the theme command's target.
 - views.md: the Selection tab's layers list reads `plugin.models.layers`; the theme picker's tiles read the previews.
-- commands.md: `representation.color-by`, `representation.palette` (commit), `representation.layer-add`,
+- commands.md: `representation.color-by`, `representation.set-palette` (commit), `representation.add-layer`,
   `layer-update`, `layer-remove`, `layer-move`, `layer-clear`.
 - Tests: every built-in theme's `applies` against fixtures (a theme offered is a theme that colors); the palette
   switch re-colors every categorical representation in one undo step; layers compile to the engine's cells in order and
   a structure change re-resolves them; previews computed in Node and cached by version (a second request computes
   nothing); dark UI leaves the canvas and theme colors unchanged.
-- Performance: a preview strip under `themes.preview.budgetMs`; compiling 64 layers onto 10 representations of
+- Performance: a preview strip under `config.themes.preview.budgetMs`; compiling 64 layers onto 10 representations of
   4V6X within one frame (heavy-lane bound).
 - Edge cases: EC-310 to EC-319 below.
 
@@ -234,10 +237,6 @@ In [edge-cases.md](edge-cases.md), Themes: EC-310 to EC-319.
 ## Features
 
 In [features.md](features.md): F-REPR-9 to F-REPR-11, F-LOOK-3.
-
-## Edits to other drafts
-
-Applied (2026-11-24).
 
 ## Tensions
 

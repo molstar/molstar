@@ -43,7 +43,7 @@ scene row / band / summary / command ──► Target ────────�
 
 - **One hover for the plugin**: whatever surface it came from, the hover is one `Target` (a ref and an address,
   selection.md), so every surface reads one state. A surface never lights another directly.
-- **Picking** is the engine's (one pick per frame per view, `interaction.pickPerFrame`), turned into a `Target` at the
+- **Picking** is the engine's (one pick per frame per view, `config.interaction.pickPerFrame`), turned into a `Target` at the
   bridge; with no canvas (headless) hover comes only from surfaces and commands (`hover.set`, `highlight.set`), and the
   pipeline below it is the same, so it is tested in Node.
 - **Click** goes through the bindings (events.md: `config.bindings`, whose default is ux-principles.md's interaction
@@ -55,11 +55,11 @@ The level a pick is normalized to before it becomes a target:
 
 | Gesture | Default level | Configuration |
 |---|---|---|
-| hover | residue | `interaction.granularity.hover` |
-| click (select) | residue | `interaction.granularity.select` |
-| click with the measure tool | element | `interaction.granularity.measure` |
-| double-click (focus) | residue | `interaction.granularity.focus` |
-| drag (lasso, when built) | residue | `interaction.granularity.lasso` |
+| hover | residue | `config.interaction.granularity.hover` |
+| click (select) | residue | `config.interaction.granularity.select` |
+| click with the measure tool | element | `config.interaction.granularity.measure` |
+| double-click (focus) | residue | `config.interaction.granularity.focus` |
+| drag (lasso, when built) | residue | `config.interaction.granularity.lasso` |
 
 Levels: element, residue, secondary-structure element, chain, entity, model, structure, operator. A person changes the
 picking level from the canvas toolbar (it sets `hover` and `select` together); a host or a tool sets any. Coarse
@@ -78,22 +78,24 @@ interface LabelLine { text: string; parts?: { label: string; value: string }[]; 
 ```
 
 - **Plain text, never markup** (security.md: text from data is text). A line may carry parts (label and value) a view
-  lays out as a table; the default UI shows the first `interaction.labels.maxLines` lines and "+ N more".
+  lays out as a table; the default UI shows the first `config.interaction.labels.maxLines` lines and "+ N more".
 - **Registered by features and extensions** (`StructFeature.labels`, composition.md); the core's: element, residue
   (auth numbering with label numbering when they differ), chain and entity, structure; extensions add theirs
   (validation issues, partial charge, genome position, NtC class, confidence).
 - **Shared with Seq\***: the structure link hands Seq\*'s hover card the same lines for a residue (the plugin calls
   the registry for the residue the band hovers), so the card and the 3D label never disagree. A Seq\*-only line (a
   track's value) stays Seq\*'s.
-- **Lazy and bounded**: lines are computed for the hovered target only, after `interaction.labels.delayMs`, each
-  provider bounded by `interaction.labels.budgetMs` (one that overruns is skipped for that hover and counted; three in
+- **Lazy and bounded**: lines are computed for the hovered target only, after `config.interaction.labels.delayMs`, each
+  provider bounded by `config.interaction.labels.budgetMs` (one that overruns is skipped for that hover and counted; three in
   a row disable it for the session with a log warning).
 - The engine's label manager is wrapped as one provider (`engine.labels`) until each of its providers is ported; a
   replacement-list row in plugin-context.md.
 
 ### Highlight channels
 
-Marks drawn on every view and lit rows on every surface, by channel, each with its own color and priority:
+Lit rows on every 2D surface (the scene panel, the sequence band, lists), by channel, each with its own color and
+priority; in 3D, **one highlight mark with one color in v6** (A3): the engine has one highlight mark, so the channel
+with the highest priority picks the target drawn there. Per-channel colors in 3D are an engine change, later:
 
 | Channel | Set by | Cleared |
 |---|---|---|
@@ -103,24 +105,37 @@ Marks drawn on every view and lit rows on every surface, by channel, each with i
 | `measurement` | a measurement row's hover | leaving the row |
 | `marks.<owner>` | `highlight.mark` by a view or a host (F-FOCUS-5) | its owner's clear |
 
-Selection is not a channel: it is its own mark (selection.md). Colors and priorities are configuration
-(`interaction.channels.<name>.color`, `.priority`). A channel is written only when its target changes.
+Selection is not a channel: it is its own mark (selection.md). Colors (2D surfaces) and priorities are configuration
+(`config.interaction.channels.<name>.color`, `.priority`). A channel is written only when its target changes.
 
 ### Touch and pen
 
-- **Touch**: a tap is a click; hover does not exist, so a **press and hold** (`interaction.touch.holdMs`) shows the hover
-  label and lights the target until release; double-tap focuses; two fingers rotate, pinch zooms (the engine's
+- **Touch**: a tap is a click; hover does not exist, so a **press and hold** (`config.interaction.touch.holdMs`) shows
+  the hover label, lights the target and opens the atom menu on release (ux-principles.md), which is also how touch
+  selects without modifiers (Select, Add to selection); in Select mode a tap selects and a second tap on a selected
+  residue toggles it off; double-tap focuses; two fingers rotate, pinch zooms (the engine's
   controls). Targets are the compact sizes (ux-principles.md).
 - **Pen**: hover where the device reports it (a pen near the screen), else as touch.
 
 ### Performance
 
-- **The hover hot path allocates nothing**: pick → normalize → compare with the current target → write the channel,
-  with targets and loci reused; with no event listener, no event object (events.md). Guard: a 1,000-hover sweep over a
-  fixture at 0 B (`*.quick.ts` allocation case), with and without a listener.
+- **The plugin's part of the hover path allocates nothing**: from the engine's hover event on (compare with the current
+  target → write the channel → update the hover state in place), the hover state computes its `Target` and label only
+  when read, and with no event listener no event object is made (events.md). Guard: a 1,000-hover sweep over a fixture
+  at 0 B in steady state (`*.quick.ts` allocation case), with and without a listener. The engine's own per-tick
+  allocations (a new event, page position and loci in `@molstar/graphics`) are outside the guard: graphics work in the
+  rxjs lane (plugin-context.md, Performance).
 - **Marking within a frame**: lighting a chain of a 1,000,000-atom structure (a mesoscale fixture) and clearing it each
   within one frame budget (`itWithin`, heavy lane).
 - **Labels**: the core's providers under 0.1 ms for a residue; a provider past its budget is skipped (above).
+
+### A press or a drag
+
+A press becomes a click only if the pointer moved less than `viewerSpec.interaction.clickSlopPx` (4 px; 10 px on touch)
+before release: past it, it was a rotate or a pan and does nothing to the selection (A5). A right-click (or a long
+press on touch) on an atom or residue opens the **atom menu** in both modes (ux-principles.md); on empty canvas, the
+canvas menu (Reset camera, Back, Select all, Clear selection, Screenshot). Neither a right-click nor Escape resets the
+camera by itself.
 
 ### Code mocks
 
@@ -135,26 +150,27 @@ export const ValidationLabel: LabelProvider = {
 myList.onHover((residue) => plugin.commands.run('hover.set', { target: residue ? { ref: '@structure-1', query: residue } : null }));
 
 // Picking at element level for a measuring tool, and back.
-await plugin.commands.run('interaction.set-granularity', { gesture: 'select', level: 'element' });
+await plugin.commands.run('selection.set-granularity', { gesture: 'select', level: 'element' });
 ```
 
 ## Configuration
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `interaction.granularity.hover` | residue | what a person reads first | any level |
-| `interaction.granularity.select` | residue | the unit people select | any level |
-| `interaction.granularity.measure` | element | measurements are between atoms | — |
-| `interaction.granularity.focus` | residue | focus surroundings are residues | any level |
-| `interaction.granularity.lasso` | residue | as select | any level |
-| `interaction.pickPerFrame` | 1 per view | the pointer moves faster than frames | every pointer move |
-| `interaction.labels.maxLines` | 6 | a label stays a glance | more; none |
-| `interaction.labels.delayMs` | 0 for the core's lines, 120 for extensions' | the core's are cheap; others wait for a rest | a host's |
-| `interaction.labels.budgetMs` | 2 per provider | a label never slows the pointer | a host's |
-| `interaction.labels.priority` | each provider's own | the core's first | per id |
-| `interaction.channels.<name>.color` | the theme's highlight colors | one look per channel | a host's |
-| `interaction.channels.<name>.priority` | hover over preview over search over marks | the pointer wins | a host's |
-| `interaction.touch.holdMs` | 400 | longer than a tap, shorter than impatience | a host's |
+| `config.interaction.granularity.hover` | residue | what a person reads first | any level |
+| `config.interaction.granularity.select` | residue | the unit people select | any level |
+| `config.interaction.granularity.measure` | element | measurements are between atoms | — |
+| `config.interaction.granularity.focus` | residue | focus surroundings are residues | any level |
+| `config.interaction.granularity.lasso` | residue | as select | any level |
+| `config.interaction.pickPerFrame` | 1 per view | the pointer moves faster than frames | every pointer move |
+| `config.interaction.labels.maxLines` | 6 | a label stays a glance | more; none |
+| `config.interaction.labels.delayMs` | 0 for the core's lines, 120 for extensions' | the core's are cheap; others wait for a rest | a host's |
+| `config.interaction.labels.budgetMs` | 2 per provider | a label never slows the pointer | a host's |
+| `config.interaction.labels.priority` | each provider's own | the core's first | per id |
+| `config.interaction.channels.<name>.color` | the theme's highlight colors | one look per channel | a host's |
+| `config.interaction.channels.<name>.priority` | hover over preview over search over marks | the pointer wins | a host's |
+| `config.interaction.touch.holdMs` | 400 | longer than a tap, shorter than impatience | a host's |
+| `viewerSpec.interaction.clickSlopPx` | 4 px (10 px on touch) | a rotate is not a click (A5) | any |
 
 ## Rejected alternatives
 
@@ -165,8 +181,8 @@ await plugin.commands.run('interaction.set-granularity', { gesture: 'select', le
 ## Consequences
 
 - events.md: `HoverEvent.label` is the joined lines; `ClickEvent.effect` the binding's command.
-- composition.md: `StructFeature.labels`; `config.bindings`; the `interaction.*` items.
-- commands.md: `hover.set`, `highlight.set`, `highlight.clear`, `highlight.mark`, `interaction.set-granularity`.
+- composition.md: `StructFeature.labels`; `config.bindings`; the `config.interaction.*` items.
+- commands.md: `hover.set`, `highlight.set`, `highlight.clear`, `highlight.mark`, `selection.set-granularity`.
 - plugin-context.md: the hover row of the ownership table (the plugin's model; the engine's interactivity for picking
   and marking only); `engine.labels` on the replacement list.
 - formats.md, the Seq\* adapter: hover card lines from this registry.
@@ -202,10 +218,6 @@ In [features.md](features.md): F-HOVER-1 to F-HOVER-5.
 ## Edge cases
 
 In [edge-cases.md](edge-cases.md), Interaction: EC-320 to EC-327.
-
-## Edits to other drafts
-
-Applied (2026-11-24).
 
 ## Gate questions
 

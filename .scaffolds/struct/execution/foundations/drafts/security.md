@@ -38,15 +38,25 @@ A read is classified by who asked for it, and the policy is per origin:
 | `file` | a location named inside an opened file | a session's URL asset, an MVS `download` node, a SeqViewSpec source, an archive's entry |
 | `link` | a command link in a description | `[Show the site](!struct:focus.set?target=…)` |
 
-The origin travels with the read (the command's origin, commands.md), so a location a file names is judged as the
-file's, never as the person's who opened the file.
+The origin comes from the scope of the command that reads (commands.md): a load command runs its engine work in a
+scope carrying its origin, and the policy-checking manager (below) reads it from that scope, since the engine's
+`resolve` takes no origin of its own. So a location a file names is judged as the file's, never as the person's who
+opened the file; a read with no scope (an engine behavior fetching on its own) is judged as `file`, the strictest.
 
 ### The asset policy
 
-`policyAssets(manager, policy)` (the same shape as Seq\*'s, promoted to `@molstar/core` with its archive limits,
-packages.md) wraps the `assets` port; every read by the plugin, its features, extensions and the engine's transforms
-goes through it (composition.md, Ports and options). A read the policy refuses is an **issue on its source** (the
-cell, the node, the load), never an exception; the rest of the file loads.
+**A policy-checking asset manager.** The engine's transforms read through `AssetManager.resolve`, not through a reader
+(review 1, A3), so the plugin wraps the `assets` port's manager in one whose `resolve` judges each read by its origin
+(from the command's scope) before delegating; the plugin's own readers (Seq\*'s `AssetReader`, the archive) sit on the
+same manager. `policyAssets` and `ArchiveLimits` (Seq\*'s, promoted to `@molstar/core`, packages.md) give the rules and
+the archive bounds. A read the policy refuses is an **issue on its source** (the cell, the node, the load), never an
+exception; the rest of the file loads.
+
+**Reads that bypass the manager.** Some engine and extension code fetches directly (`ajaxGet`, `fetchData`: structure
+actions, volume streaming, validation reports, other extensions' services). Each is listed as found (slice 0 starts the
+list, plugin-context.md) and moved onto the manager's `resolve` in the lane that wraps its feature or extension; until
+moved, the plugin does not offer that path to a `url` or `file` origin (it is reachable only by `person` and `host`
+commands), and the list is a row of the replacement list.
 
 ```ts
 interface StructSecurityPolicy {
@@ -78,7 +88,7 @@ interface StructSecurityPolicy {
   addresses are refused from origins the opener did not type. **Why Node lists hosts**: a server fetching what a file
   names is server-side request forgery.
 - **A redirect is a new read**: its location is judged again by the same origin's policy.
-- **`data:` locations** are bounded (`security.dataUrlMaxBytes`); `blob:` only for blobs the plugin made (a dropped
+- **`data:` locations** are bounded (`config.security.dataUrlMaxBytes`); `blob:` only for blobs the plugin made (a dropped
   file).
 
 ### What an opened file may cause
@@ -104,10 +114,10 @@ Refused with a coded issue before allocating (§bounded-work); each a configurat
 | a session tree, decoded | 256 MB |
 | nesting depth (the tree, queries) | 512 (the tree core's reader bound), queries 64 |
 | nodes in a session | 2,000,000 |
-| one string (a label, a title, a description) | 1 MB; a label shown is cut at `ui.labelMaxChars` |
+| one string (a label, a title, a description) | 1 MB; a label shown is cut at `viewerSpec.text.labelMaxChars` |
 | snapshots in a session | 10,000 |
 | issues kept for one open | 100 a node, the first 10 places per code |
-| an archive | Seq\*'s `ArchiveLimits`: 1,000 entries, 256 MB expanded together (sessions: `session.archive.maxBytes`, 1 GB, as held files are allowed), 64 MB an entry (data files: 1 GB), ratio 200 above 64 KB, names (no traversal, no absolute, no drive, no backslash, no control characters, ≤ 256, unique ignoring case), read from the central directory before inflating |
+| an archive | Seq\*'s `ArchiveLimits`: 1,000 entries, 256 MB expanded together (sessions: `config.session.maxHeldBytes`, 1 GiB, the one item for held files, owned by session.md), 64 MB an entry (data files: 1 GB), ratio 200 above 64 KB, names (no traversal, no absolute, no drive, no backslash, no control characters, ≤ 256, unique ignoring case), read from the central directory before inflating |
 | a MolViewSpec document | the MVS runtime's bounds, mapped onto these where it has none |
 | a v5 session | the same as a session after translation; its JSON before translation 256 MB |
 
@@ -115,7 +125,7 @@ Refused with a coded issue before allocating (§bounded-work); each a configurat
 
 - A command link (`!struct:<command>?<args>`, in a snapshot description or Help) and a snapshot's on-load commands run
   as origin `link`. **Only commands marked `safe` run**: view effects and reads (`camera.*`, `focus.*`,
-  `snapshot.apply`, `selection.set`, `highlight.*`, `visibility.set`, `canvas.*` view settings); never a `commit` that
+  `snapshot.apply`, `selection.set`, `highlight.*`); never a `commit` that
   removes, a load, a save, an export, a storage or settings change. The `safe` flag is on the command definition,
   checked by the registry's conformance suite (a `commit` command cannot be safe unless it only changes visibility).
 - An unsafe link renders as plain text with its command named ("runs `data.load-url`: not allowed from a description")
@@ -146,6 +156,11 @@ location and the rule), `host-unconfirmed` (the person cancelled the prompt), `b
 size), `link-refused` (the command), `redirect-refused`, `credentials-refused`. A refused read never shows the
 response's body.
 
+**Locations in messages are redacted** {#redact-locations}: every message, issue and log entry that names a location
+writes it without its credentials, query string and fragment (`https://host/path?…`), the full location kept only in
+the issue's detail for the host, never shown in a toast or written to a session. Why: a URL's query carries tokens
+(signed links, API keys), and the log and toasts are shown and copied.
+
 ### Tests
 
 A fixture set of hostile files, each opened headless and in the app's policy, asserting the issue and that nothing
@@ -167,7 +182,7 @@ JSON, a SeqViewSpec naming a local file. Each bound tested at its value and one 
 | `config.security.dataUrlMaxBytes` | 16 MB | small inline data only | a host's |
 | `config.security.bounds.*` | the bounds table | refused before allocating | a host's, per item |
 | `config.security.linkCommands` | the commands flagged `safe` | a description never destroys or sends | narrower per host |
-| `ui.labelMaxChars` | 256 | rows and labels stay one line | a host's |
+| `viewerSpec.text.labelMaxChars` | 256 | rows and labels stay one line | a host's |
 
 ## Rejected alternatives
 
@@ -220,10 +235,6 @@ In [features.md](features.md): F-SEC-1 to F-SEC-5.
 ## Edge cases
 
 In [edge-cases.md](edge-cases.md), Security: EC-280 to EC-289.
-
-## Edits to other drafts
-
-Applied (2026-11-24).
 
 ## Gate questions
 

@@ -41,8 +41,7 @@ interface StructTask {
   command; the engine's runtime context is aborted by it. A run cancelled before its effect lands returns `aborted`
   and restores its checkpoint (all or nothing). A command that cannot be cancelled once started says so
   (`cancellable: false` on its definition); its task shows no Cancel.
-- **Shown after a delay**: a task is drawn only once it has run `reporting.tasks.showAfterMs` (500, the same item as
-  ux-principles.md's `tasks.showAfterMs`), so quick runs never flicker; progress is updated at most once a frame.
+- **Shown after a delay**: a task is drawn only once it has run `config.reporting.tasks.showAfterMs` (500), so quick runs never flicker; progress is updated at most once a frame.
 - **Cancel from the UI**: the status column's Cancel aborts the root task's signal; children are cancelled with it.
 
 ### Two code systems, one meaning
@@ -75,16 +74,16 @@ interface LogEntry {
 }
 ```
 
-- **One log** (`plugin.models.log`), bounded (`reporting.log.max`); every severity; the Log view filters it.
+- **One log** (`plugin.models.log`), bounded (`config.reporting.log.max`); every severity; the Log view filters it.
 - **An issue is a log entry tied to an open or a load** (`context.open`): a v5 translation's dropped node, a skipped
   file, a missing asset. `plugin.issues` is the view of the current open's issues (cleared by the next open); a result
   carries its issues too. So the open's "Show issues" and the Log show the same entries.
-- **Toasts are a view of the log**: an entry toasts when its severity is at least `reporting.toast.minSeverity`
-  (warning) or it has an action; the latest shows in the status column for `reporting.toast.holdMs` (4 s; errors stay
+- **Toasts are a view of the log**: an entry toasts when its severity is at least `config.reporting.toast.minSeverity`
+  (warning) or it has an action; the latest shows in the status column for `config.reporting.toast.holdMs` (4 s; errors stay
   until dismissed); a burst of the same code in one run is one toast with a count.
 - **Results go to the log** once: a failed run logs its message at error (aborted: not logged); a successful run with a
   message logs it at info.
-- `debug` entries are kept only when `reporting.log.debug` is on.
+- `debug` entries are kept only when `config.reporting.log.debug` is on.
 
 ### Language
 
@@ -114,11 +113,11 @@ plugin.events.log.pipe(filter((e) => e.severity === 'error')).subscribe((e) => m
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `reporting.tasks.showAfterMs` | 500 | quick runs never flicker | a host's |
-| `reporting.log.max` | 1,000 entries | bounded memory | a host's |
-| `reporting.log.debug` | off | debug lines are for developers | on |
-| `reporting.toast.minSeverity` | warning | info stays in the log | info, error |
-| `reporting.toast.holdMs` | 4,000 (errors: until dismissed) | read once, then gone | a host's |
+| `config.reporting.tasks.showAfterMs` | 500 | quick runs never flicker | a host's |
+| `config.reporting.log.max` | 1,000 entries | bounded memory | a host's |
+| `config.reporting.log.debug` | off | debug lines are for developers | on |
+| `config.reporting.toast.minSeverity` | warning | info stays in the log | info, error |
+| `config.reporting.toast.holdMs` | 4,000 (errors: until dismissed) | read once, then gone | a host's |
 
 ## Rejected alternatives
 
@@ -131,7 +130,7 @@ plugin.events.log.pipe(filter((e) => e.severity === 'error')).subscribe((e) => m
 - commands.md: `StructResult` gains `detail?: { code, … }` on failure; `cancellable` on a definition; links here.
 - plugin-context.md: "Cancellation is `cancelled`" becomes the `aborted` class; the tasks and log rows of the ownership
   table name this draft.
-- ux-principles.md: `tasks.showAfterMs` is `reporting.tasks.showAfterMs`.
+- ux-principles.md: `tasks.showAfterMs` is `config.reporting.tasks.showAfterMs`.
 - views.md: the status column and Log read the log; toasts follow the rules above.
 - session.md, formats.md: their issue codes are specific codes in the catalog, their issues log entries with an
   `open` context.
@@ -144,7 +143,8 @@ plugin.events.log.pipe(filter((e) => e.severity === 'error')).subscribe((e) => m
 ## Self-check
 
 The claim: one log holds every report. Negated: some report must not be in the log (a secret in a URL error). Covered
-by security.md's redaction of URLs in messages; carried there.
+by security.md's redaction of locations in messages (Errors): a message never carries a location's credentials,
+query or fragment.
 
 ## In the specs
 
@@ -163,10 +163,6 @@ In [features.md](features.md): F-LOG-3 to F-LOG-5.
 ## Edge cases
 
 In [edge-cases.md](edge-cases.md), Reporting: EC-330 to EC-335.
-
-## Edits to other drafts
-
-Applied (2026-11-24).
 
 ## Gate questions
 

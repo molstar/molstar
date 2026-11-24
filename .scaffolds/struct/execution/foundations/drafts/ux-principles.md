@@ -52,10 +52,11 @@ restores) without inheriting the look.
   surface that shows them, and the hover label names it in the same words. One model (`plugin.models.hover`) holds it.
 - **The selection is one set**, shared by every surface (`plugin.models.selection`): what the canvas, the band, the
   selection tab and every command's `selection` target mean is the same thing. Changing it anywhere changes it
-  everywhere, and it is never an undo step (it is viewing, as the camera is).
+  everywhere, and it is never an undo step (it is viewing, as the camera is); it has its own short history instead:
+  clearing it offers Restore (`selection.previous`).
 - **The gestures are the same where the thing is the same** (the matrix below): click selects (in Select mode on the
-  canvas; always on the band), Shift+click extends, Cmd/Ctrl+click adds or removes, double-click focuses, Escape clears
-  from the inside out. A surface that cannot do one says so in its matrix cell, never silently does something else.
+  canvas; always on the band), Shift+click extends, Cmd/Ctrl+click toggles (in both modes), double-click focuses,
+  right-click opens the atom menu, Escape clears from the inside out (never the camera). A surface that cannot do one says so in its matrix cell, never silently does something else.
 - **Focus is the camera's subject**, shared (`plugin.models.focus`): focusing frames the target in the visible canvas
   (below the band, beside the panels), and the focus history goes back. Focusing what is focused changes nothing.
 - **Objects and atoms are told apart.** A scene panel row is an object (a structure, a component, a representation):
@@ -82,9 +83,11 @@ restores) without inheriting the look.
   open replacing a scene with unsaved changes). Why: dialogs train people to click through them.
 - **A drag is one step.** A slider, a handle, a level marker, a reorder: previews while held (transient), one commit
   on release, one undo step.
-- **What Undo restores is fixed and said**: the scene (data, representations, look, components, measurements, cuts,
-  the sequence's document), never the camera, the selection, the focus, the mode, the frame shown, the snapshot list,
-  the layout. History rows say what each step changed.
+- **What Undo restores is fixed and said**, in one place: plugin-context.md's undo table (the scene, the look,
+  components, measurements, cuts, the sequence's document, opening a session; never the camera, the selection, the
+  focus, the mode, the frame shown, a snapshot step applied, the snapshot list's edits, the layout). What is not undone
+  has its own short history where losing it hurts: the selection (Restore, `selection.previous`) and the camera
+  (`camera.back`). History rows say what each step changed.
 - **Desired state, not toggles, underneath.** A command takes the state wanted; asking twice changes nothing and makes
   no step. Buttons may toggle; they send the state wanted.
 
@@ -94,7 +97,7 @@ restores) without inheriting the look.
   shows quick settings (type, color, opacity, size) above the full form; a load form opens with the one field it needs.
   Options fold under "More options" and say how many are at their defaults.
 - **One density, stepped by room.** `@molstar/ui`'s compact density for panels (one-line rows, 28 px desktop, 44 px
-  touch; configurable: `density.rowPx`), the rail stepping by its own height, the toolbar folding into one menu on a narrow stage. Nothing scales
+  touch; configurable: `viewerSpec.density.rowPx`), the rail stepping by its own height, the toolbar folding into one menu on a narrow stage. Nothing scales
   text to fit.
 - **Numbers are figures** with their unit and thousands separators ("3,624 atoms", "1.5 σ", "0.78 Å"); identifiers in
   Mol\* words ("A 120", "REA 200 | A", "Model 3 of 10", 1-based for people).
@@ -105,8 +108,8 @@ restores) without inheriting the look.
   An empty view says what would fill it and offers the command that does ("Nothing selected. Turn on Select mode or
   type a target."). Never a blank pane, never a spinner without a label.
 - **Feedback within 100 ms.** A press shows its effect, or its pending state, within a frame or two; work past
-  500 ms (configurable: `reporting.tasks.showAfterMs`) is a task in the status column with its label, progress when known, and Cancel. Previews (palette rows,
-  export image) wait for a rest (80 ms, 250 ms; configurable: `menu.browseDelayMs`, `export.preview.restMs`), never for each keystroke.
+  500 ms (configurable: `config.reporting.tasks.showAfterMs`) is a task in the status column with its label, progress when known, and Cancel. Previews (palette rows, pure
+  presets, the export image; under `config.preview.maxAtoms`) wait for a rest (80 ms, 250 ms; configurable: `viewerSpec.menu.browseDelayMs`, `viewerSpec.export.preview.restMs`), never for each keystroke.
 - **Failure says what and what next**: the code's message, a hint, the place to go ("Open the Log"). A partial result
   (a session opened with three parts missing) succeeds with its count and the first reason.
 - **Long and many are normal**: long names fade at the row's end with the full name in the tooltip; lists past a
@@ -159,7 +162,7 @@ The rules a command form or a row contributed by a feature or an extension follo
 - **Keys are commands' keys**, scoped (global, canvas, a panel; the nearest wins), shown wherever the command is, and
   remappable in Help. Keys never fire inside a text field except Cmd/Ctrl chords; only the viewer owning the focus
   reacts (two viewers on a page, EC-240).
-- **Escape closes the innermost thing**, one per press: a menu, then a card, then the panel; pinned panels stay.
+- **Escape closes the innermost thing**, one per press: a menu, then a tool, then a card, then the panel; then the selection (with Restore); never the camera.
 
 ### 9. Every width, both themes
 
@@ -170,7 +173,7 @@ The rules a command form or a row contributed by a feature or an extension follo
 - **Light and dark are both first-class**; the chrome over the canvas takes its ink from the canvas's color, the panels
   from the UI theme. Every mock is played in both.
 - **Accessibility targets**: WCAG 2.2 AA: text and controls at 4.5:1 (3:1 for large and non-text), targets of 24 px
-  (44 px compact; configurable: `targets.minPx`), no meaning by color alone (marks also differ by shape or weight), reduced motion honored by the
+  (44 px compact; configurable: `viewerSpec.targets.minPx`), no meaning by color alone (marks also differ by shape or weight), reduced motion honored by the
   shell, the splash and the camera, a text alternative for the canvas (what is loaded, selected and focused), one
   polite live region. Dragging has a single-pointer and a keyboard alternative (Move up / Move down in a row's menu,
   Alt+arrows).
@@ -189,6 +192,22 @@ The rules a command form or a row contributed by a feature or an extension follo
 - **One name per thing** across the rail, the palette, menus, the status and the docs; the command's title is the
   button's tooltip.
 
+### Core tasks, counted
+
+The tasks a person does every day, with the default UI's steps (a step: a press, a key or a typed field with Enter).
+A design that adds a step to one of them says why; the novice pass times them.
+
+| Task | Steps | How |
+|---|---|---|
+| Open a PDB entry | 2 | Home's field (focused on an empty viewer): type the id, Enter |
+| Color a chain | 3 | right-click a residue of it: the atom menu, "Color chain…", a swatch (the menu offers the hovered residue, chain and entity) |
+| Show a ligand's surroundings | 1 | click the ligand (Interact mode) |
+| Measure a distance | 3 | the Measure tool (M, the toolbar), click the first atom, click the second |
+| Hide the solvent | 2 | the scene row's eye on "Water"; or the selection bar's Hide after selecting |
+| Make a figure | 3 | Export image (mod+E), a size preset (or a print size), Download (or Copy) |
+| Save and reopen | 1 + 1 | mod+S saves the session file; mod+O opens one (or drop it) |
+| Share what I see | 2 | Share, Copy link (an entry and a view; a session stays a file: features, F-SESS-10) |
+
 ### The interaction matrix
 
 What a person acts on, against the verbs (§interaction-matrix): each cell is the gesture or key and the command, or
@@ -197,18 +216,37 @@ builds, and a cell is built when a test names its gesture.
 
 | | hover | select | extend | add / remove | focus | clear / back | hide | menu | edit |
 |---|---|---|---|---|---|---|---|---|---|
-| **an atom or residue in 3D** (Select mode) | lights it on every surface; the hover label | click at the picking level; `select.set` | Shift+click a second: everything between | Cmd/Ctrl+click toggles; `select.add`, `select.remove` | double-click; `focus.set` | click empty space clears the selection; Escape | no: hide a component or entity | right-click: the selection bar's menu at the pointer | no: data is not edited |
-| **an atom or residue in 3D** (Interact mode) | as above | no: click focuses (Select mode selects) | — | — | click; `focus.set` | right-click empty space resets the camera; `camera.reset` | — | — | — |
-| **empty canvas** | clears the hover | — | — | — | — | click clears the selection (Select mode); right-click resets the camera | — | — | — |
-| **a handle** (a cut, a move) | lights the handle | no: a handle claims the click | — | — | — | Escape ends the tool | — | — | drag; one step on release |
-| **a scene row** (structure, component, representation, volume) | lights its atoms | click picks it for the inspector (not atoms) | — | — | double-click; `focus.set` with its node | Escape unpicks | the eye; `*.visibility` | "…" or right-click; Shift+F10 | rename (F2) for components; the inspector |
-| **an entity or chain row** | lights it | click opens it in the tree | — | — | double-click | — | the eye; `contents.visibility` | Select, Focus, Make a component | — |
-| **the selection summary** (tab, bar) | lights the selection | — | — | — | Focus button; Enter | Clear; `select.clear` | — | the bar's menu | Make a component, style, measure, clip, move (sections) |
-| **a style layer row** | lights its target | click selects its target | — | — | double-click | — | no: remove it | — | its value inline; remove |
-| **a measurement row** | lights its atoms | click selects its points | — | — | double-click | — | the eye; `measure.visibility` | — | style inline; remove |
-| **a residue in the sequence band** | lights it in 3D | click; `select.set` | Shift+click or drag: the range | Cmd/Ctrl+click toggles | double-click | Escape clears (and resets the camera once) | no: hide a track | track menu | no |
+| **an atom or residue in 3D** (Select mode) | lights it on every surface; the hover label | click at the picking level; `selection.set` | Shift+click: from the last picked to this one; `selection.extend` | Cmd/Ctrl+click toggles; `selection.toggle` | double-click; `focus.set` | — | no: hide a component or entity | right-click: the atom menu (below) | no: data is not edited |
+| **an atom or residue in 3D** (Interact mode) | as above | Cmd/Ctrl+click toggles it into the selection; `selection.toggle` | Shift+click; `selection.extend` | Cmd/Ctrl+click | click; `focus.set` | — | — | right-click: the atom menu | — |
+| **empty canvas** | clears the hover | — | — | — | — | a click (a press that moved less than `viewerSpec.interaction.clickSlopPx`) clears the selection in Select mode, with "Selection cleared · Restore"; `selection.clear`, `selection.previous` | — | right-click: the canvas menu (Reset camera, Back, Select all, Clear selection, Screenshot) | — |
+| **a handle** (a cut, a move, the measure tool) | lights the handle | no: a tool claims the click | — | — | — | Escape ends the tool | — | — | drag; one step on release |
+| **a scene row** (structure, component, representation, volume, entity, chain) | lights its atoms | click picks it for the inspector (Row clicks, below) | — | — | double-click; `focus.set` with its node | Escape unpicks | the eye; `scene.set-visibility` | "…" or right-click; Shift+F10 | rename (F2) for components; the inspector |
+| **the selection summary** (tab, bar) | lights the selection | — | — | — | Focus button; Enter | Clear; `selection.clear` (with Restore) | Hide; `representation.set-visibility` on the selection | the bar's menu | Color, Show as, Hide on the bar; Make a component, measure, clip, move (sections) |
+| **a style layer row** | lights its target | click picks it (its value editable inline) | — | — | double-click | — | no: remove it | "…": Select target, Remove | its value inline; remove |
+| **a measurement row** | lights its atoms | click picks it | — | — | double-click | — | the eye; `measurement.set-visibility` | "…": Select points, Remove | style inline; remove |
+| **a residue in the sequence band** | lights it in 3D | click; `selection.set` | Shift+click or drag: the range; `selection.extend` | Cmd/Ctrl+click; `selection.toggle` | double-click | Escape clears the selection (with Restore); never the camera | no: hide a track | track menu | no |
 | **a snapshot row** | — | click or Enter applies it (viewing) | — | — | — | — | no: remove it | "…": Retake, Move up/down, Remove | name, key, description in its editor |
 | **a level marker or curve point** (volume) | lights the level | click picks it | — | click adds a point; double-click removes | — | — | — | — | drag, arrows; one step on release |
+
+**One gesture, one meaning** (the author's A5, 2026-11-24): Shift+click **extends** (from the last picked to this one),
+Cmd/Ctrl+click **toggles** (adds or removes), on every surface and in both modes; Interact mode keeps a plain click for
+focus and selects only with a modifier. Nothing a gesture does to the selection is lost for good: clearing it says
+"Selection cleared · Restore" (`selection.previous`, a bounded history: `config.selection.historySize`), and the camera
+is never reset by a stray click or Escape: `camera.reset` is a command (R, the canvas menu), and `camera.back` steps
+the camera history (`config.camera.historySize`).
+
+**Row clicks**: one meaning per row kind.
+
+| Row kind | Click | Double-click | Menu ("…", right-click) |
+|---|---|---|---|
+| scene node (structure, component, representation, volume, entity, chain, measurement, style layer, extension row) | picks it: the inspector shows it; never changes the selection | focuses it | its commands, including Select (its atoms) |
+| snapshot | applies it (viewing, not undone) | — | Retake, Move, Remove |
+| history step | goes to it | — | — |
+| selection history entry, recent file | restores or opens it | — | Forget |
+
+**The atom menu** (right-click on an atom or residue in 3D, both modes; a long press on touch): the hovered target's
+label, then Select, Add to selection, Focus, Show surroundings, Color…, Show as…, Measure from here, Make a component,
+Copy address; extensions add rows (extensions.md, place "atom menu").
 
 ### Edge cases this design renders
 
@@ -229,16 +267,19 @@ Blender for handles.
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| canvas click mode | Interact (click focuses) | a first click on a structure looks at it; selecting is a decision | Select at start (a host for selection-heavy work) |
-| picking level | residue | what people mean by "this" in a protein | atom, chain, entity, element, … |
-| hover label | auto: the corner on a roomy stage, beside the pointer when narrow | out of the way, near the eye when the stage is small | corner, pointer, off |
-| compact width | 720 px of the viewer | the shell's | any |
-| `history.limit` (plugin config; plugin-context.md owns it) | 10 (1–100) | checkpoints cost memory on large scenes | more, off for large scenes |
-| theme | auto (system) | follows the person | light, dark, high contrast |
+| `config.interaction.clickMode` | `interact` (click focuses) | a first click on a structure looks at it; selecting is a decision (with a modifier in Interact) | `select` at start (a host for selection-heavy work) |
+| `config.interaction.granularity.*` ([interaction.md](interaction.md)) | residue | what people mean by "this" in a protein | atom, chain, entity, element, … |
+| `viewerSpec.interaction.clickSlopPx` | 4 px (10 px on touch) | a press that moved past it was a rotate, not a click: it never clears the selection | any |
+| `config.selection.historySize` ([selection.md](selection.md)) | 10 | a lost selection is one Restore away | any; 0 off |
+| `config.camera.historySize` ([canvas.md](canvas.md)) | 20 | Reset and stray moves are one Back away | any |
+| `viewerSpec.hoverLabel.position` | `auto`: the corner on a roomy stage, beside the pointer when narrow | out of the way, near the eye when the stage is small | `corner`, `pointer`, `off` |
+| `viewerSpec.layout.compactBelowPx` ([views.md](views.md)) | 720 px of the viewer | the shell's | any |
+| `config.history.limit` ([plugin-context.md](plugin-context.md)) | 10 | checkpoints cost memory on large scenes | more; with `config.history.maxCheckpointBytes` |
+| `viewerSpec.theme` | `auto` (system) | follows the person | `light`, `dark`, `high-contrast` |
 | reduced motion | the system's | honored, never overridden | — |
-| `density.rowPx` | 28 desktop, 44 compact | one-line rows; touch targets | any; `viewerSpec.density.rowPx` |
-| `targets.minPx` | 24 desktop, 44 compact | WCAG 2.2 AA target size | larger; `viewerSpec.targets.minPx` |
-| `reporting.tasks.showAfterMs` ([reporting.md](reporting.md)) | 500 ms | work past it is a task in the status column with Cancel | any; `config.tasks.showAfterMs` |
+| `viewerSpec.density.rowPx` | 28 desktop, 44 compact | one-line rows; touch targets | any |
+| `viewerSpec.targets.minPx` | 24 desktop, 44 compact | WCAG 2.2 AA target size | larger |
+| `config.reporting.tasks.showAfterMs` ([reporting.md](reporting.md)) | 500 ms | work past it is a task in the status column with Cancel | any |
 
 ## Rejected alternatives
 

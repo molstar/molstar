@@ -128,36 +128,41 @@ UI see the same behavior. The binding table is configuration (§parametrized): `
 
 ### Cost: nothing when nobody listens
 
-- An event object is made only when its stream is **observed** (`Listened.observed`); the hover hot path with no host
-  listener allocates nothing (the zero-allocation guard of plugin-context.md runs with and without a listener: without,
-  0 B; with, one object per event).
+- An event object is made only when its stream is **observed** (`Listened.observed`); the plugin's part of the hover
+  path (from the engine's hover event on) with no host listener allocates nothing: the hover state updates in place and
+  computes its `target` and `label` only when read (the guard of plugin-context.md, Performance, runs with and without a
+  listener: without, 0 B; with, one object per event). The engine's own hover path allocates per tick until graphics is
+  made allocation-free in the rxjs lane.
 - `frame` is driven only while observed; `hover` from the canvas is coalesced to one per frame
   (`config.events.hoverPerFrame`, on).
 - Delivery is synchronous, after the plugin's own reaction to the occurrence (the state updated, the command run), so a
-  listener reads consistent models. A listener that throws is reported (`ReactiveConfig.onUnhandledError`) and does not
-  stop the others.
+  listener reads consistent models. A listener that throws is reported to the plugin's log (per plugin, not
+  `ReactiveConfig`'s process-wide handler) and does not stop the others.
 
-### The engine on `@molstar/core/reactive`
+### The engine and rxjs
 
-The author (2026-11-24): "Actually, we should move packages/plugin to core/src/reactive as part of this." So the
-event layer is not a bridge from rxjs: **`@molstar/plugin` moves from rxjs to `@molstar/core/reactive`** as an early
-lane of the first slice, and its streams become the sources the plugin's events are derived from.
+The author (2026-11-24) asked to move `packages/plugin` to `@molstar/core/reactive` as part of this; review 1 measured
+the move and, by its A2 (the author, "Yes, as recommended"), **it runs after the viewer being replaced and its packages
+are deleted, in a lane of its own**. Until then:
 
-- `@molstar/core/reactive` already has rxjs 7's shape (`Observable`, `Subject`, `BehaviorSubject`, `Subscription`, the
-  operators Mol\* uses) and an interop both ways (reactive §3.1), so the move is mostly imports; the operators it lacks
-  are added there with their tests (`sample`, `delay`, `interval`, `zip`, `finalize`, `first`, `buffer`-like uses as
-  found), each by rxjs's semantics (reactive §3.2).
-- **Scope**: `packages/plugin/core` (17 files with rxjs) and `packages/plugin/headless` (2) in this work. Also using
-  rxjs: `packages/graphics` (39: the canvas's input and interaction streams, the hover source), `packages/plugin/ui`
-  (24, the React UI), the extensions (20) and `packages/core/src` (2). Recommended: graphics with the plugin (the hover
-  and click events start there, so a half move leaves the hot path on the interop), the extensions as each gets its
-  Struct\* entry, `plugin/ui` last (or never: it is not Struct\*'s), core's two at once.
-- With the engine on `@molstar/core/reactive`, plugin-context.md's "rxjs only in one bridge module" becomes "no rxjs":
-  the bridge shrinks to adapters of shape (an engine `BehaviorSubject` read as a `ReadonlyState`), and a lint rule bans
-  `rxjs` in `packages/struct/*` and, after the move, in the moved packages.
-- **Breaking changes**: the types the engine exposes change from rxjs's to ours (`Observable` is not assignable to
-  rxjs's class, reactive §3.1); recorded in `.v6/plans/breaking-v6-changes.md` by the lane that moves it, with the
-  interop as the migration path for host code.
+- **One bridge file** of `@molstar/struct-plugin` is the only rxjs in Struct\*: it subscribes to the engine's streams
+  (interaction, state, log, tasks, canvas) and feeds the plugin's models and `plugin.events`. A lint rule bans `rxjs`
+  everywhere else in `packages/struct/*` (packages.md).
+- `plugin.events` and the models are `@molstar/core/reactive` from the start, so the move changes the bridge, not the
+  public API.
+
+**The move's facts** (review 1's reading of the code): files importing rxjs in their sources: `packages/plugin/core`
+11, `packages/plugin/headless` 2, `packages/graphics` 20, `packages/plugin/ui` 12, the extensions 11,
+`packages/core/src` 5 (among them the helper that builds the engine's event subjects and the input observer, the
+pointer source). The engine's consumers, the React plugin UI and the viewer being replaced, are typed to rxjs's
+`Observable` class, which `@molstar/core/reactive`'s is not assignable to (reactive §3.1): a move before they are gone
+means adapting them too, which is the reason for the order. The operators the engine uses all exist in
+`@molstar/core/reactive`; the one gap is a scheduler (`asyncScheduler`), added with the move; no operator is added
+before a consumer needs it.
+
+**When it runs**: `@molstar/core`'s two helpers, `@molstar/plugin` (core, headless), `@molstar/graphics` (the hover
+source, made allocation-free on the hover path in the same lane) and the extensions as each gets its Struct\* entry;
+the breaking type changes recorded in `.v6/plans/breaking-v6-changes.md`; the bridge file removed.
 
 ### Code mocks
 
@@ -200,19 +205,19 @@ plugin.models.selection.subscribe((sel) => otherView.select(sel.targets));
 - **Interceptable events** (`preventDefault`, a listener returning false): order-dependent, effects outside commands,
   different behavior headless and in the UI.
 - **`Loci` as the payload**: not serializable, binds hosts to `@molstar/model`; kept as `loci()` on request.
-- **A bridge from the engine's rxjs streams** (the earlier guardrail): the author chose to move the engine instead.
+- **Moving the engine off rxjs in the first slice**: its consumers (the React plugin UI, the viewer being replaced) are
+  typed to rxjs's `Observable` and would have to be adapted though they will be deleted; review 1, A2.
 
 ## Consequences
 
-- plugin-context.md: `StructPlugin` gains `events` and `on`; the rxjs guardrail becomes "no rxjs" after the move; the
-  hover guard runs with and without a listener; the bridge row of the replacement list goes.
+- plugin-context.md: `StructPlugin` has `events` and `on`; guardrail 4 (one bridge file is the only rxjs); the hover
+  guard runs with and without a listener; the bridge is a replacement-list row until the move.
 - composition.md: `StructFeature.events` (an extension's declared events); `config.bindings`.
 - ux-principles.md: the interaction matrix is the default of `config.bindings`.
-- selection.md (to be drafted): `Target`, the type events carry.
+- [selection.md](selection.md): `Target`, the type events carry.
 - [interaction.md](interaction.md): the pipeline, the label providers the `label` field reads, granularity per
   gesture, highlight channels.
-- packages.md: `@molstar/plugin`, `@molstar/graphics` and `@molstar/core` drop rxjs; the operators added to
-  `@molstar/core/reactive`; the lint rule.
+- packages.md: the lint rule (rxjs only in the bridge file); the later move's packages.
 - Tests: each event fired by its source on every surface (headless where the surface is: the scene and the sequence
   by command, the canvas through the headless renderer's picking); no event without a listener (allocation guard);
   `dispose` completes every stream; a throwing listener does not stop the others.
@@ -221,8 +226,8 @@ plugin.models.selection.subscribe((sel) => otherView.select(sel.targets));
 
 - **Synchronous delivery** keeps models consistent but puts a slow listener on the hover path; carried: the hover
   guard measures with a listener, and a host is told to `throttleTime` its own.
-- **Moving graphics with the plugin** widens the first slice; the alternative (graphics later, the interop on the hover
-  path meanwhile) costs a conversion per hover until then.
+- **The bridge on the hover path** costs one delivery per hover tick through rxjs until the move; measured by the hover
+  guard (the plugin's part only).
 
 ## Self-check
 
@@ -238,7 +243,7 @@ that decides, plus `when` on commands, cover it without interception; carried if
 | `plugin.events`, `plugin.on`, payloads with `Target` and `loci()` | plugin › Events › Pointer |
 | Observe-only; bindings change behavior | plugin › Events › Bindings |
 | Nothing allocated when unobserved | plugin › Performance |
-| The engine on `@molstar/core/reactive` | design-only: a migration of `@molstar/plugin`, recorded in `.v6/plans/breaking-v6-changes.md` |
+| One bridge file until the engine moves; the move later | plugin › Engine bridge; the move itself design-only (a migration recorded in `.v6/plans/breaking-v6-changes.md`) |
 
 ## Gate questions
 
@@ -246,5 +251,6 @@ that decides, plus `when` on commands, cover it without interception; carried if
    drag, input, selection, focus, highlight, busy), none for click and key: recommended yes.
 2. **Observe-only events, behavior through `config.bindings`**: recommended yes.
 3. **Payloads carry a serializable `Target`, `Loci` on request**: recommended yes.
-4. **Move `@molstar/graphics` with `@molstar/plugin`** in the first slice: recommended yes (the hover source).
+4. ~~Move graphics with the plugin in the first slice~~: decided (review 1, A2): the engine, graphics included, moves
+   after the viewer being replaced is deleted; one bridge file until then.
 5. **Synchronous delivery** after the plugin's own reaction: recommended yes.

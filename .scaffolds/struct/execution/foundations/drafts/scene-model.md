@@ -1,4 +1,4 @@
-# Scene model: the scene as data derived from the session tree
+# Scene model: the scene as data derived from the engine's state tree
 
 **Provisional: for review with the other drafts.**
 
@@ -7,7 +7,7 @@
 Every surface (the scene panel, the inspector, the command menu's targets, presets, a host's own panel) asks the same
 questions of the scene: what is loaded, what a structure contains, which components and representations it has, what
 is shown, what is current. This draft says what the scene is in the plugin, so those answers come from one headless
-model, the session tree stays the truth ([session.md](session.md)), extensions add their own kinds of nodes, and a
+model, the engine's state tree stays the truth for the data (review 1, A1; [session.md](session.md)), extensions add their own kinds of nodes, and a
 structure's components and looks survive an assembly or model switch.
 
 The plugin's part: `plugin.models.scene` (the nodes, their facts and visibility, the current structures), the kind
@@ -21,21 +21,22 @@ registry, components, the custom-property lifecycle. The viewer's: the scene pan
   after every update, refs only, no facts, no extension kinds; the scene model is derived per changed node.
 - **MolViewSpec** (components by selector, representations under them): taken, a component is what it selects, not
   the atoms it happened to select.
-- **Seq\*'s tree** (one node shape, addresses of ids, kinds an extension adds): taken, node ids are the session tree's
-  ids and an address is their path.
+- **Seq\*'s tree** (one node shape, addresses of ids, kinds an extension adds): taken, node ids are the cells' refs
+  (written as the session's ids at save, session.md) and an address is their path.
 
 ## Decision
 
-### The scene is derived; the tree is the truth
+### The scene is derived; the engine's tree is the truth
 
-`plugin.models.scene` is derived from the session's `data` level (the engine's cells as nodes, session.md, The data
-level): it never holds state of its own beyond caches. A change to the tree changes the scene model's nodes on that
+`plugin.models.scene` is derived from the engine's state tree (the `data` level's truth in v6, review 1 A1; session.md
+serializes the same cells at save): it never holds state of its own beyond caches. The bridge tells it which cells
+changed in an engine update (the update's changed refs), so it re-derives those nodes only. A change to the tree changes the scene model's nodes on that
 path only (a one-node change re-derives one node and notifies one row: plugin-context.md's scene-derivation guard).
 
 ```ts
 interface SceneModel {
   readonly roots: ReadonlyState<readonly SceneNode[]>;     // structures (by trajectory), volumes, shapes, particles, measurements
-  node(id: string): ReadonlyState<SceneNode | undefined>;  // by the session tree's id (the cell's ref)
+  node(id: string): ReadonlyState<SceneNode | undefined>;  // by the cell's ref
   children(id: string, group?: string): ReadonlyState<readonly SceneNode[]>;   // lazy groups computed on first read
   facts(id: string): ReadonlyState<SceneFacts | 'pending'>; // counts and kinds, computed lazily, cached by version
   readonly current: ReadonlyState<readonly string[]>;      // the current structures (below)
@@ -99,9 +100,10 @@ interface Component {
 
 - **Made from a target**: `component.add({ target, label })`; from the live selection, the selection's picks are
   written as an **address list** (chains, residue ranges by author numbering, insertion codes kept), so the component
-  re-resolves after a switch. Past `component.fromSelection.maxRanges` ranges, the component keeps the picked atoms as
-  a bundle with the structure's hash (selection.md, Target) and says so in its facts; it re-resolves only on the same
-  structure.
+  re-resolves after a switch. Past `config.component.fromSelection.maxRanges` ranges, the component keeps the picked
+  atoms as a bundle with the structure's hash (selection.md, Target) and says so in its facts; it re-resolves only on
+  the same structure. A bundle past `config.session.inlineMaxBytes` is written to a session as an asset, not inline
+  (session.md, bulk data).
 - **No duplicates**: the same structure and the same normalized target do not make a second component (F-COMP-1); the
   command returns the existing one with `changed: false`.
 - **Modify by selection** (F-COMP-2) combines the target with the selection's (`union`, `subtract`, `intersect` of
@@ -145,7 +147,7 @@ SIFTS, symmetry annotations) are the engine's providers; the plugin adds their *
 
 ### Visibility
 
-A node's eye sets the cell's visibility (`cell:visible`, committed, an undo step, coalesced when several are toggled in
+A node's eye sets the cell's visibility (the engine's `isHidden`, `cell:hidden` in a session; committed, an undo step, coalesced when several are toggled in
 one gesture). A group's eye (Components) hides the shown ones and restores exactly those (F-SCENE-2); the set it hid is
 kept on the group in the session. Hiding a structure hides its descendants' drawing without changing their own eyes.
 
@@ -174,7 +176,7 @@ all children.
 // A host's own structure list over the headless scene model.
 watch(plugin.models.scene.roots, (roots) =>
   render(roots.filter((n) => n.kind === 'structure').map((s) => ({ id: s.id, label: s.label, visible: s.visible }))));
-await plugin.commands.run('scene.visibility', { node: '@1cbs-structure', visible: false });
+await plugin.commands.run('scene.set-visibility', { node: '@1cbs-structure', visible: false });
 
 // A component from a query; the same again changes nothing.
 const r = await plugin.commands.run('component.add', { target: 'resn REA', label: 'Retinoic acid' });
@@ -221,8 +223,8 @@ In [edge-cases.md](edge-cases.md), Scene model: EC-260 to EC-269.
 
 ## Consequences
 
-- session.md: `cell:visible`, `cell:label`, `cell:hidden` and a group's hidden set; which properties are on.
-- commands.md: `scene.visibility`, `structure.set-assembly` and `.set-model` keep the structure's id; `component.add`
+- session.md: `cell:hidden`, `cell:label` and a group's hidden set; which properties are on; large bundles as assets.
+- commands.md: `scene.set-visibility`, `structure.set-assembly` and `.set-model` keep the structure's id; `component.add`
   returns the existing component on a duplicate.
 - plugin-context.md: the custom-properties row gains the lifecycle model; the structure-hierarchy row names this draft.
 - presets.md: results land as component cells with targets as queries (already so).
@@ -236,7 +238,7 @@ In [edge-cases.md](edge-cases.md), Scene model: EC-260 to EC-269.
 ## Tensions
 
 - **Visibility as committed** makes each eye an undo step; coalescing per gesture keeps History readable, and
-  `scene.visibilityUndoable` lets a host make it view state.
+  `config.scene.visibilityUndoable` lets a host make it view state.
 - **Address lists by author numbering** read well and re-resolve, but a structure with duplicate author numbers
   (alternate locations, odd insertion codes) is ambiguous; the bundle fallback covers it, said in the facts.
 
@@ -250,15 +252,11 @@ are the reasonable reading, and the bundle form remains for picks too scattered 
 
 | Decision | Where |
 |---|---|
-| The scene derived from the session tree; nodes by cell ref | plugin › Scene |
+| The scene derived from the engine's tree per changed cell; nodes by cell ref | plugin › Scene |
 | The kind registry; hidden plumbing cells | plugin › Scene › Kinds |
 | A component is a target with a label and tags | plugin › Scene › Components |
 | Switches update the structure cell in place and re-resolve | plugin › Scene › Switches |
 | The custom-property lifecycle | plugin › Properties |
-
-## Edits to other drafts
-
-Applied (2026-11-24).
 
 ## Gate questions
 

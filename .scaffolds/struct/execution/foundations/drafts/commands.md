@@ -17,10 +17,11 @@ are not in this version (F-CMD-16); everything stays reachable by command so the
 ## Precedents
 
 - **`@molstar/ui`'s command layer** (the base, reused as is): `CommandDefinition`, `CommandManager` (registry, lazy
-  commands, query, open, run, outcomes, recents, shared group arguments), the invocation as a sentence, the formats
+  commands, query, `open` with an invocation, outcomes, recents, shared group arguments; one run at a time today), the invocation as a sentence, the formats
   port, the keymap with three layers and scopes, `KeysModel` and `HelpView`, the command menu with its Options fold,
   its own forms (`forms`) and field editors by format (`fieldViews`). Taken whole; what Struct\* adds is above it
-  (results, effects, history, targets), and two additions to `@molstar/ui` (Consequences).
+  (results, effects, history, targets), and additions to `@molstar/ui`: `run(id, args)` without an invocation,
+  concurrent `view` and `read` runs, the complete params form (Consequences).
 - **The Mol\* plugin engine's commands**: a small set of global, untyped events (focus, highlight, camera). Not taken:
   they are not user-facing, have no titles, params or results; they stay inside the wrapped engine.
 - **Editor command palettes** (VS Code: one registry, ids, `when` clauses, keybindings in layers with a user layer
@@ -38,20 +39,9 @@ A Struct\* command is a `@molstar/ui` `CommandDefinition` over the plugin's cont
 beside it. There is no second layer of "operations" under the commands: the typed host helpers (`plugin.api.<area>.<fn>`)
 are generated from the same definitions and run the same command.
 
-```ts
-interface StructCommand<P extends PD.Params = PD.Params, R = unknown>
-  extends CommandDefinition<StructCommandContext> {
-  id: string;                       // `<area>.<verb>[-<noun>]` (below)
-  params?(ctx, values): P;          // @molstar/ui params; flat ones read as the sentence, the rest are options
-  effect: CommandEffect;            // what a run may change (below)
-  run(args: PD.Values<P>, ctx: StructRunContext, signal: AbortSignal): Promise<StructResult<R>>;
-  coalesce?: string;                // runs in one gesture with the same key merge into one history step
-  record?: false;                   // left out of the log (a hover, a preview)
-  needs?: ('canvas' | 'page' | 'storage' | 'network')[];  // otherwise `unavailable`, with the reason (EC-242)
-}
-
-type CommandEffect = 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';
-```
+`StructCommand` is defined once, in [composition.md](composition.md) (A feature): a `@molstar/ui`
+`CommandDefinition` plus `effect`, `safe`, `cancellable`, `reshapes`, `view`, `dryRun`, `coalesce`, `needs`, `record`.
+A run gets the plugin's context and an `AbortSignal` and returns a typed `StructResult<R>` (Results and errors, below).
 
 - **The plugin's definitions contain no views.** A command's own form, a field editor, an "open where it lives" card
   are the viewer's, mapped to command ids by the viewer spec ([composition.md](composition.md)). Why: the plugin runs
@@ -74,17 +64,19 @@ type CommandEffect = 'commit' | 'view' | 'transient' | 'read' | 'output' | 'hist
 
 ### Effects
 
-| Effect | What a run may change | Undo | Saved in a session |
-|---|---|---|---|
-| `commit` | the session's committed levels (data, scene, behaviors' settings, sequences, named selections) | one step (a group: one step) | yes |
-| `view` | what is looked at, not the document: camera, live selection, focus, current snapshot step, playback, layout, mode | never | camera and current step as the view level; the rest no |
-| `transient` | previews, highlight, hover, marks | never | no |
-| `read` | nothing; returns data (`scene.describe`, `trajectory.get`) | — | — |
-| `output` | nothing in the plugin; returns a file or bytes (`export.image`, `session.save`) | — | — |
-| `history` | the history itself (`history.undo`, `history.redo`) | — | — |
+| Effect | What a run may change | Saved in a session |
+|---|---|---|
+| `commit` | the document: data, scene options, the look, layers, named selections, sequences, presets' results; one engine transaction with a checkpoint | yes |
+| `view` | what is looked at: camera, live selection, focus, the current snapshot step, playback, layout, mode; also the snapshot list's edits (authoring the story) | camera and the current step in `view`; the snapshot list in `snapshots`; the rest no |
+| `transient` | previews, highlight, hover, marks | no |
+| `read` | nothing; returns data (`scene.describe`, `trajectory.get`) | — |
+| `output` | nothing in the plugin; returns a file or bytes (`export.image`, `session.save`) | — |
+| `history` | the history itself (`history.undo`, `history.redo`) | — |
 
-Why camera, selection and focus are never undone: undo is for the document; looking around must never cost a step or
-lose one (F-HIST-1).
+What is undone, and what has its own short history instead, is plugin-context.md's undo table (Commands and undo):
+commits and opening or clearing a session are undone; the camera (`camera.back`), the live selection
+(`selection.previous`), focus and the snapshot list are not. How a commit runs (one engine transaction, a checkpoint,
+a dry run for pure commands, previews as overlays) is described there too.
 
 ### The commands by area
 
@@ -94,20 +86,23 @@ sentence in the menu; *own form* means the viewer draws a form for it (§Custom 
 | Area | Commands | Effect | Features |
 |---|---|---|---|
 | `data` | `load-entry` (sentence: "Load [ids] from [source]"), `load-url`, `load-data`, `load-files`, `load-trajectory`, `load-volume`, `load-mvs`, `load-svs`, `run-action` (a registry load action) | commit | F-LOAD-1…9 |
-| `session` | `open`, `save` (output), `clear`, `open-remote`, `save-remote`, `list-remote` (read), `remove-remote` | commit / output | F-SESS-2…8 |
-| `snapshot` | `add`, `retake`, `remove`, `move`, `rename`, `set-description`, `apply`, `next`, `previous`, `play`, `stop`, `seek`, `set-transition` | commit (list edits) / view (apply, play, seek) | F-SNAP-1…5 |
+| `session` | `open` (a file, a URL, or `{ from: 'storage', id }`), `save` (output: a file, or `{ to: 'storage' }`), `clear`, `restore-light` (the light restore: persistence.md), `share-link` (output: a link to an entry and a view; F-SESS-10), `open-remote`, `save-remote`, `list-remote` (read), `remove-remote` | commit (open, clear: one undo step) / output | F-SESS-2…10 |
+| `snapshot` | `add`, `retake`, `remove`, `restore-removed`, `move`, `rename`, `set-description`, `apply`, `next`, `previous`, `play`, `stop`, `seek`, `set-transition` | view (list edits: saved, not undone; apply, play, seek: viewing) | F-SNAP-1…5 |
+| `scene` | `set-visibility` (any scene node by ref: the rows' eye), `describe` (read: the scene in words) | commit / read | F-SCENE-6, F-SCENE-9 |
 | `structure` | `apply-preset` (with `mode`: replace, keep-mine, add; [presets.md](presets.md)), `apply-style` (quick styles), `set-assembly`, `set-symmetry`, `set-bonds`, `show-unit-cell`, `transform`, `reset-transform`, `remove`, `compute-properties` | commit | F-STRUCT-1…9 |
 | `preset` | `save-current`, `remove-saved`, `export` | commit (storage for saved presets) | F-STRUCT-5 |
 | `component` | `add`, `modify`, `rename`, `set-visibility`, `remove`, `list` (read) | commit | F-COMP-1…5, F-SCENE-6 |
 | `contents` | `get` (read), `set-visibility` (entities, chains, hidden contents) | commit | F-SCENE-7, F-COMP-5 |
-| `representation` | `set` (own form: "Show [target] as [type]"), `update`, `remove`, `set-visibility`, `color` (own form: "Color [target] [color]"), `color-by` (own form: themes with legends), `set-palette`, `add-layer`, `update-layer`, `remove-layer`, `wiggle` | commit | F-REPR-1…8 |
+| `representation` | `set` (own form: "Show [target] as [type]"), `update`, `remove`, `set-visibility`, `color` (own form: "Color [target] [color]"), `color-by` (own form: themes with legends), `set-palette`, `add-layer`, `update-layer`, `remove-layer`, `wiggle`, `hide` (the selection bar's Hide: the selection's part made invisible as a transparency layer) | commit | F-REPR-1…8 |
 | `look` | `set`, `reset`, `get` (read) | commit | F-LOOK-1, 2 |
 | `annotation` | `list` (read), `apply` | commit | F-ANNOT-1, F-LOAD-12 |
-| `selection` | `set` (shared group argument: set, add, remove, intersect), `all`, `clear`, `invert`, `around`, `expand`, `set-mode` (interact, select), `set-granularity`, `name` (a named selection, commit) | view (live selection) / commit (named) | F-SEL-1…12 |
-| `focus` | `set`, `clear`, `again`, `history` (read) | view | F-FOCUS-1, 2 |
+| `selection` | `set` (the group argument: set, add, remove, intersect), `add`, `remove`, `toggle` (a gesture's Cmd/Ctrl+click), `extend` (Shift+click: from the last picked), `all`, `clear` (offers Restore), `previous` (the selection history), `invert`, `around`, `expand`, `set-mode` (interact, select), `set-granularity`, `save-named`, `apply-named`, `remove-named` | view (live selection) / commit (named) | F-SEL-1…16 |
+| `focus` | `set`, `clear`, `again`, `history` (read), `keep` ("Keep this view": the focus made a component with its look, so a session keeps it) | view / commit (`keep`) | F-FOCUS-1, 2, 8 |
 | `highlight` | `set`, `clear`, `mark`, `unmark` | transient | F-FOCUS-4, 5 |
-| `camera` | `frame`, `reset`, `orient`, `set-projection`, `snapshot` (read), `set`; each takes an optional `view` (default: the focused view, the only one in v6) | view | F-FOCUS-3, F-CANVAS-4 |
-| `measurement` | `add-distance`, `add-angle`, `add-dihedral`, `add-label`, `add-orientation`, `add-plane`, `set-visibility`, `remove`, `list` (read), `set-options` | commit | F-MEAS-1…3 |
+| `hover` | `set`, `clear` (a host or a surface without a pointer sets the hover: the sequence band, a list; interaction.md) | transient | F-HOVER-1 |
+| `camera` | `frame`, `reset`, `back` (the camera history), `orient`, `set-projection`, `snapshot` (read), `set`; each takes an optional `view` (default: the focused view, the only one in v6) | view | F-FOCUS-3, F-CANVAS-4, F-CANVAS-14 |
+| `measurement` | `add-distance`, `add-angle`, `add-dihedral`, `add-label`, `add-orientation`, `add-plane`, `set-visibility`, `remove`, `list` (read), `set-options` | commit | F-MEAS-1…4 |
+| `tool` | `set` (`measure`, `clip`, `move`, an extension's tool: a mode that claims canvas clicks), `clear` | view | F-MEAS-4, F-CLIP-1, F-MOVE-1 |
 | `superposition` | `by-chains`, `by-tm-align`, `by-database`, `by-ligands`, `by-atoms`, `remove`, `list` (read) | commit | F-SUP-1, 2 |
 | `trajectory` | `set-frame`, `play`, `stop`, `get` (read), `set-periodic` | view (frame, playback) / commit (periodic boxes) | F-TRAJ-1…4 |
 | `volume` | `set-isovalue`, `set-representation`, `set-visibility`, `remove`, `set-streaming`, `color-from`, `transform`, `list` (read) | commit | F-VOL-1…7 |
@@ -118,11 +113,12 @@ sentence in the menu; *own form* means the viewer draws a form for it (§Custom 
 | `move` | `start`, `end` (the handles; the transform itself is `structure.transform`, `volume.transform`) | view | F-MOVE-1 |
 | `animation` | `play`, `stop`, `set` | view | F-ANIM-1 |
 | `sequence` | `follow`, `set-style` (none, text, tracks), `add-track`, `remove-track`, `set-colors` | commit (tracks, colors) / view (follow, style) | F-SEQ-2…5 |
-| `canvas` | `set` (lighting, background, quality, …: one command over the canvas params, a group per section), `set-backend`, `toggle-xr` | commit (`set`) / view (backend, XR) | F-CANVAS-5…7 |
+| `canvas` | `set` (the look of a view: lighting, background, quality, …: one command over the look's sections), `set-backend`, `toggle-xr` | commit (`set`: the look) / view (backend, XR: device) | F-CANVAS-5…7, F-CANVAS-12 |
 | `view` | `open` (a card or tab at a section), `expand`, `fullscreen`, `reset-layout`, `show-tabs`, `next-theme` | view | F-SHELL-5…8, F-CMD-6, F-THEME-1 |
-| `export` | `image`, `copy-image`, `viewport` (output), `load-viewport` (view) | output | F-EXPORT-2…9 |
+| `export` | `image` (with print size: mm or in at a DPI; a legend option), `copy-image`, `viewport` (output), `load-viewport` (view) | output | F-EXPORT-2…12 |
 | `history` | `undo`, `redo` | history | F-HIST-1 |
-| `settings` | `get` (read), `set` | commit (settings are preferences: saved, undone only when they change the scene) | F-SET-1…3 |
+| `settings` | `get` (read), `set` (device preferences, layout, keys: no undo step; the look of a view is `canvas.set`) | view | F-SET-1…3 |
+| `storage` | `list` (read), `forget` (one kept item), `clear` (everything this viewer kept; asks inline once) | view | F-STORE-1…7 |
 | `help` | `show` | view | F-CMD-14 |
 | extensions | `anvil.*`, `assembly-symmetry.*`, `interactions.*`, `tunnels.*`, `connections.*`, `pae.*`, `kinemage.*`, `volseg.*`, `meshes.*`, `geometry.export`, `models.export`, `video.export`, `video.cancel`, `script.run`, `zenodo.list`, `zenodo.load` | as declared | F-EXT-* |
 
@@ -186,20 +182,28 @@ type StructErrorCode = 'invalid' | 'blocked' | 'unavailable' | 'not-found' | 'am
 
 ### Running from a host or a test
 
+`plugin.commands` is `@molstar/ui`'s `CommandManager` itself (plugin-context.md), with the `run` this design adds
+to it (packages.md):
+
 ```ts
-interface StructCommands {
-  run<R>(id: string, params?: object, options?: RunOptions): Promise<StructResult<R>>;
-  group<R>(label: string, fn: (commands: StructCommands) => Promise<R>): Promise<StructResult<R>>;
-  describe(id: string): { available: true } | { available: false; reason: string } | undefined;
-  readonly manager: CommandManager<StructCommandContext>;   // the @molstar/ui manager: the menu, keys, Help
+plugin.commands.run<R>(id: string, args?: object, options?: RunOptions): Promise<StructResult<R>>;
+plugin.commands.group<R>(label: string, fn: () => Promise<R>): Promise<StructResult<R>>;   // one history step
+plugin.commands.describe(id: string): { available: true } | { available: false; reason: string } | undefined;
+interface RunOptions {
+  origin?: 'person' | 'host' | 'url' | 'file' | 'link' | 'script';   // security.md's origins
+  signal?: AbortSignal;              // the caller's cancellation (reporting.md)
+  dryRun?: boolean;                  // what would change, changing nothing (commands with `dryRun`)
+  confirm?: boolean; gesture?: string;
 }
-interface RunOptions { origin?: 'person' | 'host' | 'url' | 'link' | 'script'; signal?: AbortSignal; confirm?: boolean; gesture?: string }
 ```
 
+- **Concurrency** is plugin-context.md's: `view` and `read` runs go beside a running commit; commits queue.
 - **`run` checks what the menu checks**: params validated against the definition (an unknown key or a value out of
   range is `invalid` naming the allowed ones, EC-246), `when`, `needs`, the formats, `check`; then runs.
 - **`group`** runs several commands as one history step, all or nothing: a failure inside restores the checkpoint
   taken at the start and returns that failure.
+- **Results are typed**: `plugin.api.<area>.<fn>` returns `StructResult<R>` with the command's own `R` (a load: the
+  nodes it made; `selection.set`: the count and the target's normal form), so a custom UI reads results without casts.
 - **`plugin.api.<area>.<fn>(params)`** is generated from the definitions with typed params and results:
   `plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] })` is `run('data.load-entry', …)`.
 - **`plugin.settle()`** resolves once no run is in flight, no lazy part is loading and the engine's update queue is
@@ -213,8 +217,9 @@ interface RunOptions { origin?: 'person' | 'host' | 'url' | 'link' | 'script'; s
 - **Gestures coalesce** (EC-134): a slider drag, a handle drag, a levels drag run the same command many times with
   `gesture: <id>`; runs with the same `coalesce` key in one gesture are one step, its checkpoint taken at the first.
 - **Undo is a command** (`history.undo`): refused with the reason while a run is in flight or a snapshot plays
-  (EC-130); a step older than the window is "Too old to undo" (EC-131); past the size budget, steps stop being
-  checkpointed, said once (EC-132). How a step is kept (revisions of the session tree) is [session.md](session.md)'s.
+  (EC-130); a step older than the window is "Too old to undo" (EC-131); past `config.history.maxCheckpointBytes`, the oldest checkpoints are
+  dropped, said once (EC-132). How a step is kept (an engine checkpoint plus the plugin levels' revisions) is
+  plugin-context.md's.
 - **Seq\* edits** join the same stack as participants (F-HIST-2).
 - **Changes outside commands** (an extension's raw engine work outside a command) mark earlier steps unsafe, and
   History says so (EC-133). An extension's raw engine work inside a command is that command's step.
@@ -240,8 +245,13 @@ size), result, timing (F-LOG-1). The kept record of runs (F-HIST-6) is deferred;
 | mod+K, shift+mod+P | open the command menu (the viewer's) | global |
 | mod+Z, shift+mod+Z | `history.undo`, `history.redo` | global |
 | ? | `help.show` | global |
+| mod+S | `session.save` (the file; the app's) | global |
+| mod+O | `session.open` (a file picker; the viewer's) | global |
+| mod+E | `view.open` the image export | global |
+| M | `tool.set` (`measure`) | canvas |
+| B, alt+← | `camera.back` | canvas |
 | ← / → | `snapshot.previous`, `snapshot.next` | canvas |
-| Escape | `selection.clear`, then `focus.clear` (the escape ladder: the viewer's) | canvas |
+| Escape | the escape ladder (the viewer's): end a tool, then `selection.clear` (with Restore), then `focus.clear`; never the camera | canvas |
 | mod+A | `selection.all` | canvas |
 | F | `camera.frame` (the selection, else everything) | canvas |
 | R | `camera.reset` | canvas |
@@ -257,7 +267,7 @@ size), result, timing (F-LOG-1). The kept record of runs (F-HIST-6) is deferred;
   [selection] as [cartoon]"; `representation.color` "Color [ligand] [orange]"; `selection.set` "Select [A:12-40]",
   with the shared mode as toggles under the head (F-CMD-10).
 - **Preview and count** (F-CMD-7): a command with a target previews it (highlight, transient) and counts it ("1
-  residue · 20 atoms") through the manager's preview and count ports, after the browse delay (configurable: `menu.browseDelayMs`).
+  residue · 20 atoms") through the manager's preview and count ports, after the browse delay (configurable: `viewerSpec.menu.browseDelayMs`).
 - **Open where it lives** (F-CMD-6, ⌥↵): a command whose work needs a panel (picking in 3D, several steps: measuring by
   picking, superposing by atoms, the export card) has a `view` naming the card or tab and its section; the viewer
   opens it.
@@ -311,7 +321,7 @@ two levels a group opens as its own page within the fold, with a back row (EC-25
 ## Defaults
 
 The command menu, its sentence, the Options fold and Help are `@molstar/ui`'s, unchanged: a modal over the stage (the
-canvas stays live for previews), 24 px rows, the sentence as tokens a row tall, the fold closed by default (configurable: `menu.optionsOpen`). What
+canvas stays live for previews), 24 px rows, the sentence as tokens a row tall, the fold closed by default (configurable: `viewerSpec.menu.optionsOpen`). What
 Struct\* draws is its own forms (the type grid, the theme list with painted previews, the canvas sections) and the
 field editors (swatches, targets).
 
@@ -326,12 +336,11 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
 | `config.keybindings` | none | the host's layer over the defaults | — |
-| `history.limit` (plugin config; plugin-context.md owns it) | 10 (1–100) | the cost of a checkpoint grows with the scene | unbounded (memory) |
-| history size budget | the session's, in [session.md](session.md) | a large scene stops checkpointing | — |
-| `config.languages` | MolScript, PyMOL, VMD, Jmol | target fields read queries in these | fewer |
-| `menu.browseDelayMs` (browse delay) | 80 ms (`@molstar/ui`) | preview where the highlight rests | — |
-| `menu.optionsOpen` | folded (closed) | the sentence first; the form on demand | open; `viewerSpec.menu.optionsOpen` |
-| commands safe for links (`config.security.linkCommands`; the `safe` flag on each definition, [security.md](security.md)) | `camera.*`, `focus.*`, `snapshot.apply`, `selection.set`, `highlight.*`, `visibility.set` | a description's link must not destroy | per-command flag |
+| `config.history.limit`, `config.history.maxCheckpointBytes` | plugin-context.md's | one owner | — |
+| `config.targets.languages` and the default language | [selection.md](selection.md)'s | target fields read queries in these | — |
+| `viewerSpec.menu.browseDelayMs` | 80 ms (`@molstar/ui`) | preview where the highlight rests | any |
+| `viewerSpec.menu.optionsOpen` | folded (closed) | the sentence first; the form on demand | open |
+| `config.security.linkCommands` ([security.md](security.md); the `safe` flag on each definition) | `camera.*`, `focus.set`, `focus.clear`, `snapshot.apply`, `selection.set`, `highlight.*` | a description's link must not destroy (view and read only) | narrower |
 
 ## Rejected alternatives
 
@@ -347,8 +356,10 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
 - **`@molstar/ui` additions** (each the author's call, listed in [packages.md](packages.md)):
   1. `CommandManager.run(id, args, options)`: run a command with given args without an invocation, with the same
      checks (`when`, the formats, `check`), returning its outcome. Today a command with params only runs through
-     `open` and an invocation.
-  2. The complete params form with its editor registry (by command, provider, field format, param type), so every
+     `open` and an invocation; with `signal` and `dryRun`.
+  2. Concurrency: `view` and `read` runs beside a running commit (today one run at a time blocks the rest); commits
+     queue (plugin-context.md, Commands and undo).
+  3. The complete params form with its editor registry (by command, provider, field format, param type), so every
      surface draws params the same way and no param is "unsupported".
 - The generated typed helpers need a build step or a typed command map per feature (`defineCommands` returning a
   typed record).
@@ -358,8 +369,6 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
 
 ## Tensions
 
-- **Root nouns**: the shared example `structure.load-entry` reads here as `data.load-entry`, since an entry may be a
-  volume or a session; areas are what a command acts on.
 - **Settings as commits**: settings are preferences, not the document; whether `settings.set` is undoable is settled
   per setting (those that change the scene are, like the canvas; layout and keys are not).
 - **The live selection as `view`**: never undone, as camera and focus; a named selection is `commit`. A person who
@@ -392,7 +401,11 @@ yet; planned with the first slice's commands and the conformance suite.
 1. **One definition** (no operation layer under the commands), typed helpers generated from it? Recommended yes.
 2. **Non-flat params** edited in the menu's Options fold by the full `ParamsForm`, with a card by ⌥↵ only for the few
    long ones? Recommended yes, over a dialog card for every such command.
-3. **The two `@molstar/ui` additions** (`CommandManager.run` with args; `ParamsForm` editors by param type)?
-   Recommended yes; both are public API changes.
+3. **The `@molstar/ui` additions** (`CommandManager.run` with args, a signal and a dry run; concurrent `view` and
+   `read` runs beside a commit; the complete params form with its editor registry)? Recommended yes; public API
+   changes (packages.md).
 4. **Ids**: nouns as areas, `data.load-*` for loads, extensions by their id? Recommended yes.
-5. **The live selection never undone** (a named one is)? Recommended yes.
+5. **The live selection never undone** (a named one is), with its own history (Restore, `selection.previous`)?
+   Decided (A5).
+6. **The snapshot list's edits not undone** (one Restore for the last removal), opening a session undone? Recommended
+   yes (plugin-context.md's undo table).

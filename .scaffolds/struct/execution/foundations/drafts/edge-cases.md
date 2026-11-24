@@ -89,7 +89,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | Id | Area | Situation | Behavior (invariant) | Features |
 |---|---|---|---|---|
 | EC-70 | selection | Nothing selected | Modify-by-selection icons and "from the selection" disabled; Measure and Superpose say what to select; the panel says how to select | F-COMP-2, F-MEAS-1, F-SUP-1, F-SEL-11 |
-| EC-71 | selection | `select.set` finds nothing | Fails not-found; the selection is unchanged | F-SEL-4 |
+| EC-71 | selection | `selection.set` finds nothing | Fails not-found; the selection is unchanged | F-SEL-4 |
 | EC-72 | selection | A selection across several structures | The summary names a few structures and counts the rest; focusing it focuses one part with a warning | F-SEL-11, F-FOCUS-1 |
 | EC-73 | selection | Several structures and an operation that names none | Structure-scoped operations apply to every one; one-structure operations fail ambiguous with the names; removing always needs a name | F-STRUCT-8 |
 | EC-74 | selection | A structure changes (a frame, a transform) under a selection | The selection is remapped; removed with the structure | F-SEL-12 |
@@ -97,7 +97,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-76 | selection | The selection cleared from the sequence by a pointer or a key | The camera resets once; cleared from 3D, the bar or a command, it does not | F-SEQ-1 |
 | EC-77 | selection | Select mode turned off | The selection is kept; the next click focuses | F-SEL-1 |
 | EC-78 | selection | A tool's own handles under the pointer | They claim the click; hover still lights | F-SEL-3, F-CLIP-3, F-MOVE-1 |
-| EC-79 | selection | The plugin busy | Hover and clicks are ignored after a short debounce, and come back at once when it settles | F-FOCUS-6 |
+| EC-79 | selection | A commit running (a load) | Hover, clicks, selection and the camera keep working (view and read runs go beside a commit); only another commit queues, its control showing it waits | F-FOCUS-6, F-CMD-15 |
 | EC-80 | selection | A long hover label (Markdown, long names) | Cut at a width with a fade; takes no pointer | F-FOCUS-6 |
 
 ## Measurements, superposition, clipping, move
@@ -145,10 +145,10 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 |---|---|---|---|---|
 | EC-130 | history | Undo while a run is in flight or an animation plays | Disabled with the reason; never queued | F-HIST-1, F-ANIM-2 |
 | EC-131 | history | A step older than the undo window | Shown "Too old to undo" | F-HIST-3 |
-| EC-132 | history | A scene past the size or time budget | Checkpoints turn off for it, said once; clearing the scene or Settings turns them back on | F-HIST-4 |
+| EC-132 | history | The checkpoints past `config.history.maxCheckpointBytes` | The oldest checkpoints are dropped, said once; the newest steps stay undoable | F-HIST-4 |
 | EC-133 | history | Plugin changes outside the commands | Earlier steps marked unsafe in History | F-HIST-5 |
 | EC-134 | history | A drag (a slider, a handle, a level) | One step at release | F-REPR-3, F-VOL-3, F-MOVE-1 |
-| EC-135 | history | Undo after snapshots were applied | Restores the scene and the snapshot that was current with it; the list itself is not undone | F-SNAP-2 |
+| EC-135 | history | Undo after snapshots were applied | Restores the scene only; the current snapshot step (viewing) and the list (its own Restore) are untouched | F-SNAP-2, F-HIST-1 |
 
 ## Sessions
 
@@ -192,7 +192,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-183 | snapshots | A snapshot with a transition during playback | The transition plays first; the per-snapshot time beats the list's | F-SNAP-3, F-SNAP-5 |
 | EC-184 | snapshots | Scrubbing a transition | Frames apply without timing logs; settings settle once after the scrub stops | F-SNAP-5 |
 | EC-185 | snapshots | On-load commands | Run once when the snapshot applies, never on a scrub | F-SNAP-6 |
-| EC-186 | snapshots | A focus or selection naming a node that is gone | Skipped without an error | F-SNAP-1 |
+| EC-186 | snapshots | A snapshot step taken while focused, or one whose selection or focus names a node that is gone | Focus is not saved: the step keeps the camera, and "Keep this view" (a component) is offered once before taking it; a gone node is skipped without an error | F-SNAP-1, F-FOCUS-8 |
 | EC-187 | snapshots | Saving while the camera moves | The camera's destination is stored | F-SNAP-1, F-SESS-2 |
 
 ## Export
@@ -386,3 +386,31 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-333 | reporting | An open with many issues, then another open | The first open's issues stay in the Log; "Show issues" shows the second's | F-LOG-5 |
 | EC-334 | reporting | A failure the engine raises with no code | Wrapped as `failed` with `struct.engine.error`, the engine's message as detail | F-LOG-4 |
 | EC-335 | reporting | Many quick tasks in a row | None drawn (each under the delay); the status column does not flicker | F-LOG-3 |
+
+## Review 1
+
+| Id | Area | Situation | Behavior (invariant) | Features |
+|---|---|---|---|---|
+| EC-340 | views | A canvas attached after a load, before the engine change lands | Refused with `struct.view.attach-after-load`; the viewer always attaches before the first load | F-CANVAS-9 |
+| EC-341 | history | The checkpoints reach their byte bound mid-session | The oldest are dropped, said once in the status; History marks where undo now stops | F-HIST-4 |
+| EC-342 | settle | `settle()` times out | Rejects (or resolves with `onTimeout: 'resolve'`) naming each pending source (a task's label, a lazy part, an engine update) | F-API-1 |
+| EC-343 | presets | A wrapped (engine) preset hovered in the menu | No preview; its thumbnail and description only; applying it is one undo step | F-STRUCT-5 |
+| EC-344 | security | A `url` or `file` origin load whose feature still reads outside the asset manager | That read is refused as `unavailable` with the reason ("this source is not checked yet"); the rest of the load proceeds | F-SEC-1 |
+| EC-345 | tools | A tool mode active (measure, a mask) | Its clicks add points, never change the selection; Escape ends the tool first, before any clear | F-MEAS-4 |
+| EC-346 | reporting | A failure message naming a location with a token or credentials | The location is written without credentials, query or fragment | F-SEC-6 |
+| EC-347 | structure | Alternate locations | The first location is shown by default, the others selectable by `altloc` in a target; the hover label names the location; a component made from a selection keeps its altloc | F-SEL-13 |
+| EC-348 | structure | A structure with no polymer (a small molecule, a solvent box) | The auto preset shows ball-and-stick; residue-level picking falls back to the element so atoms stay reachable; the sequence band hides | F-STRUCT-5, F-SEQ-1 |
+| EC-349 | trajectory | All models of an NMR ensemble shown at once | "Show all models" makes one structure per model under one group row (collapsed past `viewerSpec.scene.showAllAfter`); selection and coloring apply per model or to all | F-TRAJ-1 |
+| EC-350 | sequence | The sequence band at mesoscale (thousands of chains) | The band lists chains lazily by entity, never draws all residues at once; past `config.sequence.maxChains` it shows the entity list with "Open a chain" | F-SEQ-1 |
+| EC-351 | loading | Offline or a slow network | A fetch past `config.data.fetch.slowMs` shows a task with Cancel; offline fails at once with "offline" and Retry; nothing half-loads | F-LOAD-1 |
+| EC-352 | volume | A very large map (past `config.data.volume.maxBytes`) | Offered as streamed (a region around the view) or downsampled, never loaded whole silently; the choice is said | F-VOL-1 |
+| EC-353 | shell | A landscape phone (short and wide) | Compact by height too: a side sheet instead of a bottom sheet, the canvas keeps the larger side | F-SHELL-9 |
+| EC-354 | touch | Selecting on touch with no modifier keys | A tap selects in Select mode and a second tap toggles off; a long press opens the atom menu with Select and Add to selection | F-SEL-3, F-SEL-18 |
+| EC-355 | interaction | A pick that is not an atom (a volume segment, a mesh, a shape) | The hover label and target name the object (segment id, mesh name); selection commands that need atoms say so; extensions' label lines apply | F-HOVER-1 |
+| EC-356 | canvas | No graphics context at start (blocked, unsupported) | The viewer opens without a canvas: panels, loads and the scene work; the stage says why and offers the image export's headless path where available | F-CANVAS-6 |
+| EC-357 | selection | A rotate drag that ends on empty canvas, or Escape with a selection | The drag (past the click slop) clears nothing; Escape clears with "Selection cleared · Restore" | F-SEL-3, F-SEL-17 |
+| EC-358 | camera | Right-click on empty canvas, or Escape | Never resets the camera: right-click opens the canvas menu (Reset, Back), Escape clears inside out; `camera.back` undoes a Reset | F-CANVAS-14 |
+| EC-359 | views | A stage pane opened on a narrow stage | The canvas keeps `viewerSpec.stagePane.minCanvasPx`; past it the pane opens as a sheet | F-SHELL-17 |
+| EC-360 | sessions | A share link asked for a scene not reproducible from public ids (local files, edits) | Says what cannot be shared and offers the session file; the link never carries data | F-SESS-10 |
+| EC-361 | export | A print size whose pixels pass `config.export.image.maxPixels` | Refused with the largest DPI that fits, offered as the fix | F-EXPORT-12 |
+
