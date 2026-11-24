@@ -36,6 +36,11 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
     --msui-segmented-radius: var(--msui-radius-md);
     --msui-segmented-icon: var(--msui-icon-sm);
   }
+
+  &[data-size="lg"] {
+    --msui-segmented-height: var(--msui-header);
+    --msui-segmented-icon: var(--msui-icon-lg);
+  }
 }
 
 .msui-segmented-head {

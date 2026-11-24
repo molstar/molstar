@@ -37,9 +37,11 @@ export interface SegmentedProps<T> {
   iconOnly?: boolean;
   /**
    * `md` (default): segments a row high (24px) in a well a header high (32px), 16px icons (an icon names an object, a
-   * representation type); `sm`: segments a control high (20px) in a well a row high, 12px icons, for a form row.
+   * representation type); `sm`: segments a control high (20px) in a well a row high, 12px icons, for a form row; `lg`:
+   * segments a header high (32px) in a well a surface pad around them (40px), 20px icons, for a strip of primary
+   * choices (styles §4.1).
    */
-  size?: 'md' | 'sm';
+  size?: 'md' | 'sm' | 'lg';
   /** The group's accessible name when it has no `label`. */
   'aria-label'?: string;
   class?: string;

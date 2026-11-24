@@ -53,8 +53,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   - 12px where an icon marks a control or a command: in a 20px control (a small button, a select's chevron, a field's
     clear), in a menu or an option list (an item's icon, a check, a submenu chevron), next to small text.
   - 20px with large text, in empty states, and in a strip of primary choices (`Segmented`'s `lg`: 32px segments, a
-    representation's type at the top of its inspector), where the icons are the choices. Why: 12px text beside a 16px command icon reads heavy; an object's icon is
-    what a row is recognized by, so it keeps the larger size.
+    representation's type at the top of its inspector), where the icons are the choices. Why: 12px text beside a 16px
+    command icon reads heavy; an object's icon is what a row is recognized by, so it keeps the larger size.
 - **An icon takes its size from where it sits.** The container sets `--msui-icon-size` (a button by its size, a slot, a
   header, a menu); an icon reads it (else `--msui-icon`). `Icon`'s `size` prop overrides it, for the rare icon that
   stands alone. Why: a button and its icon cannot drift apart, and one change to a container's size resizes its icons.

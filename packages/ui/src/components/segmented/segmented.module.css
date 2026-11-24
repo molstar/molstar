@@ -28,6 +28,14 @@
     --msui-segmented-radius: var(--msui-radius-md);
     --msui-segmented-icon: var(--msui-icon-sm);
   }
+
+  /* lg: a strip of primary choices (a representation's type at the top of its inspector): segments a header high, in a
+     well a surface pad around them, 20px icons (styles §4.1), so the choices are told apart at a glance; the segments
+     concentric with the well as md's. */
+  &[data-size="lg"] {
+    --msui-segmented-height: var(--msui-header);
+    --msui-segmented-icon: var(--msui-icon-lg);
+  }
 }
 
 /* The name of what is picked, muted, then the chosen option's name; on one line while they fit, else the value wraps
