@@ -122,7 +122,7 @@ control the viewer needs and `@molstar/ui` lacks is added there.
 | 2–4 choices with icons (a mode, a side) | `Segmented`, icon only with tooltips                                                     |
 | 2–4 short words                         | `Segmented` with text                                                                    |
 | 5 or more choices, or long names        | `Select`                                                                                 |
-| the common themes (painted choices)     | a swatch strip under a caption naming its value (proposed)                               |
+| the common themes (painted choices)     | `Swatches` under its caption naming its value                                            |
 | a color                                 | a swatch with its value, opening `ColorPicker`                                           |
 | a number in a range                     | slider and number (the params form's numeric), unit after                                |
 | a number without a range                | `NumberInput` with its unit                                                              |
@@ -208,9 +208,8 @@ the person reading it.
 - **The narrowest width a view supports** (180 docked, 240 a window) keeps every rule: labels take at most 40% of the
   form and fade, strips wrap by whole tiles, a strip of primary choices steps down a size where its large segments do
   not fit, the header's kind word goes before the title fades, nothing overflows.
-- **Still open in `@molstar/ui`** at 180: a slider row keeps a 48 px number box and leaves its track under 20 px, and a
-  select with its params button leaves its value a few letters; there a slider should drop its track and keep the
-  number, and a form should put each label over its value.
+- **The narrow form**: under about 120 px of value column each label goes over its value, and a slider narrower than
+  about 120 px drops its track and keeps its number; a select with its params button then has the full width.
 
 **Why**: text scaled to fit is unreadable exactly where room is short, and an overflow hides a control.
 
@@ -303,19 +302,26 @@ What a lint rule checks in the viewer's views:
 
 ## Proposed `@molstar/ui` additions
 
-What the rules need and `@molstar/ui` does not have yet; each is drawn plainly above and marked where it appears:
+What the rules need from `@molstar/ui`. Built (awaiting review), and used by the examples above:
 
-- **`Segmented` `lg`** (built, awaiting review): 32 px segments with 20 px icons, for a strip of primary choices.
-- **A picked ring** (`--msui-picked-ring`): 2 px of the focus color, 2 px outside a picked swatch or tile, concentric.
+- **`Segmented` `lg`**: 32 px segments with 20 px icons, for a strip of primary choices; its segments share the column
+  equally, and with icons and words it is the tabs ("Image" | "Animation").
+- **A picked ring** (`--msui-picked-ring`, `--msui-picked-offset`): 2 px of the focus color, 2 px outside a picked
+  swatch or tile, concentric.
 - **`Swatches`**: a strip of painted choices (themes, palettes), tiles 32 × 24 in the controls' shape, two units apart,
   a single-color choice dotted, a radio group at the keyboard, wrapping by whole tiles.
-- **A caption with its value** over a strip (muted name, strong value), naming the value also when it has no shortcut.
-- **A kind word** in a view's header, muted, before its actions.
-- **A slider's unit** after its value in the params form ("100 %", "1.00 ×").
+- **`Caption`**: a strip's caption, muted name and strong value (`Segmented`'s and `Swatches`' `label`), naming the
+  value also when it has no shortcut (`valueLabel`).
+- **A kind word** in a view's header (`kind`), muted, before its actions; a narrow header drops it first.
+- **A number's unit** after its value in the params form (`units`: "100 %", "1.00 ×").
 - **The narrow form**: a slider that drops its track, and labels over values, below about 120 px of value column.
-- **The picking level as a badge** on a toolbar button's corner.
-- **The export preview**: the frame, the crop box with its handles, the Auto-crop chip; an icon before the footer's info
-  line.
+- **The picking level as a badge** on a toolbar button's corner (`Toolbar`'s `badge`); a press held or on the corner
+  mark opens a button's menu.
+- **A section's footer inside its well** (`Expandable`'s `footer`, an `ActionFooter`).
+
+Still drawn plainly here and marked where they appear:
+
+- **The export preview**: the frame, the crop box with its handles, the Auto-crop chip (the export view's own).
 - **Fold meta**: `Expandable`'s trailing slot already draws muted; the params form would compute "N changed".
 - **Unlabelled form rows**: a form row spanning the label and value columns for a self-describing control.
 - **A subtitle** under a view's title, and **a picked and a hovered state on `ViewRow`**, which the worked examples

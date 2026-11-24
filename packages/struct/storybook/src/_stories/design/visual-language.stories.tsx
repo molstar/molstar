@@ -20,6 +20,7 @@ import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented, type SegmentedOption } from '@molstar/ui/components/segmented/segmented';
+import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import {
   Toolbar,
   type ToolbarFace,
@@ -33,19 +34,16 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ViewEmpty, ViewError, ViewFooter, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import {
-  Caption,
   type CropBox,
   design,
   FramePreview,
   FullRow,
   handStyled,
-  Kind,
   Pair,
   Panel,
   proposed,
   Side,
   Subtitle,
-  Swatches,
   Themes,
 } from './support.js';
 
@@ -257,40 +255,41 @@ function inspectorModel(type = 'cartoon', theme = 'chain-id') {
 }
 type InspectorModel = ReturnType<typeof inspectorModel>;
 
-/** The header's actions: the kind, muted, and the eye. */
-const kindAndEye = () => (
-  <>
-    <Kind>Representation</Kind>
-    <Button variant="ghost" size="sm" icon={<Icon name="eye" />} title="Hide" />
-  </>
-);
+/** The header's action: the eye (the kind word, "Representation", is the view's `kind`). */
+const eye = () => <Button variant="ghost" size="sm" icon={<Icon name="eye" />} title="Hide" />;
+
+/** The quick section's units, after the sliders' numbers. */
+const quickUnits = { opacity: '%', size: '×' };
 
 /**
  * The type's shortcuts: a caption naming the current type, a unit, the common types (20 px icons in 32 px segments; md
  * at a docked group's least width, where five lg segments do not fit).
  */
 const TypeQuick = (props: { m: InspectorModel; narrow?: boolean }) => (
-  <div style="display: grid; gap: var(--msui-space-1);">
-    <Caption label="Type" value={derive(props.m.type, (t) => nameOf(allTypes, t))} />
-    <FullRow>
-      <Segmented
-        options={reprTypes}
-        value={props.m.type}
-        onChange={props.m.setType}
-        iconOnly
-        size={props.narrow ? 'md' : 'lg'}
-        aria-label="Type"
-      />
-    </FullRow>
-  </div>
+  <FullRow>
+    <Segmented
+      label="Type"
+      valueLabel={derive(props.m.type, (t) => nameOf(allTypes, t))}
+      options={reprTypes}
+      value={props.m.type}
+      onChange={props.m.setType}
+      iconOnly
+      size={props.narrow ? 'md' : 'lg'}
+    />
+  </FullRow>
 );
 
 /** The color theme's shortcuts: a caption naming the current theme, a unit, the common themes' swatches. */
 const ThemeQuick = (props: { m: InspectorModel }) => (
-  <div style="display: grid; gap: var(--msui-space-1);">
-    <Caption label="Color" value={derive(props.m.theme, (t) => nameOf(allThemes, t))} />
-    <Swatches value={props.m.theme} onChange={props.m.setTheme} label="Color" />
-  </div>
+  <FullRow>
+    <Swatches
+      label="Color"
+      valueLabel={derive(props.m.theme, (t) => nameOf(allThemes, t))}
+      options={Themes}
+      value={props.m.theme}
+      onChange={props.m.setTheme}
+    />
+  </FullRow>
 );
 
 /** The quick section: the two strips with their captions, then the sliders touched most. */
@@ -298,7 +297,7 @@ const QuickSection = (props: { m: InspectorModel; narrow?: boolean }) => (
   <ViewStack>
     <TypeQuick m={props.m} narrow={props.narrow} />
     <ThemeQuick m={props.m} />
-    <ParamsForm form={props.m.quick} />
+    <ParamsForm form={props.m.quick} units={quickUnits} />
   </ViewStack>
 );
 
@@ -315,10 +314,6 @@ const TypeStrip = (props: { value?: string }) => (
   <FullRow>
     <Segmented options={reprTypes} value={props.value ?? 'cartoon'} iconOnly size="lg" aria-label="Type" />
   </FullRow>
-);
-
-const proposedCaption = proposed(
-  'a caption over a strip naming its current value (muted name, strong value), also when the value has no shortcut; a muted kind word in a view header.',
 );
 
 const rowActions = (hidden = false) => (
@@ -342,9 +337,6 @@ const sizes: [string, string][] = [
   ['print', 'Print'],
 ];
 
-const proposedSwatches = proposed(
-  'Swatches, a strip of painted choices (the common themes), the picked one ringed (--msui-picked-ring), a single-color theme dotted.',
-);
 const proposedFullRow = proposed(
   'an unlabelled form row spanning the label and value columns, for a self-describing control.',
 );
@@ -363,11 +355,19 @@ export const LabelsDoDont = live(() => (
       why={
         'The title names the node; a strip\'s caption names its current value ("Type Cartoon"): a label that says something. The icons and swatches carry none of their own; the sliders and the full form\'s selects have their labels.'
       }
-      notes={[proposedCaption, proposedSwatches, proposedFullRow]}
+      notes={[proposedFullRow]}
     >
       {(() => {
         const m = inspectorModel();
-        return <Panel title="Polymer" actions={kindAndEye} height={320} view={() => <InspectorBody m={m} />} />;
+        return (
+          <Panel
+            title="Polymer"
+            kind="Representation"
+            actions={eye}
+            height={320}
+            view={() => <InspectorBody m={m} />}
+          />
+        );
       })()}
     </Side>
     <Side
@@ -409,7 +409,6 @@ export const SpacingDoDont = live(() => (
     <Side
       kind="Do"
       why="A caption and its strip a unit apart; two units between the strips and to the sliders; the sliders a row apart."
-      notes={[proposedCaption, proposedSwatches]}
     >
       <Panel title="Polymer" height={260} view={() => <QuickSection m={inspectorModel()} />} />
     </Side>
@@ -447,11 +446,18 @@ export const HierarchyDoDont = live(() => (
     <Side
       kind="Do"
       why="The title names the node (the component), its kind muted beside the eye; each value once, in its caption; the quick section, then every param as the regular form: a select per choice, its params button opening that choice's own params in place. Nothing hidden behind a fold of its own."
-      notes={[proposedCaption, proposedSwatches]}
     >
       {(() => {
         const m = inspectorModel();
-        return <Panel title="Polymer" actions={kindAndEye} height={360} view={() => <InspectorBody m={m} />} />;
+        return (
+          <Panel
+            title="Polymer"
+            kind="Representation"
+            actions={eye}
+            height={360}
+            view={() => <InspectorBody m={m} />}
+          />
+        );
       })()}
     </Side>
     <Side
@@ -463,7 +469,8 @@ export const HierarchyDoDont = live(() => (
     >
       <Panel
         title="Cartoon"
-        actions={kindAndEye}
+        kind="Representation"
+        actions={eye}
         height={360}
         view={() => (
           <ViewStack>
@@ -486,11 +493,7 @@ export const HierarchyDoDont = live(() => (
 /** B4: one accent per surface, for the primary action and the picked thing. */
 export const EmphasisDoDont = live(() => (
   <Pair>
-    <Side
-      kind="Do"
-      why="The picked swatch has a thin ring, concentric with it; Apply is the only other accent."
-      notes={[proposedSwatches]}
-    >
+    <Side kind="Do" why="The picked swatch has a thin ring, concentric with it; Apply is the only other accent.">
       <Panel
         title="Color by"
         height={240}
@@ -523,7 +526,7 @@ export const EmphasisDoDont = live(() => (
                 <span style="display: flex; gap: var(--msui-space-1); align-items: center; min-height: var(--msui-header);">
                   {Themes.map((t) => (
                     <span
-                      style={`width: 36px; height: var(--msui-row); border-radius: var(--msui-radius-sm); background: linear-gradient(90deg, ${t.colors.join(', ')}, ${t.colors[0]}); ${t.id === 'uniform' ? 'box-shadow: 0 0 0 2px var(--msui-surface), 0 0 0 5px var(--msui-accent);' : ''}`}
+                      style={`width: 36px; height: var(--msui-row); border-radius: var(--msui-radius-sm); background: linear-gradient(90deg, ${t.colors.join(', ')}, ${t.colors[0]}); ${t.value === 'uniform' ? 'box-shadow: 0 0 0 2px var(--msui-surface), 0 0 0 5px var(--msui-accent);' : ''}`}
                     />
                   ))}
                   <span style={accentText}>3 changed</span>
@@ -816,8 +819,7 @@ export const DensityDoDont = live(() => (
       kind="Do"
       why="At 180 px, a docked group's least: the title keeps its room and the kind word goes; labels take at most 40% and fade; the type strip steps down to md (five lg segments do not fit); the swatches wrap by whole tiles; a long name fades."
       notes={[
-        proposedSwatches,
-        'Still open in @molstar/ui (the form at a 100 px value column): a slider row keeps its 48 px number box and leaves the track under 20 px, and a select with its params button leaves its value a few letters. Below about 120 px of value column a slider should drop its track and keep the number, and a form should put each label over its value.',
+        'The narrow form: under about 120 px of value column the labels go over their values (a switch stays beside its label), and a slider narrower than about 120 px drops its track and keeps the number.',
       ]}
     >
       {(() => {
@@ -869,7 +871,9 @@ export const DensityDoDont = live(() => (
 /** The same small panel content, for the theme pair. */
 const ThemedContent = () => (
   <ViewStack>
-    <Swatches value="secondary-structure" />
+    <FullRow>
+      <Swatches options={Themes} value="secondary-structure" aria-label="Color theme" />
+    </FullRow>
     <div role="list" aria-label="Scene">
       <ViewRow icon="structure" label="1CBS" description="3,624 atoms" trailing={rowActions()} />
     </div>
@@ -882,7 +886,6 @@ export const ThemesDoDont = live(() => (
     <Side
       kind="Do"
       why="The same panel in light and dark from the tokens alone; the swatches keep their colors, a thin edge on each."
-      notes={[proposedSwatches]}
     >
       <div style="display: flex; gap: var(--msui-space-1);">
         <Panel title="Light" theme="light" width={168} height={140} view={ThemedContent} />
@@ -937,12 +940,10 @@ export const Inspector = live(() => {
     <Example
       notes={[
         "The title is the node the inspector is for (the component), its kind muted beside the eye; each value shows once, in its caption. Pick a shortcut or open a select: both set the same field, and the caption follows. A select lists every choice; the shortcuts are the common ones. The params button beside a select opens that choice's params in place.",
-        "Opacity and size show their number without a unit (100 %, 1.00×): the params form has no unit after a slider's value yet.",
-        proposedCaption,
-        proposedSwatches,
+        "Opacity and size show their number with its unit (the form's `units`).",
       ]}
     >
-      <Panel title="Polymer" actions={kindAndEye} height={420} view={() => <InspectorBody m={m} />} />
+      <Panel title="Polymer" kind="Representation" actions={eye} height={420} view={() => <InspectorBody m={m} />} />
     </Example>
   );
 });
@@ -1074,47 +1075,50 @@ function ExportCard(props: { auto: boolean }) {
       actions={() => <Button variant="ghost" size="sm" icon={<Icon name="x" />} title="Close" />}
       height={520}
       view={() => (
-        <>
-          <ViewStack>
-            <div style="display: grid; gap: var(--msui-space-1);">
-              <ViewHeading>Image & animation</ViewHeading>
-              <div style="display: grid; padding-inline: var(--msui-inner);">
-                <Segmented
-                  options={[
-                    { value: 'image', label: 'Image', icon: 'image' },
-                    { value: 'animation', label: 'Animation', icon: 'clapperboard' },
-                  ]}
-                  value="image"
-                  aria-label="Image & animation"
-                />
-              </div>
-            </div>
-            <FramePreview aspect={viewport[0] / viewport[1]} content={content} auto={auto} box={box} />
-            {form({
-              resolution: PD.Select('viewport', sizes),
-              format: PD.Select('png', [
-                ['png', 'PNG'],
-                ['jpeg', 'JPEG'],
-                ['webp', 'WebP'],
-              ]),
-              transparent: PD.Boolean(false),
-              axes: PD.Boolean(false),
-            })}
-            <ViewStack gap="sections">
-              <Expandable title="Camera">
-                {() => form({ fov: PD.Numeric(45, { min: 10, max: 90, step: 1 }, { label: 'Field of view' }) })}
-              </Expandable>
-            </ViewStack>
-          </ViewStack>
-          <ViewFooter>
-            <ActionFooter
-              label="Download"
-              info={info}
-              onApply={() => {}}
-              secondary={{ label: 'Copy', onClick: () => {} }}
-            />
-          </ViewFooter>
-        </>
+        <ViewStack gap="sections">
+          <Expandable
+            title="Image & animation"
+            open
+            footer={() => (
+              <ActionFooter
+                label="Download"
+                info={info}
+                onReset={() => {}}
+                onApply={() => {}}
+                secondary={{ label: 'Copy', onClick: () => {} }}
+              />
+            )}
+          >
+            {() => (
+              <ViewStack>
+                <FullRow>
+                  <Segmented
+                    options={[
+                      { value: 'image', label: 'Image', icon: 'image' },
+                      { value: 'animation', label: 'Animation', icon: 'clapperboard' },
+                    ]}
+                    value="image"
+                    aria-label="Image & animation"
+                  />
+                </FullRow>
+                <FramePreview aspect={viewport[0] / viewport[1]} content={content} auto={auto} box={box} />
+                {form({
+                  resolution: PD.Select('viewport', sizes),
+                  format: PD.Select('png', [
+                    ['png', 'PNG'],
+                    ['jpeg', 'JPEG'],
+                    ['webp', 'WebP'],
+                  ]),
+                  transparent: PD.Boolean(false),
+                  axes: PD.Boolean(false),
+                })}
+              </ViewStack>
+            )}
+          </Expandable>
+          <Expandable title="Camera">
+            {() => form({ fov: PD.Numeric(45, { min: 10, max: 90, step: 1 }, { label: 'Field of view' }) })}
+          </Expandable>
+        </ViewStack>
       )}
     />
   );
@@ -1126,9 +1130,7 @@ export const ExportTop = live(() => (
     notes={[
       "Left: Auto-crop on (the default for Image): the dashed box fitted to the content with a small margin once the preview settles; the footer reads the cropped size. Right: after a drag of the box's edge: a manual crop, Auto-crop off; a press puts the box back on the content.",
       "Drag the handle on the box's right edge, or press Auto-crop. The canvas draws the frame's outline meanwhile (not shown here).",
-      proposed(
-        "the export preview (the frame, the crop box and its handles, the Auto-crop chip); an icon before the footer's info line.",
-      ),
+      "The section is a well with its footer inside (Expandable's footer: set defaults, the size, Copy, Download). The preview (the frame, the crop box, Auto-crop) is the export view's own, drawn here by the page.",
     ]}
   >
     <div style="display: flex; flex-wrap: wrap; gap: var(--msui-space-5);">
@@ -1170,6 +1172,7 @@ function choiceRows(
 /** The canvas toolbar's groups: spin and the click mode | camera, expand | look | more. */
 function canvasToolbar(): ToolbarGroup[] {
   const spin = new State(false);
+  const select = new State(true);
   const level = new State('residue');
   const instances = new State('');
   return [
@@ -1180,13 +1183,15 @@ function canvasToolbar(): ToolbarGroup[] {
         { id: 'spin', icon: 'rotate-3d', title: 'Spin', pressed: spin, run: () => spin.set(!spin.value) },
         {
           id: 'mode',
-          icon: 'pick-residue',
+          icon: 'mouse-pointer-click',
           title: 'Select: Residue',
           face: derive(level, (l): ToolbarFace => {
             const at = pickLevels.find((p) => p[0] === l);
-            return { icon: at?.[2] ?? 'mouse-pointer-2', title: `Select: ${at?.[1] ?? l}` };
+            return { icon: 'mouse-pointer-click', title: `Select: ${at?.[1] ?? l}` };
           }),
-          run: () => {},
+          pressed: select,
+          badge: derive(level, (l) => pickLevels.find((p) => p[0] === l)?.[2]),
+          run: () => select.set(!select.value),
           menu: [
             ...choiceRows(level, 'level', pickLevels),
             ...choiceRows(
@@ -1261,7 +1266,7 @@ export const CanvasToolbar = live(() => (
     notes={[
       "One pill at the canvas's bottom right: icon buttons (32 px, 16 px icons), groups told apart by hairlines, raised and shadowed because it floats over the canvas. A corner mark: a press runs the button, hover (or ↑) opens its menu.",
       'The picking level: seven levels with their icons, the current one in the picked state, then "All instances". Hover the select button to open it again.',
-      proposed("the picking level as a small badge on the mode icon's corner (here the icon itself shows the level)."),
+      "The picking level is a badge on the select button's corner (Toolbar's `badge`); a press held, or on the badge or a corner mark, opens a button's menu.",
     ]}
   >
     <div

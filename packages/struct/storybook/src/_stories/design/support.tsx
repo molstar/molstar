@@ -11,9 +11,9 @@
 // each, and the plain drawings of the few things `@molstar/ui` does not have yet (each marked "Proposed" where it is
 // shown). The boxes, captions and the page around the panels are the story's; what is inside a Do panel is the rule.
 
-import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
-import { radioGroup } from '@molstar/ui/components/choices/radio-group';
+import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { type Child, defineElements, domView, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -30,14 +30,13 @@ class DesignRoot extends UiElement<() => Child> {
 defineElements([DesignRoot]);
 
 /**
- * The drawings of proposed `@molstar/ui` states (the picked ring, a row's picked and hovered states), scoped to the
- * design pages' roots. They go when `@molstar/ui` has them.
+ * The drawings of proposed `@molstar/ui` states (a row's picked and hovered states), scoped to the design pages' roots.
+ * They go when `@molstar/ui` has them.
  */
 const proposedStyles = `
 struct-design-root [data-design-row][aria-selected="true"] { background: var(--msui-control-active); }
 struct-design-root [data-design-row][data-hovered], struct-design-root [data-design-row]:hover { background: var(--msui-control-hover); }
 struct-design-root [data-design-row][aria-selected="true"]:hover { background: var(--msui-control-active); }
-struct-design-root [data-design-tile][aria-checked="true"] { outline: 2px solid var(--msui-focus); outline-offset: 2px; }
 `;
 
 /** A Storybook `render` result for a design example's JSX, on the theme's base color. */
@@ -59,6 +58,8 @@ let next = 0;
 /** A docked panel: a real view frame (header, one scroll) at a panel's width, on its surface. */
 export function Panel(props: {
   title: string;
+  /** The header's kind word ("Representation"), muted before the actions. */
+  kind?: string;
   /** The header's actions (ghost sm icon buttons), as a view gives them. */
   actions?: () => Child;
   width?: number;
@@ -72,6 +73,7 @@ export function Panel(props: {
   const def: ShellViewDef = {
     id,
     title: props.title,
+    kind: props.kind,
     icon: 'layers',
     actions: props.actions ? domView(props.actions) : undefined,
     render: domView(props.view),
@@ -135,106 +137,14 @@ export function handStyled(what: string): Child {
 // ---------------------------------------------------------------------------------------------------------------------
 // Plain drawings of the proposed additions. Each is the least that shows the rule; `@molstar/ui` decides the real one.
 
-/** A theme: its name and the data colors it paints. */
-export interface ThemeSwatch {
-  readonly id: string;
-  readonly label: string;
-  readonly colors: readonly string[];
-  /** A single color the person picks (Uniform): a dot on its tile says so. */
-  readonly dot?: boolean;
-}
-
-/** The common themes' data colors (they keep their values in every theme). */
-export const Themes: readonly ThemeSwatch[] = [
-  { id: 'chain-id', label: 'Chain ID', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a'] },
-  { id: 'element-symbol', label: 'Element symbol', colors: ['#909090', '#3050f8', '#ff0d0d', '#ffff30'] },
-  { id: 'secondary-structure', label: 'Secondary structure', colors: ['#ff0080', '#ffc800', '#ffffff'] },
-  { id: 'hydrophobicity', label: 'Hydrophobicity', colors: ['#2166ac', '#f7f7f7', '#b2182b'] },
-  { id: 'uniform', label: 'Uniform', colors: ['#9aa3ad'], dot: true },
+/** The common themes' data colors (they keep their values in every theme), as `Swatches` options. */
+export const Themes: readonly SwatchOption<string>[] = [
+  { value: 'chain-id', label: 'Chain ID', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a'] },
+  { value: 'element-symbol', label: 'Element symbol', colors: ['#909090', '#3050f8', '#ff0d0d', '#ffff30'] },
+  { value: 'secondary-structure', label: 'Secondary structure', colors: ['#ff0080', '#ffc800', '#ffffff'] },
+  { value: 'hydrophobicity', label: 'Hydrophobicity', colors: ['#2166ac', '#f7f7f7', '#b2182b'] },
+  { value: 'uniform', label: 'Uniform', colors: ['#9aa3ad'], dot: true },
 ];
-
-const paint = (t: ThemeSwatch) =>
-  t.colors.length > 1
-    ? `linear-gradient(90deg, ${t.colors.join(', ')})`
-    : t.dot
-      ? `radial-gradient(circle, var(--msui-surface) 0 3px, transparent 3.5px), ${t.colors[0]}`
-      : t.colors[0];
-
-/**
- * A strip of painted choices (proposed `Swatches`): the shortcuts to a theme's select, never the only way to it; a
- * single-color theme (Uniform) has a dot on its tile. Tiles
- * take the controls' shape (`--msui-radius-md`, the root's corner shape: squircles where drawn), 32 × 24, two units
- * apart in both directions so a picked tile's ring (2 px, 2 px out: a unit in all) leaves a unit clear before its
- * neighbour; the strip pads a unit above and below, so it is a header high (32) and the ring never touches the rows
- * around it; it wraps by whole tiles. A radio group by its accessible name (one tab stop, the arrows).
- */
-export function Swatches(props: {
-  themes?: readonly ThemeSwatch[];
-  /** The theme in effect: a state that is followed (`onChange` sets its source), or where a static strip starts. */
-  value: ReadonlyState<string | undefined> | string;
-  onChange?(id: string): void;
-  label?: string;
-}) {
-  const themes = props.themes ?? Themes;
-  const own = isState(props.value) ? undefined : new State<string | undefined>(props.value as string);
-  const value = own ?? (props.value as ReadonlyState<string | undefined>);
-  const buttons: HTMLElement[] = [];
-  const pick = (i: number) => {
-    own?.set(themes[i].id);
-    props.onChange?.(themes[i].id);
-  };
-  const tiles = themes.map((t, i) => {
-    const el = (
-      <span
-        role="radio"
-        aria-label={t.label}
-        data-tip={t.label}
-        data-design-tile=""
-        onClick={() => pick(i)}
-        style={`width: 32px; height: var(--msui-row); border-radius: var(--msui-radius-md); background: ${paint(t)}; box-shadow: var(--msui-edge); cursor: pointer;`}
-      />
-    ) as HTMLElement;
-    buttons.push(el);
-    return el;
-  });
-  const onKey = radioGroup({ keys: themes.map((t) => t.id), buttons, disabled: () => false, active: value, pick });
-  return (
-    <div style="display: flex; padding: var(--msui-space-1) var(--msui-inner);">
-      <span
-        role="radiogroup"
-        aria-label={props.label ?? 'Color theme'}
-        onKeyDown={(e: KeyboardEvent) => onKey(e)}
-        style="display: flex; flex-wrap: wrap; gap: var(--msui-space-2);"
-      >
-        {tiles}
-      </span>
-    </div>
-  );
-}
-
-/**
- * A caption over a strip (proposed: the strip's own caption): its name muted, the current value strong after it, on one
- * line at the inset. It names the value, also when the value has no shortcut in the strip.
- */
-export function Caption(props: { label: string; value: Child }) {
-  return (
-    <div style="display: flex; gap: var(--msui-space-2); min-width: 0; padding-inline: var(--msui-inner); white-space: nowrap; overflow: hidden;">
-      <span style="color: var(--msui-text-muted);">{props.label}</span>
-      <span style="font-weight: var(--msui-weight-strong); overflow: hidden; text-overflow: ellipsis;">
-        {props.value}
-      </span>
-    </div>
-  );
-}
-
-/** A muted kind word in a view's header, before its actions (proposed: the header's kind). */
-export function Kind(props: { children: Child }) {
-  return (
-    <span style="align-self: center; padding-inline-end: var(--msui-space-1); color: var(--msui-text-muted); white-space: nowrap;">
-      {props.children}
-    </span>
-  );
-}
 
 /** A muted line under a view's title (proposed: the header's subtitle). */
 export function Subtitle(props: { children: Child }) {

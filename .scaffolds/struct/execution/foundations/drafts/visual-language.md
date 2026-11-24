@@ -378,26 +378,34 @@ Part A's (`viewerSpec.density.rowPx`, `viewerSpec.targets.minPx`, `viewerSpec.la
 
 ## Proposed foundations additions (each `@molstar/ui`'s, the author's OK)
 
-- **`Segmented` `lg`** (built, awaiting review): 32 px segments with 20 px icons in a 40 px well, for a strip of
-  primary choices (B5, B8; foundations §4.1).
-- **`--msui-picked-ring`** and a `.msui-picked` treatment for picked swatches and tiles: 2 px of `--msui-focus`, 2 px
-  outside the item, concentric (B4). Today only rows and segments have a picked look.
-- **`Swatches`**: a strip of painted choices (themes, palettes), tiles 32 × 24 in the controls' shape, two units apart,
-  a single-color choice dotted, keyboard as a radio group, wrapping by whole tiles (B1, B2, B5).
-- **A caption with its value** over a strip (muted name, strong value), naming the value also when it has no
-  shortcut; `Segmented`'s `label` draws a head today, its value in the text color and empty for a value outside the
-  strip (B1).
-- **A kind word in a view's header** (muted, before the actions) (B3).
-- **A slider's unit** after its value ("100 %", "1.00 ×") in the params form (B1, B3).
-- **The narrow form** (B10): a slider row that drops its track below about 120 px of value column, and a form that
-  puts each label over its value there.
-- **The picking level as a badge** on a toolbar button's corner (views.md, Stage chrome).
-- **The export preview**: the frame, the crop box with its handles and the Auto-crop chip; an icon before
-  `ActionFooter`'s info line (views.md, Export).
-- **Fold meta**: `Expandable`'s `meta` slot drawn muted and terse, and the params form computing "N changed" (B3), for
-  the folds that keep one (not the inspector's choices).
-- **Unlabelled form rows**: a `.msui-form` row that spans the label and value columns for a self-describing control
-  (B1).
+Built in the `@molstar/ui` polish pass (2026-11-24, awaiting the author's review), unless marked open:
+
+- **`Segmented` `lg`** (built): 32 px segments with 20 px icons in a 40 px well, for a strip of primary choices (B5,
+  B8; foundations §4.1). Its segments already share the column's width equally (no `fill` option was needed); tabs of
+  an icon and a word are `Segmented` with icons and labels.
+- **`--msui-picked-ring`** (built, with `--msui-picked-offset`): 2 px of `--msui-focus`, 2 px outside the item, an
+  outline so concentric (B4; foundations §6, picked tiles). Rows and segments keep their own picked looks.
+- **`Swatches`** (built, `components/swatches`): tiles 32 × 24 in the controls' shape, two units apart, a single-color
+  choice dotted, keyboard as a radio group, tooltips, wrapping by whole tiles (B1, B2, B5).
+- **A caption with its value** (built, `components/caption`; `Segmented`'s and `Swatches`' `label`, with `valueLabel`
+  for a value outside the strip): muted name, strong value (B1; foundations §5, captions).
+- **A kind word in a view's header** (built, `ShellViewDef.kind`): muted, after the title, before the actions; a
+  header under 240 px drops it before the title fades (B3, B10; foundations §8.3).
+- **A slider's unit** (built, `ParamsForm`'s `units` by param name): "100 %", "1.00 ×" after the number (B1, B3).
+- **The narrow form** (built): labels over their values under about 120 px of value column, and a slider narrower than
+  about 120 px drops its track (B10; foundations §5); at 180 a select with its params button then has the full
+  width.
+- **The picking level as a badge** (built, `Toolbar`'s `badge`) on a toolbar button's corner; a press held or on the
+  corner mark opens a button's menu (views.md, Stage chrome).
+- **A section's footer inside its well** (built, `Expandable`'s `footer` holding an `ActionFooter`: set defaults, an
+  info line, the trailing actions with the primary one in the accent) (B7). The well itself was already
+  `Expandable`'s, as Settings uses it.
+- **The export preview** (open, the viewer's): the frame, the crop box with its handles and the Auto-crop chip are the
+  export view's own, not generic enough for `@molstar/ui`; the footer's leading icon is `ActionFooter`'s reset.
+- **Fold meta** (open): `Expandable`'s `meta` slot drawn muted and terse, and the params form computing "N changed"
+  (B3), for the folds that keep one (not the inspector's choices).
+- **Unlabelled form rows** (open): a `.msui-form` row that spans the label and value columns for a self-describing
+  control (B1); the pages still pad such a strip by hand (`FullRow`).
 
 ## Rejected alternatives
 
@@ -433,7 +441,8 @@ Part A's (`viewerSpec.density.rowPx`, `viewerSpec.targets.minPx`, `viewerSpec.la
 The claim: a view built only from `@molstar/ui`'s components and tokens, with these few placement rules, looks right
 without local styling. Negated: a view needs a look the components cannot give. The negated world explains the
 proposed additions (a picked ring, a swatch strip, a strip height): each is added to `@molstar/ui`, not drawn locally.
-Built: none; the mocks are revised against it next.
+Built: the foundations additions marked built above (the `@molstar/ui` polish pass); the mocks are revised against
+it next.
 
 ## In the specs
 
