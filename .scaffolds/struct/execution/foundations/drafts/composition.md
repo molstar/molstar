@@ -177,6 +177,7 @@ interface StructExtension extends StructFeature {
   version?: string;                   // written in a session's `requires`
   engine?: StructFeature['engine'];   // as a feature's
   engineHook?(ctx: StructEngineContext): void | (() => void);  // the imperative rest, with a registrar that undoes
+  links?: LinkContribution[];         // description links mapped to its commands (markdown.md)
 }
 
 // @molstar/<ext>/struct-viewer: the extension's viewer part.
@@ -186,6 +187,7 @@ interface StructViewerExtension {
                                       // sections, Home sections, tabs, the stage pane, overlays, tools, menus, …
   editors?: EditorContribution[];     // by command, provider, field format or param type (commands.md)
   forms?: Record<string, CommandFormView>;   // own forms by command id
+  markdown?: MarkdownRendererContribution[]; // inline renderers for descriptions' image form (markdown.md)
 }
 
 interface LazyStructExtension {

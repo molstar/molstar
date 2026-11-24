@@ -367,7 +367,8 @@ one step (EC-134). **Mock**: `Mocks/Volume` (levels, transfer function, streamin
 Snapshots tab (F-SNAP-1 to F-SNAP-6): Add (with what it includes), numbered rows (thumbnail, name, `#key`, first line
 of the description), click or Enter applies, "…" (Retake, Move up, Move down, Remove), drag to reorder, play when two or
 more, the current one's editor below (name, key, description in Markdown, show for). Story card: the current snapshot's
-description rendered with its command links, step and play, the transition scrubber. Binds `plugin.models.snapshots`,
+description rendered with its command links (the engine's dialect, hover highlights, inline swatches:
+[markdown.md](markdown.md)), step and play, the transition scrubber, the audio bar in its footer. Binds `plugin.models.snapshots`,
 `snapshot.*`.
 
 **Defaults**: empty: "No snapshots. Add the current scene as one." with Add (EC-180); a duplicate key is refused inline

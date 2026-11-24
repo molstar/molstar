@@ -87,7 +87,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (§Custom 
 |---|---|---|---|
 | `data` | `load-entry` (sentence: "Load [ids] from [source]"), `load-url`, `load-data`, `load-files`, `load-trajectory`, `load-volume`, `load-mvs`, `load-svs`, `run-action` (a registry load action) | commit | F-LOAD-1…9 |
 | `session` | `open` (a file, a URL, or `{ from: 'storage', id }`), `save` (output: a file, or `{ to: 'storage' }`), `clear`, `restore-light` (the light restore: persistence.md), `share-link` (output: a link to an entry and a view; F-SESS-10), `open-remote`, `save-remote`, `list-remote` (read), `remove-remote` | commit (open, clear: one undo step) / output | F-SESS-2…10 |
-| `snapshot` | `add`, `retake`, `remove`, `restore-removed`, `move`, `rename`, `set-description`, `apply`, `next`, `previous`, `play`, `stop`, `seek`, `set-transition` | view (list edits: saved, not undone; apply, play, seek: viewing) | F-SNAP-1…5 |
+| `snapshot` | `add`, `retake`, `remove`, `restore-removed`, `move`, `rename`, `set-description`, `apply`, `next`, `previous`, `play`, `stop`, `seek`, `set-transition`, `play-transition` | view (list edits: saved, not undone; apply, play, seek: viewing) | F-SNAP-1…5 |
 | `scene` | `set-visibility` (any scene node by ref: the rows' eye), `describe` (read: the scene in words) | commit / read | F-SCENE-6, F-SCENE-9 |
 | `structure` | `apply-preset` (with `mode`: replace, keep-mine, add; [presets.md](presets.md)), `apply-style` (quick styles), `set-assembly`, `set-symmetry`, `set-bonds`, `show-unit-cell`, `transform`, `reset-transform`, `remove`, `compute-properties` | commit | F-STRUCT-1…9 |
 | `preset` | `save-current`, `remove-saved`, `export` | commit (storage for saved presets) | F-STRUCT-5 |
@@ -99,6 +99,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (§Custom 
 | `selection` | `set` (the group argument: set, add, remove, intersect), `add`, `remove`, `toggle` (a gesture's Cmd/Ctrl+click), `extend` (Shift+click: from the last picked), `all`, `clear` (offers Restore), `previous` (the selection history), `invert`, `around`, `expand`, `set-mode` (interact, select), `set-granularity`, `save-named`, `apply-named`, `remove-named` | view (live selection) / commit (named) | F-SEL-1…16 |
 | `focus` | `set`, `clear`, `again`, `history` (read), `keep` ("Keep this view": the focus made a component with its look, so a session keeps it) | view / commit (`keep`) | F-FOCUS-1, 2, 8 |
 | `highlight` | `set`, `clear`, `mark`, `unmark` | transient | F-FOCUS-4, 5 |
+| `audio` | `play`, `toggle`, `pause`, `stop`, `close` | transient | F-SNAP-9 (markdown.md) |
 | `hover` | `set`, `clear` (a host or a surface without a pointer sets the hover: the sequence band, a list; interaction.md) | transient | F-HOVER-1 |
 | `camera` | `frame`, `reset`, `back` (the camera history), `orient`, `set-projection`, `snapshot` (read), `set`; each takes an optional `view` (default: the focused view, the only one in v6) | view | F-FOCUS-3, F-CANVAS-4, F-CANVAS-14 |
 | `measurement` | `add-distance`, `add-angle`, `add-dihedral`, `add-label`, `add-orientation`, `add-plane`, `set-visibility`, `remove`, `list` (read), `set-options` | commit | F-MEAS-1…4 |
@@ -209,7 +210,8 @@ interface RunOptions {
 - **`plugin.settle()`** resolves once no run is in flight, no lazy part is loading and the engine's update queue is
   empty; tests wait on it, never on a fixed time.
 - **The origin** says who asked: a load from the URL does not open the panel a person's load would (F-HOME-3); a link
-  in a snapshot's description runs as `link` and only commands marked safe for links run from it (F-SNAP-6).
+  in a snapshot's description runs as `link` and only commands marked safe for links run from it (F-SNAP-6; the
+  engine's link dialect and its table: markdown.md).
 
 ### History
 

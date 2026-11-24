@@ -36,7 +36,7 @@ A read is classified by who asked for it, and the policy is per origin:
 | `host` | the host's code | `plugin.api.data.loadUrl(…)`, `createStructPlugin`'s loads, an app's preset |
 | `url` | the page's URL parameters (anyone can make a link) | `?structure-url=…`, `?mvs-url=…`, `?snapshot-url=…` |
 | `file` | a location named inside an opened file | a session's URL asset, an MVS `download` node, a SeqViewSpec source, an archive's entry |
-| `link` | a command link in a description | `[Show the site](!struct:focus.set?target=…)` |
+| `link` | a command link in a description | `[Show the site](!focus-refs=lig)`, `[the pocket](!cmd=focus.set&target=A:12-40)` |
 
 The origin comes from the scope of the command that reads (commands.md): a load command runs its engine work in a
 scope carrying its origin, and the policy-checking manager (below) reads it from that scope, since the engine's
@@ -123,7 +123,8 @@ Refused with a coded issue before allocating (§bounded-work); each a configurat
 
 ### Links and on-load commands
 
-- A command link (`!struct:<command>?<args>`, in a snapshot description or Help) and a snapshot's on-load commands run
+- A command link (the engine's `!key=value&…` dialect, our commands as `!cmd=<id>&…`, in a snapshot description or
+  Help; read through the link table, [markdown.md](markdown.md)) and a snapshot's on-load commands run
   as origin `link`. **Only commands marked `safe` run**: view effects and reads (`camera.*`, `focus.*`,
   `snapshot.apply`, `selection.set`, `highlight.*`); never a `commit` that
   removes, a load, a save, an export, a storage or settings change. The `safe` flag is on the command definition,
@@ -139,8 +140,8 @@ Refused with a coded issue before allocating (§bounded-work); each a configurat
   a sentence (EC-229), control and bidirectional override characters stripped, cut at the configured length with the
   full text on hover.
 - **Markdown** only where the format says Markdown (snapshot descriptions, MVS descriptions, Help): rendered by
-  `@molstar/ui`'s Markdown component with HTML off, images only through the asset policy (origin `file`) and bounded,
-  links as above.
+  `@molstar/ui`'s Markdown component with HTML off, images and audio only through the asset policy (origin `file`)
+  and bounded, links as above ([markdown.md](markdown.md)).
 - **SVG and canvas text** (labels in 3D, exported SVGs) escaped by their backends.
 
 ### Extensions are trusted, files are not

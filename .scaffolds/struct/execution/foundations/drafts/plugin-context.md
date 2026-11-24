@@ -136,7 +136,7 @@ with no model of its own; "not used" means nothing of the plugin calls it and no
 | Drag and drop | model (the plugin's open dispatch, `formats.md`); engine handlers called for formats that register one | one drop path |
 | Settings | model (`models.settings`): canvas, renderer, interactivity, scene options, behaviors' params | one settings model the Settings view and the session read |
 | Undo history | model (`models.history`, `@molstar/ui`'s `HistoryModel`) | a checkpoint is the engine's state-tree snapshot plus revisions of the plugin's levels (Commands and undo) |
-| Markdown extensions | engine, used directly, for snapshot descriptions | MolViewSpec stories use them |
+| Markdown extensions | engine's parsers and ref and URI resolvers, used directly; its `tryExecute` and audio element not used: links run commands through the plugin's link table, audio is `models.audio` ([markdown.md](markdown.md)) | MolViewSpec stories use them; the `link` origin and `safe` rule must hold |
 
 ### Guardrail 3: a minimal engine spec
 

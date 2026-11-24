@@ -100,6 +100,7 @@ with the highest priority picks the target drawn there. Per-channel colors in 3D
 | Channel | Set by | Cleared |
 |---|---|---|
 | `hover` | the hover model | the next hover, or leaving |
+| `link` | a description link's hover or keyboard focus (markdown.md) | leaving the link, the description replaced, the card closed |
 | `preview` | a command preview, a preset preview, a snapshot step's preview | the preview ending |
 | `search` | the command menu's target field, Seq\*'s search | the field cleared |
 | `measurement` | a measurement row's hover | leaving the row |

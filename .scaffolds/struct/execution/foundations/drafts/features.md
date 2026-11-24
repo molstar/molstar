@@ -405,7 +405,10 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-SNAP-3 | Playback | Play the list (wraps; a delay per list or per snapshot); previous and next keys | `snapshot.play`, `.stop`, `.next`, `.previous` / deck | planned | 1.5 s |
 | F-SNAP-4 | Story card | A persistent card with the step row, the current description rendered with links to snapshots and commands, a transition scrubber, audio controls; opens by itself when a load brings two or more snapshots or one with a description | story model / card | planned | |
 | F-SNAP-5 | Transitions | A snapshot may carry a transition (frames); it autoplays and can be scrubbed | `snapshot.seek`, `snapshot.set-transition` / scrubber | planned | |
-| F-SNAP-6 | Commands in descriptions | Links in a description run commands (focus, apply a snapshot, visibility) and on-load commands run once when applied | markdown command dispatch / Markdown view | planned |; only commands flagged safe (F-SEC-4) |
+| F-SNAP-6 | Commands in descriptions | Links in a description run commands (focus, apply a snapshot, visibility) and on-load commands run once when applied | link reader and link table (markdown.md) / Markdown view | planned | the engine's dialect; only commands flagged safe (F-SEC-4) |
+| F-SNAP-7 | Hover links | A description's links light their parts on hover (refs, a query) and focus them on click, from mouse, keyboard focus and touch | link table, `link` highlight channel / Markdown view | planned | markdown.md |
+| F-SNAP-8 | Inline swatches and palettes | Color swatches and palettes drawn inline in a description; extensions add inline renderers | renderers / Markdown view | planned | markdown.md |
+| F-SNAP-9 | Narration | Audio a description links to plays, pauses and stops, read through the policy; one player, kept across steps | `audio.*`, `models.audio` / the Story card's audio bar | planned | markdown.md |
 
 ## Security (SEC)
 

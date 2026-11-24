@@ -413,4 +413,10 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-359 | views | A floating stage pane moved or resized past the stage, or the stage shrinking under it | It stays inside the stage (moved in, shrunk to its minimum, `viewerSpec.stagePane.floating`); below the compact width it becomes a sheet; docked, it takes the panel's place and the canvas keeps its width | F-SHELL-17 |
 | EC-360 | sessions | A share link asked for a scene not reproducible from public ids (local files, edits) | Says what cannot be shared and offers the session file; the link never carries data | F-SESS-10 |
 | EC-361 | export | A print size whose pixels pass `config.export.image.maxPixels` | Refused with the largest DPI that fits, offered as the fix | F-EXPORT-12 |
+| EC-362 | markdown | A link's refs resolve to nothing in this scene | The link is inert and muted, saying nothing by that name is here; a link with some refs resolving acts on those | F-SNAP-6, F-SNAP-7 |
+| EC-363 | markdown | A link to an engine extension with no entry in the link table | Shown as text with its key; never run through the engine | F-SNAP-6, F-SEC-4 |
+| EC-364 | markdown | A highlight-only link on touch | A tap shows the highlight until the next tap elsewhere; nothing else runs | F-SNAP-7 |
+| EC-365 | markdown | An inline renderer no extension provides (an engine React renderer) | Its alt text is shown | F-SNAP-8 |
+| EC-366 | markdown | Audio from an unlisted host, a failing source, or no media headless | Refused with an issue, or the bar says it failed; headless `audio.*` reports unsupported | F-SNAP-9, F-SEC-1 |
+| EC-367 | markdown | The description is replaced (a step) while a link is hovered | The `link` highlight clears; playing audio continues | F-SNAP-7, F-SNAP-9 |
 

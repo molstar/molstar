@@ -1,12 +1,12 @@
 # Drafts: the review as a whole
 
-The twenty-three drafts of `foundations`, provisional, reviewed together before any is promoted into `design/`. Read in
+The twenty-four drafts of `foundations`, provisional, reviewed together before any is promoted into `design/`. Read in
 this order; each draft's own Gate questions section has the detail and the recommendation.
 
 | Draft | Covers |
 |---|---|
-| [features.md](features.md) | 299 rows in 39 areas (`F-<AREA>-<n>`): what the viewer does, its plugin part and its UI part |
-| [edge-cases.md](edge-cases.md) | 260 cases (`EC-<n>`), each citing the features it covers |
+| [features.md](features.md) | 302 rows in 39 areas (`F-<AREA>-<n>`): what the viewer does, its plugin part and its UI part |
+| [edge-cases.md](edge-cases.md) | 266 cases (`EC-<n>`), each citing the features it covers |
 | [ux-principles.md](ux-principles.md) | Part A, interaction: the principles, the core tasks counted, the interaction matrix (one gesture, one meaning), row clicks, the atom menu, the rules for custom command UI and the scene panel's rows |
 | [visual-language.md](visual-language.md) | Part B, the visual language on `@molstar/ui`'s foundations: labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words; worked examples (the inspector, a scene row, the selection summary, the export card); the Visual checks and the lint-able subset; proposed foundations additions |
 | [views.md](views.md) | the shell (docked panels, cards in the panel's place, the stage pane) and every view: what it shows, what it binds, Defaults with sketches, its mock; parts a custom UI mounts alone; a 50-line custom panel |
@@ -24,6 +24,7 @@ this order; each draft's own Gate questions section has the detail and the recom
 | [formats.md](formats.md) | one load pipeline, the format registry, MolViewSpec and SeqViewSpec, drop, URL parameters |
 | [extensions.md](extensions.md) | the two entries, one place list (each with its view type and lifecycle: stage pane, canvas overlay, tool mode, atom menu rows, …), one section per extension |
 | [security.md](security.md) | every read judged by its origin through a policy on the assets port, defaults by host, bounds, safe links, plain text |
+| [markdown.md](markdown.md) | descriptions in the engine's Markdown dialect: every link through a link table to a safe command (origin `link`), hover highlights on a `link` channel, images and audio through the policy, extension links and inline renderers |
 | [persistence.md](persistence.md) | what is kept through the storage port: stores, keys, versions, budgets, failures; preferences never in a session |
 | [reporting.md](reporting.md) | tasks and cancellation, the result class and the specific code, one log with issues and toasts as its views |
 | [packages.md](packages.md) | the packages and their imports, the `@molstar/ui` additions, the `@molstar/core` and `repr` additions |
