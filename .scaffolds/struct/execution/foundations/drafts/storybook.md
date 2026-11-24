@@ -40,8 +40,11 @@ Struct*/
       Overview, UX principles, Features, Edge cases, Packages, Plugin context, Commands,
       Composition, Session, Formats, Views, Extensions, Storybook
       Mocks/                           the UI mocks played at design gates, one folder per view:
-        Shell, Home, Scene panel, Inspector, Selection, Export, Snapshots, Command palette,
-        Command forms, Settings, History, Drop overlay, Extension places, …
+        batch 1 (played): Shell, Scene (with the Inspector), Selection, Commands, Export, StagePane
+        batch 2: State tree, Home and drop, Presets, Snapshots and Story, Settings and canvas look,
+                 History, Help and keys, Sequence band, Volume, Trajectory, Measurements,
+                 Extension places
+        then: Tasks/<core task>, Tasks/Recover, Touch, Keyboard only
     Components/                        the viewer's parts in isolation, over stand-in models:
       <Part>/Default, Empty, Crowded, Long names, Busy, Error, Narrow, Dark
     Features/                          how something works, on whichever data shows it best:
@@ -133,6 +136,8 @@ Struct*/
 
 - The package joins the inventory, the workspace and the root tsconfig references; `storybook/packages.ts` and
   `preview.ts`'s order gain one entry each.
+- Every mock follows [ux-principles.md](ux-principles.md)'s Visual language and is played against its Visual checks;
+  the mock lanes' rules are in the work folder's `briefs/mocks-rules.md`.
 - Every design that draws something names its mock under `Struct*/Viewer/Design/Mocks/` or
   `Struct*/Extensions/<Name>/Mock`; every built part lands with its Components stories and twins.
 - `pnpm deploy:local` publishes the group with the rest of the Storybook.

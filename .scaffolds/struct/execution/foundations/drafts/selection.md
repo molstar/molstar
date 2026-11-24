@@ -36,6 +36,7 @@ type Target = {
 
 type Address =
   | { all: true }
+  | { selection: true }                                  // the live selection, resolved at run time
   | { keyword: string }                                  // 'protein', 'ligand', 'water', … (the keyword registry)
   | { address: string; numbering?: 'auth' | 'label' }    // 'A:12-40.CA', 'A:12, B:30-35', '2' (an entity)
   | { query: string; language: 'molscript' | 'pymol' | 'vmd' | 'jmol' | string }
@@ -115,6 +116,17 @@ interface SelectionModel {
   its entries.
 - **In a session**, a bundle past `config.session.inlineMaxBytes` (a named selection, a component made from a large
   selection) is written as an asset (session.md).
+
+### Acting on the selection
+
+The selection is shown with what you do with it (the author: "combine the "selections" with the actions on them";
+views.md, Selection): the actions that take a target (`representation.add-layer`, `representation.set`,
+`component.add`, `measurement.add`, `clipping.add`, `superposition.*`, `focus.set`, `focus.keep`) take
+`target: { select: { selection: true } }` (the live selection, resolved at run time; an alias of `asTarget()`), so one
+form serves the Selection panel's sections, the selection bar's trays and the command menu. Each runs as one step and
+says what it acted on ("Colored 8 residues"); an empty selection makes them `unavailable` with "Select something
+first" (EC-70). The history and the named selections are reached from the summary's menu, not as lists in the panel's
+body.
 
 ### Named selections (no "groups")
 

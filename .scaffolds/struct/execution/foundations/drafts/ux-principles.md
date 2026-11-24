@@ -1,6 +1,9 @@
-# UX principles: the canvas first, one grammar on every surface, every action a command
+# UX principles, Part A (interaction): the canvas first, one grammar on every surface, every action a command
 
-**Provisional: for review with the other drafts.** Settled at gate 0 with [views.md](views.md) and its mocks.
+**Provisional: for review with the other drafts; reviewed with Part B before any more mocks** (the author,
+2026-11-24: "maybe we write the ux principles first before we continue with the mocks?"). Part B, the visual
+language (labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words), is
+[visual-language.md](visual-language.md). Settled at gate 0 with [views.md](views.md) and its mocks.
 
 ## Intent
 
@@ -95,7 +98,7 @@ restores) without inheriting the look.
 
 - **The first layer is the common case.** A row shows its name, one line of facts, its eye and its menu; the inspector
   shows quick settings (type, color, opacity, size) above the full form; a load form opens with the one field it needs.
-  Options fold under "More options" and say how many are at their defaults.
+  Options fold under "More options"; a fold's head says what changed, never what did not (visual-language.md, B3).
 - **One density, stepped by room.** `@molstar/ui`'s compact density for panels (one-line rows, 28 px desktop, 44 px
   touch; configurable: `viewerSpec.density.rowPx`), the rail stepping by its own height, the toolbar folding into one menu on a narrow stage. Nothing scales
   text to fit.
@@ -109,7 +112,7 @@ restores) without inheriting the look.
   type a target."). Never a blank pane, never a spinner without a label.
 - **Feedback within 100 ms.** A press shows its effect, or its pending state, within a frame or two; work past
   500 ms (configurable: `config.reporting.tasks.showAfterMs`) is a task in the status column with its label, progress when known, and Cancel. Previews (palette rows, pure
-  presets, the export image; under `config.preview.maxAtoms`) wait for a rest (80 ms, 250 ms; configurable: `viewerSpec.menu.browseDelayMs`, `viewerSpec.export.preview.restMs`), never for each keystroke.
+  presets, the export frame; under `config.preview.maxAtoms`) wait for a rest (80 ms, 250 ms; configurable: `viewerSpec.menu.browseDelayMs`, `viewerSpec.export.frame.restMs`), never for each keystroke.
 - **Failure says what and what next**: the code's message, a hint, the place to go ("Open the Log"). A partial result
   (a session opened with three parts missing) succeeds with its count and the first reason.
 - **Long and many are normal**: long names fade at the row's end with the full name in the tooltip; lists past a
@@ -130,7 +133,7 @@ The rules a command form or a row contributed by a feature or an extension follo
   keeping focus and keys; Tab moves into the form and back, Escape steps out to the list. Its params are not offered a
   second time as fields. A form never opens a dialog of its own (EC-1).
 - **Non-flat params get a full form, not a guess** (EC-2): a group, a mapped union or a list opens as `@molstar/ui`'s
-  params form in the palette's fold ("+ 3 options"), the sentence's flat fields above it; a command never runs silently
+  params form in the palette's Options fold (its head muted: "3 changed" or nothing), the sentence's flat fields above it; a command never runs silently
   at defaults the person did not see.
 - **A select whose default is the empty choice is asked**, never pre-filled (EC-3); a file param is a picker and a drop
   target (EC-4); a target field reads targets and shows the query language only while the text is a query (EC-5).
@@ -192,6 +195,15 @@ The rules a command form or a row contributed by a feature or an extension follo
 - **One name per thing** across the rail, the palette, menus, the status and the docs; the command's title is the
   button's tooltip.
 
+### 12. One visual language
+
+Part B, [visual-language.md](visual-language.md): the viewer's look is `@molstar/ui`'s foundations applied strictly,
+with the viewer's rules on labels (only where a control's content does not name it), spacing (the grid, nothing
+touching), hierarchy (titles say what a thing is now; folds neutral with terse meta), emphasis (one accent per surface,
+for acting and the picked item), controls (only `@molstar/ui`'s, the one that fits the param), rows (the selected state,
+no accent edge, no rounded box), surfaces (flat, no boxes inside; only what floats is rounded), words, and the Visual
+checks and lint-able subset every mock and view is held to.
+
 ### Core tasks, counted
 
 The tasks a person does every day, with the default UI's steps (a step: a press, a key or a typed field with Enter).
@@ -242,7 +254,7 @@ the camera history (`config.camera.historySize`).
 | scene node (structure, component, representation, volume, entity, chain, measurement, style layer, extension row) | picks it: the inspector shows it; never changes the selection | focuses it | its commands, including Select (its atoms) |
 | snapshot | applies it (viewing, not undone) | — | Retake, Move, Remove |
 | history step | goes to it | — | — |
-| selection history entry, recent file | restores or opens it | — | Forget |
+| selection history entry or named selection (in the Selection summary's menu), recent file | restores, applies or opens it | — | Forget, Remove |
 
 **The atom menu** (right-click on an atom or residue in 3D, both modes; a long press on touch): the hovered target's
 label, then Select, Add to selection, Focus, Show surroundings, Color…, Show as…, Measure from here, Make a component,

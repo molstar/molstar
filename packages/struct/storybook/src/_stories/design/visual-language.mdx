@@ -1,0 +1,322 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Live from './visual-language.stories';
+
+<Meta title="Viewer/Design/Visual language" />
+
+# Visual language
+
+> **Provisional, for review.** These rules are a draft. They are reviewed with the
+> [UX principles](?path=/docs/struct-viewer-design-ux-principles--docs) before more of the viewer is drawn. Revised
+> after the author's second review: bigger icons on the type strip, squircle swatches with a concentric ring, folds that
+> keep their place, the narrow width, and three patterns the author chose from an earlier viewer: the inspector, the
+> canvas toolbar and the export card.
+
+The viewer's look is **`@molstar/ui`'s foundations applied strictly**: its tokens, the 4 px grid, the type scale, rows
+of 24 px with 20 px controls, one inset, one label column, the trailing column, radii by role, elevation only for what
+floats, the view frame's padding and rhythm, and its view primitives (`ViewStack`, `ViewRow`, `ViewEmpty`, `ViewError`,
+`ViewFooter`, `Expandable`). On top of them the viewer adds the eleven rules below, so that every panel looks like one
+UI without styling of its own. A host that builds its own UI may look as it likes and still gets the viewer's behavior.
+
+Each rule has its reason and a **Do / Don't** pair, live, at a docked panel's width (340 px) on the theme's surface.
+Switch the toolbar's theme to see both in light and dark. A **Do** uses only `@molstar/ui`'s components and tokens on
+fake data; where it needs something `@molstar/ui` does not have yet, it draws the plainest version and says "Proposed
+`@molstar/ui` addition" under it. A **Don't** shows the mistake the rule prevents, taken from the first design mocks; it
+may hand-style on purpose, and says so under it.
+
+## 1. Labels: only where the content does not say what it is
+
+- **A control gets a label when its value alone does not name it**: a number, a select of plain words, a switch's state,
+  a text field. **It gets none when its content does**: a color swatch with its value, a switch or check with its own
+  text, a button.
+- **A strip of shortcuts gets a caption that names its value**, above it: the name muted, the current value strong
+  ("Type **Cartoon**", "Color **Chain ID**"). Its icons and swatches carry no label of their own (each has its tooltip).
+  The caption says what the strip cannot (which one is picked, in words, also when the value has no shortcut), so it is
+  not noise; a label beside the strip only repeated it.
+- **A group heading names several**; its controls do not repeat it ("Lighting" → "Ambient", "Key", never "Lighting
+  ambient"). Never a label that repeats the title or the section.
+- **Labels sit in the form's label column**, one width per form, never wrapping. An unlabelled control spans the label
+  and value columns, so a strip reads as its own row, not as a value of the row above.
+- **Units and formats**: the unit after the number, figures tabular, thousands separated ("3,624 atoms"), the precision
+  the value needs ("1.5 σ", "0.78 Å"; opacity 0–1 with two places).
+
+**Why**: a label beside a self-describing control is noise that pushes the control off the value column and doubles the
+reading.
+
+<Canvas of={Live.LabelsDoDont} />
+
+## 2. Spacing and rhythm: the grid, and nothing touching
+
+- **Everything on the 4 px grid**. In a panel: 4 (a control inside its row), 8 (between top-level blocks), 12 (the
+  inset), 16 and 24 (around empty states and the inspector's identity).
+- **Rows stack at the row height** (24) with the control centred (20), so stacked controls keep a 4 px gap by
+  construction. A taller control is a whole number of units: the type strip 40 (32 px segments in a well), the swatch
+  strip 32 (24 px tiles and a unit above and below), a caption 16 a unit above its strip.
+- **Tiles are two units apart** (8, also when they wrap): a picked tile's ring reaches a unit outside it (2 px offset, 2
+  px ring), so a unit stays clear between a ring and its neighbour.
+- **Between groups of controls two units**; a fold's open body keeps the same rhythm inside.
+- **Panel edges** are the view's: its padding and text column; trailing controls end on the trailing column. A view
+  never adds its own padding.
+- **One line holds** a control and its unit, a value and its trailing action, a strip alone, a swatch strip and the
+  picked theme's name; never two independent controls.
+- **Nothing touches**: a strip, a field, a slider and the next row are at least a unit apart; nothing sits on a
+  hairline.
+- **A fold keeps its place**: nothing above or below a fold moves when it opens, except what the fold pushes down; its
+  header stays where it was.
+
+**Why**: things placed by the scale land where other things placed by it do; a panel with uneven gaps reads as broken
+before anyone reads it.
+
+<Canvas of={Live.SpacingDoDont} />
+
+## 3. Hierarchy: identity, then quick settings, then details
+
+- **A title says what the thing is now, and each value shows once**: a representation's inspector is titled by the node
+  it is for, its component ("Polymer"), its kind muted on the right ("Representation") before the eye; the current type
+  and theme are named by their captions, not again in the title.
+- **One title per view**: md, strong, one line, fading when cut. Headings inside a view are section headers or small
+  muted headings.
+- **Folds are neutral**: a fold's heading is in the text color with its chevron on the trailing column, never the
+  accent. Its **meta is muted and terse: what changed, not what did not** ("3 changed", or nothing).
+- **The inspector's order** (the author's direction, from an earlier viewer they showed: "i like this better, but
+  adapted to our new UI"): identity (the component, the kind, the eye); the **quick section**: the type strip under its
+  caption (the common types, full width, equal segments, large icons), the color swatches under theirs (the common
+  themes, a single-color theme dotted), the sliders touched most (Opacity, Size) with their value on the trailing
+  column; then **every param as the regular form**: a select per choice listing every choice (Type, Color theme, Size
+  theme) with a params button beside it that opens that choice's own params in place; then sections other features
+  contribute. The strip and the swatches are shortcuts to the common choices, never the only way: there are far more
+  types and themes than icons. Which are common is configuration (`viewerSpec.inspector.commonTypes`, `.commonThemes`).
+
+**Why**: a title kept from an earlier state lies about what is edited, and a value told twice reads as two things;
+params behind a fold of their own hide the most used settings; counting defaults counts the wrong thing, and an accent
+fold looks like an action.
+
+<Canvas of={Live.HierarchyDoDont} />
+
+## 4. Emphasis and color: one accent, for acting and for the picked thing
+
+- **The accent marks the primary action and the picked item, one at a time per surface**: the one button a footer leads
+  with (Download, Run, Apply), the picked choice in a segmented picker or a menu, the open tab's line. Never a heading,
+  a fold, a label, a hint or a count.
+- **A picked swatch, tile or choice shows the component's own picked state**: a segmented picker's raised segment, a
+  menu's accent text, a swatch's thin ring; never a heavy accent box.
+- **Swatches take the controls' shape**: `--msui-radius-md` with the root's corner shape (squircles where the browser
+  draws them), as the type strip's segments. **The ring is concentric**: 2 px of the focus color 2 px outside the tile,
+  its radius the tile's plus its offset.
+- **Data colors only in data**: chain and theme colors, swatches, legends, a plot's scale. Everything around them is
+  tokens. A swatch on a surface of nearly its color gets a thin edge.
+- **Danger only for what destroys** (a Remove, an error line); success and warning only in the status and results.
+
+**Why**: an accent used for everything marks nothing; a heavy box outweighs the swatches it marks.
+
+<Canvas of={Live.EmphasisDoDont} />
+
+## 5. Controls: `@molstar/ui`'s, the one that fits the param
+
+**Only `@molstar/ui`'s controls**: never a raw input, select, checkbox or button, never a control restyled in place. A
+control the viewer needs and `@molstar/ui` lacks is added there.
+
+| Param                                   | Control                                                                                  |
+| --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| a choice among many, a few common       | a select of every choice (a params button beside it); the common ones as shortcuts above |
+| a strip of primary choices with icons   | `Segmented` `lg`, full width, icon only with tooltips, under a caption                   |
+| 2–4 choices with icons (a mode, a side) | `Segmented`, icon only with tooltips                                                     |
+| 2–4 short words                         | `Segmented` with text                                                                    |
+| 5 or more choices, or long names        | `Select`                                                                                 |
+| the common themes (painted choices)     | a swatch strip under a caption naming its value (proposed)                               |
+| a color                                 | a swatch with its value, opening `ColorPicker`                                           |
+| a number in a range                     | slider and number (the params form's numeric), unit after                                |
+| a number without a range                | `NumberInput` with its unit                                                              |
+| on/off                                  | the form's switch, labelled; a check where it sits in a list                             |
+| text, a name                            | `TextInput`                                                                              |
+| a target, a query                       | the target field                                                                         |
+| a group, a choice of settings, a list   | the params form's folds and rows                                                         |
+
+Controls are 20 in a 24 row; a strip of primary choices 32 segments in a 40 well; swatch tiles 32 × 24; toolbar buttons
+32; touch targets 44. **Disabled says why**: greyed with its reason in the tooltip, never hidden when it is the expected
+action, never enabled only to fail.
+
+**Why**: the components carry the states, the focus, the keyboard and the themes; a raw or restyled control loses them
+one by one.
+
+<Canvas of={Live.ControlsDoDont} />
+
+## 6. Rows and lists
+
+- **Anatomy** (`ViewRow`): the icon slot (kept when empty), the label, muted facts on the same line, trailing actions
+  (the eye, the menu) on the trailing column; one line; the label keeps its width first, then the facts fade.
+- **States are `@molstar/ui`'s**: hover the hover step, picked the selected state, keyboard focus the focus ring. **No
+  accent edge, no rounded box around a row, no second highlight.**
+- **Truncation by fade**, the whole text in the side tooltip; the UI's own labels are never cut.
+- **Counts and "Show all"** are rows like the others (a muted label), never buttons in a box.
+
+**Why**: a row picked by an edge and a box carries two highlights, and the box breaks the list's columns.
+
+<Canvas of={Live.RowsDoDont} />
+
+## 7. Surfaces
+
+- **A panel's sections are wells** (the author's direction): `Expandable`'s default well, a quiet surface on the panel
+  at the concentric radius, holding its header, its rows and an optional footer with its one action (Reset on the left,
+  the action in the accent on the right). Sections are a unit apart.
+- **No ad-hoc box**: no border, shadow or fill a view invents around a section, a form, a strip, a list or a plot, and
+  never a box around a single row; inside a section, space first, a hairline only between groups.
+- **Only what floats is elevated**: menus, popovers, toasts, the selection bar, the hover label, a floating pane, the
+  command menu take the float shadow; a well is rounded but never shadowed. The panel is square to its column.
+- **Nested corners are concentric**; a popover covers its column.
+- **The canvas's chrome** (the toolbar, status, selection bar) takes its ink from the canvas and floats. The toolbar is
+  one compact pill (the author: "the more compact toolbar was nice"): icon buttons, groups told apart by hairlines, the
+  one place a shadowed pill is right, since it floats over the canvas.
+
+**Why**: an invented box is a surface on a surface; it costs space, and a rounded, shadowed box reads as if it floated
+when it does not.
+
+<Canvas of={Live.SurfacesDoDont} />
+
+## 8. Icons, type and words
+
+- **One icon set** (`@molstar/ui`'s `Icon`), sized by role and by where it sits: 16 for objects in rows, headers and
+  toolbar buttons, 12 in controls and menus, 20 in empty states and in a strip of primary choices (the type strip:
+  `Segmented`'s `lg`, set by its prop, never by a local style). A kind has one icon everywhere.
+- **Type**: the four sizes and two weights; strong for the title, section headers, a caption's value and the primary
+  action only.
+- **Words**: sentence case everywhere; verbs on buttons ("Download", "Apply", "Make a component"); nouns on tabs and
+  titles; numbers with units and separators; selections in Mol\* words ("8 residues", "REA 200 | A"); no implementation
+  words (cell, transform, ref) outside the state tree; hints say what to do, not what failed inside.
+
+**Why**: an icon is how a row is recognized, so it keeps its size; a word that names an implementation means nothing to
+the person reading it.
+
+<Canvas of={Live.WordsDoDont} />
+
+## 9. Empty, loading and error
+
+- **Empty** (`ViewEmpty`): one muted line saying what goes here and how, with its action, at the inset, never centred in
+  a void. The canvas's empty state is the glass mark.
+- **Loading**: a skeleton in place after a short delay, never a spinner without words; work that takes long is a task in
+  the status with its label and Cancel.
+- **Error** (`ViewError`): a line in the content in the danger color with its icon and what to do, not a toast; a failed
+  command keeps its sentence open with the message.
+
+**Why**: every state is a state a person sees; a blank pane or a lone spinner says nothing about what to do next.
+
+<Canvas of={Live.StatesDoDont} />
+
+## 10. Density and width
+
+- **One density per layout**: desktop rows of 24 in panels; compact (below the viewer's compact width) the sheet's touch
+  rows and 44 px targets. Never a third density, never text scaled to fit.
+- **The narrowest width a view supports** (180 docked, 240 a window) keeps every rule: labels take at most 40% of the
+  form and fade, strips wrap by whole tiles, a strip of primary choices steps down a size where its large segments do
+  not fit, the header's kind word goes before the title fades, nothing overflows.
+- **Still open in `@molstar/ui`** at 180: a slider row keeps a 48 px number box and leaves its track under 20 px, and a
+  select with its params button leaves its value a few letters; there a slider should drop its track and keep the
+  number, and a form should put each label over its value.
+
+**Why**: text scaled to fit is unreadable exactly where room is short, and an overflow hides a control.
+
+<Canvas of={Live.DensityDoDont} />
+
+## 11. Dark and contrast
+
+- **Every view in light, dark and contrast from the tokens alone**; nothing hard-coded but data colors. A swatch keeps
+  its color; a thin edge separates it from a surface of its tone. Every view is played in both themes.
+
+**Why**: a hard-coded color is right in one theme only.
+
+<Canvas of={Live.ThemesDoDont} />
+
+## Worked examples
+
+The way every view is reviewed: built by the rules above, then checked against the Visual checks below.
+
+### The inspector
+
+A component's representation, Cartoon colored by Chain ID, in the pattern the author chose. The title names the node
+(the component), its kind muted beside the eye; each value shows once, in its caption. The quick section: the type strip
+at full width (the common types, large icons), the swatches (the common themes), Opacity and Size. Then every param as
+the regular form: a select per choice listing every choice, its params button opening that choice's params in place.
+Pick a shortcut or a select: both set the same field.
+
+<Canvas of={Live.Inspector} />
+
+### The canvas toolbar
+
+One compact pill at the canvas's bottom right, icon buttons only, groups told apart by hairlines: spin and the click
+mode | camera, expand | illumination | more. A button with a menu has a corner mark: a press runs it, hover or the
+keyboard opens the menu. Here the picking level's menu is open: seven levels with their icons, the current one in the
+picked state, then "All instances". It floats over the canvas, so it is rounded and shadowed.
+
+<Canvas of={Live.CanvasToolbar} />
+
+### A scene row
+
+Picked, hovered, hidden, and a long name that fades, with its whole text in the side tooltip. "Show all (41)" is a row.
+
+<Canvas of={Live.SceneRow} />
+
+### The selection summary
+
+The selection in Mol\* words as the title, Focus and the menu as the header's actions, one muted line per structure,
+then the action sections as wells. An open section has its controls by the Labels and Controls rules and one action,
+Apply, in the footer: the only accent in the panel.
+
+<Canvas of={Live.SelectionSummary} />
+
+### The export card
+
+"Image & animation" first: two tabs at full width, icon and word. Under Image, the frame previewed in the card with
+Auto-crop on (the default): the dashed box fitted to the picture's content with a small margin once the preview settles;
+the chip at the preview's corner shows it and toggles it; dragging the box's edge makes a manual crop and turns it off
+(right), a press puts the box back on the content. Then Resolution and Format (selects), Transparent and Axes
+(switches), Camera as a fold; the footer reads the cropped size, then Copy and Download, the one accent.
+
+<Canvas of={Live.ExportTop} />
+
+## Visual checks
+
+Every view is played against these, light and dark, desktop and compact; each is checkable by looking:
+
+1. Every control is a `@molstar/ui` control; no raw input, select, check or button; no control restyled in place.
+2. A label only where the control's content does not name it; no label repeats its title or section.
+3. Rows at the row height; strips a whole number of units; nothing touches; groups two units apart.
+4. Text on the view's text column; labels on one column; values on one column; trailing actions on one column.
+5. Titles say what the thing is now, each value once; one title per view; folds neutral with terse muted meta; a fold's
+   header stays put when it opens.
+6. The accent only on the primary action and the picked item, one per surface; picked swatches by a thin concentric
+   ring; swatches and segments in the controls' shape.
+7. A strip of shortcuts sits under a caption naming its value; its full choice is a select in the form.
+8. A picked row is `@molstar/ui`'s selected row: no accent edge, no rounded box.
+9. Sections are wells; no ad-hoc box, none around a single row; only floating things shadowed.
+10. Icons from the one set at their role's size; sentence case; verbs on buttons; numbers with units and separators.
+11. Empty, loading and error look as the rule says; long text fades; nothing overflows at the narrowest width.
+12. Dark and contrast from the tokens; data colors unchanged.
+
+### Checked mechanically
+
+What a lint rule checks in the viewer's views:
+
+- no raw `input`, `select`, `textarea` or `button` elements (use the components);
+- no inline style setting a border, radius, background, shadow, outline, padding, margin, font or color on a control or
+  row (a layout `display`, a `gap` from a token and the width of a fixed region are allowed);
+- no accent token in a view's own style (the components apply it);
+- no hard-coded color outside data.
+
+## Proposed `@molstar/ui` additions
+
+What the rules need and `@molstar/ui` does not have yet; each is drawn plainly above and marked where it appears:
+
+- **`Segmented` `lg`** (built, awaiting review): 32 px segments with 20 px icons, for a strip of primary choices.
+- **A picked ring** (`--msui-picked-ring`): 2 px of the focus color, 2 px outside a picked swatch or tile, concentric.
+- **`Swatches`**: a strip of painted choices (themes, palettes), tiles 32 × 24 in the controls' shape, two units apart,
+  a single-color choice dotted, a radio group at the keyboard, wrapping by whole tiles.
+- **A caption with its value** over a strip (muted name, strong value), naming the value also when it has no shortcut.
+- **A kind word** in a view's header, muted, before its actions.
+- **A slider's unit** after its value in the params form ("100 %", "1.00 ×").
+- **The narrow form**: a slider that drops its track, and labels over values, below about 120 px of value column.
+- **The picking level as a badge** on a toolbar button's corner.
+- **The export preview**: the frame, the crop box with its handles, the Auto-crop chip; an icon before the footer's info
+  line.
+- **Fold meta**: `Expandable`'s trailing slot already draws muted; the params form would compute "N changed".
+- **Unlabelled form rows**: a form row spanning the label and value columns for a self-describing control.
+- **A subtitle** under a view's title, and **a picked and a hovered state on `ViewRow`**, which the worked examples
+  draw.

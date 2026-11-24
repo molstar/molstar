@@ -1,0 +1,249 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Viewer/Design/UX principles" />
+
+# UX principles
+
+> **Provisional, for review.** These principles are a draft. They are reviewed with the
+> [Visual language](?path=/docs/struct-viewer-design-visual-language--docs) before more of the viewer is drawn.
+
+What the Struct\* viewer feels like, as rules a contributor can follow and a reviewer can check: how its surfaces share
+one interaction grammar, how every state is drawn, how it reads at every width and in both themes, and how it handles
+the hard cases (a command with its own form, a scene panel with a thousand rows). They sit on `@molstar/ui`'s
+foundations (tokens, type, density, the shell, the stage, the command layer) and add only what a molecular viewer needs;
+where `@molstar/ui` has a rule, it holds here.
+
+The rules are the default UI's. The plugin holds the models and commands each rule rests on, so a host's own UI inherits
+the behavior (what hover means, what Undo restores) without inheriting the look. How the viewer looks is the
+[Visual language](?path=/docs/struct-viewer-design-visual-language--docs).
+
+## 1. The canvas first
+
+- **The canvas is the work; chrome yields to it.** Panels dock beside the canvas, never over it. Only the stage's own
+  chrome sits over it: the toolbar, the hover label, the status, the selection bar, the trajectory bar, the sequence
+  band, the empty mark. _Why_: a panel over a structure hides what it is about; the camera frames the visible canvas, so
+  docking never hides a molecule.
+- **Chrome appears with what it acts on**: camera tools once something is loaded, the selection bar while something is
+  selected, playback when there are snapshots or frames. Nothing is shown greyed for a state that does not exist yet.
+  _Why_: an empty viewer is the splash and Home, not a cockpit.
+- **The glass splash is the one empty state of the canvas**, shown after a short wait (a load never flashes it), one
+  still frame under reduced motion.
+
+## 2. One grammar on every surface
+
+- **Hover highlights the same thing everywhere.** Hovering an atom in 3D, a residue in the sequence band, a row in the
+  scene panel, a level in a histogram lights the same atoms on every surface that shows them, and the hover label names
+  it in the same words. One model holds it.
+- **The selection is one set**, shared by every surface and by every command that takes the selection. Changing it
+  anywhere changes it everywhere. It is never an undo step (it is viewing, as the camera is); it has its own short
+  history instead: clearing it offers Restore.
+- **The gestures are the same where the thing is the same** (the matrix below): click selects, Shift+click extends,
+  Cmd/Ctrl+click toggles, double-click focuses, right-click opens the atom menu, Escape clears from the inside out
+  (never the camera). A surface that cannot do one says so, never silently does something else.
+- **Focus is the camera's subject**, shared: focusing frames the target in the visible canvas, and the focus history
+  goes back.
+- **Objects and atoms are told apart.** A scene row is an object (a structure, a component, a representation): a click
+  picks it for the inspector; its atoms are reached by its menu (Select) or a double-click (Focus). Atoms are what the
+  canvas and the band pick. _Why_: picking a row to edit it must never lose the selection the edit is for.
+
+## 3. Every action is a command
+
+- **Everything the UI does runs a command**, with the same id, title and params a host or a script uses; a button is a
+  command's face. A view changes nothing directly except its own presentation (a fold, a scroll, a search text).
+- **The command menu is the index of everything**: every command findable by title or alias, with its key, and saying
+  why when it cannot run. Buttons and menus show the same key and the same reason. _Why_: one place to learn, and a host
+  that removes a command removes its key and its buttons with it.
+- **Commands read as sentences**: params inline, completions, the defaults said, a Run. A command whose params need
+  their own UI brings a form (section 7).
+- **Results are words.** Every run says what it did in one line ("Shown as cartoon: 2 components"), or what it could not
+  do and why, and offers Undo where it applies.
+
+## 4. Direct, reversible, never asked twice
+
+- **Undo instead of confirmation.** A step runs at once and is undoable; no "are you sure?". Only what cannot be undone
+  asks, inline and once (clearing everything, forgetting kept data, opening a session over unsaved changes). _Why_:
+  dialogs train people to click through them.
+- **A drag is one step**: a slider, a handle, a level marker, a reorder previews while held and commits once on release.
+- **What Undo restores is fixed and said**: the scene, the look, components, measurements, cuts, opening a session;
+  never the camera, the selection, the focus, the mode, the frame shown or the layout. What is not undone keeps its own
+  short history where losing it hurts: the selection (Restore) and the camera (Back).
+- **Desired state, not toggles, underneath.** A command takes the state wanted; asking twice changes nothing and makes
+  no step. Buttons may toggle; they send the state wanted.
+
+## 5. Progressive disclosure and density
+
+- **The first layer is the common case.** A row shows its name, one line of facts, its eye and its menu; the inspector
+  shows quick settings (type, color, opacity, size) above the full form; a load form opens with the one field it needs.
+  Options fold away, and a fold's head says what changed, never what did not.
+- **One density, stepped by room**: one-line rows (28 px desktop, 44 px touch), the rail stepping by its height, the
+  toolbar folding into one menu on a narrow stage. Nothing scales text to fit.
+- **Numbers are figures** with units and separators ("3,624 atoms", "1.5 σ", "0.78 Å"); identifiers in Mol\* words ("A
+  120", "REA 200 | A", "Model 3 of 10", counted from 1).
+
+## 6. Every state is designed
+
+- **Empty, loading, partial, error and crowded are each drawn** for every view. An empty view says what would fill it
+  and offers the command that does ("Nothing selected. Turn on Select mode or type a target."). Never a blank pane,
+  never a spinner without a label.
+- **Feedback within 100 ms.** A press shows its effect or its pending state within a frame or two; work past half a
+  second is a task in the status with its label, progress when known, and Cancel. Previews wait for a rest, never for
+  each keystroke.
+- **Failure says what and what next**: the message, a hint, the place to go ("Open the Log"). A partial result (a
+  session opened with three parts missing) succeeds with its count and the first reason.
+- **Long and many are normal**: long names fade with the full name in the tooltip; lists past a screen are virtual;
+  groups past a handful show the first few and "Show all (N)".
+
+## 7. Custom UI inside commands and rows
+
+What a command form or a row contributed by a feature or an extension follows, so a host's addition looks native:
+
+- **One form, every surface.** A param looks and behaves the same in the command menu, the inspector, Settings and a
+  card. A command, a provider (a representation, a theme) or a param type may bring its own editor, and it shows
+  wherever that param is drawn; one without gets the generic form. Edits from any form are commands.
+- **A command's own form sits under its sentence** in the command menu, the sentence keeping focus and keys; Tab moves
+  into the form and back, Escape steps out. A form never opens a dialog of its own.
+- **Nested params get a full form, not a guess**: groups and lists open as the params form in an Options fold (its head
+  muted: "3 changed" or nothing). A command never runs silently with defaults the person did not see.
+- **A command opened from a button, a key or a row** opens on that command alone, prefilled with its subject; Escape
+  closes it.
+- **A failed run keeps the sentence open** with the error under it; a command that cannot run is listed greyed with its
+  reason.
+- **Rows are one height**: a contributed row has a label, one line, an optional eye and a menu, like the built-in ones;
+  a row with nothing to say is absent, not empty; a row whose data is fetched shows a quiet Loading line.
+- **The inspector is the row's editor**, below the tree: facts, quick settings, the full form, contributed sections. An
+  edit in flight is never overwritten by a change from elsewhere.
+- **Type changes keep what carries over** (opacity, the color theme), with the focus kept on the type control.
+- **Names that collide are told apart** ("1CBS" and "1CBS (2)"); commands opened from a row carry the node, never the
+  label.
+- **Many and lazy children**: a list computes on first expand with a Loading row; past eight children, the first eight
+  and "Show all (N)".
+
+## 8. Keyboard complete
+
+- **Every view works without a pointer**: the rail is a tab list, trees have roving focus over virtual rows, menus
+  follow the menu-button pattern, cards trap and restore focus. Everything the canvas does by picking can be done by a
+  typed target.
+- **Keys are commands' keys**, scoped (global, canvas, a panel; the nearest wins), shown wherever the command is, and
+  remappable. Keys never fire inside a text field except Cmd/Ctrl chords; only the viewer owning the focus reacts.
+- **Escape closes the innermost thing**, one per press: a menu, a tool, a card, the panel, then the selection (with
+  Restore); never the camera.
+
+## 9. Every width, both themes
+
+- **Compact below 720 px of the viewer's own width** (not the window's): panels become a bottom sheet, the stage keeps
+  the status and the selection bar, the toolbar folds.
+- **Embedded** in a page: the rail starts hidden, nothing opens at start, the layout is not kept.
+- **Light and dark are both first-class**; the chrome over the canvas takes its ink from the canvas's color, the panels
+  from the UI theme.
+- **Accessibility**: WCAG 2.2 AA: text and controls at 4.5:1 (3:1 for large and non-text), targets of 24 px (44 px
+  compact), no meaning by color alone, reduced motion honored, a text alternative for the canvas, one polite live
+  region. Dragging has a single-pointer and a keyboard alternative (Move up / Move down, Alt+arrows).
+
+## 10. Motion
+
+- **Motion explains a change, never decorates.** The camera animates to a focus or a reset (cut under reduced motion);
+  panels and cards slide; the splash gathers; nothing else moves on its own. A playing thing (a trajectory, a snapshot
+  show, a spinning camera) always has its stop in view.
+
+## 11. Naming
+
+- **Words people use**: "Show as cartoon", "Color by chain", "Make a component", "Focus", "Clear"; verbs on buttons,
+  nouns on tabs. Mol\* terms where they are the field's (assembly, entity, chain, component, representation); never an
+  implementation's (cell, transform, ref) outside the expert state tree panel.
+- **One name per thing** across the rail, the command menu, menus, the status and the docs; the command's title is the
+  button's tooltip.
+
+## 12. One visual language
+
+The viewer's look is `@molstar/ui`'s foundations applied strictly, with the viewer's rules on labels, spacing,
+hierarchy, emphasis, controls, rows, surfaces and words: the
+[Visual language](?path=/docs/struct-viewer-design-visual-language--docs) page.
+
+## Core tasks, counted
+
+The tasks a person does every day, with the default UI's steps (a step: a press, a key, or a typed field with Enter). A
+design that adds a step to one of them says why.
+
+| Task                         | Steps | How                                                                              |
+| ---------------------------- | ----- | -------------------------------------------------------------------------------- |
+| Open a PDB entry             | 2     | Home's field (focused on an empty viewer): type the id, Enter                    |
+| Color a chain                | 3     | right-click a residue of it, "Color chain…", a swatch                            |
+| Show a ligand's surroundings | 1     | click the ligand (Interact mode)                                                 |
+| Measure a distance           | 3     | the Measure tool (M), click the first atom, click the second                     |
+| Hide the solvent             | 2     | the scene row's eye on "Water"; or select it and press Hide on the selection bar |
+| Make a figure                | 3     | Export image (Cmd/Ctrl+E), a size preset or a print size, Download (or Copy)     |
+| Save and reopen              | 1 + 1 | Cmd/Ctrl+S saves the session file; Cmd/Ctrl+O opens one (or drop it)             |
+| Share what I see             | 2     | Share, Copy link (an entry and a view; a session stays a file)                   |
+
+## The interaction matrix
+
+What a person acts on, against the verbs: each cell is the gesture or key and the command, or **no** with why. A design
+that adds a surface or an action fills its row and column.
+
+| What                                           | hover                                 | select                                      | extend                                                | add / remove                               | focus                     | clear / back                                                 | hide                           | menu                              | edit                                                                   |
+| ---------------------------------------------- | ------------------------------------- | ------------------------------------------- | ----------------------------------------------------- | ------------------------------------------ | ------------------------- | ------------------------------------------------------------ | ------------------------------ | --------------------------------- | ---------------------------------------------------------------------- |
+| **an atom or residue in 3D** (Select mode)     | lights it everywhere; the hover label | click at the picking level; `selection.set` | Shift+click, from the last picked; `selection.extend` | Cmd/Ctrl+click toggles; `selection.toggle` | double-click; `focus.set` | —                                                            | no: hide a component or entity | right-click: the atom menu        | no: data is not edited                                                 |
+| **an atom or residue in 3D** (Interact mode)   | as above                              | Cmd/Ctrl+click toggles it in                | Shift+click; `selection.extend`                       | Cmd/Ctrl+click                             | click; `focus.set`        | —                                                            | —                              | right-click: the atom menu        | —                                                                      |
+| **empty canvas**                               | clears the hover                      | —                                           | —                                                     | —                                          | —                         | a click clears the selection in Select mode, with Restore    | —                              | right-click: the canvas menu      | —                                                                      |
+| **a handle** (a cut, a move, the measure tool) | lights the handle                     | no: a tool claims the click                 | —                                                     | —                                          | —                         | Escape ends the tool                                         | —                              | —                                 | drag; one step on release                                              |
+| **a scene row**                                | lights its atoms                      | click picks it for the inspector            | —                                                     | —                                          | double-click              | Escape unpicks                                               | the eye                        | "…" or right-click; Shift+F10     | rename (F2) for components; the inspector                              |
+| **the selection summary** (tab, bar)           | lights the selection                  | —                                           | —                                                     | —                                          | Focus button; Enter       | Clear (with Restore)                                         | Hide                           | the bar's menu                    | Color, Show as, Hide on the bar; Make a component, measure, clip, move |
+| **a style layer row**                          | lights its target                     | click picks it                              | —                                                     | —                                          | double-click              | —                                                            | no: remove it                  | "…": Select target, Remove        | its value inline; remove                                               |
+| **a measurement row**                          | lights its atoms                      | click picks it                              | —                                                     | —                                          | double-click              | —                                                            | the eye                        | "…": Select points, Remove        | style inline; remove                                                   |
+| **a residue in the sequence band**             | lights it in 3D                       | click; `selection.set`                      | Shift+click or drag: the range                        | Cmd/Ctrl+click; `selection.toggle`         | double-click              | Escape clears the selection (with Restore); never the camera | no: hide a track               | the track menu                    | no                                                                     |
+| **a snapshot row**                             | —                                     | click or Enter applies it (viewing)         | —                                                     | —                                          | —                         | —                                                            | no: remove it                  | "…": Retake, Move up/down, Remove | name, key, description in its editor                                   |
+| **a level marker or curve point** (volume)     | lights the level                      | click picks it                              | —                                                     | click adds a point; double-click removes   | —                         | —                                                            | —                              | —                                 | drag, arrows; one step on release                                      |
+
+**One gesture, one meaning**: Shift+click **extends** (from the last picked to this one), Cmd/Ctrl+click **toggles**
+(adds or removes), on every surface and in both modes; Interact mode keeps a plain click for focus and selects only with
+a modifier. Nothing a gesture does to the selection is lost for good: clearing it says "Selection cleared · Restore",
+and the camera is never reset by a stray click or Escape: Reset camera is a command (R, the canvas menu), and Back steps
+the camera's history.
+
+### Row clicks
+
+One meaning per row kind.
+
+| Row kind                                                                                                               | Click                                                         | Double-click | Menu ("…", right-click)                    |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------ | ------------------------------------------ |
+| scene node (structure, component, representation, volume, entity, chain, measurement, style layer, an extension's row) | picks it: the inspector shows it; never changes the selection | focuses it   | its commands, including Select (its atoms) |
+| snapshot                                                                                                               | applies it (viewing, not undone)                              | —            | Retake, Move, Remove                       |
+| history step                                                                                                           | goes to it                                                    | —            | —                                          |
+| a selection history entry, a named selection, a recent file                                                            | restores, applies or opens it                                 | —            | Forget, Remove                             |
+
+## The atom menu
+
+A right-click on an atom or residue in 3D, in both modes (a long press on touch), opens the atom menu:
+
+1. the hovered target's label, then
+2. **Select**, **Add to selection**, **Focus**, **Show surroundings**,
+3. **Color…**, **Show as…**,
+4. **Measure from here**, **Make a component**, **Copy address**;
+5. extensions add their rows.
+
+The menu offers the hovered residue, its chain and its entity, so "Color chain…" is three steps from a residue.
+
+## Configuration
+
+| Item                                 | Default                                                 | Why                                                                    |
+| ------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `config.interaction.clickMode`       | `interact` (a click focuses)                            | a first click looks at a structure; selecting is a decision            |
+| `config.interaction.granularity`     | residue                                                 | what people mean by "this" in a protein                                |
+| `viewerSpec.interaction.clickSlopPx` | 4 px (10 on touch)                                      | a press that moved past it was a rotate: it never clears the selection |
+| `config.selection.historySize`       | 10                                                      | a lost selection is one Restore away                                   |
+| `config.camera.historySize`          | 20                                                      | a reset or a stray move is one Back away                               |
+| `viewerSpec.hoverLabel.position`     | `auto`: a corner when roomy, by the pointer when narrow | out of the way, near the eye on a small stage                          |
+| `viewerSpec.layout.compactBelowPx`   | 720 px of the viewer                                    | the shell's                                                            |
+| `config.history.limit`               | 10                                                      | checkpoints cost memory on large scenes                                |
+| `viewerSpec.theme`                   | `auto` (the system's)                                   | follows the person                                                     |
+| `viewerSpec.density.rowPx`           | 28 desktop, 44 compact                                  | one-line rows; touch targets                                           |
+| `viewerSpec.targets.minPx`           | 24 desktop, 44 compact                                  | WCAG 2.2 AA target size                                                |
+| `config.reporting.tasks.showAfterMs` | 500 ms                                                  | work past it is a task in the status with Cancel                       |
+
+## Open questions
+
+- **Two click modes or one.** A mode is hidden state; one mode (click selects, double-click focuses) is simpler but
+  makes "look at this" two clicks and lets a stray click change the selection. Kept: two modes, the current one always
+  shown on the canvas; revisited with first-time users.
+- **Docked panels on a small laptop.** Docking takes canvas width; the compact layout and folding the panel to the rail
+  answer it, to be measured on a 1280 × 800 screen.

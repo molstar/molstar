@@ -97,7 +97,7 @@ after the fact (review 1). A command during a gesture interrupts the gesture.
 
 ### The image path
 
-One pipeline for every picture: the screenshot, the export card's preview, a video exporter's frames
+One pipeline for every picture: the screenshot, the export card's preview of the frame, an animation exporter's frames
 (F-EXPORT-10), `StructView.image()` in a host and in Node.
 
 ```ts
@@ -132,9 +132,10 @@ interface ImageRequest {
   `signal`.
 - **Memory bound**: a frame past `config.export.image.maxPixels` is refused before rendering, with the bound (an RGBA
   frame costs 4 bytes a pixel before encoding).
-- **The preview** is the same path at `viewerSpec.export.preview.sidePx` on its long side, debounced (views.md's rows), never
-  claiming a crop until settled (EC-195).
-- **Video**: an exporter asks for `rgba` frames at its size and frame rate, stepping the clock (Animation); the frame
+- **The export card's preview** (views.md, Export) is this path at `viewerSpec.export.preview.sidePx` on its long side,
+  debounced, never claiming a crop until settled (EC-195); the canvas draws the frame's outline meanwhile. A host's
+  thumbnail is the same path.
+- **Animation** (the export card's Animation output, encoded as video): an exporter asks for `rgba` frames at its size and frame rate, stepping the clock (Animation); the frame
   settings (size, crop, overlays) are the image section's.
 
 ### Headless and the graphics context
@@ -228,7 +229,7 @@ tiles).
 | `config.export.queue` | `wait` | one export at a time, none lost | `refuse` |
 | `config.illumination.exportIterations` | 128 | an exported illuminated picture is converged enough to print | any (a device setting) |
 
-(`viewerSpec.export.image.sidePx`, `viewerSpec.export.preview.restMs` and `viewerSpec.export.preview.minIntervalMs`
+(`viewerSpec.export.image.sidePx`, `viewerSpec.export.frame.restMs`
 are views.md's rows; tiling raises the size past the device's limit up to `config.export.image.maxPixels`.)
 
 ## Rejected alternatives

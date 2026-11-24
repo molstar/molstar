@@ -7,7 +7,8 @@ this order; each draft's own Gate questions section has the detail and the recom
 |---|---|
 | [features.md](features.md) | 299 rows in 39 areas (`F-<AREA>-<n>`): what the viewer does, its plugin part and its UI part |
 | [edge-cases.md](edge-cases.md) | 260 cases (`EC-<n>`), each citing the features it covers |
-| [ux-principles.md](ux-principles.md) | the principles, the core tasks counted, the interaction matrix (one gesture, one meaning), row clicks, the atom menu, the rules for custom command UI and the scene panel's rows |
+| [ux-principles.md](ux-principles.md) | Part A, interaction: the principles, the core tasks counted, the interaction matrix (one gesture, one meaning), row clicks, the atom menu, the rules for custom command UI and the scene panel's rows |
+| [visual-language.md](visual-language.md) | Part B, the visual language on `@molstar/ui`'s foundations: labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words; worked examples (the inspector, a scene row, the selection summary, the export card); the Visual checks and the lint-able subset; proposed foundations additions |
 | [views.md](views.md) | the shell (docked panels, cards in the panel's place, the stage pane) and every view: what it shows, what it binds, Defaults with sketches, its mock; parts a custom UI mounts alone; a 50-line custom panel |
 | [canvas.md](canvas.md) | per view: the look (session) vs the device (preference), the camera's rules, animations as providers, one image path (tiled) |
 | [themes.md](themes.md) | color and size themes as providers (no size layers in v6), painted previews, the data palette in the session, style layers as nodes |
@@ -53,6 +54,27 @@ from commands.md's list only (loads `data.load-*`, extensions by their id); conf
 - **A4**: panels dock; cards in the panel's place; the stage pane beside the canvas (views.md, extensions.md).
 - **A5**: a selection history with Restore, a click slop, modifier selection in Interact mode, an atom menu; the camera
   never reset by a stray gesture, with Back (ux-principles.md, selection.md, interaction.md).
+
+**After the mocks' first play** (the author, 2026-11-24, `sources/author`, "Mocks, batch 1"): the stage pane opens in the
+panel's place or floating, never a third column (views, extensions, F-SHELL-17, EC-359); export is Image | Animation on
+top with the frame shared and drawn on the canvas, session saving a file action (views, extensions, canvas, F-EXPORT-*,
+F-EXT-VIDEO-1); the Selection panel is the selection plus its actions (views, selection, F-SEL-11); a visual language
+section and its checks (ux-principles, 12; the mock rules in `../briefs/mocks-rules.md`); batch 2 lists the state
+tree and the rest (views, storybook).
+
+**UX principles before more mocks** (the author, 2026-11-24, `sources/author`, "UX principles first"): the UX
+principles are split into Part A, interaction ([ux-principles.md](ux-principles.md)), and Part B, the visual language
+([visual-language.md](visual-language.md)); both are to be reviewed before the mocks are reworked or batch 2 starts.
+The mock rules (`../briefs/mocks-rules.md`) now point at Part B and carry its lint-able subset.
+
+**The visual language's second review** (the author, 2026-11-24, `sources/author`, "Visual language, review"): bigger
+type-strip icons (visual-language B5, B8; `Segmented` `lg` proposed in `@molstar/ui`); squircle swatches with a
+concentric ring, tiles two units apart (B2, B4); a fold's header stays put (B2; fixed in `@molstar/ui`); the narrow
+width redone, with what `@molstar/ui` still lacks (B10); the inspector as a quick section over the regular form, a
+select per choice with its params button, the component as the title (B1, B3; views, Scene, `viewerSpec.inspector.*`);
+the canvas toolbar as one compact pill (B7; views, Stage chrome); the export card's Image | Animation tabs over a
+preview of the frame with Auto-crop, superseding the frame drawn only on the canvas (views, Export; canvas;
+features; extensions).
 
 ## The questions, by weight
 

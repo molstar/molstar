@@ -107,12 +107,13 @@ viewer spec, asked for by an extension's design (composition.md, Closed slots).
 |---|---|---|---|---|---|
 | **Scene row** (a structure's "Other" group) | `id`, `when(structure)`, label, a reactive description line, an optional eye (a command), a folded body (`View<{ structure }>`) | the row with eye, label and line, the fold, busy while its command runs | mounted while its structure is and `when` holds; the body only while unfolded | Membrane, Assembly symmetry, PAE, Interactions, Connections, Tunnels | not shown when `when` is false (EC-222); re-asked when outside state changes (EC-40); a pending edit cancelled when the structure goes (EC-224); long labels cut |
 | **Inspector section** | `when(node)`, a title, `View<{ node }>` | a folded section of the picked node's inspector | while that node is picked | G3D resolution, charge set | a node changed elsewhere while edited (EC-42) |
-| **Stage pane** (docked beside the canvas, A4) | a title, an icon, `View<{ view }>`, `when(plugin)`, a preferred width | a pane docked to the stage's right or bottom (the person's choice, kept), resizable, closable; one pane at a time per side, others as its tabs; below the compact width it becomes a sheet | while open; opened by its toolbar button or command, closed by the person or when `when` turns false | PAE plot, Ramachandran, RMSD over frames | a large matrix as an image, pointer events once a frame (EC-225); the person's selection never overwritten by a plot (EC-226); the canvas keeps its minimum width (`viewerSpec.stagePane.minCanvasPx`) |
+| **Stage pane** (in the panel's place, or floating; A4 as revised) | a title, an icon, `View<{ view }>`, `when(plugin)` | the pane in the rightmost panel's place (as a card, with Back to the panel; its tabs when several), or popped out floating over the canvas (movable, resizable, the canvas live behind it); a sheet when compact; never a third column | while open; opened by its toolbar button or command, closed by the person or when `when` turns false; docked or floating and the floating box kept per pane | PAE plot, Ramachandran, RMSD over frames | a large matrix as an image, pointer events once a frame (EC-225); the person's selection never overwritten by a plot (EC-226); a floating pane kept inside the stage (EC-359) |
 | **Card** (one short task, in the panel's place, A4) | a title, `View<{}>`, its command | the card in the right panel's place with a title bar, Back and close; never floating | while open; Escape or Back returns to the panel | Export, Canvas, a "Fit membrane" form | one card at a time; at phone width a full sheet |
 | **Canvas overlay** (a corner of the stage) | `View<{ view }>`, a corner, `when` | a small overlay in that corner (legends, a scale bar), never over the center; stacked with the stage's own chrome | while `when` holds; hidden in the image export unless asked (the export's legend option) | a color legend, a PAE scale | two overlays in one corner stack; at narrow width only the first, the rest behind a button |
 | **Tool mode** (claims canvas clicks) | a tool id, its cursor, `onPick(target)` handlers, a hint line, a toolbar button | the toolbar button (pressed while active), the hint over the canvas, Escape ends it | from `tool.set` to `tool.clear`, Escape, or another tool | Measure (built in), a polygon mask, a picking tool | one tool at a time; a tool's clicks never change the selection (EC-345) |
 | **Atom menu rows** | rows with a label, `when(target)` and a command | rows in the atom menu (right-click, long press), after the built-in ones | built when the menu opens | "Show in PAE", "Charge details", "Validation for this residue" | a row whose `when` throws is left out with a warning |
-| **Export section** | title, `View<{}>`, its command, whether it needs a canvas | a section of the export card with its footer (Download or Render, Cancel, progress) | while the export card is open | Geometry, Models, Animation (in Image) | unavailable with a reason (EC-192, EC-196); one export at a time (EC-194, EC-197) |
+| **Export output** (a side of the export card's Image \| Animation) | a title, `View<{ frame }>` (the shared frame: size, crop), its command | the output's options under the shared frame, and its footer (Render or Download, progress, Cancel) | while the export card shows that output | Animation (the video export extension); Image is built in | unavailable with a reason (EC-192, EC-196); one export at a time (EC-194, EC-197) |
+| **Export section** (other exports) | title, `View<{}>`, its command, whether it needs a canvas | a folded section of the export card under the outputs | while the export card is open | Geometry, Models | as above |
 | **Home import section** | title, `View<{}>`, its commands | a section of Home's load area, folded unless the first | while Home is open | Zenodo, Tunnels, Chemical component, Volume and segmentation | a fetch: busy, then the result or an error naming the service (EC-223); untrusted text plain (EC-229) |
 | **Load option** | formats, a load form's extra fields | the field in Home's forms, the format in the drop overlay | always (from the stub when lazy) | G3D, JSON-CIF, scripts | the format known only after the lazy load (EC-57) |
 | **Conditional rail tab** | `id`, icon, label, `when(plugin)`, `View<{}>`, open on appearance | the tab on the rail while `when` holds | while `when` holds | Kinemage, Console, Volume and segmentation | `when` false while open: the previous tab shows (EC-209); a kept layout keeps its place (EC-202) |
@@ -123,7 +124,7 @@ viewer spec, asked for by an extension's design (composition.md, Closed slots).
 | **Label line** (interaction.md) | a `LabelProvider` (id, priority, group, `line`) | the hover label and Seq\*'s card | per hover, lazily | PDBe validation, SB-NCBR charge, G3D position, DNATCO class | a provider that throws or overruns is skipped (EC-321); plain text |
 | **Settings section** | title, `View<{}>`, `when` | a section of Settings | while Settings is open and `when` holds | Debug helpers | hidden unless `when` |
 
-An extension may use several places (PAE: a stage pane with its toolbar button, a scene row, a sequence track, a canvas
+An extension may use several places (PAE: a stage pane with its toolbar button (in the panel's place or floating), a scene row, a sequence track, a canvas
 overlay for its scale, atom menu rows).
 
 ### The supported extensions
@@ -290,9 +291,10 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 #### Video export — planned, F-EXT-VIDEO-1
 
 - **Adds**: `video.export`, `video.cancel` (MP4, WebM).
-- **Place**: export section "Animation" inside Image.
-- **UI**: the animation and its own params, duration, frame rate, format, quality, name; the frame shared with the
-  image; Render with progress and Cancel; a hint when the browser cannot encode (EC-197).
+- **Place**: the export card's **Animation** output (Image | Animation on top; the frame shared with Image).
+- **UI**: the animation (spin, rock, the snapshots, the trajectory) and its own params, duration, frame rate, format,
+  quality, name, under the shared frame; Render with progress ("Frame 120 of 300") and Cancel; a hint when the
+  browser cannot encode (EC-197).
 - **Mock**: `Struct*/Extensions/Video export/Mock`.
 
 #### Volume and segmentation — planned, F-EXT-VOLSEG-1 (with Meshes)
@@ -344,14 +346,15 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 
 - **Scene row**: one line, 28 px, the extension's label, a muted description line to its right, an eye on the
   right edge; folded; a body indented under it; busy shows a spinner in place of the eye.
-- **Export section**: a titled, folded section with its form; the card's footer holds Download (or Render) and
-  Cancel while running.
+- **Export output**: the options under the shared frame and the footer (Render, progress, Cancel); **Export
+  section**: a titled, folded section with its form and Download.
 - **Home import section**: a titled section with its form and Apply; results below.
 - **Conditional tab**: an icon on the rail with the extension's label as its tooltip.
 - **Card**: in the right panel's place (the panel's width), a title bar with Back and close; never floating; at phone
   width a full sheet.
-- **Stage pane**: docked right at `viewerSpec.stagePane.width` (or bottom at its height), resizable, its tabs when
-  several; the canvas keeps `viewerSpec.stagePane.minCanvasPx`.
+- **Stage pane**: in the panel's place at the panel's width, its tabs when several, Back to the panel and Pop out in
+  its title bar; floating at `viewerSpec.stagePane.floating` (its default size and corner), movable and resizable,
+  Dock to return; kept inside the stage.
 - **Canvas overlay**: a corner, at most `viewerSpec.overlay.maxPerCorner` per corner before a button.
 - Light and dark from the tokens, every place at phone width in its mock.
 
@@ -365,8 +368,8 @@ long label, many rows) and each extension's `Mock` above. **Precedent**: a code 
 | extensions in the default composition | all planned ones, lazy where their bundle is large (command language, Model Archive's PAE, volume and segmentation, kinemage, video export) | parity with a small first load | eager |
 | a lazy extension's retry | on the next use | no background retry loops | a timed retry |
 | debug helpers' section | only in debug mode | developer-only | always |
-| `viewerSpec.stagePane.width` | 420 px (right), 280 px (bottom) | a plot beside the structure stays legible | any; the person's resize is kept |
-| `viewerSpec.stagePane.minCanvasPx` | 360 px | the structure stays the hero | any |
+| `viewerSpec.stagePane.open` | in the panel's place | the canvas keeps its width | floating |
+| `viewerSpec.stagePane.floating` | 420 × 420 px, top right of the stage, 12 px in | a square plot legible beside the structure | any; the person's move and resize are kept |
 | `viewerSpec.overlay.maxPerCorner` | 2 | the canvas stays clear | any |
 
 ## Rejected alternatives

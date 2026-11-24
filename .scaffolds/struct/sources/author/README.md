@@ -78,3 +78,37 @@ more submodules will follow. Its first is the viewer, a new implementation built
   - A4: panels dock; cards open in the panel's place; a stage pane beside the canvas for plots.
   - A5: a bounded selection history with a Restore toast, a drag threshold before a press is a click, Shift/Cmd+click
     selects in Interact mode, an atom context menu in both modes.
+- **Mocks, batch 1** (2026-11-24, playing the first six mocks):
+  - Stage pane: "actually i think these should either replace the rightmost panel or be floating."
+  - "also missing the "state tree" and other parts of the ui (although i assume these would come later)"
+  - "unstyled textbox ... should be careful about these. similar with other controls."
+  - Export: "the export panel is wrong in general: the video/image toggle should be on top, as they both share the
+    "viewport" ... so this will be specialized UI".
+  - Selection: "[the earlier viewer] had a lot sleeker version: this was not just about the selection, but with how you
+    manipulate them too. although your idea isn't wrong too ... just need to combine the "selections" with the actions
+    on them".
+  - "also careful about the "rounded border with things"" (a picked row drawn as a rounded box with an accent edge).
+  - "as part of the ux principles, we should have a consistent and nice visual language too".
+- **UX principles first** (2026-11-24, on the Scene mock's inspector: a stale title, a label on every row, the type
+  strip touching the swatches, uneven gaps, a heavy accent box on the picked swatch, an accent fold heading, "(3 at
+  default)"): "also i wonder if we need a "label" everywhere for example. and missing spacing etc. maybe we write the
+  ux principles first before we continue with the mocks?" The visual language is drafted as Part B of the UX principles
+  (`visual-language.md`) and reviewed before more mocks.
+- **Visual language, review** (2026-11-24, on the Inspector example and the Density pair of the Visual language page):
+  - "the ui itself could be a lot nicer .. e.g. the buttons for the repr should use bigger icons i think"
+  - "consistent borders (squircles) on the swatches"
+  - "its weird the spacefill options header moves when expanded"
+  - "the density: broken already"
+  - "also for the "structure options" .. i think showing the "default" params makes sense instead. because generally
+    there will be a lot more options than number of available icons for each. the icons should be just for common
+    ones"
+  - Showing an earlier viewer's inspector: "this is what [the earlier viewer] did for the params. i like this better,
+    but adapted to our new UI" (a caption naming the value over the type strip and the theme swatches, sliders with
+    their values, then a select per choice with a params button).
+  - "also the more compact toolbar was nice too in [the earlier viewer]. and the export animation tab etc"
+  - "and missing auto-crop"
+  - On the revised inspector: "the cartoon being there twice looks weird"
+- **The `@molstar/ui` polish pass** (2026-11-24): "also i assume these really are just mocks and will be "nicer" in the
+  final version? there is something "off" about the mocks"; then "yes, do the ui polish pass, even on the "expandable"
+  panel wells etc", with a reference of a section as a well (header, form, a footer with a reset icon and the primary
+  action). The reference screenshots are kept in `execution/foundations/references/` (`target-*`).

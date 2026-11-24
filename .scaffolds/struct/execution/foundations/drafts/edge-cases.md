@@ -410,7 +410,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-356 | canvas | No graphics context at start (blocked, unsupported) | The viewer opens without a canvas: panels, loads and the scene work; the stage says why and offers the image export's headless path where available | F-CANVAS-6 |
 | EC-357 | selection | A rotate drag that ends on empty canvas, or Escape with a selection | The drag (past the click slop) clears nothing; Escape clears with "Selection cleared · Restore" | F-SEL-3, F-SEL-17 |
 | EC-358 | camera | Right-click on empty canvas, or Escape | Never resets the camera: right-click opens the canvas menu (Reset, Back), Escape clears inside out; `camera.back` undoes a Reset | F-CANVAS-14 |
-| EC-359 | views | A stage pane opened on a narrow stage | The canvas keeps `viewerSpec.stagePane.minCanvasPx`; past it the pane opens as a sheet | F-SHELL-17 |
+| EC-359 | views | A floating stage pane moved or resized past the stage, or the stage shrinking under it | It stays inside the stage (moved in, shrunk to its minimum, `viewerSpec.stagePane.floating`); below the compact width it becomes a sheet; docked, it takes the panel's place and the canvas keeps its width | F-SHELL-17 |
 | EC-360 | sessions | A share link asked for a scene not reproducible from public ids (local files, edits) | Says what cannot be shared and offers the session file; the link never carries data | F-SESS-10 |
 | EC-361 | export | A print size whose pixels pass `config.export.image.maxPixels` | Refused with the largest DPI that fits, offered as the fix | F-EXPORT-12 |
 
