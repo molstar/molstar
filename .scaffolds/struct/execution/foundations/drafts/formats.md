@@ -1,0 +1,224 @@
+# Formats and loading: one load pipeline, every file kind a provider, every load a command
+
+**Provisional: for review with the other drafts.**
+
+## Intent
+
+A person or a host brings data into the viewer: a database entry, a URL, files picked or dropped, a MolViewSpec, a
+SeqViewSpec, a session (new or v5), a script. Every path ends in the same place: a command of the plugin that resolves
+the source, picks the format, builds in one commit, and returns a result with what was made and what went wrong. The
+plugin does all of it headless; the default UI adds the Home forms, the drop overlay and the open-files picker over
+the same commands. The app (`apps/struct-viewer`) adds URL parameters, which are the app's, not the plugin's.
+
+Features: F-LOAD-1 … F-LOAD-13, F-SESS-3, F-SESS-4, F-URL-1 … F-URL-3, F-SEQ-1, F-EXT-ZENODO-1, F-EXT-G3D-1,
+F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-140 … EC-148, EC-160 … EC-171, EC-244.
+
+## Precedents
+
+- Mol\*'s data format registry (the engine's built-in format providers: parse, trajectory, volume, shape, topology,
+  coordinates): taken whole, through the wrapped engine ([plugin-context.md](plugin-context.md)); not taken, its
+  drag-and-drop manager as the dispatcher (the plugin's own dispatch decides, see below).
+- The MolViewSpec runtime (`loadMVS`, `loadMVSX`, its format providers and behavior): taken as is, run on the wrapped
+  engine; not taken, its drop handler (the plugin's dispatch calls the runtime itself).
+- Seq\*'s embedding (`createSeqViewer`, `viewer.load`, `readArchive`, `linkStructure` with a host-written
+  `StructureSide`, `hostHistory`): taken; Struct\* writes the adapter, which does not exist yet.
+- Seq\*'s archives (an index, a spec and data files in a zip, read over the assets port with limits): taken as the
+  shape of the session archive ([session.md](session.md)).
+
+## Decision
+
+### One pipeline
+
+- **Every load is a command** (`data.load-entry`, `data.load-url`, `data.load-data`, `data.load-files`, `data.load-trajectory`, `data.load-volume`,
+  `data.load-mvs`, `data.load-svs`, `session.open`; extensions add their own, e.g. `zenodo.load`). The UI never loads by any
+  other path. A host calls the same commands (`plugin.commands.run('data.load-url', { url, format })`) or the typed API
+  (`plugin.api.data.load-url({ … })`), which wraps them.
+- **A load is one step**: one commit, one undo step, restoring its checkpoint on failure or abort, nothing half-built
+  (EC-51). Several loads from one gesture (a drop of three files) are one step.
+- **A load's result** says what it made (the new nodes' refs, the structures by label), what it skipped and why (an
+  entry already loaded, EC-50), and its issues (code, message, hint). A result with issues and something made is a
+  partial success: a warning with the count and the first issue (F-SESS-5's rule, used by every load).
+- **Origins**: each load carries its origin (`person`, `url`, `host`, `session`, `story`, `extension`). The UI uses it
+  for the Home rule (F-HOME-3: only a person's load moves the panel); nothing else branches on it.
+
+### The format registry
+
+- `plugin.models.formats` is a reactive list of what the plugin can read now: each format's id, label, category
+  (structure, trajectory topology, coordinates, volume, shape, session, MolViewSpec, SeqViewSpec, script), file
+  extensions, binary or text, and its owner (built in, or an extension, loaded or lazy). It changes when a lazy
+  extension loads; the drop overlay and Home read it live (EC-57).
+- The built-in formats are the engine's; an extension adds formats through its plugin part; a lazy extension's stub
+  declares the formats it owns, so a file of that kind loads the extension first, then the file (F-LOAD-10, EC-54).
+- **Detection**, in order: the format given; the file extension (`.gz` and `.zip` looked through); the content
+  (sniffed by each candidate in turn); else a failure listing the known formats (EC-52, EC-55).
+
+### Structures, trajectories, volumes, shapes
+
+- **Structures** open with the hierarchy preset (first assembly, else the model) and a representation preset chosen
+  by size (F-LOAD-11); another preset can be named at load and changed later. An entry id goes through the database
+  providers the host or the URL chose (F-LOAD-13); several ids in one field load each (EC-53). An entry already
+  loaded is said, not loaded again, unless a copy is asked (EC-50).
+- **Trajectories**: a topology or model plus a coordinates file (and optionally a box file); one step (F-LOAD-5).
+- **Volumes**: with iso levels (absolute or relative to sigma, default 1.5 σ), which volume of a multi-volume file,
+  lazy reading of only what the view needs (F-LOAD-6, EC-60).
+- **Shapes and others** (kinemage, G3D, JSON-CIF, scripts) are formats of their extensions.
+
+### MolViewSpec
+
+- `data.load-mvs` takes a URL, data, a file, or bytes of an `.mvsx`; options: keep the camera or only its orientation,
+  append the snapshots or replace them, which snapshot first, the Mol\* MVS extensions on or off (F-LOAD-7).
+- It runs the MVS runtime on the wrapped engine: `.mvsj` is parsed, an `.mvsx` is read with its files registered as
+  assets, then `loadMVS` builds the snapshots. The MVS behavior is registered in the engine when the composition
+  includes the `mvs` feature; without it, MolViewSpec is not a known format.
+- Its snapshots fill the session's `snapshots` level (EC-58); in the first version they are translated from the
+  engine's snapshot list after the load, as [session.md](session.md) says (Provisional: the snapshots path).
+
+### SeqViewSpec and the sequence link
+
+- The `sequence` feature owns one Seq\* viewer per plugin, created headless (`createSeqViewer(spec)` with no element);
+  the default UI mounts it in the band over the canvas (F-SEQ-1). A host with no UI still has the sequence model,
+  its commands and its link.
+- `data.load-svs` reads a SeqViewSpec (JSON, or a `.seqx` archive through Seq\*'s `readArchive` with its limits) and calls
+  `viewer.load`; structures an archive carries open as files; the spec's issues are the load's issues (F-LOAD-8).
+- **The structure link is Struct\*'s to write** (no adapter exists yet): a `StructureSide` in the `sequence` feature
+  that (1) describes each loaded structure to Seq\* (a structure description built from the model's tables, given as
+  nodes the sequence spec's source serves), (2) keeps a table from Seq\*'s units and positions to the engine's
+  elements and back, joined once per structure and looked up per message, (3) bridges hover, selection and focus
+  both ways through the plugin's own models (`plugin.models.hover`, `.selection`, `.focus`, `.camera`), never the
+  engine's managers directly. Echoes, rate and the size gate are Seq\*'s (EC-125); a frame rebinds the table
+  without rebuilding the document (F-SEQ-7, EC-114).
+- A SeqViewSpec whose structures match nothing loaded loads anyway, says which it could not link, and links when the
+  structure arrives (EC-59).
+- **One undo stack**: Seq\*'s spec edits join the plugin's history through `hostHistory`; Seq\*'s commands are
+  registered in the plugin's command manager under `sequence.*`; its key bindings are merged into the plugin's
+  keymap, where a conflict is decided by the composition (the plugin's binding wins unless the spec says otherwise).
+
+### Sessions
+
+- `.molsj` (the tree) and `.molsx` (the archive) are the session's own files; `session.open` reads them, and reads
+  `.molj` and `.molx` through the v5 translator; neither v5 form is ever written. Everything else is
+  [session.md](session.md): what opens first, what a partial open does (EC-140 … EC-148), the translation (EC-160 …
+  EC-171).
+
+### Opening files and drops
+
+- `plugin.api.files.open(files, { origin })` is the one dispatcher, headless: it sorts the files into sessions,
+  MolViewSpec, SeqViewSpec, scripts and data by the registry, then:
+  - a session replaces the scene; several sessions: the first opens, with the warning "Opened <name> only: a
+    session replaces what is loaded" (EC-56);
+  - MolViewSpec files are merged into one load, the snapshots of the later ones appended;
+  - data files load beside whatever opened, one step for the gesture;
+  - unknown files fail listing the known formats; the rest still load (EC-55).
+- The default UI's drop target is the shell's (`@molstar/ui`'s drop handler on the shell) with an overlay that lists
+  the readable formats from `plugin.models.formats`; it reacts only to drags carrying files. Open files (Home's
+  picker) calls the same dispatcher. A host without the default UI calls it from its own drop target.
+
+### URL parameters (the app's)
+
+The app reads its URL once the plugin is ready and turns each parameter into an option or a command run with origin
+`url`; the plugin knows nothing of URLs. Names are case-insensitive, the first of a repeated name wins, empty values
+are absent, unknown names are logged once, invalid values ignored (EC-244).
+
+| Group | Parameters | Becomes |
+|---|---|---|
+| Load, in this order | `snapshot-id`; `snapshot-url` (+ `snapshot-url-type`); `structure-url` (+ `-format`, `-is-binary`); `mvs-url` or `mvs-data` (+ `mvs-format`; both is an error); `pdb`, `pdb-ihm`, `emdb`, `afdb`, `model-archive`; `url` (+ `url-format`, `url-is-binary`); `svs-url` last | `session.open`, `data.load-url`, `data.load-mvs`, `data.load-entry`, `data.load-svs` |
+| Load modifiers | `all-models=1`, `assembly=<id>` | options of the structure loads; alone they load nothing |
+| Renderer | `pixel-scale`, `pick-scale`, `transparency`, `resolution-mode`, `power-preference`, `graphics-backend`, `allow-major-performance-caveat`, `disable-antialiasing`, `illumination` | the plugin's canvas config |
+| Canvas and data | `bg-color`, `viewport-focus-behavior`, `palette`, `pdb-provider`, `emdb-provider`, `map-provider`, `volume-streaming-server`, `volume-streaming-disabled`, `state-server` | config |
+| UI | `hide-controls`, `show-toggle-fullscreen`, `hide-rail`, `splash=off`, `restore`, `debug-mode`, `timing-mode` | the viewer spec's options |
+
+Home opens at start only when the URL loads nothing (F-HOME-2).
+
+### Failure and partial states
+
+| Situation | Behavior | Cases |
+|---|---|---|
+| An entry, URL or component already loaded | Said, nothing loaded, no step, unless a copy is asked | EC-50 |
+| A load fails or is aborted | The checkpoint restored; a result with a code and a hint | EC-51 |
+| An unknown format, given or dropped | Fails listing the known formats; other files in the gesture still load | EC-52, EC-55 |
+| A file of a lazy extension | The extension loads first (a status task), then the file; its failure fails the load with Retry | EC-54, EC-220 |
+| Formats registered after start | The overlay and Home show them | EC-57 |
+| A session naming a missing extension; parts that cannot be made; nothing made | See [session.md](session.md) | EC-140 … EC-142 |
+| A SeqViewSpec matching no structure | Loads, says so, links later | EC-59 |
+| A MolViewSpec with an invalid snapshot | The load fails before anything changes (the runtime validates every snapshot first), naming the snapshot and the issue | EC-58 |
+
+## Defaults
+
+- **The drop overlay**: the whole viewer dimmed under a centered card "Drop to open", with the readable formats as a
+  wrapped list of chips grouped by category (Structures, Volumes, Trajectories, Sessions, MolViewSpec, SeqViewSpec,
+  extensions' kinds), a line "A session replaces what is loaded"; light and dark from the tokens; at phone width the
+  list collapses to the categories.
+- **Home's load forms**: see [views.md](views.md).
+
+**Mock**: `Struct*/Viewer/Design/Mocks/Drop overlay` (a stand-in format list, drags with and without files).
+**Precedent**: the file drop of desktop editors (one overlay, what it accepts listed).
+
+## Configuration
+
+| Item | Default | Why | Alternatives |
+|---|---|---|---|
+| database providers (`pdb`, `emdb`, `map`) | PDBe | Mol\*'s default | RCSB |
+| volume streaming server | the provider's | follows the provider | a URL; off |
+| iso level of a loaded volume | 1.5 σ | readable on most maps | absolute |
+| MVS extensions | on | MolViewSpec files written for Mol\* use them | off |
+| drop target | on with the default UI | the commonest way to open a file | off (a host handles drops) |
+| sequence key bindings on conflict | the plugin's win | one keymap, the viewer's first | Seq\*'s win |
+
+## Rejected alternatives
+
+- **A MolViewSpec loader of Struct\*'s own now**: rejected; the runtime needs the engine's state, snapshot, asset and
+  markdown managers, and wrapping the engine whole gives them (the author, 2026-11-24). Revisited when MolViewSpec
+  takes a port.
+- **The engine's drag-and-drop manager as the dispatcher**: rejected; its handlers run in registration order with no
+  notion of a session replacing the scene or of one step for the gesture.
+- **URL parameters in the plugin**: rejected; a URL is the app's (an embedding host has none), the plugin takes
+  options and commands.
+- **The Seq\* viewer created only when the UI mounts**: rejected; the link, the sequence commands and SeqViewSpec
+  loading must work headless.
+
+## Consequences
+
+- The plugin gains `plugin.models.formats`, `plugin.api.files.open` and the `load.*` commands
+  ([commands.md](commands.md)); the `sequence` feature gains the structure adapter, the first Mol\* adapter for the new
+  Seq\* (a lane of its own, with tests on a two-chain fixture and a trajectory).
+- The default UI gains the drop overlay (a part of the shell view) and the Home load forms.
+- The app gains its URL reader, tested as a table of parameters to commands.
+- Performance representatives: a drop of ten files is one step and one commit; the format list read by the overlay
+  allocates nothing per drag-over event; the structure link's lookup table is built once per structure (a guard in
+  the sequence feature's tests, at the size gate).
+
+## Tensions
+
+- **The engine's registry is the truth for formats, the plugin's list is a mirror.** Settled for now: the list is
+  derived from the registry plus the stubs; it moves to the plugin when formats leave the engine.
+- **SeqViewSpec structures vs loaded ones**: matching by entry id and chains is heuristic; a spec naming a structure
+  by a source the plugin did not load stays unlinked. Carried.
+
+## Self-check
+
+- Claim: every load goes through one dispatcher and one command family. Negated: a part loads by itself (an
+  extension's panel calling the engine). That world explains drops that skip the session rule and loads with no undo
+  step; so the extension rule ([extensions.md](extensions.md)) makes the command the only path.
+- Claim: URL parameters are the app's. Negated: the plugin reads the URL. That world breaks two viewers on one page
+  (EC-240); kept as decided.
+
+## In the specs
+
+| Decision | Where |
+|---|---|
+| Every load is a command with one result shape | plugin › Loading |
+| The format registry as a reactive list; detection order | plugin › Loading › Formats |
+| MolViewSpec on the wrapped engine | plugin › Loading › MolViewSpec |
+| The sequence feature, its adapter and one history | plugin › Sequence |
+| The files dispatcher and the drop rules | plugin › Loading › Opening files |
+| The drop overlay | viewer › Shell › Drop |
+| URL parameters | design-only: the app's, documented in the app's README |
+
+## Gate questions
+
+1. **Session file extensions** `.molsj` / `.molsx` (as [session.md](session.md) asks)? Recommended yes.
+2. **The structure adapter for Seq\*: in `@molstar/struct-plugin`'s `sequence` feature, or a small package of its own**
+   (other hosts on the engine could use it)? Recommended: in the feature now; moved out when a second host asks.
+3. **Several MolViewSpec files dropped at once: merged (snapshots appended) or only the first?** Recommended merged.
+4. **The `splash` URL parameter**: with only the glass splash, keep `splash=off` and drop the other values?
+   Recommended yes.

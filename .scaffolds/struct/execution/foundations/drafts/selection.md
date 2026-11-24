@@ -1,0 +1,266 @@
+# Selection: one target type, and what is selected, focused, hovered and marked
+
+**Provisional: for review with the other drafts.**
+
+## Intent
+
+Commands, events, components, presets, style layers, measurements and a host's code all need to say *which atoms*.
+This draft gives them one serializable type, `Target`, and says how it resolves, which numbering addresses use, what
+the live selection is and how it differs from named selections, focus, hover, highlight and marks, and what each costs
+on a structure of a million atoms. It also settles two contradictions between the drafts (focus, and the selection's
+"groups, history").
+
+The plugin's part: `Target`, its reader and resolver, `plugin.models.{selection, focus, hover}`, named selections,
+the keyword registry. The viewer's: the selection bar, the Selection panel, the target field's editor
+([commands.md](commands.md), Parameter UI everywhere).
+
+## Precedents
+
+- **The Mol\* plugin engine's selection manager** (a `Loci` per structure, add, remove, set, toggle with a
+  granularity, a history of additions): taken, the operations, the granularity, the additions' order. Not taken:
+  `Loci` as the stored and exchanged form.
+- **MolViewSpec selectors** (`{ label_asym_id, beg_label_seq_id, … }`, keywords like `polymer`, `ligand`): taken, the
+  address forms as data, keywords as a closed set an extension extends.
+- **Seq\*'s queries and addresses** (an expression language, addresses by id, resolution per section): taken, parse
+  once, resolve per scope, cache by version.
+
+## Decision
+
+### `Target`: the one addressing type
+
+```ts
+type Target = {
+  structures?: 'current' | readonly string[];   // scene node ids; default 'current' (scene-model.md)
+  select: Address;
+};
+
+type Address =
+  | { all: true }
+  | { keyword: string }                                  // 'protein', 'ligand', 'water', … (the keyword registry)
+  | { address: string; numbering?: 'auth' | 'label' }    // 'A:12-40.CA', 'A:12, B:30-35', '2' (an entity)
+  | { query: string; language: 'molscript' | 'pymol' | 'vmd' | 'jmol' | string }
+  | { expression: MolScriptExpression }                  // a query already compiled (JSON)
+  | { bundle: ElementBundle; structureHash: string }     // exact atoms of one structure version
+  | { node: string }                                     // a scene node: its component's target, or the whole structure
+  | { combine: 'union' | 'intersect' | 'subtract'; of: readonly Address[] }
+  | { around: Address; radius: number; wholeResidues?: boolean }
+  | { live: 'selection' | 'focus' };                     // the current selection or focus, read at resolution
+```
+
+- **Serializable**: plain JSON; what a session stores, a command takes, an event carries, a component holds. The text
+  forms of commands.md's Targets (`selection`, `protein`, `A:12-40`, `@node`, a query) are read into a `Target` by
+  the target reader; `printTarget(t)` gives the text back where one exists.
+- **One normal form**: `normalizeTarget(t)` (keywords and addresses compiled to an expression, unions flattened,
+  bundles sorted) gives a canonical key; equal targets resolve once (the cache) and duplicates are found by it
+  (F-COMP-1).
+- **`Loci` on request**: `toLoci(resolved)` in `@molstar/struct-plugin/loci` (the entry that imports
+  `@molstar/model`); the main entry's types never name `Loci` (plugin-context.md, Tensions).
+
+### Resolution
+
+`plugin.targets.resolve(target) → ResolvedTarget`: per structure in scope, an element bundle and its counts
+(atoms, residues, chains), cached by (canonical key, structure version). A target that resolves to nothing is
+`not-found` with what was searched (commands.md); one that should name one structure and finds several is
+`ambiguous`.
+
+- **Parse once, resolve per structure**: a query is parsed and compiled when read (errors with their position, never
+  run, EC-5); the compiled expression runs per structure.
+- **Numbering**: addresses read **author** numbering by default (chain, residue number and insertion code as papers
+  print them, `targets.numbering`); `numbering: 'label'` or a `label:` prefix reads label numbering. The hover label
+  and the address printed for a pick use the same numbering, so a person can type back what they read.
+- **Keywords** are a registry: each a name, a description and an expression; the built-in set (protein, nucleic,
+  ligand, water, ions, polymer, branched, backbone, sidechain, hydrogens, …) and an extension's
+  (`StructFeature.targets.keywords`: `membrane-residues`, `clashes`). A keyword an extension owns is unknown when the
+  extension is not composed (`not-found`, naming the extension when the session says it).
+- **Languages** are composed (`StructFeature.languages`): MolScript is built in; PyMOL, VMD and Jmol come from
+  `@molstar/query-language`'s transpilers as features, so a minimal plugin carries none.
+
+### The live selection
+
+`plugin.models.selection`: what is selected now, **view state**: never saved, never an undo step (commands.md,
+effects; session.md, three places).
+
+```ts
+interface SelectionModel {
+  readonly byStructure: ReadonlyState<ReadonlyMap<string, { bundle: ElementBundle; count: Counts }>>;
+  readonly summary: ReadonlyState<{ label: string; count: Counts; structures: readonly string[] }>;
+  readonly additions: ReadonlyState<readonly Target[]>;    // the order of additions (F-SEL-12), newest last
+  readonly granularity: ReadonlyState<Granularity>;        // what a click selects (F-SEL-2)
+  asTarget(): Target;                                       // the selection as a target: an address list, else bundles
+}
+```
+
+- **The truth is the bundle per structure** (fast for picks, toggles and 3D marks); `asTarget()` writes it as an
+  address list (by author numbering, ranges compressed) when it is named, made a component, sent in an event or
+  shown, and as `{ bundle, structureHash }` past `component.fromSelection.maxRanges` (scene-model.md).
+- **Operations** (`selection.set`, `.add`, `.remove`, `.toggle`, `.invert`, `.expand`, `.around`, `.clear`) take a
+  target and the granularity; each is one model write and one marks update per frame (coalesced).
+- **Additions** (F-SEL-12) are the order of what was added, used by measurements and superposition; bounded
+  (`selection.additions.limit`), remapped when a structure changes (as components are), dropped with it. They are not
+  an undo history.
+- **On a structure switch** the selection re-resolves from `asTarget()` taken before the switch (scene-model.md).
+
+### Named selections (no "groups")
+
+A **named selection** is a committed query: `selection.save-named({ name })` stores `asTarget()` (an address list or a
+query, never bundles where an address list fits) in the session's `selections` level; `selection.apply-named` resolves
+it again. An undo step; saved; offered in the target field and the Select group. "Groups" are not a separate concept:
+a named selection is the group.
+
+### Focus
+
+Focus is **transient** (session.md is right): what the person is looking at closely, never saved and never undone.
+
+```ts
+interface FocusModel {
+  readonly current: ReadonlyState<{ target: Target; options: FocusOptions } | undefined>;
+  readonly history: ReadonlyState<readonly Target[]>;      // recent foci, newest first (F-FOCUS-2), bounded
+}
+interface FocusOptions { surroundings: number; showInteractions: boolean; dimRest: boolean; frame: boolean }
+```
+
+- `focus.set` resolves the target, draws its surroundings (the focus representation within `focus.radius`), frames the
+  camera when `frame`, and dims the rest when asked; focusing the same again changes nothing (F-FOCUS-1).
+- **Not in the session**: snapshots keep the camera (a view effect), not focus; a v5 focus is dropped on translation
+  (session.md). A host that wants a story step to focus writes the camera and a component.
+- **History** is a short list of recent foci for "Focus again…", bounded (`focus.history.limit`), transient.
+
+### Hover, highlight, selection, focus, marks
+
+| | What | Owner | Set by | Saved | Undone | Drawn as |
+|---|---|---|---|---|---|---|
+| hover | what the pointer is over | `models.hover` | the canvas, a row, the sequence; `hover.set` from code | no | no | the hover highlight and label |
+| highlight | something shown from code or another view | `models.hover` (a second channel) | `highlight.set` (the sequence, a card) | no | no | the highlight color |
+| selection | what operations act on | `models.selection` | clicks in Select mode, `selection.*` | no (named: yes) | no (named: yes) | the selection color |
+| focus | what is looked at closely | `models.focus` | double click, `focus.set` | no | no | surroundings, framing, dimming |
+| marks | ranges a view points at (F-FOCUS-5) | `models.marks` per owner | `highlight.mark` | no | no | two tones, optional dimming |
+
+Each surface binds the same models (ux-principles.md, one grammar); a host reads and sets them through the same
+commands.
+
+### Measurements
+
+A measurement addresses its atoms by **bundle and structure hash** (exact atoms of one structure; a distance between
+two atoms is two atoms, never a query). On a switch they are re-mapped by atom identity, else dropped with an issue
+(scene-model.md, EC-261). Measurement cells keep their bundles in the session; their labels print the atoms in the
+selection's numbering.
+
+### Queries in the principles
+
+Struct\* needs query rules (a target language, parse once, resolve per scope, errors as data); Seq\*'s scaffold keeps
+a `queries` module of its own, to move into the shared principles package "once we have more scaffolds"
+(`.scaffolds/AGENTS.md`, Rules). Recommended: **move it now**, with its dependency on the agent-interface module made
+optional (Struct\* adopts no agent tools), and Struct\*'s manifest lists it.
+
+### Performance
+
+- Resolving a keyword on a 1,000,000-atom structure under one frame once compiled; a cached target costs a lookup.
+- A click toggle costs the residue's atoms, not the selection's size (bundles as ordered sets, `@molstar/core`'s
+  `OrderedSet`).
+- Marks are written once per frame however many operations ran (coalesced).
+- The hover path allocates nothing when no host listens (events.md); `asTarget()` is computed only when asked.
+
+### Code mocks
+
+```ts
+// Text and data are the same target.
+const t1 = plugin.targets.read('A:12-40');                     // { select: { address: 'A:12-40' } }
+const t2: Target = { select: { query: 'resn REA', language: 'pymol' } };
+const r = plugin.targets.resolve(t2);                           // per structure: bundle, counts
+
+// The selection as a target, kept as a named selection.
+await plugin.commands.run('selection.set', { target: { select: { keyword: 'ligand' } } });
+await plugin.commands.run('selection.save-named', { name: 'Ligands' });
+
+// A host passes an event's target straight back.
+plugin.on('click', (e) => e.target && plugin.commands.run('focus.set', { target: e.target, frame: true }));
+
+// Loci for a host that speaks @molstar/model.
+import { toLoci } from '@molstar/struct-plugin/loci';
+const loci = toLoci(plugin, plugin.targets.resolve(t1));
+```
+
+## Features
+
+In [features.md](features.md): F-SEL-13 to F-SEL-16.
+
+## Edge cases
+
+In [edge-cases.md](edge-cases.md), Selection: EC-270 to EC-279.
+
+## Configuration
+
+| Item | Default | Why | Alternatives |
+|---|---|---|---|
+| `config.targets.numbering` | `auth` | what papers and people read | `label` |
+| `config.targets.languages` | MolScript; PyMOL, VMD, Jmol in the default composition | a minimal plugin carries no transpilers | per composition |
+| `config.selection.additions.limit` | 64 | measurements need four, superposition a few; bound the memory | a host's number |
+| `config.selection.granularity` | residue | what a click means to most people | any level |
+| `config.focus.history.limit` | 10 | "Focus again" lists recent ones | a host's number |
+| `config.focus.radius` | 5 Å | the usual surroundings | a host's number; per call |
+| `config.focus.frame` | on | focusing means looking at it | off; per call |
+| `config.targets.cache.size` | 256 resolved targets | repeated targets (hover label, layers) resolve once | a host's number |
+
+## Rejected alternatives
+
+- **`Loci` as the public type**: not serializable, ties every host to `@molstar/model`; kept behind `toLoci`.
+- **The live selection saved and undone**: looking around must not cost undo steps (commands.md); named selections
+  are the saved form.
+- **Selection groups** as a concept beside named selections: two ways to keep a set of atoms.
+- **Focus in the session**: a story step is a camera and the scene; focus is a way of looking now.
+- **Measurements by query**: a distance is between two exact atoms.
+
+## Consequences
+
+- commands.md: `selection.save-named`, `.apply-named`, `.remove-named`; the target param's type is `Target`; Targets
+  read into it.
+- events.md: `Target` is this type.
+- session.md: `selections` holds named selections as `Target`s; focus is not saved (already so).
+- plugin-context.md: the selection and focus rows (Edits below); the `Loci` tension settled.
+- scene-model.md: components hold `Target`s.
+- The principles: `queries` moves into the shared package (the author's call, plan gate 4).
+- Tests: the target reader over every text form (round trip with `printTarget`); normalization equal for equal
+  targets; resolution cached by structure version; author and label numbering on a fixture with insertion codes;
+  the selection's operations headless with counts; `asTarget()` round trip on picks; focus not in a saved session.
+- Performance: keyword resolution on 1,000,000 atoms; toggles independent of the selection's size; marks coalesced.
+
+## Tensions
+
+- **The bundle as the live truth, the target when asked**: picks stay fast; the address list written on demand can be
+  long for scattered picks, and past the limit the saved form is exact atoms of one structure version.
+- **Author numbering by default** reads as people expect but is not unique in every file; label numbering is always
+  unique, and the result says which one was read.
+
+## Self-check
+
+The claim: one serializable `Target` serves every place that names atoms. Negated: a place needs atoms that no
+`Target` can name (atoms of a structure version that no longer exists). The bundle with its structure hash names
+them, and fails honestly when the version is gone; carried as that limit.
+
+## In the specs
+
+| Decision | Where |
+|---|---|
+| `Target`, its normal form, `Loci` from the `loci` entry | plugin › Targets |
+| Resolution, numbering, keywords, languages | plugin › Targets › Resolution |
+| The live selection as view state; additions | plugin › Selection |
+| Named selections replace groups | plugin › Selection › Named |
+| Focus is transient, with a short history | plugin › Focus |
+| Hover, highlight, selection, focus, marks | plugin › Selection › Channels |
+| Measurements by bundle and structure hash | plugin › Measurements |
+| `queries` in the shared principles package | design-only: a principles change, the author's call |
+
+## Edits to other drafts
+
+Applied (2026-11-24).
+
+## Gate questions
+
+1. **One `Target` type** for commands, events, components, presets, layers and named selections; `Loci` only from the
+   `loci` entry: recommended yes.
+2. **The live selection is view state** (bundles, never saved or undone); **named selections** are the saved form and
+   replace "groups": recommended yes.
+3. **Focus is transient** with a short history; snapshots keep the camera, not focus: recommended yes.
+4. **Author numbering by default** for addresses, label by a prefix: recommended yes.
+5. **Move Seq\*'s `queries` module** into the shared principles package now: recommended yes.
+6. **Measurements by bundle and structure hash**, re-mapped by atom identity on a switch: recommended yes.

@@ -1,0 +1,63 @@
+# The author's words
+
+David Sehnal, 2026-11-24, starting the work (lightly condensed; the decisions are quoted).
+
+## The request
+
+A new module, Struct\*, under `packages/struct/` (package names `@molstar/struct-*`), next to Seq\* (`packages/seq`);
+more submodules will follow. Its first is the viewer, a new implementation built from scratch on `@molstar/core`,
+`@molstar/ui` and Seq\*, with some parts of `@molstar/plugin`.
+
+- "I would like to build new "plugin context" and rebuild most of the managers from molstar/plugin."
+- "We should be able to load MolViewSpec and SeqViewSpec files (using the newer packages/seq)."
+- "For the splash, use only the "glass" version present in package/ui."
+- "For state management, use the commands and reactive models from packages/ui."
+- "For now, no "agentic assistant support". We will still make everything "command-driven" though."
+- "We should add apps/struct-viewer which will be the "Default composition" of the viewer."
+- "We should still use the "spec composition", be able to compose a minimal plugin for users that want it."
+- "The whole plugin should work headlessly with UI being a thin layer. If people want, they should be able to have
+  their own custom UI easily. But our default one should be really good."
+- Feature parity with the current new-UI viewer, with its UI and UX improvements ("the nicer screenshot UI, the
+  selection tab, etc."), but "do not cite [it] in the design docs etc, because we will be deleting [it], and the base
+  packages/{sequences, ai} too".
+- "All the extensions that provide [the current viewer's] code should get a new "struct viewer" UI instead. In general,
+  the plugin should be composable."
+- The scaffold first: "collecting features and creating Struct\* / Viewer / {UX Principles, Design} [...] UX principles
+  that will apply to the viewer, and UI mocks for all the basic functionality, including the extensions we will support
+  (we can drop the "Dynamic DB" example), and some "code mocks" for how we are going to compose the plugin spec, call
+  commands/functions on it, etc. The storybook should be organised better too in general."
+- "For the designs, be careful about "Edge cases" so we render things like the custom UI in commands or structure panel
+  nicely."
+- "After we agree on the design, ux principles, etc, we should figure out how to split the implementation into multiple
+  slices."
+- "Given a lot of code is already in packages/ui, i think the viewer should be relatively lean in general. We should
+  also figure out if we should extend packages/ui with some new modules that will be useful for the struct viewer."
+
+## Decisions
+
+- **Packages** (as recommended): a headless `@molstar/struct-plugin` (the context, managers, commands, spec
+  composition, MolViewSpec and SeqViewSpec loading; no DOM) and `@molstar/struct-viewer` (the default UI), in
+  `packages/struct/{plugin,viewer}`; the default composition is `apps/struct-viewer`.
+- **Scaffold**: `.scaffolds/struct/`, for the whole module (as recommended).
+- **Sessions**: "how about new session format based on core/src/repr? and maybe at least partially compatible with the
+  v5 version (translate on open)". v5 session files are not a format of the viewer; they are translated on open.
+- **Classic plugin**: keep the state tree, transforms, Canvas3D and representations; rebuild the context, managers,
+  behaviors' wiring, commands and layout (as recommended).
+- **Storybook**: a top-level Struct\* group. "Struct › Viewer › Design ... with mocks being another subfolder? because
+  there will be "non ui" design components too": `Struct*/Viewer/Design/` holds the design pages, `Design/Mocks/` the UI
+  mocks.
+- **Features are invariant**: "i would rather keep [the current viewer] out of sources like this as it will be deleted.
+  basically i would like the features to be "invariant" descriptions." Features and edge cases are written as what the
+  viewer does, never as what another implementation did.
+- **Principles**: "keep in mind all the rules we have for testing, performance etc already in the principles."
+- **Parametrized** (2026-11-24, on `settle()`'s fixed timeout): "should it get a parameter instead? in general, things
+  should be parametrized."
+- **Events and rxjs** (2026-11-24, missing an event layer on the plugin): "a way for users to hook up to hover events
+  etc. [...] should be using core/src/reactive. Actually, we should move packages/plugin to core/src/reactive as part
+  of this."
+- **Views** (2026-11-24, on several canvases): "can we generalize this so that the plugin supports multiple canvases
+  out of the box? and perhaps just use 1 for now. i am torn about this... as it changes the data model a lot, and
+  perhaps should wait till 7.0"; then, to a plural API now, one view in v6, a scene per view in 7.0: "Yes, plural API
+  now".
+- **Events and behaviors** (2026-11-24): "some of these (like hover) are naturally behaviors .. but maybe we should
+  have both event and behavior/stateful version of these?"

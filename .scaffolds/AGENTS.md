@@ -15,6 +15,7 @@ speak about the same thing (package rules, tests, headers, the changelog) the ro
 | [principles/](principles/README.md) | the principles package, shared by every scaffold: rule modules, patterns, skills, the three package checks; copied from its upstream, edited only as its manifest's provenance says |
 | [_method/](_method/README.md) | the method: templates for a work folder's files and a design, and the checks every scaffold runs on itself (`--instance .scaffolds/<name>`) |
 | [seq/](seq/AGENTS.md) | Seq\*'s scaffold (`packages/seq`): its manifest and own modules, sources, designs, records, work folders and its own check |
+| [struct/](struct/AGENTS.md) | Struct\*'s scaffold (`packages/struct`, `apps/struct-viewer`): its manifest, sources, designs, records and work folders |
 
 One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README says: `AGENTS.md`, `status.md`,
 `principles/README.md` (the manifest), `_skills/<name>/`, `sources/`, `design/`, `records/`, `execution/`, `_checks/`.

@@ -1,0 +1,176 @@
+# Reporting: tasks, codes and one log
+
+**Provisional: for review with the other drafts.** [commands.md](commands.md) links here for what a run reports.
+
+## Intent
+
+A person sees what the plugin is doing (a load with its progress, a computation they can cancel), what went wrong
+and how to fix it, and what an open skipped, in one place; a host gets the same as data. This draft relates the
+pieces the other drafts name in passing (tasks, cancellation, result codes, issue codes, the log, issues, toasts) as
+one model.
+
+The plugin's part: tasks, results, codes, the log, issues. The viewer's: the status column, toasts, the Log view, an
+open's "Show issues".
+
+## Precedents
+
+- **The Mol\* plugin engine's tasks and log** (a task manager with progress and abort; a log of messages; toasts):
+  taken, nested tasks with progress and abort, the log's severities. Not taken: toasts as their own channel beside
+  the log.
+- **`@molstar/ui`'s `StatusModel` and `LogModel`**: taken whole as the views' models; the plugin's log and tasks feed
+  them.
+- **Web platform cancellation** (`AbortSignal`): taken as the one way to cancel.
+
+## Decision
+
+### Tasks, progress and cancellation
+
+```ts
+interface StructTask {
+  id: string; label: string;            // "Loading 1CBS", "Computing interactions"
+  parent?: string;                      // nested: a load's download, parse, build
+  progress?: { current: number; max: number } | 'indeterminate';
+  cancellable: boolean;
+  started: number;
+}
+```
+
+- `plugin.models.tasks` holds the running tasks (a `KeyedState` by id), fed by command runs and the engine's task
+  manager (through the bridge). A command run is one task; its work inside (the engine's tasks) are its children.
+- **Every run takes a signal**: `plugin.commands.run(id, params, { signal })`, and `CommandManager.run` passes it to the
+  command; the engine's runtime context is aborted by it. A run cancelled before its effect lands returns `aborted`
+  and restores its checkpoint (all or nothing). A command that cannot be cancelled once started says so
+  (`cancellable: false` on its definition); its task shows no Cancel.
+- **Shown after a delay**: a task is drawn only once it has run `reporting.tasks.showAfterMs` (500, the same item as
+  ux-principles.md's `tasks.showAfterMs`), so quick runs never flicker; progress is updated at most once a frame.
+- **Cancel from the UI**: the status column's Cancel aborts the root task's signal; children are cancelled with it.
+
+### Two code systems, one meaning
+
+| | Result class (`StructErrorCode`) | Specific code (`struct.<area>.<what>`) |
+|---|---|---|
+| what | how the run ended, for control flow | what exactly happened, for programs and people |
+| values | `invalid`, `blocked`, `unavailable`, `not-found`, `ambiguous`, `confirm`, `aborted`, `failed` | `struct.data.unknown-format`, `struct.session.v5.unknown-kind`, `struct.view.unsupported`, … |
+| where | `StructResult.code` | `StructResult.detail.code` on a failure; `Issue.code` on an issue |
+
+- A failed result carries its class and, where one applies, a specific code with message and hint:
+  `{ ok: false, code: 'unavailable', detail: { code: 'struct.view.unsupported', … }, message, hint }`. A host branches
+  on the class and logs the specific code.
+- **Cancellation is the `aborted` class** with no specific code; it is never logged as an error.
+- **The catalog**: every specific code is listed in the plugin's `_spec` by area (code, class, message template, hint,
+  when), and an extension's in its own `_spec` under its id (`struct.ext.<id>.<what>`). A test checks that every code
+  the source raises is in the catalog and every catalog row is raised by a test (§cataloged-codes).
+
+### One log, issues as its entries
+
+```ts
+interface LogEntry {
+  id: number; time: number;
+  severity: 'debug' | 'info' | 'warning' | 'error';
+  source: string;                       // 'data', 'session', 'ext:anvil', 'engine'
+  message: string; detail?: string;     // detail: the engine's message, a stack in debug
+  code?: string;                        // a specific code
+  context?: { command?: string; run?: number; open?: number };   // which run or which open it belongs to
+  action?: { label: string; command: string; params?: object }; // "Retry", "Show issues"
+}
+```
+
+- **One log** (`plugin.models.log`), bounded (`reporting.log.max`); every severity; the Log view filters it.
+- **An issue is a log entry tied to an open or a load** (`context.open`): a v5 translation's dropped node, a skipped
+  file, a missing asset. `plugin.issues` is the view of the current open's issues (cleared by the next open); a result
+  carries its issues too. So the open's "Show issues" and the Log show the same entries.
+- **Toasts are a view of the log**: an entry toasts when its severity is at least `reporting.toast.minSeverity`
+  (warning) or it has an action; the latest shows in the status column for `reporting.toast.holdMs` (4 s; errors stay
+  until dismissed); a burst of the same code in one run is one toast with a count.
+- **Results go to the log** once: a failed run logs its message at error (aborted: not logged); a successful run with a
+  message logs it at info.
+- `debug` entries are kept only when `reporting.log.debug` is on.
+
+### Language
+
+English only in this version; each package keeps its user-facing strings (messages, hints, titles) in one module per
+area, so a later translation has one place to look.
+
+### What hosts observe
+
+`plugin.events.log` (each entry), `plugin.events.issue` (each issue), `plugin.events.command` (each run with its
+result and duration), `plugin.models.tasks`, `plugin.models.log`, `plugin.issues` (events.md).
+
+### Code mocks
+
+```ts
+// A host cancels a long load after 10 s.
+const ac = new AbortController();
+setTimeout(() => ac.abort(), 10_000);
+const r = await plugin.commands.run('data.load-url', { url }, { signal: ac.signal });
+if (!r.ok && r.code === 'aborted') console.log('cancelled; nothing changed');
+else if (!r.ok) console.error(r.detail?.code, r.message, r.hint);
+
+// A host routes errors to its own reporting.
+plugin.events.log.pipe(filter((e) => e.severity === 'error')).subscribe((e) => myReport(e.code, e.message));
+```
+
+## Configuration
+
+| Item | Default | Why | Alternatives |
+|---|---|---|---|
+| `reporting.tasks.showAfterMs` | 500 | quick runs never flicker | a host's |
+| `reporting.log.max` | 1,000 entries | bounded memory | a host's |
+| `reporting.log.debug` | off | debug lines are for developers | on |
+| `reporting.toast.minSeverity` | warning | info stays in the log | info, error |
+| `reporting.toast.holdMs` | 4,000 (errors: until dismissed) | read once, then gone | a host's |
+
+## Rejected alternatives
+
+- **Issues apart from the log**: two places for one fact; issues are entries with a context.
+- **Toasts as a channel**: a toast nobody can find later; toasts are the log's newest entries.
+- **One code system**: classes alone lose the cause; specific codes alone make every host enumerate them.
+
+## Consequences
+
+- commands.md: `StructResult` gains `detail?: { code, … }` on failure; `cancellable` on a definition; links here.
+- plugin-context.md: "Cancellation is `cancelled`" becomes the `aborted` class; the tasks and log rows of the ownership
+  table name this draft.
+- ux-principles.md: `tasks.showAfterMs` is `reporting.tasks.showAfterMs`.
+- views.md: the status column and Log read the log; toasts follow the rules above.
+- session.md, formats.md: their issue codes are specific codes in the catalog, their issues log entries with an
+  `open` context.
+
+## Tensions
+
+- **A bounded log vs a long session's issues**: the current open's issues are kept apart from the bound until the next
+  open.
+
+## Self-check
+
+The claim: one log holds every report. Negated: some report must not be in the log (a secret in a URL error). Covered
+by security.md's redaction of URLs in messages; carried there.
+
+## In the specs
+
+| Decision | Where |
+|---|---|
+| Tasks, signals, `aborted` | plugin › Reporting › Tasks |
+| Result classes and specific codes | plugin › Reporting › Codes |
+| One log, issues as entries, toasts as a view | plugin › Reporting › Log |
+| The code catalog | plugin › Codes (the catalog) |
+| English only, strings per area | design-only: a convention until a translation is planned |
+
+## Features
+
+In [features.md](features.md): F-LOG-3 to F-LOG-5.
+
+## Edge cases
+
+In [edge-cases.md](edge-cases.md), Reporting: EC-330 to EC-335.
+
+## Edits to other drafts
+
+Applied (2026-11-24).
+
+## Gate questions
+
+1. **Every run takes an `AbortSignal`**, a command that cannot be cancelled says so: recommended yes.
+2. **Result class plus specific code**, both on a failure: recommended yes.
+3. **One log; issues are entries with an open's context; toasts a view of it**: recommended yes.
+4. **English only in this version**, strings in one module per area: recommended yes.

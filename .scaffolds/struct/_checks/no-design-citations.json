@@ -1,0 +1,9 @@
+{
+  "why": "Struct*'s packages, its app and the extensions' Struct* entry points are held to their own documents; packages/struct/AGENTS.md is the one pointer to the scaffold.",
+  "code": "^(packages/struct/|apps/struct-viewer/|packages/extensions/[^/]+/src/struct-)",
+  "own": "^(packages/struct/|apps/struct-viewer/|packages/extensions/[^/]+/src/struct-)",
+  "pointers": [
+    "packages/struct/AGENTS.md"
+  ],
+  "pending": []
+}

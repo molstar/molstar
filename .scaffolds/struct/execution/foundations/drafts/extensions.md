@@ -1,0 +1,384 @@
+# Extensions: a plugin part and a viewer part, placed in a fixed set of places
+
+**Provisional: for review with the other drafts.**
+
+## Intent
+
+Mol\*'s extensions (`packages/extensions/*`) add formats, representations, themes, properties, analyses, exports and
+panels. Each that a person sees gets a Struct\* entry: a **plugin part** (commands, models, registry entries, formats,
+session translators; headless) and a **viewer part** (its views, placed in one of a fixed set of places in the
+default UI). A host composing its own UI takes the plugin part and writes its own views; a minimal composition takes
+neither (F-COMPOSE-2). Every control an extension shows calls one of its commands (F-API-2), so every click is one
+undo step and every action is reachable from the palette and from a host.
+
+This design says how an extension plugs in, the places it may use (each a contract with its edge cases), and, for
+each supported extension, what it adds and where.
+
+## Precedents
+
+- Mol\*'s plugin behaviors and registry entries (custom properties, representations, themes, format providers): taken
+  as what the plugin part registers on the wrapped engine, through one hook; not taken, an extension reaching the
+  engine from anywhere else.
+- Seq\*'s viewer extensions (`defineViewerExtension`: an extension is data the spec lists, its parts registered by
+  the viewer): taken as the shape of the entry.
+- Editors with extension points (a code editor's contributions: commands, menus, views in named containers, activated
+  lazily on first use): taken, the fixed set of places and lazy activation from a declared stub; not taken, arbitrary
+  places (an extension never draws outside its place).
+
+## Decision
+
+### Two entries
+
+- An extension package exports `./struct-plugin` (`src/struct-plugin.ts`) and `./struct-viewer`
+  (`src/struct-viewer.tsx`). The first exports a `StructExtension` plugin part; the second its viewer part. The
+  viewer part imports the plugin part's models and command ids only; never the engine, never another extension.
+- A composition lists them in its specs: `createStructPlugin({ features, extensions: [Anvil, …] })` and
+  `createStructViewer(plugin, element, { extensions: [AnvilViews, …] })`. A viewer part whose plugin part is missing
+  fails creation, naming it (EC-221).
+
+```ts
+// @molstar/anvil/struct-plugin
+export const Anvil: StructExtension = {
+  id: 'anvil',
+  title: 'Membrane orientation',
+  commands: (ctx) => [membraneShow, membraneHide, membraneFit, membraneLook, membraneInfo],
+  models: (ctx) => ({ membrane: createMembraneModel(ctx) }),
+  engine: { registry: [AnvilProperty, MembraneRepresentation, MembranePreset] },
+  session: { kinds: ['anvil:membrane'], translate: [translateMembrane] },
+};
+
+// @molstar/anvil/struct-viewer
+export const AnvilViews: StructExtensionViews = {
+  id: 'anvil',
+  places: [sceneRow({ id: 'anvil.membrane', when: (s) => s.models.membrane.applies(s.structure), view: MembraneRow })],
+};
+```
+
+### Lazy loading
+
+- An extension may be lazy: its stub (part of the eager bundle) declares its id, command ids with their titles and
+  params' shapes, the formats it owns, its session kinds and v5 transformer ids, and each place with its `when`
+  predicate and label. First use (a command, a file of its format, a session node of its kind, a place shown and
+  opened) loads it, checks it against the stub, and replays the call (F-COMPOSE-5).
+- Failure is all or nothing: the stub is put back, a status error says why, the place shows a Retry, a later call
+  retries (EC-220). A stub's place never draws anything but its label, a placeholder and Retry.
+
+### The engine hook
+
+- `engine` (declarative registry entries) and `engineHook?(ctx)` (the imperative rest) are the only ways an extension reaches the wrapped engine: it registers behaviors, custom properties,
+  representations, themes, transforms and format providers there. It runs once, at creation or on lazy load, and its
+  registrations are undone on disposal. The list of extensions with a hook is the list of what must move when the
+  engine is replaced piece by piece ([plugin-context.md](plugin-context.md)).
+
+### Sessions
+
+- An extension's nodes in the session tree have kinds in its namespace (`anvil:membrane`), described by its plugin
+  part; a session naming a kind loads the owning lazy extension first, and a kind with no owner is reported, its
+  subtree left out, the rest opened (EC-140, EC-160).
+- An extension translates its own v5 transformer ids (`session.translate`, by id); an id with no translator is dropped with
+  one issue for all its nodes (EC-160).
+
+### Commands
+
+- Every action is a command, `<extension>.<verb>` (`membrane.fit`, `pae.fetch`, `zenodo.list`). A control calls it;
+  a host calls it; the palette lists it. Exports and fetches of information (`*.info`, `zenodo.list`) are not undo
+  steps; everything that changes the scene is one.
+- A command with parameters that need a view of their own (a color map editor, an orbital picker) supplies a field
+  view through the form extension point [packages.md](packages.md) asks of `@molstar/ui`; without it, the params
+  form shows the parameter with its generic control (EC-1).
+
+### The places
+
+Each place is a contract: what the extension gives, what the default UI draws around it, and the edge cases the
+place handles for every extension, so no extension handles them on its own.
+
+| Place | The extension gives | The default UI draws | Example | Cases |
+|---|---|---|---|---|
+| **Scene row** (a row in a structure's "Other" group of the scene panel) | `id`, `when(structure)`, label, a description line (reactive), an optional eye (a command), a folded body view | the row with its eye, label and line, the fold, the inspector link; busy state while a command of the row runs | Membrane, Assembly symmetry, PAE, Interactions, Connections, Tunnels | not shown when `when` is false (EC-222); asked again when its outside state changes (EC-40); a pending debounced edit cancelled when the structure goes or the row folds (EC-224); long labels cut with a tooltip |
+| **Inspector section** (a section of the selected node's inspector) | `when(node)`, a title, a view | the section with its title and fold | a resolution select for a G3D model, a charge-set select | a node changed elsewhere while edited: the form follows except while edited (EC-42) |
+| **Export section** (a section of the export card) | title, a view, its command, whether it needs a canvas | the section among Image, Session and the others, with the card's Download/Cancel footer and progress | Geometry, Models, Animation (inside Image) | unavailable with a reason (no canvas, nothing loaded) (EC-192, EC-196); one export at a time (EC-194, EC-197) |
+| **Home import section** | title, a view, its commands | a section of Home's load area, folded unless the first | Zenodo, Tunnels, Chemical component, Volume and segmentation | a network fetch: busy, then the result or an error naming the service (EC-223); untrusted text quoted (EC-229) |
+| **Load option** (a format or a load form's option) | formats, a load form's extra fields | the field in Home's forms and the format in the drop overlay | G3D, JSON-CIF, scripts | the format known only after the lazy load: overlay and Home follow (EC-57) |
+| **Conditional rail tab** | `id`, icon, label, `when(plugin)`, the panel view, whether to open on appearance | the tab on the rail while `when` holds; opened once when it appears if asked | Kinemage, Console (always), Volume and segmentation | `when` turns false while open: the tab hides and the previous tab shows (EC-209); a kept layout naming a lazy tab keeps its place (EC-202) |
+| **Card and toolbar button** | the card's view, the button's icon, label and `when` | a floating card (movable, closable) and a button on the canvas toolbar while `when` holds | PAE | a large matrix drawn as an image, pointer events once a frame (EC-225); the person's selection never overwritten by a plot (EC-226) |
+| **Palette prefix** | a prefix, a row provider (what Enter will do, completions) | the prefix's rows in the command palette | `pymol `, `vmd `, `!` | IME composing owns the keys; a failing line rolls the submission back (EC-228) |
+| **Sequence track** | a track provider for Seq\*, its legend, a coloring command | the track in the sequence band, its menu and legend | Confidence under the letters | a provider that throws: the track is left out with a warning (EC-123) |
+| **Registry entries** (in the shared pickers) | representations, themes, presets, bond providers, background styles, each with its params and legend | the entries in the representation, theme, preset, bonds and background pickers, with their params forms and legends | NtC tube, quality themes, clashes, radial gradient | a param with its own view (a color map) needs an editor (the next place, EC-1); none: the generic form (EC-250) |
+| **Settings section** | title, a view, `when` (e.g. debug mode) | a section of Settings | Debug helpers | hidden unless `when` |
+| **Editor** (by provider, field format or param type; [commands.md](commands.md), Parameter UI everywhere) | for a provider (`representation:<name>`, `color-theme:<name>`, `size-theme:<name>`, `volume-representation:<name>`, `custom-property:<name>`): a quick view and/or an editor of its params; for a format or a type: a control | wherever that provider's or param's params are drawn: the inspector's quick settings and options, the "Show as" and "Color by" forms, the selection's Style section, Settings, a command's Options fold | a PAE theme's cut-off with its plot; NtC tube's classes; a charge set with its source; a membrane's thickness | an editor that throws: the generic form is drawn instead, with a warning (EC-250); a provider renamed or removed while its editor is open: the form follows the node (EC-249); one editor, every surface (no per-surface copies) |
+| **Label line** (a line of the hover label and Seq\*'s card; [interaction.md](interaction.md)) | a `LabelProvider` (id, priority, group, `line`) | the hover label and the sequence card | PDBe validation, SB-NCBR charge, G3D genome position, DNATCO NtC class | a provider that throws or overruns is skipped (EC-321); plain text only |
+
+An extension may use several places (PAE: a card, a toolbar button, a scene row, a sequence track).
+
+### The supported extensions
+
+Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Name>/Mock`.
+
+#### Anvil (membrane orientation) — planned, F-EXT-ANVIL-1
+
+- **Adds**: a computed membrane (center, normal, thickness), its representation (planes, rims), a preset, a
+  "Residues embedded in membrane" query.
+- **Place**: scene row "Membrane" under protein structures (chains of 15 residues or more).
+- **UI**: eye shows the planes; line "30.2 Å thick" / Off; body: Planes, Rims, Dashed rims, Opacity (one step at
+  release); "Fit…" opens the algorithm's settings as a command form; a note that it is computed locally; busy while
+  computing.
+- **Mock**: `Struct*/Extensions/Anvil/Mock`.
+
+#### Assembly symmetry — planned, F-EXT-SYMM-1
+
+- **Adds**: symmetry annotations of PDB assemblies (fetched), axes representation, cluster color theme, preset.
+- **Place**: scene row "Assembly symmetry" under PDB assemblies.
+- **UI**: eye shows the axes; line "C2 axes" / "3 symmetries" / "From RCSB PDB"; body: a symmetry select (C1 left
+  out; `D3 · global · A3B3`), Color by cluster; a hint before the fetch, an empty state "RCSB PDB lists no symmetry
+  but C1"; busy and error naming the service (EC-223).
+- **Mock**: `Struct*/Extensions/Assembly symmetry/Mock`.
+
+#### Backgrounds — planned, F-EXT-BG-1
+
+- **Adds**: background styles (radial gradient, an image, a skybox) with lightness, saturation, opacity, blur.
+- **Place**: registry entries in Canvas settings' background choice.
+- **UI**: a gallery of styles with thumbnails; the image parameters below.
+- **Mock**: `Struct*/Extensions/Backgrounds/Mock`.
+
+#### Bond orders — planned, F-EXT-BOND-1
+
+- **Adds**: a bonds provider "Bond order perception", modes auto and force.
+- **Place**: registry entry in a structure's Bonds field (inspector).
+- **UI**: the provider in the select, the mode with a one-line description; busy on large structures.
+- **Mock**: none (a field of the inspector mock).
+
+#### Command language (PyMOL and VMD) — planned, F-EXT-CMDL-1 … 3
+
+- **Adds**: two dialects compiled to the plugin's commands, `script.run` (a submission is one step, all or nothing),
+  script files, a VMD look preset.
+- **Places**: a Console rail tab (always); palette prefixes `pymol `, `vmd `, `!`; load option for `.pml`, `.tcl`,
+  `.vmd`.
+- **UI**: transcript entries (status, dialect, the command, time, output lines with hints, edit and run again),
+  examples when empty, a composer with the live line "Enter will …", completions (Up/Down/Tab/Enter/Esc; Mod+I the
+  full list), history, Shift+Enter newline, dialect switch, file drop.
+- **Mock**: `Struct*/Extensions/Command language/Mock` (Console, the palette's prefix rows).
+
+#### Debug helpers — planned, F-EXT-DEBUG-1
+
+- **Adds**: developer overlays (bounding spheres, clip shapes, normals, edges).
+- **Place**: Settings section, shown only in debug mode.
+- **UI**: eight checkboxes, off.
+- **Mock**: none (a section of the settings mock).
+
+#### DNATCO (NtC annotations) — planned, F-EXT-DNATCO-1
+
+- **Adds**: confal pyramids and NtC tube representations, NtC color themes, presets, hover text.
+- **Place**: registry entries; an annotation in the scene's annotations (F-ANNOT-1) when the structure carries it.
+- **UI**: the theme's per-class color map editor (a field view) and its legend of classes.
+- **Mock**: `Struct*/Extensions/DNATCO/Mock` (the color map field and legend).
+
+#### G3D (genome models) — planned, F-EXT-G3D-1
+
+- **Adds**: the `.g3d` format, a trajectory per resolution, haplotype components, genomic position in hover labels.
+- **Places**: load option; inspector section "Resolution" on the model.
+- **UI**: a resolution select; haplotypes as ordinary components.
+- **Mock**: none (a section of the inspector mock).
+
+#### Geometry export — planned, F-EXT-GEO-1
+
+- **Adds**: `geometry.export` (GLB, STL, OBJ, USDZ; visible objects only).
+- **Place**: export section "Geometry".
+- **UI**: format select with what each keeps, file name, Download with progress "Exporting object 3/12" and Cancel;
+  unavailable with nothing shown or no canvas (EC-196, EC-192).
+- **Mock**: `Struct*/Extensions/Geometry export/Mock`.
+
+#### Interactions — planned, F-EXT-INTER-1
+
+- **Adds**: computed non-covalent contacts and custom interactions, an interactions shape with per-kind styles.
+- **Place**: scene row "Interactions" under structures; inspector section for its settings.
+- **UI**: kinds (multi-select), style per kind (color, size, dashed, arrow), thresholds, Compute with progress, counts
+  per kind with an eye each; an explicit "No interactions found".
+- **Mock**: `Struct*/Extensions/Interactions/Mock`.
+
+#### JSON-CIF — planned, F-EXT-JSONCIF-1; ligand editor deferred, F-EXT-JSONCIF-2
+
+- **Adds**: the JSON-CIF format.
+- **Place**: load option.
+- **UI**: none beyond the format.
+
+#### Kinemage — planned, F-EXT-KIN-1
+
+- **Adds**: the `.kin` format and its graphics; views, frames, masters, groups.
+- **Place**: conditional rail tab "Kinemage" while one is loaded, opened when one loads.
+- **UI**: "Next frame" (a menu when several sequences), a tree: kinemage, Views (click applies), Frames, Masters,
+  groups and subgroups with eyes; empty state "No kinemage is loaded. Open a .kin file."; each control one step.
+- **Mock**: `Struct*/Extensions/Kinemage/Mock`.
+
+#### Meshes (mesh streaming) — planned, F-EXT-MESH-1
+
+- **Adds**: streamed segment meshes with Off, Select, All and detail levels.
+- **Place**: inside the Volume and segmentation tab.
+- **UI**: mode, detail sliders, the segment list (shared with volume and segmentation).
+- **Mock**: part of `Struct*/Extensions/Volume and segmentation/Mock`.
+
+#### Model Archive (quality, PAE) — planned, F-EXT-MA-1 … 4
+
+- **Adds**: confidence and QMEAN themes, an automatic quality preset, a confidence sequence track, PAE read or fetched.
+- **Places**: registry entries with editors (the PAE and confidence themes: their quick views and cut-offs); sequence track; card "Predicted aligned error" with a toolbar button; scene row "PAE".
+- **UI**: the card: a structure picker when several, the heat map (chain bands, confidence strips with a toggle,
+  scale), a crosshair that highlights both residues in 3D and the sequence, click selects the pair, a dragged box
+  marks both ranges (rest dimmed) with the mean error and Clear; an empty state with "Fetch PAE (AlphaFold DB)"; the
+  row's line "149 residues · 2 chains" / "Not loaded · AlphaFold DB"; the button while a model has or can fetch one.
+- **Mock**: `Struct*/Extensions/Model Archive/Mock` (the card, empty and with a two-chain matrix; the row; the track).
+
+#### Model export — planned, F-EXT-MODEL-1
+
+- **Adds**: `models.export` (mmCIF, BinaryCIF, PDB; only the selection; a ZIP for several).
+- **Place**: export section "Models".
+- **UI**: format, "Only the selection", the line "3 structures, as a ZIP", Download with progress; warnings of the PDB
+  writer shown after; "Select atoms first", coarse models refused (EC-196).
+- **Mock**: `Struct*/Extensions/Model export/Mock`.
+
+#### PDBe — planned, F-EXT-PDBE-1
+
+- **Adds**: the quality report theme (issue count or one issue) and hover text, preferred assembly, domains.
+- **Places**: registry entries; annotations (F-ANNOT-1); the server URL in Settings (advanced).
+- **UI**: the theme's params and legend; a tooltip toggle.
+- **Mock**: none (the theme picker mock shows its legend).
+
+#### RCSB (validation report) — planned, F-EXT-RCSB-1
+
+- **Adds**: geometry quality, density fit and random coil themes, a clashes representation, presets, "Select residues
+  with clashes".
+- **Places**: registry entries; annotations; the report source (server or a file) in Settings.
+- **UI**: legends; the clashes representation in the representation picker with its size; the command in the palette.
+- **Mock**: none (pickers).
+
+#### SB NCBR (partial charges, tunnels) — planned, F-EXT-SBNCBR-1, 2
+
+- **Adds**: the charge theme with a charge-set choice; tunnels from ChannelsDB or a URL.
+- **Places**: registry entry and inspector section "Charges"; Home import section "Tunnels"; scene row "Tunnels".
+- **UI**: charge range, use range, charge-set select, a gradient legend, charges in the hover label; tunnels: a source
+  form (PDB ids, UniProt accessions, a URL), a list (label, type, color, eye, focus), "ChannelsDB lists no tunnels".
+- **Mock**: `Struct*/Extensions/SB NCBR/Mock`.
+
+#### Video export — planned, F-EXT-VIDEO-1
+
+- **Adds**: `video.export`, `video.cancel` (MP4, WebM).
+- **Place**: export section "Animation" inside Image.
+- **UI**: the animation and its own params, duration, frame rate, format, quality, name; the frame shared with the
+  image; Render with progress and Cancel; a hint when the browser cannot encode (EC-197).
+- **Mock**: `Struct*/Extensions/Video export/Mock`.
+
+#### Volume and segmentation — planned, F-EXT-VOLSEG-1 (with Meshes)
+
+- **Adds**: EMDB, EMPIAR and IDR entries from their server: density, lattice and mesh segmentations, fitted models,
+  annotations.
+- **Places**: Home import section; conditional rail tab "Segmentation" while an entry is loaded, opened when it loads.
+- **UI**: an entry select when several; global options; fitted models (toggles); volume type and opacity, its full
+  params folded; segment opacity, Toggle all, a virtualized segment list (select, hover, eye; names cut with a
+  tooltip, placeholders for unnamed) (EC-227); the selected segment's annotation with its external references;
+  every control disabled while its change runs, reverted on failure.
+- **Mock**: `Struct*/Extensions/Volume and segmentation/Mock` (with 3,000 segments).
+
+#### wwPDB (chemical components, connections) — planned, F-EXT-WWPDB-1, 2
+
+- **Adds**: chemical components with ideal and model coordinates and a preset; a structure's connections.
+- **Places**: Home import section "Chemical component"; inspector section for the preset; scene row "Connections".
+- **UI**: the preset form (ideal, model or both; original coordinates; aromatic bonds); a searchable list of
+  connections (id, type, partners) with Inspect and Clear.
+- **Mock**: `Struct*/Extensions/wwPDB/Mock`.
+
+#### Zenodo — planned, F-EXT-ZENODO-1
+
+- **Adds**: `zenodo.list`, `zenodo.load` (a file, a topology and coordinates pair, a ZIP).
+- **Place**: Home import section "Zenodo".
+- **UI**: record id, DOI or link with List files (Enter); the title (quoted, EC-229) with Clear; file rows (name with
+  fade-out, kind · size, Load; unreadable ones disabled); a pair picker for trajectories; "No such record", "The
+  record lists no files".
+- **Mock**: `Struct*/Extensions/Zenodo/Mock`.
+
+#### Deferred
+
+- **Molecular orbitals** (F-EXT-ORB-1): an orbital picker, grid quality, lobe colors and levels, progress. Trigger:
+  the author asks. Its parameters would use an inspector section and a field view.
+- **Volume tools** (F-EXT-VOLTOOLS-1): polygon masks drawn over the canvas, bodies, mask export. Trigger: the author
+  asks; it needs a canvas drawing layer no other place offers, which would be a new place.
+- **Ligand editor** (F-EXT-JSONCIF-2). Trigger: an application that needs it.
+
+#### Not extensions with a UI
+
+- `plugin` (embedding helpers for `@molstar/plugin`'s React UI) and `volseg-api` (types) have no Struct\* entry.
+- The Dynamic DB example is dropped (F-COMPOSE-8); it was a story, not an extension.
+
+## Defaults
+
+- **Scene row**: one line, 28 px, the extension's label, a muted description line to its right, an eye on the
+  right edge; folded; a body indented under it; busy shows a spinner in place of the eye.
+- **Export section**: a titled, folded section with its form; the card's footer holds Download (or Render) and
+  Cancel while running.
+- **Home import section**: a titled section with its form and Apply; results below.
+- **Conditional tab**: an icon on the rail with the extension's label as its tooltip.
+- **Card**: 420 × 480 px (configurable: `card.sizePx`) floating, movable, with a title bar and close; at phone width it fills the panel area.
+- Light and dark from the tokens, every place at phone width in its mock.
+
+**Mock**: `Struct*/Viewer/Design/Mocks/Extension places` (every place with a stand-in extension: empty, busy, error,
+long label, many rows) and each extension's `Mock` above. **Precedent**: a code editor's contribution points.
+
+## Configuration
+
+| Item | Default | Why | Alternatives |
+|---|---|---|---|
+| extensions in the default composition | all planned ones, lazy where their bundle is large (command language, Model Archive's PAE, volume and segmentation, kinemage, video export) | parity with a small first load | eager |
+| a lazy extension's retry | on the next use | no background retry loops | a timed retry |
+| debug helpers' section | only in debug mode | developer-only | always |
+| `card.sizePx` | 420 × 480 | a card holds one short task; phone width fills the panel area | any; `viewerSpec.card.sizePx` |
+
+## Rejected alternatives
+
+- **Free placement** (an extension mounts views anywhere): rejected; every edge case of a place would be handled per
+  extension, and a custom UI could not know where they go.
+- **One entry per extension** (plugin and views together): rejected; a headless host or a custom UI would bundle
+  views it never mounts.
+- **Extensions reaching the engine from their commands**: rejected; the hook is the only route, so the engine's
+  replacement has a list to work through.
+
+## Consequences
+
+- Each extension package gains two exports and their `_test` folders (with the `null` export entries); the plugin
+  gains the extension host (stubs, lazy load, the engine hook, session kinds), the viewer gains the places' views.
+- The command palette, the scene panel, the inspector, the export card, Home, the rail, the canvas toolbar, the
+  sequence band, Settings and the pickers each take contributions; [views.md](views.md) draws them.
+- `@molstar/ui`'s params form needs a field-view extension point ([packages.md](packages.md)).
+- Edge cases EC-40, EC-42, EC-123, EC-202, EC-209, EC-220 … EC-229 are handled by the places, tested once each with a
+  stand-in extension.
+
+## Tensions
+
+- **A fixed set of places vs. extensions that need a new one** (volume tools' drawing layer). Settled: a new place is
+  a design change, added for all extensions, never one extension's.
+- **Lazy loading vs. a place's `when`**: a stub's `when` must run without the extension's code; for rows that depend
+  on computed data (a structure's chains) the stub's predicate is coarse and the loaded one refines it. Carried.
+
+## Self-check
+
+- Claim: an extension draws only in its places. Negated: an extension needs a place nobody offers. That world is volume
+  tools; it stays deferred until the drawing layer is designed as a place for all.
+- Claim: every control is a command. Negated: a control changes the scene directly. That world loses undo and the
+  palette; the place views receive commands, not the engine.
+
+## In the specs
+
+| Decision | Where |
+|---|---|
+| Two entries, `StructExtension` and its views | plugin › Extensions; viewer › Extensions |
+| Lazy loading from a stub, all or nothing | plugin › Extensions › Lazy |
+| The engine hook as the only route | plugin › Extensions › Engine hook |
+| Session kinds and v5 translators per extension | plugin › Session › Extensions |
+| The places and their contracts | viewer › Extensions › Places |
+| Each extension's placement | design-only: each extension's README and `_spec` |
+
+## Gate questions
+
+1. **Which extensions are in the first version?** Recommended: all planned rows; those with no UI today
+   (interactions, tunnels, connections, volume and segmentation with meshes) last, in their own slice.
+2. **Extensions' stories: in the Struct\* storybook package (devDependencies on each extension) or in each extension
+   package?** Recommended the storybook package ([storybook.md](storybook.md)).
+3. **Volume tools: deferred, or planned with a new "canvas drawing" place?** Recommended deferred.
+4. **Which extensions are lazy in the default app?** Recommended the five in Configuration, measured in the slice that
+   builds the extension host.

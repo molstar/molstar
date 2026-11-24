@@ -1,0 +1,236 @@
+# Security: opening files and links you did not write
+
+**Provisional: for review with the other drafts.**
+
+## Intent
+
+People open sessions, MolViewSpec and SeqViewSpec files and links that someone else made; hosts embed the viewer on
+their pages and run the plugin on servers. A file must never make the viewer read what its opener did not expect
+(another host on their private network, a server's own files), cost unbounded memory or time, run code, or run a
+command that destroys or sends; text from data must never become markup. This draft is the policy the plugin applies
+to everything that arrives from outside, and its defaults for each host.
+
+The plugin's part: the asset policy (a wrapper over the `assets` port), the bounds, the link rules, the plain-text rule,
+the codes. The viewer's: the one prompt for a file's unknown hosts, the Markdown renderer, quoting.
+
+## Precedents
+
+- **Seq\*'s security design** (`policyAssets` over the asset manager, defaults by host, bounds on everything a spec
+  sizes, archive limits read from the central directory before inflating, escaping, links only through commands):
+  taken whole; this draft applies it to sessions and MolViewSpec and adds origins and private networks.
+- **Browsers' rules** (CORS, mixed content, credentials omitted by default, private network access): taken, no
+  credentials unless the host says so, `https:` only for absolute locations in a browser, private-network addresses
+  refused from untrusted origins.
+- **The Mol\* plugin engine's snapshot descriptions** (Markdown with command links): taken, descriptions with links;
+  not taken, links to any command.
+
+## Decision
+
+### Every read has an origin
+
+A read is classified by who asked for it, and the policy is per origin:
+
+| Origin | Who asked | Examples |
+|---|---|---|
+| `person` | the person, by a gesture | a typed URL or id in Home, a picked or dropped file, a pasted link they confirm |
+| `host` | the host's code | `plugin.api.data.loadUrl(…)`, `createStructPlugin`'s loads, an app's preset |
+| `url` | the page's URL parameters (anyone can make a link) | `?structure-url=…`, `?mvs-url=…`, `?snapshot-url=…` |
+| `file` | a location named inside an opened file | a session's URL asset, an MVS `download` node, a SeqViewSpec source, an archive's entry |
+| `link` | a command link in a description | `[Show the site](!struct:focus.set?target=…)` |
+
+The origin travels with the read (the command's origin, commands.md), so a location a file names is judged as the
+file's, never as the person's who opened the file.
+
+### The asset policy
+
+`policyAssets(manager, policy)` (the same shape as Seq\*'s, promoted to `@molstar/core` with its archive limits,
+packages.md) wraps the `assets` port; every read by the plugin, its features, extensions and the engine's transforms
+goes through it (composition.md, Ports and options). A read the policy refuses is an **issue on its source** (the
+cell, the node, the load), never an exception; the rest of the file loads.
+
+```ts
+interface StructSecurityPolicy {
+  schemes: readonly string[];                    // absolute locations
+  hosts: readonly string[] | 'any';              // per origin, below
+  privateNetwork: 'refuse' | 'allow';            // localhost, loopback, link-local, RFC 1918, .local
+  credentials: 'omit' | 'same-origin' | 'include';
+  redirect: 'follow' | 'error';
+  maxBytes: number; timeoutMs: number;           // one read
+  unknownHosts: 'ask' | 'refuse' | 'allow';      // a `file` origin's host not in `hosts`
+}
+```
+
+**Defaults by host** (each a configuration item, `config.security.<host>`):
+
+| | the app (`apps/struct-viewer`) | the library in a page (an embedding) | Node (headless, a server) | tests |
+|---|---|---|---|---|
+| schemes | `https:`, relative, `blob:`, `data:` (bounded) | the same | `file:` under `root` only | none (the fixture adapter) |
+| hosts for `person`, `host` | any | any | listed only (none by default) | none |
+| hosts for `url`, `file` | any public host | the host's list, else the page's own origin | listed only | none |
+| private network | refused for `url`, `file`, `link`; allowed for `person`, `host` | refused for `url`, `file`, `link` | refused unless listed | — |
+| credentials | `omit` | `omit` unless the host sets it | `omit` | — |
+| redirects | `follow`, re-judged at each hop | `follow`, re-judged | `error` | — |
+| unknown hosts from a file | `ask` (one prompt) | `refuse` | `refuse` | `refuse` |
+| one read | 1 GB, 10 min | 512 MB, 5 min | 1 GB, 10 min | — |
+
+- **Why any public host in the app**: reading public data without credentials is what the app is for, and the browser
+  already isolates it (CORS, no cookies sent); the harm is reaching what only the opener can reach, so private
+  addresses are refused from origins the opener did not type. **Why Node lists hosts**: a server fetching what a file
+  names is server-side request forgery.
+- **A redirect is a new read**: its location is judged again by the same origin's policy.
+- **`data:` locations** are bounded (`security.dataUrlMaxBytes`); `blob:` only for blobs the plugin made (a dropped
+  file).
+
+### What an opened file may cause
+
+- **Reads**, through the policy, as its origin `file`. Hosts not in the list: in the app one prompt for the whole
+  file before anything changes, naming each host and what reads from it ("rcsb.org: 2 structures; files.example.org:
+  1 volume"), with Allow once and Cancel; headless and embedded, refused with an issue per read (the file opens with
+  placeholders, session.md, Opening).
+- **No code.** A session, MolViewSpec or SeqViewSpec file never loads code: an extension it names must be composed by
+  the host (a lazy stub the host listed may load its own chunk, composition.md); an unknown kind is a placeholder with
+  an issue. No file holds a script that runs: the script console runs only what the person types, pastes or drops into
+  it (F-EXT-CMDL-1), and a dropped script file opens in the console's composer, run by Enter.
+- **Commands only through links, and only safe ones** (below).
+- **Nothing sent.** No command reachable from a file uploads, posts or writes outside the plugin (a session's save to
+  the storage port is the person's command, never a link's).
+
+### Bounds on everything a file sizes
+
+Refused with a coded issue before allocating (§bounded-work); each a configuration item (`config.security.bounds.*`):
+
+| What | Default |
+|---|---|
+| a session tree, decoded | 256 MB |
+| nesting depth (the tree, queries) | 512 (the tree core's reader bound), queries 64 |
+| nodes in a session | 2,000,000 |
+| one string (a label, a title, a description) | 1 MB; a label shown is cut at `ui.labelMaxChars` |
+| snapshots in a session | 10,000 |
+| issues kept for one open | 100 a node, the first 10 places per code |
+| an archive | Seq\*'s `ArchiveLimits`: 1,000 entries, 256 MB expanded together (sessions: `session.archive.maxBytes`, 1 GB, as held files are allowed), 64 MB an entry (data files: 1 GB), ratio 200 above 64 KB, names (no traversal, no absolute, no drive, no backslash, no control characters, ≤ 256, unique ignoring case), read from the central directory before inflating |
+| a MolViewSpec document | the MVS runtime's bounds, mapped onto these where it has none |
+| a v5 session | the same as a session after translation; its JSON before translation 256 MB |
+
+### Links and on-load commands
+
+- A command link (`!struct:<command>?<args>`, in a snapshot description or Help) and a snapshot's on-load commands run
+  as origin `link`. **Only commands marked `safe` run**: view effects and reads (`camera.*`, `focus.*`,
+  `snapshot.apply`, `selection.set`, `highlight.*`, `visibility.set`, `canvas.*` view settings); never a `commit` that
+  removes, a load, a save, an export, a storage or settings change. The `safe` flag is on the command definition,
+  checked by the registry's conformance suite (a `commit` command cannot be safe unless it only changes visibility).
+- An unsafe link renders as plain text with its command named ("runs `data.load-url`: not allowed from a description")
+  and never runs; the description's other links work.
+- Web links (`https:` only) open in a new tab with `noopener`, `noreferrer`, showing their host on hover.
+
+### Text from data is plain text
+
+- **Labels, titles, entity and chain names, file names, MVS labels and tooltips, record titles from services,
+  extension text, error details**: plain text in every view (text nodes, never `innerHTML`), quoted where it reads as
+  a sentence (EC-229), control and bidirectional override characters stripped, cut at the configured length with the
+  full text on hover.
+- **Markdown** only where the format says Markdown (snapshot descriptions, MVS descriptions, Help): rendered by
+  `@molstar/ui`'s Markdown component with HTML off, images only through the asset policy (origin `file`) and bounded,
+  links as above.
+- **SVG and canvas text** (labels in 3D, exported SVGs) escaped by their backends.
+
+### Extensions are trusted, files are not
+
+An extension is code the host composed; it runs with the plugin's rights. It reads through the same policy (it has no
+other `assets`), and its own text from data follows the plain-text rule (the places, extensions.md, render it as
+text). A file can name an extension only as data.
+
+### Errors
+
+Codes under `struct.security.*`, issues on their source: `location-refused` (scheme, host, private network; the
+location and the rule), `host-unconfirmed` (the person cancelled the prompt), `bound-exceeded` (what, the bound, the
+size), `link-refused` (the command), `redirect-refused`, `credentials-refused`. A refused read never shows the
+response's body.
+
+### Tests
+
+A fixture set of hostile files, each opened headless and in the app's policy, asserting the issue and that nothing
+else changed: a zip bomb (ratio), path traversal names, 10,000 entries, a 20,000-deep tree, a 2 GB declared string,
+a session and an MVS naming `http://localhost`, `http://192.168.0.1`, `file:///etc/passwd` and a redirect to them, a
+description with `<script>`, `<img onerror>`, an unsafe link, bidi overrides in a label, a v5 session with a huge
+JSON, a SeqViewSpec naming a local file. Each bound tested at its value and one past it. No test reaches the network.
+
+## Configuration
+
+| Item | Default | Why | Alternatives |
+|---|---|---|---|
+| `config.security.app` / `.embedded` / `.node` | the table above | the risk differs by host | a host's policy |
+| `config.security.unknownHosts` | app `ask`; embedded and Node `refuse` | the opener decides once, a server never asks | `allow`, `refuse` |
+| `config.security.privateNetwork` | refused for `url`, `file`, `link` | a file must not reach what only the opener can | `allow` for an intranet app |
+| `config.security.credentials` | `omit` | a file must not read with the opener's cookies | `same-origin`, `include` (a host behind a login) |
+| `config.security.read.maxBytes` | 1 GB (app, Node), 512 MB (embedded) | one large map or trajectory, not a page's memory | a host's |
+| `config.security.read.timeoutMs` | 600,000 (app, Node), 300,000 (embedded) | a large download finishes; a stalled one ends | a host's; per call |
+| `config.security.dataUrlMaxBytes` | 16 MB | small inline data only | a host's |
+| `config.security.bounds.*` | the bounds table | refused before allocating | a host's, per item |
+| `config.security.linkCommands` | the commands flagged `safe` | a description never destroys or sends | narrower per host |
+| `ui.labelMaxChars` | 256 | rows and labels stay one line | a host's |
+
+## Rejected alternatives
+
+- **One policy for every read** (no origins): either a person cannot open their intranet file, or a link can reach it.
+- **Ask for every unknown host, everywhere**: a server cannot ask, an embedding's page should not.
+- **Sanitize HTML in labels**: labels are never HTML; plain text is simpler and complete.
+- **A safe list in configuration only**: the flag lives on the command, where its effect is known; configuration can
+  only narrow it.
+
+## Consequences
+
+- packages.md: `policyAssets`, `AssetPolicy` and `ArchiveLimits` (with the zip reader's bounds) promoted from Seq\* to
+  `@molstar/core` (an addition, the author's call); Seq\* imports them from there.
+- composition.md: the `assets` port is wrapped by the policy; a host passing its own manager passes its policy.
+- commands.md: the `safe` flag on definitions; the origin on every run; `link` runs checked.
+- session.md, formats.md: opening reads as origin `file`; the bounds row; the prompt before apply.
+- views.md: the unknown-hosts prompt (Mock: `Mocks/Security`: the prompt with two hosts, a refused link in a
+  description, a label with bidi characters).
+- Performance: the policy's check is a few string comparisons a read; the bounds read sizes before allocating.
+
+## Tensions
+
+- **Any public host in the app** trades some privacy (a file can make the opener's browser fetch a tracker URL) for
+  opening real-world sessions without prompts; carried: `unknownHosts: 'ask'` with a host list is one setting away.
+- **The prompt** interrupts opening; it shows once per file and lists hosts, never per read.
+
+## Self-check
+
+The claim: a file's reads are judged as the file's, never the opener's. Negated: a file the person made themselves
+(their own intranet session) is refused its private hosts. The prompt (app) and `privateNetwork: 'allow'` (an
+intranet host) cover it; carried as a tension if people hit it often.
+
+## In the specs
+
+| Decision | Where |
+|---|---|
+| Origins on every read | plugin › Security › Origins |
+| The policy over the assets port; refusals are issues | plugin › Security › Policy |
+| Defaults by host | plugin › Security › Defaults |
+| What a file may cause; no code; nothing sent | plugin › Security › Files |
+| Bounds | plugin › Security › Bounds |
+| Safe links | plugin › Commands › Links |
+| Plain text from data | viewer › Text from data |
+| Error codes | plugin › Errors › Security |
+
+## Features
+
+In [features.md](features.md): F-SEC-1 to F-SEC-5.
+
+## Edge cases
+
+In [edge-cases.md](edge-cases.md), Security: EC-280 to EC-289.
+
+## Edits to other drafts
+
+Applied (2026-11-24).
+
+## Gate questions
+
+1. **Origins** on every read, the policy per origin: recommended yes.
+2. **The app reads any public host without credentials**, private networks refused from untrusted origins; unknown
+   hosts asked once per file: recommended yes (alternative: an allow-list in the app too).
+3. **Promote Seq\*'s asset policy and archive limits to `@molstar/core`**: recommended yes.
+4. **The `safe` flag on command definitions**, configuration only narrowing it: recommended yes.
+5. **Default bounds** as in the table (256 MB tree, depth 512, 2,000,000 nodes, 1 GB archive for sessions):
+   recommended yes, measured on the largest real sessions in slice 1.

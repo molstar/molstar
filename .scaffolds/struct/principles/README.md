@@ -1,0 +1,94 @@
+# struct: the principles here
+
+Struct\* is the structure module of Mol\* v6 (`packages/struct/*`); its first part is the viewer: a headless plugin,
+its default UI and the default composition. `.scaffolds/struct/` is its instance of the principles package, and this
+README is the manifest the `principles-router` skill reads. It governs `packages/struct/`, `apps/struct-viewer/`, the
+Struct\* entry points of the extensions (`packages/extensions/*/src/struct-*`) and `.scaffolds/struct/`; the rest of the
+repository follows its root `AGENTS.md` and `.v6/`, which win where both speak about the same thing.
+
+**`.scaffolds/struct/` is a development scaffold**, kept, and never cited by code ([../../AGENTS.md](../../AGENTS.md)).
+
+## Provenance
+
+The package is `.scaffolds/principles/`, shared with the other scaffolds, as it stands on 2026-11-24 (re-synced from
+upstream at `c1ccd14`, 2026-11-23). An update is a re-sync of the shared package, never a fork here.
+
+## Folder map
+
+| The package says | Here |
+|---|---|
+| `.principles/` | `.scaffolds/principles/` |
+| `.design/`, `.sources/`, `.records/` | `.scaffolds/struct/design/`, `.scaffolds/struct/sources/`, `.scaffolds/struct/records/` |
+| `.execution/`, `.tmp/` | `.scaffolds/struct/execution/` (committed and kept, never cited from outside), `.scaffolds/struct/tmp/` (gitignored) |
+| `_spec/` | each package's own `_spec/`, as everywhere in Mol\* |
+| skills linked from `.agents/skills/` | not linked: the skill files are read directly ([../AGENTS.md](../AGENTS.md)) |
+| the checks: id, path, merge | `node .scaffolds/principles/_checks/<check>.ts --package .scaffolds/principles --instance .scaffolds/struct` ([../AGENTS.md](../AGENTS.md), Checks) |
+
+## Modules
+
+The router picks from the "Read before" column.
+
+### From the package
+
+| Module | Kind | Read before | Covers |
+|---|---|---|---|
+| [_core](../../principles/_core/README.md) | rule set | any non-trivial work (the `principles` skill loads it) | how the principles work and how work is run |
+| [architecture](../../principles/architecture/README.md) | rule set | packages, ports, the plugin context, wiring, errors, commands, performance | ports, API surfaces, composition root, error codes, commands, performance |
+| [representations](../../principles/representations/README.md) | rule set | the session format, the state tree, ids, snapshots, translation from v5 | declarative state as trees; committed vs transient; addresses, hashing; encodings |
+| [ui](../../principles/ui/README.md) | rule set | the viewer's models and views, mocks, Storybook | frontend state and logic, design system and Storybook, views as representations |
+| [testing](../../principles/testing/README.md) | rule set | tests, guards, conformance suites | test tiers (here the repository's lanes), conformance library |
+
+### The project's own
+
+None yet. Seq\*'s `queries` module (in `.scaffolds/seq/principles/`) moves into the package when Struct\* needs it
+(selections and MolViewSpec selectors may): a module moves when a second scaffold needs it ([../../AGENTS.md](../../AGENTS.md), Rules).
+
+## Adaptations
+
+What is Struct\*'s and in force now. The package's rules hold as written except where a line here says how Struct\*
+applies them.
+
+- **workspace**, **layout**: not adopted (removed from the shared package); the root `AGENTS.md` and `check:workspace`
+  govern the toolchain, tree and package rules.
+- **architecture**: `packages/{core,io,model,graphics}`, `packages/ui` and the library parts of `packages/plugin` play
+  `lib/`; Struct\* is the product (`packages/struct/*`), `apps/struct-viewer` its composition root. The root package
+  rules win where they differ.
+- **The plugin is headless** {#headless-plugin}: every model, manager and command of `@molstar/struct-plugin` runs in
+  Node with no DOM; the viewer's UI is a thin layer of views over its models and commands, and a host can replace it
+  whole. Why: the author's "the whole plugin should work headlessly with UI being a thin layer".
+- **Composable** {#composable-plugin}: the plugin is composed from a spec (§one-composition-root); every feature,
+  extension and panel is an entry a spec includes or leaves out, and a minimal composition loads and draws a structure
+  with none of the optional ones. Why: the author's "the plugin should be composable".
+- **Parametrized** {#parametrized}: a number or a choice the code acts on (a timeout, a limit, a threshold, a width, a
+  delay, a size budget, a default preset) is a named configuration item with its default, never a literal in the
+  code: plugin-wide in the spec's configuration (or the viewer spec's for the UI's), and per call where a caller may
+  need its own (an options argument). Each is a row of its design's Configuration table and of its package's
+  `_spec` Configuration table. Why: the author, 2026-11-24: "in general, things should be parametrized."
+- **Command-driven** (§command-reachable): everything the UI does is a command of the plugin; no agent tools in this
+  version (the author: "no agentic assistant support").
+- **testing**: the tiers are the repository's three lanes (quick, medium, heavy; root `AGENTS.md`); the shared
+  harness's guards (allocation, heap, timing in `itWithin`) for the hot paths each design names. A gesture or a DOM
+  part is tested through its story's composition with the browser's event order (as Seq\*'s manifest has it);
+  a test on a fake clock waits on the plugin's settle, never a fixed step.
+- **ui**: the runtime and design system are `@molstar/core/reactive` and `@molstar/ui` (no rxjs; React only as an
+  optional adapter); `ReactiveModel`, `State` and `derive` replace the reactive-models pattern.
+- **representations**: the session is one tree on `@molstar/core/repr` (JSON by default or MessagePack, S-expression
+  printing for inspection); v5 session files are translated on open, never written.
+- **Followups** (§followups) go to `packages/struct/TODO.md` once it exists; until then to the open work folder's
+  `state.md`.
+- **Headers**: the Mol\* header with the year and `@author` lines; otherwise the root `AGENTS.md` rule.
+- **Lane models** (§model-per-task): Sonnet as the fast model for scoped lanes (fixes, mocks, splits, fast reviews);
+  the strong model for design-heavy lanes and strong reviews.
+- **Features are invariant**: the features list and the edge-case catalog say what the viewer does, never which viewer
+  did it before. Why: the author, 2026-11-24.
+- **Mocks** (§interactive-mocks): in the Storybook under `Struct*/Viewer/Design/Mocks/`, design pages under
+  `Struct*/Viewer/Design/`; no package imports a mock, and the merge that lands the built view deletes it.
+- **The Storybook's Design pages follow the designs** (as in Seq\*): a design change a reader of the package needs is
+  folded into its page under `Struct*/Viewer/Design` in the same change; the pages never cite `.scaffolds/struct/`.
+- **A fold-back at every close** (tightens §reconcile-before-merge): every close writes `foldback.md` with the author's
+  decision on its own line.
+- **The novice pass is standing** (tightens §used-before-done's "may"): every slice that draws.
+
+## Open items
+
+`packages/struct/TODO.md` once it exists (§followups).
