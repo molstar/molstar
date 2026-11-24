@@ -88,9 +88,9 @@ Things that belong together visually share a column; each column is a token, so 
   (`--msui-level`). Why so small: a tree goes several levels deep in a narrow panel.
 - **One label column** for every form (`.msui-form`): `--msui-label` (112px), or wider when a form's longest label needs
   it, up to about half the form's width; in a narrow form, at most 40% of it (the form is a size container), so the
-  values keep room at a docked group's least width; one width for the whole form, so values line up across its sections. Labels
-  never wrap: a label past the cap stays on one line and fades at its end, with its full text in its tooltip. Why: a
-  wrapped label makes a row two or three rows tall and breaks the form's rhythm; a field's label is the name of a
+  values keep room at a docked group's least width; one width for the whole form, so values line up across its sections.
+  Labels never wrap: a label past the cap stays on one line and fades at its end, with its full text in its tooltip.
+  Why: a wrapped label makes a row two or three rows tall and breaks the form's rhythm; a field's label is the name of a
   parameter, recognizable from its start.
 - **Nested form levels keep one value column.** A group, a choice's settings, an advanced fold or a list item inside a
   form is a level deeper: its labels indent by a form level (`--msui-form-indent`, 12px: form labels have no icon to
@@ -215,9 +215,9 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
 - The title is md (14/20), strong, one line, fading when cut (§2); the header's parts are a unit apart.
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
-  the body's gap and `ViewStack`'s default); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the outermost `ViewStack` fills the
-  body; a stack inside it takes its content's height, so nothing below a fold moves when the fold opens. An open
-  section has a unit under its header and two at its bottom (`Expandable`).
+  the body's gap and `ViewStack`'s default); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the
+  outermost `ViewStack` fills the body; a stack inside it takes its content's height, so nothing below a fold moves when
+  the fold opens. An open section has a unit under its header and two at its bottom (`Expandable`).
 - `ViewEmpty` pads two units around its line and its action; `ViewHeading` two units above it, xs strong muted.
 
 ### 8.4 Composition
