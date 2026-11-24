@@ -7,73 +7,122 @@
  */
 
 // The Selection mock's views: a fake canvas of clickable residues implementing the gesture matrix, the selection bar
-// over it (with Restore after a clear), and the Selection panel (history, named selections). Crude on purpose.
+// over it (a toolbar pill with Restore after a clear), and the Selection panel: the selection (a summary block) and the
+// actions on it, each a folded well whose Apply runs its command with `{ selection: true }` as the target
+// (views.md Selection, selection.md "Acting on the selection"). Drawn only from `@molstar/ui`'s components.
 
-import { derive, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import {
-  type ContextMenuItem,
-  openContextMenu,
-  openMenuBeside,
-} from '@molstar/ui/components/context-menu/context-menu';
-import { Icon } from '@molstar/ui/components/icon/icon';
-import { Segmented } from '@molstar/ui/components/segmented/segmented';
+import { Caption } from '@molstar/ui/components/caption/caption';
+import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { Expandable } from '@molstar/ui/components/expandable/expandable';
+import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
+import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { CommandMenu } from '@molstar/ui/components/command-menu/command-menu';
+import { Segmented, type SegmentedOption } from '@molstar/ui/components/segmented/segmented';
+import { type SwatchOption, Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { For, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewEmpty, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import {
+  Toolbar,
+  type ToolbarFace,
+  type ToolbarGroup,
+  type ToolbarMenuRow,
+} from '@molstar/ui/components/toolbar/toolbar';
+import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
+import { type Child, domView, effect, For, onCleanup, Show } from '@molstar/ui/dom';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
+import { ViewEmpty, ViewError, ViewFrame, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { colorForm, selectionCommands } from './selection-commands.js';
 import {
   addressOf,
   atomsOf,
   byId,
   chainColor,
   type ClickMode,
+  focusColor,
   type Granularity,
+  hoverColor,
   isMac,
   type Kind,
+  type Layer,
+  type LayerKind,
   labelOf,
   ligandColor,
+  type MeasureKind,
+  measureNeeds,
   residues,
   restoreToastMs,
   SelectionMock,
+  selectionColor,
+  swatchNames,
   swatches,
+  themeNames,
   themes,
   withTarget,
 } from './selection-mock.js';
 
 const mod = isMac() ? '⌘' : 'Ctrl';
-const kindNames: [Kind, string][] = [
-  ['cartoon', 'Cartoon'],
-  ['ball-and-stick', 'Ball & stick'],
-  ['spacefill', 'Spacefill'],
-  ['molecular-surface', 'Surface'],
+
+/** The representation types as the type strip (the common types: `viewerSpec.inspector.commonTypes`). */
+const kindOptions: SegmentedOption<Kind>[] = [
+  { value: 'cartoon', label: 'Cartoon', icon: 'cartoon' },
+  { value: 'ball-and-stick', label: 'Ball & stick', icon: 'ball-and-stick' },
+  { value: 'spacefill', label: 'Spacefill', icon: 'spacefill' },
+  { value: 'molecular-surface', label: 'Surface', icon: 'surface' },
 ];
 
-const floating =
-  'position: absolute; display: flex; align-items: center; gap: var(--msui-space-2); padding: var(--msui-space-2); background: var(--msui-surface-raised); border: 1px solid var(--msui-line); border-radius: var(--msui-radius-lg); box-shadow: var(--msui-shadow-float); z-index: 2;';
+const kindNames: [Kind, string][] = kindOptions.map((o) => [o.value, o.label]);
+
+/** The color shortcuts: eight colors and the three themes, as painted tiles (data colors). */
+const colorOptions: SwatchOption<string>[] = [
+  ...swatches.map((c, i) => ({ value: `c:${c}`, label: swatchNames[i], colors: [c] })),
+  { value: 't:chain-id', label: themeNames['chain-id'], colors: [chainColor.A, chainColor.B] },
+  { value: 't:residue-name', label: themeNames['residue-name'], colors: swatches.slice(0, 5) },
+  { value: 't:uniform', label: themeNames.uniform, colors: ['#bab0ac'], dot: true },
+];
+
+const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
 
 // --- The canvas ---
+
+function look(m: SelectionMock, id: string, layers: readonly Layer[]) {
+  const r = byId.get(id)!;
+  let color = r.ligand ? ligandColor : chainColor[r.chain];
+  let alpha = 1;
+  let glow = false;
+  for (const l of layers) {
+    if (!l.ids.includes(id)) continue;
+    if (l.kind === 'color') color = l.theme ? (themes[l.theme] ?? themes['chain-id'])(r) : (l.color ?? color);
+    else if (l.kind === 'transparency') alpha = 1 - (l.amount ?? 0);
+    else if (l.kind === 'glow') glow = !!l.amount;
+  }
+  return { color, alpha, glow };
+}
 
 function dotStyle(m: SelectionMock, id: string) {
   const r = byId.get(id)!;
   return derive(
-    [m.selected, m.paint, m.hidden, m.kinds, m.hover, m.focusIds],
-    (sel, paint, hidden, kinds, hover, focus) => {
+    [m.selected, m.layers, m.hidden, m.kinds, m.hover, m.focusIds],
+    (sel, layers, hidden, kinds, hover, focus) => {
       const kind = kinds.get(id) ?? (r.ligand ? 'ball-and-stick' : 'cartoon');
       const size =
         kind === 'spacefill' ? 1.9 : kind === 'molecular-surface' ? 2.4 : kind === 'ball-and-stick' ? 1.15 : 1;
-      const color = paint.get(id) ?? (r.ligand ? ligandColor : chainColor[r.chain]);
-      const ring = sel.has(id)
-        ? 'box-shadow: 0 0 0 3px var(--msui-accent), 0 0 0 5px var(--msui-bg);'
-        : hover === id
-          ? 'box-shadow: 0 0 0 3px var(--msui-text-subtle);'
-          : '';
-      const focused = focus.includes(id) ? 'outline: 2px dashed var(--msui-warning); outline-offset: 6px;' : '';
-      return `left: ${r.x}%; top: ${r.y}%; width: calc(var(--dot) * ${size}); height: calc(var(--dot) * ${size}); background: ${color}; opacity: ${hidden.has(id) ? 0.12 : kind === 'molecular-surface' ? 0.75 : 1}; border-radius: ${kind === 'cartoon' ? '3px' : '50%'}; ${ring} ${focused}`;
+      const { color, alpha, glow } = look(m, id, layers);
+      const rings = [
+        sel.has(id) ? `0 0 0 3px ${selectionColor}` : hover === id ? `0 0 0 3px ${hoverColor}` : '',
+        glow ? `0 0 10px 4px ${color}` : '',
+      ].filter(Boolean);
+      const focused = focus.includes(id) ? `outline: 2px dashed ${focusColor}; outline-offset: 6px;` : '';
+      const opacity = hidden.has(id) ? 0.12 : (kind === 'molecular-surface' ? 0.75 : 1) * alpha;
+      return `left: ${r.x}%; top: ${r.y}%; width: calc(var(--dot) * ${size}); height: calc(var(--dot) * ${size}); background: ${color}; opacity: ${opacity}; border-radius: ${kind === 'cartoon' ? '3px' : '50%'}; ${rings.length ? `box-shadow: ${rings.join(', ')};` : ''} ${focused}`;
     },
   );
 }
 
-/** The fake canvas: residues as dots; the pointer's press, drag and click, the matrix's click cells. */
+/** The fake canvas: residues as dots (data drawn in a 3D region); the pointer's press, drag and click. */
 export function FakeCanvas(props: { mock: SelectionMock; dot?: string }) {
   const m = props.mock;
   let el!: HTMLElement;
@@ -86,9 +135,9 @@ export function FakeCanvas(props: { mock: SelectionMock; dot?: string }) {
   const slop = (type: string) => (type === 'touch' ? m.touchSlopPx : m.slopPx.value);
 
   const atomMenu = (at: { x: number; y: number }, id: string | undefined) => {
-    if (!id) return openContextMenu(el, at, canvasMenu(m));
+    if (!id) return openContextMenu(rootOf(el), at, canvasMenu(m));
     m.hover.set(id);
-    return openContextMenu(el, at, atomMenuItems(m, id));
+    return openContextMenu(rootOf(el), at, atomMenuItems(m, id));
   };
 
   return (
@@ -203,29 +252,21 @@ export function FakeCanvas(props: { mock: SelectionMock; dot?: string }) {
           />
         ))}
       </div>
-      <span style="position: absolute; left: 64%; top: 8%; transform: translateX(-50%); font-size: var(--msui-text-xs); color: var(--msui-text-subtle); pointer-events: none;">
-        REA 200
-      </span>
-      <Show when={m.hover}>
-        {(id) => (
-          <span style="position: absolute; left: var(--msui-space-3); bottom: var(--msui-space-3); padding: var(--msui-space-1) var(--msui-space-2); background: var(--msui-surface-raised); border: 1px solid var(--msui-line); border-radius: var(--msui-radius-md); font-size: var(--msui-text-xs); pointer-events: none;">
-            {labelOf([id])} · {byId.get(id)!.atoms} atoms
-          </span>
-        )}
-      </Show>
+      {/* The hover label: the canvas's own tag (a floating label is the shell's, proposed). */}
+      <div style="position: absolute; left: var(--msui-space-3); bottom: var(--msui-space-3); pointer-events: none;">
+        <Show when={m.hover}>{(id) => <Caption label={labelOf([id])} value={`${byId.get(id)!.atoms} atoms`} />}</Show>
+      </div>
     </div>
   );
 }
 
 // --- The menus ---
 
+const colorLayer = (m: SelectionMock, ids: readonly string[], color: string) =>
+  m.run('representation.add-layer', withTarget(ids, { kind: 'color', color }));
+
 function colorItems(m: SelectionMock, ids: readonly string[]): ContextMenuItem[] {
-  const names = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Brown', 'Gray'];
-  return swatches.map((c, i) => ({
-    id: `color-${i}`,
-    label: names[i],
-    run: () => m.run('representation.color', withTarget(ids, { color: c })),
-  }));
+  return swatches.map((c, i) => ({ id: `color-${i}`, label: swatchNames[i], run: () => void colorLayer(m, ids, c) }));
 }
 
 function atomMenuItems(m: SelectionMock, id: string): ContextMenuItem[] {
@@ -286,32 +327,78 @@ function canvasMenu(m: SelectionMock): ContextMenuItem[] {
 
 // --- The toolbar's mode and granularity ---
 
-export function ModeStrip(props: { mock: SelectionMock }) {
+const pickIcon: Record<Granularity, IconName> = { residue: 'pick-residue', chain: 'pick-chain' };
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** One of a single choice as menu rows: the current one in the picked state. */
+function choiceRows<T extends string>(
+  value: State<T>,
+  group: string,
+  heading: string,
+  options: readonly (readonly [T, string, IconName?])[],
+  set: (v: T) => void,
+): ToolbarMenuRow[] {
+  return options.map(([id, label, icon], i) => ({
+    id: `${group}-${id}`,
+    label,
+    ...(icon ? { icon } : {}),
+    group,
+    ...(i === 0 ? { heading } : {}),
+    choice: true,
+    pressed: derive(value, (v) => v === id),
+    run: () => set(id),
+  }));
+}
+
+/** The click mode and what a click picks: one select button, its picking level a badge, both choices in its menu. */
+export function ModeToolbar(props: { mock: SelectionMock }) {
   const m = props.mock;
-  return (
-    <div style={`${floating} top: var(--msui-space-3); left: var(--msui-space-3);`}>
-      <Segmented<ClickMode>
-        label="Click"
-        size="sm"
-        options={[
-          { value: 'select', label: 'Select' },
-          { value: 'interact', label: 'Interact' },
-        ]}
-        value={m.mode}
-        onChange={(mode) => m.run('selection.set-mode', { mode })}
-      />
-      <Segmented<Granularity>
-        label="Picks"
-        size="sm"
-        options={[
-          { value: 'residue', label: 'Residue' },
-          { value: 'chain', label: 'Chain' },
-        ]}
-        value={m.granularity}
-        onChange={(granularity) => m.run('selection.set-granularity', { granularity })}
-      />
-    </div>
-  );
+  const groups: ToolbarGroup[] = [
+    {
+      id: 'click',
+      label: 'Click',
+      items: [
+        {
+          id: 'mode',
+          icon: 'mouse-pointer-click',
+          title: 'Select',
+          face: derive(
+            [m.mode, m.granularity],
+            (mode, g): ToolbarFace => ({
+              icon: 'mouse-pointer-click',
+              title: mode === 'select' ? `Select: ${cap(g)}` : 'Interact',
+            }),
+          ),
+          pressed: derive(m.mode, (x) => x === 'select'),
+          badge: derive(m.granularity, (g) => pickIcon[g]),
+          run: () => m.run('selection.set-mode', { mode: m.mode.value === 'select' ? 'interact' : 'select' }),
+          menu: [
+            ...choiceRows<ClickMode>(
+              m.mode,
+              'mode',
+              'Click',
+              [
+                ['select', 'Select'],
+                ['interact', 'Interact'],
+              ],
+              (mode) => void m.run('selection.set-mode', { mode }),
+            ),
+            ...choiceRows<Granularity>(
+              m.granularity,
+              'picks',
+              'Picks',
+              [
+                ['residue', 'Residue', 'pick-residue'],
+                ['chain', 'Chain', 'pick-chain'],
+              ],
+              (granularity) => void m.run('selection.set-granularity', { granularity }),
+            ),
+          ],
+        },
+      ],
+    },
+  ];
+  return <Toolbar groups={groups} grouping="separators" elevated menuSide="below" aria-label="Selecting" />;
 }
 
 // --- The selection bar ---
@@ -326,99 +413,93 @@ export function structureRows(m: SelectionMock): { name: string; text: string }[
   return rows;
 }
 
-export function SelectionBar(props: { mock: SelectionMock; compact?: boolean; root: () => HTMLElement }) {
+/** The quick subset of the actions, over the canvas; its More opens the matching section of the panel. */
+export function SelectionBar(props: { mock: SelectionMock; compact?: boolean }) {
   const m = props.mock;
+  // Color and Show as open the command menu at their group, the selection the target (ux-principles §3).
+  const manager = selectionCommands(m);
   const tray = new State<'color' | 'show' | undefined>(undefined);
-  const sel = () => m.ids;
   const act = (cmd: string, rest?: object) => {
-    m.run(cmd, withTarget(sel(), rest));
+    m.run(cmd, m.selArgs(rest));
     tray.set(undefined);
   };
-  const compact = props.compact;
-  const btn = (
-    label: string,
-    icon: Parameters<typeof Icon>[0]['name'],
-    onClick: (e: MouseEvent) => void,
-    pressed?: State<boolean>,
-  ) =>
-    compact ? (
-      <Button size="sm" variant="ghost" icon={<Icon name={icon} />} title={label} onClick={onClick} pressed={pressed} />
-    ) : (
-      <Button size="sm" variant="ghost" icon={<Icon name={icon} />} onClick={onClick} pressed={pressed}>
-        {label}
-      </Button>
-    );
+  const open = (group: 'color' | 'show') => () => tray.set(tray.value === group ? undefined : group);
+
+  const bar = derive([m.summary, m.focusIds], (s, focus): ToolbarGroup[] => [
+    {
+      id: 'selection',
+      label: 'Selection',
+      items: [
+        {
+          id: 'summary',
+          icon: 'mouse-pointer-2',
+          title: s.label,
+          ...(props.compact ? {} : { caption: s.label }),
+          menu: summaryMenu(m, s.perStructure.length),
+        },
+      ],
+    },
+    {
+      id: 'actions',
+      label: 'Actions',
+      items: [
+        {
+          id: 'color',
+          icon: 'palette',
+          title: 'Color',
+          pressed: derive(tray, (t) => t === 'color'),
+          run: open('color'),
+        },
+        {
+          id: 'show',
+          icon: 'box',
+          title: 'Show as',
+          pressed: derive(tray, (t) => t === 'show'),
+          run: open('show'),
+        },
+        { id: 'hide', icon: 'eye-off', title: 'Hide', run: () => act('representation.hide') },
+      ],
+    },
+    {
+      id: 'end',
+      label: 'Clear',
+      items: [
+        ...(focus.length
+          ? [{ id: 'unfocus', icon: 'scan' as const, title: 'Unfocus', run: () => void m.run('focus.clear') }]
+          : []),
+        {
+          id: 'clear',
+          icon: 'x',
+          title: 'Clear',
+          run: () => {
+            tray.set(undefined);
+            m.clear();
+          },
+        },
+      ],
+    },
+  ]);
+
   return (
     <>
       <Show when={derive([m.summary, m.toast], (s, t) => !s.empty && !t)}>
         {() => (
           <div
-            style={`${floating} right: var(--msui-space-3); bottom: var(--msui-space-3); flex-direction: column; align-items: stretch;`}
+            style="position: absolute; right: var(--msui-space-3); bottom: var(--msui-space-3);"
             data-mock="selection-bar"
           >
-            <Show when={tray}>
-              {(which) => (
-                <div style="display: flex; flex-wrap: wrap; gap: var(--msui-space-2); padding-bottom: var(--msui-space-1);">
-                  {which === 'color' ? (
-                    <>
-                      {swatches.map((c) => (
-                        <button
-                          type="button"
-                          aria-label={`Color ${c}`}
-                          style={`width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--msui-line-strong); background: ${c}; cursor: pointer;`}
-                          onClick={() => act('representation.color', { color: c })}
-                        />
-                      ))}
-                      <Button
-                        size="sm"
-                        onClick={(e: MouseEvent) =>
-                          openMenuBeside(
-                            props.root(),
-                            e.currentTarget as Element,
-                            Object.keys(themes).map((theme) => ({
-                              id: theme,
-                              label: theme,
-                              run: () => act('representation.color', { theme }),
-                            })),
-                          )
-                        }
-                      >
-                        Color by…
-                      </Button>
-                    </>
-                  ) : (
-                    <Segmented<Kind>
-                      size="sm"
-                      aria-label="Show as"
-                      options={kindNames.map(([value, label]) => ({ value, label }))}
-                      value={'cartoon' as Kind}
-                      onChange={(type) => act('representation.set', { type })}
-                    />
-                  )}
-                </div>
-              )}
-            </Show>
-            <div style="display: flex; align-items: center; gap: var(--msui-space-1);">
-              <Button
-                size="sm"
-                onClick={(e: MouseEvent) =>
-                  openMenuBeside(props.root(), e.currentTarget as Element, summaryMenu(m, act))
-                }
-              >
-                {derive(m.summary, (s) => s.label)} ▾
-              </Button>
-              {btn('Color', 'palette', () => tray.set(tray.value === 'color' ? undefined : 'color'))}
-              {btn('Show as', 'box', () => tray.set(tray.value === 'show' ? undefined : 'show'))}
-              {btn('Hide', 'eye-off', () => act('representation.hide'))}
-              <Show when={derive(m.focusIds, (f) => f.length > 0)}>
-                {() => btn('Unfocus', 'scan', () => void m.run('focus.clear'))}
-              </Show>
-              {btn('Clear', 'x', () => {
-                tray.set(undefined);
-                m.clear();
-              })}
-            </div>
+            <Toolbar groups={bar} grouping="separators" elevated menuSide="above" aria-label="Selection actions" />
           </div>
+        )}
+      </Show>
+      <Show when={tray}>
+        {(group) => (
+          <CommandMenu
+            manager={manager}
+            group={group}
+            forms={{ 'representation.color': colorForm }}
+            onClose={() => tray.set(undefined)}
+          />
         )}
       </Show>
       <RestoreToast mock={m} />
@@ -426,24 +507,24 @@ export function SelectionBar(props: { mock: SelectionMock; compact?: boolean; ro
   );
 }
 
-function summaryMenu(m: SelectionMock, act: (cmd: string, rest?: object) => void): ContextMenuItem[] {
+function summaryMenu(m: SelectionMock, structures: number): ToolbarMenuRow[] {
   return [
     ...structureRows(m).map((r) => ({
       id: `s-${r.name}`,
       label: r.text,
-      disabled: 'Structures in the selection',
-      run() {},
+      group: 'structures',
+      ...(r.name === structureRows(m)[0]?.name && structures > 0 ? { heading: 'In the selection' } : {}),
+      disabled: true,
     })),
-    { id: 'focus', label: 'Focus', icon: 'focus', separated: true, run: () => m.focus(m.ids) },
-    { id: 'scene', label: 'Show in Scene', run: () => act('view.show-section', { section: 'scene' }) },
-    { id: 'component', label: 'Make a component', run: () => act('component.add') },
-    { id: 'measure', label: 'Measure', icon: 'ruler', run: () => act('measurement.start') },
-    { id: 'clip', label: 'Clip…', run: () => act('clipping.add') },
+    { id: 'focus', label: 'Focus', icon: 'focus' as const, group: 'acts', run: () => void m.focusSelection() },
+    { id: 'component', label: 'Make a component', group: 'acts', run: () => m.openSection('component') },
+    { id: 'measure', label: 'Measure', icon: 'ruler' as const, group: 'acts', run: () => m.openSection('measure') },
+    { id: 'clip', label: 'Clip…', group: 'acts', run: () => m.openSection('clip') },
     {
       id: 'more',
       label: 'More in Selection',
-      separated: true,
-      run: () => act('view.show-section', { section: 'selection' }),
+      group: 'more',
+      run: () => m.run('view.show-section', { section: 'selection' }),
     },
   ];
 }
@@ -451,173 +532,781 @@ function summaryMenu(m: SelectionMock, act: (cmd: string, rest?: object) => void
 /** "Selection cleared · Restore", in the bar's place for `config.selection.restoreToastMs` (A5). */
 function RestoreToast(props: { mock: SelectionMock }) {
   const m = props.mock;
+  const groups: ToolbarGroup[] = [
+    {
+      id: 'restore',
+      label: 'Selection cleared',
+      items: [
+        {
+          id: 'restore',
+          icon: 'undo-2',
+          title: `Restore the selection (shown for ${restoreToastMs / 1000} s)`,
+          caption: 'Selection cleared · Restore',
+          run: () => m.restore(),
+        },
+      ],
+    },
+  ];
   return (
-    <>
-      <style>{`@keyframes struct-mock-toast { from { transform: scaleX(1); } to { transform: scaleX(0); } }`}</style>
-      <Show when={derive([m.toast, m.summary], (t, s) => t && s.empty)}>
-        {() => (
-          <div
-            style={`${floating} right: var(--msui-space-3); bottom: var(--msui-space-3); overflow: hidden;`}
-            data-mock="restore-toast"
-          >
-            <span style="padding: 0 var(--msui-space-2);">Selection cleared</span>
-            <Button size="sm" variant="primary" icon={<Icon name="undo-2" />} onClick={() => m.restore()}>
-              Restore
-            </Button>
-            <span
-              style={`position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--msui-accent); transform-origin: left; animation: struct-mock-toast ${restoreToastMs}ms linear forwards;`}
-            />
-          </div>
-        )}
-      </Show>
-    </>
+    <Show when={derive([m.toast, m.summary], (t, s) => t && s.empty)}>
+      {() => (
+        <div
+          style="position: absolute; right: var(--msui-space-3); bottom: var(--msui-space-3);"
+          data-mock="restore-toast"
+        >
+          <Toolbar groups={groups} grouping="separators" elevated menuSide="above" aria-label="Restore" />
+        </div>
+      )}
+    </Show>
+  );
+}
+
+// --- A docked view ---
+
+let nextView = 0;
+
+/** A real view frame at a docked panel's width (the shell hosts it in the built viewer). */
+export function PanelFrame(props: {
+  title: string;
+  kind?: string | ReadonlyState<string>;
+  actions?: () => Child;
+  width?: number;
+  body: () => Child;
+}) {
+  const shell = new ShellModel();
+  const id = `struct-selection-mock-${nextView++}`;
+  const def: ShellViewDef = {
+    id,
+    title: props.title,
+    kind: props.kind,
+    icon: 'mouse-pointer-2',
+    actions: props.actions ? domView(props.actions) : undefined,
+    render: domView(props.body),
+  };
+  shell.registerViews([def]);
+  return (
+    <div
+      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
+      data-tip-edge="right"
+      style={`display: flex; flex-direction: column; flex: none; width: ${props.width ?? 340}px; min-height: 0; background: var(--msui-surface); box-shadow: 1px 0 0 var(--msui-line);`}
+    >
+      <ViewFrame shell={shell} ref={id} def={def} placement="docked" />
+    </div>
   );
 }
 
 // --- The Selection panel ---
 
-function StructureLines(props: { mock: SelectionMock }) {
+/** What a section says after its Apply ("Colored 8 residues"), the failure it ran into; both clear with the selection. */
+function outcome(m: SelectionMock) {
+  const said = new State<string | undefined>(undefined);
+  const failed = new State<string | undefined>(undefined);
+  effect(m.summary, () => {
+    said.set(undefined);
+    failed.set(undefined);
+  });
+  const run = (id: string, args: object) => {
+    const r = m.run(id, args);
+    failed.set(r.ok ? undefined : r.message);
+    said.set(r.ok ? ((r.value as string | undefined) ?? 'Done') : undefined);
+    return r;
+  };
+  /** The footer's quiet line: what was just done, else what the section would act on. */
+  const info = derive([said, m.summary], (s, sum) => s ?? (sum.empty ? 'Select something first' : sum.label));
+  return { run, info, failed };
+}
+
+const Failed = (props: { failed: State<string | undefined> }) => (
+  <Show when={props.failed}>{(message) => <ViewError>{message}</ViewError>}</Show>
+);
+
+const empty = (m: SelectionMock) => derive(m.summary, (s) => s.empty);
+
+function ColorSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>; onToggle: (o: boolean) => void }) {
   const m = props.mock;
+  const { run, info, failed } = outcome(m);
+  const kind = new State<LayerKind>('color');
+  const pick = new State<string>(colorOptions[0].value);
+  const forms = {
+    transparency: new ParamsFormModel({
+      amount: PD.Numeric(50, { min: 0, max: 100, step: 1 }, { label: 'Transparency' }),
+    }),
+    glow: new ParamsFormModel({
+      glow: PD.Boolean(true, { label: 'Glow' }),
+      strength: PD.Numeric(1, { min: 0, max: 3, step: 0.1 }, { label: 'Strength' }),
+    }),
+    material: new ParamsFormModel({
+      material: PD.Select(
+        'plastic',
+        [
+          ['plastic', 'Plastic'],
+          ['metallic', 'Metallic'],
+          ['matte', 'Matte'],
+        ],
+        { label: 'Material' },
+      ),
+    }),
+  };
+  const apply = () => {
+    const k = kind.value;
+    if (k === 'color') {
+      const v = pick.value;
+      run(
+        'representation.add-layer',
+        m.selArgs(v.startsWith('c:') ? { kind: k, color: v.slice(2) } : { kind: k, theme: v.slice(2) }),
+      );
+    } else if (k === 'transparency')
+      run('representation.add-layer', m.selArgs({ kind: k, amount: forms.transparency.values.value.amount / 100 }));
+    else if (k === 'glow')
+      run(
+        'representation.add-layer',
+        m.selArgs({ kind: k, amount: forms.glow.values.value.glow ? forms.glow.values.value.strength : 0 }),
+      );
+    else run('representation.add-layer', m.selArgs({ kind: k, material: forms.material.values.value.material }));
+  };
   return (
-    <div style="display: grid; gap: var(--msui-space-1); color: var(--msui-text-muted); padding: 0 var(--msui-space-3);">
-      <For each={derive(m.summary, () => structureRows(m))} by={(r) => r.name + r.text}>
-        {(r) => <span>{r.text}</span>}
-      </For>
-    </div>
+    <Expandable
+      title="Color, transparency, glow"
+      open={props.open}
+      onToggle={props.onToggle}
+      trailing={derive(m.layers, (l) => (l.length ? `${l.length} applied` : ''))}
+      footer={() => (
+        <ActionFooter
+          label="Apply"
+          info={info}
+          disabled={empty(m)}
+          onApply={apply}
+          onReset={() => {
+            pick.set(colorOptions[0].value);
+            forms.transparency.reset();
+            forms.glow.reset();
+            forms.material.reset();
+          }}
+          secondary={{ label: 'Clear all', onClick: () => void m.run('representation.clear-layers') }}
+        />
+      )}
+    >
+      {() => (
+        <ViewStack>
+          <div class="msui-block">
+            <Segmented<LayerKind>
+              aria-label="Change"
+              options={[
+                { value: 'color', label: 'Color' },
+                { value: 'transparency', label: 'Transparency' },
+                { value: 'glow', label: 'Glow' },
+                { value: 'material', label: 'Material' },
+              ]}
+              value={kind}
+              size="sm"
+            />
+          </div>
+          <Show when={derive(kind, (k) => k === 'color')}>
+            {() => (
+              <div class="msui-block">
+                <Swatches label="Color" options={colorOptions} value={pick} />
+              </div>
+            )}
+          </Show>
+          <Show when={derive(kind, (k) => k === 'transparency')}>
+            {() => <ParamsForm form={forms.transparency} units={{ amount: '%' }} />}
+          </Show>
+          <Show when={derive(kind, (k) => k === 'glow')}>{() => <ParamsForm form={forms.glow} />}</Show>
+          <Show when={derive(kind, (k) => k === 'material')}>{() => <ParamsForm form={forms.material} />}</Show>
+          <Failed failed={failed} />
+          <Show when={derive(m.layers, (l) => l.length > 0)}>
+            {() => (
+              <>
+                <ViewHeading>Layers</ViewHeading>
+                <For each={m.layers} by={(l) => l.id}>
+                  {(l) => (
+                    <ViewRow
+                      icon={
+                        l.kind === 'color' ? (
+                          // A data swatch: the layer's color (a theme's first stop).
+                          <span
+                            style={`width: 12px; height: 12px; border-radius: var(--msui-radius-md); background: ${l.color ?? themes[l.theme ?? 'chain-id'](byId.get(l.ids[0])!)};`}
+                          />
+                        ) : (
+                          <Icon name={l.kind === 'glow' ? 'sparkles' : l.kind === 'material' ? 'layers' : 'eye'} />
+                        )
+                      }
+                      label={l.where}
+                      description={`${cap(l.kind)}: ${l.value}`}
+                      trailing={
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          icon={<Icon name="x" />}
+                          title="Remove"
+                          onClick={() => void m.run('representation.remove-layer', { layer: l.id })}
+                        />
+                      }
+                    />
+                  )}
+                </For>
+              </>
+            )}
+          </Show>
+        </ViewStack>
+      )}
+    </Expandable>
   );
 }
 
-export function SelectionPanel(props: { mock: SelectionMock; emptyHint?: boolean }) {
+function ShowAsSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>; onToggle: (o: boolean) => void }) {
+  const m = props.mock;
+  const { run, info, failed } = outcome(m);
+  const type = new State<Kind>('cartoon');
+  const mode = new State<'add' | 'replace'>('replace');
+  return (
+    <Expandable
+      title="Show as"
+      open={props.open}
+      onToggle={props.onToggle}
+      footer={() => (
+        <ActionFooter
+          label={derive(mode, (x) => (x === 'add' ? 'Add' : 'Replace'))}
+          info={info}
+          disabled={empty(m)}
+          onApply={() => void run('representation.set', m.selArgs({ type: type.value, mode: mode.value }))}
+          onReset={() => {
+            type.set('cartoon');
+            mode.set('replace');
+          }}
+        />
+      )}
+    >
+      {() => (
+        <ViewStack>
+          <div class="msui-block">
+            <Segmented<Kind> label="Type" options={kindOptions} value={type} iconOnly size="lg" />
+          </div>
+          <div class="msui-block">
+            <Segmented<'add' | 'replace'>
+              aria-label="Add or replace"
+              size="sm"
+              options={[
+                { value: 'replace', label: 'Replace' },
+                { value: 'add', label: 'Add' },
+              ]}
+              value={mode}
+            />
+          </div>
+          <Failed failed={failed} />
+        </ViewStack>
+      )}
+    </Expandable>
+  );
+}
+
+function ComponentSection(props: {
+  mock: SelectionMock;
+  open: ReadonlyState<boolean>;
+  onToggle: (o: boolean) => void;
+}) {
+  const m = props.mock;
+  const { run, info, failed } = outcome(m);
+  const form = new ParamsFormModel({
+    name: PD.Text('', { label: 'Name' }),
+    type: PD.Select(
+      'none',
+      [
+        ['none', 'None'],
+        ['polymer', 'Polymer'],
+        ['ligand', 'Ligand'],
+        ['pocket', 'Pocket'],
+      ],
+      { label: 'Type' },
+    ),
+  });
+  // The name starts from the selection's words ("8 residues").
+  effect(m.summary, (s) => form.set('name', s.empty ? '' : s.label));
+  return (
+    <Expandable
+      title="Make a component"
+      open={props.open}
+      onToggle={props.onToggle}
+      footer={() => (
+        <ActionFooter
+          label="Add"
+          info={info}
+          disabled={empty(m)}
+          onApply={() => void run('component.add', m.selArgs(form.values.value))}
+          onReset={() => form.reset()}
+        />
+      )}
+    >
+      {() => (
+        <ViewStack>
+          <ParamsForm form={form} />
+          <Failed failed={failed} />
+        </ViewStack>
+      )}
+    </Expandable>
+  );
+}
+
+const measureKinds: [MeasureKind, string][] = [
+  ['distance', 'Distance'],
+  ['angle', 'Angle'],
+  ['dihedral', 'Dihedral'],
+  ['label', 'Label'],
+];
+
+function MeasureSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>; onToggle: (o: boolean) => void }) {
+  const m = props.mock;
+  const { run, failed } = outcome(m);
+  const kind = new State<MeasureKind>('distance');
+  const count = derive(m.summary, () => m.ids.length);
+  // The kind the count fits is picked (a pick of another stays until the selection changes).
+  effect(count, (n) => {
+    const fit = measureKinds.find(([k]) => measureNeeds[k] === n)?.[0];
+    if (fit) kind.set(fit);
+  });
+  const unmet = derive([kind, count], (k, n) =>
+    n === measureNeeds[k]
+      ? undefined
+      : `A ${k} needs ${measureNeeds[k]} point${measureNeeds[k] > 1 ? 's' : ''}, ${n} picked`,
+  );
+  return (
+    <Expandable
+      title="Measure and label"
+      open={props.open}
+      onToggle={props.onToggle}
+      trailing={derive(m.measurements, (x) => (x.length ? `${x.length} made` : ''))}
+      footer={() => (
+        <ActionFooter
+          label="Add"
+          info={derive([unmet, m.summary], (u, s) => (s.empty ? 'Select something first' : (u ?? 'Ready')))}
+          disabled={derive([unmet, m.summary], (u, s) => s.empty || !!u)}
+          onApply={() => void run('measurement.add', m.selArgs({ kind: kind.value }))}
+        />
+      )}
+    >
+      {() => (
+        <ViewStack>
+          <Show when={derive(count, (n) => n > 0)}>
+            {() => (
+              <>
+                <ViewHeading>Points</ViewHeading>
+                <For
+                  each={derive(m.summary, () => m.ids.slice(0, 4).map((id, i) => ({ id, n: i + 1 })))}
+                  by={(p) => `${p.n}${p.id}`}
+                >
+                  {(p) => (
+                    <ViewRow
+                      icon="crosshair"
+                      label={`${p.n}  ${labelOf([p.id])}`}
+                      description={`${byId.get(p.id)!.atoms} atoms`}
+                    />
+                  )}
+                </For>
+                <Show when={derive(count, (n) => n > 4)}>
+                  {() => <ViewRow label={derive(count, (n) => `+ ${n - 4} more`)} />}
+                </Show>
+              </>
+            )}
+          </Show>
+          <Show when={count}>
+            {(n) => (
+              <div class="msui-block">
+                <Segmented<MeasureKind>
+                  aria-label="Measure"
+                  size="sm"
+                  options={measureKinds.map(([value, label]) => ({
+                    value,
+                    label,
+                    disabled:
+                      measureNeeds[value] === n
+                        ? false
+                        : `Needs ${measureNeeds[value]} point${measureNeeds[value] > 1 ? 's' : ''}, ${n} picked`,
+                  }))}
+                  value={kind}
+                />
+              </div>
+            )}
+          </Show>
+          <Failed failed={failed} />
+          <Show when={derive(m.measurements, (x) => x.length > 0)}>
+            {() => (
+              <>
+                <ViewHeading>Measurements</ViewHeading>
+                <For each={m.measurements} by={(x) => x.id}>
+                  {(x) => (
+                    <ViewRow
+                      icon="ruler"
+                      label={x.label}
+                      description={`${cap(x.kind)} ${x.value}`}
+                      trailing={
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          icon={<Icon name="x" />}
+                          title="Remove"
+                          onClick={() => void m.run('measurement.remove', { measurement: x.id })}
+                        />
+                      }
+                    />
+                  )}
+                </For>
+              </>
+            )}
+          </Show>
+        </ViewStack>
+      )}
+    </Expandable>
+  );
+}
+
+function ClipSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>; onToggle: (o: boolean) => void }) {
+  const m = props.mock;
+  const { run, info, failed } = outcome(m);
+  const mode = new State<'clip' | 'exclude'>('clip');
+  return (
+    <Expandable
+      title="Clipping"
+      open={props.open}
+      onToggle={props.onToggle}
+      footer={() => (
+        <ActionFooter
+          label="Apply"
+          info={info}
+          disabled={empty(m)}
+          onApply={() => void run('clipping.add', m.selArgs({ mode: mode.value }))}
+          onReset={() => mode.set('clip')}
+        />
+      )}
+    >
+      {() => (
+        <ViewStack>
+          <div class="msui-block">
+            <Segmented<'clip' | 'exclude'>
+              aria-label="Clip or exclude"
+              size="sm"
+              options={[
+                { value: 'clip', label: 'Clip to it' },
+                { value: 'exclude', label: 'Exclude it' },
+              ]}
+              value={mode}
+            />
+          </div>
+          <Failed failed={failed} />
+        </ViewStack>
+      )}
+    </Expandable>
+  );
+}
+
+function SuperposeSection(props: {
+  mock: SelectionMock;
+  open: ReadonlyState<boolean>;
+  onToggle: (o: boolean) => void;
+}) {
+  const m = props.mock;
+  const { run, failed } = outcome(m);
+  const form = new ParamsFormModel({
+    method: PD.Select(
+      'sequence',
+      [
+        ['sequence', 'Sequence alignment'],
+        ['structure', 'Structure alignment'],
+        ['pairs', 'By residue pairs'],
+      ],
+      { label: 'Method' },
+    ),
+  });
+  const parts = derive(m.summary, (s) =>
+    s.perStructure.slice(0, 5).map((p) => ({
+      name: p.structure,
+      reason: m.noContribution.has(p.structure) ? 'nothing selected in it' : `contributes ${p.label}`,
+      ok: !m.noContribution.has(p.structure),
+    })),
+  );
+  const contributing = derive(parts, (p) => p.filter((x) => x.ok).length);
+  const unmet = derive([contributing, m.summary], (n, s) =>
+    s.empty ? 'Select something first' : n < 2 ? `Needs 2 structures with a selection, ${n} has one` : undefined,
+  );
+  return (
+    <Expandable
+      title="Superpose"
+      open={props.open}
+      onToggle={props.onToggle}
+      footer={() => (
+        <ActionFooter
+          label="Superpose"
+          info={derive(unmet, (u) => u ?? 'Ready')}
+          disabled={derive(unmet, (u) => !!u)}
+          onApply={() => void run('superposition.run', m.selArgs({ method: form.values.value.method }))}
+          onReset={() => form.reset()}
+        />
+      )}
+    >
+      {() => (
+        <ViewStack>
+          <ParamsForm form={form} />
+          <For each={parts} by={(p) => p.name + p.reason}>
+            {(p) => <ViewRow icon={p.ok ? 'check' : 'circle-alert'} label={p.name} description={p.reason} />}
+          </For>
+          <Failed failed={failed} />
+        </ViewStack>
+      )}
+    </Expandable>
+  );
+}
+
+function FocusSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>; onToggle: (o: boolean) => void }) {
+  const m = props.mock;
+  const { run, info, failed } = outcome(m);
+  const form = new ParamsFormModel({
+    surroundings: PD.Numeric(5, { min: 0, max: 15, step: 0.5 }, { label: 'Surroundings' }),
+    interactions: PD.Boolean(true, { label: 'Show interactions' }),
+    dim: PD.Boolean(false, { label: 'Dim the rest' }),
+  });
+  return (
+    <Expandable
+      title="Focus"
+      open={props.open}
+      onToggle={props.onToggle}
+      trailing={derive(m.focusIds, (f) => (f.length ? 'focused' : ''))}
+      footer={() => (
+        <ActionFooter
+          label="Focus"
+          info={info}
+          disabled={empty(m)}
+          onApply={() => {
+            const r = m.focusSelection({ surroundings: form.values.value.surroundings });
+            if (!r.ok) run('focus.set', m.selArgs());
+          }}
+          onReset={() => form.reset()}
+          secondary={{ label: 'Keep this view', onClick: () => void run('focus.keep', {}) }}
+        />
+      )}
+    >
+      {() => (
+        <ViewStack>
+          <ParamsForm form={form} units={{ surroundings: 'Å' }} />
+          <Failed failed={failed} />
+        </ViewStack>
+      )}
+    </Expandable>
+  );
+}
+
+/** The summary's menu: the history, the named selections, and what changes the selection itself. */
+function openSummaryMenu(m: SelectionMock, anchor: Element) {
+  const history = [...m.history.value].reverse();
+  const items: ContextMenuItem[] = [
+    {
+      id: 'previous',
+      label: 'Previous selection',
+      icon: 'undo-2',
+      disabled: history.length ? undefined : 'No earlier selection yet',
+      run: () => void m.run('selection.previous'),
+    },
+    {
+      id: 'history',
+      label: 'History',
+      icon: 'history',
+      disabled: history.length ? undefined : 'No earlier selection yet',
+      run() {},
+      items: history.map((s, index) => ({
+        id: `h-${index}`,
+        label: `${s.label} · ${s.perStructure.map((p) => p.structure).join(', ')}`,
+        run: () => void m.run('selection.restore', { index }),
+      })),
+    },
+    {
+      id: 'named',
+      label: 'Named selections',
+      icon: 'save',
+      run() {},
+      items: [
+        ...m.named.value.map((n) => ({
+          id: `n-${n.name}`,
+          label: n.name,
+          run() {},
+          items: [
+            { id: 'apply', label: 'Apply', run: () => void m.run('selection.apply-named', { name: n.name }) },
+            { id: 'remove', label: 'Remove', run: () => void m.run('selection.remove-named', { name: n.name }) },
+          ],
+        })),
+        {
+          id: 'save',
+          label: 'Save as…',
+          separated: m.named.value.length > 0,
+          disabled: m.summary.value.empty ? 'Select something to name it' : undefined,
+          run: () => m.naming.set(true),
+        },
+      ],
+    },
+    { id: 'invert', label: 'Invert', separated: true, run: () => void m.run('selection.invert') },
+    { id: 'expand', label: 'Expand', run: () => void m.run('selection.expand') },
+    { id: 'around', label: 'Around', run: () => void m.run('selection.around', m.selArgs({ radius: 5 })) },
+  ];
+  const r = anchor.getBoundingClientRect();
+  openContextMenu(rootOf(anchor), { x: r.right, y: r.bottom + 4, alignEnd: true } as never, items);
+}
+
+/** The "Save as" row: a name and its Save, in the summary block while naming. */
+function SaveAs(props: { mock: SelectionMock }) {
   const m = props.mock;
   const name = new State('');
+  const save = () => {
+    const r = m.run('selection.save-named', { name: name.value });
+    if (r.ok) {
+      name.set('');
+      m.naming.set(false);
+    }
+  };
   return (
-    <div style="width: 300px; flex: none; overflow: auto; border-left: 1px solid var(--msui-line); background: var(--msui-surface);">
-      <ViewStack>
-        <ViewHeading>Selection</ViewHeading>
-        <Show
-          when={derive(m.summary, (s) => !s.empty)}
-          fallback={() => (
-            <ViewEmpty>Nothing selected. Turn on Select and click, or type a target: {mod}K select</ViewEmpty>
-          )}
-        >
-          {() => (
-            <>
-              <div style="padding: 0 var(--msui-space-3); font-weight: var(--msui-weight-strong);">
-                {derive(m.summary, (s) => `${s.label} · ${s.perStructure.reduce((n, p) => n + p.count, 0)} atoms`)}
-              </div>
-              <StructureLines mock={m} />
-              <div style="display: flex; gap: var(--msui-space-2); padding: 0 var(--msui-space-3);">
-                <Button size="sm" icon={<Icon name="focus" />} onClick={() => m.focus(m.ids)}>
-                  Focus
-                </Button>
-                <Button size="sm" icon={<Icon name="x" />} onClick={() => void m.clear()}>
-                  Clear
-                </Button>
-              </div>
-            </>
-          )}
-        </Show>
-
-        <ViewHeading>Previous selections</ViewHeading>
-        <div class="msui-list">
-          <For
-            each={derive(m.history, (h) => [...h].reverse().map((s, index) => ({ s, index })))}
-            by={(e) => e.s}
-            fallback={() => <div style="padding: 0 var(--msui-space-3); color: var(--msui-text-muted);">None yet.</div>}
-          >
-            {({ s, index }) => (
-              <ViewRow
-                icon="history"
-                label={s.label}
-                description={s.perStructure.map((p) => p.structure).join(', ')}
-                trailing={
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    icon={<Icon name="undo-2" />}
-                    title="Restore"
-                    onClick={() => m.run('selection.restore', { index })}
-                  />
-                }
-              />
-            )}
-          </For>
-        </div>
-
-        <ViewHeading>Named selections</ViewHeading>
-        <div style="display: flex; gap: var(--msui-space-2); padding: 0 var(--msui-space-3);">
-          <TextInput value={name} onInput={(v) => name.set(v)} placeholder="Name" onSubmit={() => save()} />
-          <Button
+    <Show when={m.naming}>
+      {() => (
+        <div class="msui-block" style="display: flex; gap: var(--msui-space-2);">
+          <TextInput
             size="sm"
-            variant="primary"
-            disabled={derive(m.summary, (s) => s.empty)}
-            title={derive(m.summary, (s) =>
-              s.empty ? 'Select something to name it' : 'Save the selection under this name',
-            )}
-            onClick={() => save()}
-          >
+            value={name}
+            onInput={(v) => name.set(v)}
+            placeholder="Name"
+            aria-label="Name"
+            onSubmit={save}
+          />
+          <Button size="sm" variant="primary" onClick={save}>
             Save
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Icon name="x" />}
+            title="Cancel"
+            onClick={() => m.naming.set(false)}
+          />
         </div>
-        <div class="msui-list">
-          <For
-            each={m.named}
-            by={(n) => n.name + n.ids.length}
-            fallback={() => (
-              <div style="padding: 0 var(--msui-space-3); color: var(--msui-text-muted);">No named selections.</div>
-            )}
-          >
-            {(n) => (
-              <ViewRow
-                icon="save"
-                label={n.name}
-                description={addressOf(n.ids)}
-                trailing={
-                  <>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      icon={<Icon name="mouse-pointer-2" />}
-                      title="Apply"
-                      onClick={() => m.run('selection.apply-named', { name: n.name })}
-                    />
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      icon={<Icon name="trash-2" />}
-                      title="Remove"
-                      onClick={() => m.run('selection.remove-named', { name: n.name })}
-                    />
-                  </>
-                }
-              />
-            )}
-          </For>
-        </div>
-      </ViewStack>
-    </div>
+      )}
+    </Show>
   );
-  function save() {
-    const r = m.run('selection.save-named', { name: name.value });
-    if (r.ok) name.set('');
-  }
 }
 
-/** The stage: the canvas, its mode strip, the bar and the gesture readout. */
+export function SelectionPanel(props: { mock: SelectionMock }) {
+  const m = props.mock;
+  // One open at a time (`viewerSpec.selection.oneOpen`), the first at the start; a "More" on the bar opens its section.
+  const opened = new State<string | undefined>('color');
+  effect(m.sectionRequest, (r) => r && opened.set(r.id));
+  const section = (id: string) => ({
+    open: derive(opened, (o) => o === id),
+    onToggle: (open: boolean) => opened.set(open ? id : opened.value === id ? undefined : opened.value),
+  });
+  const kind = derive(m.summary, (s) =>
+    s.empty ? '' : `${s.label} · ${s.perStructure.reduce((n, p) => n + p.count, 0).toLocaleString('en-US')} atoms`,
+  );
+  return (
+    <PanelFrame
+      title="Selection"
+      kind={kind}
+      actions={() => (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="locate" />}
+            title="Focus"
+            disabled={empty(m)}
+            onClick={() => void m.focusSelection()}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="x" />}
+            title="Clear"
+            disabled={empty(m)}
+            onClick={() => void m.clear()}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="ellipsis" />}
+            title="History, named selections and more"
+            onClick={(e: MouseEvent) => openSummaryMenu(m, e.currentTarget as Element)}
+          />
+        </>
+      )}
+      body={() => (
+        <ViewStack gap="sections">
+          <ViewStack>
+            <Show
+              when={derive(m.summary, (s) => !s.empty)}
+              fallback={() => (
+                <Show
+                  when={derive(m.mode, (x) => x === 'interact')}
+                  fallback={() => <ViewEmpty>Click atoms or residues, or type a target ({mod}K).</ViewEmpty>}
+                >
+                  {() => (
+                    <ViewEmpty
+                      action={
+                        <Button
+                          size="sm"
+                          icon={<Icon name="mouse-pointer-click" />}
+                          onClick={() => void m.run('selection.set-mode', { mode: 'select' })}
+                        >
+                          Select on the canvas
+                        </Button>
+                      }
+                    >
+                      Clicks on the canvas focus now. Switch to Select to pick atoms and residues, or pick residues in
+                      the sequence.
+                    </ViewEmpty>
+                  )}
+                </Show>
+              )}
+            >
+              {() => (
+                <For each={derive(m.summary, () => structureRows(m))} by={(r) => r.name + r.text}>
+                  {(r) => (
+                    <ViewRow
+                      icon={r.name === '+' ? undefined : 'box'}
+                      label={r.name === '+' ? r.text : r.name}
+                      description={r.name === '+' ? undefined : r.text.slice(r.name.length + 2)}
+                    />
+                  )}
+                </For>
+              )}
+            </Show>
+            <SaveAs mock={m} />
+          </ViewStack>
+          <ViewStack gap="sections">
+            <ColorSection mock={m} {...section('color')} />
+            <ShowAsSection mock={m} {...section('show')} />
+            <ComponentSection mock={m} {...section('component')} />
+            <MeasureSection mock={m} {...section('measure')} />
+            <ClipSection mock={m} {...section('clip')} />
+            <SuperposeSection mock={m} {...section('superpose')} />
+            <FocusSection mock={m} {...section('focus')} />
+          </ViewStack>
+        </ViewStack>
+      )}
+    />
+  );
+}
+
+/** The stage: the canvas, its mode toolbar, the bar and the gesture readout. */
 export function SelectionStage(props: { mock: SelectionMock; compact?: boolean }) {
   const m = props.mock;
-  let stage!: HTMLElement;
   return (
-    <div ref={(e: HTMLElement) => (stage = e)} style="position: relative; flex: 1; min-width: 0; display: flex;">
+    <div
+      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
+      style="position: relative; flex: 1; min-width: 0; display: flex;"
+    >
       <FakeCanvas mock={m} dot={props.compact ? '9px' : '14px'} />
-      <ModeStrip mock={m} />
-      <span
-        style="position: absolute; left: var(--msui-space-3); top: 52px; max-width: 60%; font-size: var(--msui-text-xs); color: var(--msui-text-muted); pointer-events: none;"
+      <div style="position: absolute; left: var(--msui-space-3); top: var(--msui-space-3);">
+        <ModeToolbar mock={m} />
+      </div>
+      <div
+        style="position: absolute; left: var(--msui-space-3); top: 52px; max-width: 60%; pointer-events: none;"
         data-mock="gesture"
       >
-        {m.gesture}
-      </span>
-      <SelectionBar mock={m} compact={props.compact} root={() => stage} />
+        <Caption label="Gesture" value={m.gesture} />
+      </div>
+      <SelectionBar mock={m} compact={props.compact} />
     </div>
   );
 }

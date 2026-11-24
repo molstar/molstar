@@ -15,8 +15,8 @@ more submodules will follow. Its first is the viewer, a new implementation built
 - "For now, no "agentic assistant support". We will still make everything "command-driven" though."
 - "We should add apps/struct-viewer which will be the "Default composition" of the viewer."
 - "We should still use the "spec composition", be able to compose a minimal plugin for users that want it."
-- "The whole plugin should work headlessly with UI being a thin layer. If people want, they should be able to have
-  their own custom UI easily. But our default one should be really good."
+- "The whole plugin should work headlessly with UI being a thin layer. If people want, they should be able to have their
+  own custom UI easily. But our default one should be really good."
 - Feature parity with the current new-UI viewer, with its UI and UX improvements ("the nicer screenshot UI, the
   selection tab, etc."), but "do not cite [it] in the design docs etc, because we will be deleting [it], and the base
   packages/{sequences, ai} too".
@@ -35,18 +35,18 @@ more submodules will follow. Its first is the viewer, a new implementation built
 
 ## Decisions
 
-- **Packages** (as recommended): a headless `@molstar/struct-plugin` (the context, managers, commands, spec
-  composition, MolViewSpec and SeqViewSpec loading; no DOM) and `@molstar/struct-viewer` (the default UI), in
+- **Packages** (as recommended): a headless `@molstar/struct-plugin` (the context, managers, commands, spec composition,
+  MolViewSpec and SeqViewSpec loading; no DOM) and `@molstar/struct-viewer` (the default UI), in
   `packages/struct/{plugin,viewer}`; the default composition is `apps/struct-viewer`.
 - **Scaffold**: `.scaffolds/struct/`, for the whole module (as recommended).
 - **Sessions**: "how about new session format based on core/src/repr? and maybe at least partially compatible with the
   v5 version (translate on open)". v5 session files are not a format of the viewer; they are translated on open.
 - **Classic plugin**: keep the state tree, transforms, Canvas3D and representations; rebuild the context, managers,
   behaviors' wiring, commands and layout (as recommended).
-- **The engine, wrapped** (2026-11-24, on the MolViewSpec loader needing the full plugin context): "ok .. i am
-  thinking for now, we wrap the basic plugincontext as a whole, but ignore most of its functinality." The plugin's
-  context wraps the Mol\* plugin engine whole; what is rebuilt is the plugin's own layer over it (models, commands,
-  events, the session), with the engine's parts replaced one by one later.
+- **The engine, wrapped** (2026-11-24, on the MolViewSpec loader needing the full plugin context): "ok .. i am thinking
+  for now, we wrap the basic plugincontext as a whole, but ignore most of its functinality." The plugin's context wraps
+  the Mol\* plugin engine whole; what is rebuilt is the plugin's own layer over it (models, commands, events, the
+  session), with the engine's parts replaced one by one later.
 - **Storybook**: a top-level Struct\* group. "Struct › Viewer › Design ... with mocks being another subfolder? because
   there will be "non ui" design components too": `Struct*/Viewer/Design/` holds the design pages, `Design/Mocks/` the UI
   mocks.
@@ -57,24 +57,23 @@ more submodules will follow. Its first is the viewer, a new implementation built
 - **Parametrized** (2026-11-24, on `settle()`'s fixed timeout): "should it get a parameter instead? in general, things
   should be parametrized."
 - **Events and rxjs** (2026-11-24, missing an event layer on the plugin): "a way for users to hook up to hover events
-  etc. [...] should be using core/src/reactive. Actually, we should move packages/plugin to core/src/reactive as part
-  of this."
-- **Views** (2026-11-24, on several canvases): "can we generalize this so that the plugin supports multiple canvases
-  out of the box? and perhaps just use 1 for now. i am torn about this... as it changes the data model a lot, and
-  perhaps should wait till 7.0"; then, to a plural API now, one view in v6, a scene per view in 7.0: "Yes, plural API
-  now".
-- **Events and behaviors** (2026-11-24): "some of these (like hover) are naturally behaviors .. but maybe we should
-  have both event and behavior/stateful version of these?"
+  etc. [...] should be using core/src/reactive. Actually, we should move packages/plugin to core/src/reactive as part of
+  this."
+- **Views** (2026-11-24, on several canvases): "can we generalize this so that the plugin supports multiple canvases out
+  of the box? and perhaps just use 1 for now. i am torn about this... as it changes the data model a lot, and perhaps
+  should wait till 7.0"; then, to a plural API now, one view in v6, a scene per view in 7.0: "Yes, plural API now".
+- **Events and behaviors** (2026-11-24): "some of these (like hover) are naturally behaviors .. but maybe we should have
+  both event and behavior/stateful version of these?"
 - **Review 1's decisions** (2026-11-24, "Yes, as recommended", to the consolidated review's A1 to A5):
   - A1: the engine's state tree is the truth for the `data` level in v6; the session tree is its serialized form,
-    written at save and read at open (refs mapped to `repr` ids at the edge); the plugin's own levels (selections,
-    view, snapshots, looks it owns) are `repr`-native. A spike before slice 1 lists the non-JSON params.
+    written at save and read at open (refs mapped to `repr` ids at the edge); the plugin's own levels (selections, view,
+    snapshots, looks it owns) are `repr`-native. A spike before slice 1 lists the non-JSON params.
   - A2: the engine moves off rxjs after the replaced viewer and its packages are deleted, in its own lane; until then
     one bridge file is the only rxjs in Struct\*.
   - A3: wrapped presets apply for real (one undo step, no hover preview), pure presets preview; the engine gains
     attaching a canvas after a load; highlight channels are a plugin concept, one mark in 3D in v6; the read policy
-    wraps the asset manager's `resolve`, with the origin from the load's scope; tiled export is an engine change in
-    the export slice; `@molstar/ui`'s `CommandManager` gains `run` and concurrent runs for view and read effects.
+    wraps the asset manager's `resolve`, with the origin from the load's scope; tiled export is an engine change in the
+    export slice; `@molstar/ui`'s `CommandManager` gains `run` and concurrent runs for view and read effects.
   - A4: panels dock; cards open in the panel's place; a stage pane beside the canvas for plots.
   - A5: a bounded selection history with a Restore toast, a drag threshold before a press is a click, Shift/Cmd+click
     selects in Interact mode, an atom context menu in both modes.
@@ -91,8 +90,8 @@ more submodules will follow. Its first is the viewer, a new implementation built
   - "as part of the ux principles, we should have a consistent and nice visual language too".
 - **UX principles first** (2026-11-24, on the Scene mock's inspector: a stale title, a label on every row, the type
   strip touching the swatches, uneven gaps, a heavy accent box on the picked swatch, an accent fold heading, "(3 at
-  default)"): "also i wonder if we need a "label" everywhere for example. and missing spacing etc. maybe we write the
-  ux principles first before we continue with the mocks?" The visual language is drafted as Part B of the UX principles
+  default)"): "also i wonder if we need a "label" everywhere for example. and missing spacing etc. maybe we write the ux
+  principles first before we continue with the mocks?" The visual language is drafted as Part B of the UX principles
   (`visual-language.md`) and reviewed before more mocks.
 - **Visual language, review** (2026-11-24, on the Inspector example and the Density pair of the Visual language page):
   - "the ui itself could be a lot nicer .. e.g. the buttons for the repr should use bigger icons i think"
@@ -100,8 +99,7 @@ more submodules will follow. Its first is the viewer, a new implementation built
   - "its weird the spacefill options header moves when expanded"
   - "the density: broken already"
   - "also for the "structure options" .. i think showing the "default" params makes sense instead. because generally
-    there will be a lot more options than number of available icons for each. the icons should be just for common
-    ones"
+    there will be a lot more options than number of available icons for each. the icons should be just for common ones"
   - Showing an earlier viewer's inspector: "this is what [the earlier viewer] did for the params. i like this better,
     but adapted to our new UI" (a caption naming the value over the type strip and the theme swatches, sliders with
     their values, then a select per choice with a params button).
@@ -112,3 +110,30 @@ more submodules will follow. Its first is the viewer, a new implementation built
   final version? there is something "off" about the mocks"; then "yes, do the ui polish pass, even on the "expandable"
   panel wells etc", with a reference of a section as a well (header, form, a footer with a reset icon and the primary
   action). The reference screenshots are kept in `execution/foundations/references/` (`target-*`).
+- **Batch 1 fixes, play** (2026-11-24):
+  - On the Home panel: "do the small glass logo on the home screen".
+  - "use Resolution instead of Size in the export card".
+  - On the stage pane's tabs and plot: "this tab breaks the padding rules", "same in floating version", "also the tabs
+    are too big here. maybe do a size pass on the structure icons too"; on the Selection well: "another broken padding".
+  - On a switch that inserted a row above the form: "and moving the ui on the switch ... yuck ... like ..really?"
+  - On the Scene panel, showing an earlier viewer's toolbar (Preset, Styles, search, a gear opening "Component options":
+    hydrogens, visual quality, ignore light, solid surface, material style, clip objects, non-covalent interactions,
+    interior, animation): "also scene should have presets and styles visible (which open the command menu; this is a
+    general rule that many things should open the command menu), and also missing the "component options"".
+  - Asked whether the selection bar's Color and Show as also open the command menu (rather than their own trays): "Yes,
+    command menu".
+  - On the Scene tree's extension rows (Confidence, PAE "Fetching from AlphaFold DB"): "also things like the PAE etc
+    will need a way to navigate to them".
+  - On the redrawn molecular icons: "yes, send cartoon back for another try" (the new cartoon read as two linked loops).
+  - On the Selection well's "Change **Color**" caption over a Color | Transparency | Glow | Material strip: "also ...
+    twice "color" ...".
+  - On the Export card's Camera fold (position, target, up and field of view as number fields): "so the "camera" in
+    export should actually be info about the camera, not setting it. maybe we should explicitly mark the mocks as basic
+    reference, not source of truth. wdyt?"
+  - On the Export card's "Copied to the clipboard" row: "should things like the "copy" notification be toasts
+    actually? except for the case where it puts the inmage into the UI for user to copy manually where clipboard is
+    disabled."
+  - On Home's "Clear the session · Remove everything loaded" row: "this is bad UX too .. the action and description are
+    almost same font, no separator etc .. i am sure there is a better pattern for this."
+  - On the cartoon icon's third try (a ribbon that can read as an "M" at 12–16 px; a tilted helix offered): "Keep the
+    ribbon".

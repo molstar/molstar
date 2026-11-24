@@ -7,37 +7,36 @@
  */
 
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
-import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { onCleanup } from '@molstar/ui/dom';
-import { ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { FakeStructPlugin } from '../../support/fake-plugin.js';
 import { MockFrame } from '../../support/mock-frame.js';
 import { SceneCtx, type SceneMockOptions, scenePlugin } from './context.js';
-import { Inspector } from './inspector.js';
+import { Frame, Inspector } from './inspector.js';
+import { SceneToolbar } from './toolbar.js';
 import { SceneTree } from './tree.js';
 
-/** The Scene view: a search, the tree, the inspector of the picked row at a fixed height. */
+/** The Scene view: a view frame with a search and the tree, then the inspector of the picked row at a fixed height. */
 export function ScenePanel(props: { ctx: SceneCtx; width: number; inspectorHeight?: number }) {
   const { ctx } = props;
   return (
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
       data-tip-edge="right"
-      style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--msui-surface); box-shadow: 1px 0 0 var(--msui-line);`}
+      data-scene-panel=""
+      style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; position: relative;`}
     >
-      <ViewToolbar label="Scene">
-        <TextInput
-          search
-          value={ctx.query}
-          onInput={(v) => ctx.query.set(v)}
-          placeholder="Search the scene"
-          aria-label="Search the scene"
+      <div style="flex: 1; min-height: 0; display: flex; flex-direction: column;">
+        <Frame
+          title="Scene"
+          view={() => (
+            <>
+              <SceneToolbar ctx={ctx} />
+              <SceneTree ctx={ctx} />
+            </>
+          )}
         />
-      </ViewToolbar>
-      <div style="flex: 1; min-height: 0; overflow-y: auto;">
-        <SceneTree ctx={ctx} />
       </div>
-      <Inspector ctx={ctx} height={props.inspectorHeight} />
+      <Inspector ctx={ctx} height={props.inspectorHeight} narrow={props.width < 330} />
     </div>
   );
 }

@@ -8,7 +8,7 @@
 
 // The docked shell of the Struct* viewer as a mock: the rail (Home, Scene, Selection, Snapshots; History, Settings,
 // Help), the command menu in the corner, the stage with its toolbar and the glass mark, the stage pane beside the
-// canvas, a card in the panel's place. Views are crude stand-ins that read the fake plugin's models; every action runs a
+// canvas, a card in the panel's place, the stage pane in the panel's place or floating over the canvas. Views are crude stand-ins that read the fake plugin's models; every action runs a
 // command through `plugin.commands.run`.
 
 import { derive, State } from '@molstar/core/reactive';
@@ -17,12 +17,14 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import type { ToolbarGroup } from '@molstar/ui/components/toolbar/toolbar';
-import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { findView } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ShellView } from '@molstar/ui/shell/shell-view';
 import { ViewEmpty, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { GlassWordmark } from '@molstar/ui/components/logo/glass-wordmark';
 import { GlassEmptyMark } from '@molstar/ui/stage/glass-empty-mark';
 import { Stage } from '@molstar/ui/stage/stage';
 import { StageModel } from '@molstar/ui/stage/stage-model';
@@ -34,7 +36,7 @@ import { FakeStructPlugin, type SceneNode } from '../../support/fake-plugin.js';
 /** The viewer's drafted defaults (views.md, Configuration; extensions.md, stage pane). */
 export const viewerSpec = {
   layout: { compactBelowPx: 720, compactBelowHeightPx: 480 },
-  stagePane: { width: 420, height: 280, minCanvasPx: 360 },
+  stagePane: { floating: { width: 420, height: 420, inset: 12 }, minCanvasPx: 360 },
 };
 
 export interface ShellMockOptions {
@@ -43,9 +45,12 @@ export interface ShellMockOptions {
   /** The stage starts empty (the glass mark). */
   empty?: boolean;
   mode?: ShellOptions['mode'];
-  /** Open these on start (rail views, in order) and the stage pane (a side). */
+  /** Open this rail view on start. */
   open?: string;
-  pane?: 'right' | 'bottom';
+  /** The stage pane open at start: in the panel's place, or floating over the canvas. */
+  pane?: 'panel' | 'floating';
+  /** Plots in the pane: PAE alone, or PAE and Ramachandran as tabs. */
+  plots?: 1 | 2;
   card?: string;
   /** Hide the rail's Hide button and the toggle (an embedded host that owns the chrome). */
   railToggle?: boolean;
@@ -73,7 +78,7 @@ function CanvasPlaceholder() {
   return (
     <svg
       viewBox="-40 -10 180 120"
-      preserveAspectRatio="xMidYMid meet"
+      preserveAspectRatio="xMinYMin meet"
       style="position: absolute; inset: 0; width: 100%; height: 100%;"
       data-msui-stage-canvas=""
     >
@@ -95,7 +100,7 @@ function flatten(nodes: readonly SceneNode[]): { node: SceneNode; level: number 
 }
 
 /** A fake PAE matrix: two domains with a confident diagonal, drawn as SVG cells (crude on purpose). */
-function PlotPlaceholder(props: { title: string; kind: 'pae' | 'rama' }) {
+function PlotPlaceholder(props: { kind: 'pae' | 'rama' }) {
   const n = 36;
   const cells: SVGElement[] = [];
   if (props.kind === 'pae') {
@@ -111,19 +116,25 @@ function PlotPlaceholder(props: { title: string; kind: 'pae' | 'rama' }) {
     for (let k = 0; k < 90; k++) {
       const x = (k * 37) % 36;
       const y = (k * 53) % 36;
-      cells.push((<circle cx={x + 0.5} cy={y + 0.5} r="0.6" fill="var(--msui-accent, #5b9bd6)" />) as SVGElement);
+      cells.push((<circle cx={x + 0.5} cy={y + 0.5} r="0.6" fill="var(--msui-text)" />) as SVGElement);
     }
   }
   return (
-    <div style="display: grid; grid-template-rows: auto 1fr; height: 100%; padding: var(--msui-space-3); gap: var(--msui-space-2); box-sizing: border-box;">
-      <strong>{props.title}</strong>
-      <svg
-        viewBox={`0 0 ${n} ${n}`}
-        preserveAspectRatio="xMidYMid meet"
-        style="width: 100%; height: 100%; min-height: 0;"
-      >
-        {cells}
-      </svg>
+    <svg
+      viewBox={`0 0 ${n} ${n}`}
+      preserveAspectRatio="xMinYMin meet"
+      style="display: block; width: 100%; aspect-ratio: 1;"
+    >
+      {cells}
+    </svg>
+  );
+}
+
+/** A self-describing block (a strip, a plot) on the text column: `@molstar/ui`'s `.msui-block`. */
+function FullRow(props: { children: Child }) {
+  return (
+    <div class="msui-block" style="display: grid;">
+      {props.children}
     </div>
   );
 }
@@ -138,7 +149,9 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
     stage.dispose();
     status.retire();
   });
-  const paneSide = new State<'right' | 'bottom'>(o.pane ?? 'right');
+  const plot = new State<'pae' | 'rama'>('pae');
+  const plotCount = o.plots ?? 1;
+  let root: HTMLElement | undefined;
 
   // Stand-in commands, named as commands.md names them (view.open, view.expand, view.fullscreen).
   plugin.register('view.open', (a: { view: string }) => {
@@ -161,6 +174,9 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
     stage.setEmpty(false);
     return { ok: true, changed: true };
   });
+  // Stand-ins: the file dialogs are the host's (session.md, Opening; the file actions).
+  plugin.register('session.open', () => ({ ok: true, changed: false }));
+  plugin.register('session.save', () => ({ ok: true, changed: false }));
   plugin.register('session.clear', () => {
     stage.setEmpty(true);
     return { ok: true, changed: true };
@@ -169,20 +185,24 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
     shell.close(a.view);
     return { ok: true, changed: true };
   });
-  plugin.register('view.dock-pane', (a: { view: string; side: 'right' | 'bottom' }) => {
-    // gap: no command in the drafts moves a stage pane between right and bottom; named here like the shell's.
-    shell.split(a.view, a.side);
-    paneSide.set(a.side);
+  // gap: the drafts name Pop out and Dock as title-bar actions but no command; the mock names them like the shell's
+  // own (`float`, `dock`), and keeps the floating box per pane (the shell remembers the window's last rectangle).
+  plugin.register('view.pop-out', (a: { view: string }) => {
+    shell.close(a.view);
+    const f = viewerSpec.stagePane.floating;
+    const area = root?.querySelector('[data-msui-stage-canvas]')?.getBoundingClientRect();
+    const x = Math.max(0, (area?.width ?? 900) - f.width - f.inset);
+    shell.show(a.view, { target: { kind: 'float', rect: { x, y: f.inset, width: f.width, height: f.height } } });
+    return { ok: true, changed: true };
+  });
+  plugin.register('view.dock', (a: { view: string }) => {
+    shell.close(a.view);
+    shell.show(a.view);
     return { ok: true, changed: true };
   });
 
-  const toggle = (view: string, side: 'right' | 'bottom') => {
-    if (findView(shell.layout.value, view)) plugin.commands.run('view.close-pane', { view });
-    else {
-      plugin.commands.run('view.open', { view });
-      if (side === 'bottom') plugin.commands.run('view.dock-pane', { view, side });
-    }
-  };
+  const paneOpen = derive([shell.layout, shell.card], (l, c) => !!findView(l, 'plots') || c?.ref === 'plots');
+  const toggle = () => plugin.commands.run(paneOpen.value ? 'view.close-pane' : 'view.open', { view: 'plots' });
 
   const tree = derive(plugin.models.scene, (n) => flatten(n));
   const eye = (n: SceneNode) => (
@@ -199,6 +219,8 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
     {
       id: 'home',
       title: 'Home',
+      // The small glass wordmark is Home's identity: its header (assembles each time Home shows).
+      heading: () => <GlassWordmark />,
       icon: 'molstar',
       place: 'head',
       order: 0,
@@ -216,9 +238,31 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
             Nothing is loaded. Download an entry, open files, or drop them anywhere.
           </ViewEmpty>
           <ViewHeading>Session</ViewHeading>
-          <Button variant="ghost" onClick={() => plugin.commands.run('session.clear')}>
-            Clear
-          </Button>
+          {/* Actions are buttons with verbs, their explanation in the tooltip; a row is a thing (visual language B6). */}
+          <div class="msui-block" style="display: flex; flex-wrap: wrap; gap: var(--msui-space-2);">
+            <Button
+              icon={<Icon name="folder-open" />}
+              title="Open a session or files"
+              onClick={() => plugin.commands.run('session.open')}
+            >
+              Open…
+            </Button>
+            <Button
+              icon={<Icon name="save" />}
+              title="Save the session as a file"
+              onClick={() => plugin.commands.run('session.save')}
+            >
+              Save
+            </Button>
+            <Button
+              variant="ghost"
+              icon={<Icon name="trash-2" />}
+              title="Remove everything loaded (Undo brings it back)"
+              onClick={() => plugin.commands.run('session.clear')}
+            >
+              Clear
+            </Button>
+          </div>
         </ViewStack>
       )),
     },
@@ -365,24 +409,70 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
         </ViewStack>
       )),
     },
-    // The stage pane place (extensions.md): Model Archive's PAE and a Ramachandran plot, one pane, tabs when both.
+    // The stage pane place (extensions.md): Model Archive's PAE and a Ramachandran plot. In the panel's place (a card:
+    // Back to the panel in its title bar) or popped out as a window over the canvas; its tabs when several plots.
     {
-      id: 'pae',
-      title: 'PAE',
+      id: 'plots',
+      title: plotCount > 1 ? 'Plots' : 'Predicted aligned error',
       icon: 'layout-grid',
-      home: 'stage',
-      fill: true,
-      region: { side: 'right', size: viewerSpec.stagePane.width },
-      render: domView(() => <PlotPlaceholder title="Predicted aligned error" kind="pae" />),
-    },
-    {
-      id: 'rama',
-      title: 'Ramachandran',
-      icon: 'chart-gantt',
-      home: 'stage',
-      fill: true,
-      region: { side: 'right', size: viewerSpec.stagePane.width },
-      render: domView(() => <PlotPlaceholder title="Ramachandran" kind="rama" />),
+      kind: 'Stage pane',
+      home: 'card',
+      persistent: true,
+      size: { width: viewerSpec.stagePane.floating.width, height: viewerSpec.stagePane.floating.height },
+      minSize: { width: 280, height: 240 },
+      actions: domView(({ ctx }) => (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name={ctx.placement === 'window' ? 'panel-right' : 'app-window'} />}
+            title={ctx.placement === 'window' ? 'Dock in the panel’s place' : 'Pop out over the canvas'}
+            onClick={() =>
+              plugin.commands.run(ctx.placement === 'window' ? 'view.dock' : 'view.pop-out', { view: 'plots' })
+            }
+          />
+          <Show when={ctx.placement !== 'window'}>
+            {() => (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Icon name="chevron-left" />}
+                title="Back to the panel"
+                onClick={() => plugin.commands.run('view.open', { view: 'scene' })}
+              />
+            )}
+          </Show>
+        </>
+      )),
+      render: domView(() => (
+        <ViewStack>
+          <Show when={plotCount > 1}>
+            {() => (
+              <FullRow>
+                <Segmented
+                  options={[
+                    { value: 'pae', label: 'PAE', icon: 'layout-grid' },
+                    { value: 'rama', label: 'Ramachandran', icon: 'chart-gantt' },
+                  ]}
+                  value={plot}
+                  aria-label="Plot"
+                />
+              </FullRow>
+            )}
+          </Show>
+          <ViewHeading>
+            {derive(plot, (p) => (p === 'rama' && plotCount > 1 ? 'Ramachandran' : 'Predicted aligned error'))}
+          </ViewHeading>
+          <FullRow>
+            <Show
+              when={derive(plot, (p) => p === 'pae' || plotCount < 2)}
+              fallback={() => <PlotPlaceholder kind="rama" />}
+            >
+              {() => <PlotPlaceholder kind="pae" />}
+            </Show>
+          </FullRow>
+        </ViewStack>
+      )),
     },
   ];
   shell.registerViews(views);
@@ -415,9 +505,18 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
 
   if (o.open) shell.show(o.open);
   if (o.card) shell.show(o.card);
-  if (o.pane) {
-    shell.show('pae');
-    if (o.pane === 'bottom') shell.split('pae', 'bottom', 'content', viewerSpec.stagePane.height);
+  if (o.pane === 'panel') shell.show('plots');
+  if (o.pane === 'floating') {
+    // Placed once the stage has a size (a frame loop, not at mount: the canvas is not laid out yet).
+    let frames = 0;
+    let raf = 0;
+    const place = () => {
+      const w = root?.querySelector('[data-msui-stage-canvas]')?.getBoundingClientRect().width ?? 0;
+      if (w > 0 || ++frames > 120) plugin.commands.run('view.pop-out', { view: 'plots' });
+      else raf = requestAnimationFrame(place);
+    };
+    raf = requestAnimationFrame(place);
+    onCleanup(() => cancelAnimationFrame(raf));
   }
 
   const toolbar: ToolbarGroup[] = [
@@ -449,18 +548,11 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
       label: 'Tools',
       items: [
         {
-          id: 'pae',
-          icon: 'panel-right',
-          title: 'PAE beside the canvas (right)',
-          pressed: derive(shell.layout, (l) => !!findView(l, 'pae')),
-          run: () => toggle('pae', 'right'),
-        },
-        {
-          id: 'pae-bottom',
-          icon: 'panel-bottom',
-          title: 'Ramachandran below the canvas',
-          pressed: derive(shell.layout, (l) => !!findView(l, 'rama')),
-          run: () => toggle('rama', 'bottom'),
+          id: 'plots',
+          icon: 'layout-grid',
+          title: 'Predicted aligned error',
+          pressed: paneOpen,
+          run: toggle,
         },
         {
           id: 'export',
@@ -492,6 +584,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
 
   return (
     <div
+      ref={(el: HTMLElement) => (root = el)}
       data-msui-theme={derive(theme, (t) => (t === 'auto' ? undefined : t))}
       style={`width: ${o.width ?? '100%'}; height: ${o.height ?? '100%'}; display: flex; background: var(--msui-bg); color: var(--msui-text);`}
     >

@@ -63,7 +63,9 @@ Struct*/
   the packages needs) and is updated in the change that changes the design; it never cites the scaffold. The pages
   with no UI (Packages, Plugin context, Commands, Session) carry the code mocks as highlighted, type-checked code
   (the code imported from `src/_stories/design/code/*.ts`, compiled with the package).
-- **Mocks** are crude on purpose: fake data, stand-in models with the same shapes as the plugin's models (from the
+- **Mocks are a reference, not the source of truth** (the author, 2026-11-24): they show a flow so it can be felt; the
+  drafts decide behavior and `@molstar/ui` the look, and where a mock differs, the mock is wrong (a note, never a
+  decision). Mocks are crude on purpose: fake data, stand-in models with the same shapes as the plugin's models (from the
   code mocks), no performance work. No package imports a mock; the change that lands a built view deletes its mock and
   moves its story into Components or Viewer. A mock has a smoke twin (it mounts, it has no console error), nothing
   more.
@@ -112,7 +114,8 @@ Struct*/
 
 - A Components story opens at its default state with the theme toolbar's current theme; the states are sibling stories,
   not controls, so each has its own URL and twin.
-- A mock story has a banner "Mock — not the built view" across its top.
+- A mock story has the "Reference mock" banner across its top (`support/mock-frame.tsx`, `ReferenceBanner`): it shows
+  the flow; the drafts and `@molstar/ui` decide.
 
 **Mock**: none (this design is about where mocks go). **Precedent**: Seq\*'s storybook.
 

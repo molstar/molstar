@@ -69,7 +69,23 @@ export function DesignNotes(props: { notes: readonly string[] }) {
   );
 }
 
-/** A mock in a fixed box (the viewer's size), its ran strip and notes below. */
+/**
+ * The banner over every mock: a reference that shows the flow, not the source of truth (the author, 2026-11-24). The
+ * drafts decide behavior and `@molstar/ui` the look; where the mock differs from either, the mock is wrong.
+ */
+export function ReferenceBanner() {
+  return (
+    <div style={strip} data-mock="banner" role="note">
+      <strong style="color: var(--msui-text);">Reference mock</strong>
+      <span>
+        It shows the flow, with fake data. The drafts decide what the viewer does and @molstar/ui how it looks; where
+        this differs, the mock is wrong.
+      </span>
+    </div>
+  );
+}
+
+/** A mock in a fixed box (the viewer's size), the reference banner above, its ran strip and notes below. */
 export function MockFrame(props: {
   plugin?: FakeStructPlugin;
   width?: string;
@@ -79,6 +95,7 @@ export function MockFrame(props: {
 }) {
   return (
     <div style="display: grid; align-content: start;">
+      <ReferenceBanner />
       <div
         style={`width: ${props.width ?? '100%'}; height: ${props.height ?? '640px'}; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);`}
       >

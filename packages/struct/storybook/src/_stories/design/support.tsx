@@ -149,7 +149,7 @@ export const Themes: readonly SwatchOption<string>[] = [
 /** A muted line under a view's title (proposed: the header's subtitle). */
 export function Subtitle(props: { children: Child }) {
   return (
-    <div style="padding-inline: var(--msui-inner); color: var(--msui-text-muted); white-space: nowrap; overflow: hidden;">
+    <div class="msui-block" style="color: var(--msui-text-muted); white-space: nowrap; overflow: hidden;">
       {props.children}
     </div>
   );
@@ -160,7 +160,11 @@ export function Subtitle(props: { children: Child }) {
  * (a segmented strip's segments share it equally).
  */
 export function FullRow(props: { children: Child }) {
-  return <div style="display: grid; padding-inline: var(--msui-inner);">{props.children}</div>;
+  return (
+    <div class="msui-block" style="display: grid;">
+      {props.children}
+    </div>
+  );
 }
 
 /** A crop box in fractions of the frame (0–1). */
@@ -211,7 +215,7 @@ export function FramePreview(props: {
     if (on) box.set(props.content);
   };
   return (
-    <div style="padding-inline: var(--msui-inner);">
+    <div class="msui-block">
       <div
         ref={(el: HTMLElement) => {
           frame = el;

@@ -337,10 +337,6 @@ const sizes: [string, string][] = [
   ['print', 'Print'],
 ];
 
-const proposedFullRow = proposed(
-  'an unlabelled form row spanning the label and value columns, for a self-describing control.',
-);
-
 // Counter-example styles (Don'ts only).
 const accentText = 'color: var(--msui-accent);';
 
@@ -355,7 +351,6 @@ export const LabelsDoDont = live(() => (
       why={
         'The title names the node; a strip\'s caption names its current value ("Type Cartoon"): a label that says something. The icons and swatches carry none of their own; the sliders and the full form\'s selects have their labels.'
       }
-      notes={[proposedFullRow]}
     >
       {(() => {
         const m = inspectorModel();
@@ -423,7 +418,7 @@ export const SpacingDoDont = live(() => (
         view={() => (
           <div>
             <TypeStrip />
-            <div style="display: flex; gap: 2px; padding-inline: var(--msui-inner);">
+            <div class="msui-block" style="display: flex; gap: 2px;">
               {Themes.map((t) => (
                 <span style={`width: 40px; height: 30px; background: ${t.colors[0]};`} />
               ))}
@@ -853,7 +848,7 @@ export const DensityDoDont = live(() => (
         height={280}
         view={() => (
           <div style="font-size: 9px; line-height: 12px;">
-            <div style="display: flex; gap: 2px; width: 240px; padding-inline: var(--msui-inner);">
+            <div class="msui-block" style="display: flex; gap: 2px; width: 240px;">
               {Themes.map((t) => (
                 <span style={`flex: none; width: 44px; height: 24px; background: ${t.colors[0]};`} />
               ))}

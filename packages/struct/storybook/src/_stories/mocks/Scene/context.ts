@@ -16,6 +16,7 @@ import {
   typeLabel,
 } from '../../support/fake-plugin.js';
 import { themes, type ThemeProvider } from './data.js';
+import { registerLook } from './toolbar.js';
 
 export interface Preset {
   id: string;
@@ -129,6 +130,7 @@ export function scenePlugin(scene: SceneNode[]): FakeStructPlugin {
   standIn('scene.remove', 'Remove');
   standIn('component.rename', 'Rename');
   standIn('look.save-as-preset', 'Save look as preset');
+  registerLook(plugin);
   return plugin;
 }
 

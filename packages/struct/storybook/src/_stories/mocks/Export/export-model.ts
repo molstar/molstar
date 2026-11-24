@@ -9,6 +9,7 @@
 // (rest, minimum interval, settled or stale) and a fake export queue. Fake data; deleted with the mock.
 
 import { State } from '@molstar/core/reactive';
+import { StatusModel } from '@molstar/ui/status/status-model';
 import { type CommandResult, FakeStructPlugin } from '../../support/fake-plugin.js';
 
 // --- The drafted numbers (views.md and canvas.md rows) ---
@@ -24,8 +25,6 @@ export const Limits = {
   /** `viewerSpec.export.preview.restMs` and `.minIntervalMs`. */
   restMs: 250,
   minIntervalMs: 500,
-  /** `viewerSpec.export.cardWidthPx` while Image shows. */
-  cardWidthPx: 640,
   /** `config.export.image.dpi`. */
   dpi: 300,
 };
@@ -66,6 +65,25 @@ export interface ImageParams {
   legend: boolean;
   name: string;
 }
+
+/** The animation output's own options (the video export extension's params): what the form edits, flattened. */
+export interface AnimationParams {
+  animation: { name: string; params: Record<string, unknown> };
+  duration: number;
+  fps: string;
+  format: 'mp4' | 'webm' | 'gif';
+  quality: 'high' | 'medium' | 'low';
+}
+
+export const defaultAnimation = (): AnimationParams => ({
+  animation: { name: 'spin', params: { speed: 1, axis: 'y' } },
+  duration: 6,
+  fps: '30',
+  format: 'mp4',
+  quality: 'high',
+});
+
+export type OutputKind = 'image' | 'animation';
 
 export const defaultParams = (): ImageParams => ({
   size: 'viewport',
@@ -205,7 +223,12 @@ export interface Job {
 }
 
 export interface ExportMockOptions {
+  /** The output that shows first. */
+  kind?: OutputKind;
   params?: Partial<ImageParams>;
+  animation?: Partial<AnimationParams>;
+  /** Start a render at once (a story that shows the progress). */
+  rendering?: boolean;
   /** The scene never settles (an illumination converging, an animation playing). */
   holdSettling?: boolean;
 }
@@ -215,6 +238,11 @@ export class ExportMock {
   readonly params = new State<ImageParams>({ ...defaultParams() });
   /** Whether the Image section shows: a folded section previews nothing (EC-195). */
   readonly imageOpen = new State(true);
+  /** The card's top switch: Image | Animation share the frame (size, crop), each has its own options. */
+  readonly kind: State<OutputKind>;
+  readonly animation = new State<AnimationParams>(defaultAnimation());
+  /** A running animation render: frames done of the total. */
+  readonly animJob = new State<{ frame: number; total: number } | undefined>(undefined);
   readonly camera = new State(0);
   readonly settled = new State(false);
   /** The content box of the last settled preview: what auto-crop claims. */
@@ -226,8 +254,15 @@ export class ExportMock {
   readonly queuePolicy = new State<'wait' | 'refuse'>('wait');
   readonly job = new State<Job | undefined>(undefined);
   readonly waiting = new State<readonly Job[]>([]);
-  /** The last export's outcome line. */
-  readonly outcome = new State<{ ok: boolean; message: string; hint?: string } | undefined>(undefined);
+  /**
+   * What the person must act on, in place: a failure with its hint, or the picture to copy by hand when the clipboard
+   * is blocked. A finished action that needs nothing more is a toast instead (`status`, ux-principles.md 3).
+   */
+  readonly outcome = new State<
+    { ok: false; message: string; hint?: string } | { manualCopy: true; size: string } | undefined
+  >(undefined);
+  /** The stage's status line: finished actions as toasts (`@molstar/ui`'s `StatusModel`; fades, logged, spoken). */
+  readonly status = new StatusModel();
 
   #timer: ReturnType<typeof setTimeout> | undefined;
   #lastRender = 0;
@@ -236,14 +271,18 @@ export class ExportMock {
 
   constructor(options: ExportMockOptions = {}) {
     this.params.set({ ...defaultParams(), ...options.params });
+    this.kind = new State<OutputKind>(options.kind ?? 'image');
+    this.animation.set({ ...defaultAnimation(), ...options.animation });
     this.holdSettling = new State(options.holdSettling ?? false);
     this.#register();
     this.markStale();
+    if (options.rendering) queueMicrotask(() => this.render());
   }
 
   dispose() {
     clearTimeout(this.#timer);
     clearTimeout(this.#tick);
+    clearTimeout(this.#animTick);
   }
 
   patch(p: Partial<ImageParams>) {
@@ -380,11 +419,37 @@ export class ExportMock {
       return { ok: true, changed: false, value: p };
     });
     // A stand-in: the draft gives a request a `signal`, not a command (see the notes).
+    // The camera's read and its file (views.md, Export 5): stand-ins; the plugin's `camera.snapshot` is a read.
+    this.plugin.register('camera.snapshot', (): CommandResult => ({ ok: true, changed: false }));
+    this.plugin.register('camera.save-view', (): CommandResult => ({ ok: true, changed: false }));
     this.plugin.register('export.cancel', (): CommandResult => {
+      if (this.animJob.value) {
+        this.#finishAnimation(false);
+        return { ok: true, changed: true };
+      }
       if (!this.job.value) return { ok: true, changed: false };
       this.#finish(false);
       return { ok: true, changed: true };
     });
+    // The video export extension's output: the same frame (size, crop), its own options.
+    this.plugin.register(
+      'export.animation',
+      (a: { params: ImageParams; animation: AnimationParams }): CommandResult => {
+        const p = plan(a.params, this.autoBox());
+        if (p.problem) {
+          return { ok: false, class: 'invalid', message: p.problem.message, hint: p.problem.hint };
+        }
+        if (this.animJob.value) {
+          return {
+            ok: false,
+            class: 'blocked',
+            message: 'A render is already running.',
+            hint: 'Wait for it to finish or cancel it.',
+          };
+        }
+        return { ok: true, changed: false, value: { plan: p } };
+      },
+    );
   }
 
   download() {
@@ -428,13 +493,11 @@ export class ExportMock {
     this.job.set(undefined);
     if (j) {
       const px = this.#pendingSize.width * this.#pendingSize.height;
-      this.outcome.set(
+      this.status.post(
         ok
-          ? {
-              ok: true,
-              message: `Saved ${j.name} · ${sizeText(this.#pendingSize)} · ${bytesText(px * 4 * this.#pendingBytes * 0.3)}${this.#pendingNote}`,
-            }
-          : { ok: false, message: `Cancelled ${j.name}.`, hint: 'Nothing was saved; the scene is untouched.' },
+          ? `Saved ${j.name} · ${sizeText(this.#pendingSize)} · ${bytesText(px * 4 * this.#pendingBytes * 0.3)}${this.#pendingNote}`
+          : `Cancelled ${j.name}: nothing was saved`,
+        ok ? 'success' : 'info',
       );
     }
     const [next, ...rest] = this.waiting.value;
@@ -442,13 +505,54 @@ export class ExportMock {
     if (next) this.#start(next);
   }
 
+  /** Render the animation: frames at the frame rate over the duration, a timer standing in for the encoder. */
+  render() {
+    const a = this.animation.value;
+    const r = this.plugin.commands.run<{ plan: Plan }>('export.animation', { params: this.params.value, animation: a });
+    if (!r.ok) {
+      this.outcome.set({ ok: false, message: r.message, hint: r.hint });
+      return;
+    }
+    this.outcome.set(undefined);
+    this.#animSize = r.value!.plan.output;
+    const total = Math.max(1, Math.round(a.duration * Number(a.fps)));
+    this.animJob.set({ frame: 0, total });
+    const step = () => {
+      const j = this.animJob.value;
+      if (!j) return;
+      if (j.frame < j.total) {
+        this.animJob.set({ ...j, frame: Math.min(j.total, j.frame + Math.max(1, Math.round(j.total / 40))) });
+        this.#animTick = setTimeout(step, 90);
+      } else this.#finishAnimation(true);
+    };
+    this.#animTick = setTimeout(step, 90);
+  }
+
+  #animTick: ReturnType<typeof setTimeout> | undefined;
+  #animSize = { width: 0, height: 0 };
+
+  #finishAnimation(ok: boolean) {
+    clearTimeout(this.#animTick);
+    const a = this.animation.value;
+    const name = `${this.params.value.name.trim() || '1cbs'}.${a.format}`;
+    this.animJob.set(undefined);
+    this.status.post(
+      ok
+        ? `Saved ${name} · ${sizeText(this.#animSize)} · ${a.duration} s at ${a.fps} fps`
+        : `Cancelled ${name}: nothing was saved`,
+      ok ? 'success' : 'info',
+    );
+  }
+
   copy() {
     const r = this.plugin.commands.run<Plan>('export.copy-image', { params: this.params.value });
-    this.outcome.set(
-      r.ok
-        ? { ok: true, message: `Copied to the clipboard · ${sizeText(r.value!.output)}` }
-        : { ok: false, message: r.message, hint: r.hint },
-    );
+    if (r.ok) {
+      this.outcome.set(undefined);
+      this.status.post(`Copied to the clipboard · ${sizeText(r.value!.output)}`, 'success');
+    } else if (r.detail?.code === 'struct.export.no-clipboard') {
+      // The clipboard is blocked: the picture goes into the card for the person to copy by hand (the one in-place case).
+      this.outcome.set({ manualCopy: true, size: sizeText(this.plan().output) });
+    } else this.outcome.set({ ok: false, message: r.message, hint: r.hint });
   }
 }
 

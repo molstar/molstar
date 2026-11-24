@@ -257,6 +257,9 @@ function NodeRow(props: { ctx: SceneCtx; desc: RowDesc }) {
       }
     } else for (const c of hiddenByGroup) ctx.run('scene.set-visibility', { node: c, visible: true });
   };
+  // A row with a view of its own (the PAE plot, once loaded) opens it: its button, Enter, a double-click.
+  const opensPae = n0.id === 'x-pae';
+  const openPae = () => ctx.run('stage-pane.open', { id: 'pae' });
   const toggle = () => ctx.setOpen(ctx.node(id).value!, !desc.open);
   const menu = (e: MouseEvent, at?: { x: number; y: number }) => {
     const target = e.currentTarget as HTMLElement;
@@ -268,14 +271,11 @@ function NodeRow(props: { ctx: SceneCtx; desc: RowDesc }) {
     );
   };
   return (
-    <div
-      data-picked={derive(ctx.picked, (p) => String(p === id))}
-      data-hidden={derive(visible, (v) => String(!v))}
-      class="scene-row"
-    >
+    <div data-hidden={derive(visible, (v) => String(!v))} class="scene-row">
       <ViewRow
         role="treeitem"
         tabIndex={0}
+        aria-selected={derive(ctx.picked, (p) => String(p === id))}
         aria-level={String(desc.level + 1)}
         aria-expanded={desc.hasKids ? String(!!desc.open) : undefined}
         level={desc.level}
@@ -297,19 +297,28 @@ function NodeRow(props: { ctx: SceneCtx; desc: RowDesc }) {
         description={facts}
         onClick={() => ctx.run('scene.pick', { node: id })}
         onKeyDown={(e: KeyboardEvent) => {
-          if (e.key === 'Enter' || e.key === ' ') e.preventDefault(), ctx.run('scene.pick', { node: id });
+          if (e.key === 'Enter' && opensPae && node.value?.state === 'ok') e.preventDefault(), openPae();
+          else if (e.key === 'Enter' || e.key === ' ') e.preventDefault(), ctx.run('scene.pick', { node: id });
           else if (e.key === 'ArrowRight' && desc.hasKids && !desc.open) toggle();
           else if (e.key === 'ArrowLeft' && desc.open) toggle();
         }}
+        onDblClick={() => opensPae && node.value?.state === 'ok' && openPae()}
         onContextMenu={(e: MouseEvent) => (e.preventDefault(), menu(e, { x: e.clientX, y: e.clientY }))}
         trailing={
-          <span style="display: inline-flex; align-items: center; gap: 2px;">
+          <span style="display: inline-flex; align-items: center; gap: 2px; --msui-icon-size: var(--msui-icon-sm);">
             {n0.state === 'pending' ? <Icon name="loader-circle" /> : null}
             {ownLook(n0) ? (
-              <span
-                title="Has its own look"
-                data-tip="Has its own look"
-                style="width: 6px; height: 6px; border-radius: 50%; background: var(--msui-accent);"
+              <span title="Has its own look" data-tip="Has its own look">
+                <Icon name="palette" />
+              </span>
+            ) : null}
+            {opensPae && n0.state !== 'pending' ? (
+              <Button
+                variant="ghost"
+                size="xs"
+                title="Open the PAE plot"
+                icon={<Icon name="chart-gantt" />}
+                onClick={(e) => (e.stopPropagation(), openPae())}
               />
             ) : null}
             {n0.kind !== 'group' || isGroupEye ? (
@@ -378,7 +387,9 @@ export function SceneTree(props: { ctx: SceneCtx }) {
   return (
     <div role="tree" aria-label="Scene" class="msui-list" style="padding-block: var(--msui-space-1);">
       <style>{`
-        .scene-row[data-picked="true"] .msui-row { background: var(--msui-surface-sunken); box-shadow: inset 2px 0 0 var(--msui-accent); }
+        .scene-row [aria-selected="true"] { background: var(--msui-control-active); }
+        .scene-row [role="treeitem"]:hover { background: var(--msui-control-hover); }
+        .scene-row [aria-selected="true"]:hover { background: var(--msui-control-active); }
         .scene-row[data-hidden="true"] .msui-row { opacity: 0.55; }
       `}</style>
       <For each={rows} by={(r) => r.key}>

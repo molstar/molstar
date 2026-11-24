@@ -6,675 +6,488 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The export card, a mock: the image section (a live preview, size, print size, format, overlays, crop, name, Copy and
-// Download) in the panel's place, wider while Image shows (views.md, Export). Every Copy and Download runs a command; the
-// preview runs the same command at preview size. Crude on purpose.
+// The export card, a mock: one well, "Image | Animation" on top, the shared frame's size row (the frame itself is drawn
+// on the canvas), the output's own options and its footer; a Camera fold under it (views.md, Export). Every Copy,
+// Download and Render runs a command; the preview runs the same command at preview size. Crude on purpose.
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
+import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { formatNumber, NumberInput, setValue } from '@molstar/ui/components/params/number-input';
+import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { Select } from '@molstar/ui/components/select/select';
-import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { type Child, drag, Show, watch } from '@molstar/ui/dom';
+import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
+import { domView, onCleanup, Show, watch } from '@molstar/ui/dom';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
+import { ViewError, ViewFrame, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { CropOutline, Picture } from './export-canvas.js';
 import {
-  type Crop,
-  contentBox,
+  type AnimationParams,
+  bytesText,
   DeviceMaxSide,
+  defaultAnimation,
   type ExportMock,
-  fileName,
   frameSize,
   type ImageParams,
   Limits,
-  printToPx,
+  type OutputKind,
   presets,
   sizeText,
-  bytesText,
 } from './export-model.js';
 
-// --- The fake picture ---
+// --- The forms: the model's params, as PD forms (units on the numbers, one control per param) ---
 
-const chainA = '#4e79a7';
-const chainB = '#f28e2b';
-const ligand = '#59a14f';
+const sizeParams = {
+  size: PD.Select(
+    'viewport',
+    [
+      ...Object.entries(presets).map(([id, p]) => [id, p.label] as [string, string]),
+      ['custom', 'Custom'],
+      ['print', 'Print'],
+    ],
+    { label: 'Resolution' },
+  ),
+  width: PD.Numeric(2000, { step: 1 }, { hideIf: (v: any) => v.size !== 'custom' }),
+  height: PD.Numeric(1500, { step: 1 }, { hideIf: (v: any) => v.size !== 'custom' }),
+  printWidth: PD.Numeric(85, { step: 0.1 }, { label: 'Print width', hideIf: (v: any) => v.size !== 'print' }),
+  printHeight: PD.Numeric(60, { step: 0.1 }, { label: 'Print height', hideIf: (v: any) => v.size !== 'print' }),
+  unit: PD.Select(
+    'mm',
+    [
+      ['mm', 'mm'],
+      ['in', 'in'],
+    ],
+    { label: 'Unit', hideIf: (v: any) => v.size !== 'print' },
+  ),
+  dpi: PD.Numeric(Limits.dpi, { step: 1 }, { label: 'DPI', hideIf: (v: any) => v.size !== 'print' }),
+};
 
-/** The fake picture of the frame: its background, the structure in its content box, the overlays. */
-function pictureSvg(p: ImageParams, camera: number): string {
-  const frame = frameSize(p);
-  const W = 1000;
-  const H = (1000 * frame.height) / frame.width;
-  const box = contentBox(frame, camera);
-  const s = (box.width * W) / 100;
-  const bg = p.transparent
-    ? `<defs><pattern id="chk" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#e6e6e6"/><rect width="20" height="20" fill="#fff"/><rect x="20" y="20" width="20" height="20" fill="#fff"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#chk)"/>`
-    : `<rect width="${W}" height="${H}" fill="#fff"/>`;
-  const structure = `<g transform="translate(${box.x * W} ${box.y * H}) scale(${s})" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8 62 C 20 8, 42 8, 50 40 S 80 74, 92 22" stroke="${chainA}" stroke-width="7"/>
-    <path d="M10 22 q 7 -14 14 0 t 14 0 t 14 0 t 14 0 t 14 0" stroke="${chainB}" stroke-width="5"/>
-    <circle cx="48" cy="60" r="4.5" fill="${ligand}" stroke="none"/><circle cx="57" cy="66" r="3.5" fill="${ligand}" stroke="none"/>
-  </g>`;
-  const fs = 22;
-  const legend = p.legend
-    ? `<g font-family="sans-serif" font-size="${fs}" fill="#222"><rect x="${W - 232}" y="16" width="216" height="92" rx="6" fill="#fff" stroke="#bbb"/>
-        <text x="${W - 220}" y="44" font-weight="600">Chain ID</text>
-        <rect x="${W - 220}" y="56" width="16" height="16" fill="${chainA}"/><text x="${W - 196}" y="70">A</text>
-        <rect x="${W - 150}" y="56" width="16" height="16" fill="${chainB}"/><text x="${W - 126}" y="70">B</text>
-        <rect x="${W - 220}" y="80" width="16" height="16" fill="${ligand}"/><text x="${W - 196}" y="94">Ligand</text></g>`
-    : '';
-  const axes = p.axes
-    ? `<g transform="translate(40 ${H - 40})" stroke-width="4" stroke-linecap="round" font-family="sans-serif" font-size="${fs}"><path d="M0 0 L60 0" stroke="#d62728"/><path d="M0 0 L0 -60" stroke="#2ca02c"/><path d="M0 0 L-24 28" stroke="#1f77b4"/>
-        <text x="66" y="8" fill="#d62728" stroke="none">x</text><text x="-6" y="-66" fill="#2ca02c" stroke="none">y</text></g>`
-    : '';
-  const scale = p.scale
-    ? `<g transform="translate(${W - 200} ${H - 36})" font-family="sans-serif" font-size="${fs}" fill="#222"><path d="M0 0 H120 M0 -8 V8 M120 -8 V8" stroke="#222" stroke-width="3"/><text x="132" y="8">10 Å</text></g>`
-    : '';
-  return `${bg}${structure}${legend}${axes}${scale}`;
-}
+const imageParams = {
+  format: PD.Select('png', [
+    ['png', 'PNG'],
+    ['jpeg', 'JPEG'],
+    ['webp', 'WebP'],
+  ]),
+  quality: PD.Numeric(90, { min: 1, max: 100, step: 1 }, { hideIf: (v: any) => v.format === 'png' }),
+  transparent: PD.Boolean(false, { hideIf: (v: any) => v.format === 'jpeg' }),
+  axes: PD.Boolean(false),
+  scale: PD.Boolean(false, { label: 'Scale bar' }),
+  legend: PD.Boolean(false),
+  name: PD.Text('', { label: 'File name', placeholder: '1cbs' }),
+};
 
-// --- The crop over the preview ---
+const animationParams = {
+  animation: PD.Mapped(
+    'spin',
+    [
+      ['spin', 'Spin'],
+      ['rock', 'Rock'],
+      ['orbit', 'Camera orbit'],
+    ],
+    (name) =>
+      name === 'spin'
+        ? PD.Group({
+            speed: PD.Numeric(1, { min: 0.1, max: 4, step: 0.1 }),
+            axis: PD.Select('y', [
+              ['x', 'X'],
+              ['y', 'Y'],
+              ['z', 'Z'],
+            ]),
+          })
+        : name === 'rock'
+          ? PD.Group({
+              angle: PD.Numeric(30, { min: 5, max: 90, step: 1 }),
+              speed: PD.Numeric(1, { min: 0.1, max: 4, step: 0.1 }),
+            })
+          : PD.Group({ turns: PD.Numeric(1, { min: 1, max: 4, step: 1 }) }),
+    { label: 'Animation' },
+  ),
+  duration: PD.Numeric(6, { min: 1, max: 60, step: 1 }),
+  fps: PD.Select(
+    '30',
+    [
+      ['24', '24'],
+      ['30', '30'],
+      ['60', '60'],
+    ],
+    { label: 'Frame rate' },
+  ),
+  format: PD.Select('mp4', [
+    ['mp4', 'MP4'],
+    ['webm', 'WebM'],
+    ['gif', 'GIF'],
+  ]),
+  quality: PD.Select('high', [
+    ['high', 'High'],
+    ['medium', 'Medium'],
+    ['low', 'Low'],
+  ]),
+};
 
-const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
-type Handle = (typeof handles)[number] | 'move';
-const minFraction = 0.03;
+// The camera as information, read live (views.md, Export 5): never set here; the canvas sets it. The fake's one view.
+const camera = { position: [0, 0, 120], target: [0, 0, 0], up: [0, 1, 0], fov: 45 };
+const vec = (v: readonly number[], digits = 1) => v.map((x) => x.toFixed(digits)).join(', ');
+const cameraFacts: [string, string][] = [
+  ['Position', `${vec(camera.position)} Å`],
+  ['Target', `${vec(camera.target)} Å`],
+  ['Distance', `${Math.hypot(...camera.position.map((p, i) => p - camera.target[i])).toFixed(1)} Å`],
+  ['Up', vec(camera.up, 2)],
+  ['Field of view', `${camera.fov}°`],
+];
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const units = {
+  width: 'px',
+  height: 'px',
+  printWidth: '',
+  printHeight: '',
+  dpi: 'dpi',
+  duration: 's',
+  fps: 'fps',
+  speed: '×',
+  angle: '°',
+  fov: '°',
+  turns: '×',
+};
 
-/** The box a drag or a key makes: moved whole, or by the edges the handle holds. */
-function resized(b: Crop, h: Handle, dx: number, dy: number): Crop {
-  if (h === 'move') {
-    return { ...b, x: clamp(b.x + dx, 0, 1 - b.width), y: clamp(b.y + dy, 0, 1 - b.height) };
-  }
-  let { x, y, width, height } = b;
-  const right = x + width;
-  const bottom = y + height;
-  if (h.includes('w')) x = clamp(x + dx, 0, right - minFraction);
-  if (h.includes('e')) width = clamp(width + dx, minFraction, 1 - b.x);
-  if (h.includes('n')) y = clamp(y + dy, 0, bottom - minFraction);
-  if (h.includes('s')) height = clamp(height + dy, minFraction, 1 - b.y);
-  if (h.includes('w')) width = right - x;
-  if (h.includes('n')) height = bottom - y;
-  return { x, y, width, height };
-}
+const toSize = (p: ImageParams) => ({
+  size: p.size,
+  width: p.custom.width,
+  height: p.custom.height,
+  printWidth: p.print.width,
+  printHeight: p.print.height,
+  unit: p.print.unit,
+  dpi: p.print.dpi,
+});
 
-const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
-
-function CropBox(props: { mock: ExportMock; frameEl: () => HTMLElement }) {
-  const { mock } = props;
-  const box = derive(mock.params, (p) => p.box);
-  const readout = derive([mock.params, box], (p, b) => {
-    const f = frameSize(p);
-    return `${Math.round(f.width * b.width)} × ${Math.round(f.height * b.height)} px`;
-  });
-  const set = (b: Crop) => mock.patch({ box: b });
-  const body = (
-    <div
-      class="crop-box"
-      tabIndex={0}
-      role="group"
-      aria-label="Crop box: arrows move it, Shift and arrows resize it"
-      style={derive(
-        box,
-        (b) =>
-          `position: absolute; left: ${pct(b.x)}; top: ${pct(b.y)}; width: ${pct(b.width)}; height: ${pct(b.height)}; outline: 1.5px dashed var(--msui-accent); box-shadow: 0 0 0 9999px rgba(0 0 0 / 0.38); cursor: move; touch-action: none;`,
-      )}
-      onKeyDown={(e) => {
-        const d = (e.shiftKey ? 0.05 : 0.01) * (e.altKey ? 0.2 : 1);
-        const dir: Record<string, [number, number]> = {
-          ArrowLeft: [-d, 0],
-          ArrowRight: [d, 0],
-          ArrowUp: [0, -d],
-          ArrowDown: [0, d],
-        };
-        const v = dir[e.key];
-        if (!v) return;
-        e.preventDefault();
-        // Shift resizes (the bottom-right corner), a plain arrow moves.
-        set(resized(box.value, e.shiftKey ? 'se' : 'move', v[0], v[1]));
-      }}
-    >
-      <span
-        style="position: absolute; left: 4px; bottom: 4px; padding: 0 var(--msui-space-1); background: var(--msui-accent); color: var(--msui-accent-contrast, #fff); font-size: var(--msui-text-xs); border-radius: 2px; pointer-events: none;"
-        data-mock="crop-readout"
-      >
-        {readout}
-      </span>
-    </div>
-  ) as HTMLElement;
-  const attach = (target: Element, h: Handle) =>
-    drag(target, {
-      start: (e) => {
-        e.stopPropagation();
-        return { h, from: box.value, x: e.clientX, y: e.clientY, rect: props.frameEl().getBoundingClientRect() };
-      },
-      move: (e, s) => set(resized(s.from, s.h, (e.clientX - s.x) / s.rect.width, (e.clientY - s.y) / s.rect.height)),
-    });
-  attach(body, 'move');
-  const pos: Record<string, string> = {
-    nw: 'left:0;top:0',
-    n: 'left:50%;top:0',
-    ne: 'left:100%;top:0',
-    e: 'left:100%;top:50%',
-    se: 'left:100%;top:100%',
-    s: 'left:50%;top:100%',
-    sw: 'left:0;top:100%',
-    w: 'left:0;top:50%',
-  };
-  const cursor: Record<string, string> = {
-    nw: 'nwse',
-    se: 'nwse',
-    ne: 'nesw',
-    sw: 'nesw',
-    n: 'ns',
-    s: 'ns',
-    e: 'ew',
-    w: 'ew',
-  };
-  for (const h of handles) {
-    const el = (
-      <span
-        data-handle={h}
-        style={`position: absolute; ${pos[h]}; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: var(--msui-bg); border: 1.5px solid var(--msui-accent); border-radius: 2px; cursor: ${cursor[h]}-resize; touch-action: none;`}
-      />
-    ) as HTMLElement;
-    attach(el, h);
-    body.append(el);
-  }
-  return body;
-}
-
-/** The auto-crop's claim: a dashed box where the content is, only when the preview has settled (EC-195). */
-function AutoBox(props: { mock: ExportMock }) {
-  const { mock } = props;
-  return (
-    <Show when={derive([mock.settled, mock.settledBox], (s, b) => (s ? b : undefined))}>
-      {(content) => {
-        const b = derive(mock.settledBox, (c) => (c ? mock.autoBox()! : content));
-        return (
-          <div
-            data-mock="auto-crop"
-            style={derive(
-              b,
-              (c) =>
-                `position: absolute; left: ${pct(c.x)}; top: ${pct(c.y)}; width: ${pct(c.width)}; height: ${pct(c.height)}; outline: 1.5px dashed var(--msui-accent); box-shadow: 0 0 0 9999px rgba(0 0 0 / 0.2); pointer-events: none;`,
-            )}
-          />
-        );
-      }}
-    </Show>
-  );
-}
-
-// --- Form pieces ---
-
-/** A number field that commits on blur or Enter, held to its range. */
-function Num(props: {
-  value: ReadonlyState<number>;
-  commit(v: number): void;
-  min: number;
-  max: number;
-  step?: number;
-  label: string;
-  width?: string;
-}) {
-  const range = { min: props.min, max: props.max, step: props.step ?? 1 };
-  const el = NumberInput({
-    current: () => props.value.value,
-    commit: props.commit,
-    range,
-    'aria-label': props.label,
-  });
-  el.style.cssText = `width: ${props.width ?? '72px'}; text-align: right;`;
-  setValue(el, formatNumber(props.value.value, range.step));
-  watch([props.value], () => setValue(el, formatNumber(props.value.value, range.step)));
-  return el;
-}
-
-function Check(props: {
-  label: Child;
-  checked: ReadonlyState<boolean>;
-  onChange(v: boolean): void;
-  disabled?: ReadonlyState<string | undefined>;
-  name?: string;
-}) {
-  return (
-    <label style="display: inline-flex; gap: var(--msui-space-2); align-items: center;" data-tip={props.disabled}>
-      <input
-        type="checkbox"
-        data-field={props.name}
-        checked={props.checked}
-        disabled={props.disabled ? derive(props.disabled, (d) => d !== undefined) : undefined}
-        onChange={(e) => props.onChange((e.currentTarget as HTMLInputElement).checked)}
-      />
-      {props.label}
-    </label>
-  );
-}
-
-const rowStyle = 'display: flex; align-items: center; gap: var(--msui-space-2); flex-wrap: wrap;';
-const muted = 'color: var(--msui-text-muted); font-size: var(--msui-text-xs);';
+const toImage = (p: ImageParams) => ({
+  format: p.format,
+  quality: p.quality,
+  transparent: p.transparent,
+  axes: p.axes,
+  scale: p.scale,
+  legend: p.legend,
+  name: p.name,
+});
 
 // --- The card ---
 
 export interface ExportCardProps {
   mock: ExportMock;
-  /** Narrow (a sheet): the preview first, the size a select. */
+  /** Narrow (a sheet): the preview first, a lower preview. */
   narrow?: boolean;
   onClose?(): void;
 }
+
+/** A block over the form's full width (the strip of the two outputs). */
 
 export function ExportCard(props: ExportCardProps) {
   const { mock, narrow } = props;
   const params = mock.params;
   const plan = derive([params, mock.settledBox], () => mock.plan());
   const frame = derive(params, frameSize);
-  let frameEl!: HTMLElement;
 
-  const sizeOptions = [
-    ...Object.entries(presets).map(([value, p]) => ({ value: value as ImageParams['size'], label: p.label })),
-    { value: 'custom' as const, label: 'Custom' },
-    { value: 'print' as const, label: 'Print…' },
-  ];
-
-  const frameStyle = derive(frame, (f) => {
-    const aspect = f.width / Math.max(1, f.height);
-    const h = narrow ? 200 : 300;
-    return `position: relative; width: min(100%, ${Math.round(h * aspect)}px); aspect-ratio: ${aspect}; max-height: ${h}px; overflow: hidden; margin: 0 auto; box-shadow: 0 0 0 1px var(--msui-line);`;
+  // The size form and the image form edit the one request; a change of it (the format forcing transparency off, a
+  // story's start) is loaded back, which reports no change of its own.
+  const sizeForm = new ParamsFormModel(sizeParams, toSize(params.value) as any, {
+    onChange: (v: any) =>
+      mock.patch({
+        size: v.size,
+        custom: { width: v.width, height: v.height },
+        print: { width: v.printWidth, height: v.printHeight, unit: v.unit, dpi: v.dpi },
+      }),
+  });
+  const imageForm = new ParamsFormModel(imageParams, toImage(params.value) as any, {
+    onChange: (v: any) => mock.patch({ ...v, transparent: v.format === 'jpeg' ? false : v.transparent }),
+  });
+  const animationForm = new ParamsFormModel(animationParams, mock.animation.value as any, {
+    onChange: (v: any) => mock.animation.set(v as AnimationParams),
+  });
+  watch([params], () => {
+    sizeForm.load(toSize(params.value) as any);
+    imageForm.load(toImage(params.value) as any);
   });
 
-  const picture = (
-    <svg
-      style="position: absolute; inset: 0; width: 100%; height: 100%; display: block;"
-      viewBox="0 0 1000 562"
-      preserveAspectRatio="none"
-    />
-  ) as unknown as SVGElement;
-  watch([params, mock.camera], () => {
-    const p = params.value;
-    const f = frameSize(p);
-    picture.setAttribute('viewBox', `0 0 1000 ${Math.max(1, (1000 * f.height) / Math.max(1, f.width))}`);
-    picture.innerHTML = pictureSvg(p, mock.camera.value);
-  });
-
-  const stale = derive([mock.settled, mock.imageOpen], (s) => !s);
-
-  const statusLine = derive([plan, params, mock.settled], (pl, p, settled) => {
-    const f = p.format.toUpperCase();
+  const kind = mock.kind;
+  const statusLine = derive([plan, params, mock.settled, kind, mock.animation], (pl, p, settled, k, a) => {
+    const f = k === 'image' ? p.format.toUpperCase() : a.format.toUpperCase();
     if (pl.problem) return `${sizeText(pl.frame)} · ${f}`;
-    if (pl.crop) return `${sizeText(pl.output)} · ${f} · cropped from ${sizeText(pl.frame)}`;
-    if (p.crop === 'auto' && !settled) return `${sizeText(pl.frame)} · ${f} · crop waits for the preview`;
+    if (pl.crop) return `${sizeText(pl.output)} · ${f}`;
+    if (p.crop === 'auto' && !settled) return `${sizeText(pl.frame)} · ${f} · crop waits`;
     return `${sizeText(pl.frame)} · ${f}`;
   });
 
-  const printPx = derive(params, (p) => printToPx(p.print));
-  const printText = derive([params, printPx], (p, px) => {
-    const dpi = p.print.dpi;
-    return `= ${sizeText(px)} at ${dpi} dpi`;
-  });
+  const resetOutput = () => {
+    if (kind.value === 'image') {
+      const d = PD.getDefaultValues(imageParams) as any;
+      mock.patch({ ...d, transparent: false });
+      imageForm.reset();
+    } else {
+      animationForm.reset();
+      mock.animation.set(defaultAnimation());
+    }
+  };
 
-  const setSize = (size: string) => mock.patch({ size: size as ImageParams['size'] });
-
-  return (
-    <div
-      style={`width: ${narrow ? '100%' : `${Limits.cardWidthPx}px`}; max-width: 100%; display: flex; flex-direction: column; min-height: 0; background: var(--msui-bg); border-left: 1px solid var(--msui-line);`}
-      data-mock="export-card"
-    >
-      <header style="display: flex; align-items: center; justify-content: space-between; padding: var(--msui-space-2) var(--msui-space-3); border-bottom: 1px solid var(--msui-line);">
-        <strong>Export</strong>
-        <Button variant="ghost" size="sm" icon={<Icon name="x" />} title="Close" onClick={() => props.onClose?.()} />
-      </header>
-      <div style="overflow: auto; padding: var(--msui-space-3); display: grid; gap: var(--msui-space-3); align-content: start;">
-        <ExpandableList>
-          <Expandable title="Image" open={mock.imageOpen} onToggle={(o) => mock.setImageOpen(o)}>
+  // The preview: the whole frame as a picture, the crop in effect outlined, Auto-crop as a chip on it.
+  const previewHeight = narrow ? 168 : 216;
+  const preview = (
+    <div class="msui-block" data-mock="preview">
+      <div style={`display: grid; place-items: center; height: ${previewHeight}px;`}>
+        <div
+          role="img"
+          aria-label="The frame to export"
+          data-stale={derive(mock.settled, (s) => String(!s))}
+          style={derive(frame, (f) => {
+            const aspect = f.width / Math.max(1, f.height);
+            return `position: relative; width: min(100%, ${Math.round(previewHeight * aspect)}px); aspect-ratio: ${aspect}; border-radius: var(--msui-radius-md); overflow: hidden; color: black;`;
+          })}
+        >
+          <Picture mock={mock} />
+          <CropOutline mock={mock} />
+          {/* Settling is said on the preview it is about, never as a row: a row would push the controls under the
+              pointer each time an option changes (visual language, B9). */}
+          <Show when={derive(mock.settled, (s) => !s)}>
             {() => (
-              <div style="display: grid; gap: var(--msui-space-2); padding: var(--msui-space-2);">
-                <div
-                  style="display: grid; place-items: center; height: 304px; background: var(--msui-surface-sunken);"
-                  data-mock="preview"
+              <span
+                style="position: absolute; right: var(--msui-space-1); top: var(--msui-space-1);"
+                data-msui-theme="dark"
+                data-mock="settling"
+                title="The preview renders at rest"
+              >
+                <Button size="xs" variant="ghost" icon={<Icon name="loader-circle" />} disabled>
+                  Settling
+                </Button>
+              </span>
+            )}
+          </Show>
+          <Show when={derive(kind, (k) => k === 'image')}>
+            {() => (
+              <span
+                style="position: absolute; left: var(--msui-space-1); bottom: var(--msui-space-1);"
+                data-msui-theme="dark"
+              >
+                <Button
+                  size="xs"
+                  title="Fit the crop to the content"
+                  pressed={derive(params, (p) => p.crop === 'auto')}
+                  onClick={() => mock.patch({ crop: params.value.crop === 'auto' ? 'none' : 'auto' })}
                 >
-                  <div
-                    ref={(el: HTMLElement) => (frameEl = el)}
-                    style={frameStyle}
-                    data-stale={derive(stale, (s) => String(s))}
-                  >
-                    {picture as unknown as HTMLElement}
-                    <div
-                      style={derive(
-                        stale,
-                        (s) =>
-                          `position: absolute; inset: 0; background: rgba(128 128 128 / ${s ? 0.35 : 0}); transition: background 150ms; pointer-events: none;`,
-                      )}
-                    />
-                    <Show when={derive(params, (p) => p.crop === 'auto')}>{() => <AutoBox mock={mock} />}</Show>
-                    <Show when={derive(params, (p) => p.crop === 'box')}>
-                      {() => <CropBox mock={mock} frameEl={() => frameEl} />}
-                    </Show>
-                  </div>
-                </div>
-
-                <div style={`${rowStyle} justify-content: space-between;`}>
-                  <span data-mock="size-line">{statusLine}</span>
-                  <Show when={stale}>
-                    {() => (
-                      <span style={muted} data-mock="settling" role="status">
-                        <Icon name="refresh-cw" size={12} /> settling
-                      </span>
-                    )}
-                  </Show>
-                </div>
-
-                <Show when={derive(plan, (pl) => pl.problem)}>
-                  {(problem) => (
-                    <div
-                      role="alert"
-                      data-mock="problem"
-                      style="display: flex; gap: var(--msui-space-2); color: var(--msui-danger, #c62828);"
-                    >
-                      <Icon name="circle-alert" />
-                      <span>
-                        {problem.message} <span style={muted}>{problem.hint}</span>
-                      </span>
-                    </div>
-                  )}
-                </Show>
-                <Show when={derive(plan, (pl) => (pl.problem ? undefined : pl.tiles))}>
-                  {(tiles) => (
-                    <div role="status" data-mock="tiled" style="display: flex; gap: var(--msui-space-2);">
-                      <Icon name="triangle-alert" />
-                      <span>
-                        Past this device's {DeviceMaxSide.toLocaleString('en-US')} px limit: rendered as {tiles.count}{' '}
-                        tiles ({tiles.cols} × {tiles.rows}), slower, about{' '}
-                        {derive(plan, (pl) => bytesText(pl.rgbaBytes))} as RGBA.{' '}
-                        <span style={muted}>Bloom and depth of field are off for a tiled render.</span>
-                      </span>
-                    </div>
-                  )}
-                </Show>
-
-                <div class="msui-form">
-                  <span class="msui-label">Size</span>
-                  <span class="msui-value">
-                    {narrow ? (
-                      <Select
-                        value={derive(params, (p) => p.size)}
-                        onChange={setSize}
-                        size="sm"
-                        aria-label="Size"
-                        options={sizeOptions.map((o) => [o.value, o.label] as const)}
-                      />
-                    ) : (
-                      <Segmented
-                        size="sm"
-                        aria-label="Size"
-                        options={sizeOptions}
-                        value={derive(params, (p) => p.size)}
-                        onChange={setSize}
-                      />
-                    )}
-                  </span>
-
-                  <Show when={derive(params, (p) => p.size === 'custom')}>
-                    {() => (
-                      <>
-                        <span class="msui-label">Custom</span>
-                        <span class="msui-value" style={rowStyle}>
-                          <Num
-                            label="Width"
-                            value={derive(params, (p) => p.custom.width)}
-                            min={1}
-                            max={99999}
-                            commit={(v) => mock.patch({ custom: { ...params.value.custom, width: v } })}
-                          />
-                          ×
-                          <Num
-                            label="Height"
-                            value={derive(params, (p) => p.custom.height)}
-                            min={1}
-                            max={99999}
-                            commit={(v) => mock.patch({ custom: { ...params.value.custom, height: v } })}
-                          />
-                          <span style={muted}>
-                            px, {Limits.minSide}–{Limits.maxSide.toLocaleString('en-US')} a side
-                          </span>
-                        </span>
-                      </>
-                    )}
-                  </Show>
-
-                  <Show when={derive(params, (p) => p.size === 'print')}>
-                    {() => (
-                      <>
-                        <span class="msui-label">Print</span>
-                        <span class="msui-value" style={rowStyle}>
-                          <Num
-                            label="Print width"
-                            value={derive(params, (p) => p.print.width)}
-                            min={1}
-                            max={9999}
-                            step={0.1}
-                            commit={(v) => mock.patch({ print: { ...params.value.print, width: v } })}
-                            width="60px"
-                          />
-                          ×
-                          <Num
-                            label="Print height"
-                            value={derive(params, (p) => p.print.height)}
-                            min={1}
-                            max={9999}
-                            step={0.1}
-                            commit={(v) => mock.patch({ print: { ...params.value.print, height: v } })}
-                            width="60px"
-                          />
-                          <Select
-                            size="sm"
-                            aria-label="Unit"
-                            value={derive(params, (p) => p.print.unit)}
-                            onChange={(u) => mock.patch({ print: { ...params.value.print, unit: u as 'mm' | 'in' } })}
-                            options={[
-                              ['mm', 'mm'],
-                              ['in', 'in'],
-                            ]}
-                          />
-                          at
-                          <Num
-                            label="DPI"
-                            value={derive(params, (p) => p.print.dpi)}
-                            min={72}
-                            max={1200}
-                            commit={(v) => mock.patch({ print: { ...params.value.print, dpi: v } })}
-                            width="56px"
-                          />
-                          <span data-mock="print-px" style={muted}>
-                            {printText}
-                          </span>
-                        </span>
-                      </>
-                    )}
-                  </Show>
-
-                  <span class="msui-label">Format</span>
-                  <span class="msui-value" style={rowStyle}>
-                    <Segmented
-                      size="sm"
-                      aria-label="Format"
-                      options={[
-                        { value: 'png' as const, label: 'PNG' },
-                        { value: 'jpeg' as const, label: 'JPEG' },
-                        { value: 'webp' as const, label: 'WebP' },
-                      ]}
-                      value={derive(params, (p) => p.format)}
-                      onChange={(format) =>
-                        mock.patch({ format, transparent: format === 'jpeg' ? false : params.value.transparent })
-                      }
-                    />
-                    <Check
-                      name="transparent"
-                      label="Transparent"
-                      checked={derive(params, (p) => p.transparent)}
-                      disabled={derive(params, (p) =>
-                        p.format === 'jpeg' ? 'JPEG has no transparency: use PNG or WebP' : undefined,
-                      )}
-                      onChange={(transparent) => mock.patch({ transparent })}
-                    />
-                  </span>
-
-                  <Show when={derive(params, (p) => p.format !== 'png')}>
-                    {() => (
-                      <>
-                        <span class="msui-label">Quality</span>
-                        <span class="msui-value" style={rowStyle}>
-                          <Num
-                            label="Quality"
-                            value={derive(params, (p) => p.quality)}
-                            min={1}
-                            max={100}
-                            commit={(quality) => mock.patch({ quality })}
-                            width="56px"
-                          />
-                          <span style={muted}>1–100</span>
-                        </span>
-                      </>
-                    )}
-                  </Show>
-
-                  <span class="msui-label">Overlays</span>
-                  <span class="msui-value" style={rowStyle}>
-                    <Check
-                      name="axes"
-                      label="Axes"
-                      checked={derive(params, (p) => p.axes)}
-                      onChange={(axes) => mock.patch({ axes })}
-                    />
-                    <Check
-                      name="scale"
-                      label="Scale"
-                      checked={derive(params, (p) => p.scale)}
-                      onChange={(scale) => mock.patch({ scale })}
-                    />
-                    <Check
-                      name="legend"
-                      label="Legend"
-                      checked={derive(params, (p) => p.legend)}
-                      onChange={(legend) => mock.patch({ legend })}
-                    />
-                  </span>
-
-                  <span class="msui-label">Crop</span>
-                  <span class="msui-value" style={rowStyle}>
-                    <Segmented
-                      size="sm"
-                      aria-label="Crop"
-                      options={[
-                        { value: 'none' as const, label: 'None' },
-                        { value: 'auto' as const, label: 'Auto' },
-                        { value: 'box' as const, label: 'Box' },
-                      ]}
-                      value={derive(params, (p) => p.crop)}
-                      onChange={(crop) => mock.patch({ crop })}
-                    />
-                    <span style={muted}>
-                      {derive(params, (p) =>
-                        p.crop === 'box'
-                          ? 'Drag the box or its handles; arrows move, Shift+arrows resize'
-                          : p.crop === 'auto'
-                            ? 'To the content, once the preview settles'
-                            : 'The whole frame',
-                      )}
-                    </span>
-                  </span>
-
-                  <span class="msui-label">Name</span>
-                  <span class="msui-value" style={rowStyle}>
-                    <TextInput
-                      size="sm"
-                      aria-label="File name"
-                      placeholder="1cbs"
-                      value={derive(params, (p) => p.name)}
-                      onInput={(name) => mock.patch({ name })}
-                    />
-                    <span style={muted} data-mock="file-name">
-                      {derive(params, (p) => fileName(p))}
-                    </span>
-                  </span>
-                </div>
-
-                <div style={`${rowStyle} justify-content: space-between;`}>
-                  <Button
-                    icon={<Icon name="copy" />}
-                    disabled={derive([plan, mock.job], (pl, j) => !!pl.problem || !!j)}
-                    onClick={() => mock.copy()}
-                  >
-                    Copy
-                  </Button>
-                  <span style={rowStyle}>
-                    <Show when={mock.job}>
-                      {(job) => (
-                        <>
-                          <span role="status" data-mock="busy" style={muted}>
-                            {job.tiles > 1 ? `Rendering ${job.tile} of ${job.tiles} tiles` : 'Rendering…'}
-                          </span>
-                          <Button size="sm" variant="ghost" onClick={() => mock.plugin.commands.run('export.cancel')}>
-                            Cancel
-                          </Button>
-                        </>
-                      )}
-                    </Show>
-                    <Show when={derive(mock.waiting, (w) => w.length)}>
-                      {(n) => (
-                        <span style={muted} data-mock="queued">
-                          {n} waiting
-                        </span>
-                      )}
-                    </Show>
-                    <Button
-                      variant="primary"
-                      icon={<Icon name="download" />}
-                      title={derive(plan, (pl) => pl.problem?.message)}
-                      disabled={derive(plan, (pl) => !!pl.problem)}
-                      onClick={() => mock.download()}
-                    >
-                      Download
-                    </Button>
-                  </span>
-                </div>
-
-                <Show when={mock.outcome}>
-                  {(o) => (
-                    <div
-                      role="status"
-                      data-mock="outcome"
-                      style={`display: flex; gap: var(--msui-space-2); ${o.ok ? '' : 'color: var(--msui-danger, #c62828);'}`}
-                    >
-                      <Icon name={o.ok ? 'download' : 'circle-alert'} />
-                      <span>
-                        {o.message} {o.hint ? <span style={muted}>{o.hint}</span> : null}
-                      </span>
-                    </div>
-                  )}
-                </Show>
-              </div>
+                  Auto-crop
+                </Button>
+              </span>
             )}
-          </Expandable>
-          <Expandable title="Camera">
-            {() => <Placeholder>Position, target, direction, up, field of view (F-EXPORT-8).</Placeholder>}
-          </Expandable>
-          <Expandable title="Session & state">
-            {() => <Placeholder>Save session, Save state, Open (F-SESS-2).</Placeholder>}
-          </Expandable>
-          <Expandable title="Video">
-            {() => (
-              <Placeholder>
-                An extension's picture exporter: shares size, crop, axes and scale of the image section.
-              </Placeholder>
-            )}
-          </Expandable>
-        </ExpandableList>
+          </Show>
+        </div>
       </div>
     </div>
   );
-}
 
-function Placeholder(props: { children: Child }) {
-  return <div style={`padding: var(--msui-space-2); ${muted}`}>{props.children}</div>;
+  const status = (
+    <ViewStack>
+      <Show when={derive(plan, (pl) => pl.problem)}>
+        {(problem) => (
+          <div data-mock="problem">
+            <ViewError>
+              {problem.message} {problem.hint}
+            </ViewError>
+          </div>
+        )}
+      </Show>
+      <Show when={derive(plan, (pl) => (pl.problem ? undefined : pl.tiles))}>
+        {(tiles) => (
+          <div data-mock="tiled">
+            <ViewRow
+              icon="triangle-alert"
+              label={`Past ${DeviceMaxSide.toLocaleString('en-US')} px: ${tiles.count} tiles (${tiles.cols} × ${tiles.rows})`}
+              description={derive(
+                plan,
+                (pl) => `about ${bytesText(pl.rgbaBytes)} as RGBA; bloom and depth of field are off`,
+              )}
+            />
+          </div>
+        )}
+      </Show>
+    </ViewStack>
+  );
+
+  // The footer by output: Image (reset, the size readout, Copy, Download), Animation (reset, Render with its progress).
+  const imageFooter = () => (
+    <Show
+      when={mock.job}
+      fallback={() => (
+        <ActionFooter
+          label="Download"
+          info={statusLine}
+          disabled={derive(plan, (pl) => !!pl.problem)}
+          onReset={resetOutput}
+          onApply={() => mock.download()}
+          secondary={{ label: 'Copy', onClick: () => mock.copy() }}
+        />
+      )}
+    >
+      {(job) => (
+        <ActionFooter
+          label="Download"
+          busy
+          info={job.tiles > 1 ? `Rendering ${job.tile} of ${job.tiles} tiles` : 'Rendering…'}
+          onApply={() => {}}
+          secondary={{ label: 'Cancel', onClick: () => mock.plugin.commands.run('export.cancel') }}
+        />
+      )}
+    </Show>
+  );
+  const animationFooter = () => (
+    <Show
+      when={mock.animJob}
+      fallback={() => (
+        <ActionFooter
+          label="Render"
+          info={statusLine}
+          disabled={derive(plan, (pl) => !!pl.problem)}
+          onReset={resetOutput}
+          onApply={() => mock.render()}
+        />
+      )}
+    >
+      {(job) => (
+        <ActionFooter
+          label="Render"
+          busy
+          info={`Frame ${job.frame} of ${job.total}`}
+          onApply={() => {}}
+          secondary={{ label: 'Cancel', onClick: () => mock.plugin.commands.run('export.cancel') }}
+        />
+      )}
+    </Show>
+  );
+
+  const queued = (
+    <Show when={derive(mock.waiting, (w) => w.length)}>
+      {(n) => (
+        <ViewRow icon="refresh-cw" label={`${n} waiting`} description="one export runs at a time" data-mock="queued" />
+      )}
+    </Show>
+  );
+  const outcome = (
+    <Show when={mock.outcome}>
+      {(o) =>
+        'manualCopy' in o ? (
+          // The clipboard is blocked: the picture in the card, to copy by hand (its context menu, or a long press).
+          <div data-mock="manual-copy">
+            <ViewRow
+              icon="clipboard"
+              label={`The clipboard is blocked: right-click the image and choose Copy image.`}
+            />
+            <div class="msui-block">
+              {/* The built card puts the rendered image here as an <img>; the mock draws its fake picture. */}
+              <div
+                role="img"
+                aria-label="The exported image, to copy"
+                style={derive(
+                  frame,
+                  (f) =>
+                    `position: relative; width: 100%; aspect-ratio: ${f.width / Math.max(1, f.height)}; overflow: hidden; color: black;`,
+                )}
+              >
+                <Picture mock={mock} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div data-mock="outcome">
+            <ViewError>
+              {o.message} {o.hint ?? ''}
+            </ViewError>
+          </div>
+        )
+      }
+    </Show>
+  );
+
+  const well = (
+    <Expandable
+      title="Image & animation"
+      open={mock.imageOpen}
+      onToggle={(o) => mock.setImageOpen(o)}
+      footer={() => (
+        <Show when={derive(kind, (k) => k === 'image')} fallback={animationFooter}>
+          {imageFooter}
+        </Show>
+      )}
+    >
+      {() => (
+        <ViewStack>
+          <div class="msui-block" style="display: grid;">
+            <Segmented
+              size="lg"
+              aria-label="Output"
+              options={[
+                { value: 'image' as OutputKind, label: 'Image', icon: 'image' },
+                { value: 'animation' as OutputKind, label: 'Animation', icon: 'clapperboard' },
+              ]}
+              value={kind}
+            />
+          </div>
+          {preview}
+          <ParamsForm form={sizeForm} units={units} />
+          <Show
+            when={derive(kind, (k) => k === 'image')}
+            fallback={() => <ParamsForm form={animationForm} units={units} />}
+          >
+            {() => <ParamsForm form={imageForm} units={units} />}
+          </Show>
+          {/* Problems and warnings after the options they follow from, so a choice never moves the rows above it. */}
+          {status}
+          {queued}
+          {outcome}
+        </ViewStack>
+      )}
+    </Expandable>
+  );
+
+  // The card is a view in a docked panel (as every view), in the panel's place.
+  const shell = new ShellModel();
+  const id = 'struct-export-mock';
+  const def: ShellViewDef = {
+    id,
+    title: 'Export',
+    icon: 'image',
+    render: domView(() => (
+      <ViewStack gap="sections">
+        {well}
+        <Expandable
+          title="Camera"
+          footer={() => (
+            <ActionFooter
+              label="Copy"
+              info="As a MolViewSpec camera"
+              onApply={() => mock.plugin.commands.run('camera.snapshot', { format: 'mvs', copy: true })}
+              secondary={{ label: 'Save view…', onClick: () => mock.plugin.commands.run('camera.save-view') }}
+            />
+          )}
+        >
+          {() => (
+            <div class="msui-list" data-mock="camera">
+              {cameraFacts.map(([label, value]) => (
+                <ViewRow label={label} description={value} />
+              ))}
+            </div>
+          )}
+        </Expandable>
+      </ViewStack>
+    )),
+  };
+  shell.registerViews([def]);
+  return (
+    <div
+      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
+      data-mock="export-card"
+      data-tip-edge=""
+      style={`display: flex; flex-direction: column; flex: none; width: ${narrow ? '100%' : '380px'}; max-width: 100%; min-height: 0; background: var(--msui-surface); color: var(--msui-text); box-shadow: -1px 0 0 var(--msui-line);`}
+    >
+      <ViewFrame shell={shell} ref={id} def={def} placement="docked" onClose={() => props.onClose?.()} />
+    </div>
+  );
 }

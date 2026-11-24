@@ -6,38 +6,37 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The inspector of the picked row (views.md, The inspector's form), below the tree at a fixed height: header, facts,
-// quick settings (the type strip, the theme tiles with the theme's own quick view, opacity), then the full form in
-// folds. Every control is `@molstar/ui`'s params form over the engine's `ParamDefinition`s (one form); every edit runs
-// a command with the changed path (commands.md, Parameter UI everywhere). The theme tiles and the extension's plot are
-// the viewer's parts (providers).
+// The inspector of the picked row (views.md, The inspector's form; visual-language.md, the inspector example), below
+// the tree at a fixed height, a view frame: the node's title and kind, the eye; the quick section (a captioned type
+// strip, captioned theme swatches, the theme's own quick view, opacity with its unit), then one select per choice (type,
+// color theme) with its params button. Every control is `@molstar/ui`'s; every edit runs a command (commands.md,
+// Parameter UI everywhere). The extension's plot is the viewer's part (a provider).
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
-import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { For, Show, watch } from '@molstar/ui/dom';
+import { Swatches, type SwatchOption } from '@molstar/ui/components/swatches/swatches';
+import { type Child, domView, For, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
+import { ViewEmpty, ViewFrame, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { SceneNode } from '../../support/fake-plugin.js';
 import { themeLabel, typeLabel } from '../../support/fake-plugin.js';
 import type { SceneCtx } from './context.js';
-import {
-  atDefault,
-  cartoonProfile,
-  cartoonProfilePath,
-  opacityParams,
-  reprTypes,
-  themeOf,
-  type ThemeProvider,
-  typeParams,
-  without,
-} from './data.js';
+import { reprTypes, themeOf, type ThemeProvider, typeParams } from './data.js';
 import { PaeEditor, PaeThumb } from './plots.js';
 
-const muted = 'color: var(--msui-text-muted);';
+/** A self-describing block (a strip under its caption) on the text column: `@molstar/ui`'s `.msui-block`. */
+function FullRow(props: { children: Child }) {
+  return (
+    <div class="msui-block" style="display: grid;">
+      {props.children}
+    </div>
+  );
+}
 
 /**
  * A form over a node's params that follows the node (an undo, another command), except while the person is editing it
@@ -49,6 +48,7 @@ function nodeForm(
   params: PD.Params,
   read: (n: SceneNode) => Record<string, unknown>,
   write: (n: SceneNode, next: Record<string, unknown>, changed: string) => Record<string, unknown>,
+  units?: Record<string, string>,
 ) {
   const node = ctx.node(id);
   let host: HTMLElement | undefined;
@@ -70,7 +70,7 @@ function nodeForm(
   });
   const view = (
     <div ref={(el: HTMLElement) => (host = el)}>
-      <ParamsForm form={form} />
+      <ParamsForm form={form} units={units} />
     </div>
   );
   return { form, view };
@@ -85,28 +85,7 @@ const writeTheme = (n: SceneNode, next: Record<string, unknown>, changed: string
   theme: { ...themeValues(n), [changed]: next[changed] },
 });
 
-/** A painted tile per theme: its swatch strip, the current one ringed. */
-function ThemeTiles(props: { ctx: SceneCtx; id: string; theme: ReadonlyState<string> }) {
-  const { ctx } = props;
-  return (
-    <div role="group" aria-label="Color theme" style="display: flex; flex-wrap: wrap; gap: var(--msui-space-1);">
-      {ctx.themes.map((t) => (
-        <button
-          type="button"
-          aria-label={t.ext ? `${t.label} (${t.ext})` : t.label}
-          aria-pressed={derive(props.theme, (c) => String(c === t.id))}
-          data-tip={t.ext ? `${t.label} · ${t.ext}` : t.label}
-          style={derive(
-            props.theme,
-            (c) =>
-              `width: 36px; height: 22px; padding: 0; border: 0; border-radius: var(--msui-radius-sm); cursor: pointer; background: linear-gradient(90deg, ${t.swatch.length > 1 ? t.swatch.join(', ') : `${t.swatch[0]}, ${t.swatch[0]}`}); box-shadow: ${c === t.id ? '0 0 0 2px var(--msui-surface), 0 0 0 4px var(--msui-accent)' : 'inset 0 0 0 1px var(--msui-line)'};`,
-          )}
-          onClick={() => ctx.run('representation.color-by', { node: props.id, theme: t.id })}
-        />
-      ))}
-    </div>
-  );
-}
+const themeName = (t: ThemeProvider) => (t.ext ? `${t.label} (${t.ext})` : t.label);
 
 /** The theme's quick view: its key params (and its plot), or its name and a generic summary when it has none. */
 function ThemeQuick(props: { ctx: SceneCtx; id: string; theme: ThemeProvider }) {
@@ -116,13 +95,13 @@ function ThemeQuick(props: { ctx: SceneCtx; id: string; theme: ThemeProvider }) 
     // No quick view: its name and the generic summary (EC-250).
     const count = Object.keys(theme.params).length;
     return (
-      <div style={`padding-inline: var(--msui-inner); ${muted} font-size: var(--msui-text-xs);`}>
-        {theme.label}
-        {theme.ext ? ` · ${theme.ext}` : ''} · {count} option{count === 1 ? '' : 's'}
-      </div>
+      <ViewRow
+        label={theme.label}
+        description={`${theme.ext ? `${theme.ext} · ` : ''}${count} option${count === 1 ? '' : 's'}`}
+      />
     );
   }
-  const { view } = nodeForm(ctx, props.id, pick(theme.params, theme.quick), themeValues, writeTheme);
+  const { view } = nodeForm(ctx, props.id, pick(theme.params, theme.quick), themeValues, writeTheme, { cutoff: 'Å' });
   const cutoff = derive(node, (n) => Number(themeValues(n!).cutoff ?? 5));
   return (
     <div style="display: flex; align-items: center; gap: var(--msui-space-2);">
@@ -136,230 +115,245 @@ function ThemeQuick(props: { ctx: SceneCtx; id: string; theme: ThemeProvider }) 
   );
 }
 
-/** The theme's options fold body: its own editor where it has one, else the generic form (EC-250). */
-function ThemeOptions(props: { ctx: SceneCtx; id: string; theme: ThemeProvider }) {
+/** The theme's own editor, where it has one (the PAE histogram); the rest of its params are in the form. */
+function ThemeEditor(props: { ctx: SceneCtx; id: string; theme: ThemeProvider }) {
   const { ctx, theme, id } = props;
   const node = ctx.node(id);
+  if (theme.own !== 'pae') return <span />;
   const cutoff = derive(node, (n) => Number(themeValues(n!).cutoff ?? 5));
-  const rest = theme.own ? omit(theme.params, ['cutoff']) : theme.params;
-  const { view } = nodeForm(ctx, id, rest, themeValues, writeTheme);
   return (
-    <div style="display: grid; gap: var(--msui-space-2);">
-      {theme.own === 'pae' ? (
-        <PaeEditor
-          cutoff={cutoff}
-          onCommit={(v) =>
-            ctx.run('representation.update', {
-              node: id,
-              params: { theme: { ...themeValues(node.value!), cutoff: v } },
-            })
+    <PaeEditor
+      cutoff={cutoff}
+      onCommit={(v) =>
+        ctx.run('representation.update', { node: id, params: { theme: { ...themeValues(node.value!), cutoff: v } } })
+      }
+    />
+  );
+}
+
+/** A choice's mapped param: one case per option, each case its own params (its params button opens them in place). */
+const mapped = (list: [string, string][], paramsOf: (key: string) => PD.Params, info: { label: string }) =>
+  PD.MappedStatic(list[0][0], Object.fromEntries(list.map(([key]) => [key, PD.Group(paramsOf(key))])), {
+    ...info,
+    options: list,
+  });
+
+/** The params that differ from what the node has now (a command carries the changed ones only). */
+const changedOnly = (params: PD.Params, next: Record<string, any>, current: Record<string, any>) => {
+  const defaults = PD.getDefaultValues(params) as Record<string, any>;
+  return Object.fromEntries(
+    Object.keys(params)
+      .filter((k) => !PD.isParamEqual(params[k], next[k], current[k] ?? defaults[k]))
+      .map((k) => [k, next[k]]),
+  );
+};
+
+/**
+ * The full form: a select per choice (type, color theme), each with its params button; a pick runs the choice's
+ * command, a param inside runs `representation.update` with what changed.
+ */
+function ChoiceForm(props: { ctx: SceneCtx; id: string }) {
+  const { ctx, id } = props;
+  const node = ctx.node(id);
+  const typeList = reprTypes.map((t): [string, string] => [t.value, t.label]);
+  const themeList = ctx.themes.map((t): [string, string] => [t.id, themeName(t)]);
+  const typeCase = (type: string): PD.Params => typeParams[type] ?? {};
+  // A theme's own editor owns its cut-off (the quick view and the plot): the form has the rest.
+  const themeCase = (id: string): PD.Params => {
+    const t = themeOf(id);
+    return !t ? {} : t.own ? omit(t.params, ['cutoff']) : t.params;
+  };
+  const params = {
+    type: mapped(typeList, typeCase, { label: 'Type' }),
+    colorTheme: mapped(themeList, themeCase, { label: 'Color theme' }),
+  };
+  const valueOf = (n: SceneNode) => {
+    const type = n.repr?.type ?? 'cartoon';
+    const theme = n.repr?.theme ?? 'uniform';
+    const own = Object.fromEntries(Object.entries(n.repr?.params ?? {}).filter(([k]) => k in typeCase(type)));
+    return {
+      type: { name: type, params: { ...PD.getDefaultValues(typeCase(type)), ...own } },
+      colorTheme: {
+        name: theme,
+        params: { ...PD.getDefaultValues(themeCase(theme)), ...themeValues(n) },
+      },
+    };
+  };
+  let host: HTMLElement | undefined;
+  let applying = false;
+  const form = new ParamsFormModel(params, valueOf(node.value!) as never, {
+    onChange: (next: any, changed) => {
+      const n = node.value!;
+      const cur = valueOf(n) as any;
+      applying = true;
+      try {
+        if (changed === 'type') {
+          if (next.type.name !== cur.type.name) ctx.run('representation.set', { node: id, type: next.type.name });
+          else {
+            const delta = changedOnly(typeCase(next.type.name), next.type.params, cur.type.params);
+            ctx.run('representation.update', { node: id, params: delta });
           }
-        />
-      ) : null}
-      {view}
+        } else if (changed === 'colorTheme') {
+          if (next.colorTheme.name !== cur.colorTheme.name) {
+            ctx.run('representation.color-by', { node: id, theme: next.colorTheme.name });
+          } else {
+            const delta = changedOnly(themeCase(next.colorTheme.name), next.colorTheme.params, cur.colorTheme.params);
+            ctx.run('representation.update', { node: id, params: { theme: { ...themeValues(n), ...delta } } });
+          }
+        }
+      } finally {
+        applying = false;
+      }
+    },
+  });
+  watch([node], () => {
+    const n = node.value;
+    if (!n || applying || host?.contains(document.activeElement)) return;
+    form.load(valueOf(n) as never);
+  });
+  return (
+    <div ref={(el: HTMLElement) => (host = el)}>
+      <ParamsForm form={form} />
     </div>
   );
 }
 
-/** The type's params; a third-level group opens as a page with a back row (EC-251). */
-function TypeOptions(props: { ctx: SceneCtx; id: string; type: string }) {
-  const { ctx, id, type } = props;
-  const node = ctx.node(id);
-  const full = typeParams[type];
-  const deep = type === 'cartoon';
-  const params = deep ? without(full, cartoonProfilePath) : full;
-  const main = nodeForm(
-    ctx,
-    id,
-    params,
-    (n) => n.repr?.params ?? {},
-    (_n, next, changed) => ({ [changed]: next[changed] }),
-  );
-  const page = new State<boolean>(false);
-  const profileOf = (n: SceneNode) => {
-    const d = (n.repr?.params.detail as any) ?? {};
-    return (d.helix?.profile as Record<string, unknown> | undefined) ?? {};
-  };
-  const profile = deep
-    ? nodeForm(ctx, id, cartoonProfile, profileOf, (n, next) => {
-        const d = (n.repr?.params.detail as any) ?? {};
-        const defaults = PD.getDefaultValues(full).detail as any;
-        const detail = { ...defaults, ...d };
-        return { detail: { ...detail, helix: { ...detail.helix, profile: { ...profileOf(n), ...next } } } };
-      })
-    : undefined;
-  const profileCount = derive(node, (n) =>
-    atDefault(cartoonProfile, { ...PD.getDefaultValues(cartoonProfile), ...profileOf(n!) }),
-  );
-  const page$ = (
-    <Show
-      when={page}
-      fallback={() => (
-        <div style="display: grid; gap: var(--msui-space-1);">
-          {main.view}
-          {deep ? (
-            <div
-              class="msui-row"
-              role="button"
-              tabIndex={0}
-              style="cursor: pointer; padding-inline-start: var(--msui-inner);"
-              onClick={() => page.set(true)}
-              onKeyDown={(e: KeyboardEvent) => e.key === 'Enter' && page.set(true)}
-            >
-              <span class="msui-slot">
-                <Icon name="chevron-right" />
-              </span>
-              <span>Detail › Helix › Profile ({derive(profileCount, (c) => `${c.same} at default`)})</span>
-            </div>
-          ) : null}
-          {/* A param no editor claims: its value, read-only, and where it is edited (EC-248). */}
-          <div class="msui-form" style="padding-block: var(--msui-space-1);">
-            <span class="msui-label">Label source</span>
-            <span class="msui-value" style="display: flex; gap: var(--msui-space-2); align-items: center;">
-              <span style={muted}>distance #2</span>
-              <Button variant="ghost" size="xs" onClick={() => ctx.run('scene.pick', { node: 'm1' })}>
-                Edit in Measurements ›
-              </Button>
-            </span>
-          </div>
-        </div>
-      )}
-    >
-      {() => (
-        <div style="display: grid; gap: var(--msui-space-1);">
-          <div
-            class="msui-row"
-            role="button"
-            tabIndex={0}
-            style="cursor: pointer; padding-inline-start: var(--msui-inner);"
-            onClick={() => page.set(false)}
-            onKeyDown={(e: KeyboardEvent) => e.key === 'Enter' && page.set(false)}
-          >
-            <span class="msui-slot">
-              <Icon name="chevron-left" />
-            </span>
-            <span>{typeLabel(type)} options</span>
-          </div>
-          <div style={`padding-inline: var(--msui-inner); ${muted} font-size: var(--msui-text-xs);`}>
-            Detail › Helix › Profile
-          </div>
-          {profile?.view}
-        </div>
-      )}
-    </Show>
-  );
-  return page$;
-}
-
-function ReprInspector(props: { ctx: SceneCtx; id: string }) {
+function ReprInspector(props: { ctx: SceneCtx; id: string; narrow?: boolean }) {
   const { ctx, id } = props;
   const node = ctx.node(id);
   const type = derive(node, (n) => n?.repr?.type ?? 'cartoon');
   const theme = derive(node, (n) => n?.repr?.theme ?? 'uniform');
+  // Opacity in percent, the form's unit; the node keeps 0 to 1.
   const opacity = nodeForm(
     ctx,
     id,
-    opacityParams,
-    (n) => ({ opacity: n.repr?.params.opacity ?? 1 }),
-    (_n, next) => ({ opacity: next.opacity }),
+    { opacity: PD.Numeric(100, { min: 0, max: 100, step: 1 }) } as PD.Params,
+    (n) => ({ opacity: Math.round(((n.repr?.params.opacity as number | undefined) ?? 1) * 100) }),
+    (_n, next) => ({ opacity: (next.opacity as number) / 100 }),
+    { opacity: '%' },
   );
-  const optionsOpen = new State(!!ctx.options.optionsOpen);
-  const themeOpen = new State(false);
-  const count = derive(node, (n) => {
-    const t = n?.repr?.type ?? 'cartoon';
-    return atDefault(typeParams[t], { ...PD.getDefaultValues(typeParams[t]), ...(n?.repr?.params ?? {}) });
-  });
-  const themeCount = derive(node, (n) => {
-    const t = themeOf(n?.repr?.theme ?? '');
-    return t ? atDefault(t.params, { ...PD.getDefaultValues(t.params), ...themeValues(n!) }) : { same: 0, total: 0 };
-  });
+  const swatches: SwatchOption<string>[] = ctx.themes.map((t) => ({
+    value: t.id,
+    label: themeName(t),
+    colors: t.swatch,
+    dot: t.id === 'uniform',
+  }));
   return (
-    <div style="display: grid; gap: var(--msui-space-2);">
-      <div class="msui-form">
-        <span class="msui-label">Show as</span>
-        {/* A read-only state is followed; the pick runs the command, and the strip is not re-made (the focus stays). */}
-        <Segmented
-          options={reprTypes.map((t) => ({ value: t.value as string, label: t.label, icon: t.icon as never }))}
-          value={type}
-          iconOnly
-          size="md"
-          aria-label="Representation type"
-          onChange={(t) => ctx.run('representation.set', { node: id, type: t })}
-        />
-        <span class="msui-label">Color</span>
-        <ThemeTiles ctx={ctx} id={id} theme={theme} />
-      </div>
+    <ViewStack>
+      <ViewStack gap="blocks">
+        <FullRow>
+          {/* A read-only state is followed; the pick runs the command, and the strip is not re-made (the focus stays). */}
+          <Segmented
+            label="Type"
+            valueLabel={derive(type, (t) => typeLabel(t))}
+            options={reprTypes.map((t) => ({ value: t.value as string, label: t.label, icon: t.icon as never }))}
+            value={type}
+            iconOnly
+            size={props.narrow ? 'md' : 'lg'}
+            onChange={(t) => ctx.run('representation.set', { node: id, type: t })}
+          />
+        </FullRow>
+        <FullRow>
+          <Swatches
+            label="Color"
+            valueLabel={derive(theme, (t) => themeLabel(t))}
+            options={swatches}
+            value={theme}
+            onChange={(t) => ctx.run('representation.color-by', { node: id, theme: t })}
+          />
+        </FullRow>
+        <For each={derive(theme, (t) => [t])} by={(t) => t}>
+          {(t) => {
+            const provider = themeOf(t);
+            return provider ? <ThemeQuick ctx={ctx} id={id} theme={provider} /> : <span />;
+          }}
+        </For>
+        {opacity.view}
+      </ViewStack>
+      {/* A type or theme change makes new rows here, in place; the strips above keep the focus (EC-38). */}
+      <ChoiceForm ctx={ctx} id={id} />
       <For each={derive(theme, (t) => [t])} by={(t) => t}>
         {(t) => {
           const provider = themeOf(t);
-          return provider ? <ThemeQuick ctx={ctx} id={id} theme={provider} /> : <span />;
+          return provider ? <ThemeEditor ctx={ctx} id={id} theme={provider} /> : <span />;
         }}
       </For>
-      {opacity.view}
-      <Expandable
-        variant="flat"
-        open={optionsOpen}
-        title={derive([type, count], (t, c) => `${typeLabel(t)} options (${c.same} at default)`)}
-      >
-        {() => (
-          // A type change makes new rows here, in place; the strip above keeps the focus (EC-38).
-          <For each={derive(type, (t) => [t])} by={(t) => t}>
-            {(t) => <TypeOptions ctx={ctx} id={id} type={t} />}
-          </For>
-        )}
-      </Expandable>
-      <Expandable
-        variant="flat"
-        open={themeOpen}
-        title={derive([theme, themeCount], (t, c) => `${themeLabel(t)} options (${c.same} at default)`)}
-      >
-        {() => (
-          <For each={derive(theme, (t) => [t])} by={(t) => t}>
-            {(t) => {
-              const provider = themeOf(t);
-              return provider ? <ThemeOptions ctx={ctx} id={id} theme={provider} /> : <span />;
-            }}
-          </For>
-        )}
-      </Expandable>
-    </div>
+      {/* A param no editor claims: its value, read-only, and where it is edited (EC-248). */}
+      <ViewRow
+        label="Label source"
+        description="distance #2"
+        trailing={
+          <Button variant="ghost" size="xs" onClick={() => ctx.run('scene.pick', { node: 'm1' })}>
+            Edit in Measurements ›
+          </Button>
+        }
+      />
+    </ViewStack>
   );
 }
 
 function PlainFacts(props: { ctx: SceneCtx; node: SceneNode }) {
   const n = props.node;
-  const rows: [string, string][] = [['Kind', n.kind]];
+  const rows: [string, string][] = [];
   if (n.target) rows.push(['Selects', JSON.stringify(n.target.select).replace(/[{}"]/g, '').replace(':', ' ')]);
   if (n.kind === 'component') {
     rows.push(['Made by', n.tags.find((t) => t.startsWith('preset:'))?.replace('preset:', 'preset ') ?? 'you']);
     rows.push(['Shown as', `${props.ctx.nodes.value.filter((c) => c.parent === n.id).length} representation(s)`]);
   }
   if (n.state === 'pending') rows.push(['State', 'Loading']);
+  if (n.facts) rows.unshift(['Facts', n.facts]);
   return (
-    <div class="msui-form">
+    <ViewStack>
+      {n.id === 'x-pae' && n.state !== 'pending' ? (
+        <div class="msui-block">
+          <Button
+            variant="primary"
+            icon={<Icon name="chart-gantt" />}
+            onClick={() => props.ctx.run('stage-pane.open', { id: 'pae' })}
+          >
+            Open the PAE plot
+          </Button>
+        </div>
+      ) : null}
       {rows.map(([k, v]) => (
-        <>
-          <span class="msui-label">{k}</span>
-          <span class="msui-value">{v}</span>
-        </>
+        <ViewRow label={k} description={v} />
       ))}
-    </div>
+    </ViewStack>
   );
 }
 
-function NodeInspector(props: { ctx: SceneCtx; id: string }) {
+const kindWord = (n: SceneNode) =>
+  n.repr
+    ? 'Representation'
+    : n.kind.startsWith('ext:')
+      ? 'Extension'
+      : n.kind.charAt(0).toUpperCase() + n.kind.slice(1);
+
+/** One view frame in its own shell: the inspector's header (the node's title, its kind muted, the eye) and body. */
+export function Frame(props: { title: string; kind?: string; actions?: () => Child; view: () => Child }) {
+  const shell = new ShellModel();
+  const id = `scene-inspector-${props.title}`;
+  const def: ShellViewDef = {
+    id,
+    title: props.title,
+    kind: props.kind,
+    icon: 'layers',
+    actions: props.actions ? domView(props.actions) : undefined,
+    render: domView(props.view),
+  };
+  shell.registerViews([def]);
+  return <ViewFrame shell={shell} ref={id} def={def} placement="docked" />;
+}
+
+function NodeInspector(props: { ctx: SceneCtx; id: string; narrow?: boolean }) {
   const { ctx, id } = props;
   const node = ctx.node(id);
   const n0 = node.value!;
   return (
-    <div style="display: flex; flex-direction: column; min-height: 0; height: 100%;">
-      <div style="display: flex; align-items: center; gap: var(--msui-space-2); padding: var(--msui-space-2) var(--msui-inner) 0; font-weight: var(--msui-weight-strong);">
-        <span
-          style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
-          data-tip-overflow=""
-        >
-          {derive(ctx.labels, (m) => m.get(id) ?? n0.label)}
-        </span>
+    <Frame
+      title={ctx.labels.value.get(id) ?? n0.label}
+      kind={kindWord(n0)}
+      actions={() => (
         <Button
           variant="ghost"
           size="sm"
@@ -371,32 +365,27 @@ function NodeInspector(props: { ctx: SceneCtx; id: string }) {
           }
           onClick={() => ctx.run('scene.set-visibility', { node: id, visible: !node.value?.visible })}
         />
-      </div>
-      <div style={`padding: 0 var(--msui-inner) var(--msui-space-1); ${muted} font-size: var(--msui-text-xs);`}>
-        {derive(node, (n) => (n ? ctx.facts(n) : ''))}
-      </div>
-      <div style="flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--msui-space-2);">
-        {n0.repr ? <ReprInspector ctx={ctx} id={id} /> : <PlainFacts ctx={ctx} node={n0} />}
-      </div>
-    </div>
+      )}
+      view={() =>
+        n0.repr ? <ReprInspector ctx={ctx} id={id} narrow={props.narrow} /> : <PlainFacts ctx={ctx} node={n0} />
+      }
+    />
   );
 }
 
 /** The inspector at a fixed height; it closes when the picked node goes (EC-37). */
-export function Inspector(props: { ctx: SceneCtx; height?: number }) {
+export function Inspector(props: { ctx: SceneCtx; height?: number; narrow?: boolean }) {
   const { ctx } = props;
   return (
     <section
       aria-label="Inspector"
-      style={`height: ${props.height ?? 320}px; flex: none; overflow: hidden; border-top: 1px solid var(--msui-line); background: var(--msui-surface);`}
+      style={`height: ${props.height ?? 360}px; flex: none; display: flex; flex-direction: column;`}
     >
       <For
         each={derive(ctx.picked, (p) => (p ? [p] : []))}
-        fallback={() => (
-          <div style={`padding: var(--msui-space-3) var(--msui-inner); ${muted}`}>Pick a row to edit it here.</div>
-        )}
+        fallback={() => <Frame title="Inspector" view={() => <ViewEmpty>Pick a row to edit it here.</ViewEmpty>} />}
       >
-        {(id) => <NodeInspector ctx={ctx} id={id} />}
+        {(id) => <NodeInspector ctx={ctx} id={id} narrow={props.narrow} />}
       </For>
     </section>
   );

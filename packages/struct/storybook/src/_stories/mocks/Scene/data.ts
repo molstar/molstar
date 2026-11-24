@@ -283,7 +283,7 @@ export function mesoscale(): SceneNode[] {
 }
 
 /** The structure colored by an extension's theme, its confidence row ready and its PAE fetch in flight. */
-export function extensionScene(): SceneNode[] {
+export function extensionScene(paeLoaded = false): SceneNode[] {
   return oneStructureScene()
     .map((x) =>
       x.id === 's1-polymer-cartoon'
@@ -307,8 +307,8 @@ export function extensionScene(): SceneNode[] {
         kind: 'ext:pae',
         parent: 's1-other',
         label: 'PAE',
-        facts: 'Fetching from AlphaFold DB',
-        state: 'pending',
+        facts: paeLoaded ? 'AlphaFold DB · 36 × 36' : 'Fetching from AlphaFold DB',
+        state: paeLoaded ? 'ok' : 'pending',
       }),
     ]);
 }

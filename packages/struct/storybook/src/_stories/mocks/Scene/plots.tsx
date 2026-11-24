@@ -9,8 +9,9 @@
 // The extension theme's own views (a PAE theme: its quick view and its editor): a fake matrix and a fake histogram,
 // drawn on canvases. Crude on purpose.
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { on, watch } from '@molstar/ui/dom';
+import { ViewRow } from '@molstar/ui/shell/view-frame';
 
 const cells = 36;
 /** A fake PAE: low near the diagonal and inside two domains, high between them. */
@@ -31,11 +32,7 @@ function color(v: number, cutoff: number) {
 export function PaeThumb(props: { cutoff: ReadonlyState<number>; size?: number }) {
   const size = props.size ?? 44;
   const canvas = (
-    <canvas
-      width={cells}
-      height={cells}
-      style={`width: ${size}px; height: ${size}px; border-radius: var(--msui-radius-sm); image-rendering: pixelated;`}
-    />
+    <canvas width={cells} height={cells} style={`width: ${size}px; height: ${size}px; image-rendering: pixelated;`} />
   ) as HTMLCanvasElement;
   watch([props.cutoff], () => {
     const g = canvas.getContext('2d');
@@ -69,7 +66,7 @@ export function PaeEditor(props: { cutoff: ReadonlyState<number>; onCommit(value
     <canvas
       width={w}
       height={h}
-      style={`width: 100%; max-width: ${w}px; height: ${h}px; touch-action: none; cursor: ew-resize; border-radius: var(--msui-radius-sm); background: var(--msui-surface-sunken);`}
+      style={`width: 100%; max-width: ${w}px; height: ${h}px; touch-action: none; cursor: ew-resize;`}
     />
   ) as HTMLCanvasElement;
   watch([live], () => {
@@ -102,11 +99,11 @@ export function PaeEditor(props: { cutoff: ReadonlyState<number>; onCommit(value
     props.onCommit(live.value);
   });
   return (
-    <div style="display: grid; gap: var(--msui-space-1); padding-inline: var(--msui-inner);">
-      {canvas}
-      <span style="color: var(--msui-text-muted); font-size: var(--msui-text-xs);">
-        PAE values of this model; drag the line for the cut-off ({live} Å)
-      </span>
-    </div>
+    <>
+      <div class="msui-block" style="display: grid;">
+        {canvas}
+      </div>
+      <ViewRow label="Cut-off" description={derive(live, (v) => `${v} Å · drag the line`)} />
+    </>
   );
 }

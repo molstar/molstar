@@ -48,19 +48,24 @@ export const Empty = shellStory({ empty: true, open: 'home' }, [
   'question: with nothing loaded should Scene, Selection and Snapshots hide from the rail (the shell has `visible` flags) or stay and show their own empty state? Mock keeps them (a stable rail), views.md is silent.',
 ]);
 
-/** A stage pane beside the canvas (right), holding a placeholder PAE plot. */
-export const WithStagePane = shellStory({ open: 'scene', pane: 'right' }, [
-  'check: the pane sits inside the main area to the right of the canvas at viewerSpec.stagePane.width (420) and resizes with its splitter; the panel (Scene) stays at the far right.',
-  'check: the toolbar (the pane buttons) opens and closes it by commands (view.open, view.close-pane); the second button opens Ramachandran below the canvas (bottom), so one per side.',
-  'gap: the drafts name no command for moving a stage pane between right and bottom or for opening one (extensions.md: "opened by its toolbar button or command"); the mock invents view.dock-pane.',
-  'gap: the shell keeps a canvas minimum as MinMainSize (240) and a share rule, not viewerSpec.stagePane.minCanvasPx (360): drag the splitter to see the canvas shrink below 360 px. Needs a minCanvas option on the shell region.',
-  'question: a pane and a panel with a card side by side leave the canvas narrow on a 1280 px screen (1280 - 40 rail - 340 panel - 420 pane = 480): is the 340 px panel allowed to fold automatically while a pane is open?',
+/** The stage pane in the rightmost panel's place: Back to the panel, Pop out, its tabs (two plots). */
+export const PaneInThePanelsPlace = shellStory({ open: 'scene', pane: 'panel', plots: 2 }, [
+  'check: the pane replaces the Scene panel in its place (the rail beside it), never a third column: the canvas keeps its width.',
+  'check: two plots give tabs (PAE, Ramachandran) in the pane; Back to the panel (arrow) runs view.open scene; Pop out floats it (view.pop-out); Escape or the close returns to the panel.',
+  'check: the toolbar button (layout-grid) shows pressed while the pane is open and closes it (view.close-pane).',
+  'gap: the drafts name Pop out and Dock in the title bar but no command; the mock invents view.pop-out and view.dock { view }.',
+  "gap: the shell's card frame has no title-bar slot for Back to the panel beside its close; the mock puts it in the view's actions (the header actions), so Back and the close (X) are both there.",
+  "gap: the card takes the right column's width (340), not a width of its own; a plot wants more (viewerSpec.export.cardWidthPx is the same gap).",
+  'question: tabs of a pane are drawn as a Segmented in the body; the shell has no tab strip for a card. Is a body-level Segmented right, or should a card with several views get the shell tabs a window has?',
 ]);
 
-/** The stage pane below the canvas (the person\'s choice, kept), at its bottom height. */
-export const StagePaneBottom = shellStory({ open: 'scene', pane: 'bottom' }, [
-  "check: bottom at viewerSpec.stagePane.height (280): the canvas keeps its height share; resizing keeps the person's size.",
-  'check: the toolbar button for the pane shows pressed while it is open.',
+/** The stage pane popped out: a window over the canvas, movable and resizable, the canvas live behind it. */
+export const PaneFloating = shellStory({ open: 'scene', pane: 'floating', plots: 2 }, [
+  'check: floating at viewerSpec.stagePane.floating (420 x 420, top right, 12 px in), over the canvas: drag the header to move it, the right and bottom edges and corner to resize; it stays inside the stage.',
+  'check: the panel (Scene) stays in place; Dock (panel-right icon) runs view.dock and the pane returns to the panel place; the window x closes it.',
+  'check: popped out and docked again, the box is kept (the shell remembers the last window rectangle this session).',
+  'gap: a persisted floating box per pane (viewerSpec.stagePane.floating kept across sessions) is not in the shell; only the session keeps it (`remember`).',
+  'gap: the window rectangle is in the main area\'s pixels; the mock measures the stage canvas to set its 12 px inset. The shell offers no corner placement (`corner: "top-right", inset`).',
 ]);
 
 /** A card in the panel's place (Export is a stand-in here): never floating, Back and close in its title bar. */
@@ -71,13 +76,13 @@ export const Card = shellStory({ open: 'scene', card: 'export' }, [
   "gap: viewerSpec.export.cardWidthPx (640) asks for a wider card; the shell card takes the right column's width (340). Needs a card width option on the view def.",
 ]);
 
-/** Compact: the viewer is under viewerSpec.layout.compactBelowPx wide: a bottom sheet with a tab bar. */
+/** Compact: under viewerSpec.layout.compactBelowPx wide: a bottom sheet with a tab bar; the stage pane is the sheet. */
 export const Compact = shellStory(
-  { mode: 'auto', open: 'scene', pane: 'right' },
+  { mode: 'auto', open: 'scene', pane: 'panel', plots: 2 },
   [
     "check: at 390 px the shell is compact (below compactBelowPx, 720 of the viewer's own width): a bottom sheet with the compact tab bar, the command menu in the bar.",
     'check: the toolbar folds to one button on the narrow stage.',
-    'gap: a stage pane here is a pane in the main area, squeezing the canvas below minCanvasPx; the drafts say "below the compact width it becomes a sheet" and the shell has no such rule (a region pane never moves to the sheet). Needs a shell option for a pane that becomes a card in compact.',
+    "check: the stage pane is a card in the panel place, so in compact it is the sheet (the bar's Scene gives Back); the canvas keeps its width and minCanvasPx never squeezes it. A popped-out pane is a window, shown in the sheet too.",
     "gap: the shell has no `sheet.height` option (viewerSpec.layout.sheet.height, min(45 %, 420 px)); the sheet takes the shell's own height rule.",
   ],
   { width: '390px', height: '844px' },

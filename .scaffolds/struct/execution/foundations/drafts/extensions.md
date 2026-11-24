@@ -6,21 +6,21 @@
 
 Mol\*'s extensions (`packages/extensions/*`) add formats, representations, themes, properties, analyses, exports and
 panels. Each that a person sees gets a Struct\* entry: a **plugin part** (commands, models, registry entries, formats,
-session translators; headless) and a **viewer part** (its views, placed in one of a fixed set of places in the
-default UI). A host composing its own UI takes the plugin part and writes its own views; a minimal composition takes
-neither (F-COMPOSE-2). Every control an extension shows calls one of its commands (F-API-2), so every click is one
-undo step and every action is reachable from the palette and from a host.
+session translators; headless) and a **viewer part** (its views, placed in one of a fixed set of places in the default
+UI). A host composing its own UI takes the plugin part and writes its own views; a minimal composition takes neither
+(F-COMPOSE-2). Every control an extension shows calls one of its commands (F-API-2), so every click is one undo step and
+every action is reachable from the palette and from a host.
 
-This design says how an extension plugs in, the places it may use (each a contract with its edge cases), and, for
-each supported extension, what it adds and where.
+This design says how an extension plugs in, the places it may use (each a contract with its edge cases), and, for each
+supported extension, what it adds and where.
 
 ## Precedents
 
-- Mol\*'s plugin behaviors and registry entries (custom properties, representations, themes, format providers): taken
-  as what the plugin part registers on the wrapped engine, through one hook; not taken, an extension reaching the
-  engine from anywhere else.
-- Seq\*'s viewer extensions (`defineViewerExtension`: an extension is data the spec lists, its parts registered by
-  the viewer): taken as the shape of the entry.
+- Mol\*'s plugin behaviors and registry entries (custom properties, representations, themes, format providers): taken as
+  what the plugin part registers on the wrapped engine, through one hook; not taken, an extension reaching the engine
+  from anywhere else.
+- Seq\*'s viewer extensions (`defineViewerExtension`: an extension is data the spec lists, its parts registered by the
+  viewer): taken as the shape of the entry.
 - Editors with extension points (a code editor's contributions: commands, menus, views in named containers, activated
   lazily on first use): taken, the fixed set of places and lazy activation from a declared stub; not taken, arbitrary
   places (an extension never draws outside its place).
@@ -30,8 +30,8 @@ each supported extension, what it adds and where.
 ### Two entries
 
 - An extension package exports `./struct-plugin` (`src/struct-plugin.ts`) and `./struct-viewer`
-  (`src/struct-viewer.tsx`). The first exports a `StructExtension` plugin part; the second its viewer part. The
-  viewer part imports the plugin part's models and command ids only; never the engine, never another extension.
+  (`src/struct-viewer.tsx`). The first exports a `StructExtension` plugin part; the second its viewer part. The viewer
+  part imports the plugin part's models and command ids only; never the engine, never another extension.
 - A composition lists them in its specs: `createStructPlugin({ features, extensions: [Anvil, …] })` and
   `createStructViewer(plugin, element, { extensions: [AnvilViews, …] })`. A viewer part whose plugin part is missing
   fails creation, naming it (EC-221).
@@ -58,75 +58,76 @@ export const AnvilViews: StructViewerExtension = {
 
 - An extension may be lazy: its stub (part of the eager bundle) declares its id, command ids with their titles and
   params' shapes, the formats it owns, its session kinds and v5 transformer ids, and each place with its `when`
-  predicate and label. First use (a command, a file of its format, a session node of its kind, a place shown and
-  opened) loads it, checks it against the stub, and replays the call (F-COMPOSE-5).
+  predicate and label. First use (a command, a file of its format, a session node of its kind, a place shown and opened)
+  loads it, checks it against the stub, and replays the call (F-COMPOSE-5).
 - Failure is all or nothing: the stub is put back, a status error says why, the place shows a Retry, a later call
   retries (EC-220). A stub's place never draws anything but its label, a placeholder and Retry.
 
 ### The engine hook
 
-- `engine` (declarative registry entries) and `engineHook?(ctx)` (the imperative rest) are the only ways an extension reaches the wrapped engine: it registers behaviors, custom properties,
-  representations, themes, transforms and format providers there. It runs once, at creation or on lazy load, and its
-  registrations are undone on disposal. The list of extensions with a hook is the list of what must move when the
-  engine is replaced piece by piece ([plugin-context.md](plugin-context.md)).
+- `engine` (declarative registry entries) and `engineHook?(ctx)` (the imperative rest) are the only ways an extension
+  reaches the wrapped engine: it registers behaviors, custom properties, representations, themes, transforms and format
+  providers there. It runs once, at creation or on lazy load, and its registrations are undone on disposal. The list of
+  extensions with a hook is the list of what must move when the engine is replaced piece by piece
+  ([plugin-context.md](plugin-context.md)).
 
 ### Sessions
 
-- An extension's nodes in the session tree have kinds in its namespace (`anvil:membrane`), described by its plugin
-  part; a session naming a kind loads the owning lazy extension first, and a kind with no owner is reported, its
-  subtree left out, the rest opened (EC-140, EC-160).
-- An extension translates its own v5 transformer ids (`session.translate`, by id); an id with no translator is dropped with
-  one issue for all its nodes (EC-160).
+- An extension's nodes in the session tree have kinds in its namespace (`anvil:membrane`), described by its plugin part;
+  a session naming a kind loads the owning lazy extension first, and a kind with no owner is reported, its subtree left
+  out, the rest opened (EC-140, EC-160).
+- An extension translates its own v5 transformer ids (`session.translate`, by id); an id with no translator is dropped
+  with one issue for all its nodes (EC-160).
 
 ### Commands
 
-- Every action is a command, `<extension>.<verb>` (`anvil.fit`, `pae.fetch`, `zenodo.list`). A control calls it;
-  a host calls it; the palette lists it. Exports and fetches of information (`*.info`, `zenodo.list`) are not undo
-  steps; everything that changes the scene is one.
+- Every action is a command, `<extension>.<verb>` (`anvil.fit`, `pae.fetch`, `zenodo.list`). A control calls it; a host
+  calls it; the palette lists it. Exports and fetches of information (`*.info`, `zenodo.list`) are not undo steps;
+  everything that changes the scene is one.
 - A command with parameters that need a view of their own (a color map editor, an orbital picker) supplies an editor
-  (the place "Editor" below; the one registry of commands.md); without it, the params form shows the parameter with
-  its generic control (EC-1, EC-250).
+  (the place "Editor" below; the one registry of commands.md); without it, the params form shows the parameter with its
+  generic control (EC-1, EC-250).
 - **Reads**: every fetch goes through the plugin's asset manager and so through the read policy (security.md). An
   extension whose reads today bypass the manager (a validation report, a service fetched directly) is listed in its
-  section below with "reads moved onto the manager in its lane"; until then its fetches are refused for `url` and
-  `file` origins with the reason (EC-344).
+  section below with "reads moved onto the manager in its lane"; until then its fetches are refused for `url` and `file`
+  origins with the reason (EC-344).
 - **Wrapped presets** (the extensions' presets that build through the engine: membrane, quality, NtC, chemical
   components) apply for real as one undo step and have no hover preview (presets.md, A3).
 
 ### The places
 
-Each place is a contract: what the extension gives, what the default UI draws around it, and the edge cases the
-place handles for every extension, so no extension handles them on its own.
+Each place is a contract: what the extension gives, what the default UI draws around it, and the edge cases the place
+handles for every extension, so no extension handles them on its own.
 
 One list of places. Each is a contract: what the extension gives (its **view type**: a `@molstar/ui/dom` view over the
 plugin's models, given the place's context), what the default UI draws around it, its **lifecycle** (when it mounts and
-unmounts), and the edge cases the place handles for every extension. A place outside this list is a change of the
-viewer spec, asked for by an extension's design (composition.md, Closed slots).
+unmounts), and the edge cases the place handles for every extension. A place outside this list is a change of the viewer
+spec, asked for by an extension's design (composition.md, Closed slots).
 
-| Place | The extension gives (view type) | The default UI draws | Lifecycle | Example | Cases |
-|---|---|---|---|---|---|
-| **Scene row** (a structure's "Other" group) | `id`, `when(structure)`, label, a reactive description line, an optional eye (a command), a folded body (`View<{ structure }>`) | the row with eye, label and line, the fold, busy while its command runs | mounted while its structure is and `when` holds; the body only while unfolded | Membrane, Assembly symmetry, PAE, Interactions, Connections, Tunnels | not shown when `when` is false (EC-222); re-asked when outside state changes (EC-40); a pending edit cancelled when the structure goes (EC-224); long labels cut |
-| **Inspector section** | `when(node)`, a title, `View<{ node }>` | a folded section of the picked node's inspector | while that node is picked | G3D resolution, charge set | a node changed elsewhere while edited (EC-42) |
-| **Stage pane** (in the panel's place, or floating; A4 as revised) | a title, an icon, `View<{ view }>`, `when(plugin)` | the pane in the rightmost panel's place (as a card, with Back to the panel; its tabs when several), or popped out floating over the canvas (movable, resizable, the canvas live behind it); a sheet when compact; never a third column | while open; opened by its toolbar button or command, closed by the person or when `when` turns false; docked or floating and the floating box kept per pane | PAE plot, Ramachandran, RMSD over frames | a large matrix as an image, pointer events once a frame (EC-225); the person's selection never overwritten by a plot (EC-226); a floating pane kept inside the stage (EC-359) |
-| **Card** (one short task, in the panel's place, A4) | a title, `View<{}>`, its command | the card in the right panel's place with a title bar, Back and close; never floating | while open; Escape or Back returns to the panel | Export, Canvas, a "Fit membrane" form | one card at a time; at phone width a full sheet |
-| **Canvas overlay** (a corner of the stage) | `View<{ view }>`, a corner, `when` | a small overlay in that corner (legends, a scale bar), never over the center; stacked with the stage's own chrome | while `when` holds; hidden in the image export unless asked (the export's legend option) | a color legend, a PAE scale | two overlays in one corner stack; at narrow width only the first, the rest behind a button |
-| **Tool mode** (claims canvas clicks) | a tool id, its cursor, `onPick(target)` handlers, a hint line, a toolbar button | the toolbar button (pressed while active), the hint over the canvas, Escape ends it | from `tool.set` to `tool.clear`, Escape, or another tool | Measure (built in), a polygon mask, a picking tool | one tool at a time; a tool's clicks never change the selection (EC-345) |
-| **Atom menu rows** | rows with a label, `when(target)` and a command | rows in the atom menu (right-click, long press), after the built-in ones | built when the menu opens | "Show in PAE", "Charge details", "Validation for this residue" | a row whose `when` throws is left out with a warning |
-| **Export output** (a side of the export card's Image \| Animation) | a title, `View<{ frame }>` (the shared frame: size, crop), its command | the output's options under the shared frame, and its footer (Render or Download, progress, Cancel) | while the export card shows that output | Animation (the video export extension); Image is built in | unavailable with a reason (EC-192, EC-196); one export at a time (EC-194, EC-197) |
-| **Export section** (other exports) | title, `View<{}>`, its command, whether it needs a canvas | a folded section of the export card under the outputs | while the export card is open | Geometry, Models | as above |
-| **Home import section** | title, `View<{}>`, its commands | a section of Home's load area, folded unless the first | while Home is open | Zenodo, Tunnels, Chemical component, Volume and segmentation | a fetch: busy, then the result or an error naming the service (EC-223); untrusted text plain (EC-229) |
-| **Load option** | formats, a load form's extra fields | the field in Home's forms, the format in the drop overlay | always (from the stub when lazy) | G3D, JSON-CIF, scripts | the format known only after the lazy load (EC-57) |
-| **Conditional rail tab** | `id`, icon, label, `when(plugin)`, `View<{}>`, open on appearance | the tab on the rail while `when` holds | while `when` holds | Kinemage, Console, Volume and segmentation | `when` false while open: the previous tab shows (EC-209); a kept layout keeps its place (EC-202) |
-| **Palette prefix** | a prefix, a row provider | the prefix's rows in the command menu | while the menu is open | `pymol `, `vmd `, `!` | IME composing owns the keys; a failing line rolls back (EC-228) |
-| **Sequence track** | a Seq\* track provider, its legend, a coloring command | the track in the band, its menu and legend | while the band shows its structure | Confidence under the letters | a provider that throws is left out with a warning (EC-123) |
-| **Registry entries** | representations, themes, presets, bond providers, background styles | the entries in the shared pickers with their forms and legends | while composed | NtC tube, quality themes, clashes | a param with its own view needs an editor (next row) (EC-1); none: the generic form (EC-250) |
-| **Description links and inline renderers** | `StructExtension.links` (a link key mapped to one of its commands), `StructViewerExtension.markdown` (an inline renderer for the image form) | the link runs the command with origin `link` if it is safe; the renderer's node inline | while composed | any extension whose stories link to it | an engine Markdown extension without a link entry is text (EC-363); no renderer: the alt text (EC-365) ([markdown.md](markdown.md)) |
-| **Editor** (commands.md, Parameter UI everywhere) | for a provider (`representation:<name>`, `color-theme:<name>`, `size-theme:<name>`, `volume-representation:<name>`, `custom-property:<name>`, `preset:<id>`): a quick view and/or an editor; for a format or type: a control | wherever those params are drawn (inspector, "Show as", "Color by", Style section, Settings, Options fold) | while a form draws that param | PAE cut-off with its plot; NtC classes; a charge set | an editor that throws: the generic form, with a warning (EC-250); a provider removed while open (EC-249) |
-| **Label line** (interaction.md) | a `LabelProvider` (id, priority, group, `line`) | the hover label and Seq\*'s card | per hover, lazily | PDBe validation, SB-NCBR charge, G3D position, DNATCO class | a provider that throws or overruns is skipped (EC-321); plain text |
-| **Settings section** | title, `View<{}>`, `when` | a section of Settings | while Settings is open and `when` holds | Debug helpers | hidden unless `when` |
+| Place                                                              | The extension gives (view type)                                                                                                                                                                                                              | The default UI draws                                                                                                                                                                                                                   | Lifecycle                                                                                                                                                                                                                                                       | Example                                                              | Cases                                                                                                                                                                         |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Scene row** (a structure's "Other" group)                        | `id`, `when(structure)`, label, a reactive description line, an optional eye (a command), an optional `opens` (the view it has elsewhere: a stage pane, a card, a panel section, by its open command), a folded body (`View<{ structure }>`) | the row with eye, label and line, the fold, busy while its command runs; with `opens`, an Open button on the row (the view's icon) and Enter or double-click running it, and the inspector's primary action "Open the PAE plot"        | mounted while its structure is and `when` holds; the body only while unfolded                                                                                                                                                                                   | Membrane, Assembly symmetry, PAE, Interactions, Connections, Tunnels | not shown when `when` is false (EC-222); re-asked when outside state changes (EC-40); a pending edit cancelled when the structure goes (EC-224); long labels cut              |
+| **Inspector section**                                              | `when(node)`, a title, `View<{ node }>`                                                                                                                                                                                                      | a folded section of the picked node's inspector                                                                                                                                                                                        | while that node is picked                                                                                                                                                                                                                                       | G3D resolution, charge set                                           | a node changed elsewhere while edited (EC-42)                                                                                                                                 |
+| **Stage pane** (in the panel's place, or floating; A4 as revised)  | a title, an icon, `View<{ view }>`, `when(plugin)`                                                                                                                                                                                           | the pane in the rightmost panel's place (as a card, with Back to the panel; its tabs when several), or popped out floating over the canvas (movable, resizable, the canvas live behind it); a sheet when compact; never a third column | while open; opened from its scene row's Open (the row that holds its data), its toolbar button or its command ("Open the PAE plot" in the command menu), closed by the person or when `when` turns false; docked or floating and the floating box kept per pane | PAE plot, Ramachandran, RMSD over frames                             | a large matrix as an image, pointer events once a frame (EC-225); the person's selection never overwritten by a plot (EC-226); a floating pane kept inside the stage (EC-359) |
+| **Card** (one short task, in the panel's place, A4)                | a title, `View<{}>`, its command                                                                                                                                                                                                             | the card in the right panel's place with a title bar, Back and close; never floating                                                                                                                                                   | while open; Escape or Back returns to the panel                                                                                                                                                                                                                 | Export, Canvas, a "Fit membrane" form                                | one card at a time; at phone width a full sheet                                                                                                                               |
+| **Canvas overlay** (a corner of the stage)                         | `View<{ view }>`, a corner, `when`                                                                                                                                                                                                           | a small overlay in that corner (legends, a scale bar), never over the center; stacked with the stage's own chrome                                                                                                                      | while `when` holds; hidden in the image export unless asked (the export's legend option)                                                                                                                                                                        | a color legend, a PAE scale                                          | two overlays in one corner stack; at narrow width only the first, the rest behind a button                                                                                    |
+| **Tool mode** (claims canvas clicks)                               | a tool id, its cursor, `onPick(target)` handlers, a hint line, a toolbar button                                                                                                                                                              | the toolbar button (pressed while active), the hint over the canvas, Escape ends it                                                                                                                                                    | from `tool.set` to `tool.clear`, Escape, or another tool                                                                                                                                                                                                        | Measure (built in), a polygon mask, a picking tool                   | one tool at a time; a tool's clicks never change the selection (EC-345)                                                                                                       |
+| **Atom menu rows**                                                 | rows with a label, `when(target)` and a command                                                                                                                                                                                              | rows in the atom menu (right-click, long press), after the built-in ones                                                                                                                                                               | built when the menu opens                                                                                                                                                                                                                                       | "Show in PAE", "Charge details", "Validation for this residue"       | a row whose `when` throws is left out with a warning                                                                                                                          |
+| **Export output** (a side of the export card's Image \| Animation) | a title, `View<{ frame }>` (the shared frame: size, crop), its command                                                                                                                                                                       | the output's options under the shared frame, and its footer (Render or Download, progress, Cancel)                                                                                                                                     | while the export card shows that output                                                                                                                                                                                                                         | Animation (the video export extension); Image is built in            | unavailable with a reason (EC-192, EC-196); one export at a time (EC-194, EC-197)                                                                                             |
+| **Export section** (other exports)                                 | title, `View<{}>`, its command, whether it needs a canvas                                                                                                                                                                                    | a folded section of the export card under the outputs                                                                                                                                                                                  | while the export card is open                                                                                                                                                                                                                                   | Geometry, Models                                                     | as above                                                                                                                                                                      |
+| **Home import section**                                            | title, `View<{}>`, its commands                                                                                                                                                                                                              | a section of Home's load area, folded unless the first                                                                                                                                                                                 | while Home is open                                                                                                                                                                                                                                              | Zenodo, Tunnels, Chemical component, Volume and segmentation         | a fetch: busy, then the result or an error naming the service (EC-223); untrusted text plain (EC-229)                                                                         |
+| **Load option**                                                    | formats, a load form's extra fields                                                                                                                                                                                                          | the field in Home's forms, the format in the drop overlay                                                                                                                                                                              | always (from the stub when lazy)                                                                                                                                                                                                                                | G3D, JSON-CIF, scripts                                               | the format known only after the lazy load (EC-57)                                                                                                                             |
+| **Conditional rail tab**                                           | `id`, icon, label, `when(plugin)`, `View<{}>`, open on appearance                                                                                                                                                                            | the tab on the rail while `when` holds                                                                                                                                                                                                 | while `when` holds                                                                                                                                                                                                                                              | Kinemage, Console, Volume and segmentation                           | `when` false while open: the previous tab shows (EC-209); a kept layout keeps its place (EC-202)                                                                              |
+| **Palette prefix**                                                 | a prefix, a row provider                                                                                                                                                                                                                     | the prefix's rows in the command menu                                                                                                                                                                                                  | while the menu is open                                                                                                                                                                                                                                          | `pymol `, `vmd `, `!`                                                | IME composing owns the keys; a failing line rolls back (EC-228)                                                                                                               |
+| **Sequence track**                                                 | a Seq\* track provider, its legend, a coloring command                                                                                                                                                                                       | the track in the band, its menu and legend                                                                                                                                                                                             | while the band shows its structure                                                                                                                                                                                                                              | Confidence under the letters                                         | a provider that throws is left out with a warning (EC-123)                                                                                                                    |
+| **Registry entries**                                               | representations, themes, presets, bond providers, background styles                                                                                                                                                                          | the entries in the shared pickers with their forms and legends                                                                                                                                                                         | while composed                                                                                                                                                                                                                                                  | NtC tube, quality themes, clashes                                    | a param with its own view needs an editor (next row) (EC-1); none: the generic form (EC-250)                                                                                  |
+| **Description links and inline renderers**                         | `StructExtension.links` (a link key mapped to one of its commands), `StructViewerExtension.markdown` (an inline renderer for the image form)                                                                                                 | the link runs the command with origin `link` if it is safe; the renderer's node inline                                                                                                                                                 | while composed                                                                                                                                                                                                                                                  | any extension whose stories link to it                               | an engine Markdown extension without a link entry is text (EC-363); no renderer: the alt text (EC-365) ([markdown.md](markdown.md))                                           |
+| **Editor** (commands.md, Parameter UI everywhere)                  | for a provider (`representation:<name>`, `color-theme:<name>`, `size-theme:<name>`, `volume-representation:<name>`, `custom-property:<name>`, `preset:<id>`): a quick view and/or an editor; for a format or type: a control                 | wherever those params are drawn (inspector, "Show as", "Color by", Style section, Settings, Options fold)                                                                                                                              | while a form draws that param                                                                                                                                                                                                                                   | PAE cut-off with its plot; NtC classes; a charge set                 | an editor that throws: the generic form, with a warning (EC-250); a provider removed while open (EC-249)                                                                      |
+| **Label line** (interaction.md)                                    | a `LabelProvider` (id, priority, group, `line`)                                                                                                                                                                                              | the hover label and Seq\*'s card                                                                                                                                                                                                       | per hover, lazily                                                                                                                                                                                                                                               | PDBe validation, SB-NCBR charge, G3D position, DNATCO class          | a provider that throws or overruns is skipped (EC-321); plain text                                                                                                            |
+| **Settings section**                                               | title, `View<{}>`, `when`                                                                                                                                                                                                                    | a section of Settings                                                                                                                                                                                                                  | while Settings is open and `when` holds                                                                                                                                                                                                                         | Debug helpers                                                        | hidden unless `when`                                                                                                                                                          |
 
-An extension may use several places (PAE: a stage pane with its toolbar button (in the panel's place or floating), a scene row, a sequence track, a canvas
-overlay for its scale, atom menu rows).
+An extension may use several places (PAE: a stage pane with its toolbar button (in the panel's place or floating), a
+scene row, a sequence track, a canvas overlay for its scale, atom menu rows).
 
 ### The supported extensions
 
@@ -134,8 +135,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 
 #### Anvil (membrane orientation) — planned, F-EXT-ANVIL-1
 
-- **Adds**: a computed membrane (center, normal, thickness), its representation (planes, rims), a preset, a
-  "Residues embedded in membrane" query.
+- **Adds**: a computed membrane (center, normal, thickness), its representation (planes, rims), a preset, a "Residues
+  embedded in membrane" query.
 - **Place**: scene row "Membrane" under protein structures (chains of 15 residues or more).
 - **UI**: eye shows the planes; line "30.2 Å thick" / Off; body: Planes, Rims, Dashed rims, Opacity (one step at
   release); "Fit…" opens the algorithm's settings as a command form; a note that it is computed locally; busy while
@@ -146,9 +147,9 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 
 - **Adds**: symmetry annotations of PDB assemblies (fetched), axes representation, cluster color theme, preset.
 - **Place**: scene row "Assembly symmetry" under PDB assemblies.
-- **UI**: eye shows the axes; line "C2 axes" / "3 symmetries" / "From RCSB PDB"; body: a symmetry select (C1 left
-  out; `D3 · global · A3B3`), Color by cluster; a hint before the fetch, an empty state "RCSB PDB lists no symmetry
-  but C1"; busy and error naming the service (EC-223).
+- **UI**: eye shows the axes; line "C2 axes" / "3 symmetries" / "From RCSB PDB"; body: a symmetry select (C1 left out;
+  `D3 · global · A3B3`), Color by cluster; a hint before the fetch, an empty state "RCSB PDB lists no symmetry but C1";
+  busy and error naming the service (EC-223).
 - **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
   `url` and `file` origins, EC-344).
 - **Mock**: `Struct*/Extensions/Assembly symmetry/Mock`.
@@ -173,9 +174,9 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   script files, a VMD look preset.
 - **Places**: a Console rail tab (always); palette prefixes `pymol `, `vmd `, `!`; load option for `.pml`, `.tcl`,
   `.vmd`.
-- **UI**: transcript entries (status, dialect, the command, time, output lines with hints, edit and run again),
-  examples when empty, a composer with the live line "Enter will …", completions (Up/Down/Tab/Enter/Esc; Mod+I the
-  full list), history, Shift+Enter newline, dialect switch, file drop.
+- **UI**: transcript entries (status, dialect, the command, time, output lines with hints, edit and run again), examples
+  when empty, a composer with the live line "Enter will …", completions (Up/Down/Tab/Enter/Esc; Mod+I the full list),
+  history, Shift+Enter newline, dialect switch, file drop.
 - **Mock**: `Struct*/Extensions/Command language/Mock` (Console, the palette's prefix rows).
 
 #### Debug helpers — planned, F-EXT-DEBUG-1
@@ -227,8 +228,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 
 - **Adds**: the `.kin` format and its graphics; views, frames, masters, groups.
 - **Place**: conditional rail tab "Kinemage" while one is loaded, opened when one loads.
-- **UI**: "Next frame" (a menu when several sequences), a tree: kinemage, Views (click applies), Frames, Masters,
-  groups and subgroups with eyes; empty state "No kinemage is loaded. Open a .kin file."; each control one step.
+- **UI**: "Next frame" (a menu when several sequences), a tree: kinemage, Views (click applies), Frames, Masters, groups
+  and subgroups with eyes; empty state "No kinemage is loaded. Open a .kin file."; each control one step.
 - **Mock**: `Struct*/Extensions/Kinemage/Mock`.
 
 #### Meshes (mesh streaming) — planned, F-EXT-MESH-1
@@ -245,10 +246,10 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 - **Adds**: confidence and QMEAN themes, an automatic quality preset, a confidence sequence track, PAE read or fetched.
 - **Places**: registry entries with editors (the PAE and confidence themes: their quick views and cut-offs); sequence
   track; stage pane "Predicted aligned error" with a toolbar button; scene row "PAE"; atom menu row "Show in PAE".
-- **UI**: the pane: a structure picker when several, the heat map (chain bands, confidence strips with a toggle,
-  scale), a crosshair that highlights both residues in 3D and the sequence, click selects the pair, a dragged box
-  marks both ranges (rest dimmed) with the mean error and Clear; an empty state with "Fetch PAE (AlphaFold DB)"; the
-  row's line "149 residues · 2 chains" / "Not loaded · AlphaFold DB"; the button while a model has or can fetch one.
+- **UI**: the pane: a structure picker when several, the heat map (chain bands, confidence strips with a toggle, scale),
+  a crosshair that highlights both residues in 3D and the sequence, click selects the pair, a dragged box marks both
+  ranges (rest dimmed) with the mean error and Clear; an empty state with "Fetch PAE (AlphaFold DB)"; the row's line
+  "149 residues · 2 chains" / "Not loaded · AlphaFold DB"; the button while a model has or can fetch one.
 - **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
   `url` and `file` origins, EC-344).
 - **Mock**: `Struct*/Extensions/Model Archive/Mock` (the pane, empty and with a two-chain matrix, docked right and
@@ -294,8 +295,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 - **Adds**: `video.export`, `video.cancel` (MP4, WebM).
 - **Place**: the export card's **Animation** output (Image | Animation on top; the frame shared with Image).
 - **UI**: the animation (spin, rock, the snapshots, the trajectory) and its own params, duration, frame rate, format,
-  quality, name, under the shared frame; Render with progress ("Frame 120 of 300") and Cancel; a hint when the
-  browser cannot encode (EC-197).
+  quality, name, under the shared frame; Render with progress ("Frame 120 of 300") and Cancel; a hint when the browser
+  cannot encode (EC-197).
 - **Mock**: `Struct*/Extensions/Video export/Mock`.
 
 #### Volume and segmentation — planned, F-EXT-VOLSEG-1 (with Meshes)
@@ -304,9 +305,9 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   annotations.
 - **Places**: Home import section; conditional rail tab "Segmentation" while an entry is loaded, opened when it loads.
 - **UI**: an entry select when several; global options; fitted models (toggles); volume type and opacity, its full
-  params folded; segment opacity, Toggle all, a virtualized segment list (select, hover, eye; names cut with a
-  tooltip, placeholders for unnamed) (EC-227); the selected segment's annotation with its external references;
-  every control disabled while its change runs, reverted on failure.
+  params folded; segment opacity, Toggle all, a virtualized segment list (select, hover, eye; names cut with a tooltip,
+  placeholders for unnamed) (EC-227); the selected segment's annotation with its external references; every control
+  disabled while its change runs, reverted on failure.
 - **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
   `url` and `file` origins, EC-344).
 - **Mock**: `Struct*/Extensions/Volume and segmentation/Mock` (with 3,000 segments).
@@ -315,8 +316,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 
 - **Adds**: chemical components with ideal and model coordinates and a preset; a structure's connections.
 - **Places**: Home import section "Chemical component"; inspector section for the preset; scene row "Connections".
-- **UI**: the preset form (ideal, model or both; original coordinates; aromatic bonds); a searchable list of
-  connections (id, type, partners) with Inspect and Clear.
+- **UI**: the preset form (ideal, model or both; original coordinates; aromatic bonds); a searchable list of connections
+  (id, type, partners) with Inspect and Clear.
 - **Mock**: `Struct*/Extensions/wwPDB/Mock`.
 
 #### Zenodo — planned, F-EXT-ZENODO-1
@@ -324,16 +325,16 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 - **Adds**: `zenodo.list`, `zenodo.load` (a file, a topology and coordinates pair, a ZIP).
 - **Place**: Home import section "Zenodo".
 - **UI**: record id, DOI or link with List files (Enter); the title (quoted, EC-229) with Clear; file rows (name with
-  fade-out, kind · size, Load; unreadable ones disabled); a pair picker for trajectories; "No such record", "The
-  record lists no files".
+  fade-out, kind · size, Load; unreadable ones disabled); a pair picker for trajectories; "No such record", "The record
+  lists no files".
 - **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
   `url` and `file` origins, EC-344).
 - **Mock**: `Struct*/Extensions/Zenodo/Mock`.
 
 #### Deferred
 
-- **Molecular orbitals** (F-EXT-ORB-1): an orbital picker, grid quality, lobe colors and levels, progress. Trigger:
-  the author asks. Its parameters would use an inspector section and a field view.
+- **Molecular orbitals** (F-EXT-ORB-1): an orbital picker, grid quality, lobe colors and levels, progress. Trigger: the
+  author asks. Its parameters would use an inspector section and a field view.
 - **Volume tools** (F-EXT-VOLTOOLS-1): polygon masks drawn over the canvas, bodies, mask export. Trigger: the author
   asks; it needs a canvas drawing layer no other place offers, which would be a new place.
 - **Ligand editor** (F-EXT-JSONCIF-2). Trigger: an application that needs it.
@@ -345,17 +346,20 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 
 ## Defaults
 
-- **Scene row**: one line, 28 px, the extension's label, a muted description line to its right, an eye on the
-  right edge; folded; a body indented under it; busy shows a spinner in place of the eye.
-- **Export output**: the options under the shared frame and the footer (Render, progress, Cancel); **Export
-  section**: a titled, folded section with its form and Download.
+- **Scene row**: one line, 28 px, the extension's label, a muted description line to its right, an eye on the right
+  edge; folded; a body indented under it; busy shows a spinner in place of the eye. A row whose data has a view
+  elsewhere (`opens`) carries an Open button before the eye, and the view, once open, names its row (its header's kind
+  links back: picking it picks the row). Why: every view is reachable from the thing it shows (the author: "things like
+  the PAE etc will need a way to navigate to them").
+- **Export output**: the options under the shared frame and the footer (Render, progress, Cancel); **Export section**: a
+  titled, folded section with its form and Download.
 - **Home import section**: a titled section with its form and Apply; results below.
 - **Conditional tab**: an icon on the rail with the extension's label as its tooltip.
 - **Card**: in the right panel's place (the panel's width), a title bar with Back and close; never floating; at phone
   width a full sheet.
-- **Stage pane**: in the panel's place at the panel's width, its tabs when several, Back to the panel and Pop out in
-  its title bar; floating at `viewerSpec.stagePane.floating` (its default size and corner), movable and resizable,
-  Dock to return; kept inside the stage.
+- **Stage pane**: in the panel's place at the panel's width, its tabs when several, Back to the panel and Pop out in its
+  title bar; floating at `viewerSpec.stagePane.floating` (its default size and corner), movable and resizable, Dock to
+  return; kept inside the stage.
 - **Canvas overlay**: a corner, at most `viewerSpec.overlay.maxPerCorner` per corner before a button.
 - Light and dark from the tokens, every place at phone width in its mock.
 
@@ -364,40 +368,40 @@ long label, many rows) and each extension's `Mock` above. **Precedent**: a code 
 
 ## Configuration
 
-| Item | Default | Why | Alternatives |
-|---|---|---|---|
-| extensions in the default composition | all planned ones, lazy where their bundle is large (command language, Model Archive's PAE, volume and segmentation, kinemage, video export) | parity with a small first load | eager |
-| a lazy extension's retry | on the next use | no background retry loops | a timed retry |
-| debug helpers' section | only in debug mode | developer-only | always |
-| `viewerSpec.stagePane.open` | in the panel's place | the canvas keeps its width | floating |
-| `viewerSpec.stagePane.floating` | 420 × 420 px, top right of the stage, 12 px in | a square plot legible beside the structure | any; the person's move and resize are kept |
-| `viewerSpec.overlay.maxPerCorner` | 2 | the canvas stays clear | any |
+| Item                                  | Default                                                                                                                                     | Why                                        | Alternatives                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------ |
+| extensions in the default composition | all planned ones, lazy where their bundle is large (command language, Model Archive's PAE, volume and segmentation, kinemage, video export) | parity with a small first load             | eager                                      |
+| a lazy extension's retry              | on the next use                                                                                                                             | no background retry loops                  | a timed retry                              |
+| debug helpers' section                | only in debug mode                                                                                                                          | developer-only                             | always                                     |
+| `viewerSpec.stagePane.open`           | in the panel's place                                                                                                                        | the canvas keeps its width                 | floating                                   |
+| `viewerSpec.stagePane.floating`       | 420 × 420 px, top right of the stage, 12 px in                                                                                              | a square plot legible beside the structure | any; the person's move and resize are kept |
+| `viewerSpec.overlay.maxPerCorner`     | 2                                                                                                                                           | the canvas stays clear                     | any                                        |
 
 ## Rejected alternatives
 
 - **Free placement** (an extension mounts views anywhere): rejected; every edge case of a place would be handled per
   extension, and a custom UI could not know where they go.
-- **One entry per extension** (plugin and views together): rejected; a headless host or a custom UI would bundle
-  views it never mounts.
+- **One entry per extension** (plugin and views together): rejected; a headless host or a custom UI would bundle views
+  it never mounts.
 - **Extensions reaching the engine from their commands**: rejected; the hook is the only route, so the engine's
   replacement has a list to work through.
 
 ## Consequences
 
-- Each extension package gains two exports and their `_test` folders (with the `null` export entries); the plugin
-  gains the extension host (stubs, lazy load, the engine hook, session kinds), the viewer gains the places' views.
-- The command palette, the scene panel, the inspector, the export card, Home, the rail, the canvas toolbar, the
-  sequence band, Settings and the pickers each take contributions; [views.md](views.md) draws them.
+- Each extension package gains two exports and their `_test` folders (with the `null` export entries); the plugin gains
+  the extension host (stubs, lazy load, the engine hook, session kinds), the viewer gains the places' views.
+- The command palette, the scene panel, the inspector, the export card, Home, the rail, the canvas toolbar, the sequence
+  band, Settings and the pickers each take contributions; [views.md](views.md) draws them.
 - `@molstar/ui`'s params form needs a field-view extension point ([packages.md](packages.md)).
 - Edge cases EC-40, EC-42, EC-123, EC-202, EC-209, EC-220 … EC-229 are handled by the places, tested once each with a
   stand-in extension.
 
 ## Tensions
 
-- **A fixed set of places vs. extensions that need a new one** (volume tools' drawing layer). Settled: a new place is
-  a design change, added for all extensions, never one extension's.
-- **Lazy loading vs. a place's `when`**: a stub's `when` must run without the extension's code; for rows that depend
-  on computed data (a structure's chains) the stub's predicate is coarse and the loaded one refines it. Carried.
+- **A fixed set of places vs. extensions that need a new one** (volume tools' drawing layer). Settled: a new place is a
+  design change, added for all extensions, never one extension's.
+- **Lazy loading vs. a place's `when`**: a stub's `when` must run without the extension's code; for rows that depend on
+  computed data (a structure's chains) the stub's predicate is coarse and the loaded one refines it. Carried.
 
 ## Self-check
 
@@ -408,19 +412,19 @@ long label, many rows) and each extension's `Mock` above. **Precedent**: a code 
 
 ## In the specs
 
-| Decision | Where |
-|---|---|
-| Two entries, `StructExtension` and its views | plugin › Extensions; viewer › Extensions |
-| Lazy loading from a stub, all or nothing | plugin › Extensions › Lazy |
-| The engine hook as the only route | plugin › Extensions › Engine hook |
-| Session kinds and v5 translators per extension | plugin › Session › Extensions |
-| The places and their contracts | viewer › Extensions › Places |
-| Each extension's placement | design-only: each extension's README and `_spec` |
+| Decision                                       | Where                                            |
+| ---------------------------------------------- | ------------------------------------------------ |
+| Two entries, `StructExtension` and its views   | plugin › Extensions; viewer › Extensions         |
+| Lazy loading from a stub, all or nothing       | plugin › Extensions › Lazy                       |
+| The engine hook as the only route              | plugin › Extensions › Engine hook                |
+| Session kinds and v5 translators per extension | plugin › Session › Extensions                    |
+| The places and their contracts                 | viewer › Extensions › Places                     |
+| Each extension's placement                     | design-only: each extension's README and `_spec` |
 
 ## Gate questions
 
-1. **Which extensions are in the first version?** Recommended: all planned rows; those with no UI today
-   (interactions, tunnels, connections, volume and segmentation with meshes) last, in their own slice.
+1. **Which extensions are in the first version?** Recommended: all planned rows; those with no UI today (interactions,
+   tunnels, connections, volume and segmentation with meshes) last, in their own slice.
 2. **Extensions' stories: in the Struct\* storybook package (devDependencies on each extension) or in each extension
    package?** Recommended the storybook package ([storybook.md](storybook.md)).
 3. **Volume tools: deferred, or planned with a new "canvas drawing" place?** Recommended deferred.

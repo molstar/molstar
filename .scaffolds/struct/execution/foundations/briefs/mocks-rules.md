@@ -5,6 +5,10 @@ after the author played batch 1 (`sources/author`, "Mocks, batch 1" and "UX prin
 names its mock and its drafts; these rules hold for all of them, beside [mocks-batch-1.md](mocks-batch-1.md)'s "Where
 and how".
 
+**A mock is a reference, not the source of truth** (the author, 2026-11-24): it shows a flow with fake data. The
+drafts decide what the viewer does and `@molstar/ui` how it looks. Never invent behavior to fill a mock (a field, a
+setting, a control the drafts do not name): where the drafts are silent, write the `question:` and draw the least.
+
 ## The visual language
 
 Binding: Part B of the UX principles, [../drafts/visual-language.md](../drafts/visual-language.md) (B1 to B11, on
@@ -41,3 +45,6 @@ Before reporting:
    Each hit is replaced by a component, or is a data color, or is a layout-only style on a fixed region (`display`,
    `gap` from a token, a region's `width`/`height`), said in your report.
 2. **The Visual checks** (visual-language.md, "Visual checks"), one line each for your mock: met, or a `gap:` note.
+3. **The alignment sweep** (`../tools/align-sweep.js`): paste it into a Storybook tab's console and run
+   `await sweep('struct-viewer-design-mocks-<your-mock>')`; the list is empty, or each line is fixed (`.msui-block` on
+   the block; never a hand padding).

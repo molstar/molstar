@@ -11,10 +11,16 @@
 // action runs `plugin.commands.run`. Deleted when the built view lands.
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandValues } from '@molstar/ui/commands/types';
 import { CommandMenu, type CommandMenuProps } from '@molstar/ui/components/command-menu/command-menu';
+import { Button } from '@molstar/ui/components/button/button';
+import { Icon } from '@molstar/ui/components/icon/icon';
+import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
-import { For, onCleanup, Show } from '@molstar/ui/dom';
+import { onCleanup, Show } from '@molstar/ui/dom';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { ViewStack } from '@molstar/ui/shell/view-frame';
 import { state } from '@molstar/ui/state';
 import { MockFrame, mock } from '../../support/mock-frame.js';
 import { colorByForm, createMock, type MockContext, showAsForm } from './registry.js';
@@ -34,49 +40,39 @@ interface Setup {
 const forms = { 'representation.set': showAsForm, 'representation.color-by': colorByForm };
 
 function Stage(props: Setup) {
-  const { plugin, manager, context, applied } = createMock(props.context);
+  const { plugin, manager, context } = createMock(props.context);
   const open = state(true);
   const start = () => {
     if (props.open) manager.open(props.open[0], props.open[2], props.open[1]);
   };
   start();
-  const toggle = (key: 'loaded' | 'busy' | 'hasSelection', label: string) => (
-    <label style="display: inline-flex; gap: var(--msui-space-1); align-items: center;">
-      <input
-        type="checkbox"
-        checked={context.value[key]}
-        onChange={(e: Event) => context.set({ ...context.value, [key]: (e.target as HTMLInputElement).checked })}
-      />
-      {label}
-    </label>
+  const form = new ParamsFormModel(
+    {
+      loaded: PD.Boolean(context.value.loaded, { label: 'Structure loaded' }),
+      busy: PD.Boolean(context.value.busy, { label: 'A load is running' }),
+      hasSelection: PD.Boolean(context.value.hasSelection, { label: 'Has a selection' }),
+    },
+    undefined,
+    { onChange: (v) => context.set({ ...context.value, ...v }) },
   );
   return (
     <MockFrame plugin={plugin} width={props.width} notes={props.notes}>
       <div
-        style="position: relative; flex: 1; background: var(--msui-surface); overflow: hidden;"
+        style="position: relative; flex: 1; overflow: hidden;"
         ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
       >
-        <div style="display: flex; gap: var(--msui-space-3); align-items: center; padding: var(--msui-space-3); font-size: var(--msui-text-xs);">
-          <button
-            type="button"
-            class="msui-control"
+        <ViewStack>
+          <Button
+            icon={<Icon name="search" />}
             onClick={() => {
               start();
               open.set(true);
             }}
           >
             Open the command menu
-          </button>
-          {toggle('loaded', 'Structure loaded')}
-          {toggle('busy', 'A load is running')}
-          {toggle('hasSelection', 'Has a selection')}
-        </div>
-        <p style="position: absolute; left: var(--msui-space-4); bottom: var(--msui-space-3); margin: 0; display: grid; gap: 2px; color: var(--msui-text-muted); font-size: var(--msui-text-xs);">
-          <strong>Stage (fake): what ran</strong>
-          <For each={applied} fallback={() => <span>Nothing applied yet.</span>}>
-            {(l) => <span>{l}</span>}
-          </For>
-        </p>
+          </Button>
+          <ParamsForm form={form} />
+        </ViewStack>
         <Show when={open}>
           {() => (
             <CommandMenu manager={manager} onClose={() => open.set(false)} forms={forms} {...(props.menu ?? {})} />
@@ -149,14 +145,14 @@ export const QueryNotFound = make({
   ],
 });
 
-/** Show as: the sentence plus its own tile form for the types; size, quality, opacity stay in the sentence and the fold. */
+/** Show as: the sentence plus its own grid of type choices; size, quality, opacity stay in the sentence and the fold. */
 export const ShowAs = make({
   open: ['representation.set', { target: 'ligand' }],
   notes: [
-    'check: the tile grid is under the sentence; the input keeps the focus (←/→ move the tile while nothing is typed, Tab moves into the form); the type field draws no choices while it is active.',
+    'check: the type choices (icon and word, 4 columns) are under the sentence; the input keeps the focus (←/→ move the pick while nothing is typed, Tab moves into the form); the type field draws no choices while it is active.',
     "check: opacity presets (40%, 70%, opaque) are the number's ready values; Size is optional and shows its default muted.",
-    'check: picking a tile sets `type` (a reshaping param): a type change keeps what carries over (opacity), as the Scene inspector does.',
-    'gap: the tiles are drawn from the type ids; the draft says a provider contributes a quick view (a tile with its own picture). The stand-in has no provider registry, so every tile is the same generic glyph.',
+    'check: picking a type sets `type` (a reshaping param): a type change keeps what carries over (opacity), as the Scene inspector does.',
+    'gap: the choices are drawn from the type ids; the draft says a provider contributes a quick view (a choice with its own picture). The stand-in has no provider registry, so the icons are the nearest stock ones.',
   ],
 });
 
@@ -164,19 +160,19 @@ export const ShowAs = make({
 export const ColorBy = make({
   open: ['representation.color-by', { target: 'polymer' }],
   notes: [
-    "check: themes are grouped by category (Structure, Atoms, Confidence) and painted; the active tile's legend is the line under the grid; uniform swatches under it.",
-    'gap: "painted on the structure as previews" (commands.md) needs the structure: the tiles here paint a fixed strip, not the person\'s structure. The preview port could draw it in 3D, but a tile is a picture of the whole structure in that theme: who renders N tiles, and is that cached per structure?',
+    "check: themes are grouped by category (Structure, Atoms, Confidence) and painted as swatches; each category's caption carries the picked theme's legend; the Uniform strip (dots) is last.",
+    'gap: "painted on the structure as previews" (commands.md) needs the structure: the swatches here paint a fixed strip, not the person\'s structure. The preview port could draw it in 3D, but a swatch is a picture of the whole structure in that theme: who renders N swatches, and is that cached per structure?',
     'gap: the Uniform swatches set the theme to `uniform` but carry no color: the `color` param is not in this command (commands.md has `representation.color` for it). Is the Uniform row part of Color by, or a link to Color?',
   ],
 });
 
-/** An extension theme (PAE, Model Archive): its tile says whose it is and its own editor (the cut-off) shows under the grid. */
+/** An extension theme (PAE, Model Archive): its swatch says whose it is and its own editor (the cut-off) shows under the strips. */
 export const ColorByExtension = make({
   open: ['representation.color-by', { target: 'polymer', theme: 'ext:pae' }],
   notes: [
-    "check: the PAE tile carries the extension's name; with it active its editor (PAE cut-off, a slider) shows under the legend.",
+    "check: the PAE swatch carries (name in its tooltip and caption) the extension's name; with it active its editor (PAE cut-off, a slider) shows under the strips.",
     'check: the cut-off is a hidden param (`paeCutoff`) edited only by this form, so the sentence and the fold never offer it twice; the form writes it through `invocation.set`, so the run gets it.',
-    'question: for a theme whose structure has no PAE data (a PDB entry), the tile should be absent or blocked with a reason ("No PAE for 1CBS"), not offered; the menu\'s form has no per-tile `when`. Where does the registry ask?',
+    'question: for a theme whose structure has no PAE data (a PDB entry), the swatch should be absent or blocked with a reason ("No PAE for 1CBS"), not offered; the menu\'s form has no per-choice `when`. Where does the registry ask?',
   ],
 });
 
@@ -215,7 +211,7 @@ export const Narrow = make({
   width: '360px',
   open: ['representation.color-by', { target: 'polymer' }],
   notes: [
-    'check: the three-column theme tiles and the 4-column type tiles in a 360 px stage; the sentence tokens wrap; the footer keys stay readable.',
-    'question: the tile grids use fixed column counts; at narrow widths they should use auto-fill, and the grid belongs to the form, not the registry: is the column count a form param?',
+    'check: the theme swatches wrap by whole tiles in a 360 px stage and the type choices stay 4 columns (labels wrap or fade); the sentence tokens wrap; the footer keys stay readable.',
+    'gap: `Choices` takes a fixed `columns` (the form sets 4) and cannot change it by width; a narrow 2-column grid needs a width-aware `columns` (or the default auto-fit, which ignores the icon-and-word design of four across).',
   ],
 });

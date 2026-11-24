@@ -21,16 +21,10 @@ export type Box = { rows: Interval; cols: Interval; mean: number };
 export const chainOf = (i: number) => (i < CHAIN_LENGTH ? 'A' : 'B');
 export const residueName = (i: number) => `${chainOf(i)}${(i % CHAIN_LENGTH) + 1}`;
 
-/** The viewer spec's numbers this mock uses (extensions.md configuration). `compactBelowPx` is not in the drafts. */
+/** The viewer spec's numbers this mock uses (views.md, extensions.md configuration). */
 export const viewerSpec = {
-  stagePane: {
-    width: 420,
-    height: 280,
-    minCanvasPx: 360,
-    minPanePx: 280,
-    minPaneHeightPx: 160,
-    minCanvasHeightPx: 200,
-  },
+  stagePane: { floating: { width: 420, height: 420, inset: 12 } },
+  /** gap: `compactBelowPx` is not in the stage pane drafts; the shell's compact width. */
   compactBelowPx: 480,
 };
 
@@ -132,7 +126,6 @@ export function errorColor(e: number): [number, number, number] {
 
 // --- The mock's context: plugin, pane state, channels, PAE state ---
 
-export type PaneSide = 'right' | 'bottom';
 export type PaeStatus = 'fetchable' | 'fetching' | 'failed' | 'loaded';
 
 export interface StageMockOptions {
@@ -141,9 +134,6 @@ export interface StageMockOptions {
   paeStatus?: PaeStatus;
   /** The first fetch fails (the next one works). */
   failFirstFetch?: boolean;
-  side?: PaneSide;
-  open?: boolean;
-  active?: string;
   /** Another plot, as tabs. */
   ramachandran?: boolean;
 }
@@ -158,13 +148,8 @@ export function createStageMock(options: StageMockOptions = {}) {
   const markBox = new State<Box | undefined>(undefined);
   const hasModel = new State(true);
 
-  // The pane's own state (the person's choice, kept) and the PAE data's.
-  const pane = {
-    open: new State(options.open ?? false),
-    side: new State<PaneSide>(options.side ?? 'right'),
-    sizes: new State({ right: viewerSpec.stagePane.width, bottom: viewerSpec.stagePane.height }),
-    active: new State(options.active ?? 'pae'),
-  };
+  // Which plot the stage pane shows (the pane's place is the shell's: a card, or a window).
+  const active = new State<string>('pae');
   const pae = {
     status: new State<PaeStatus>(options.paeStatus ?? 'loaded'),
     strips: new State(true),
@@ -195,32 +180,6 @@ export function createStageMock(options: StageMockOptions = {}) {
     return ok();
   });
 
-  plugin.register('stage-pane.open', (a: { id: string }) => {
-    pane.active.set(a.id);
-    pane.open.set(true);
-    return ok();
-  });
-  plugin.register('stage-pane.show', (a: { id: string }) => {
-    pane.active.set(a.id);
-    return ok();
-  });
-  plugin.register('stage-pane.close', () => {
-    // The pane's mark goes with it (a mark without its plot is a puzzle); the preview ends too.
-    mark.set([]);
-    markBox.set(undefined);
-    preview.set([]);
-    pane.open.set(false);
-    return ok();
-  });
-  plugin.register('stage-pane.dock', (a: { side: PaneSide }) => {
-    pane.side.set(a.side);
-    return ok();
-  });
-  plugin.register('stage-pane.resize', (a: { side: PaneSide; size: number }) => {
-    pane.sizes.set({ ...pane.sizes.value, [a.side]: Math.round(a.size) });
-    return ok();
-  });
-
   plugin.register('pae.fetch', () => {
     // gap: commands.run is synchronous here; the busy state and a failure are read from a state the handler sets.
     pae.status.set('fetching');
@@ -245,7 +204,7 @@ export function createStageMock(options: StageMockOptions = {}) {
     plugin.commands.run('selection.set', { summary: summaryOf(options.personSelection) });
   }
 
-  return { plugin, pane, pae, preview, mark, markBox, hasModel };
+  return { plugin, active, pae, preview, mark, markBox, hasModel };
 }
 
 export type StageMock = ReturnType<typeof createStageMock>;

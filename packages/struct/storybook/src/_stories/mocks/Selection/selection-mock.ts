@@ -68,12 +68,23 @@ export const byId = new Map(residues.map((r) => [r.id, r]));
 const order = new Map(residues.map((r, i) => [r.id, i]));
 
 export const chainColor: Record<string, string> = { A: '#4e79a7', B: '#f28e2b' };
+/** The canvas's own marks (data drawn in the fake 3D: the selection, the hover and the focus). */
+export const selectionColor = '#7bd88f';
+export const hoverColor = '#f4d35e';
+export const focusColor = '#ff7f50';
 export const ligandColor = '#59a14f';
 export const swatches = ['#e15759', '#f28e2b', '#edc948', '#59a14f', '#4e79a7', '#b07aa1', '#9c755f', '#bab0ac'];
+export const swatchNames = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Brown', 'Gray'];
 export const themes: Record<string, (r: Residue) => string> = {
   'chain-id': (r) => (r.ligand ? ligandColor : chainColor[r.chain]),
   'residue-name': (r) => swatches[names.indexOf(r.name) % swatches.length] ?? swatches[0],
   uniform: () => '#bab0ac',
+};
+
+export const themeNames: Record<string, string> = {
+  'chain-id': 'Chain ID',
+  'residue-name': 'Residue name',
+  uniform: 'Uniform',
 };
 
 export const restoreToastMs = 8000;
@@ -156,6 +167,32 @@ export interface Named {
   name: string;
   ids: readonly string[];
 }
+export type LayerKind = 'color' | 'transparency' | 'glow' | 'material';
+/** A style layer applied to a selection (`plugin.models.layers`: swatch, where, value, remove). */
+export interface Layer {
+  id: number;
+  kind: LayerKind;
+  ids: readonly string[];
+  where: string;
+  /** In words: "Red", "Chain ID", "60 %", "On". */
+  value: string;
+  color?: string;
+  theme?: string;
+  amount?: number;
+}
+export interface Measurement {
+  id: number;
+  kind: string;
+  label: string;
+  value: string;
+}
+export type MeasureKind = 'distance' | 'angle' | 'dihedral' | 'label';
+/** How many points each measurement kind needs (views.md: distance 2, angle 3, dihedral 4, label 1). */
+export const measureNeeds: Record<MeasureKind, number> = { distance: 2, angle: 3, dihedral: 4, label: 1 };
+
+/** `target: { select: { selection: true } }`: the live selection, resolved at run time (selection.md). */
+// gap: `Address` in support/fake-plugin.ts lacks `{ selection: true }`; the mock casts it.
+export const selectionTarget = { select: { selection: true } } as unknown as Target;
 
 export class SelectionMock {
   readonly plugin = new FakeStructPlugin({ scene: [] });
@@ -167,7 +204,17 @@ export class SelectionMock {
   readonly hover = new State<string | undefined>(undefined);
   readonly gesture = new State('Click a residue. Shift extends, Cmd/Ctrl toggles.');
   readonly focusIds = new State<readonly string[]>([]);
-  readonly paint = new State<ReadonlyMap<string, string>>(new Map());
+  readonly layers = new State<readonly Layer[]>([]);
+  readonly measurements = new State<readonly Measurement[]>([]);
+  /** Structures that contribute nothing to a superposition, by name (with the reason the panel gives). */
+  noContribution = new Set<string>();
+  /** The section a "More" asked for: the panel opens it (`n` makes a repeated ask a change). */
+  readonly sectionRequest = new State<{ id: string; n: number } | undefined>(undefined);
+  /** The panel's "Save as" row. */
+  readonly naming = new State(false);
+  #layerId = 0;
+  #measureId = 0;
+  #requests = 0;
   readonly hidden = new State<ReadonlySet<string>>(new Set());
   readonly kinds = new State<ReadonlyMap<string, Kind>>(new Map());
   readonly named = new State<readonly Named[]>([]);
@@ -245,6 +292,19 @@ export class SelectionMock {
     return args;
   }
 
+  /** The action commands' args: the live selection as the target; the fake's atoms as plumbing the log never prints. */
+  selArgs<T extends object>(rest?: T) {
+    const args = { target: selectionTarget, ...rest };
+    Object.defineProperty(args, 'ids', { value: this.ids, enumerable: false });
+    return args as typeof args & { ids: readonly string[] };
+  }
+
+  /** A section of the Selection panel, opened by a "More" (views.md: the bar's More opens the matching section). */
+  openSection(id: string) {
+    this.run('view.show-section', { section: 'selection', part: id });
+    this.sectionRequest.set({ id, n: ++this.#requests });
+  }
+
   range(from: string, to: string): readonly string[] {
     const a = order.get(from)!;
     const b = order.get(to)!;
@@ -270,6 +330,13 @@ export class SelectionMock {
   focus(ids: readonly string[], surroundings?: number) {
     const r = this.run('focus.set', withIds(ids, surroundings ? { surroundings } : {}));
     if (r.ok) this.focusIds.set(ids);
+  }
+
+  /** Focus on the live selection (the panel's Focus and the bar's). */
+  focusSelection(rest?: object) {
+    const r = this.run('focus.set', this.selArgs(rest));
+    if (r.ok) this.focusIds.set(this.ids);
+    return r;
   }
 
   #setSelection(ids: readonly string[]) {
@@ -330,20 +397,70 @@ export class SelectionMock {
       this.focusIds.set([]);
       return p.commands.run('focus.set', {});
     });
-    p.register('representation.color', (a: Args & { color?: string; theme?: string }) => {
-      const m = new Map(this.paint.value);
-      for (const id of a.ids ?? []) {
-        const r = byId.get(id)!;
-        m.set(id, a.theme ? (themes[a.theme] ?? themes['chain-id'])(r) : (a.color ?? '#999'));
-      }
-      this.paint.set(m);
+    const needs = (a: Args): readonly string[] | CommandResult => {
+      const ids = a.ids ?? [];
+      return ids.length ? ids : { ok: false, class: 'unavailable', message: 'Select something first.' };
+    };
+    const said = (verb: string, ids: readonly string[]): CommandResult => ({
+      ok: true,
+      changed: true,
+      value: `${verb} ${labelOf(ids)}`,
+    });
+    p.register(
+      'representation.add-layer',
+      (a: Args & { kind: LayerKind; color?: string; theme?: string; amount?: number; material?: string }) => {
+        const ids = needs(a);
+        if (!Array.isArray(ids)) return ids as CommandResult;
+        const color = a.color;
+        const value =
+          a.kind === 'color'
+            ? a.theme
+              ? (themeNames[a.theme] ?? a.theme)
+              : (swatchNames[swatches.indexOf(a.color ?? '')] ?? a.color ?? '')
+            : a.kind === 'transparency'
+              ? `${Math.round((a.amount ?? 0) * 100)} %`
+              : a.kind === 'glow'
+                ? a.amount
+                  ? 'On'
+                  : 'Off'
+                : (a.material ?? 'Plastic');
+        this.layers.set([
+          ...this.layers.value,
+          {
+            id: ++this.#layerId,
+            kind: a.kind,
+            ids,
+            where: addressOf(ids),
+            value,
+            color,
+            theme: a.theme,
+            amount: a.amount,
+          },
+        ]);
+        const verb = {
+          color: 'Colored',
+          transparency: 'Made transparent',
+          glow: 'Glowed',
+          material: 'Set material of',
+        }[a.kind];
+        return said(verb, ids);
+      },
+    );
+    p.register('representation.remove-layer', (a: { layer: number }) => {
+      this.layers.set(this.layers.value.filter((l) => l.id !== a.layer));
       return ok;
     });
-    p.register('representation.set', (a: Args & { type: Kind }) => {
-      const m = new Map(this.kinds.value);
-      for (const id of a.ids ?? []) m.set(id, a.type);
-      this.kinds.set(m);
+    p.register('representation.clear-layers', () => {
+      this.layers.set([]);
       return ok;
+    });
+    p.register('representation.set', (a: Args & { type: Kind; mode?: 'add' | 'replace' }) => {
+      const ids = needs(a);
+      if (!Array.isArray(ids)) return ids as CommandResult;
+      const m = new Map(this.kinds.value);
+      for (const id of ids) m.set(id, a.type);
+      this.kinds.set(m);
+      return said(a.mode === 'add' ? 'Added a representation to' : 'Showed as', ids);
     });
     p.register('representation.hide', (a: Args) => {
       this.hidden.set(new Set([...this.hidden.value, ...(a.ids ?? [])]));
@@ -355,11 +472,77 @@ export class SelectionMock {
       this.hidden.set(s);
       return ok;
     });
+    p.register('component.add', (a: Args & { name?: string }) => {
+      const ids = needs(a);
+      if (!Array.isArray(ids)) return ids as CommandResult;
+      if (a.name !== undefined && !a.name.trim())
+        return { ok: false, class: 'invalid', message: 'A component needs a name.' };
+      return said('Made a component of', ids);
+    });
+    p.register('measurement.add', (a: Args & { kind: MeasureKind }) => {
+      const ids = needs(a);
+      if (!Array.isArray(ids)) return ids as CommandResult;
+      const need = measureNeeds[a.kind];
+      if (ids.length !== need)
+        return {
+          ok: false,
+          class: 'blocked',
+          message: `A ${a.kind} needs ${need} point${need > 1 ? 's' : ''}, ${ids.length} picked.`,
+        };
+      const value = { distance: '4.2 Å', angle: '112°', dihedral: '-64°', label: labelOf(ids) }[a.kind];
+      this.measurements.set([
+        ...this.measurements.value,
+        {
+          id: ++this.#measureId,
+          kind: a.kind,
+          label: ids.map((id) => labelOf([id])).join(' – '),
+          value,
+        },
+      ]);
+      return { ok: true, changed: true, value: `Added a ${a.kind}` };
+    });
+    p.register('measurement.remove', (a: { measurement: number }) => {
+      this.measurements.set(this.measurements.value.filter((x) => x.id !== a.measurement));
+      return ok;
+    });
+    p.register('clipping.add', (a: Args & { mode?: 'clip' | 'exclude' }) => {
+      const ids = needs(a);
+      if (!Array.isArray(ids)) return ids as CommandResult;
+      return said(a.mode === 'exclude' ? 'Excluded' : 'Clipped to', ids);
+    });
+    p.register('superposition.run', (a: Args & { method?: string }) => {
+      const ids = needs(a);
+      if (!Array.isArray(ids)) return ids as CommandResult;
+      const per = this.summary.value.perStructure.filter((s) => !this.noContribution.has(s.structure));
+      if (per.length < 2)
+        return { ok: false, class: 'blocked', message: 'Superposing needs a selection in two or more structures.' };
+      return { ok: true, changed: true, value: `Superposed ${per.length} structures` };
+    });
+    p.register('focus.keep', () => {
+      if (!this.focusIds.value.length)
+        return { ok: false, class: 'blocked', message: 'Focus something first.', hint: 'Select, then Focus.' };
+      return { ok: true, changed: true, value: 'Kept this view as a component' };
+    });
+    p.register('selection.invert', () => {
+      const cur = new Set(this.ids);
+      this.#setSelection(residues.filter((r) => !cur.has(r.id)).map((r) => r.id));
+      return ok;
+    });
+    p.register('selection.expand', () => {
+      const cur = new Set(this.ids);
+      const next = new Set(cur);
+      residues.forEach((r, i) => {
+        if (!cur.has(r.id) || r.ligand) return;
+        for (const j of [i - 1, i + 1])
+          if (residues[j]?.chain === r.chain && !residues[j].ligand) next.add(residues[j].id);
+      });
+      this.#setSelection([...next]);
+      return ok;
+    });
     // Stand-ins that only say they ran.
     for (const id of [
-      'component.add',
       'measurement.start',
-      'clipping.add',
+      'selection.around',
       'view.show-section',
       'camera.reset',
       'camera.back',

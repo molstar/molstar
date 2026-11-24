@@ -10,7 +10,7 @@
 // plugin. Every definition's `run` goes through `plugin.commands.run(id, args)`; a typed failure is thrown as the
 // message the menu keeps open. The own forms (Show as's tiles, Color by's painted themes) are `CommandFormView`s.
 
-import { State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type {
@@ -21,7 +21,12 @@ import type {
   FormatCheck,
 } from '@molstar/ui/commands/types';
 import type { CommandFormView } from '@molstar/ui/components/command-menu/types';
+import { Choices, type Choice } from '@molstar/ui/components/choices/choices';
+import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { Swatches, type SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import { watch } from '@molstar/ui/dom';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { ViewStack } from '@molstar/ui/shell/view-frame';
 import { type CommandResult, FakeStructPlugin, themeLabel, typeLabel } from '../../support/fake-plugin.js';
 
 export interface MockContext {
@@ -150,8 +155,8 @@ export interface ThemeTile {
   id: string;
   label: string;
   category: string;
-  /** A data-color strip. */
-  paint: string;
+  /** Data colors: the tile's paint. */
+  colors: readonly string[];
   legend: string;
   extension?: string;
 }
@@ -161,42 +166,42 @@ export const themeTiles: readonly ThemeTile[] = [
     id: 'chain-id',
     label: 'Chain ID',
     category: 'Structure',
-    paint: 'linear-gradient(90deg,#4e79a7 50%,#f28e2b 50%)',
+    colors: ['#4e79a7', '#f28e2b'],
     legend: 'A blue · B orange',
   },
   {
     id: 'entity-id',
     label: 'Entity',
     category: 'Structure',
-    paint: 'linear-gradient(90deg,#59a14f 60%,#e15759 60%)',
+    colors: ['#59a14f', '#e15759'],
     legend: '1 protein · 2 ligand',
   },
   {
     id: 'secondary-structure',
     label: 'Secondary structure',
     category: 'Structure',
-    paint: 'linear-gradient(90deg,#e15759 35%,#edc948 35% 70%,#bab0ac 70%)',
+    colors: ['#e15759', '#edc948', '#bab0ac'],
     legend: 'helix red · strand yellow · coil grey',
   },
   {
     id: 'element-symbol',
     label: 'Element',
     category: 'Atoms',
-    paint: 'linear-gradient(90deg,#909090 25%,#3050f8 25% 50%,#ff0d0d 50% 75%,#ffff30 75%)',
+    colors: ['#909090', '#3050f8', '#ff0d0d', '#ffff30'],
     legend: 'C grey · N blue · O red · S yellow',
   },
   {
     id: 'residue-name',
     label: 'Residue name',
     category: 'Atoms',
-    paint: 'linear-gradient(90deg,#76b7b2 33%,#b07aa1 33% 66%,#ff9da7 66%)',
+    colors: ['#76b7b2', '#b07aa1', '#ff9da7'],
     legend: '20 amino acids',
   },
   {
     id: 'ext:pae',
     label: 'PAE',
     category: 'Confidence',
-    paint: 'linear-gradient(90deg,#0053d6,#65cbf3,#ffdb13,#ff7d45)',
+    colors: ['#0053d6', '#65cbf3', '#ffdb13', '#ff7d45'],
     legend: 'Predicted aligned error, 0 to 30 Å',
     extension: 'Model Archive',
   },
@@ -204,160 +209,121 @@ export const themeTiles: readonly ThemeTile[] = [
 
 const typeIds = ['cartoon', 'ball-and-stick', 'spacefill', 'molecular-surface', 'gaussian-surface', 'putty', 'line'];
 
-const tileStyle =
-  'display: grid; place-items: center; gap: var(--msui-space-1); padding: var(--msui-space-2); min-height: calc(14 * var(--msui-unit)); border-radius: var(--msui-radius-md); background: var(--msui-control); color: var(--msui-text-muted); font-size: var(--msui-text-xs);';
+const typeChoices: Choice[] = [
+  { id: 'cartoon', label: 'Cartoon', icon: 'cartoon' },
+  { id: 'ball-and-stick', label: 'Ball & stick', icon: 'ball-and-stick' },
+  { id: 'spacefill', label: 'Spacefill', icon: 'spacefill' },
+  { id: 'molecular-surface', label: 'Molecular surface', icon: 'surface' },
+  { id: 'gaussian-surface', label: 'Gaussian surface', icon: 'surface' },
+  { id: 'putty', label: 'Putty', icon: 'worm' },
+  { id: 'line', label: 'Line', icon: 'ball-and-stick' },
+];
 
-/** A grid of tiles for one field; the arrows move among them while nothing is typed (the input keeps the focus). */
-function Tiles(props: {
-  p: Parameters<CommandFormView['render']>[0];
-  field: string;
-  ids: readonly string[];
-  columns: number;
-  tile: (id: string) => Node;
-}) {
-  const { p } = props;
-  const tiles: HTMLElement[] = props.ids.map((id) => {
-    const t = props.tile(id) as HTMLElement;
-    t.tabIndex = -1;
-    t.setAttribute('data-tile', id);
-    t.addEventListener('click', () => p.invocation.set(props.field, id));
-    return t;
-  });
-  watch([p.invocation.state], () => {
-    const v = p.invocation.state.value.values[props.field];
-    tiles.forEach((t, i) => {
-      const on = props.ids[i] === v;
-      t.style.boxShadow = on ? 'inset 0 0 0 1px var(--msui-accent)' : '';
-      t.style.color = on ? 'var(--msui-accent)' : 'var(--msui-text-muted)';
-      t.setAttribute('aria-pressed', String(on));
-    });
-  });
+/** The arrows move the picked one among `ids` while nothing is typed (the input keeps the focus). */
+function arrowsMove(p: Parameters<CommandFormView['render']>[0], field: string, ids: readonly string[]) {
   p.keys((e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return false;
     if (p.invocation.state.value.text) return false;
-    const i = props.ids.indexOf(String(p.invocation.state.value.values[props.field] ?? ''));
+    const i = ids.indexOf(String(p.invocation.state.value.values[field] ?? ''));
     const d = e.key === 'ArrowRight' ? 1 : -1;
-    p.invocation.set(
-      props.field,
-      props.ids[(i + d + (i < 0 && d < 0 ? props.ids.length : 0) + props.ids.length) % props.ids.length],
-      {
-        stay: true,
-      },
-    );
+    p.invocation.set(field, ids[(i + d + (i < 0 && d < 0 ? ids.length : 0) + ids.length) % ids.length], {
+      stay: true,
+    });
     return true;
   });
-  return (
-    <div
-      role="group"
-      style={`display: grid; grid-template-columns: repeat(${props.columns}, 1fr); gap: var(--msui-space-2); padding: var(--msui-space-2) var(--msui-inset);`}
-    >
-      {tiles}
-    </div>
-  );
 }
 
-/** Show as: the types as a tile grid (its `type` field; size, quality and opacity stay in the sentence and the fold). */
+/** Show as: the types as a grid of `Choices` with icons and words (its `type` field; size, quality and opacity stay in the sentence and the fold). */
 export const showAsForm: CommandFormView = {
   fields: ['type'],
-  render: (p) => (
-    <Tiles
-      p={p}
-      field="type"
-      ids={typeIds}
-      columns={4}
-      tile={(id) => (
-        <button type="button" style={tileStyle}>
-          <span
-            style={`width: 28px; height: 18px; border-radius: ${id.includes('surface') ? '9px' : id === 'spacefill' ? '50%' : '3px'}; background: color-mix(in srgb, var(--msui-accent) 55%, var(--msui-control));`}
-          />
-          {typeLabel(id)}
-        </button>
-      )}
-    />
-  ),
+  render: (p) => {
+    const active = derive(p.invocation.state, (s) => (s.values.type === undefined ? undefined : String(s.values.type)));
+    arrowsMove(
+      p,
+      'type',
+      typeChoices.map((c) => c.id),
+    );
+    return (
+      <div class="msui-block">
+        <Choices
+          choices={typeChoices}
+          active={active}
+          columns={4}
+          aria-label="Type"
+          onPick={(id) => p.invocation.set('type', id)}
+        />
+      </div>
+    );
+  },
 };
 
-/** Color by: themes grouped by category, painted; the active one's legend; an extension's tile says whose it is and brings its own editor (the cut-off). */
+const themeOption = (t: ThemeTile): SwatchOption<string> => ({
+  value: t.id,
+  label: t.extension ? `${t.label} (${t.extension})` : t.label,
+  colors: t.colors,
+});
+
+/** Uniform: single colors the person picks; the command's `color` param is not here (gap in the story's notes). */
+const uniformOptions: SwatchOption<string>[] = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759'].map((c) => ({
+  value: c,
+  label: `Uniform ${c}`,
+  colors: [c],
+  dot: true,
+}));
+
+const cutoffForm = new ParamsFormModel({
+  paeCutoff: PD.Numeric(5, { min: 1, max: 30, step: 1 }, { label: 'PAE cut-off' }),
+});
+
+/** Color by: themes grouped by category, painted as `Swatches` with captions; an extension's editor (the cut-off) shows under it when its theme is active. */
 export const colorByForm: CommandFormView = {
   fields: ['theme'],
   render: (p) => {
-    const legend = document.createTextNode('');
+    const theme = derive(p.invocation.state, (s) =>
+      s.values.theme === undefined ? undefined : String(s.values.theme),
+    );
+    const categories = [...new Set(themeTiles.map((t) => t.category))];
+    arrowsMove(
+      p,
+      'theme',
+      themeTiles.map((t) => t.id),
+    );
     const cutoff = (
-      <label
-        style="display: none; grid-template-columns: auto 1fr auto; gap: var(--msui-space-2); align-items: center; padding: 0 var(--msui-inset) var(--msui-space-2); font-size: var(--msui-text-xs); color: var(--msui-text-muted);"
-        data-editor="pae-cutoff"
-      >
-        PAE cut-off
-        <input
-          type="range"
-          min="1"
-          max="30"
-          step="1"
-          value="5"
-          tabIndex={-1}
-          onInput={(e: Event) =>
-            p.invocation.set('paeCutoff', Number((e.target as HTMLInputElement).value), { stay: true })
-          }
-        />
-        <span data-cutoff>5 Å</span>
-      </label>
+      <div style="display: none">
+        <ParamsForm form={cutoffForm} units={{ paeCutoff: 'Å' }} />
+      </div>
     ) as HTMLElement;
     watch([p.invocation.state], () => {
-      const v = p.invocation.state.value.values.theme;
-      const tile = themeTiles.find((t) => t.id === v);
-      legend.textContent = tile ? `${tile.label}: ${tile.legend}` : 'Pick a theme.';
-      cutoff.style.display = v === 'ext:pae' ? 'grid' : 'none';
-      const c = p.invocation.options.value.values.paeCutoff;
-      const out = cutoff.querySelector('[data-cutoff]');
-      if (out) out.textContent = `${typeof c === 'number' ? c : 5} Å`;
+      cutoff.style.display = p.invocation.state.value.values.theme === 'ext:pae' ? '' : 'none';
     });
-    const categories = [...new Set(themeTiles.map((t) => t.category))];
+    watch([cutoffForm.values], () => p.invocation.set('paeCutoff', cutoffForm.values.value.paeCutoff, { stay: true }));
     return (
-      <div>
-        {categories.map((cat) => (
-          <div>
-            <div style="padding: var(--msui-space-1) var(--msui-inset) 0; font-size: var(--msui-text-xs); color: var(--msui-text-muted);">
-              {cat}
+      <ViewStack>
+        {categories.map((cat) => {
+          const tiles = themeTiles.filter((t) => t.category === cat);
+          const own = derive(theme, (v) => (tiles.some((t) => t.id === v) ? v : undefined));
+          return (
+            <div class="msui-block">
+              <Swatches
+                label={cat}
+                options={tiles.map(themeOption)}
+                value={own}
+                valueLabel={derive(own, (v) => themeTiles.find((t) => t.id === v)?.legend)}
+                onChange={(v) => p.invocation.set('theme', v)}
+              />
             </div>
-            <Tiles
-              p={p}
-              field="theme"
-              ids={themeTiles.filter((t) => t.category === cat).map((t) => t.id)}
-              columns={3}
-              tile={(id) => {
-                const t = themeTiles.find((x) => x.id === id) as ThemeTile;
-                return (
-                  <button
-                    type="button"
-                    style={tileStyle}
-                    data-tip={t.extension ? `${t.label} (${t.extension})` : t.label}
-                  >
-                    <span style={`width: 100%; height: 12px; border-radius: 3px; background: ${t.paint};`} />
-                    {t.label}
-                    {t.extension ? <em style="font-size: 10px;">{t.extension}</em> : null}
-                  </button>
-                );
-              }}
-            />
-          </div>
-        ))}
-        <div style="padding: 0 var(--msui-inset) var(--msui-space-2); font-size: var(--msui-text-xs); color: var(--msui-text-muted);">
-          {legend}
+          );
+        })}
+        <div class="msui-block">
+          <Swatches
+            label="Uniform"
+            options={uniformOptions}
+            value={derive(theme, () => undefined)}
+            onChange={() => p.invocation.set('theme', 'uniform')}
+          />
         </div>
         {cutoff}
-        <div style="display: flex; gap: var(--msui-space-2); padding: 0 var(--msui-inset) var(--msui-space-2); align-items: center; font-size: var(--msui-text-xs); color: var(--msui-text-muted);">
-          Uniform
-          {['#4e79a7', '#f28e2b', '#59a14f', '#e15759'].map((hex) => (
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={`Uniform ${hex}`}
-              onClick={() => p.invocation.set('theme', 'uniform')}
-              style={`width: 20px; height: 20px; border-radius: var(--msui-radius-md); background: ${hex};`}
-            />
-          ))}
-        </div>
-      </div>
+      </ViewStack>
     );
   },
 };

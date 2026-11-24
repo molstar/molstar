@@ -8,12 +8,12 @@ mocks named below.
 The default UI of the Struct\* viewer (`@molstar/struct-viewer`): the shell's layout and every view in it, what each
 shows, which models and commands it binds, and what it looks like empty, crowded, narrow and dark. Every view is thin:
 it reads `plugin.models.*` and runs `plugin.commands`; nothing a view holds is state a host would miss if it replaced
-the view. A host composes the views it wants through `StructViewerSpec` (panels, tabs, toolbar slots) or writes its
-own UI over the same plugin ([composition.md](composition.md)); the default one should be very good on its own.
+the view. A host composes the views it wants through `StructViewerSpec` (panels, tabs, toolbar slots) or writes its own
+UI over the same plugin ([composition.md](composition.md)); the default one should be very good on its own.
 
-`createStructViewer(plugin, element, viewerSpec?)` mounts the shell into `element` over a `StructPlugin` already
-made; it registers views, sections, rail items and toolbar items with `@molstar/ui`'s shell and stage, and returns a
-handle whose `dispose` removes them. Features in [features.md](features.md); the rules every view follows in
+`createStructViewer(plugin, element, viewerSpec?)` mounts the shell into `element` over a `StructPlugin` already made;
+it registers views, sections, rail items and toolbar items with `@molstar/ui`'s shell and stage, and returns a handle
+whose `dispose` removes them. Features in [features.md](features.md); the rules every view follows in
 [ux-principles.md](ux-principles.md).
 
 ## Precedents
@@ -21,8 +21,8 @@ handle whose `dispose` removes them. Features in [features.md](features.md); the
 - **`@molstar/ui`'s shell and stage**: taken whole: views in groups docked beside the main area (the rail is the right
   group's strip, head, strip and foot), sections in slots that features and extensions fill, cards and pages as the
   shell's layers, the split stage (a band docked above the canvas as a pane), compact and embedded modes, the stage's
-  chrome (toolbar folding into one button, hover label, empty mark), the status line with tasks. Departs: nothing;
-  what the viewer needs and the shell lacks is proposed in `packages.md`.
+  chrome (toolbar folding into one button, hover label, empty mark), the status line with tasks. Departs: nothing; what
+  the viewer needs and the shell lacks is proposed in `packages.md`.
 - **Inspector beside an outline** (Figma, Blender's outliner and properties): the scene panel's tree with the picked
   node's editor below it.
 - **Contextual bars** (Figma's selection toolbar, Google Docs' link bubble): the selection bar on the canvas appears
@@ -54,21 +54,20 @@ desktop, something loaded                                         rail (the righ
 
 - **Main area**: the canvas (the stage's content) with the sequence band docked above it as a pane of the split stage
   (one band, shown while the followed structure has polymers; F-SEQ-1).
-- **The right group**: one panel at a time, chosen on the rail; a click on the open one folds the group to the rail.
-  Its views (top to bottom): Home (head), Scene, Selection, Snapshots, then extensions' conditional tabs; the foot:
-  History, Settings, Help; the theme item under the foot; the command menu's button in the corner (F-SHELL-2,
-  F-SHELL-4).
+- **The right group**: one panel at a time, chosen on the rail; a click on the open one folds the group to the rail. Its
+  views (top to bottom): Home (head), Scene, Selection, Snapshots, then extensions' conditional tabs; the foot: History,
+  Settings, Help; the theme item under the foot; the command menu's button in the corner (F-SHELL-2, F-SHELL-4).
 - **Docked panels** (A4): panels dock beside the main area; over the structure float only the stage's chrome and a
-  popped-out stage pane (below). **Cards**: short tasks in the right panel's place (never floating): Export, Canvas settings, Story, Remote
-  states, an extension's. One at a time, with Back to the panel; Escape, ✕ or Back closes (a persistent card, Story,
-  stays) (F-SHELL-6).
-- **The stage pane** (A4, revised by the author's play of the mocks: "should either replace the rightmost panel or
-  be floating"): a plot that sits next to the structure (PAE, Ramachandran, RMSD over frames; extensions.md, place
-  "Stage pane") opens **in the panel's place**, as a card does: the rightmost docked panel shows the pane, its tabs
-  when several are open, and Back to the panel. Its title bar's **Pop out** floats it over the canvas (movable,
-  resizable, the canvas live behind it; `viewerSpec.stagePane.floating`), and **Dock** puts it back in the panel's
-  place. Never a third column: the canvas keeps its width. Below the compact width it is a sheet. The person's choice
-  (docked or floating, the floating box) is kept per pane.
+  popped-out stage pane (below). **Cards**: short tasks in the right panel's place (never floating): Export, Canvas
+  settings, Story, Remote states, an extension's. One at a time, with Back to the panel; Escape, ✕ or Back closes (a
+  persistent card, Story, stays) (F-SHELL-6).
+- **The stage pane** (A4, revised by the author's play of the mocks: "should either replace the rightmost panel or be
+  floating"): a plot that sits next to the structure (PAE, Ramachandran, RMSD over frames; extensions.md, place "Stage
+  pane") opens **in the panel's place**, as a card does: the rightmost docked panel shows the pane, its tabs when
+  several are open, and Back to the panel. Its title bar's **Pop out** floats it over the canvas (movable, resizable,
+  the canvas live behind it; `viewerSpec.stagePane.floating`), and **Dock** puts it back in the panel's place. Never a
+  third column: the canvas keeps its width. Below the compact width it is a sheet. The person's choice (docked or
+  floating, the floating box) is kept per pane.
 - **Pages**: the full main area, opaque, for what needs room: the state tree (expert), the Log when asked full size.
 - **Over the canvas** (the stage's chrome only): bottom left the status column, bottom right the selection bar and the
   toolbar, the hover label in the corner or beside the pointer, the trajectory bar above the toolbar while frames play,
@@ -77,8 +76,8 @@ desktop, something loaded                                         rail (the righ
   (F-SHELL-12).
 
 **Views are entries.** `StructViewerSpec` lists the panels (by id, with their dock and order), the toolbar's items and
-each slot's sections; the default composition lists every view below. A view marked *optional* may be left out and
-nothing else breaks (its commands stay; the palette opens them where they live, or runs them inline); *core* views are
+each slot's sections; the default composition lists every view below. A view marked _optional_ may be left out and
+nothing else breaks (its commands stay; the palette opens them where they live, or runs them inline); _core_ views are
 the stage and its chrome, the scene panel and the command menu.
 
 ```
@@ -99,9 +98,9 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
 ### Stage chrome
 
 - **Toolbar** (F-CANVAS-1, F-CANVAS-2; the author's direction, 2026-11-24: "the more compact toolbar was nice"): one
-  compact floating pill at the canvas's bottom right, icon buttons only (32 px, 16 px icons, tooltips), its groups
-  told apart by hairlines: [Spin] [Interact / Select, the picking level as a small badge on the icon's corner (a hexagon
-  for Residue)] | [Camera: Reset, menu: Reset, Orient, Align axes] [Expand, menu: Expand viewport, Fullscreen] |
+  compact floating pill at the canvas's bottom right, icon buttons only (32 px, 16 px icons, tooltips), its groups told
+  apart by hairlines: [Spin] [Interact / Select, the picking level as a small badge on the icon's corner (a hexagon for
+  Residue)] | [Camera: Reset, menu: Reset, Orient, Align axes] [Expand, menu: Expand viewport, Fullscreen] |
   [Illumination and look, Canvas settings] | [More: Export, Measure, XR (where present), features' and extensions'
   items: Animation, Story, Sequence style]. A button with a menu has a small corner triangle: a press runs it, a
   press-and-hold or the triangle opens the menu. The picking level's menu (from the Interact / Select button): Atom,
@@ -110,12 +109,13 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
   rounded and elevated (visual-language.md, B7: the one place in the chrome a shadowed pill is right). Shown once
   something is loaded; folds to one "Tools" menu on a narrow stage. Binds `camera.*`, `view.*`, `selection.set-mode`,
   `selection.set-granularity`, `canvas.*`.
-- **Selection bar** (F-SEL-10): while something is selected: the summary as a menu button ("12 residues ▾": Focus,
-  Show in Scene, Make a component, Measure, Clip…, extensions' rows, More in Selection), then the common actions as
-  buttons: **Color** (swatches and "Color by…"), **Show as** (the type strip), **Hide**, then Unfocus (while
-  focused) and Clear. Clear (and any clear) leaves "Selection cleared · Restore" in the bar's place for
-  `config.selection.restoreToastMs` (A5). Binds `plugin.models.selection`, `plugin.models.focus`; runs
-  `representation.color`, `representation.set`, `representation.hide`, `selection.clear`, `selection.previous`.
+- **Selection bar** (F-SEL-10): while something is selected: the summary as a menu button ("12 residues ▾": Focus, Show
+  in Scene, Make a component, Measure, Clip…, extensions' rows, More in Selection), then the common actions as buttons:
+  **Color** and **Show as** (each opens the command menu at its group with the selection as the target: the colors and
+  themes, the types; ux-principles.md 3), **Hide**, then Unfocus (while focused) and Clear. Clear (and any clear) leaves
+  "Selection cleared · Restore" in the bar's place for `config.selection.restoreToastMs` (A5). Binds
+  `plugin.models.selection`, `plugin.models.focus`; runs `representation.color`, `representation.set`,
+  `representation.hide`, `selection.clear`, `selection.previous`.
 - **Tools** (F-MEAS-4): the toolbar's Measure button (M) starts the measure tool (`tool.set`): a hint over the canvas
   ("Click two atoms for a distance · three for an angle · four for a dihedral · Escape to end"), picks that add points
   instead of selecting, the measurement made as the points complete; Escape or the button ends it. An extension's tool
@@ -135,18 +135,19 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
 
 **Defaults**: empty: only the glass and, if the host opens it, Home; nothing on the toolbar. Crowded (selection, a
 playing trajectory, two tasks): the bar and the toolbar share the bottom row; the status rises above them; on a stage
-under 560 px wide (configurable: `viewerSpec.layout.cornerRowBelowPx`) the corner takes its own row. Dark: the chrome's ink follows the canvas's color, not the theme.
-**Mock**: `Struct*/Viewer/Design/Mocks/Stage` (empty, loading, selection, playing, narrow; light and dark canvas).
+under 560 px wide (configurable: `viewerSpec.layout.cornerRowBelowPx`) the corner takes its own row. Dark: the chrome's
+ink follows the canvas's color, not the theme. **Mock**: `Struct*/Viewer/Design/Mocks/Stage` (empty, loading, selection,
+playing, narrow; light and dark canvas).
 
 ### Home (optional)
 
-Shows (F-HOME-1, F-LOAD-1 to F-LOAD-9): the current session ("Nothing loaded" / "1CBS · 3,624 atoms" with Clear and
-its inline confirm), the annotation offer line (F-LOAD-12), Actions: Download structure (open: one field, ids, with
-the source chip and More options), Open files (a picker and a drop target, the readable formats in its tooltip), Load
-from URL, Trajectory, Volume, MolViewSpec, SeqViewSpec, then extensions' import sections (Zenodo, remote states); a
-footer "Search every command ⌘K". Binds `data.load-*`, `session.open` (mod+O), `session.clear`, `plugin.models.session`.
-On an empty viewer the entry field has the focus, so opening an entry is two steps (ux-principles.md, Core tasks). A load started here, when
-Home is still open, opens Scene (F-HOME-3).
+Shows (F-HOME-1, F-LOAD-1 to F-LOAD-9): the current session ("Nothing loaded" / "1CBS · 3,624 atoms" with Clear and its
+inline confirm), the annotation offer line (F-LOAD-12), Actions: Download structure (open: one field, ids, with the
+source chip and More options), Open files (a picker and a drop target, the readable formats in its tooltip), Load from
+URL, Trajectory, Volume, MolViewSpec, SeqViewSpec, then extensions' import sections (Zenodo, remote states); a footer
+"Search every command ⌘K". Binds `data.load-*`, `session.open` (mod+O), `session.clear`, `plugin.models.session`. On an
+empty viewer the entry field has the focus, so opening an entry is two steps (ux-principles.md, Core tasks). A load
+started here, when Home is still open, opens Scene (F-HOME-3).
 
 ```
 ┌ Home ────────────────────┐
@@ -169,20 +170,25 @@ form with the error under it and its hint (EC-51, EC-52). Narrow: the sheet, the
 
 ### Scene (core): the tree and the inspector
 
-Shows (F-SCENE-1 to F-SCENE-9, F-STRUCT-*, F-COMP-*, F-REPR-1 to F-REPR-3): a search field, then one virtual tree:
-each structure with its trajectory row (when it has frames), Entities (lazy), Sequence, Components (each with its
-representations), Other (unit cell, density streaming, extension rows); then Volumes, Particles, Shapes, Measurements.
-A row: icon, label, one line of facts, the eye, "…"; a dot when it carries its own look. Below, the inspector of the
-picked row at a fixed height: header (title, renamable for components; its kind muted; eye), facts, the quick section
-(the type strip at full width and the color swatches, each under a caption naming its value; opacity, size), the full form (a select
-per choice with its params button), contributed sections.
+Shows (F-SCENE-1 to F-SCENE-9, F-STRUCT-_, F-COMP-_, F-REPR-1 to F-REPR-3, F-LOOK-1): a toolbar under the header with
+**Preset** and **Styles** (icon and word; each opens the command menu at its group, `structure.apply-preset` and
+`structure.apply-style`, for the picked structure or all; ux-principles.md 3), then, at its end, **Search** (the filter
+field opens in the toolbar's place) and **Component options** (a gear: the look defaults of F-LOOK-1, hydrogens, visual
+quality, ignore light, solid surface, material, clip objects, non-covalent interactions, interior, animation, as a
+params form in a popover under the toolbar, `look.set`); then one virtual tree: each structure with its trajectory row
+(when it has frames), Entities (lazy), Sequence, Components (each with its representations), Other (unit cell, density
+streaming, extension rows); then Volumes, Particles, Shapes, Measurements. A row: icon, label, one line of facts, the
+eye, "…"; a dot when it carries its own look. Below, the inspector of the picked row at a fixed height: header (title,
+renamable for components; its kind muted; eye), facts, the quick section (the type strip at full width and the color
+swatches, each under a caption naming its value; opacity, size), the full form (a select per choice with its params
+button), contributed sections.
 
 Binds `plugin.models.scene` (the tree as data: nodes, labels, facts, visibility), `plugin.models.hover` (row hover),
 commands `structure.*`, `component.*`, `representation.*`, `contents.*`, `volume.*`, `look.*`, `focus.set`.
 
 ```
-┌ Scene ─────────────────── ✦ look ┐      crowded: mesoscale, 2,000 chains
-│ ⌕ search            [selection ✕]│      ┌──────────────────────────────┐
+┌ Scene ───────────────────────────┐      crowded: mesoscale, 2,000 chains
+│ ⧉ Preset  🖌 Styles          ⌕ ⚙ │      ┌──────────────────────────────┐
 │ ▾ 1CBS                    👁  …  │      │ ▾ HIV capsid                 │
 │   3,624 atoms · 2 chains         │      │   41 entities · 2,086 chains │
 │   ▸ Entities                     │      │   ▾ Entities                 │
@@ -208,19 +214,19 @@ commands `structure.*`, `component.*`, `representation.*`, `contents.*`, `volume
 └──────────────────────────────────┘
 ```
 
-**The structure menu** ("…" on a structure row): Preset (the preset registry by group, each with a painted thumbnail
-and its description; a pure preset previews on hover after the browse delay, a wrapped one (an engine preset, presets.md,
-A3) shows its thumbnail and description only; the mode toggle when the structure has the person's components),
-Assembly, Crystal symmetry, Stream density, extensions' offers, Save look as preset, Reset transform, Remove
-(F-STRUCT-1, F-STRUCT-5). **Mock**: `Mocks/Presets`.
+**The structure menu** ("…" on a structure row): Preset (the preset registry by group, each with a painted thumbnail and
+its description; a pure preset previews on hover after the browse delay, a wrapped one (an engine preset, presets.md,
+A3) shows its thumbnail and description only; the mode toggle when the structure has the person's components), Assembly,
+Crystal symmetry, Stream density, extensions' offers, Save look as preset, Reset transform, Remove (F-STRUCT-1,
+F-STRUCT-5). **Mock**: `Mocks/Presets`.
 
 **Defaults**: empty: "Nothing loaded. Open Home or drop a file here." with the Home command; a search with no match:
-"Nothing matches 'xyz'." with Clear. Loading lazy contents: a Loading row in place (EC-36). Crowded: first eight (configurable: `scene.showAllAfter`)
-children and Show all (N) (EC-35); the tree is virtual. Same names (EC-32, EC-33) and long names (EC-31) as sketched.
-A type change re-renders the form in place, focus on the type strip (EC-38). An inspector edit is never overwritten
-mid-edit (EC-42); a picked node that goes closes the inspector (EC-37). Narrow: the inspector becomes a section under
-the row in the sheet. Dark: the color tiles keep their colors on a raised surface. **Mock**: `Mocks/Scene` (one
-structure; mesoscale; same names; lazy expand; type change; an extension row with a fetch).
+"Nothing matches 'xyz'." with Clear. Loading lazy contents: a Loading row in place (EC-36). Crowded: first eight
+(configurable: `scene.showAllAfter`) children and Show all (N) (EC-35); the tree is virtual. Same names (EC-32, EC-33)
+and long names (EC-31) as sketched. A type change re-renders the form in place, focus on the type strip (EC-38). An
+inspector edit is never overwritten mid-edit (EC-42); a picked node that goes closes the inspector (EC-37). Narrow: the
+inspector becomes a section under the row in the sheet. Dark: the color tiles keep their colors on a raised surface.
+**Mock**: `Mocks/Scene` (one structure; mesoscale; same names; lazy expand; type change; an extension row with a fetch).
 
 #### The inspector's form
 
@@ -231,22 +237,22 @@ everywhere); it draws no control of its own. From the top:
   muted on the header's right ("Representation"), then the eye; the current type and theme are named once, by their
   captions below (visual-language.md, B3).
 - **The quick section**, from the node's providers' quick views: a representation's type strip (the common types,
-  `viewerSpec.inspector.commonTypes`, a full-width strip of equal segments, large icons, the current one raised) under a caption naming the current type
-  ("Type **Cartoon**"); its color theme's swatches (the common themes, `viewerSpec.inspector.commonThemes`, the picked
-  one ringed, a single-color theme dotted) under "Color **Chain ID**"; then opacity and size as sliders with their value
-  and unit on the trailing column (visual-language.md, B1). The strip and the swatches are shortcuts: a type or theme
-  without one is still named by its caption and picked in the full form. An extension's theme or representation shows
-  its own quick view here (a PAE theme: its cut-off beside a small plot); one without shows its name and the generic
-  summary.
+  `viewerSpec.inspector.commonTypes`, a full-width strip of equal segments, large icons, the current one raised) under a
+  caption naming the current type ("Type **Cartoon**"); its color theme's swatches (the common themes,
+  `viewerSpec.inspector.commonThemes`, the picked one ringed, a single-color theme dotted) under "Color **Chain ID**";
+  then opacity and size as sliders with their value and unit on the trailing column (visual-language.md, B1). The strip
+  and the swatches are shortcuts: a type or theme without one is still named by its caption and picked in the full form.
+  An extension's theme or representation shows its own quick view here (a PAE theme: its cut-off beside a small plot);
+  one without shows its name and the generic summary.
 - **The full form**, the regular params form: a select per choice (Type, Color theme, Size theme) listing every type or
-  theme, a params button beside each that opens that choice's own params in place under its row (drawn by its
-  provider's editor if it has one, else the generic form); no fold of its own, no "N changed". Nested groups fold; past
-  two levels a group opens as a page within the fold with a back row (EC-251).
+  theme, a params button beside each that opens that choice's own params in place under its row (drawn by its provider's
+  editor if it has one, else the generic form); no fold of its own, no "N changed". Nested groups fold; past two levels
+  a group opens as a page within the fold with a back row (EC-251).
 - **Contributed sections** (`inspector` slot, [extensions.md](extensions.md)).
 
-Every change runs the node kind's update command with the changed path: a slider coalesces to one undo step at
-release, a mapped switch (type, theme) keeps what carries over and re-renders in place with the focus on the switch
-(EC-38, EC-249). An edit in flight wins over a change from elsewhere until it is applied or dropped (EC-42).
+Every change runs the node kind's update command with the changed path: a slider coalesces to one undo step at release,
+a mapped switch (type, theme) keeps what carries over and re-renders in place with the focus on the switch (EC-38,
+EC-249). An edit in flight wins over a change from elsewhere until it is applied or dropped (EC-42).
 
 ```
 ┌ Polymer ────── Representation 👁 ┐    a theme from an extension, with its own editor
@@ -265,36 +271,36 @@ release, a mapped switch (type, theme) keeps what carries over and re-renders in
 ```
 
 **Mock**: `Mocks/Inspector` (a cartoon's full options; switching type and theme; a color-list; an object list; an
-extension theme with its own editor; a provider with none; deep nesting at the narrow width; a param no editor
-claims).
+extension theme with its own editor; a provider with none; deep nesting at the narrow width; a param no editor claims).
 
 ### Selection (optional): the selection and what you do with it
 
-The author (playing the mocks): "combine the "selections" with the actions on them". One panel: what is selected on
-top, then what to do with it, each action acting on the selection as its target (F-SEL-11, F-REPR-5, F-MEAS-*,
-F-SUP-*, F-CLIP-2, F-MOVE-1, F-SEL-17).
+The author (playing the mocks): "combine the "selections" with the actions on them". One panel: what is selected on top,
+then what to do with it, each action acting on the selection as its target (F-SEL-11, F-REPR-5, F-MEAS-_, F-SUP-_,
+F-CLIP-2, F-MOVE-1, F-SEL-17).
 
-- **The summary** (the head block): what is selected in Mol\* words ("8 residues · 64 atoms", "REA 200 | A"), a line
-  per structure (the first three named, the rest counted; `viewerSpec.selection.namedStructures`), Focus and Clear.
-  Its menu (…) holds the history ("Previous selection", the earlier ones by summary), the named selections (Apply,
-  Save as…, Remove) and Invert, Expand, Around: kept out of the panel's body, so the body stays the actions. Empty:
-  the hint by mode, in Interact mode "Clicks on the canvas focus now. Switch to Select to pick atoms and residues, or
-  pick residues in the sequence." with **Select on the canvas** (switches the mode), in Select mode "Click atoms or
-  residues, or type a target (⌘K)."
+- **The summary** (the head block): what is selected in Mol\* words ("8 residues · 64 atoms", "REA 200 | A"), a line per
+  structure (the first three named, the rest counted; `viewerSpec.selection.namedStructures`), Focus and Clear. Its menu
+  (…) holds the history ("Previous selection", the earlier ones by summary), the named selections (Apply, Save as…,
+  Remove) and Invert, Expand, Around: kept out of the panel's body, so the body stays the actions. Empty: the hint by
+  mode, in Interact mode "Clicks on the canvas focus now. Switch to Select to pick atoms and residues, or pick residues
+  in the sequence." with **Select on the canvas** (switches the mode), in Select mode "Click atoms or residues, or type
+  a target (⌘K)."
 - **The actions**, folded sections in this order, each with its form and one Apply (its command with
   `target: selection`), shown greyed with the reason when nothing is selected or the need is unmet:
   - **Color, transparency, glow**: Change [Color | Transparency | Glow | Material], the value, Apply; below, the style
     layers already applied (`plugin.models.layers`: swatch, where, value, remove; Clear all).
   - **Show as**: the representation types as the type strip, Add or Replace on the selection.
   - **Make a component**: a name (from the selection's words), a type (none allowed), Add.
-  - **Measure and label**: the points picked (from the selection's order), the kinds enabled by count (distance 2,
-    angle 3, dihedral 4, label 1), Add; the measurements made below.
+  - **Measure and label**: the points picked (from the selection's order), the kinds enabled by count (distance 2, angle
+    3, dihedral 4, label 1), Add; the measurements made below.
   - **Clipping**: clip to the selection, or exclude it.
   - **Superpose** (two or more structures): the methods, each structure's contribution and reason.
   - **Focus**: Focus, Keep this view (`focus.keep`).
   - Extensions' sections (the "Selection section" place).
 - **The selection bar** over the canvas stays the quick subset (Color, Show as, Hide, Clear, the summary as a menu);
-  Color and Show as on it open their trays, and "More…" opens the matching section here.
+  Color and Show as on it open the command menu at their group (the selection as the target), and the summary menu's
+  "More in Selection" opens this panel.
 
 Binds `plugin.models.selection` (the summary, `history`, `named`), `plugin.models.focus`, `plugin.models.layers`,
 commands `selection.*`, `representation.add-layer`, `representation.set`, `component.add`, `measurement.*`,
@@ -321,21 +327,20 @@ commands `selection.*`, `representation.add-layer`, `representation.set`, `compo
 ```
 
 **Defaults**: as sketched; sections flat with a chevron, one open at a time by default (`viewerSpec.selection.oneOpen`);
-a section whose need is unmet says what to select ("A distance needs 2 points, 1 picked", EC-90; "5 chains: select
-one", EC-93); across structures named then counted (EC-72); lists past the section's height scroll inside; Restore
-after a clear (A5, EC-340 and the bar). **Mock**: `Mocks/Selection` (empty in both modes, selected with Color applied,
-the summary's menu with history and named selections, measure flow, superpose reasons, many layers, cleared and
-restored, narrow).
+a section whose need is unmet says what to select ("A distance needs 2 points, 1 picked", EC-90; "5 chains: select one",
+EC-93); across structures named then counted (EC-72); lists past the section's height scroll inside; Restore after a
+clear (A5, EC-340 and the bar). **Mock**: `Mocks/Selection` (empty in both modes, selected with Color applied, the
+summary's menu with history and named selections, measure flow, superpose reasons, many layers, cleared and restored,
+narrow).
 
 ### Focus and measurements
 
 Focus has no panel: the camera, Unfocus on the bar, Focus again… in the palette (F-FOCUS-1 to F-FOCUS-3). Focus is
 transient, so the bar offers **Keep this view** while focused (`focus.keep`): the focused residue and its surroundings
 become a component with the focus look, a commit a session keeps (F-FOCUS-8; EC-186). Saving a session while focused
-says once that focus is not saved, with Keep this view as the action.
-Measurements are made with the Measure tool (Stage chrome, Tools) or from the selection's Measure section, and live
-in Scene (their group: eye, style, remove) (F-MEAS-1 to F-MEAS-4); the
-labels in 3D follow the measurement options. **Mock**: part of `Mocks/Selection`.
+says once that focus is not saved, with Keep this view as the action. Measurements are made with the Measure tool (Stage
+chrome, Tools) or from the selection's Measure section, and live in Scene (their group: eye, style, remove) (F-MEAS-1 to
+F-MEAS-4); the labels in 3D follow the measurement options. **Mock**: part of `Mocks/Selection`.
 
 ### Trajectory (optional with the trajectory feature)
 
@@ -364,40 +369,40 @@ one step (EC-134). **Mock**: `Mocks/Volume` (levels, transfer function, streamin
 
 ### Snapshots (optional) and the Story card
 
-Snapshots tab (F-SNAP-1 to F-SNAP-6): Add (with what it includes), numbered rows (thumbnail, name, `#key`, first line
-of the description), click or Enter applies, "…" (Retake, Move up, Move down, Remove), drag to reorder, play when two or
+Snapshots tab (F-SNAP-1 to F-SNAP-6): Add (with what it includes), numbered rows (thumbnail, name, `#key`, first line of
+the description), click or Enter applies, "…" (Retake, Move up, Move down, Remove), drag to reorder, play when two or
 more, the current one's editor below (name, key, description in Markdown, show for). Story card: the current snapshot's
 description rendered with its command links (the engine's dialect, hover highlights, inline swatches:
-[markdown.md](markdown.md)), step and play, the transition scrubber, the audio bar in its footer. Binds `plugin.models.snapshots`,
-`snapshot.*`.
+[markdown.md](markdown.md)), step and play, the transition scrubber, the audio bar in its footer. Binds
+`plugin.models.snapshots`, `snapshot.*`.
 
 **Defaults**: empty: "No snapshots. Add the current scene as one." with Add (EC-180); a duplicate key is refused inline
-(EC-181); after an MVS load with snapshots the Story card opens on its own (EC-58). **Mock**: `Mocks/Snapshots`
-(empty, eight snapshots, editor, story card with links).
+(EC-181); after an MVS load with snapshots the Story card opens on its own (EC-58). **Mock**: `Mocks/Snapshots` (empty,
+eight snapshots, editor, story card with links).
 
 ### Export (optional): one frame, an image or an animation
 
-The author (playing the mocks): "the video/image toggle should be on top, as they both share the "viewport" ... so
-this will be specialized UI"; then, showing an earlier viewer's export (2026-11-24): "the export animation tab etc". A
-card in the panel's place (F-EXPORT-1 to F-EXPORT-12, F-EXT-VIDEO-1), opened by the toolbar's export button or mod+E:
+The author (playing the mocks): "the video/image toggle should be on top, as they both share the "viewport" ... so this
+will be specialized UI"; then, showing an earlier viewer's export (2026-11-24): "the export animation tab etc". A card
+in the panel's place (F-EXPORT-1 to F-EXPORT-12, F-EXT-VIDEO-1), opened by the toolbar's export button or mod+E:
 
-1. **Image & animation**, the card's first section: a two-tab segmented control at full width, icon and word,
-   **Image | Animation** (Animation only when an exporter for it is composed, the video export extension's viewer
-   part). The choice is kept.
+1. **Image & animation**, the card's first section: a two-tab segmented control at full width, icon and word, **Image |
+   Animation** (Animation only when an exporter for it is composed, the video export extension's viewer part). The
+   choice is kept.
 2. **The frame**, shared by both, **previewed in the card**: the picture on its surface at the card's width, a dashed
-   crop box over it and an "Auto-crop" chip at its corner (Auto claims the content box once the view settles; the box
-   is dragged and resized on the preview, moved by keys). The canvas shows the frame's outline while the card is open
-   (the area outside dimmed), so the person sees what is cut while turning the structure.
+   crop box over it and an "Auto-crop" chip at its corner (Auto claims the content box once the view settles; the box is
+   dragged and resized on the preview, moved by keys). The canvas shows the frame's outline while the card is open (the
+   area outside dimmed), so the person sees what is cut while turning the structure.
 3. **The output's options**: Image: Resolution (a select: Viewport, HD, Full HD, 4K, 8K, Custom, Print; Custom shows
    width × height in px, Print width × height in mm or in at a DPI and the pixels it makes), Format (a select: PNG,
    JPEG, WebP; quality), Transparent (a switch), Axes (a switch), then Scale, Legend (the color themes in use), Name.
-   Animation (the extension): the animation (spin, rock, the snapshots, the trajectory) and its params, duration,
-   frame rate, format (MP4, WebM), quality, Name.
-4. **The footer**, one row: an icon and the output line, muted ("867 × 1290 px · PNG"), then Copy (plain) and
-   Download (the accent, the one primary action); Animation: the same row, Render, then progress ("Frame 120 of 300")
-   and Cancel.
-5. **Camera** (a fold below): the camera's numbers, live; copy as a MolViewSpec camera; viewport state to and from a
-   file (F-EXPORT-8, F-EXPORT-9).
+   Animation (the extension): the animation (spin, rock, the snapshots, the trajectory) and its params, duration, frame
+   rate, format (MP4, WebM), quality, Name.
+4. **The footer**, one row: an icon and the output line, muted ("867 × 1290 px · PNG"), then Copy (plain) and Download
+   (the accent, the one primary action); Animation: the same row, Render, then progress ("Frame 120 of 300") and Cancel.
+5. **Camera** (a fold below): information, never a setting (the canvas sets the camera): position, target, distance,
+   up and field of view as read-only facts, live; its footer copies it as a MolViewSpec camera (`camera.snapshot`) and
+   saves or loads the viewport state as a file (F-EXPORT-8, F-EXPORT-9).
 
 ```
 ┌ Export ─────────────────────────── ✕ ┐
@@ -419,43 +424,43 @@ card in the panel's place (F-EXPORT-1 to F-EXPORT-12, F-EXT-VIDEO-1), opened by 
 ```
 
 Binds `export.image` (`size`, `print: { width, height, unit, dpi }`, `crop`, `legend`), `export.copy-image`,
-`export.viewport`, the animation exporter's `video.export` and `video.cancel`, the preview and the frame outline from the view
-(`StructView`); the frame is the image path's frame (canvas.md), so what the preview shows is what renders.
-A print size is converted to pixels at its DPI and follows the pixel rules; any size within
+`export.viewport`, the animation exporter's `video.export` and `video.cancel`, the preview and the frame outline from
+the view (`StructView`); the frame is the image path's frame (canvas.md), so what the preview shows is what renders. A
+print size is converted to pixels at its DPI and follows the pixel rules; any size within
 `config.export.image.maxPixels` renders off screen (EC-190), tiled past the device's limit (EC-305,
 [canvas.md](canvas.md)); out of range is refused with the range (EC-191). The frame overlay settles after a rest
 (`viewerSpec.export.frame.restMs`); Auto crop claims a box only once settled (EC-195). Copy without a clipboard says
 "Download instead" (EC-192). One export at a time (EC-194). An export is not a step (F-EXPORT-7).
 
-**Saving the session is not here**: Save (mod+S), Save as (mod+shift+S) and Open (mod+O) are the file actions, in
-Home's head (Open, Save, Save as, the recent files) and the command menu; Save's options (data held or by address,
-what to include) are its own small form (F-SESS-2, EC-144, EC-145).
+**Saving the session is not here**: Save (mod+S), Save as (mod+shift+S) and Open (mod+O) are the file actions, in Home's
+head (Open, Save, Save as, the recent files) and the command menu; Save's options (data held or by address, what to
+include) are its own small form (F-SESS-2, EC-144, EC-145).
 
 **Defaults**: as sketched; the card at the panel's width (the preview at its width, the frame's aspect); dark: the
 preview keeps the picture's own background, the dimmed outside on the canvas follows its luminance; narrow: the sheet,
-the preview at the sheet's width. **Mock**: `Mocks/Export` (image with the preview and the crop box, crop drag,
-print size, custom, huge and tiled, settling, the Animation side with an animation and Render, no animation exporter
-composed, narrow).
+the preview at the sheet's width. **Mock**: `Mocks/Export` (image with the preview and the crop box, crop drag, print
+size, custom, huge and tiled, settling, the Animation side with an animation and Render, no animation exporter composed,
+narrow).
 
 ### Settings (optional) and Canvas settings
 
-Settings (foot tab, F-SET-1 to F-SET-3, F-STORE-3): grouped forms (Appearance, Camera, Interaction, Performance,
-Viewer, Behaviors, Advanced), extensions' settings sections, then the Storage view (what this browser keeps, Forget,
-Forget everything: `storage.list`, `storage.forget`, `storage.clear`). The plugin keeps nothing by default; the
-Storage view shows only when the composition passes a store (the app's `browserStorage()`, persistence.md), else it
-says "This viewer keeps nothing between visits". Canvas settings card (F-CANVAS-5, F-CANVAS-6): Background, Lighting & effects, Camera, Clipping, XR,
-Advanced, Graphics backend (only when there are two). The look's edits are `canvas.set` commits (undone, saved);
-device settings are marked "This device" and are neither undone nor saved in a session ([canvas.md](canvas.md)). Edits
-debounce into one step (`viewerSpec.settings.debounceMs`); a form follows the canvas when it
-changes elsewhere, never mid-edit (EC-42). Binds `plugin.models.settings`, `settings.set`, `canvas.*`. **Mock**:
-`Mocks/Settings` (both, an extension section, storage empty and full).
+Settings (foot tab, F-SET-1 to F-SET-3, F-STORE-3): grouped forms (Appearance, Camera, Interaction, Performance, Viewer,
+Behaviors, Advanced), extensions' settings sections, then the Storage view (what this browser keeps, Forget, Forget
+everything: `storage.list`, `storage.forget`, `storage.clear`). The plugin keeps nothing by default; the Storage view
+shows only when the composition passes a store (the app's `browserStorage()`, persistence.md), else it says "This viewer
+keeps nothing between visits". Canvas settings card (F-CANVAS-5, F-CANVAS-6): Background, Lighting & effects, Camera,
+Clipping, XR, Advanced, Graphics backend (only when there are two). The look's edits are `canvas.set` commits (undone,
+saved); device settings are marked "This device" and are neither undone nor saved in a session ([canvas.md](canvas.md)).
+Edits debounce into one step (`viewerSpec.settings.debounceMs`); a form follows the canvas when it changes elsewhere,
+never mid-edit (EC-42). Binds `plugin.models.settings`, `settings.set`, `canvas.*`. **Mock**: `Mocks/Settings` (both, an
+extension section, storage empty and full).
 
 ### Command menu (core)
 
-`@molstar/ui`'s command menu (F-CMD-1 to F-CMD-13): Recent, groups, commands; search; the sentence with completions,
-its own form or the non-flat params' form in its fold, Run and Open where it lives (Alt+Enter); prefixes; the Select
-group's shared mode. Binds `plugin.commands`. Rules for forms and edge cases are [ux-principles.md](ux-principles.md),
-section 7 (EC-1 to EC-13).
+`@molstar/ui`'s command menu (F-CMD-1 to F-CMD-13): Recent, groups, commands; search; the sentence with completions, its
+own form or the non-flat params' form in its fold, Run and Open where it lives (Alt+Enter); prefixes; the Select group's
+shared mode. Binds `plugin.commands`. Rules for forms and edge cases are [ux-principles.md](ux-principles.md), section 7
+(EC-1 to EC-13).
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -488,11 +493,11 @@ alone when History is left out. **Mock**: `Mocks/History`.
 ### Sequence band (optional with the sequence feature)
 
 The Seq\* viewer as a pane above the canvas: the followed structure's sequence in Tracks or Text, linked to hover,
-selection and focus (F-SEQ-1 to F-SEQ-7); the Sequence node in Scene and its inspector (tracks, style, letters,
-chains); a toolbar item (None, Text, Tracks, Edit in Scene). Binds Seq\*'s viewer through the plugin's sequence adapter;
-its edits on the one undo stack (F-HIST-2). **Defaults**: no polymer: no band (EC-44); chains set to none: no band
-until one is shown (EC-124); past the size gate whole chains light (EC-125). **Mock**: `Mocks/Sequence` (follow, Text
-and Tracks, hidden tracks hint).
+selection and focus (F-SEQ-1 to F-SEQ-7); the Sequence node in Scene and its inspector (tracks, style, letters, chains);
+a toolbar item (None, Text, Tracks, Edit in Scene). Binds Seq\*'s viewer through the plugin's sequence adapter; its
+edits on the one undo stack (F-HIST-2). **Defaults**: no polymer: no band (EC-44); chains set to none: no band until one
+is shown (EC-124); past the size gate whole chains light (EC-125). **Mock**: `Mocks/Sequence` (follow, Text and Tracks,
+hidden tracks hint).
 
 ### State tree (optional, expert, a page)
 
@@ -502,27 +507,28 @@ command. **Mock**: `Mocks/State tree` (batch 2: the page, a cell's form, an upda
 ### Extensions' places
 
 Where an extension's UI goes is [extensions.md](extensions.md)'s one place list; the views above offer them: Home
-import, Scene rows, inspector sections, the **stage pane** (in the panel's place, or floating), cards (in the panel's place), the
-**canvas overlay** (corners), **tool modes** (the toolbar), the **atom menu**'s rows, Selection and Export sections,
-Settings sections, conditional rail tabs, toolbar items, command prefixes, sequence tracks, editors and label lines.
+import, Scene rows, inspector sections, the **stage pane** (in the panel's place, or floating), cards (in the panel's
+place), the **canvas overlay** (corners), **tool modes** (the toolbar), the **atom menu**'s rows, Selection and Export
+sections, Settings sections, conditional rail tabs, toolbar items, command prefixes, sequence tracks, editors and label
+lines.
 
 ### Parts a custom UI can mount alone
 
-A host that builds its own UI still wants some of ours: each of these is an export of `@molstar/struct-viewer`,
-mounted on any element with the plugin and its own small context, no shell needed.
+A host that builds its own UI still wants some of ours: each of these is an export of `@molstar/struct-viewer`, mounted
+on any element with the plugin and its own small context, no shell needed.
 
-| Part | Export | Mounts with |
-|---|---|---|
-| the scene tree (rows, eyes, menus) | `mountSceneTree(plugin, element, { filter? })` | the scene model |
-| the inspector's form for a node | `mountInspector(plugin, element, { node })` | the editor registry |
-| the theme picker ("Color by" with painted tiles) | `mountThemePicker(plugin, element, { target, onPick? })` | themes, previews |
-| the type strip ("Show as") | `mountTypeStrip(plugin, element, { target })` | representation registry |
-| the sequence band | `mountSequenceBand(plugin, element)` | the `sequence` feature |
-| the command menu | `mountCommandMenu(plugin, element)` | `@molstar/ui`'s menu |
-| the image export section | `mountImageExport(plugin, element, { view? })` | the image path |
+| Part                                             | Export                                                   | Mounts with             |
+| ------------------------------------------------ | -------------------------------------------------------- | ----------------------- |
+| the scene tree (rows, eyes, menus)               | `mountSceneTree(plugin, element, { filter? })`           | the scene model         |
+| the inspector's form for a node                  | `mountInspector(plugin, element, { node })`              | the editor registry     |
+| the theme picker ("Color by" with painted tiles) | `mountThemePicker(plugin, element, { target, onPick? })` | themes, previews        |
+| the type strip ("Show as")                       | `mountTypeStrip(plugin, element, { target })`            | representation registry |
+| the sequence band                                | `mountSequenceBand(plugin, element)`                     | the `sequence` feature  |
+| the command menu                                 | `mountCommandMenu(plugin, element)`                      | `@molstar/ui`'s menu    |
+| the image export section                         | `mountImageExport(plugin, element, { view? })`           | the image path          |
 
-Each takes the viewer's editor registry and theme from `createStructViewer`'s spec when there is one, else the
-defaults; each returns `dispose()`.
+Each takes the viewer's editor registry and theme from `createStructViewer`'s spec when there is one, else the defaults;
+each returns `dispose()`.
 
 ### A custom panel in 50 lines
 
@@ -571,60 +577,61 @@ Each view above has its Defaults (empty, crowded, narrow, dark) and its mock. Ev
 1280 × 800 desktop, 390 × 844 compact, 844 × 390 landscape phone, light and dark, with the fake data of
 `@molstar/struct-storybook`'s fixtures (1CBS, 4HHB, a mesoscale summary, an NMR ensemble, a map with two levels).
 
-**Mock**: `Struct*/Viewer/Design/Mocks/Shell` (the whole layout with the views above as stand-ins: rail, sheet, cards
-in the panel's place, the stage pane in the panel's place and floating, pages, band) and one story per view as named. Besides
-the views, the gate plays **task mocks** (review 1): `Mocks/Tasks/Open an entry`, `Color a chain`, `Ligand
-surroundings`, `Measure`, `Make a figure`, `Save and share` (each the steps of ux-principles.md's Core tasks, timed),
-`Mocks/Tasks/Recover` (a lost selection restored, a camera stepped back), `Mocks/Touch` (selection without modifiers,
-the atom menu by long press), `Mocks/Keyboard only` (every core task without a pointer).
+**Mock**: `Struct*/Viewer/Design/Mocks/Shell` (the whole layout with the views above as stand-ins: rail, sheet, cards in
+the panel's place, the stage pane in the panel's place and floating, pages, band) and one story per view as named.
+Besides the views, the gate plays **task mocks** (review 1): `Mocks/Tasks/Open an entry`, `Color a chain`,
+`Ligand surroundings`, `Measure`, `Make a figure`, `Save and share` (each the steps of ux-principles.md's Core tasks,
+timed), `Mocks/Tasks/Recover` (a lost selection restored, a camera stepped back), `Mocks/Touch` (selection without
+modifiers, the atom menu by long press), `Mocks/Keyboard only` (every core task without a pointer).
 
-**Batches.** Batch 1 (played): Shell, Scene and Inspector, Selection, Commands, Export, Stage pane. Batch 2: State
-tree, Home and drop, Presets, Snapshots and Story, Settings and canvas look, History, Help and keys, Sequence band,
-Volume, Trajectory, Measurements, Extension places; then the task, touch and keyboard-only mocks. Every mock follows
-[ux-principles.md](ux-principles.md)'s Visual language and its checks. **Precedent**: `@molstar/ui`'s shell stories for the layout.
+**Batches.** Batch 1 (played): Shell, Scene and Inspector, Selection, Commands, Export, Stage pane. Batch 2: State tree,
+Home and drop, Presets, Snapshots and Story, Settings and canvas look, History, Help and keys, Sequence band, Volume,
+Trajectory, Measurements, Extension places; then the task, touch and keyboard-only mocks. Every mock follows
+[ux-principles.md](ux-principles.md)'s Visual language and its checks. **Precedent**: `@molstar/ui`'s shell stories for
+the layout.
 
 ## Configuration
 
-| Item | Default | Why | Alternatives |
-|---|---|---|---|
-| `viewerSpec.panels` | Home, Scene, Selection, Snapshots; History, Settings, Help in the foot | the work at the top, the app at the bottom | any subset, order, dock |
-| `viewerSpec.toolbar` | one pill: spin, mode (with the picking level) · camera, expand · illumination, canvas settings · more (export, Measure, XR (auto), features' items) | the tools a person reaches for over the canvas, compact | per item off, added, or moved between the pill and More |
-| `viewerSpec.slots` | the built-ins, then extensions' by order | one place per kind of task | any subset |
-| `viewerSpec.home.atStart` | when nothing is loaded and the host loads nothing | an empty viewer says what to do | never, always |
-| `viewerSpec.layout.mode` | `auto` (compact under the widths below) | the shell's | `desktop`, `compact`, `embedded` |
-| `viewerSpec.layout.compactBelowPx` | 720 (of the viewer's own width) | the shell's rule for the bottom sheet | any |
-| `viewerSpec.layout.compactBelowHeightPx` | 480 (of the viewer's height) | a landscape phone is compact too: a side sheet | any |
-| `viewerSpec.layout.cornerRowBelowPx` | 560 (stage width) | under it the corner takes its own row | any |
-| `viewerSpec.layout.sheet.height` | min(45 %, 420 px) | the canvas stays visible over the sheet | any |
-| `viewerSpec.stateTree.onRail` | off (a page by its command) | expert words | on |
-| `viewerSpec.sequence.style` | Tracks, when the followed structure has polymers | the most-used view of a protein | Text, none |
-| `viewerSpec.scene.showAllAfter` | 8 children | a long list shows its first eight and "Show all (N)" | any count |
-| `viewerSpec.inspector.commonTypes` | cartoon, ball & stick, spacefill, molecular surface, putty | the type strip's shortcuts: the types most picked; every type stays in the Type select | any list (an extension's type too); empty: no strip |
-| `viewerSpec.inspector.commonThemes` | chain ID, element symbol, secondary structure, hydrophobicity, uniform | the swatches' shortcuts; every theme stays in the Color theme select | any list; empty: no swatches |
-| `viewerSpec.selection.namedStructures` | 3 | the summary names the first three structures, counts the rest | any |
-| `viewerSpec.export.frame.restMs` | 250 ms | the frame overlay and Auto crop wait for a rest | any |
-| `viewerSpec.export.output` | Image (the last choice kept) | the common case | Animation when composed |
-| `viewerSpec.selection.oneOpen` | on (one action section open at a time) | the panel stays short | off |
-| `viewerSpec.export.image.default` | Viewport, PNG, auto-crop | what is on screen | any preset |
-| `config.export.image.maxPixels` ([canvas.md](canvas.md)) | 8,192² (256 MB as RGBA) | memory; past the device's limit by tiling | a host's; per call |
-| `config.export.image.dpi` | 300 | a print size's default resolution | any; per call |
-| `viewerSpec.settings.debounceMs` | 150 ms | a settings edit is one step, not one per keystroke | any |
-| `config.snapshots.playDelayMs` | 1,500 ms | a story reads at that pace (F-SNAP-3) | per list or per snapshot; per call (`snapshot.play`) |
+| Item                                                     | Default                                                                                                                                             | Why                                                                                    | Alternatives                                            |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `viewerSpec.panels`                                      | Home, Scene, Selection, Snapshots; History, Settings, Help in the foot                                                                              | the work at the top, the app at the bottom                                             | any subset, order, dock                                 |
+| `viewerSpec.toolbar`                                     | one pill: spin, mode (with the picking level) · camera, expand · illumination, canvas settings · more (export, Measure, XR (auto), features' items) | the tools a person reaches for over the canvas, compact                                | per item off, added, or moved between the pill and More |
+| `viewerSpec.slots`                                       | the built-ins, then extensions' by order                                                                                                            | one place per kind of task                                                             | any subset                                              |
+| `viewerSpec.home.atStart`                                | when nothing is loaded and the host loads nothing                                                                                                   | an empty viewer says what to do                                                        | never, always                                           |
+| `viewerSpec.layout.mode`                                 | `auto` (compact under the widths below)                                                                                                             | the shell's                                                                            | `desktop`, `compact`, `embedded`                        |
+| `viewerSpec.layout.compactBelowPx`                       | 720 (of the viewer's own width)                                                                                                                     | the shell's rule for the bottom sheet                                                  | any                                                     |
+| `viewerSpec.layout.compactBelowHeightPx`                 | 480 (of the viewer's height)                                                                                                                        | a landscape phone is compact too: a side sheet                                         | any                                                     |
+| `viewerSpec.layout.cornerRowBelowPx`                     | 560 (stage width)                                                                                                                                   | under it the corner takes its own row                                                  | any                                                     |
+| `viewerSpec.layout.sheet.height`                         | min(45 %, 420 px)                                                                                                                                   | the canvas stays visible over the sheet                                                | any                                                     |
+| `viewerSpec.stateTree.onRail`                            | off (a page by its command)                                                                                                                         | expert words                                                                           | on                                                      |
+| `viewerSpec.sequence.style`                              | Tracks, when the followed structure has polymers                                                                                                    | the most-used view of a protein                                                        | Text, none                                              |
+| `viewerSpec.scene.showAllAfter`                          | 8 children                                                                                                                                          | a long list shows its first eight and "Show all (N)"                                   | any count                                               |
+| `viewerSpec.inspector.commonTypes`                       | cartoon, ball & stick, spacefill, molecular surface, putty                                                                                          | the type strip's shortcuts: the types most picked; every type stays in the Type select | any list (an extension's type too); empty: no strip     |
+| `viewerSpec.inspector.commonThemes`                      | chain ID, element symbol, secondary structure, hydrophobicity, uniform                                                                              | the swatches' shortcuts; every theme stays in the Color theme select                   | any list; empty: no swatches                            |
+| `viewerSpec.selection.namedStructures`                   | 3                                                                                                                                                   | the summary names the first three structures, counts the rest                          | any                                                     |
+| `viewerSpec.export.frame.restMs`                         | 250 ms                                                                                                                                              | the frame overlay and Auto crop wait for a rest                                        | any                                                     |
+| `viewerSpec.export.output`                               | Image (the last choice kept)                                                                                                                        | the common case                                                                        | Animation when composed                                 |
+| `viewerSpec.selection.oneOpen`                           | on (one action section open at a time)                                                                                                              | the panel stays short                                                                  | off                                                     |
+| `viewerSpec.export.image.default`                        | Viewport, PNG, auto-crop                                                                                                                            | what is on screen                                                                      | any preset                                              |
+| `config.export.image.maxPixels` ([canvas.md](canvas.md)) | 8,192² (256 MB as RGBA)                                                                                                                             | memory; past the device's limit by tiling                                              | a host's; per call                                      |
+| `config.export.image.dpi`                                | 300                                                                                                                                                 | a print size's default resolution                                                      | any; per call                                           |
+| `viewerSpec.settings.debounceMs`                         | 150 ms                                                                                                                                              | a settings edit is one step, not one per keystroke                                     | any                                                     |
+| `config.snapshots.playDelayMs`                           | 1,500 ms                                                                                                                                            | a story reads at that pace (F-SNAP-3)                                                  | per list or per snapshot; per call (`snapshot.play`)    |
 
 ## Rejected alternatives
 
 - **A left panel for the tree and a right one for settings** (two columns): rejected; one panel at a time with the
   inspector below the tree keeps the canvas wide, and the shell can still dock a second group where a host wants it.
-- **The selection tools as a floating toolbox on the canvas**: rejected; the selection bar holds the frequent three,
-  the rest are sections in Selection.
+- **The selection tools as a floating toolbox on the canvas**: rejected; the selection bar holds the frequent three, the
+  rest are sections in Selection.
 - **A modal export dialog**: rejected; the export card keeps the canvas live so the preview follows the scene.
 
 ## Consequences
 
 - `@molstar/ui` additions proposed in `packages.md`: the tree view (virtual rows with eye, menu, Show all, lazy
-  children, search filter), the grouped selectable list (layers, measurements, superposed, snapshots), a
-  params form taking custom editors and non-flat params in the palette, a toast with an action, a per-element drop
-  target, the export preview card's crop box.
+  children, search filter), the grouped selectable list (layers, measurements, superposed, snapshots), a params form
+  taking custom editors and non-flat params in the palette, a toast with an action, a per-element drop target, the
+  export preview card's crop box.
 - `@molstar/struct-plugin` exposes every model these views bind (`scene`, `selection`, `focus`, `hover`, `camera`,
   `snapshots`, `session`, `history`, `log`, `tasks`, `settings`) and every command they run.
 - `storybook.md`: the mocks above under `Struct*/Viewer/Design/Mocks/`, one story per view and state.
@@ -632,9 +639,9 @@ Volume, Trajectory, Measurements, Extension places; then the task, touch and key
 
 ## Tensions
 
-- **One panel at a time vs Scene and Selection together.** Editing a component from the selection means switching
-  tabs; the selection bar's menu and the inspector's "Make a component" answer most of it. A host can dock Selection as
-  its own group. Revisit at the novice pass.
+- **One panel at a time vs Scene and Selection together.** Editing a component from the selection means switching tabs;
+  the selection bar's menu and the inspector's "Make a component" answer most of it. A host can dock Selection as its
+  own group. Revisit at the novice pass.
 - **The export card's width.** A preview at the panel's width (about 340 px) is small for a crop; the card may widen
   while it shows. Settled by the mock.
 
@@ -648,9 +655,9 @@ everything else is a model.
 
 ## In the specs
 
-| Decision | Where |
-|---|---|
-| the shell layout and the views' places | viewer › Layout |
-| each view's models and commands | viewer › Views |
-| views as spec entries | viewer › Composition |
-| the models the views bind | plugin › Models |
+| Decision                               | Where                |
+| -------------------------------------- | -------------------- |
+| the shell layout and the views' places | viewer › Layout      |
+| each view's models and commands        | viewer › Views       |
+| views as spec entries                  | viewer › Composition |
+| the models the views bind              | plugin › Models      |
