@@ -25,7 +25,7 @@ SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` k
 
 ## Blockers and open questions
 
-- GATE 1's sheet: to write. SPIKE's timings re-run alone (load 2.1–3.2, spread under 5 %): [measurements.md](measurements.md).
+- GATE 1's sheet, waiting for the author: [gate-1.md](gate-1.md). SPIKE's timings re-run alone (load 2.1–3.2, spread under 5 %): [measurements.md](measurements.md).
 
 ## Followups
 
