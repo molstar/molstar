@@ -213,13 +213,14 @@ new highlight, none, or `open` aborts the count's signal and clears the preview.
 
 ### 4.6 A host's run
 
-`run(id, args?, { signal?, dryRun? })` runs a command without an invocation and returns a `RunOutcome`, never thrown:
-`{ ok: true, value?, message?, result }` (`value`: the result's `data`, or a dry run's value) or
-`{ ok: false, code, message, hint?, detail?, field?, allowed? }` (`code`: `not-found`, `invalid`, `blocked`, `aborted`,
-`failed`; `detail`: the `code` and `data` a failing run threw with). Why: a host, a test and an assistant reach the same
-commands the menu does, with the same checks, and read a result instead of the outcome stream; the shape is the one a
-host's typed results share, so a host layer passes it through. `run<T>` names what `value` holds; it is untyped (`any`)
-by default, as a parsed value is, because a host layer that types its commands by id narrows it.
+`run(id, args?, options?: CommandRunOptions)` (`{ signal?, dryRun? }`; named apart from `history`'s `RunOptions`) runs a
+command without an invocation and returns a `RunOutcome`, never thrown: `{ ok: true, value?, message?, result }`
+(`value`: the result's `data`, or a dry run's value) or `{ ok: false, code, message, hint?, detail?, field?, allowed? }`
+(`code`: `not-found`, `invalid`, `blocked`, `aborted`, `failed`; `detail`: the `code` and `data` a failing run threw
+with). Why: a host, a test and an assistant reach the same commands the menu does, with the same checks, and read a
+result instead of the outcome stream; the shape is the one a host's typed results share, so a host layer passes it
+through. `run<T>` names what `value` holds; it is untyped (`any`) by default, as a parsed value is, because a host layer
+that types its commands by id narrows it.
 
 - **It checks what the menu checks**, in this order: the args against the params (`checkArgs`: an unknown key, a
   select's value not among its options, a number out of its range or not a number, a boolean or text of another type,
@@ -236,6 +237,13 @@ by default, as a parsed value is, because a host layer that types its commands b
 - **Outcomes**: a host's run reports `done`, `failed` and `cancelled` on `outcomes` as any run does (only while its
   registration lasts), but it is not the person's pick: `recents` keep only the menu's and keys' runs.
 - **Lazy commands**: `run` looks the id up with `get`, which makes a stale lazy source first (§4.2).
+- **`describe(id)`**: whether a `run` would start now, before a press: `{ available: true }`,
+  `{ available: false, reason }` (its `when`; a `history` command while the lane is busy, §4.7), `undefined` for an
+  unknown id. A lane command behind a busy lane is available: it queues. Why: a host disables its own button with the
+  reason, as the menu greys a row.
+- **Not here: `group`** (several runs as one history step, all or nothing): it needs the host's history and a lane that
+  its own runs pass (a run inside a group would queue behind the group); a host layer (Struct\*'s plugin) owns it until
+  a design says how the lane takes nested runs.
 
 ### 4.7 The lane: concurrency by effect
 

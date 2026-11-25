@@ -82,7 +82,7 @@ export type {
   KeymapStore,
   PreviewSink,
   RecentsStore,
-  RunOptions,
+  CommandRunOptions,
   RunOutcome,
   SharedArgument,
 } from './types.js';

@@ -297,6 +297,24 @@ describe('concurrency by effect', () => {
     expect(await u).toMatchObject({ ok: true });
   });
 
+  it('describe says whether a run would start: when, and history while the lane is busy', async () => {
+    const { manager, write, context } = make([load]);
+    const commit = gated('t.commit', 'commit', write);
+    const undo = gated('history.undo', 'history', write);
+    manager.register([commit.command, undo.command]);
+    expect(manager.describe('t.nope')).toBeUndefined();
+    expect(manager.describe('history.undo')).toEqual({ available: true });
+    const c = manager.run('t.commit');
+    await tick();
+    expect(manager.describe('history.undo')).toEqual({ available: false, reason: 't.commit is still running.' });
+    // A commit behind a busy lane queues: available.
+    expect(manager.describe('data.load')).toEqual({ available: true });
+    context.set({ ...context.value, ready: false });
+    expect(manager.describe('data.load')).toEqual({ available: false, reason: 'Not ready.' });
+    commit.finish();
+    await c;
+  });
+
   it('abort of a queued commit', async () => {
     const { manager, write, log, outcomes } = make([]);
     const a = gated('t.a', 'commit', write);

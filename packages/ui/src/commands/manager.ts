@@ -32,7 +32,7 @@ import type {
   KeyChord,
   PreviewSink,
   RecentsStore,
-  RunOptions,
+  CommandRunOptions,
   RunOutcome,
 } from './types.js';
 
@@ -405,7 +405,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
    * `value` holds (the result's `data`, a dry run's value): untyped unless the caller names it, as a host layer that
    * types its commands does.
    */
-  async run<T = any>(id: string, args: object = {}, options: RunOptions = {}): Promise<RunOutcome<T>> {
+  async run<T = any>(id: string, args: object = {}, options: CommandRunOptions = {}): Promise<RunOutcome<T>> {
     const { signal, dryRun } = options;
     const command = this.get(id);
     if (!command) return { ok: false, code: 'not-found', message: `No command "${id}".` };
@@ -426,6 +426,21 @@ export class CommandManager<Ctx> extends ReactiveModel {
     if (effectOf(command) === 'history' && head)
       return { ok: false, code: 'blocked', message: `${titleOf(head.command)} is still running.` };
     return (await this.#execute(command, prepared.args, signal, false)) as RunOutcome<T>;
+  }
+
+  /**
+   * Whether a host's `run` of the command would start now (commands §4.6): its `when`, and for a `history` command the
+   * lane (§4.7); a lane command behind a busy lane is available (it queues). `undefined` for an unknown id.
+   */
+  describe(id: string): { available: true } | { available: false; reason: string } | undefined {
+    const command = this.get(id);
+    if (!command) return undefined;
+    const blocked = this.blocked(command);
+    if (blocked) return { available: false, reason: blocked };
+    const head = this.#queue.laneHead;
+    if (effectOf(command) === 'history' && head)
+      return { available: false, reason: `${titleOf(head.command)} is still running.` };
+    return { available: true };
   }
 
   /** A host's args checked and completed (defaults, shared values) the way the menu does, or why not. */

@@ -53,7 +53,7 @@ export type CommandOutcome<Ctx> =
 export type CommandEffect = 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';
 
 /** How a host or a test runs a command without an invocation (commands §4.6). */
-export interface RunOptions {
+export interface CommandRunOptions {
   /** The caller's cancellation: a run aborted before its effect lands ends `aborted`. */
   signal?: AbortSignal;
   /** What would change, changing nothing: the command's `dryRun`, beside every other run. */
