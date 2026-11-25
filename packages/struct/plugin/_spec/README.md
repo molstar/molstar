@@ -475,9 +475,9 @@ the canvas's through the bridge as `canvas`); only the focused viewer reacts (EC
 - **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
   none: `?`, mod+S, mod+O global; B and alt+←, ← →, mod+A, F, R on the canvas), then the behavior's `table` (command id
   → a key, a list, or `null` for none), itself layered as every behavior's params (plugin › Behaviors › Layers): the
-  composition's (`overrides['core.behavior.keys']`, with `config.keybindings` under it), a host's `update` (held for the
-  run), a person's remap (origin `person`, kept in `settings` under `behaviors.core.behavior.keys`), merged by entry.
-  Why one table: a host changes one key without restating the rest, and Help's "Change keys" is one `update`.
+  composition's (`overrides['core.behavior.keys']`), a host's `update` (held for the run), a person's remap (origin
+  `person`, kept in `settings` under `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one
+  key without restating the rest, and Help's "Change keys" is one `update`.
 - **Chords** are written once with `mod` (⌘ on macOS, Ctrl elsewhere) and compared by `@molstar/ui`'s chord id (`keyId`:
   `shift+mod+P` is `mod+shift+p`, `alt+←` is `alt+arrowleft`, a symbol's Shift its own); one that reads as no key is
   skipped, said once a set (`struct.keys.invalid`).
@@ -1856,7 +1856,7 @@ opening a session never changes a preference.
 | Store      | What                                                                                    | Budget (`config.persist.*`) |
 | ---------- | --------------------------------------------------------------------------------------- | --------------------------- |
 | `settings` | the settings areas' differences from their defaults, by area                            | 64 KB                       |
-| `keymap`   | the `keys` area                                                                         | 16 KB                       |
+| `keymap`   | nothing the plugin keeps: the keys are `settings`' (`behaviors.core.behavior.keys`)     | 16 KB                       |
 | `layout`   | the `layout` area                                                                       | 16 KB                       |
 | `presets`  | saved looks, by id under an index                                                       | 100 items, 2 MB             |
 | `sessions` | sessions kept in the browser, by id under an index (`sessions.enabled`, off by default) | 20 items, 500 MB            |

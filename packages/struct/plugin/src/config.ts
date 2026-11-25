@@ -64,8 +64,6 @@ export interface CoreConfig {
     /** 500,000: past it, no preview, only the result on release. */
     maxAtoms: number;
   };
-  /** The host's key layer over the commands' defaults; `null` removes a key. Default none. */
-  keybindings: Readonly<Record<string, string | readonly string[] | null>>;
   commands: {
     /** A `view`, `transient`, `read` or `output` run checked against what it changed (`struct.command.effect`). */
     checkEffects: boolean;
@@ -118,7 +116,6 @@ export function CoreConfigDefaults(): CoreConfig {
     engine: { behaviors: 'features' },
     history: { limit: 10, maxCheckpointBytes: 200_000_000, applyBudgetMs: 500 },
     preview: { maxAtoms: 500_000 },
-    keybindings: {},
     commands: { checkEffects: !isProductionMode },
     behaviors: { maxDepth: 8 },
     reporting: {

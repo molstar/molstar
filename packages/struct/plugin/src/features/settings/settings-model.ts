@@ -7,7 +7,7 @@
 // `plugin.models.settings` (`_spec/README.md`, Persistence › Privacy): the composition's settings by area (a
 // feature's `settings` params, the device, the keys, the layout), each patch checked deeply (EC-246: unknown names
 // fail with the allowed keys, values out of range with the range), "already so" changes nothing, never undone. What
-// differs from the defaults is kept as a preference (`settings`, `keymap`, `layout` stores); a store another tab
+// differs from the defaults is kept as a preference (`settings`, `layout` stores; the keys are a behavior's); a store another tab
 // wrote is re-read; forgetting a store resets its areas' running values.
 
 import { State } from '@molstar/core/reactive';
@@ -33,26 +33,6 @@ export interface SettingsArea {
 }
 
 const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-
-/** `keys`: a command id to its keys (a chord's text, several, or `null`: none), kept in `keymap`. */
-export const KeysArea: SettingsArea = {
-  id: 'keys',
-  title: 'Keys',
-  store: 'keymap',
-  check(values) {
-    for (const [id, keys] of Object.entries(values)) {
-      const ok =
-        keys === null || typeof keys === 'string' || (Array.isArray(keys) && keys.every((k) => typeof k === 'string'));
-      if (!ok)
-        return {
-          field: `keys.${id}`,
-          message: `"keys.${id}" takes a key, a list of keys or null.`,
-          allowed: ['a key', 'a list of keys', 'null'],
-        };
-    }
-    return undefined;
-  },
-};
 
 /** `layout`: the shell's (docks, sizes, pins, open tabs), free-form, kept in `layout`. */
 export const LayoutArea: SettingsArea = {

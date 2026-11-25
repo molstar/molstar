@@ -91,7 +91,7 @@ export function keyId(text: string): string | undefined {
 
 function readKey(text: string): string | undefined {
   // a trailing `+` is the plus key (`mod++`)
-  const parts = text.endsWith('++') ? [...text.slice(0, -2).split('+'), '+'] : text.split('+');
+  const parts = text === '+' ? ['+'] : text.endsWith('++') ? [...text.slice(0, -2).split('+'), '+'] : text.split('+');
   const raw = parts.pop();
   if (!raw) return undefined;
   const chord: KeyChord = { key: KeyNames[raw.toLowerCase()] ?? (raw.length === 1 ? raw.toLowerCase() : raw) };
@@ -111,6 +111,22 @@ export function typesNoText(id: string): boolean {
 }
 
 const asList = (v: string | readonly string[]) => (typeof v === 'string' ? [v] : v);
+
+/** An entry's shape: a key, a list of keys, `null` (none); `undefined` stands for no entry. */
+export function isKeyEntry(v: unknown): v is string | readonly string[] | null | undefined {
+  return v == null || typeof v === 'string' || (Array.isArray(v) && v.every((k) => typeof k === 'string'));
+}
+
+/** The first entry of a table that is no key's shape, as a behavior's `check` says it (plugin › Keys). */
+export function keyTableProblem(table: unknown): { field: string; message: string; allowed: string[] } | undefined {
+  const allowed = ['a key', 'a list of keys', 'null'];
+  if (!table || typeof table !== 'object' || Array.isArray(table))
+    return { field: 'params.table', message: '"table" takes an object of command ids.', allowed: ['an object'] };
+  for (const [id, v] of Object.entries(table))
+    if (!isKeyEntry(v))
+      return { field: `params.table.${id}`, message: `"table.${id}" takes a key, a list of keys or null.`, allowed };
+  return undefined;
+}
 const LayerRank: Readonly<Record<KeyLayer, number>> = { table: 0, command: 1, default: 2 };
 
 /**
@@ -136,7 +152,9 @@ export function buildKeymap(
   const seen = new Set<string>();
   for (const c of commands) {
     seen.add(c.id);
-    const given = Object.hasOwn(table, c.id) ? table[c.id] : undefined;
+    // an entry of another shape never breaks the keymap: it reads as none given (refused where it was given)
+    const raw: unknown = Object.hasOwn(table, c.id) ? table[c.id] : undefined;
+    const given = isKeyEntry(raw) ? raw : undefined;
     const fallback = DefaultKeys[c.id];
     const scope = c.scope ?? fallback?.scope ?? 'global';
     if (given === null) continue;
@@ -145,7 +163,7 @@ export function buildKeymap(
     else if (fallback) bindings.push({ command: c.id, keys: read(fallback.keys), scope, layer: 'default' });
   }
   for (const [id, given] of Object.entries(table)) {
-    if (seen.has(id) || given == null || !accepts(id)) continue;
+    if (seen.has(id) || given == null || !isKeyEntry(given) || !accepts(id)) continue;
     bindings.push({
       command: id,
       keys: read(asList(given)),

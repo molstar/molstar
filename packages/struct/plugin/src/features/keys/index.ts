@@ -16,7 +16,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { BehaviorParams, BehaviorsModel, KeyTable, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommandManager } from '../../commands/table.js';
 import { codeMessage } from '../../reporting/codes.js';
-import { buildKeymap, candidates, type Keymap, keyId, typesNoText } from './keymap.js';
+import { buildKeymap, candidates, isKeyEntry, type Keymap, keyId, keyTableProblem, typesNoText } from './keymap.js';
 
 export { DefaultKeys, type KeyBinding, type KeyConflict, type Keymap, keyId } from './keymap.js';
 
@@ -72,16 +72,6 @@ export function keysModel(
 
 export const KeysBehaviorId = 'core.behavior.keys';
 
-/** `config.keybindings` under a composed patch's table (the composition's layer: `reset` comes back to it). */
-export function withKeybindings(
-  patch: { readonly enabled?: boolean; readonly params?: object },
-  keybindings: KeyTable,
-): { readonly enabled?: boolean; readonly params?: object } {
-  if (!Object.keys(keybindings).length) return patch;
-  const table = (patch.params as { table?: KeyTable } | undefined)?.table;
-  return { ...patch, params: { ...patch.params, table: { ...keybindings, ...table } } };
-}
-
 /**
  * `core.behavior.keys` (on): every key in the plugin's scopes; the keymap's command for it in the nearest scope runs as
  * the person's. Its table names commands by id; one the composition lacks (and no generated prefix declares) is said.
@@ -92,6 +82,7 @@ export const Keys: StructBehavior<BehaviorParams<'core.behavior.keys'>> = {
   description: 'What a key runs: the commands’ own keys, changed by the table',
   params: { table: PD.Value<KeyTable>({}) },
   triggers: [{ key: '*' }],
+  check: (params) => (params.table === undefined ? undefined : keyTableProblem(params.table)),
   explain: ({ table }) =>
     Object.entries(table).flatMap(([command, keys]) =>
       keys == null ? [] : (typeof keys === 'string' ? [keys] : keys).map((trigger) => ({ trigger, label: command })),
@@ -103,7 +94,7 @@ export const Keys: StructBehavior<BehaviorParams<'core.behavior.keys'>> = {
       const missing: string[] = [];
       const invalid: string[] = [];
       for (const [command, keys] of Object.entries(table)) {
-        if (keys == null) continue;
+        if (keys == null || !isKeyEntry(keys)) continue;
         const list = typeof keys === 'string' ? [keys] : keys;
         for (const k of list) if (keyId(k) === undefined) invalid.push(`${command} → ${k}`);
         if (!ctx.hasCommand(command)) missing.push(`${list.join(', ')} → ${command}`);

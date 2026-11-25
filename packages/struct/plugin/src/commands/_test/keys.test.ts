@@ -221,20 +221,36 @@ describe('keys', () => {
 });
 
 describe('the keys’ layers', () => {
-  it('`config.keybindings` is the composition’s layer, under a host’s update; reset comes back to it', async () => {
-    const p = (await testStructPlugin(
-      options({ config: { keybindings: { 'keys-test.global': 'k' } } }),
-    )) as StructPluginInternals;
+  it('a table entry of another shape is refused in every layer, never a broken keymap', async () => {
+    const bad = { table: { 'camera.frame': 5 } } as never;
+    // the composition's: creation fails
+    await expect(
+      testStructPlugin(options({ overrides: { 'core.behavior.keys': { params: bad } } })),
+    ).rejects.toMatchObject({ code: 'struct.compose.invalid-options' });
+    // a host's: refused, nothing changed
+    const r = await plugin.behaviors.update('core.behavior.keys', bad);
+    expect(r).toMatchObject({ ok: false, code: 'invalid', detail: { code: 'struct.behavior.invalid' } });
+    expect(r.ok || r.field).toBe('params.table.camera.frame');
+    expect(plugin.models.keys.keymap.value.bindings.length).toBeGreaterThan(0);
+    // a person's kept one (another tab's write, or an older version's): dropped when read, the defaults used
+    const area = new MemoryStorageArea();
+    const a = (await testStructPlugin(options({ storage: memoryStorage({ area }) }))) as StructPluginInternals;
+    a.models.settings.set('behaviors', { 'core.behavior.keys': { params: { table: { 'camera.frame': 5 } } } });
+    expect(a.issues.value.find((i) => i.message.includes('core.behavior.keys'))).toMatchObject({
+      code: 'struct.settings.dropped',
+    });
+    expect(a.input.keyInput('g', None, 'global')).toBe('keys-test.global');
+    await a.dispose();
+    const b = (await testStructPlugin(options({ storage: memoryStorage({ area }) }))) as StructPluginInternals;
     try {
-      expect(p.input.keyInput('k', None, 'global')).toBe('keys-test.global');
-      await p.behaviors.update('core.behavior.keys', { table: { 'keys-test.global': 'l' } });
-      expect(p.input.keyInput('k', None, 'global')).toBeUndefined();
-      expect(p.behaviors.list().find((b) => b.id === 'core.behavior.keys')?.defaults.params).toEqual({
-        table: { 'keys-test.global': 'k' },
-      });
+      expect(b.input.keyInput('g', None, 'global')).toBe('keys-test.global');
     } finally {
-      await p.dispose();
+      await b.dispose();
     }
+  });
+
+  it('`+` alone is the plus key', () => {
+    expect(keyId('+')).toBe('+');
   });
 
   it('F-CMD-13: a person’s remap is kept in `settings` and read at the next start; reset forgets it', async () => {

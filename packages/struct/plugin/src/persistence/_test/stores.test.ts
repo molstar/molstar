@@ -90,14 +90,13 @@ describe('keys and nothing kept by default', () => {
 });
 
 describe('each store round-trips', () => {
-  it('F-STORE-1: settings, keys and layout are kept, differences from the defaults only, debounced', async () => {
+  it('F-STORE-1: settings and layout are kept, differences from the defaults only, debounced', async () => {
     const area = new MemoryStorageArea();
     const p = part({ storage: memoryStorage({ area }), persistKey: 'rt-1' });
     await run(p, 'settings.set', { area: 'viewer', values: { theme: 'dark', canvas: { pixelScale: 2 } } });
-    await run(p, 'settings.set', { area: 'keys', values: { 'camera.reset': 'r' } });
     await run(p, 'settings.set', { area: 'layout', values: { left: { width: 300 } } });
     expect(area.values.size).toBe(0);
-    expect(p.timer.due.size).toBe(3);
+    expect(p.timer.due.size).toBe(2);
     await p.stores.flush();
     expect(JSON.parse(area.values.get('rt-1/settings/v1')!)).toEqual({
       version: 1,
@@ -113,7 +112,6 @@ describe('each store round-trips', () => {
       theme: 'dark',
       canvas: { pixelScale: 2, fxaa: true },
     });
-    expect(q.settings.get('keys')).toEqual({ 'camera.reset': 'r' });
     expect(q.settings.get('layout')).toEqual({ left: { width: 300 } });
   });
 
@@ -448,9 +446,9 @@ describe('the settings commands', () => {
     );
     expect(msg(set, { area: 'viewer', values: { theme: 'blue' } })).toContain('Allowed: light, dark');
     expect(msg(set, { area: 'nope', values: {} })).toBe(
-      'Unknown settings area "nope". Allowed: viewer, keys, layout, behaviors.',
+      'Unknown settings area "nope". Allowed: viewer, layout, behaviors.',
     );
-    expect(msg(set, { area: 'keys', values: { 'camera.reset': 3 } })).toContain('takes a key');
+    expect(msg(set, { area: 'behaviors', values: { 'camera.behavior.frame-on-load': 3 } })).toContain('takes {');
   });
 
   it('F-SET-2: "already so" changes nothing and keeps nothing', async () => {
@@ -471,7 +469,7 @@ describe('the settings commands', () => {
   it('F-SET-3: settings.get returns one area or all of them', async () => {
     const p = part();
     expect((await run(p, 'settings.get', { area: 'viewer' })).data).toMatchObject({ theme: 'light' });
-    expect(Object.keys((await run(p, 'settings.get')).data)).toEqual(['viewer', 'keys', 'layout', 'behaviors']);
+    expect(Object.keys((await run(p, 'settings.get')).data)).toEqual(['viewer', 'layout', 'behaviors']);
     expect(p.settings.device.value).toEqual({});
   });
 });
