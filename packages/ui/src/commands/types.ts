@@ -57,12 +57,21 @@ export type CommandOutcome<Ctx> =
  */
 export type CommandEffect = 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';
 
-/** How a host or a test runs a command without an invocation (commands §4.6). */
+/**
+ * How a host or a test runs a command without an invocation (commands §4.6); the command gets them as `run`'s fourth
+ * argument, its `signal` the run's own and its `onProgress` the manager's.
+ */
 export interface CommandRunOptions {
   /** The caller's cancellation: a run aborted before its effect lands ends `aborted`. */
   signal?: AbortSignal;
   /** What would change, changing nothing: the command's `dryRun`, beside every other run. */
   dryRun?: boolean;
+  /** Who asked (a host's names: a person, a link, a script); the command reads it, the manager does not. */
+  origin?: string;
+  /** The gesture the run is part of (a slider drag): a host makes runs with the same gesture one history step. */
+  gesture?: string;
+  /** A long run's progress, from the command: the manager writes it to the run's `progress` in `runs`, then calls this. */
+  onProgress?(p: { current: number; max: number; label?: string }): void;
 }
 
 /**
@@ -169,8 +178,16 @@ export interface CommandDefinition<Ctx> {
    * definition may name its own args type.
    */
   dryRun?(args: object, ctx: Ctx, signal: AbortSignal): unknown;
-  /** Runs it. Once `signal` aborts (an explicit cancel), settle promptly: reject, or finish if the effect landed. */
-  run(args: CommandArgs, ctx: Ctx, signal: AbortSignal): CommandResult | Promise<CommandResult>;
+  /**
+   * Runs it. Once `signal` aborts (an explicit cancel), settle promptly: reject, or finish if the effect landed. The
+   * manager passes `options` on every path (§4.6): the caller's `origin` and `gesture`, and an `onProgress` to report to.
+   */
+  run(
+    args: CommandArgs,
+    ctx: Ctx,
+    signal: AbortSignal,
+    options?: CommandRunOptions,
+  ): CommandResult | Promise<CommandResult>;
   /** An assistant may fill this command in from words; the instruction says what the values mean. */
   assist?: { instruction: string; answers?: boolean };
   /**

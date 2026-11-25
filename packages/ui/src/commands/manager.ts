@@ -353,6 +353,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
             if (blocked) throw new Error(blocked);
           });
         },
+        runOptions: { onProgress: (p) => this.#progress(this.#entryOf(invocation), p) },
         onSettled: (outcome) => this.#settled(invocation, outcome),
       });
     } catch (e) {
@@ -431,7 +432,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
     }
     const refused = this.#laneRefusal(command, signal);
     if (refused) return { ok: false, code: 'blocked', message: refused };
-    return (await this.#execute(command, prepared.args, signal, false)) as RunOutcome<T>;
+    return (await this.#execute(command, prepared.args, options, false)) as RunOutcome<T>;
   }
 
   /**
@@ -557,7 +558,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
       this.#report({ command, owner }, { kind: 'failed', command, message: problem }, true);
       return undefined;
     }
-    const r = await this.#execute(command, args, undefined, true);
+    const r = await this.#execute(command, args, {}, true);
     return r.ok ? r.result : undefined;
   }
 
@@ -568,9 +569,10 @@ export class CommandManager<Ctx> extends ReactiveModel {
   async #execute(
     command: CommandDefinition<Ctx>,
     args: CommandArgs,
-    signal: AbortSignal | undefined,
+    options: CommandRunOptions,
     remember: boolean,
   ): Promise<RunOutcome> {
+    const { signal, dryRun: _, ...given } = options;
     const abort = new AbortController();
     const onAbort = () => abort.abort();
     signal?.addEventListener('abort', onAbort, { once: true });
@@ -596,7 +598,12 @@ export class CommandManager<Ctx> extends ReactiveModel {
           return { ok: false, code: 'blocked', message: blocked };
         }
       }
-      const result = (await command.run(args, this.#options.context.value, abort.signal)) ?? {};
+      const onProgress = (p: { current: number; max: number; label?: string }) => {
+        this.#progress(entry, p);
+        given.onProgress?.(p);
+      };
+      const runOptions: CommandRunOptions = { ...given, signal: abort.signal, onProgress };
+      const result = (await command.run(args, this.#options.context.value, abort.signal, runOptions)) ?? {};
       this.#queue.remove(entry);
       this.#report(entry, { kind: 'done', command, result }, remember);
       return {
@@ -617,6 +624,11 @@ export class CommandManager<Ctx> extends ReactiveModel {
     } finally {
       signal?.removeEventListener('abort', onAbort);
     }
+  }
+
+  /** A run's progress, in `runs` (commands §4.6); a progress after it settled is dropped. */
+  #progress(entry: RunEntry<Ctx> | undefined, p: { current: number; max: number; label?: string }): void {
+    if (entry) this.#queue.progress(entry, { current: p.current, max: p.max, ...(p.label ? { label: p.label } : {}) });
   }
 
   /** An invocation settled: the run ends, its outcome is told, and it closes unless it stays to show an error. */

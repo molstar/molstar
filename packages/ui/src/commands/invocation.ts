@@ -167,7 +167,11 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       // A lane run waits for its turn (commands §4.7); it then runs with the context as it is.
       const turn = this.init.onRun?.(run.signal);
       if (turn) await turn;
-      result = (await this.command.run(this.args(), turn ? this.init.context.value : ctx, run.signal)) ?? {};
+      result =
+        (await this.command.run(this.args(), turn ? this.init.context.value : ctx, run.signal, {
+          ...this.init.runOptions,
+          signal: run.signal,
+        })) ?? {};
     } catch (e) {
       failed = true;
       failure = e;

@@ -15,6 +15,7 @@ import type {
   CommandFormats,
   CommandOutcome,
   CommandResult,
+  CommandRunOptions,
   CommandValues,
   PreviewSink,
 } from './types.js';
@@ -81,6 +82,8 @@ export interface InvocationInit<Ctx> {
    * command runs once it resolves; it rejects when `signal` aborts first.
    */
   onRun?: (signal: AbortSignal) => void | Promise<void>;
+  /** What its `run` gets as its options (commands §4.6): the manager's `onProgress`. */
+  runOptions?: CommandRunOptions;
   /** How it ended: once per started run, and for an answer from the assistant. */
   onSettled?: (outcome: CommandOutcome<Ctx>) => void;
 }

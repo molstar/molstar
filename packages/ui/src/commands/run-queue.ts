@@ -19,6 +19,8 @@ export interface CommandRun<Ctx> {
   effect: CommandEffect;
   /** `queued`: in the lane behind another run; `running`: its `run` may be landing its effect. */
   status: 'queued' | 'running';
+  /** What the run reported last through its options' `onProgress` (commands §4.6). */
+  progress?: { current: number; max: number; label?: string };
 }
 
 /** Takes the lane: one at a time, in order (commands §4.7). */
@@ -53,6 +55,7 @@ export interface RunEntry<Ctx> {
   readonly signal?: AbortSignal;
   status: 'queued' | 'running';
   cancelling: boolean;
+  progress?: CommandRun<Ctx>['progress'];
   /** Resolves when the lane reaches it (now, for a run beside the lane). */
   readonly turn: Promise<void>;
 }
@@ -110,6 +113,13 @@ export class RunQueue<Ctx> {
     this.#publish();
   }
 
+  /** The run reported its progress. */
+  progress(entry: RunEntry<Ctx>, progress: NonNullable<CommandRun<Ctx>['progress']>): void {
+    if (!this.#entries.includes(entry as Entry<Ctx>)) return;
+    entry.progress = progress;
+    this.#publish();
+  }
+
   /** It settled (or left the queue): the next lane run, if this one held the lane, starts. */
   remove(entry: RunEntry<Ctx>): void {
     if (!this.#entries.includes(entry as Entry<Ctx>)) return;
@@ -130,6 +140,7 @@ export class RunQueue<Ctx> {
         id: e.id,
         effect: e.effect,
         status: e.status,
+        ...(e.progress ? { progress: e.progress } : {}),
       }),
     );
     const head = views.find((v) => inLane(v.effect) && v.status === 'running');

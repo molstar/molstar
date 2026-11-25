@@ -10,7 +10,14 @@ import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { State } from '@molstar/core/reactive';
 import { CommandManager } from '../manager.js';
-import type { CommandDefinition, CommandEffect, CommandFormats, CommandOutcome, CommandResult } from '../types.js';
+import type {
+  CommandDefinition,
+  CommandEffect,
+  CommandFormats,
+  CommandOutcome,
+  CommandResult,
+  CommandRunOptions,
+} from '../types.js';
 
 interface Ctx {
   log: string[];
@@ -125,6 +132,67 @@ describe('run(id, args, options)', () => {
     ]);
     expect(await manager.run('t.same')).toEqual({ ok: true, result: { changed: false } });
     expect(await manager.run('t.new')).toMatchObject({ ok: true, result: { changed: true, undoable: true } });
+  });
+
+  it('a command reads its origin', async () => {
+    let got: CommandRunOptions | undefined;
+    const { manager } = make([
+      {
+        id: 't.origin',
+        title: 'Origin',
+        category: 'T',
+        run: (_a, _c, signal, options) => {
+          got = options;
+          expect(options?.signal).toBe(signal);
+          return {};
+        },
+      },
+    ]);
+    await manager.run('t.origin', {}, { origin: 'link', gesture: 'drag-1' });
+    expect(got).toMatchObject({ origin: 'link', gesture: 'drag-1' });
+    expect(got?.dryRun).toBeUndefined();
+    // Every path passes options: a run without them still gets the manager's onProgress.
+    await manager.run('t.origin');
+    expect(got?.origin).toBeUndefined();
+    expect(typeof got?.onProgress).toBe('function');
+  });
+
+  it('progress reaches the caller and `runs`', async () => {
+    const { manager } = make([]);
+    let report: ((p: { current: number; max: number; label?: string }) => void) | undefined;
+    let finish = () => {};
+    manager.register([
+      {
+        id: 't.export',
+        title: 'Export',
+        category: 'T',
+        effect: 'output',
+        params: () => ({ tiles: PD.Numeric(4) }),
+        run: (_a, _c, _s, options) =>
+          new Promise<CommandResult>((resolve) => {
+            report = options?.onProgress;
+            finish = () => resolve({});
+          }),
+      },
+    ]);
+    const seen: unknown[] = [];
+    const r = manager.run('t.export', {}, { onProgress: (p) => seen.push(p) });
+    await tick();
+    report?.({ current: 1, max: 4, label: 'Tiles' });
+    expect(seen).toEqual([{ current: 1, max: 4, label: 'Tiles' }]);
+    expect(manager.runs.value[0].progress).toEqual({ current: 1, max: 4, label: 'Tiles' });
+    finish();
+    await r;
+    expect(manager.runs.value).toEqual([]);
+    // The menu's run reports to `runs` too.
+    const opened = manager.open('t.export', undefined, { tiles: 4 });
+    if (opened.kind !== 'form') throw new Error('expected a form');
+    const confirmed = opened.invocation.confirm();
+    await tick();
+    report?.({ current: 2, max: 4 });
+    expect(manager.runs.value[0].progress).toEqual({ current: 2, max: 4 });
+    finish();
+    await confirmed;
   });
 
   it('an unknown command is not-found', async () => {
