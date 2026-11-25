@@ -387,6 +387,8 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.storage.unavailable`           | failed    | This browser does not keep data now                                     | a save when nothing can be kept; a storage that throws (said once, EC-243)                      |
 | `struct.storage.full`                  | failed    | Not kept: {store} holds {taken}                                         | a save past its store budget or a full storage (EC-291); a preference past its budget           |
 | `struct.storage.dropped`               | issue     | The kept {store} are not read; the defaults are used                    | a kept value of a newer or unknown version, or a migration that threw (EC-290)                  |
+| `struct.storage.confirm-required`      | invalid   | Forget everything asks first: run it with confirm                       | `storage.clear` run without `confirm` (its check refuses, `field: confirm`)                     |
+| `struct.storage.no-items`              | invalid   | {store} keeps no items to forget by id                                  | `storage.forget` of a preference store with an `id` (its check refuses, `field: id`)            |
 | `struct.settings.invalid`              | invalid   | Unknown settings area or value: {problem}                               | `settings.set` with an unknown area, name or a value out of range (EC-246)                      |
 | `struct.settings.dropped`              | issue     | The kept {area} settings no longer fit; the defaults are used           | a kept area its params refuse, at load                                                          |
 

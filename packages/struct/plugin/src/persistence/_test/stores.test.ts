@@ -364,7 +364,10 @@ describe('privacy: forget and clear', () => {
 
   it('forgetting a preference store by id is refused on the id', () => {
     const forget = cmd(part({ storage: memoryStorage() }), 'storage.forget');
-    expect(forget.check?.({ store: 'settings', id: 'x' }, {} as never)).toMatchObject({ field: 'id' });
+    expect(forget.check?.({ store: 'settings', id: 'x' }, {} as never)).toMatchObject({
+      code: 'struct.storage.no-items',
+      field: 'id',
+    });
     expect(forget.check?.({ store: 'presets', id: 'x' }, {} as never)).toBeUndefined();
     expect(forget.check?.({ store: 'settings' }, {} as never)).toBeUndefined();
   });

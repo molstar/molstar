@@ -82,7 +82,7 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
       id: PD.Text(''),
     }),
     // a preference is one value: an id names nothing in it
-    check: (args) =>
+    check: (args: { store: StoreName; id?: string }) =>
       args.id && preference(args.store)
         ? { message: `${args.store} keeps no items to forget by id`, code: 'struct.storage.no-items', field: 'id' }
         : undefined,

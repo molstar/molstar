@@ -251,6 +251,16 @@ export const PersistenceCodes = {
     message: 'The kept {store} are not read; the defaults are used',
     when: 'a kept value of a newer or unknown version, or one whose migration threw (EC-290)',
   },
+  'struct.storage.confirm-required': {
+    class: 'invalid',
+    message: 'Forget everything asks first: run it with confirm',
+    when: '`storage.clear` run without `confirm` (its check refuses, `field: confirm`)',
+  },
+  'struct.storage.no-items': {
+    class: 'invalid',
+    message: '{store} keeps no items to forget by id',
+    when: '`storage.forget` of a preference store (settings, keymap, layout) with an `id` (its check refuses, `field: id`)',
+  },
   'struct.settings.invalid': {
     class: 'invalid',
     message: 'Unknown settings area or value: {problem}',
