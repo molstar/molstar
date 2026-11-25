@@ -15,3 +15,9 @@
   need an engine change); ambiguity's `allowed` at the outcome's top level (a `CommandRefusal` field in ui).
 - **Code mocks after wave 3**: SEL's amendments (granularity on add/remove/toggle/extend; `{count}` results;
   `TargetReader.keywords`/`languages`; `QueryLanguages`; `struct.measurement.failed`) with LOOK's and SESS's.
+- **Behaviors followups (BEHAVIORS-CODE)**: `scene.behavior.properties-on-load` moves to the `loaded` event when DATA
+  emits it (a state trigger on `scene` until then); EC-390 (a binding or a key naming a command the composition lacks)
+  with the bindings and keys behaviors (HOVER); `config.persist.restore.enabled` gone in favour of
+  `core.behavior.keep-light`'s on/off (asked); a behavior's `ctx.group` carries its origin but not its depth
+  (`@molstar/ui`'s group options take no scope); the code mocks' `config.scene.switch.focus` and
+  `properties.autoAttach` removed, `plugin.behaviors`'s `reset` worded as the person's layer forgotten (the mock lane).

@@ -7,7 +7,7 @@
 // The selection's and the focus's reactions, each one named function, a trigger and its effect, returning its undo:
 // what the features wire in their `init` (plugin › Selection, plugin › Focus). Each keeps a model true (a derived
 // state, the engine's marks of the selection) and runs no command a person could run: none is a behavior (plugin ›
-// Behaviors, What is not a behavior).
+// Behaviors › What is not a behavior).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';

@@ -6,10 +6,11 @@ for how. Every section a design names has its heading here; a section its area h
 
 ## The plugin
 
-- **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`, `models`,
-  `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`; the areas add theirs (`events`, `targets`,
-  `on`, `runTask`). Nothing public returns or accepts the engine, a cell, an rxjs observable or an immutable.js value;
-  the implementation's internals (`host`, `runner`, `log`) are the plugin's own modules' and its tests'.
+- **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`,
+  `behaviors` (plugin › Behaviors), `models`, `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`;
+  the areas add theirs (`events`, `targets`, `on`, `runTask`). Nothing public returns or accepts the engine, a cell, an
+  rxjs observable or an immutable.js value; the implementation's internals (`host`, `runner`, `log`) are the plugin's
+  own modules' and its tests'.
 - **Entries**: `@molstar/struct-plugin` (the public surface, `src/index.ts`), `@molstar/struct-plugin/testing` (Node:
   `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/engine/canvas-host`
   (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules).
@@ -68,12 +69,114 @@ context lists the composed built-ins (`composed`): the settings areas are their 
 - **Dependencies by id**: one absent fails `struct.compose.missing-dependency` naming the feature and what it needs; a
   cycle fails `struct.compose.cycle` naming the ids around it; one later in the list is moved before its dependent, the
   list's order kept otherwise, with the warning `struct.compose.dependency-order` (an issue of the creation).
-- **Overrides by part id**: a feature's id (`null` takes it out, an object patches its fields) or
-  `<feature>.command.<command id>` (`null` leaves the command out, an object patches its definition: a title, a key); a
-  lazy part's command is checked against its stub. An id nothing registers fails `struct.compose.unknown-override`
-  (EC-221); one command overridden under two parts fails `struct.compose.override-conflict`. Why: a host trims or
-  renames the default composition without copying it.
+- **Overrides by part id**: a feature's id (`null` takes it out, an object patches its fields),
+  `<feature>.command.<command id>` (`null` leaves the command out, an object patches its definition: a title, a key; a
+  lazy part's command is checked against its stub) or a behavior's id (plugin › Behaviors › Composed). An id nothing
+  registers fails `struct.compose.unknown-override` (EC-221); one command overridden under two parts fails
+  `struct.compose.override-conflict`. Why: a host trims or renames the default composition without copying it.
 - **Every feature left out once still creates** (with what depends on it): tested over the default spec.
+
+## Behaviors
+
+What the plugin does on its own (`src/behaviors/`): a behavior (`StructBehavior`) wires declared triggers (`event`,
+`state`, `gesture`, `key`) to commands, with params (`PD`, each with its default); registered, updated, switched off,
+replaced and unregistered by id at run time, listed in `plugin.models.behaviors` (`BehaviorInfo`: owner, triggers,
+on/off, params, the composition's defaults, `on`/`off`/`failed`, its issue, its last run's outcome). Why: a host sees,
+switches and replaces every reaction the same way; nothing the plugin does on its own is hardcoded.
+
+- **Effects are commands**, run through the context (`ctx.run`, `ctx.group`): recorded, undone or not by their effect,
+  refused as any run. A behavior never writes a model or the engine. A feature's `init` only wires; every reaction that
+  runs a command a person could run is a behavior in its `behaviors`.
+- **Declared triggers only**: a context call for a trigger it did not declare fails it with
+  `struct.behavior.undeclared-trigger` (EC-389). The plugin owns each subscription: `unregister` (or off) ends them,
+  aborts its runs in flight through its signal, and nothing it opened calls it after (EC-386).
+- **A throw** in `register`, `update` or a handler unregisters it, listed `failed` with `struct.behavior.threw`; the
+  occurrence's other behaviors and listeners still run; on again registers it (EC-382). A refused or failed effect is
+  its `last` outcome, logged as any run's; no retry (EC-384).
+- **Ids** are `<owner>.behavior.<name>`, one namespace with features and commands; their params are
+  `StructBehaviorTable`'s, which each area extends where it defines a behavior (`declare module`), so `update` and
+  `overrides` are typed by id.
+
+### Events
+
+The occurrences an `event` trigger hears (`StructEventTable`, extended by the areas that emit theirs): `command` (every
+run the runner ran: id, args, origin, outcome, duration; a run refused before it starts is none) and `history`
+(`committed` for a step a lane run or a group recorded, a gesture's coalesced runs not per run; `undone`, `redone`). An
+event object is made only when something hears it.
+
+- **Delivery** is synchronous, after the plugin's own reaction: the behaviors in registration order, then the host's
+  listeners (`registry.listen`, what `plugin.events` builds on); a listener that throws is
+  `struct.behavior.listener-threw` and the others still hear (EC-383).
+- **Held inside a lane run or a group**: the occurrences of its runs and its state changes reach the behaviors when it
+  commits, in order, a state once with its value then; on a rollback none (EC-391). Host listeners hear them as they
+  come. Why: a behavior never acts on a change undone before it was seen, and its commit is its own step, never joined
+  to the one that triggered it.
+- **A state trigger** runs once at register with its value (EC-385), then on each change; `event`, `gesture` and `key`
+  wait for the next occurrence.
+- **Gestures and keys** (`registry.gesture`, `registry.key`: the viewer forwards them): every gesture behavior whose
+  pattern matches runs, two taking one gesture said once (`struct.behavior.conflict`); a key goes to the nearest scope
+  (its own, `global`, `*`), the first taker wins, a shadowed one said once (`struct.behavior.shadowed`).
+
+### Origin
+
+A behavior's run carries its trigger's origin and the chain's depth in its scope (`scope.depth`): an event of a run,
+that run's scope; a state's, the scope of the lane run that changed it, else the narrowest run in flight, else `host` (a
+change outside any run: the UI theme, a port); a gesture's and a key's, `person`. Never wider than what triggered it: a
+`link` run that changes a state makes a behavior run as `link`. A run is one deeper than its trigger; past
+`config.behaviors.maxDepth` (8) the chain stops with one `struct.behavior.depth` naming the behaviors (EC-387).
+
+### Layers
+
+On/off and params in three layers, last wins: the composition's (its defaults patched by `overrides[id]`), the host's (a
+`behavior.*` run of any origin but `person`: held for the run, never kept; `plugin.behaviors` runs as `host`), the
+person's (a run of origin `person`: kept in the `settings` store under `behaviors.<id>`, the Settings area `behaviors`,
+read before the first register and again when another tab writes it; never in a session). A kept layer its params refuse
+is dropped with `struct.settings.dropped` (EC-388). Off is not gone: listed with its params, an update while off only
+stores them; `unregister` removes it (its kept layer stays for the next start); `reset` forgets the person's.
+
+### Params
+
+An update merges into the layer below key by key; an object param (a table: bindings, keys) merges by entry, an entry's
+`null` kept as its value (the gesture runs nothing). Checked against the params before anything changes (`invalid`,
+`struct.behavior.invalid`, naming `params.<name>`).
+
+### Commands
+
+`behavior.list` (read), `behavior.register` (`{ behavior, params? }`: a host's code, owner `host`, never `safe`; a taken
+id `struct.behavior.duplicate-id`), `behavior.update`, `behavior.set-enabled`, `behavior.unregister`, `behavior.reset`
+(`{ id? }`); an unknown id `struct.behavior.unknown` (`field: id`). Each a `view` run, never undone, the core's;
+`plugin.behaviors` runs them as `host`. `models.settings.uiTheme` (`light` headless; the viewer's `setUiTheme`, a change
+outside any run) is a state a behavior may follow.
+
+### Composed
+
+The composed list is each part's `behaviors` in the composed order (features, then extensions), then those a part's
+`init` registers through its context (`ctx.behaviors.register`, owner the part), then a host's at run time; that order
+is every trigger's. `overrides[id]`: `null` removes it (not listed), a behavior with the id replaces it in place,
+`{ enabled?, params? }` patches its defaults (params its params refuse: `struct.compose.invalid-options`). An id twice
+fails `struct.compose.duplicate-id`; an override of an id nobody registers, `struct.compose.unknown-override` (EC-221; a
+lazy part's checked against its stub's `behaviors`). `StructOverrides` is a closed set: behavior ids, built-in feature
+ids, `*.command.*`.
+
+### What is not a behavior
+
+A model keeping itself true (the scene following the engine, the selection following its structures, the engine's marks
+of the selection, the current structures, the focus cleared when its structure goes or changes, the snapshots' list,
+properties dropped with their structure) runs no command a person could run and has no off switch; nor does a rule of
+the runner (`runs.finish`: the style layers' cells) or a command's own continuation (playback's and a transition's
+frames, a step's on-load links run by `snapshot.apply`). Why: switching one off would leave the plugin inconsistent, not
+behaving differently.
+
+### Default behaviors
+
+| Id                                  | Trigger                                                                           | Effect                                    | Params (default)   | On  |
+| ----------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------- | ------------------ | --- |
+| `core.behavior.keep-light`          | event `history`                                                                   | `session.keep-light` (safe, view)         | none               | off |
+| `scene.behavior.properties-on-load` | state `scene`: a structure that appears while on                                  | `structure.compute-properties` (a commit) | `properties`: none | off |
+| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone | `focus.set` of `focus.lost`               | none               | off |
+
+The rest (frame on load, pointer bindings, keys, tiles, the background following the UI, audio, annotations) register
+with their features.
 
 ## Lifecycle
 
@@ -81,7 +184,8 @@ context lists the composed built-ins (`composed`): the settings areas are their 
   (Composition › Parts); the engine host made (plugin › Engine; `options.assets`, `clock`, `readSeam`); the runner, the
   history and the manager (its `groupHooks` the runner's); each feature's `models`, then every feature's `commands`
   (overridden, adapted, registered at once), its `groups`, then each feature's `init` (awaited: it may be async), all in
-  the composed order; then it resolves. No canvas until `attachCanvas`.
+  the composed order; then the composed behaviors (plugin › Behaviors › Composed); then it resolves. No canvas until
+  `attachCanvas`.
 - **All or nothing** (EC-241): a throw in a feature's `models`, `commands` or `init` disposes what was made, in reverse,
   and rejects with `struct.compose.feature-failed` (`data.id` the feature, `detail` its message); a coded composition
   error passes as it is.
@@ -173,9 +277,9 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 ## Models
 
 `plugin.models` is one object, read-only from outside: `history` (`@molstar/ui`'s `HistoryModel`, plugin › History),
-`log` (`@molstar/ui`'s `LogModel`, plugin › Reporting › Log), `ext` (extensions' models by id), and each feature's
-models by name (an extension's under `ext[id]`). Each area adds its names to `StructModels` where it defines them
-(`declare module` on `commands/types.ts`).
+`log` (`@molstar/ui`'s `LogModel`, plugin › Reporting › Log), `behaviors` (plugin › Behaviors), `ext` (extensions'
+models by id), and each feature's models by name (an extension's under `ext[id]`). Each area adds its names to
+`StructModels` where it defines them (`declare module` on `commands/types.ts`).
 
 ### Audio
 
@@ -593,17 +697,16 @@ whole).
 | `config.preview.maxAtoms`                                    | 500,000                                                                                 |
 | `config.keybindings`                                         | none                                                                                    |
 | `config.commands.checkEffects`                               | on, unless a production build                                                           |
+| `config.behaviors.maxDepth`                                  | 8 runs deep from one occurrence (plugin › Behaviors › Origin)                           |
 | `config.reporting.tasks.showAfterMs`                         | 500                                                                                     |
 | `config.reporting.log.max`, `debug`, `mergeRepeats`          | 1,000; off; `'per-run'`                                                                 |
 | `config.reporting.toast.minSeverity`, `holdMs`               | `'warning'`; 4,000                                                                      |
 | `config.scene.current.rule`                                  | `named`, `focused`, `selection`, `visible`                                              |
 | `config.scene.facts.lazy`                                    | true                                                                                    |
 | `config.scene.visibilityUndoable`                            | true                                                                                    |
-| `config.scene.switch.focus`                                  | `clear`                                                                                 |
 | `config.scene.switch.emptyComponents`                        | `keep`                                                                                  |
 | `config.component.fromSelection.maxRanges`                   | 1,000                                                                                   |
 | `config.component.reresolveOnFrame`                          | false                                                                                   |
-| `config.properties.autoAttach`                               | none                                                                                    |
 | `config.camera.historySize`                                  | 20                                                                                      |
 | `config.camera.durationMs`                                   | 250                                                                                     |
 | `config.security.host`                                       | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                |
@@ -634,9 +737,9 @@ whole).
 | `config.themes.layers.maxPerStructure`, `samePlace`          | 64 (a warning); `'replace'`                                                             |
 | `config.themes.someApplicable`, `annotations`                | `'listed'`; uncertainty, secondary structure, sequence, residue name                    |
 
-`config.scene.switch.focus` and `config.component.fromSelection.maxRanges` are read by the selection model (focus on a
-switch, components from the selection), `config.component.reresolveOnFrame` by trajectory playback; the scene model
-reads the rest.
+`config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
+`config.component.reresolveOnFrame` by trajectory playback; the scene model reads the rest. A behavior's on/off and
+params are not config items (plugin › Behaviors › Layers).
 
 ## Testing
 
@@ -762,7 +865,7 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 the lifecycle.
 
 - **On demand**: `ensure(structure, property)` attaches through the engine's task (a settle source, `property`); nothing
-  attaches on load but `config.properties.autoAttach`.
+  attaches on load unless `scene.behavior.properties-on-load` is on (plugin › Behaviors).
 - **A status per structure**: `absent`, `computing`, `ready`, `failed` with its issue (`struct.properties.failed`,
   `.unknown`, `.not-applicable`, `.no-structure`).
 - **Cancellable** (EC-263): `cancel`, or the signal of `ensure`, sets it absent at once and aborts the task; a result
@@ -835,8 +938,9 @@ story step keeps the camera and a component instead).
 - The focused structure is the current rule's `focused` (plugin › Scene › Current structures).
 - **History**: recent foci newest first, deduplicated, bounded (`config.focus.history.limit`, 10);
   `focus.again { index }`, `focus.history`.
-- **On a structure change** (EC-276): gone, the focus clears; switched, it clears (`config.scene.switch.focus`: `clear`)
-  or re-resolves (`reresolve`), clearing when it selects nothing; its history entry stays.
+- **On a structure change** (EC-276): gone or switched, the focus clears (the model's), its history entry kept; a switch
+  keeps its target as `focus.lost`, which `focus.behavior.on-switch` (off) focuses again after the switch and after its
+  undo or redo.
 - `focus.keep` makes the focus a component (its surroundings as an `around` target), a `commit`.
 - The surroundings' drawing is the view's: the engine's focus representation behavior writes into the data tree, so it
   is not composed by the plugin.
