@@ -51,16 +51,20 @@ describe('component.add: a component is a target', () => {
     const r = await p.run<{ ref: string }>('component.add', {
       target: '(sel.atom.atom-groups :residue-test (= atom.label_comp_id REA))',
     });
-    expect(componentTarget(p.engine, r.data!.ref)?.select).toMatchObject({ language: 'mol-script' });
+    expect(componentTarget(p.engine, r.data!.ref)?.select).toMatchObject({ language: 'molscript' });
     expect(atoms(r.data!.ref)).toBe(22);
     const node = await p.run<{ ref: string }>('component.add', { target: `@${r.data!.ref}` });
     expect(node).toMatchObject({ changed: false, data: { ref: r.data!.ref } });
   });
 
-  it('text the component cannot read is unreadable, never run', async () => {
-    await expect(p.run('component.add', { target: 'A:12-40' })).rejects.toMatchObject({
-      code: 'struct.target.unreadable',
+  it('reads other text through the target reader: an address is a component; a broken query is never run', async () => {
+    const r = await p.run<{ ref: string }>('component.add', { target: 'A:12-40' });
+    expect(componentTarget(p.engine, r.data!.ref)).toEqual({ select: { address: 'A:12-40' } });
+    expect(atoms(r.data!.ref)).toBeGreaterThan(0);
+    await expect(p.run('component.add', { target: '(sel.atom.atom-groups' })).rejects.toMatchObject({
+      code: 'struct.target.invalid-query',
     });
+    await expect(p.run('component.add', { target: '' })).rejects.toMatchObject({ code: 'struct.target.unreadable' });
     expect(() => readTarget('A:12', (t) => ({ select: { query: t, language: 'pymol' } }))).not.toThrow();
   });
 });

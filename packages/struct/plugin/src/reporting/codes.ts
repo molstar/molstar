@@ -303,7 +303,7 @@ export const SceneCodes = {
   'struct.target.not-found': {
     class: 'not-found',
     message: 'The target selects nothing',
-    when: 'a camera move to a target with no atoms',
+    when: 'a target that selects nothing where atoms are needed: a selection, a focus, a camera move (F-SEL-4)',
   },
   'struct.component.no-target': {
     class: 'invalid',
@@ -382,6 +382,55 @@ export const SceneCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** Targets, the selection, focus and measurements (plugin › Targets, plugin › Selection, plugin › Focus). */
+export const SelectionCodes = {
+  'struct.target.invalid-query': {
+    class: 'invalid',
+    message: '{language} query at {offset}: {error}',
+    when: 'query text that does not compile, explained with its position and never run (EC-5)',
+  },
+  'struct.target.unknown-language': {
+    class: 'invalid',
+    message: 'No query language "{language}" is composed',
+    when: 'a query in a language no composed feature brings',
+  },
+  'struct.target.ambiguous': {
+    class: 'invalid',
+    message: 'It selects atoms in {count} structures: name one',
+    when: 'a target meant for one structure resolving in several (`config.targets.ambiguous`: `ask`), on `target`',
+  },
+  'struct.selection.empty': {
+    class: 'invalid',
+    message: 'Select something first',
+    when: 'the live selection read where it is empty: named, made a component, measured (EC-70)',
+  },
+  'struct.selection.no-history': {
+    class: 'invalid',
+    message: 'No earlier selection',
+    when: '`selection.previous` or `.restore` past the history',
+  },
+  'struct.selection.no-named': {
+    class: 'not-found',
+    message: 'No named selection "{name}"',
+    when: '`selection.apply-named` or `.remove-named` of a name not saved',
+  },
+  'struct.focus.none': {
+    class: 'invalid',
+    message: 'Nothing is focused',
+    when: '`focus.keep`, a `focus` target or `focus.again` with nothing to focus',
+  },
+  'struct.measurement.needs-atoms': {
+    class: 'invalid',
+    message: 'A {kind} needs {n} atoms',
+    when: 'a measurement whose points are not single atoms, or too few added to the selection (F-MEAS-1)',
+  },
+  'struct.measurement.failed': {
+    class: 'failed',
+    message: 'The {kind} could not be made: {reason}',
+    when: "the engine's measurement update failed (a label with no font in Node)",
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -392,6 +441,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...SecurityCodes,
   ...PersistenceCodes,
   ...SceneCodes,
+  ...SelectionCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

@@ -79,6 +79,32 @@ export async function probes(plugin: StructPlugin) {
   // The models are typed: the scene's nodes.
   void plugin.models.scene.roots.value[0]?.kind;
 
+  // Targets, the selection, focus, measurements (plugin › Targets, plugin › Selection).
+  const read = plugin.targets.read('A:12-40');
+  void read.select;
+  // @ts-expect-error: a target's `select` is an address form, not text
+  void plugin.targets.normalize({ select: 'ligand' });
+  // @ts-expect-error: `selection.set` needs its target
+  await plugin.commands.run('selection.set', { op: 'add' });
+  // @ts-expect-error: no such selection operation
+  await plugin.commands.run('selection.set', { target: 'ligand', op: 'xor' });
+  // @ts-expect-error: a picking level is a granularity
+  await plugin.api.selection.setGranularity({ level: 'atom' });
+  // @ts-expect-error: the click mode is interact or select
+  await plugin.api.selection.setMode({ mode: 'pick' });
+  // @ts-expect-error: `selection.save-named` needs a name
+  await plugin.api.selection.saveNamed({ target: 'ligand' });
+  const picked = await plugin.api.selection.set({ target: 'ligand' });
+  if (picked.ok) void picked.value?.count;
+  void plugin.models.selection.summary.value.count.atoms;
+  // @ts-expect-error: `focus.set` needs its target
+  await plugin.api.focus.set({ frame: true });
+  // @ts-expect-error: a measurement's point is a target
+  await plugin.api.measurement.addDistance({ a: 1 });
+  const kept = await plugin.api.focus.keep();
+  if (kept.ok) void kept.value?.ref;
+  void plugin.models.focus.history.value.length;
+
   // A group's scope runs typed too.
   await plugin.commands.group('Two', async ({ run }) => {
     // @ts-expect-error: `history.go` needs its `step` inside a group too
