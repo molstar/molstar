@@ -139,7 +139,7 @@ describe("F-SEC-1: a run's origin travels with the run, not the lane", () => {
     // and an unsafe command inside it is refused as a link's
     const r = await plugin.commands.group(
       'Linked',
-      async ({ run }) => void (await run('settings.set', { area: 'keys', values: {} })),
+      async ({ run }) => void (await run('settings.set', { area: 'layout', values: {} })),
       undefined,
       {
         origin: 'link',
@@ -193,7 +193,7 @@ describe('a failed creation leaves nothing claimed', () => {
       code: 'struct.compose.feature-failed',
     });
     const again = await createStructPlugin({ features: [Core, Security, Settings] }, options);
-    expect(again.models.settings.ids).toEqual(['keys', 'layout', 'behaviors']);
+    expect(again.models.settings.ids).toEqual(['layout', 'behaviors']);
     await again.dispose();
   });
 

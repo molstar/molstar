@@ -59,7 +59,9 @@ gets ui's `RunOutcome<R>`, called `StructResult<R>` here (Results and errors, be
   An extension never adds commands to a built-in area (EC-12: a duplicate id fails creation naming both owners).
 - **Generated commands** (F-CMD-11: per query, entity, chain, residue, element) are made on demand by `@molstar/ui`'s
   lazy commands, ids `<base>.<kind>.<key>` (`selection.set.chain.A`, `selection.set.entity.2`); a key or override
-  naming one is accepted before anything is loaded (EC-10).
+  naming one is accepted before anything is loaded (EC-10). A part declares its prefixes statically
+  (`StructFeature.generated: { prefix, key? }[]`, a lazy stub's too: an amendment, CMD's review, 2026-11-26), so they
+  count before `init` and before a lazy part loads; `ctx.generated.register({ make, groups? })` makes them.
 - **Ids are stable** once agreed: keys, overrides, links in snapshot descriptions and the record name them. A renamed
   command keeps its old id as an alias for one minor version, with a warning.
 

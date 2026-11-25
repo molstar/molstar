@@ -171,9 +171,10 @@ describe('plugin.events', () => {
     const p = await make();
     const keys: string[] = [];
     p.on('key', (e) => keys.push(`${e.scope}:${e.key}`));
+    // mod+Y: no command's key (mod+Z is undo's, plugin › Keys)
     p.input.key({
-      key: 'Z',
-      code: 'KeyZ',
+      key: 'Y',
+      code: 'KeyY',
       modifiers: mods({ meta: true }),
       x: 0,
       y: 0,
@@ -181,7 +182,7 @@ describe('plugin.events', () => {
       pageY: 0,
       preventDefault() {},
     });
-    expect(keys).toEqual(['canvas:mod+z']);
+    expect(keys).toEqual(['canvas:mod+y']);
   });
 
   it('dispose completes every stream; a subscribe after it completes at once', async () => {
