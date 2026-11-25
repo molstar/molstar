@@ -8,7 +8,7 @@
 - [x] **ENGINE** (`b9168361d`) (`briefs/engine.md`, strong) the engine spec, the bridge, ports, settle and its counters, attach after load
 - [x] **SIZES** (`b9ac59285`) (`briefs/sizes.md`, fast) the seq viewer's size green; ui's and Struct\*'s size commands
 - [x] **CORE** (`99fb43995`) (`briefs/core.md`, strong) `createStructPlugin`, the specs, the runner over `group`, `plugin.api`, the conformance suite, the log, `testStructPlugin()`, the `_spec` skeleton, startup, heap and checkpoint tests
-- [ ] **SCENE** (`briefs/scene.md`, strong) the scene model, the kind registry, the scene features, custom properties
+- [x] **SCENE** (`86434f48a`) (`briefs/scene.md`, strong) the scene model, the kind registry, the scene features, custom properties
 - [ ] **SECSTORE** (`briefs/secstore.md`, strong) the read policy, bounds, plain text, safe links; the stores and preferences
 - [ ] the spike branch `struct/spike` and its worktree deleted (Gate 0, 6)
 - [ ] GATE 1

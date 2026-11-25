@@ -22,7 +22,14 @@
     "./engine/_test/*": null,
     "./_test/*": null,
     "./commands/_test/*": null,
-    "./reporting/_test/*": null
+    "./reporting/_test/*": null,
+    "./models/_test/*": null,
+    "./features/data/_test/*": null,
+    "./features/scene/_test/*": null,
+    "./features/structure/_test/*": null,
+    "./features/component/_test/*": null,
+    "./features/representation/_test/*": null,
+    "./features/camera/_test/*": null
   },
   "files": [
     "lib",
@@ -38,6 +45,7 @@
   "dependencies": {
     "@molstar/core": "workspace:*",
     "@molstar/graphics": "workspace:*",
+    "@molstar/model": "workspace:*",
     "@molstar/plugin": "workspace:*",
     "@molstar/plugin-headless": "workspace:*",
     "@molstar/ui": "workspace:*",
@@ -45,7 +53,6 @@
     "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/model": "workspace:*",
     "@molstar/test-harness": "workspace:*",
     "@types/node": "catalog:",
     "esbuild": "catalog:",
