@@ -77,8 +77,8 @@ describe('the camera commands', () => {
       expect((await p.run('camera.back')).changed).toBe(true);
       expect(Vec3.distance(canvas.camera.getSnapshot().target, before.target)).toBeLessThan(1e-6);
       expect((await p.run('camera.back')).changed).toBe(false);
-      await expect(p.run('camera.frame', { target: 'A:1' })).rejects.toMatchObject({
-        code: 'struct.target.unreadable',
+      await expect(p.run('camera.frame', { target: 'A:9999' })).rejects.toMatchObject({
+        code: 'struct.target.not-found',
       });
       await expect(p.run('camera.frame', { view: 'side' })).rejects.toMatchObject({ code: 'struct.view.not-found' });
     } finally {
