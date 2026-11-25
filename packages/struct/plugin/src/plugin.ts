@@ -11,6 +11,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
@@ -25,6 +26,9 @@ import { compose } from './compose.js';
 import { applyConfigPatch, DefaultStructPluginConfig, type StructPluginConfig } from './config.js';
 import type { CanvasHost } from './engine/canvas-host.js';
 import { createEngineHost, type EngineHost } from './engine/host.js';
+import { StructInput } from './events/input.js';
+import { StructEventStreams } from './events/streams.js';
+import type { StructEvents, StructOn } from './events/types.js';
 import {
   type AssetManagerProvider,
   type AssetReadSeam,
@@ -89,6 +93,10 @@ export interface StructPlugin {
   readonly targets: TargetReader;
   /** What composition and the current open reported. */
   readonly issues: ReadonlyState<readonly StructIssue[]>;
+  /** What happened: a read-only stream per kind, beside the models' states (plugin › Events). */
+  readonly events: StructEvents;
+  /** A listener of one kind with a filter (surface, button, modifiers); returns the unlisten. */
+  readonly on: StructOn;
   settle(options?: SettleOptions): Promise<SettleResult>;
   /** The attached views; one in v6. */
   readonly views: ReadonlyState<readonly StructView[]>;
@@ -106,6 +114,9 @@ export interface StructPluginInternals extends StructPlugin {
   readonly log: StructLog;
   /** The behaviors and the occurrences they hear (`plugin.events` builds on it). */
   readonly registry: BehaviorRegistry;
+  /** The pointer and key input: the viewer forwards its surfaces' gestures and keys here. */
+  readonly input: StructInput;
+  readonly streams: StructEventStreams;
 }
 
 function featureFailed(part: StructFeature, e: unknown): never {
@@ -237,6 +248,40 @@ export async function createStructPlugin(
       runner.observer = undefined;
       registry.dispose();
     });
+    // `plugin.events` over the registry's delivery (plugin › Events); completed first at disposal
+    const streams = new StructEventStreams({
+      listen: (kind, fn) => registry.listen(kind, fn),
+      threw: (kind, e) => registry.threw(kind, e),
+    });
+    undo.push(() => streams.dispose());
+    log.observer = {
+      entry: (e) => registry.wants('log') && registry.emit('log', e, undefined),
+      issue: (i) => registry.wants('issue') && registry.emit('issue', i, undefined),
+    };
+    undo.push(() => {
+      log.observer = undefined;
+    });
+    // the pointer and key input: the canvas's through the bridge (plugin › Events › Pointer)
+    const input = new StructInput({
+      registry,
+      config,
+      engine: host.engine,
+      models: models as unknown as StructModels,
+      now: () => host.clock.now(),
+      clock: host.clock,
+      report: (issue) => log.report(issue),
+      loci: (target) => {
+        const r = targets.resolveLoci(target);
+        let out: StructureElement.Loci | undefined;
+        for (const l of r.loci.values()) if (!out && !StructureElement.Loci.isEmpty(l)) out = l;
+        return out;
+      },
+    });
+    host.bridge.followInput(input);
+    undo.push(() => input.dispose());
+    // a structure gone (or an undo that took it): no double click across it
+    const forget = host.bridge.data.listen((c) => c.removed.length && input.forget());
+    undo.push(forget);
     // A part's own behaviors at run time; those its `init` registers come after the composed list.
     let early: (() => void)[] | undefined = [];
     const behaviorsOf = (owner: string): StructExtensionContext['behaviors'] => ({
@@ -273,7 +318,7 @@ export async function createStructPlugin(
       behaviors: behaviorsOf('host'),
     };
     // The features' own settle sources (plugin › Settle): the runner's first.
-    const settleSources: SettleSource[] = [runner.settleSource];
+    const settleSources: SettleSource[] = [runner.settleSource, input.settleSource];
     const featureContext: StructFeatureContext = {
       ...extensionContext,
       engine: host.engine,
@@ -289,6 +334,8 @@ export async function createStructPlugin(
       checkpoint: { add: (level) => runner.levels.add(level) },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
       clock: host.clock,
+      input: { registerHover: (sink, owner) => input.registerHover(sink, owner) },
+      labels: eager.flatMap((p) => p.labels ?? []),
       engineData: host.bridge.data,
       settle: {
         add(source) {
@@ -420,10 +467,27 @@ export async function createStructPlugin(
     early = undefined;
 
     const views = new State<readonly StructView[]>([]);
-    const viewsSub = host.views.views.subscribe((list) =>
-      views.set(list.map((v) => ({ id: v.id, size: v.size, dispose: v.dispose }))),
-    );
+    const viewsSub = host.views.views.subscribe((list) => {
+      const before = views.value;
+      views.set(list.map((v) => ({ id: v.id, size: v.size, dispose: v.dispose })));
+      // `plugin.events.canvas`: each view attached or detached
+      if (!registry.wants('canvas')) return;
+      for (const v of list)
+        if (!before.some((b) => b.id === v.id)) registry.emit('canvas', { kind: 'attached', viewId: v.id }, undefined);
+      for (const b of before)
+        if (!list.some((v) => v.id === b.id)) registry.emit('canvas', { kind: 'detached', viewId: b.id }, undefined);
+    });
     undo.push(() => viewsSub.unsubscribe());
+    // `plugin.events.frame`: after a frame drew, only while observed
+    const frames = host.bridge.canvas.subscribe((e) => {
+      if (e.kind !== 'drew' || !registry.wants('frame')) return;
+      registry.emit(
+        'frame',
+        { viewId: views.value[0]?.id ?? config.views.defaultId, time: host.clock.now() },
+        undefined,
+      );
+    });
+    undo.push(() => frames.unsubscribe());
 
     let disposed = false;
     let disposing: Promise<void> = Promise.resolve();
@@ -436,6 +500,8 @@ export async function createStructPlugin(
       models: models as unknown as StructModels,
       targets,
       issues: log.issues,
+      events: streams.events,
+      on: (kind, fn, filter) => streams.on(kind, fn, filter),
       settle: (o) => (disposed ? Promise.resolve({ settled: true, pending: [] }) : host.settle(o, settleSources)),
       views: views.asReadonly,
       attachCanvas: async (canvas, o) => {
@@ -454,6 +520,8 @@ export async function createStructPlugin(
       runner,
       log,
       registry,
+      input,
+      streams,
     };
     return plugin;
   } catch (e) {

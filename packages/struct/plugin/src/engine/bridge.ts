@@ -9,8 +9,10 @@
 // of the plugin reads those, never the engine's streams.
 
 import { type Observable, type ReadonlyState, State, Subject } from '@molstar/core/reactive';
+import type { KeyInput } from '@molstar/core/util/input/input-observer';
 import type { PluginContext } from '@molstar/plugin/context';
-import type { Subscription } from 'rxjs';
+import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
+import { skip, type Subscription } from 'rxjs';
 import { type CodedError, codedError, wrapEngineError } from './errors.js';
 
 /** What one engine state update changed in the data tree: written once per update. */
@@ -37,6 +39,17 @@ export interface EngineLogEntry {
 }
 
 export type EngineCanvasEvent = { readonly kind: 'wake' } | { readonly kind: 'drew' } | { readonly kind: 'backend' };
+
+/**
+ * Where the engine's pointer and key input goes (plugin › Events › Pointer): its own event objects, passed as they
+ * are (the hover path makes nothing of its own here).
+ */
+export interface EngineInputSink {
+  hover(e: InteractivityManager.HoverEvent): void;
+  click(e: InteractivityManager.ClickEvent): void;
+  drag(e: InteractivityManager.DragEvent): void;
+  key(e: KeyInput): void;
+}
 
 const NoChange: EngineDataChange = { revision: 0, changed: [], removed: [] };
 
@@ -166,6 +179,19 @@ export class EngineBridge {
     this.canvasSubs.push(
       this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next({ kind: 'backend' })),
     );
+  }
+
+  /**
+   * Forwards the engine's interaction (what its attached canvas reports: hover, click, drag, key) to `to` until
+   * `dispose`; the current values the engine's behaviors replay on subscribe are skipped (a click is an occurrence).
+   */
+  followInput(to: EngineInputSink) {
+    if (this.disposed) return;
+    const i = this.engine.behaviors.interaction;
+    this.subs.push(i.hover.pipe(skip(1)).subscribe((e) => to.hover(e)));
+    this.subs.push(i.click.pipe(skip(1)).subscribe((e) => to.click(e)));
+    this.subs.push(i.drag.pipe(skip(1)).subscribe((e) => to.drag(e)));
+    this.subs.push(i.key.pipe(skip(1)).subscribe((e) => to.key(e)));
   }
 
   unfollowCanvas() {

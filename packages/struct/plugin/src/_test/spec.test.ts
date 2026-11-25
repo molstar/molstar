@@ -87,7 +87,10 @@ describe('the plugin spec', () => {
       feature(id, { ...(depends ? { depends } : {}), init: () => void order.push(id) });
     const plugin = await testStructPlugin({ features: [rec('b', ['a']), rec('a')] });
     expect(order).toEqual(['a', 'b']);
-    expect(plugin.issues.value).toMatchObject([{ code: 'struct.compose.dependency-order', severity: 'warning' }]);
+    // the minimal composition's skipped bindings (EC-390) are said beside it
+    expect(plugin.issues.value.filter((i) => i.code.startsWith('struct.compose.'))).toMatchObject([
+      { code: 'struct.compose.dependency-order', severity: 'warning' },
+    ]);
     plugin.dispose();
   });
 

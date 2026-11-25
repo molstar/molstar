@@ -1,0 +1,95 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The hover path's allocation (plugin › Performance), a move each step onto a new residue (1CBS, a pointer path of 200
+// moves made before the walk), each with its 3D write (the marks writer's flush, run in the step: in use it runs a
+// microtask later). The plugin's part, from the engine's hover event on (the pointer input, the comparison at the hover
+// level, the state written in place, the channel told, the flush's choice), with the engine's highlight calls stubbed:
+// with no listener only the microtask the coalesced write is scheduled in (V8's, 32 B: one a change, in use one a
+// frame), with one listener the event besides. Beside it, kept in the baseline: the same with the engine's highlight
+// (the level's atoms, its marks: the engine's work), and the whole path through the engine's rxjs subject. By hand,
+// never in CI:
+// `pnpm -C packages/struct/plugin test:perf` (`--reporter=verbose` prints the bytes a step).
+
+import { quickCase } from '@molstar/test-harness/quick';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { HighlightModel } from '../../../models/highlight.js';
+import { hover, hoverEvents, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
+
+const Moves = 200;
+let p: PointerTestPlugin;
+let path: ReturnType<typeof hoverEvents>;
+let flush: () => void;
+beforeAll(async () => {
+  p = await pointerTestPlugin();
+  // a residue apart (9 atoms): every move is onto a new target
+  path = hoverEvents(p.structure, Moves, 9);
+  flush = (p.models.highlight as HighlightModel).writer!.flush;
+});
+afterAll(() => p.dispose());
+
+/** The plugin's part: what the bridge's subscription calls with the engine's event, then the 3D write. */
+const step = (i: number) => {
+  p.plugin.input.hover(path[i % Moves]);
+  flush();
+};
+
+/** The engine's highlight calls as no-ops while `fn` runs. */
+function engineStubbed<T>(fn: () => T): T {
+  const h = p.engine.managers.interactivity.lociHighlights;
+  const { highlight, clearHighlights } = h;
+  h.highlight = () => {};
+  h.clearHighlights = () => {};
+  try {
+    return fn();
+  } finally {
+    h.highlight = highlight;
+    h.clearHighlights = clearHighlights;
+  }
+}
+
+describe('the hover path', () => {
+  it('a move onto a new residue, with its flush, allocates only its microtask with no listener (the engine stubbed)', ({
+    task,
+  }) => {
+    let changes = 0;
+    const off = p.models.hover.current.listen(() => changes++);
+    const { r } = engineStubbed(() => quickCase(task, 'struct-plugin hover, no listener', step));
+    off();
+    // every move was a change (real work: the state written and told, the flush chose and wrote); what a move makes
+    // is the microtask its write is coalesced in (`queueMicrotask`: 32 B), nothing of the plugin's
+    expect(changes).toBeGreaterThan(Moves);
+    expect(r.bytesPerStep).toBeLessThan(34);
+  });
+
+  it('one object a move with one listener: the event (its target and label made only when read)', ({ task }) => {
+    let n = 0;
+    const off = p.plugin.on('hover', () => {
+      n++;
+    });
+    const { r } = engineStubbed(() => quickCase(task, 'struct-plugin hover, one listener', step));
+    off();
+    expect(n).toBeGreaterThan(Moves);
+    // the microtask and one event object (its fields and V8's header)
+    expect(r.bytesPerStep).toBeGreaterThan(72);
+    expect(r.bytesPerStep).toBeLessThan(170);
+  });
+
+  it('with the engine’s highlight: the level’s atoms and the engine’s marks beside the plugin’s nothing', ({
+    task,
+  }) => {
+    quickCase(task, 'struct-plugin hover, with the engine highlight', step);
+  });
+
+  it('through the engine’s subject: its rxjs `next` and the bridge’s delivery, the flush with the engine', ({
+    task,
+  }) => {
+    quickCase(task, 'struct-plugin hover, through the engine', (i) => {
+      hover(p.engine, path[i % Moves]);
+      flush();
+    });
+  });
+});
