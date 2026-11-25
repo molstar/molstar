@@ -43,6 +43,8 @@ namespace StateBuilder {
     | { kind: 'update'; ref: string; params: any }
     /** the tags and `dependsOn` an edit added: a replay adds them to what the newer tree has */
     | { kind: 'tags'; ref: string; tags: string[] }
+    /** the tags an edit removed: a replay removes them from what the newer tree has */
+    | { kind: 'untags'; ref: string; tags: string[] }
     | { kind: 'dependsOn'; ref: string; dependsOn: string[] }
     | { kind: 'state'; ref: string; state: Partial<StateTransform.State> }
     | { kind: 'delete'; ref: string }
@@ -57,6 +59,7 @@ namespace StateBuilder {
           break;
         case 'update':
         case 'tags':
+        case 'untags':
         case 'dependsOn':
         case 'state':
           refs.add(a.ref);
@@ -99,6 +102,9 @@ namespace StateBuilder {
           break;
         case 'tags':
           tree.setTags(a.ref, stringArrayUnion(tree.transforms.get(a.ref).tags, a.tags));
+          break;
+        case 'untags':
+          tree.setTags(a.ref, withoutTags(tree.transforms.get(a.ref).tags, a.tags));
           break;
         case 'dependsOn':
           tree.setDependsOn(a.ref, stringArrayUnion(tree.transforms.get(a.ref).dependsOn, a.dependsOn));
@@ -397,6 +403,18 @@ namespace StateBuilder {
       return this;
     }
 
+    /** Remove tags from the current node (the ones it does not have are ignored) */
+    untag(tags: string | string[]) {
+      const transform = this.state.tree.transforms.get(this.ref)!;
+      const removed = (typeof tags === 'string' ? [tags] : tags).filter((t) => transform.tags?.includes(t));
+      if (removed.length === 0) return this;
+      this.state.tree.setTags(this.ref, withoutTags(transform.tags, removed));
+      this.editInfo.count++;
+      this.editInfo.lastUpdate = this.ref;
+      this.state.actions.push({ kind: 'untags', ref: this.ref, tags: removed });
+      return this;
+    }
+
     /** Add dependsOn to the current node */
     dependsOn(dependsOn: string | string[]) {
       const transform = this.state.tree.transforms.get(this.ref)!;
@@ -442,6 +460,13 @@ namespace StateBuilder {
       }
     }
   }
+}
+
+/** `tags` without `removed`; none left is no tags */
+function withoutTags(tags: readonly string[] | undefined, removed: readonly string[]): string[] | undefined {
+  if (!tags) return tags;
+  const left = tags.filter((t) => !removed.includes(t));
+  return left.length ? left : undefined;
 }
 
 /** The values of `after` not in `before` */

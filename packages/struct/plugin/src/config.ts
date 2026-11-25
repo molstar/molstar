@@ -11,6 +11,7 @@
 import { isProductionMode } from '@molstar/core/util/debug';
 import { type PersistenceConfig, PersistenceConfigDefaults } from './persistence/stores.js';
 import { type SecurityConfig, SecurityConfigDefaults } from './security/config.js';
+import { DefaultSceneConfig, type SceneConfig } from './models/scene-config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
 export type ConfigPatch<T> = {
@@ -86,7 +87,7 @@ export interface CoreConfig {
 }
 
 /** Every `config.<area>.<item>`: the areas' parts (`CoreConfig & SecurityConfig & …`). */
-export type StructPluginConfig = CoreConfig & SecurityConfig & PersistenceConfig;
+export type StructPluginConfig = CoreConfig & SecurityConfig & PersistenceConfig & SceneConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -110,7 +111,12 @@ export function CoreConfigDefaults(): CoreConfig {
 
 /** Every item at its default, a fresh value a host edits. */
 export function DefaultStructPluginConfig(): StructPluginConfig {
-  return { ...CoreConfigDefaults(), ...SecurityConfigDefaults(), ...PersistenceConfigDefaults() };
+  return {
+    ...CoreConfigDefaults(),
+    ...SecurityConfigDefaults(),
+    ...PersistenceConfigDefaults(),
+    ...DefaultSceneConfig(),
+  };
 }
 
 const isPlain = (v: unknown): v is Record<string, unknown> =>

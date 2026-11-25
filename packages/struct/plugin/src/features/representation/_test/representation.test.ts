@@ -1,0 +1,96 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { setPath } from '../index.js';
+
+let p: SceneTestPlugin;
+let one: Awaited<ReturnType<typeof load1cbs>>;
+beforeAll(async () => {
+  p = await sceneTestPlugin();
+});
+afterAll(() => p.dispose());
+// each test from one fresh load: the tests run shuffled too
+beforeEach(async () => {
+  one = await load1cbs(p.engine);
+});
+afterEach(() => clearScene(p.engine));
+
+type Params = { type: { name: string; params: Record<string, unknown> }; colorTheme: { name: string } };
+const params = (ref: string) => p.engine.state.data.cells.get(ref)!.transform.params as Params;
+const reprsOf = (component: string) =>
+  p.models.scene.children(component).value.filter((n) => n.kind === 'representation');
+
+describe('representation.set: show a target as a type (F-REPR-1)', () => {
+  it("shows a keyword's component as a type, making the component; again changes nothing (EC-9)", async () => {
+    const r = await p.run('representation.set', { target: 'ligand', type: 'ball-and-stick' });
+    expect(r.changed).toBe(true);
+    const ligand = p.models.scene.children(one.structure, 'components').value.find((c) => c.label === 'Ligand')!;
+    expect(reprsOf(ligand.id).map((n) => params(n.id).type.name)).toEqual(['ball-and-stick']);
+    expect((await p.run('representation.set', { target: 'ligand', type: 'ball-and-stick' })).changed).toBe(false);
+  });
+
+  it('on a component node adds the type beside its others; given params, updates that type', async () => {
+    await p.run('representation.set', { target: `@${one.polymer}`, type: 'spacefill' });
+    expect(reprsOf(one.polymer).map((n) => params(n.id).type.name)).toEqual(['cartoon', 'spacefill']);
+    const r = await p.run('representation.set', {
+      target: `@${one.polymer}`,
+      type: 'spacefill',
+      params: { alpha: 0.5 },
+    });
+    expect(r.changed).toBe(true);
+    const spacefill = reprsOf(one.polymer).find((n) => params(n.id).type.name === 'spacefill')!;
+    expect(params(spacefill.id).type.params.alpha).toBe(0.5);
+  });
+
+  it('an unknown type is refused', async () => {
+    await expect(p.run('representation.set', { target: 'ligand', type: 'nope' })).rejects.toMatchObject({
+      code: 'struct.representation.unknown-type',
+    });
+  });
+});
+
+describe('representation.update, set-visibility, remove (F-REPR-2)', () => {
+  it('sets one param by its path; the same value again changes nothing', async () => {
+    const r = await p.run('representation.update', { ref: one.cartoon, path: 'type.params.alpha', value: 0.3 });
+    expect(r.changed).toBe(true);
+    expect(params(one.cartoon).type.params.alpha).toBe(0.3);
+    expect(
+      (await p.run('representation.update', { ref: one.cartoon, path: 'type.params.alpha', value: 0.3 })).changed,
+    ).toBe(false);
+    await expect(
+      p.run('representation.update', { ref: one.cartoon, path: 'type.nope.x', value: 1 }),
+    ).rejects.toMatchObject({
+      code: 'struct.representation.no-path',
+    });
+  });
+
+  it("a mapped param's name starts its params from the new choice's defaults", async () => {
+    // the minimal engine registers the themes its representations bring: element symbol and chain id
+    await p.run('representation.update', { ref: one.cartoon, path: 'colorTheme.name', value: 'element-symbol' });
+    const theme = params(one.cartoon).colorTheme as { name: string; params: Record<string, unknown> };
+    expect(theme.name).toBe('element-symbol');
+    expect(theme.params).toHaveProperty('carbonColor');
+  });
+
+  it('setPath leaves the rest as it was', () => {
+    const before = { a: { b: 1, c: 2 }, d: 3 };
+    expect(setPath(before, undefined, 'a.b', 5)).toEqual({ a: { b: 5, c: 2 }, d: 3 });
+    expect(before.a.b).toBe(1);
+  });
+
+  it('hides, shows, removes', async () => {
+    expect((await p.run('representation.set-visibility', { ref: one.cartoon, visible: false })).changed).toBe(true);
+    expect((await p.run('representation.set-visibility', { ref: one.cartoon, visible: false })).changed).toBe(false);
+    expect(p.models.scene.get(one.cartoon)?.visible).toBe(false);
+    await p.run('representation.remove', { ref: one.cartoon });
+    expect(p.models.scene.get(one.cartoon)).toBeUndefined();
+    await expect(p.run('representation.remove', { ref: one.polymer })).rejects.toMatchObject({
+      code: 'struct.scene.not-found',
+    });
+  });
+});

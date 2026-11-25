@@ -44,7 +44,10 @@ export interface TrajectoryModel {
   readonly options: ReadonlyState<{ mode: 'loop' | 'palindrome' | 'once'; secondsPerPass: number }>;
 }
 
-/** `plugin.models`. */
+/**
+ * `plugin.models`. Extended per area: each area adds its models with `declare module` on this interface
+ * (`examples/composition.ts`), shown here as one interface; its feature's `models` gives them.
+ */
 export interface StructModels {
   readonly scene: SceneModel;
   readonly cells: CellsModel;

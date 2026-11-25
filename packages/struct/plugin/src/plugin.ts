@@ -28,7 +28,7 @@ import {
   type StructClock,
   type StructStorage,
 } from './engine/ports.js';
-import type { SettleOptions, SettleResult } from './engine/settle.js';
+import type { SettleOptions, SettleResult, SettleSource } from './engine/settle.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError, isCodedError } from './reporting/errors.js';
 import { type StructIssue, StructLog } from './reporting/log.js';
@@ -215,6 +215,8 @@ export async function createStructPlugin(
       ...(options.persistKey !== undefined ? { persistKey: options.persistKey } : {}),
       runs: { scope: () => runner.scope() },
     };
+    // The features' own settle sources (plugin › Settle): the runner's first.
+    const settleSources: SettleSource[] = [runner.settleSource];
     const featureContext: StructFeatureContext = {
       ...extensionContext,
       engine: host.engine,
@@ -225,6 +227,16 @@ export async function createStructPlugin(
       },
       checkpoint: { add: (level) => runner.levels.add(level) },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
+      engineData: host.bridge.data,
+      settle: {
+        add(source) {
+          settleSources.push(source);
+          return () => {
+            const i = settleSources.indexOf(source);
+            if (i >= 0) settleSources.splice(i, 1);
+          };
+        },
+      },
     };
     // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition).
     const contextOf = (part: StructFeature): StructFeatureContext =>
@@ -326,8 +338,7 @@ export async function createStructPlugin(
       api: createApi((id, args, o) => manager.run(id, args, o)),
       models: models as unknown as StructModels,
       issues: log.issues,
-      settle: (o) =>
-        disposed ? Promise.resolve({ settled: true, pending: [] }) : host.settle(o, [runner.settleSource]),
+      settle: (o) => (disposed ? Promise.resolve({ settled: true, pending: [] }) : host.settle(o, settleSources)),
       views: views.asReadonly,
       attachCanvas: async (canvas, o) => {
         const v = await host.views.attach(canvas, o);

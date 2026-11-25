@@ -20,6 +20,13 @@ export type StructErrorCode = RunErrorCode;
 /** What exactly happened, for programs and people: `struct.<area>.<what>`, cataloged in the plugin's spec. */
 export type StructCode = `struct.${string}`;
 
+/** Which run or which open an entry belongs to. */
+export interface LogContext {
+  readonly command?: string;
+  readonly run?: number;
+  readonly open?: number;
+}
+
 /** A report tied to a run, an open or a load: a log entry with its context (the reporting design, One log). */
 export interface StructIssue {
   code: StructCode;
@@ -95,3 +102,19 @@ export type StructLogEntry = UiLogEntry & {
 
 /** `plugin.issues`: the current open's issues (cleared by the next open). */
 export type IssuesState = ReadonlyState<readonly StructIssue[]>;
+
+/** What a code is catalogued with: the result class a run ends with, or `issue` (a log entry), or `error` (rejects). */
+export interface CodeEntry {
+  readonly class: RunErrorCode | 'issue' | 'error';
+  /** The message, `{...}` for what it names. */
+  readonly message: string;
+  readonly when: string;
+}
+
+/** Two entries of the catalog, as examples of its shape. */
+export declare const ExampleCodes: {
+  /** Creation rejects: two parts override one command (each through its own part id). */
+  readonly 'struct.compose.override-conflict': CodeEntry & { readonly class: 'error' };
+  /** A run after `dispose` ends `failed`. */
+  readonly 'struct.plugin.disposed': CodeEntry & { readonly class: 'failed' };
+};

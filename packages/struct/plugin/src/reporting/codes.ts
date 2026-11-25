@@ -263,6 +263,115 @@ export const PersistenceCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The scene, its structures, components, representations, camera and properties (plugin › Scene, plugin › Properties). */
+export const SceneCodes = {
+  'struct.scene.not-found': {
+    class: 'not-found',
+    message: 'No {what} "{ref}"',
+    when: 'a scene command names a node that is not there, or not of its kind',
+  },
+  'struct.target.unreadable': {
+    class: 'invalid',
+    message: '"{text}" is not a keyword, a node or a MolScript query',
+    when: 'a component reads text it cannot read without the target reader',
+  },
+  'struct.target.unknown-keyword': {
+    class: 'invalid',
+    message: 'No keyword "{keyword}"',
+    when: 'a target names a keyword no component type has',
+  },
+  'struct.target.cannot-combine': {
+    class: 'invalid',
+    message: '"{keyword}" cannot be combined',
+    when: 'a combination of a keyword with no query',
+  },
+  'struct.target.no-structure': {
+    class: 'failed',
+    message: 'No structure to apply it to',
+    when: 'a target with no current structure (F-STRUCT-8)',
+  },
+  'struct.target.not-found': {
+    class: 'not-found',
+    message: 'The target selects nothing',
+    when: 'a camera move to a target with no atoms',
+  },
+  'struct.component.no-target': {
+    class: 'invalid',
+    message: 'Nothing to modify by',
+    when: '`component.modify` without a target',
+  },
+  'struct.structure.no-assembly': {
+    class: 'invalid',
+    message: '"{label}" has no assembly "{id}"',
+    when: '`structure.set-assembly` of an id the model lacks (`data.assemblies`)',
+  },
+  'struct.structure.no-model': {
+    class: 'invalid',
+    message: '"{label}" has no model {index}',
+    when: '`structure.set-model` past the trajectory',
+  },
+  'struct.structure.no-models': {
+    class: 'failed',
+    message: '"{label}" has one model',
+    when: '`structure.set-model` of a structure with no trajectory of models',
+  },
+  'struct.structure.no-symmetry': {
+    class: 'invalid',
+    message: '"{label}" has no "{symmetry}"',
+    when: '`structure.set-symmetry` of a kind its model does not offer',
+  },
+  'struct.structure.no-bonds': {
+    class: 'invalid',
+    message: 'No bonds "{provider}" for "{label}"',
+    when: '`structure.set-bonds` of a provider not composed or not applicable (`data.providers`)',
+  },
+  'struct.structure.no-unit-cell': {
+    class: 'failed',
+    message: '"{label}" has no unit cell',
+    when: '`structure.show-unit-cell` of a model without a cell',
+  },
+  'struct.representation.unknown-type': {
+    class: 'invalid',
+    message: 'No representation type "{type}"',
+    when: '`representation.set` of a type not composed',
+  },
+  'struct.representation.no-path': {
+    class: 'invalid',
+    message: 'No param "{path}"',
+    when: '`representation.update` of a path its params lack',
+  },
+  'struct.view.none': {
+    class: 'blocked',
+    message: 'No view is attached',
+    when: 'a camera command headless',
+  },
+  'struct.view.not-found': {
+    class: 'not-found',
+    message: 'No view "{view}"',
+    when: 'a camera command naming a view other than the one there is',
+  },
+  'struct.properties.failed': {
+    class: 'issue',
+    message: '"{label}" failed: {message}',
+    when: 'a custom property that failed to compute or fetch (EC-262)',
+  },
+  'struct.properties.unknown': {
+    class: 'issue',
+    message: 'No property "{id}"',
+    when: 'a property no provider registers',
+  },
+  'struct.properties.not-applicable': {
+    class: 'issue',
+    message: '"{label}" does not apply to "{structure}"',
+    when: 'a property its provider refuses for that structure',
+  },
+  'struct.properties.no-structure': {
+    class: 'issue',
+    message: 'No structure "{ref}"',
+    when: 'a property asked of a structure that is not there',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -272,6 +381,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...HistoryCodes,
   ...SecurityCodes,
   ...PersistenceCodes,
+  ...SceneCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

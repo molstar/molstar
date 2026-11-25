@@ -301,3 +301,6 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
 - 2026-11-25, CORE's review: the startup test builds bundles and spawns processes, so it is heavy (the root
   `AGENTS.md`'s lanes), with a quick representative (lifecycle creates the minimal and default specs); the
   Measurements row's lane follows.
+- 2026-11-25, SCENE's engine change accepted (the author: "Accept it"): `@molstar/core`'s state builder gains
+  `To.untag(tags)` (`3fecbb751`), replacing SCENE's use of the private `updateTagged`; recorded in the changelog at
+  SCENE's merge.

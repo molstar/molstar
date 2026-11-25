@@ -39,9 +39,10 @@ section names its own models as they land.
 - **Two contexts.** An extension's (`StructExtensionContext`): the models, `settings` (the composed features' settings
   params' values, by feature id), `report(issue)` (in the run in flight), and, amendments, `config`, the `storage` port
   and its `persistKey`, `runs.scope` (plugin › Commands › Runner). A built-in's (`StructFeatureContext`) adds the
-  engine, `runs.guard` and `checkpoint.add` (plugin › History › Checkpoint). Why: the engine, the guards and the
-  checkpoint are the plugin's insides; an extension reaches the engine through its `engineHook` only (plugin ›
-  Extensions).
+  engine, `runs.guard`, `checkpoint.add` (plugin › History › Checkpoint), `engineData` (the bridge's write of each
+  update: what a derived model follows, plugin › Scene) and `settle.add` (a source of its own pending work `settle`
+  waits for). Why: the engine, the guards and the checkpoint are the plugin's insides; an extension reaches the engine
+  through its `engineHook` only (plugin › Extensions).
 - **`Feature.with(options)`** (`featureWithOptions`): a built-in narrowed by its own options, checked against its PD
   params (`checkArgs`, as a run's args): an unknown key or a value of another kind throws
   `struct.compose.invalid-options` with `field` and `allowed` in `data`. Why: a typo in a host's composition fails where
@@ -331,8 +332,6 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.compose.dependency-order`      | issue     | "{dependency}" was moved before "{id}", which needs it                  | creation: a dependency later in the list (a warning)                                            |
 | `struct.compose.unknown-override`      | error     | No part "{id}" to override                                              | creation: an override of an id nothing registers (EC-221)                                       |
 | `struct.compose.override-conflict`     | error     | The command "{id}" is overridden through "{a}" and "{b}"                | creation: two overrides name one command under two parts                                        |
-| `struct.compose.assets-outside-policy` | error     | "{id}" gives a read seam after the read policy: it would read around it | creation: a built-in's `assets` listed after the security feature's                             |
-| `struct.compose.policy-not-built-in`   | error     | The read policy "{id}" must be a built-in feature                       | creation: the security feature as an extension or a lazy part (it would read unjudged)          |
 | `struct.compose.invalid-options`       | error     | "{id}" options: {problem}                                               | `Feature.with(options)`: options its params refuse                                              |
 | `struct.compose.duplicate-model`       | error     | Two features give the model "{name}"                                    | creation: a model name twice                                                                    |
 | `struct.compose.duplicate-command`     | error     | The command "{id}" is registered by "{a}" and "{b}"                     | creation: a command id twice, naming both owners (EC-12)                                        |
@@ -356,6 +355,29 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.history.unsafe`                | blocked   | Changed outside the history: cannot undo                                | a step before a change outside commands (EC-133)                                                |
 | `struct.history.checkpoints-dropped`   | issue     | Undo keeps the last {kept} steps: the scene is large                    | the checkpoints past `config.history.maxCheckpointBytes`, said once (EC-132)                    |
 | `struct.history.slow-step`             | issue     | Undoing "{label}" took {ms} ms                                          | a restore past `config.history.applyBudgetMs`                                                   |
+| `struct.scene.not-found`               | not-found | No {what} "{ref}"                                                       | a scene command names a node that is not there, or not of its kind                              |
+| `struct.target.unreadable`             | invalid   | "{text}" is not a keyword, a node or a MolScript query                  | a component reads text it cannot read without the target reader                                 |
+| `struct.target.unknown-keyword`        | invalid   | No keyword "{keyword}"                                                  | a target names a keyword no component type has                                                  |
+| `struct.target.cannot-combine`         | invalid   | "{keyword}" cannot be combined                                          | a combination of a keyword with no query                                                        |
+| `struct.target.no-structure`           | failed    | No structure to apply it to                                             | a target with no current structure (F-STRUCT-8)                                                 |
+| `struct.target.not-found`              | not-found | The target selects nothing                                              | a camera move to a target with no atoms                                                         |
+| `struct.component.no-target`           | invalid   | Nothing to modify by                                                    | `component.modify` without a target                                                             |
+| `struct.structure.no-assembly`         | invalid   | "{label}" has no assembly "{id}"                                        | `structure.set-assembly` of an id the model lacks (`data.assemblies`)                           |
+| `struct.structure.no-model`            | invalid   | "{label}" has no model {index}                                          | `structure.set-model` past the trajectory                                                       |
+| `struct.structure.no-models`           | failed    | "{label}" has one model                                                 | `structure.set-model` of a structure with no trajectory of models                               |
+| `struct.structure.no-symmetry`         | invalid   | "{label}" has no "{symmetry}"                                           | `structure.set-symmetry` of a kind its model does not offer                                     |
+| `struct.structure.no-bonds`            | invalid   | No bonds "{provider}" for "{label}"                                     | `structure.set-bonds` of a provider not composed or not applicable (`data.providers`)           |
+| `struct.structure.no-unit-cell`        | failed    | "{label}" has no unit cell                                              | `structure.show-unit-cell` of a model without a cell                                            |
+| `struct.representation.unknown-type`   | invalid   | No representation type "{type}"                                         | `representation.set` of a type not composed                                                     |
+| `struct.representation.no-path`        | invalid   | No param "{path}"                                                       | `representation.update` of a path its params lack                                               |
+| `struct.view.none`                     | blocked   | No view is attached                                                     | a camera command headless                                                                       |
+| `struct.view.not-found`                | not-found | No view "{view}"                                                        | a camera command naming a view other than the one there is                                      |
+| `struct.properties.failed`             | issue     | "{label}" failed: {message}                                             | a custom property that failed to compute or fetch (EC-262)                                      |
+| `struct.properties.unknown`            | issue     | No property "{id}"                                                      | a property no provider registers                                                                |
+| `struct.properties.not-applicable`     | issue     | "{label}" does not apply to "{structure}"                               | a property its provider refuses for that structure                                              |
+| `struct.properties.no-structure`       | issue     | No structure "{ref}"                                                    | a property asked of a structure that is not there                                               |
+| `struct.compose.assets-outside-policy` | error     | "{id}" gives a read seam after the read policy: it would read around it | creation: a built-in's `assets` listed after the security feature's                             |
+| `struct.compose.policy-not-built-in`   | error     | The read policy "{id}" must be a built-in feature                       | creation: the security feature as an extension or a lazy part (it would read unjudged)          |
 | `struct.security.location-refused`     | issue     | {location}: {reason}                                                    | a read the policy refuses (scheme, host, private network, a body from a file)                   |
 | `struct.security.host-unconfirmed`     | issue     | The host {host} is not confirmed                                        | a file's host outside the list before Allow once, or after Cancel (EC-282)                      |
 | `struct.security.bound-exceeded`       | issue     | {what}: {size}, more than {bound}                                       | a size a file sets past its bound; a read past its time or size (EC-280, EC-287)                |
@@ -440,11 +462,25 @@ whole).
 | `config.reporting.tasks.showAfterMs`                     | 500                                                                                     |
 | `config.reporting.log.max`, `debug`, `mergeRepeats`      | 1,000; off; `'per-run'`                                                                 |
 | `config.reporting.toast.minSeverity`, `holdMs`           | `'warning'`; 4,000                                                                      |
+| `config.scene.current.rule`                              | `named`, `focused`, `selection`, `visible`                                              |
+| `config.scene.facts.lazy`                                | true                                                                                    |
+| `config.scene.visibilityUndoable`                        | true                                                                                    |
+| `config.scene.switch.focus`                              | `clear`                                                                                 |
+| `config.scene.switch.emptyComponents`                    | `keep`                                                                                  |
+| `config.component.fromSelection.maxRanges`               | 1,000                                                                                   |
+| `config.component.reresolveOnFrame`                      | false                                                                                   |
+| `config.properties.autoAttach`                           | none                                                                                    |
+| `config.camera.historySize`                              | 20                                                                                      |
+| `config.camera.durationMs`                               | 250                                                                                     |
 | `config.security.host`                                   | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                |
 | `config.security.app`, `embedded`, `node`, `test`        | plugin › Security › Defaults                                                            |
 | `config.security.base`, `root`, `dataUrlMaxBytes`        | none; none; 16 MB                                                                       |
 | `config.security.bounds.*`, `linkCommands`               | plugin › Security › Bounds; `'safe'`                                                    |
 | `config.persist.*`                                       | plugin › Persistence › Stores (sessions off, restore off, `crossTab: 'reread'`, 500 ms) |
+
+`config.scene.switch.focus` and `config.component.fromSelection.maxRanges` are read by the selection model (focus on a
+switch, components from the selection), `config.component.reresolveOnFrame` by trajectory playback; the scene model
+reads the rest.
 
 ## Testing
 
@@ -457,23 +493,126 @@ whole).
 
 ## Scene
 
-_SCENE writes this section._
+`plugin.models.scene` (`src/models/scene.ts`): the scene as data, derived from the engine's data tree; the tree is the
+truth, the model holds caches only.
+
+- **Derived per changed cell.** The bridge's write of an update names the cells changed and removed; only those are
+  derived again, parents first. A write it missed (a revision skipped) derives every cell. Why: the cost follows the
+  change, not the scene (≤ 1 ms for one change at 10,000 cells, quick; at 100,000, heavy).
+- **Nodes by the cell's ref**, so an id is stable across saves, opens and switches. A node's `parent` is the scene
+  parent (plumbing skipped), its `group` its place under a structure (`components`, `other`, `entities`). Its `version`
+  moves when its derivation, its transform's version or its object changes; caches key on it.
+- **Who is told**: a node's state when it changes; its parent's children list (the list holds the nodes); nothing else.
+  A one-cell change tells one node and one list.
+- **Siblings in the tree's order**: a children list follows the engine tree's child order (each node's path of child
+  indices), so a node made again (an undo, a session) sits where its cell is, not last.
+- **Plain labels**: `label` is the cell's label or the kind's (a root structure: its entry id); "1CBS (2)" is the view's
+  (`sceneDisplayLabels`: the second and later of one label numbered, never a label a sibling has), never stored, never
+  used to address.
+- **A row's `opens`** is its kind's (the command that opens its view); `fetch` says a row's service is fetching or
+  failed; a lazy group's `group(id, name)` is `idle`, `pending` or `ready` with a count.
+- **Tags** starting `struct:` are the plugin's own (a component's target) and kept off `SceneNode.tags`.
 
 ### Kinds
 
-_SCENE writes this section._
+- **A registry** (`kinds`, `registerKind`): the first kind whose `match` takes a cell makes its node; registered kinds
+  are tried before the built-ins (a later one first), and registering derives the scene again. A cell no kind matches is
+  plumbing and **hidden**, never an "unknown" row (`scene.describe { hidden }` lists them).
+- **The built-ins** (`src/models/scene-kinds.ts`): a structure from a model or a trajectory (a root), a component (in
+  its structure's Components), a structure representation (under its nearest node), measurements (roots), a volume and
+  its representations, a particle list and its representations, a shape. Data, parse, trajectory, model, a conformation
+  transform, custom properties: plumbing.
+- `parent` is a ref, `skip-to-parent` (the nearest ancestor that is a node) or undefined (a root);
+  `CellView.structureRef` is the nearest structure-kind ancestor.
+
+### Visibility
+
+- A node's `visible` is its cell's own eye (`isHidden`). `scene.set-visibility`, `component.set-visibility` and
+  `representation.set-visibility` set it as desired state (`config.scene.visibilityUndoable`: a commit, coalesced per
+  gesture, or view state).
+- **What is drawn follows every eye on the path**: hiding a structure hides its descendants' drawing without changing
+  their eyes; showing it draws exactly those whose eyes are on (`features/scene/visibility.ts`, after each update). Why:
+  the engine draws a representation by its own cell's eye only, and a group's eye must restore what it hid.
+
+### Current structures
+
+`current` by `config.scene.current.rule` (default: named, focused, the selection's, every visible); `currentRule` says
+which chose; `resolveStructures(named)` answers a target that names structures. The selection model feeds the focus and
+the selection's structures (`connectCurrent`).
+
+### Facts and lazy groups
+
+- `facts(id)` is `'pending'` until computed; a read never computes: the pass (counts, chains, entities, ligands, one
+  pass over the units) runs off the frame (`schedule`, a macrotask) and is cached by the node's version. 1,000,000
+  atoms: the read under 1 ms, the pass about 20 ms (heavy).
+- Facts once read stay computed: a new version (a switch, the structure's object made after the read) computes them
+  again, never leaving them `pending`.
+- **Entities** is a lazy group: `children(id, 'entities')` starts it (a Loading row meanwhile, EC-36), entity rows
+  (`<structure>/entities/<entity>`) with their chain rows under them; an expanded group is computed again for a new
+  version. 2,000 chains list under a frame once computed (heavy).
+- The model's pending lazy work is a settle source (`derived`).
 
 ### Components
 
-_SCENE writes this section._
+- **A component is a target** (a keyword, `all`, a query, an expression, a bundle, a combination), compiled into the
+  engine's component cell (`static`, `script`, `expression`, `bundle`), so the engine re-resolves it when its structure
+  changes. The target is kept on the cell (a `struct:target:` tag) for its text and combinations; the params alone give
+  it back too.
+- **No duplicates**: the same structure and compiled target return the existing component, `changed: false` (EC-9).
+- **Modify** combines targets (`union`, `subtract`, `intersect`) as one flat list per operation, never atoms; a target
+  already included or subtracted changes nothing.
+- `@<node>` names a component (its target) or a structure (all of it); any other ref is `struct.scene.not-found`.
+- Text a component reads alone: a keyword, `all`, `@<node>`, a MolScript query; other text is the target reader's.
+- An empty component is kept (`config.scene.switch.emptyComponents`: `keep`) or removed (`nullIfEmpty`).
 
 ### Switches
 
-_SCENE writes this section._
+- **A switch updates the structure cell's params in place** (`structure.set-assembly`, `.set-symmetry`; `.set-model` the
+  model cell's index): the structure's id stays, the engine derives what hangs from it again: components re-resolve from
+  their targets, representations and their params stay. An assembly without an id is the first one.
+- A transform is the structure's conformation decorator, inserted the first time, its matrix written after; reset writes
+  the identity. A removal takes the structure's plumbing up to the first ancestor holding anything else.
+
+### Commands
+
+Every command is desired state (EC-9: the same call twice is `changed: false`) and fails by throwing a coded error (the
+catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.structure.*`, `struct.representation.*` and
+`struct.view.*` rows).
+
+| Feature          | Commands                                                                                                                                                     | Effect        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| `data`           | (the formats' engine entries; loads are the loading area's)                                                                                                  |               |
+| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`                                                              | commit / read |
+| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties` | commit        |
+| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                      | commit / read |
+| `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                             | commit        |
+| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                          | view / read   |
+
+- Camera commands need a view (`when`); a `view` other than `main` is `struct.view.not-found`.
+- **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
+  `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
+  shown: the eye hid what was there, and what is added is what the person wants to see.
+- **Hidden contents** (F-COMP-5): `contents.set-visibility` hides an entity or chain (an Entities row,
+  `@<structure>/entities/<entity>[/<chain>]`) or any target from every component of the structure, kept on the structure
+  cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes back when
+  shown. An Entities row's `visible` says whether it is hidden.
+- **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
+  providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
+  its eye.
 
 ## Properties
 
-_SCENE writes this section._
+`plugin.models.properties` (`src/models/scene-properties.ts`): the engine's providers compute or fetch; the plugin adds
+the lifecycle.
+
+- **On demand**: `ensure(structure, property)` attaches through the engine's task (a settle source, `property`); nothing
+  attaches on load but `config.properties.autoAttach`.
+- **A status per structure**: `absent`, `computing`, `ready`, `failed` with its issue (`struct.properties.failed`,
+  `.unknown`, `.not-applicable`, `.no-structure`).
+- **Cancellable** (EC-263): `cancel`, or the signal of `ensure`, sets it absent at once and aborts the task; a result
+  that lands after is dropped.
+- **Kept by structure version**: a structure gone drops its properties; one changed (a switch) drops them and attaches
+  again those that were on or attaching.
 
 ## Selection
 

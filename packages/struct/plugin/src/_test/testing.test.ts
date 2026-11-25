@@ -6,6 +6,7 @@
 
 import { Asset } from '@molstar/core/util/assets';
 import { describe, expect, it } from 'vitest';
+import { MinimalStructPluginSpec } from '../spec.js';
 import { fixtureAssets, manualClock, testStructPlugin } from '../testing.js';
 
 describe('@molstar/struct-plugin/testing (plugin › Testing)', () => {
@@ -37,7 +38,11 @@ describe('@molstar/struct-plugin/testing (plugin › Testing)', () => {
 
   it('testStructPlugin is the minimal spec plus what a test names, with the core', async () => {
     const plugin = await testStructPlugin({ features: [{ id: 'mine', title: 'Mine' }] });
-    expect(plugin.spec.features.map((f) => f.id)).toEqual(['core', 'security', 'settings', 'mine']);
+    expect(plugin.spec.features.map((f) => f.id)).toEqual([
+      ...MinimalStructPluginSpec().features.map((f) => f.id),
+      'mine',
+    ]);
+    expect(plugin.spec.features[0].id).toBe('core');
     plugin.dispose();
   });
 });
