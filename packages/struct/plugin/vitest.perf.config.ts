@@ -13,4 +13,5 @@ import { perfTests } from '@molstar/test-harness/vitest';
 
 const root = join(import.meta.dirname, 'src');
 const base = perfTests(root);
+// biome-ignore lint/style/noDefaultExport: Vitest reads a config's default export (biome.json lists the others)
 export default defineConfig({ ...base, root, test: { ...base.test, include: ['**/_test/**/*.quick.ts'] } });

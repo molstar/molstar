@@ -277,6 +277,8 @@ describe("the overlap follows the effects' reach at the camera", () => {
   });
 
   it("the model's plan follows the look: re-resolved when it changes", async () => {
+    // no effect reaching past a tile's overlap (the engine's occlusion is on by default)
+    await t.run('canvas.set', { look: { occlusion: { on: false }, shadow: { on: false } } });
     t.models.export.edit({ size: { width: 8192, height: 8192 } });
     expect(t.models.export.plan.value).toMatchObject({ off: [] });
     await t.run('canvas.set', { look: { depthOfField: { on: true } } });

@@ -51,7 +51,10 @@ export interface TileView {
 export interface TileEffects {
   readonly occlusion?: {
     readonly radius: number;
-    readonly multiScale?: { readonly name: string; readonly params?: { readonly levels?: readonly { radius: number }[] } };
+    readonly multiScale?: {
+      readonly name: string;
+      readonly params?: { readonly levels?: readonly { radius: number }[] };
+    };
     readonly blurKernelSize: number;
     readonly resolutionScale: number;
   };
