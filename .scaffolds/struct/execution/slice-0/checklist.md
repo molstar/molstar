@@ -5,7 +5,7 @@
 
 <!-- Stage 1: the spike and the now rows (wave 1) -->
 - [ ] **SPIKE** (`briefs/spike.md`, strong) the engine wrapped headless and measured; the params, settle sources, bypassing reads and unused managers listed; nothing kept but the report
-- [ ] **UI-NOW** (`briefs/ui-now.md`, strong) `@molstar/ui`'s **now** rows: `run` with concurrency by effect, the field error, Back, a reactive view title, `ActionFooter`'s disabled reason, the safe inline-HTML parser
+- [x] **UI-NOW** (`5f5d2a01c`) (`briefs/ui-now.md`, strong) `@molstar/ui`'s **now** rows: `run` with concurrency by effect, the field error, Back, a reactive view title, `ActionFooter`'s disabled reason, the safe inline-HTML parser
 - [ ] **NAMES** (`briefs/names.md`, strong, review) the sheet of invented names with a recommendation each, the author's answer, applied to the designs, the code mocks and the Design pages
 
 <!-- Stage 2: what slice-1 imports (wave 2) -->

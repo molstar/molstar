@@ -28,7 +28,7 @@ export const BackToTheCard: StoryObj = {
           {() => (
             <div style="width: 640px;">
               <CardsShell
-                height="360px"
+                height="440px"
                 setup={(s) => {
                   s.show('snapshots');
                   s.show('step');
@@ -55,7 +55,7 @@ export const ReactiveTitle: StoryObj = {
           {() => (
             <div style="width: 640px;">
               <CardsShell
-                height="360px"
+                height="440px"
                 setup={(s) => {
                   s.show('snapshots');
                   s.show('step');

@@ -69,7 +69,7 @@ export interface StructCommand<P extends object = object, R = unknown>
   reshapesScene?: boolean;
   /** Takes an optional `view` (camera, image commands; the plugin-context design, Views). */
   view?: boolean;
-  dryRun?(ctx: StructCommandContext, params: P): Promise<SceneDiff | ExportPlan>;
+  dryRun?(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<SceneDiff | ExportPlan>;
   /** Runs with the same key in one gesture coalesce into one undo step (a drag). */
   coalesce?: string;
   /** Features or extensions the command needs (lazy ones load first); `page` for the viewer's. */
