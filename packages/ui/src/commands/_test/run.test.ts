@@ -118,6 +118,15 @@ describe('run(id, args, options)', () => {
     });
   });
 
+  it("a result's changed reaches the caller: false is nothing changed", async () => {
+    const { manager } = make([
+      { id: 't.same', title: 'Same', category: 'T', run: () => ({ changed: false }) },
+      { id: 't.new', title: 'New', category: 'T', run: () => ({ changed: true, undoable: true }) },
+    ]);
+    expect(await manager.run('t.same')).toEqual({ ok: true, result: { changed: false } });
+    expect(await manager.run('t.new')).toMatchObject({ ok: true, result: { changed: true, undoable: true } });
+  });
+
   it('an unknown command is not-found', async () => {
     const { manager } = make([load]);
     expect(await manager.run('data.nope')).toMatchObject({ ok: false, code: 'not-found' });

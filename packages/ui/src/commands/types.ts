@@ -26,6 +26,11 @@ export interface CommandResult {
   ops?: string;
   /** It changed something Undo can take back. */
   undoable?: boolean;
+  /**
+   * Whether it changed anything (commands §4.6): `false` is never a history step; absent, the command does not say. A
+   * group's is true when any inner run's was.
+   */
+  changed?: boolean;
   /** Anything else for the host. */
   data?: unknown;
 }
