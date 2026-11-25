@@ -5,14 +5,18 @@
  */
 
 // The the composition design's code: two specs, ports shared by two plugins, a test's composition, a custom UI over the
-// headless plugin, the default viewer with one part replaced, and the app as the composition root. `../api/index.js`
-// stands for `@molstar/struct-plugin` (and its `/testing` entry) and `@molstar/struct-viewer`.
+// headless plugin, the default viewer with one part replaced, the app as the composition root, and behaviors (a host's
+// added, one replaced by id, one switched off at run time). `../api/index.js` stands for `@molstar/struct-plugin` (and
+// its `/testing` entry) and `@molstar/struct-viewer`.
 
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import type { ReadonlyState } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { domView } from '@molstar/ui/dom';
 import {
   type AssetManagerProvider,
+  type BehaviorParams,
+  type Bindings,
   BallAndStickPreset,
   BcifFormat,
   browserStorage,
@@ -40,6 +44,7 @@ import {
   Representation,
   Scene,
   Structure,
+  type StructBehavior,
   type StructExtension,
   type StructPluginConfigPatch,
   type StructPluginSpec,
@@ -202,4 +207,78 @@ declare module '../api/models.js' {
   interface StructModels {
     readonly exampleSlices: ReadonlyState<readonly Ref[]>;
   }
+}
+
+// --- Behaviors: a host adding one, replacing one by id, switching one off at run time ------------------------------
+
+declare module '../api/behaviors.js' {
+  interface StructBehaviorTable {
+    'host.behavior.focus-on-load': { target: string };
+  }
+}
+
+/** A host's behavior: after a load, focus a target (the ligand by default). Its effect is a command. */
+export const FocusOnLoad: StructBehavior<{ target: string }> = {
+  id: 'host.behavior.focus-on-load',
+  label: 'Focus the ligand after a load',
+  params: { target: PD.Text('ligand') },
+  triggers: [{ event: 'loaded' }],
+  register(ctx, params) {
+    let target = params.target;
+    ctx.event('loaded', (e) => {
+      if (e.made.length) void ctx.run('focus.set', { target });
+    });
+    return {
+      update: (p) => {
+        target = p.target;
+      },
+      unregister: () => {},
+    };
+  },
+};
+
+/** The click bindings replaced by id: a canvas click inspects, nothing else (same id, same params' type). */
+export const InspectOnClick: StructBehavior<BehaviorParams<'core.behavior.pointer-bindings'>> = {
+  id: 'core.behavior.pointer-bindings',
+  label: 'A click inspects',
+  params: { table: PD.Value<Bindings>({}) },
+  triggers: [{ gesture: 'canvas.click' }],
+  register(ctx) {
+    ctx.gesture((g) => {
+      if (g.gesture !== 'click' || !g.target) return undefined;
+      void ctx.run('my-ext.inspect', { target: g.target });
+      return 'my-ext.inspect';
+    });
+    return { update: () => {}, unregister: () => {} };
+  },
+};
+
+export async function exampleBehaviors() {
+  const plugin = await createStructPlugin({
+    ...DefaultStructPluginSpec(),
+    overrides: {
+      'camera.behavior.frame-on-load': { params: { when: 'every-load' } }, // a patch of its defaults
+      'focus.behavior.on-switch': null, // removed: never registered, not listed
+      'core.behavior.pointer-bindings': InspectOnClick, // replaced in its place
+      // @ts-expect-error an unknown id does not compile: overrides are typed by the ids the composition can have.
+      'camera.behavior.frame-on-laod': null,
+    },
+  });
+
+  // A host adds one at run time (owner `host`, listed in Settings › Behaviors), then tunes it.
+  await plugin.behaviors.register(FocusOnLoad);
+  await plugin.behaviors.update('host.behavior.focus-on-load', { target: 'resn HEM' });
+
+  // Switched off at run time: still listed, its params kept; the person's choice is kept as a preference.
+  if (plugin.behaviors.enabled('camera.behavior.frame-on-load'))
+    await plugin.behaviors.setEnabled('camera.behavior.frame-on-load', false);
+
+  // A key remap is an update of the keys behavior's table.
+  await plugin.behaviors.update('core.behavior.keys', { table: { 'camera.reset': 'home' } });
+
+  // @ts-expect-error a behavior's params are typed: `when` is 'first-load' or 'every-load'.
+  await plugin.behaviors.update('camera.behavior.frame-on-load', { when: 'never' });
+
+  // What failed, as a host's own list reads it.
+  return plugin.models.behaviors.subscribe((list) => console.log(list.filter((b) => b.state === 'failed')));
 }
