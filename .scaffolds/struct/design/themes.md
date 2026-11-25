@@ -51,7 +51,7 @@ interface ThemeInfo {
 - **Applies to**: the registry answers per structure. The picker offers a theme for a target when it applies to every
   structure the target touches; one that applies to some is listed under "Applies to some", each row marked with the
   count, and applying it colors where it applies and says what it skipped (EC-310). One that applies to none is
-  absent (a command naming it fails `unavailable` with the reason). Every form that offers themes (the command menu,
+  absent (a command naming it fails `invalid` on its field, with the reason). Every form that offers themes (the command menu,
   the inspector, an extension's form) asks the same: a select's choices carry a per-choice `when` over the target, so
   the params form hides or marks a choice by it (a `@molstar/ui` params-form addition).
 - **Themes that need data** (`needs`: a confidence score, a validation report) attach their custom properties when

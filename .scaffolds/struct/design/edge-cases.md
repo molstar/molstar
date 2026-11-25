@@ -89,7 +89,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-70 | selection | Nothing selected | Modify-by-selection icons and "from the selection" disabled; Measure and Superpose say what to select; the panel says how to select | F-COMP-2, F-MEAS-1, F-SUP-1, F-SEL-11 |
 | EC-71 | selection | `selection.set` finds nothing | Fails not-found; the selection is unchanged | F-SEL-4 |
 | EC-72 | selection | A selection across several structures | The summary names up to three structures with their counts and "and N more structures" for the rest (`viewerSpec.selection.summary.namedStructures`, 3); focusing it focuses one part with a warning | F-SEL-11, F-FOCUS-1 |
-| EC-73 | selection | Several structures and an operation that names none | Structure-scoped operations apply to every one; one-structure operations fail ambiguous with the names; a typed target resolving in two structures completes as one row per structure, and run as typed fails ambiguous with a hint naming them; removing always needs a name | F-STRUCT-8, F-CMD-3 |
+| EC-73 | selection | Several structures and an operation that names none | Structure-scoped operations apply to every one; one-structure operations fail as ambiguous (`invalid` on the target, naming them); a typed target resolving in two structures completes as one row per structure, and run as typed fails the same way with a hint naming them; removing always needs a name | F-STRUCT-8, F-CMD-3 |
 | EC-74 | selection | A structure changes (a frame, a transform) under a selection | The selection is remapped; removed with the structure | F-SEL-12 |
 | EC-75 | selection | Focusing what is already focused | Nothing changes | F-FOCUS-1 |
 | EC-76 | selection | The selection cleared from the sequence by a pointer or a key | The camera resets once; cleared from 3D, the bar or a command, it does not | F-SEQ-1 |
@@ -123,7 +123,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-110 | trajectory | A structure with one frame | No frame row; play fails "no frames to play" | F-TRAJ-1, F-TRAJ-2 |
 | EC-111 | trajectory | Dragging the scrubber fast | One frame request in flight; the latest wins | F-TRAJ-1 |
 | EC-112 | trajectory | The frame row off screen (another tab, a closed panel, an expanded canvas) | The canvas bar shows the full controls | F-TRAJ-3 |
-| EC-113 | trajectory | Several periodic boxes | An operation without a name fails ambiguous naming them | F-TRAJ-4 |
+| EC-113 | trajectory | Several periodic boxes | An operation without a name fails as ambiguous (`invalid`), naming them | F-TRAJ-4 |
 | EC-114 | trajectory | Frames and the sequence | Each frame rebinds the link; the document is not rebuilt; hover is not cleared | F-SEQ-7 |
 | EC-115 | volume | Negative levels (Fo-Fc) | They enclose below their value | F-VOL-3 |
 | EC-116 | volume | Streamed density before it arrives | The histogram waits on the server's statistics; a changed request (view, radius, detail) keeps the old density drawn until the new arrives | F-VOL-3, F-VOL-5 |
@@ -208,7 +208,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 |---|---|---|---|---|
 | EC-190 | export | An image larger than the canvas | Rendered offscreen at that size, tiled past the device's render-target limit, up to `config.export.image.maxPixels`; the card's preview is a small render of the whole frame with the crop on it | F-EXPORT-3 |
 | EC-191 | export | A size or crop out of range (past `config.export.image.maxPixels`, under 32 px a side) | Fails invalid with what is allowed | F-EXPORT-3, F-EXPORT-5 |
-| EC-192 | export | No canvas (headless without rendering), no clipboard | No canvas: unavailable with a hint; no clipboard: the image shown in the card to copy by hand, with Download | F-EXPORT-6, F-API-1 |
+| EC-192 | export | No canvas (headless without rendering), no clipboard | No canvas: `blocked` with a hint; no clipboard: the image shown in the card to copy by hand, with Download | F-EXPORT-6, F-API-1 |
 | EC-193 | export | The canvas's context was released | Restored first; the render holds it | F-EXPORT-7, F-API-7 |
 | EC-194 | export | Exports and previews overlap | One at a time; each uses its own settings; helpers restored after each, failures too; a newer preview aborts an older one not started; stale answers dropped | F-EXPORT-7, F-EXPORT-2 |
 | EC-195 | export | Settings change during a preview | The preview is marked not settled; auto-crop claims a crop only when settled; Download with Auto-crop waits for the settle up to `viewerSpec.export.frame.maxWaitMs`, then crops from the render; a folded section previews nothing | F-EXPORT-2, F-EXPORT-5 |
@@ -251,7 +251,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 |---|---|---|---|---|
 | EC-240 | host | Two viewers on one page | Keys go to the focused one; each has its own languages, preferences and persistence key; a second with a key in use is refused; fullscreen follows its own element; live canvases bounded, out-of-view ones released | F-API-7 |
 | EC-241 | host | Creation fails half way | Everything made is undone (the persistence key freed, the shell removed) before the error | F-API-8 |
-| EC-242 | host | Headless | Operations that need a canvas, a page or storage fail unavailable with the reason; page-only parts in overrides do not fail; saving skips the camera | F-API-1 |
+| EC-242 | host | Headless | Operations that need a canvas, a page or storage fail `blocked` with the reason; page-only parts in overrides do not fail; saving skips the camera | F-API-1 |
 | EC-243 | host | Storage blocked, throwing, of another version or past its budget | Nothing breaks; values of another version or too large are dropped; a private window keeps nothing | F-STORE-1 |
 | EC-244 | host | URL parameters given twice, both MolViewSpec URL and data, invalid values | The first wins; both MolViewSpec forms is an error; invalid values ignored; `all-models` or `assembly` alone load nothing | F-URL-1, F-URL-2 |
 | EC-245 | host | The custom element's attributes changed after creation | An entry loads the new one; theme and controls read at creation only; a new spec remakes the viewer; moving the element keeps the viewer | F-API-6 |
@@ -272,7 +272,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | Id | Area | Situation | Behavior (invariant) | Features |
 |---|---|---|---|---|
 | EC-252 | presets | A preset applied to a structure with the person's own components | `keep-mine` by default: the person's components stay, the preset's are replaced; the menu says so with a toggle | F-STRUCT-5 |
-| EC-253 | presets | A preset that does not apply to this structure (no ligand, no confidence score, not mesoscale) | Listed greyed with its reason; applying it by command fails `unavailable` with the reason | F-STRUCT-5 |
+| EC-253 | presets | A preset that does not apply to this structure (no ligand, no confidence score, not mesoscale) | Listed greyed with its reason; applying it by command fails `blocked` with the reason | F-STRUCT-5 |
 | EC-254 | presets | A session whose applied preset is not composed | The nodes draw; "Apply again" is greyed with the preset's id; one info line at open | F-STRUCT-5, F-SESS-2 |
 | EC-255 | presets | A preset applied to several structures at once | One patch, one undo step; each structure gets its own result; one that does not apply is skipped and named in the result | F-STRUCT-5 |
 
@@ -282,7 +282,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 |---|---|---|---|---|
 | EC-256 | views | A second canvas attached while one is attached (v6) | Fails with `struct.view.unsupported` naming `views.max`; the first view is untouched | F-CANVAS-9 |
 | EC-257 | views | A session with cameras for views that are not attached (saved by a host with another view id, or before any canvas) | The cameras are kept; each is applied when a view of its id attaches; a step's camera for a missing view is skipped silently | F-CANVAS-9, F-SESS-2 |
-| EC-258 | views | A camera command naming a view that does not exist | Fails `not-found` naming the view; with no `view`, the focused view, else `'main'`, else `unavailable` (no canvas) | F-CANVAS-9 |
+| EC-258 | views | A camera command naming a view that does not exist | Fails `not-found` naming the view; with no `view`, the focused view, else `'main'`, else `blocked` (no canvas) | F-CANVAS-9 |
 
 ## Scene model
 
@@ -402,7 +402,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-341 | history | The checkpoints reach their byte bound mid-session | The oldest are dropped, said once in the status; History marks where undo now stops | F-HIST-4 |
 | EC-342 | settle | `settle()` times out | Rejects (or resolves with `onTimeout: 'resolve'`) naming each pending source (a task's label, a lazy part, an engine update) | F-API-1 |
 | EC-343 | presets | A wrapped (engine) preset hovered in the menu | No preview; its thumbnail and description only; applying it is one undo step | F-STRUCT-5 |
-| EC-344 | security | A `url` or `file` origin load whose feature still reads outside the asset manager | That read is refused as `unavailable` with the reason ("this source is not checked yet"); the rest of the load proceeds | F-SEC-1 |
+| EC-344 | security | A `url` or `file` origin load whose feature still reads outside the asset manager | That read is refused with the reason ("this source is not checked yet"), a warning of the load; the rest of the load proceeds | F-SEC-1 |
 | EC-345 | tools | A tool mode active (measure, a mask) | Its clicks add points, never change the selection; Escape ends the tool first, before any clear | F-MEAS-4 |
 | EC-346 | reporting | A failure message naming a location with a token or credentials | The location is written without credentials, query or fragment | F-SEC-6 |
 | EC-347 | structure | Alternate locations | The first location is shown by default, the others selectable by `altloc` in a target; the hover label names the location; a component made from a selection keeps its altloc | F-SEL-13 |

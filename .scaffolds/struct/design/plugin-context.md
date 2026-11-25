@@ -54,8 +54,8 @@ interface StructPlugin {
 
 `plugin.engine` exists on the implementation and is not on the public type. Nothing public returns or accepts a
 `PluginContext`, a `StateObjectCell`, an rxjs observable or an immutable.js collection. `plugin.commands` is
-`@molstar/ui`'s `CommandManager` itself (with the `run` and concurrency additions, [packages.md](packages.md)), not a
-wrapper; `plugin.api` is generated from the same definitions. `StructEventKind` is every key of `StructEvents` but
+`@molstar/ui`'s `CommandManager` itself (with the `run` and concurrency additions, and slice 1's `group`, `changed`
+and run options, [packages.md](packages.md)), not a wrapper; `plugin.api` is generated from the same definitions. `StructEventKind` is every key of `StructEvents` but
 `ext` (extensions' events are read from `plugin.events.ext[id]`).
 
 ### The models
@@ -316,6 +316,14 @@ Described once here; [commands.md](commands.md) and the other drafts refer to it
   `CommandManager` additions, packages.md).
 - **Every run takes an `AbortSignal`**; aborting it before the effect lands restores the checkpoint and returns
   `aborted`.
+- **A group is one checkpoint** (GATE 1, G1-5): `plugin.commands.group(label, fn)` is `@molstar/ui`'s `group` with the
+  plugin's checkpoint as its hooks, installed when the plugin makes its manager: `begin` takes the checkpoint, `commit`
+  makes it one undo step labelled `label`, `rollback` restores it. Runs inside it pass its lane; any other lane run
+  started inside a lane run is refused (`blocked`), never awaited ([commands.md](commands.md), Running from a host).
+- **What a run returns and knows** (GATE 1, G1-6): `@molstar/ui`'s `RunOutcome<R>`, `value` the command's typed
+  result, `result.changed` whether it changed anything (no step when false); the command gets `origin` (the `safe`
+  check for links, the read policy), `gesture` (coalescing a drag) and `onProgress` as `run`'s fourth argument.
+  Confirming a destructive run is the command's own step (its args' `confirm`), not a run option.
 
 **Undo scope**, the one table:
 

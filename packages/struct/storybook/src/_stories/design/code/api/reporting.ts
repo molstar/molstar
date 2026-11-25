@@ -8,18 +8,14 @@
 // Results and errors).
 
 import type { KeyedState, ReadonlyState } from '@molstar/core/reactive';
+import type { CommandResult, RunErrorCode, RunOutcome } from '@molstar/ui/commands/types';
 import type { LogEntry as UiLogEntry } from '@molstar/ui/log/log-model';
 
-/** How a run ended, for control flow. */
-export type StructErrorCode =
-  | 'invalid'
-  | 'blocked'
-  | 'unavailable'
-  | 'not-found'
-  | 'ambiguous'
-  | 'confirm'
-  | 'aborted'
-  | 'failed';
+/**
+ * How a run ended, for control flow: `@molstar/ui`'s run codes. A need missing is `blocked`; a target in several
+ * structures and a destructive run without its args' `confirm` are `invalid` on that field.
+ */
+export type StructErrorCode = RunErrorCode;
 
 /** What exactly happened, for programs and people: `struct.<area>.<what>`, cataloged in the plugin's spec. */
 export type StructCode = `struct.${string}`;
@@ -34,20 +30,21 @@ export interface StructIssue {
   source?: string;
 }
 
-/** A run's result: never thrown. */
+/**
+ * `@molstar/ui`'s `CommandResult` with `changed`, a `@molstar/ui` addition of slice 1 (standing here until it lands).
+ */
+export interface StructCommandResult extends CommandResult {
+  /** False: nothing changed and no step was added (a duplicate, a value already set). */
+  changed?: boolean;
+}
+
+/**
+ * A run's result: `@molstar/ui`'s `RunOutcome`, never thrown; `value` the command's typed result, `detail.code` a
+ * `StructCode` on a failure that has one. What a run reports beside it goes to the log with the run's id.
+ */
 export type StructResult<T = unknown> =
-  | { ok: true; changed: boolean; value?: T; message?: string; warnings?: readonly StructIssue[] }
-  | {
-      ok: false;
-      code: StructErrorCode;
-      /** The specific code, where one applies (none for `aborted`). */
-      detail?: { code: StructCode; data?: unknown };
-      message: string;
-      hint?: string;
-      /** The param the error is about: the sentence puts the caret there. */
-      field?: string;
-      issues?: readonly StructIssue[];
-    };
+  | (Extract<RunOutcome<T>, { ok: true }> & { result: StructCommandResult })
+  | Extract<RunOutcome<T>, { ok: false }>;
 
 /** A coded error: what creation and `settle` reject with. */
 export interface CodedError extends Error {

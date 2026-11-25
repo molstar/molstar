@@ -78,7 +78,7 @@ export interface StructPluginConfig {
     languages: readonly QueryLanguage[];
     /** 'pymol' (default composition), 'molscript' (minimal). */
     defaultLanguage: QueryLanguage;
-    /** 'ask': a row per structure in the completion; `ambiguous` at run time. */
+    /** 'ask': a row per structure in the completion; at run time `invalid` on `target`, naming them. */
     ambiguous: 'ask' | 'all';
     cache: {
       /** 256 resolved targets. */

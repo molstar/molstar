@@ -60,7 +60,7 @@ type Address =
 `plugin.targets.resolve(target) → ResolvedTarget`: per structure in scope, an element bundle and its counts
 (atoms, residues, chains), cached by (canonical key, structure version). A target that resolves to nothing is
 `not-found` with what was searched (commands.md); one that should name one structure and finds several is
-`ambiguous`: its result's hint names the structures it found, and the target field's completion offers the text once
+`invalid` on its `target` field: its result's hint and `allowed` name the structures it found, and the target field's completion offers the text once
 per structure (`1CBS · A:12-40`, `4HHB · A:12-40`), so a person picks before running instead of after failing
 (`Mocks/Commands`).
 
@@ -136,7 +136,7 @@ views.md, Selection): the actions that take a target (`representation.color`, `r
 `representation.hide`, `component.add`, `measurement.add`, `clipping.add`, `superposition.*`, `focus.set`,
 `focus.keep`) take `target: { select: { selection: true } }` (the live selection, resolved at run time; an alias of
 `asTarget()`), so one form serves the Selection panel's sections, the selection bar and the command menu. Each runs as
-one step and says what it acted on ("Colored 8 residues"); an empty selection makes them `unavailable` with "Select
+one step and says what it acted on ("Colored 8 residues"); an empty selection makes them `blocked` with "Select
 something first" (EC-70).
 
 - **Color** is `representation.color { target, color }`, the sentence, compiled into a color style layer

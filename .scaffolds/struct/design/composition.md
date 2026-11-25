@@ -145,12 +145,12 @@ interface StructFeature {
 
 // A command: @molstar/ui's CommandDefinition plus what the plugin needs (commands.md has the semantics). One
 // definition per operation, no operation layer under it; `plugin.api` is generated from these. `CommandDefinition` is
-// generic in its context only and its `run` returns a `CommandResult`: a Struct* command has its own typed `run`, and
-// the plugin adapts it to the manager's result at registration. The base's `view` (open where it lives) is the
+// generic in its context only and its `run` returns an untyped `CommandResult`: a Struct* command types its args and
+// its result's `data` (the caller's `value`), and gets the run's options as a fourth argument (commands.md). The base's `view` (open where it lives) is the
 // viewer's, mapped by the viewer spec, never in a plugin definition.
 interface StructCommand<P extends object = object, R = unknown>
   extends Omit<CommandDefinition<StructCommandContext>, 'run' | 'view'> {
-  run(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<StructResult<R>>;
+  run(args: P, ctx: StructCommandContext, signal: AbortSignal, options: StructRunOptions): Promise<CommandResult & { data?: R }>;
   effect: CommandEffect;               // @molstar/ui's ('commit' | 'view' | 'transient' | 'read' | 'output' | 'history'):
                                       // decides undo and concurrency (plugin-context.md, Commands and undo)
   safe?: boolean;                     // may run from a link in a description (security.md); view and read only
@@ -246,7 +246,7 @@ interface LazyStructViewerExtension {
 - **First use loads it**: a run of one of its commands, a file it owns, a session naming its kinds (EC-54, EC-140), a
   view of its tab. The load is a task in the status column; when it lands, what it brings is checked against the stub
   (a command or kind it did not declare fails the load), then the call that triggered it is replayed.
-- **A failed load is all or nothing** (EC-220): the stub stays, the call returns `unavailable` with "`<id>` could not
+- **A failed load is all or nothing** (EC-220): the stub stays, the call returns `failed` with "`<id>` could not
   load: <message>", a later call retries; a chunk that 404s after a deploy says "A newer version is available:
   reload".
 - `preload: true` loads it after `ready`, idle.

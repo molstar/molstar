@@ -258,7 +258,7 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 - **Adds**: `geometry.export` (GLB, STL, OBJ, USDZ; visible objects only).
 - **Place**: export section "Geometry".
 - **UI**: format select with what each keeps, file name, Download with progress "Exporting object 3/12" and Cancel;
-  unavailable with nothing shown or no canvas (EC-196, EC-192).
+  `blocked` with nothing shown or no canvas (EC-196, EC-192).
 - **Mock**: `Struct*/Extensions/Geometry export/Mock`.
 
 #### Interactions — planned, F-EXT-INTER-1

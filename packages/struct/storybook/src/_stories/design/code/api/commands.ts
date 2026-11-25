@@ -28,19 +28,15 @@ import type {
 } from './formats.js';
 import type { StructModels } from './models.js';
 import type { PresetApplyMode } from './presets.js';
-import type { StructResult } from './reporting.js';
+import type { StructCommandResult, StructResult } from './reporting.js';
 import type { StructOrigin } from './security.js';
 import type { SavedFile, SessionOpenArgs, SessionOpenReport, SessionSaveArgs } from './session.js';
 import type { FocusOptions, Granularity, Ref, Target, TargetInput, TargetReader } from './target.js';
 
-/** What a command's `run`, `when` and params see. */
+/** What a command's `run`, `when` and params see: the plugin's, the same for every run (a run's own is its options). */
 export interface StructCommandContext {
   readonly models: StructModels;
   readonly targets: TargetReader;
-  /** Who asked (the security design): a load runs its reads in a scope carrying it. */
-  readonly origin: StructOrigin;
-  /** A long run's progress: updates its task, heard by the caller through `onProgress`. */
-  progress(p: { current: number; max: number; label?: string }): void;
 }
 
 /** What a dry run answers: what would change, changing nothing. */
@@ -50,10 +46,14 @@ export interface SceneDiff {
   changed: readonly Ref[];
 }
 
+/** What a command's `run` returns: `@molstar/ui`'s `CommandResult`, its `data` the caller's typed `value`. */
+export type StructCommandReturn<R> = StructCommandResult & { data?: R };
+
 /**
  * A Struct* command: `@molstar/ui`'s `CommandDefinition` over the plugin's context, with what the plugin needs beside
- * it. Its `run` returns a typed `StructResult`; the plugin adapts it to the manager's `CommandResult` at registration.
- * The base's `view` ("open where it lives") is the viewer's, mapped by the viewer spec, never in a plugin definition.
+ * it. Its `run` returns ui's `CommandResult` with typed `data`, and fails by throwing a coded error (`failed`, its code
+ * the result's `detail`); it gets the run's options as a fourth argument. The base's `view` ("open where it lives") is
+ * the viewer's, mapped by the viewer spec, never in a plugin definition.
  */
 export interface StructCommand<P extends object = object, R = unknown>
   extends Omit<CommandDefinition<StructCommandContext>, 'run' | 'view'> {
@@ -74,7 +74,13 @@ export interface StructCommand<P extends object = object, R = unknown>
   needs?: readonly string[];
   /** Kept in the record of runs (default true). */
   record?: boolean;
-  run(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<StructResult<R>>;
+  /** `options`: who asked (`origin`: the read scope, the `safe` check), the gesture, `onProgress` (updates the task). */
+  run(
+    args: P,
+    ctx: StructCommandContext,
+    signal: AbortSignal,
+    options: StructRunOptions,
+  ): Promise<StructCommandReturn<R>>;
 }
 
 /** A command's typed record (the commands design, Consequences: `defineCommands` returning a typed record). */
@@ -82,15 +88,27 @@ export declare function defineCommands<const T extends Record<string, StructComm
 
 /**
  * A Struct* run's options: `@molstar/ui`'s `CommandRunOptions` (`signal`: the caller's cancellation, the result
- * `aborted`, the checkpoint restored; `dryRun`: what would change, changing nothing) and what the plugin adds.
+ * `aborted`, the checkpoint restored; `dryRun`: what would change, changing nothing) with slice 1's `@molstar/ui`
+ * additions, `origin`, `gesture` and `onProgress` (standing here until they land; ui types `origin` as a string),
+ * passed to the command as `run`'s fourth argument. Not `confirm`: a destructive command takes it in its args.
  */
 export interface StructRunOptions extends CommandRunOptions {
+  /** Who asked (the security design): a load runs its reads in a scope carrying it; a link runs only `safe` commands. */
   origin?: StructOrigin;
-  /** A destructive run asked first (`confirm`) runs again with this. */
-  confirm?: boolean;
   /** Runs with the same gesture id and `coalesce` key are one undo step. */
   gesture?: string;
+  /** A long run's progress; the manager also writes it to the run's task. */
   onProgress?(p: { current: number; max: number; label?: string }): void;
+}
+
+/** A group's checkpoint, the host's (`@molstar/ui` has no history): a slice 1 `@molstar/ui` addition. */
+export interface CommandGroupHooks {
+  /** Before `fn`: take the checkpoint. */
+  begin(label: string): void | Promise<void>;
+  /** `fn` resolved and every inner run succeeded: one history step. */
+  commit(): void | Promise<void>;
+  /** An inner run failed, `fn` threw, or the signal aborted: restore the checkpoint. */
+  rollback(): void | Promise<void>;
 }
 
 // --- The command table ---------------------------------------------------------------------------------------------
@@ -514,7 +532,7 @@ export type RunResult<K extends string, O extends StructRunOptions> = K extends 
 
 /**
  * `plugin.commands`: `@molstar/ui`'s `CommandManager` itself (its `describe` as it is), its `run` typed by the command
- * table, with `group` (the packages design, the `@molstar/ui` additions).
+ * table, with `group`, a slice 1 `@molstar/ui` addition (the packages design, the `@molstar/ui` additions).
  */
 export type StructCommandManager = Omit<CommandManager<StructCommandContext>, 'run'> & {
   /** Run with given args, no invocation: the menu's checks (params, `when`, `needs`, formats, `check`), then the run. */
@@ -522,8 +540,12 @@ export type StructCommandManager = Omit<CommandManager<StructCommandContext>, 'r
     id: K,
     ...rest: RunRest<K, O>
   ): Promise<StructResult<RunResult<K, O>>>;
-  /** Several commands as one history step, all or nothing. */
-  group<R>(label: string, fn: () => Promise<R>): Promise<StructResult<R>>;
+  /**
+   * Several runs as one history step, all or nothing, one outcome: the group takes the lane; runs inside that pass its
+   * `signal` run inline in it; any other lane run from inside a lane run is `blocked`. `hooks` default to the
+   * plugin's checkpoint, installed when it makes its manager.
+   */
+  group<R>(label: string, fn: (signal: AbortSignal) => Promise<R>, hooks?: CommandGroupHooks): Promise<StructResult<R>>;
 };
 
 // --- plugin.api: generated from the table ---------------------------------------------------------------------------
