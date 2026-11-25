@@ -4,7 +4,7 @@
 - [x] GATE 0 ("As recommended"): the plan agreed, its eleven questions answered (the author's words in the tick's commit)
 
 <!-- Stage A: what every area binds (waves 1–2) -->
-- [ ] **GROUP** (`briefs/group.md`, strong) ui's `group` with a bound `run`; `origin`, `gesture`, `onProgress` as `run`'s fourth argument; `changed?`; `when`/`check` as `detail`; ui `commands/_spec` §4.6–4.7
+- [x] **GROUP** (`2b94aef06`) (`briefs/group.md`, strong) ui's `group` with a bound `run`; `origin`, `gesture`, `onProgress` as `run`'s fourth argument; `changed?`; `when`/`check` as `detail`; ui `commands/_spec` §4.6–4.7
 - [ ] **ENGINE** (`briefs/engine.md`, strong) the engine spec, the bridge, ports, settle and its counters, attach after load
 - [x] **SIZES** (`b9ac59285`) (`briefs/sizes.md`, fast) the seq viewer's size green; ui's and Struct\*'s size commands
 - [ ] **CORE** (`briefs/core.md`, strong) `createStructPlugin`, the specs, the runner over `group`, `plugin.api`, the conformance suite, the log, `testStructPlugin()`, the `_spec` skeleton, startup, heap and checkpoint tests

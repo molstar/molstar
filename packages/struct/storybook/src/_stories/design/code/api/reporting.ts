@@ -30,13 +30,8 @@ export interface StructIssue {
   source?: string;
 }
 
-/**
- * `@molstar/ui`'s `CommandResult` with `changed`, a `@molstar/ui` addition of slice 1 (standing here until it lands).
- */
-export interface StructCommandResult extends CommandResult {
-  /** False: nothing changed and no step was added (a duplicate, a value already set). */
-  changed?: boolean;
-}
+/** A command's result: `@molstar/ui`'s `CommandResult` (`changed: false` is never a history step). */
+export type StructCommandResult = CommandResult;
 
 /**
  * A run's result: `@molstar/ui`'s `RunOutcome`, never thrown; `value` the command's typed result, `detail.code` a
