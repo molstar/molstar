@@ -899,8 +899,9 @@ opening a session never changes a preference.
 
 - `storage.list` (read), `storage.forget({ store, id? })` and `storage.clear({ confirm })`: all through the port, all
   headless, never undone (effect `view`). Only Forget everything asks: without `confirm` its check refuses it
-  (`invalid`). An empty `id` is no id: the whole store. Forgetting `settings`, `keymap` or `layout` resets the running
-  values of their areas: what is shown is what is kept.
+  (`invalid`, `field: 'confirm'`); forgetting a preference store by `id` is refused the same way (`field: 'id'`). An
+  empty `id` is no id: the whole store. Forgetting `settings`, `keymap` or `layout` resets the running values of their
+  areas: what is shown is what is kept.
 - `settings.get({ area? })` and `settings.set({ area, values })`: preferences only, never an undo step and never safe. A
   patch is checked deeply by its area's params (`@molstar/ui`'s `checkArgs`: unknown names fail with the allowed keys,
   values out of range with the range); "already so" is `changed: false` and keeps nothing. A kept area that no longer

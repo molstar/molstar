@@ -329,9 +329,9 @@ keeps its state (a canvas is not rebuilt).
   `data-tip-row`) goes outside the view it is in, on the side with room (a docked group's: toward the main area), never
   over the view; with no room on either side, none. A row's card shows from a pointer over its text or the keyboard's
   focus on the row.
-- **Tooltip groups** (ux-principles §6): a tip waits `ShowDelayMs` for the first anchor of a group; while it is shown, or
-  within `GroupGraceMs` (300 ms) of its hiding, the next anchor **of the same group** shows at once. Another group's, or
-  one with none, waits (and ends the tip shown). A group is the nearest ancestor with `data-tip-group`
+- **Tooltip groups** (ux-principles §6): a tip waits `ShowDelayMs` for the first anchor of a group; while it is shown,
+  or within `GroupGraceMs` (300 ms) of its hiding, the next anchor **of the same group** shows at once. Another group's,
+  or one with none, waits (and ends the tip shown). A group is the nearest ancestor with `data-tip-group`
   (`data-tip-group="none"` opts a container out), else an implicit one: `role` toolbar, menu, menubar, listbox, tree,
   tablist, grid or list, and `ul`/`ol`. The keyboard's focus always shows at once. Why: scanning a toolbar or a list
   reads tip after tip; an instant tip on an unrelated part the pointer only crosses is noise.

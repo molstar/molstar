@@ -273,6 +273,23 @@ describe('run(id, args, options)', () => {
       message: 'Clearing loses 3 steps.',
       detail: { code: 'app.command.confirm-required' },
     });
+    // A refusal's `field` is the outcome's and the form's.
+    const named = make([
+      {
+        id: 't.f',
+        title: 'F',
+        category: 'T',
+        check: () => ({ message: 'No.', code: 'a.b', field: 'x' }),
+        run: () => ({}),
+      },
+    ]).manager;
+    expect(await named.run('t.f')).toEqual({
+      ok: false,
+      code: 'invalid',
+      message: 'No.',
+      field: 'x',
+      detail: { code: 'a.b' },
+    });
     expect(await manager.run('t.clear', { confirm: true })).toMatchObject({ ok: true, message: 'Cleared' });
     // describe: the message as the reason, the object as the detail.
     expect(manager.describe('t.image')).toEqual({ available: false, reason: 'Needs a canvas.', detail: needs });

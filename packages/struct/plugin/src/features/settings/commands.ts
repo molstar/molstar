@@ -81,6 +81,11 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
       store: PD.Select<StoreName>('settings', PD.arrayToOptions(StoreNames as StoreName[])),
       id: PD.Text(''),
     }),
+    // a preference is one value: an id names nothing in it
+    check: (args) =>
+      args.id && preference(args.store)
+        ? { message: `${args.store} keeps no items to forget by id`, code: 'struct.storage.no-items', field: 'id' }
+        : undefined,
     async run(args) {
       // an empty id (a form's empty field) is no id: the whole store
       const id = args.id === '' ? undefined : args.id;
@@ -98,7 +103,14 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
     // never undone, and nothing in the scene changes (commands' effects: a preference is `view`)
     effect: 'view',
     params: () => ({ confirm: PD.Boolean(false) }),
-    check: (args) => (args.confirm ? undefined : 'Forget everything asks first: run it with confirm'),
+    check: (args) =>
+      args.confirm
+        ? undefined
+        : {
+            message: 'Forget everything asks first: run it with confirm',
+            code: 'struct.storage.confirm-required',
+            field: 'confirm',
+          },
     async run(args) {
       // `check` refuses it first (ui's `invalid`); a run that skipped the check still forgets nothing
       if (!args.confirm) throw new Error('Forget everything asks first: run it with confirm');

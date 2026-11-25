@@ -289,7 +289,7 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
     }
     try {
       const problem = refusalOf(this.command.check?.(this.args(), ctx));
-      return problem ? { message: problem.message } : undefined;
+      return problem ? { message: problem.message, ...(problem.field ? { field: problem.field } : {}) } : undefined;
     } catch (e) {
       return { message: errorMessage(e) };
     }
