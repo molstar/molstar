@@ -1,0 +1,84 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `plugin.models`: one set of reactive models, read-only from outside, each owned by one draft. Follows the draft
+// plugin-context.md (The models), with each row's owner: scene-model.md, selection.md, interaction.md, events.md,
+// canvas.md, themes.md, presets.md, formats.md, session.md, markdown.md, reporting.md.
+
+import type { ReadonlyState } from '@molstar/core/reactive';
+import type { HistoryModel } from '@molstar/ui/history/history-model';
+import type { AnimationModel, CamerasModel, DeviceSettings, ExportModel } from './canvas.js';
+import type { DragEvent, InputState } from './events.js';
+import type { AnnotationsModel, FormatsModel, LoadActionsModel, SessionSummaryModel } from './formats.js';
+import type { HighlightModel, HoverModel } from './interaction.js';
+import type { AudioModel } from './markdown.js';
+import type { PresetsModel } from './presets.js';
+import type { StructLog, TasksModel } from './reporting.js';
+import type { CellsModel, PropertiesModel, SceneModel, VolumesModel } from './scene.js';
+import type { SnapshotsModel } from './session.js';
+import type { FocusModel, Ref, SelectionModel } from './target.js';
+import type { LooksModel, RegistriesModel, ThemesModel } from './themes.js';
+
+/** `plugin.models.settings`: the composition's settings (by group) and the device preferences. */
+export interface SettingsModel {
+  readonly device: ReadonlyState<DeviceSettings>;
+  group(area: string): ReadonlyState<Readonly<Record<string, unknown>>>;
+}
+
+/** Rows and players over engine cells. */
+export type MeasurementsModel = ReadonlyState<
+  readonly {
+    ref: Ref;
+    kind: 'distance' | 'angle' | 'dihedral' | 'label' | 'orientation' | 'plane';
+    label: string;
+    visible: boolean;
+  }[]
+>;
+
+export interface TrajectoryModel {
+  frame(structure: Ref): ReadonlyState<{ frame: number; frames: number; playing: boolean } | undefined>;
+  readonly options: ReadonlyState<{ mode: 'loop' | 'palindrome' | 'once'; secondsPerPass: number }>;
+}
+
+/** `plugin.models`. */
+export interface StructModels {
+  readonly scene: SceneModel;
+  readonly cells: CellsModel;
+  readonly properties: PropertiesModel;
+  readonly selection: SelectionModel;
+  readonly focus: FocusModel;
+  readonly hover: HoverModel;
+  /** The drag in progress or none. */
+  readonly drag: ReadonlyState<DragEvent | undefined>;
+  /** The modifiers and buttons held now. */
+  readonly input: ReadonlyState<InputState>;
+  readonly highlight: HighlightModel;
+  readonly camera: CamerasModel;
+  readonly looks: LooksModel;
+  readonly themes: ThemesModel;
+  readonly registries: RegistriesModel;
+  readonly export: ExportModel;
+  readonly presets: PresetsModel;
+  readonly formats: FormatsModel;
+  readonly loadActions: LoadActionsModel;
+  readonly annotations: AnnotationsModel;
+  readonly snapshots: SnapshotsModel;
+  readonly audio: AudioModel;
+  readonly session: SessionSummaryModel;
+  /** Undo and redo: `@molstar/ui`'s `HistoryModel`. */
+  readonly history: HistoryModel;
+  readonly tasks: TasksModel;
+  readonly log: StructLog;
+  readonly settings: SettingsModel;
+  readonly measurements: MeasurementsModel;
+  readonly trajectory: TrajectoryModel;
+  readonly animation: AnimationModel;
+  readonly volumes: VolumesModel;
+  /** Any commit or task in flight. */
+  readonly busy: ReadonlyState<boolean>;
+  /** Extensions' models, under their id. */
+  readonly ext: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+}

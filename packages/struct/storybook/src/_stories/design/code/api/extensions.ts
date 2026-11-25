@@ -1,0 +1,224 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// An extension's viewer part and the one list of places it may use, each a contract (what it gives, what the default
+// UI draws, its lifecycle); the one editor registry. Follows the drafts extensions.md (The places), composition.md
+// (The viewer spec, closed slots) and commands.md (Parameter UI everywhere).
+
+import type { ViewRenderer } from '@molstar/ui/dom';
+import type { CommandFieldView, CommandFormView } from '@molstar/ui/components/command-menu/types';
+import type { IconName } from '@molstar/ui/components/icon/icon';
+import type { LabelProvider } from './interaction.js';
+import type { StructPlugin, StructView } from './plugin.js';
+import type { Ref, Target } from './target.js';
+
+/** What every place's view gets beside its own context. */
+export interface PlaceContext {
+  readonly plugin: StructPlugin;
+}
+
+/** A structure's "Other" group row; `opens` names the view it has elsewhere (an async command allowed). */
+export interface SceneRowPlace<M = Readonly<Record<string, unknown>>> {
+  place: 'scene-row';
+  id: string;
+  when(ctx: PlaceContext & { structure: Ref; models: M }): boolean;
+  label: string;
+  /** A reactive description line. */
+  line?: ViewRenderer<PlaceContext & { structure: Ref }>;
+  /** The eye: a command. */
+  eye?: string;
+  opens?: string;
+  /** The folded body. */
+  view?: ViewRenderer<PlaceContext & { structure: Ref }>;
+}
+
+export interface InspectorSectionPlace {
+  place: 'inspector-section';
+  id: string;
+  title: string;
+  when(node: Ref): boolean;
+  view: ViewRenderer<PlaceContext & { node: Ref }>;
+}
+
+/** In the rightmost panel's place, or floating over the canvas; never a third column. */
+export interface StagePanePlace {
+  place: 'stage-pane';
+  id: string;
+  title: string;
+  icon: IconName;
+  when?(plugin: StructPlugin): boolean;
+  /** The structure it is about: its picker's choice. */
+  view: ViewRenderer<PlaceContext & { view: StructView | undefined; structure: Ref | undefined }>;
+}
+
+export interface CardPlace {
+  place: 'card';
+  id: string;
+  title: string;
+  command: string;
+  view: ViewRenderer<PlaceContext>;
+}
+
+export interface CanvasOverlayPlace {
+  place: 'canvas-overlay';
+  id: string;
+  corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+  when?(plugin: StructPlugin): boolean;
+  view: ViewRenderer<PlaceContext & { view: StructView }>;
+}
+
+/** Claims canvas clicks from `tool.set` to `tool.clear`; a tool's clicks never change the selection. */
+export interface ToolModePlace {
+  place: 'tool-mode';
+  tool: string;
+  cursor: string;
+  hint: string;
+  icon: IconName;
+  onPick(target: Target, ctx: PlaceContext): void;
+}
+
+/** Rows of the atom menu, under its heading row (the target's label), after the built-in ones. */
+export interface AtomMenuRowsPlace {
+  place: 'atom-menu';
+  rows: readonly { label: string; when(target: Target): boolean; command: string; args?(target: Target): object }[];
+}
+
+/** A side of the export card's Image | Animation; the frame shared. */
+export interface ExportOutputPlace {
+  place: 'export-output';
+  id: string;
+  title: string;
+  command: string;
+  /** The encoder's constraints: the card refuses a request before Render. */
+  constraints?: { evenSize?: boolean; alpha?: boolean; maxFrames?: number };
+  view: ViewRenderer<PlaceContext & { frame: { width: number; height: number; crop?: object } }>;
+}
+
+export interface ExportSectionPlace {
+  place: 'export-section';
+  id: string;
+  title: string;
+  command: string;
+  needsCanvas: boolean;
+  view: ViewRenderer<PlaceContext>;
+}
+
+export interface HomeImportPlace {
+  place: 'home-import';
+  id: string;
+  title: string;
+  commands: readonly string[];
+  view: ViewRenderer<PlaceContext>;
+}
+
+export interface LoadOptionPlace {
+  place: 'load-option';
+  formats: readonly string[];
+  /** A load form's extra fields, by command id. */
+  fields?: Readonly<Record<string, ViewRenderer<PlaceContext>>>;
+}
+
+/** On the rail while `when` holds; always without one. Its own label is the tab's tooltip. */
+export interface RailTabPlace {
+  place: 'rail-tab';
+  id: string;
+  icon: IconName;
+  label: string;
+  when?(plugin: StructPlugin): boolean;
+  openOnAppearance?: boolean;
+  view: ViewRenderer<PlaceContext>;
+}
+
+export interface PalettePrefixPlace {
+  place: 'palette-prefix';
+  prefix: string;
+  rows(text: string, ctx: PlaceContext): readonly { title: string; command: string; args?: object }[];
+}
+
+export interface SequenceTrackPlace {
+  place: 'sequence-track';
+  id: string;
+  /** A Seq* track provider, by id. */
+  provider: string;
+  legend?: ViewRenderer<PlaceContext>;
+  coloring?: string;
+}
+
+export interface LabelLinePlace {
+  place: 'label-line';
+  provider: LabelProvider;
+}
+
+export interface SettingsSectionPlace {
+  place: 'settings-section';
+  id: string;
+  title: string;
+  when?(plugin: StructPlugin): boolean;
+  view: ViewRenderer<PlaceContext>;
+}
+
+/** The one list of places (registry entries and editors are their own entries). */
+export type PlaceContribution =
+  | SceneRowPlace
+  | InspectorSectionPlace
+  | StagePanePlace
+  | CardPlace
+  | CanvasOverlayPlace
+  | ToolModePlace
+  | AtomMenuRowsPlace
+  | ExportOutputPlace
+  | ExportSectionPlace
+  | HomeImportPlace
+  | LoadOptionPlace
+  | RailTabPlace
+  | PalettePrefixPlace
+  | SequenceTrackPlace
+  | LabelLinePlace
+  | SettingsSectionPlace;
+
+/** A scene row with its extension's models typed. */
+export declare function sceneRow<M = Readonly<Record<string, unknown>>>(
+  row: Omit<SceneRowPlace<M>, 'place' | 'label'> & { label?: string },
+): SceneRowPlace;
+
+/**
+ * The one editor registry, looked up in order: by command (its own form), by provider (a quick view and/or an editor:
+ * `representation:<name>`, `color-theme:<name>`, `volume-representation:<name>`, `custom-property:<name>`,
+ * `preset:<id>`, `animation:<name>`), by field format (`color`, `target`, `node`, `file`), by param type.
+ */
+export type EditorContribution =
+  | { by: 'command'; command: string; form: CommandFormView }
+  | {
+      by: 'provider';
+      provider: string;
+      quick?: ViewRenderer<PlaceContext & { values: object }>;
+      editor?: ViewRenderer<PlaceContext & { values: object; set(path: string, value: unknown): void }>;
+    }
+  | { by: 'format'; format: string; view: CommandFieldView }
+  | { by: 'type'; type: string; view: ViewRenderer<PlaceContext & { value: unknown; set(value: unknown): void }> };
+
+/** An inline renderer for a description's image form (`![](!color-swatch=#e66)`). */
+export interface MarkdownRendererContribution {
+  key: string;
+  render(args: Readonly<Record<string, string>>, ctx: PlaceContext): Node;
+}
+
+/** `@molstar/<ext>/struct-viewer`: the extension's viewer part. */
+export interface StructViewerExtension {
+  /** The same id as its `StructExtension`; a viewer part whose plugin part is missing fails creation. */
+  id: string;
+  places?: readonly PlaceContribution[];
+  editors?: readonly EditorContribution[];
+  /** Own forms by command id. */
+  forms?: Readonly<Record<string, CommandFormView>>;
+  markdown?: readonly MarkdownRendererContribution[];
+}
+
+/** A viewer part loaded when its UI first shows. */
+export interface LazyStructViewerExtension {
+  id: string;
+  load(): Promise<StructViewerExtension>;
+}

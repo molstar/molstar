@@ -1,0 +1,289 @@
+import { Meta, Source } from '@storybook/addon-docs/blocks';
+
+import pluginContext from './code/examples/plugin-context.ts?raw';
+import composition from './code/examples/composition.ts?raw';
+import events from './code/examples/events.ts?raw';
+import selection from './code/examples/selection.ts?raw';
+import sceneModel from './code/examples/scene-model.ts?raw';
+import interaction from './code/examples/interaction.ts?raw';
+import themes from './code/examples/themes.ts?raw';
+import presets from './code/examples/presets.ts?raw';
+import session from './code/examples/session.ts?raw';
+import canvas from './code/examples/canvas.ts?raw';
+import reporting from './code/examples/reporting.ts?raw';
+import extensions from './code/examples/extensions.ts?raw';
+import customPanel from './code/examples/views-custom-panel.ts?raw';
+
+import apiPlugin from './code/api/plugin.ts?raw';
+import apiSpec from './code/api/spec.ts?raw';
+import apiConfig from './code/api/config.ts?raw';
+import apiCommands from './code/api/commands.ts?raw';
+import apiModels from './code/api/models.ts?raw';
+import apiEvents from './code/api/events.ts?raw';
+import apiTarget from './code/api/target.ts?raw';
+import apiScene from './code/api/scene.ts?raw';
+import apiInteraction from './code/api/interaction.ts?raw';
+import apiThemes from './code/api/themes.ts?raw';
+import apiPresets from './code/api/presets.ts?raw';
+import apiSession from './code/api/session.ts?raw';
+import apiFormats from './code/api/formats.ts?raw';
+import apiCanvas from './code/api/canvas.ts?raw';
+import apiReporting from './code/api/reporting.ts?raw';
+import apiSecurity from './code/api/security.ts?raw';
+import apiPersistence from './code/api/persistence.ts?raw';
+import apiMarkdown from './code/api/markdown.ts?raw';
+import apiExtensions from './code/api/extensions.ts?raw';
+import apiViewer from './code/api/viewer.ts?raw';
+import apiEngine from './code/api/engine.ts?raw';
+
+<Meta title="Viewer/Design/Code" />
+
+# Code
+
+> **Provisional, for review.** The public API of `@molstar/struct-plugin` and `@molstar/struct-viewer`, written once
+> as TypeScript declarations, and every code example of the designs compiled against it. Nothing here runs and no
+> package imports it; it is type-checked with the storybook package, so two designs that disagree (a command's args, a
+> model's shape, an event's payload, a `Target`) fail the check now, not in the first slice.
+
+The declarations are in `src/_stories/design/code/api/`, one file per area; the examples in `code/examples/`, one per
+design. An example imports `../api/index.js` where a host would import `@molstar/struct-plugin` or
+`@molstar/struct-viewer`; what a host brings itself (its elements, its own views) is declared at the top of the file.
+
+## Examples
+
+### A plugin in Node, then with a canvas
+
+The headless plugin: commands, the typed API, a state read and subscribed, a canvas attached before the first load, an
+image; an extension that reaches the engine only through `engine` and `engineHook`.
+
+<Source code={pluginContext} language="ts" />
+
+### Compositions
+
+Two specs, ports shared by two plugins, a test's fixtures, the minimal spec, a custom UI over the headless plugin, the
+default viewer with one part replaced, and the app as the composition root.
+
+<Source code={composition} language="ts" />
+
+### Events
+
+A host's tooltip and panel, bindings replaced then listened to, every command and load logged, another view synced
+through states, not events.
+
+<Source code={events} language="ts" />
+
+### Targets and the selection
+
+Text and data as one `Target`, a named selection, an event's target passed straight back, `Loci` from the `loci` entry.
+
+<Source code={selection} language="ts" />
+
+### The scene model
+
+A host's structure list over the derived scene, a component from a query, an assembly switch, an extension's scene
+kind, a custom property on demand.
+
+<Source code={sceneModel} language="ts" />
+
+### Interaction
+
+An extension's label line, hover from a host's own list through the same pipeline as a pointer, the picking level for
+a measuring tool.
+
+<Source code={interaction} language="ts" />
+
+### Themes and layers
+
+Color by a theme, the session's palette, a color and a transparency over targets as style layers, painted previews
+computed headless.
+
+<Source code={themes} language="ts" />
+
+### Presets
+
+A pure preset (facts and params to nodes), applying it, a dry run of what it would change, a load naming its presets.
+
+<Source code={presets} language="ts" />
+
+### Sessions and snapshots
+
+Save and open, a headless v5 translation, an extension's translator with its kinds, a snapshot added and applied.
+
+<Source code={session} language="ts" />
+
+### Canvas, camera and images
+
+The look (committed) and the device (a preference), the camera, one image path, the export card's dry run, an
+animation stepped by the clock port.
+
+<Source code={canvas} language="ts" />
+
+### Reporting
+
+A host cancels a long load through its signal, and routes the log's errors to its own reporting.
+
+<Source code={reporting} language="ts" />
+
+### An extension's two entries
+
+The plugin part (commands, models, engine entries, session kinds) and the viewer part (a scene row with its typed
+models).
+
+<Source code={extensions} language="ts" />
+
+### A custom panel in 50 lines
+
+A host's panel against the public surface only, with one default part, the theme picker, mounted alone.
+
+<Source code={customPanel} language="ts" />
+
+## The API
+
+One file per area; each names the designs it follows.
+
+<details>
+<summary>`plugin.ts`: the object, its ports, views, settle; the testing entry</summary>
+
+<Source code={apiPlugin} language="ts" />
+
+</details>
+
+<details>
+<summary>`spec.ts`: the plugin spec, features and extensions, lazy stubs, the built-in features</summary>
+
+<Source code={apiSpec} language="ts" />
+
+</details>
+
+<details>
+<summary>`config.ts`: every `config.<area>.<item>`, with its default</summary>
+
+<Source code={apiConfig} language="ts" />
+
+</details>
+
+<details>
+<summary>`commands.ts`: `StructCommand`, `run`, the command table, `plugin.api`</summary>
+
+<Source code={apiCommands} language="ts" />
+
+</details>
+
+<details>
+<summary>`models.ts`: `plugin.models`</summary>
+
+<Source code={apiModels} language="ts" />
+
+</details>
+
+<details>
+<summary>`events.ts`: `plugin.events` and their payloads</summary>
+
+<Source code={apiEvents} language="ts" />
+
+</details>
+
+<details>
+<summary>`target.ts`: `Target`, the reader, the selection and focus</summary>
+
+<Source code={apiTarget} language="ts" />
+
+</details>
+
+<details>
+<summary>`scene.ts`: the scene model, kinds, components, properties</summary>
+
+<Source code={apiScene} language="ts" />
+
+</details>
+
+<details>
+<summary>`interaction.ts`: hover, highlight channels, label lines</summary>
+
+<Source code={apiInteraction} language="ts" />
+
+</details>
+
+<details>
+<summary>`themes.ts`: themes, previews, the palette, style layers, looks</summary>
+
+<Source code={apiThemes} language="ts" />
+
+</details>
+
+<details>
+<summary>`presets.ts`: presets, the registry, saved presets</summary>
+
+<Source code={apiPresets} language="ts" />
+
+</details>
+
+<details>
+<summary>`session.ts`: save, open, snapshots, the v5 translator</summary>
+
+<Source code={apiSession} language="ts" />
+
+</details>
+
+<details>
+<summary>`formats.ts`: loads, formats, load actions, the session summary</summary>
+
+<Source code={apiFormats} language="ts" />
+
+</details>
+
+<details>
+<summary>`canvas.ts`: the look and the device, the camera, the image path, the export model</summary>
+
+<Source code={apiCanvas} language="ts" />
+
+</details>
+
+<details>
+<summary>`reporting.ts`: results, codes, tasks, the log</summary>
+
+<Source code={apiReporting} language="ts" />
+
+</details>
+
+<details>
+<summary>`security.ts`: origins and the read policy</summary>
+
+<Source code={apiSecurity} language="ts" />
+
+</details>
+
+<details>
+<summary>`persistence.ts`: the storage port</summary>
+
+<Source code={apiPersistence} language="ts" />
+
+</details>
+
+<details>
+<summary>`markdown.ts`: links, the link table, audio</summary>
+
+<Source code={apiMarkdown} language="ts" />
+
+</details>
+
+<details>
+<summary>`extensions.ts`: the viewer part, the places, the editor registry</summary>
+
+<Source code={apiExtensions} language="ts" />
+
+</details>
+
+<details>
+<summary>`viewer.ts`: the viewer spec, the DOM ports, parts mounted alone</summary>
+
+<Source code={apiViewer} language="ts" />
+
+</details>
+
+<details>
+<summary>`engine.ts`: the engine's types, opaque</summary>
+
+<Source code={apiEngine} language="ts" />
+
+</details>

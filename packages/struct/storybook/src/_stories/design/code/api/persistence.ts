@@ -1,0 +1,25 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// What is kept between visits, through the storage port: stores, keys, versions, budgets, failures. Follows the draft
+// persistence.md.
+
+/** `options.storage`: the plugin keeps nothing by default (in memory for the run). */
+export interface StructStorage {
+  get<T>(key: string): Promise<T | undefined>;
+  /** Rejects with `struct.storage.full` or `struct.storage.unavailable`. */
+  set<T>(key: string, value: T): Promise<void>;
+  remove(key: string): Promise<void>;
+  keys(prefix: string): Promise<string[]>;
+  estimate?(prefix: string): Promise<{ bytes: number }>;
+  /** Small values needed before the first paint (the theme). */
+  readSync?<T>(key: string): T | undefined;
+}
+
+/** The stores, under `<persistKey>/<store>/v<version>[/<id>]`. */
+export type StoreName = 'settings' | 'keymap' | 'layout' | 'presets' | 'sessions' | 'restore';
+
+export type StorageCode = 'struct.storage.unavailable' | 'struct.storage.full';

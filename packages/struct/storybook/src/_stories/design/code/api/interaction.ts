@@ -1,0 +1,70 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// One hover target from every surface, highlight channels and marks, the label-line registry. Follows the draft
+// interaction.md (with events.md's states and selection.md's channel table).
+
+import type { ReadonlyState } from '@molstar/core/reactive';
+import type { ResolvedTarget, Target } from './target.js';
+
+/** A surface: 'canvas', 'scene', 'sequence', 'selection', 'command', or an extension's by its id ('pae'). */
+export type Surface = 'canvas' | 'scene' | 'sequence' | 'selection' | 'command' | (string & {});
+
+export interface HoverState {
+  surface: Surface;
+  viewId?: string;
+  target: Target;
+  label: string;
+}
+
+/** `plugin.models.hover`: the current hover per surface and view, and the merged `current`. */
+export interface HoverModel {
+  readonly current: ReadonlyState<HoverState | undefined>;
+  on(surface: Surface, viewId?: string): ReadonlyState<HoverState | undefined>;
+}
+
+/** 'hover', 'link', 'preview', 'search', 'measurement', or `marks.<owner>`. */
+export type HighlightChannel =
+  | 'hover'
+  | 'link'
+  | 'preview'
+  | 'search'
+  | 'measurement'
+  | `marks.${string}`
+  | (string & {});
+
+/** `plugin.models.highlight`: the channels' targets (one 3D mark in v6) and the marks per owner. */
+export interface HighlightModel {
+  readonly channels: ReadonlyState<ReadonlyMap<HighlightChannel, Target>>;
+  readonly marks: ReadonlyState<
+    ReadonlyMap<string, readonly { target: Target; tone: 'primary' | 'secondary'; dim: boolean }[]>
+  >;
+}
+
+/** Plain text, never markup; parts a view lays out as a table. */
+export interface LabelLine {
+  text: string;
+  parts?: readonly { label: string; value: string }[];
+  tone?: 'normal' | 'muted' | 'warning';
+}
+
+export interface LabelContext {
+  /** The numbering a person reads (`config.targets.numbering`). */
+  numbering: 'auth' | 'label';
+  /** The surface the hover came from. */
+  surface: Surface;
+}
+
+/** A hover label line (`StructFeature.labels`): the 3D label and Seq*'s card read the same registry. */
+export interface LabelProvider {
+  /** 'core.residue', 'ext:pdbe.validation'. */
+  id: string;
+  /** Higher first; per id `config.interaction.labels.priority`. */
+  priority?: number;
+  /** Lines of one group merge ("2 issues"). */
+  group?: string;
+  line(target: ResolvedTarget, ctx: LabelContext): LabelLine | undefined;
+}
