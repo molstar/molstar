@@ -43,7 +43,7 @@ describe('structure.apply-preset (F-STRUCT-5)', () => {
     });
     expect(r.changed).toBe(true);
     expect(p.models.history.steps.value.length).toBe(steps + 1);
-    expect(p.models.history.steps.value.at(-1)!.label).toBe('Preset: Polymer and ligand');
+    expect(p.models.history.steps.value[0].label).toBe('Preset: Polymer and ligand');
     // 1CBS has a polymer, a ligand (REA) and water; the empty components were dropped
     expect(labels()).toEqual(['Polymer', 'Ligand', 'Water']);
     for (const c of components()) expect(c.tags).toContain('preset:polymer-and-ligand');
