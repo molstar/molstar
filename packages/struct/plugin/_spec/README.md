@@ -537,7 +537,26 @@ is an address form: `all`, `selection` (the live selection, read at run time), `
 
 ### Tasks
 
-_CMD writes this section._
+`plugin.models.tasks` (`StructTasksModel`, `src/models/tasks.ts`): what is running, `byId` (a keyed state), `list` in
+start order, `busy`, `children(id)`, `cancel(id)`; never a history step.
+
+- **A command run is a task** (`run:<n>`, `run` the id `plugin.events.command` carries), labelled by its title, from the
+  runner's start to its end; a group is one (its label). Its `progress` is what the command reports through its options'
+  `onProgress` (the runner passes one that updates the task, then the manager's and the caller's).
+- **Parent and children come from the runner**, not `@molstar/ui`'s `runs` (which has no parent link): a run given
+  another run's signal is that run's child, a run carrying the open group's scope the group's; the engine's tasks (the
+  bridge's `tasks`) during a lane run are its children (`engine:<n>`), outside any run roots that cannot stop.
+- **Cancel is the signal only** (F-LOG-3): `cancel(id)` walks to the root and aborts it, a run through the manager's
+  `cancel` (its outcome `aborted`), a host task through its own controller, every descendant with its own; a run whose
+  definition says `cancellable: false` is listed without Cancel (`cancel` false). The run's `@molstar/ui` id is the
+  newest run of its command in `runs` not yet a task's, read when the runner starts it.
+- **`plugin.runTask`**: a core `Task` (its progress tree's root is the task's progress, the signal requests its abort)
+  or a label and an async function given `{ progress, signal }`; `options`: `signal` (the caller's, aborting it too),
+  `cancellable` (true), `parent` (default the lane run it is called in). An abort rejects with `struct.task.aborted`,
+  never logged; a failure is logged (`struct.task.failed`, at error) and rejects with its error.
+- **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
+  `started` (the plugin's clock); until `@molstar/ui`'s status tasks have parent and children, the status column shows
+  roots with their children's progress folded in.
 
 ### Codes
 
@@ -731,6 +750,8 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.menu.prefix-failed`             | issue     | The menu prefixes of "{owner}" failed: {message}                        | a part's `menu.prefixes` threw while the menu model was made: its prefixes are left out                                                |
 | `struct.keys.missing-command`           | issue     | Keys skipped, their commands not composed: {keys}                       | a host's or a person's keys naming commands the composition lacks (not a generated id): one issue, again when the set changes (EC-390) |
 | `struct.keys.invalid`                   | issue     | Keys skipped, not keys: {keys}                                          | a key in the keys table that reads as no key (`mod+`, an unknown modifier)                                                             |
+| `struct.task.aborted`                   | aborted   | The task "{label}" was cancelled                                        | `plugin.runTask`'s promise rejects with it when the task's signal aborts; never logged as an error                                     |
+| `struct.task.failed`                    | issue     | The task "{label}" failed: {message}                                    | `plugin.runTask`'s work threw (not an abort): logged at error, and its promise rejects with the throw                                  |
 
 ## Errors
 

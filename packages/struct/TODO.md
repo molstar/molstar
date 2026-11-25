@@ -2,6 +2,12 @@
 
 - **Run ids in `plugin.events.command`** (HOVER, slice-1): a group's inner runs report their own run ids until
   `@molstar/ui`'s `CommandRun` has a parent link (slice-2).
+- **Tasks and `@molstar/ui`'s runs** (CMD, slice-1): `models.tasks` takes parent and children from the runner's frames,
+  so it needs no ui link; a task's Cancel finds its ui run as the newest of its command not yet a task's. A `runner` id
+  (or the parent link) on ui's `CommandRun` would replace that lookup (slice-2, with the run-parent link).
+- **Keys in `@molstar/ui`'s keymap** (CMD, slice-1): the plugin's keys are `core.behavior.keys`; ui's `Keymap`,
+  `KeysModel` and the menu rows' caps still read a command's one `shortcut` and their own layers. The viewer feeds ui
+  the plugin's keymap (`models.keys`), or ui takes several keys per command (packages.md's row; slice-2).
 - **`@molstar/ui`'s `LogEntry` gains `code`, `context`, `action`, `count`**: then the plugin's extras map goes
   (slice-2).
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.

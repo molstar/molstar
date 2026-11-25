@@ -50,8 +50,12 @@ const KeysTest: StructFeature = {
       prefixes: ['keys-test.gen'],
       make: () => (made ? [command('keys-test.gen.one')] : []),
     });
-    generated = lazy;
-    return () => lazy.dispose();
+    // the file's plugin's (made first): another plugin of a test never takes it
+    generated ??= lazy;
+    return () => {
+      lazy.dispose();
+      if (generated === lazy) generated = undefined;
+    };
   },
 };
 

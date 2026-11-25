@@ -903,6 +903,16 @@ export const CommandSurfaceCodes = {
     message: 'Keys skipped, not keys: {keys}',
     when: 'a key in the keys table that reads as no key (`mod+`, an unknown modifier)',
   },
+  'struct.task.aborted': {
+    class: 'aborted',
+    message: 'The task "{label}" was cancelled',
+    when: "`plugin.runTask`'s promise rejects with it when the task's signal aborts; never logged as an error",
+  },
+  'struct.task.failed': {
+    class: 'issue',
+    message: 'The task "{label}" failed: {message}',
+    when: "`plugin.runTask`'s work threw (not an abort): logged at error, and its promise rejects with the throw",
+  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** Every code: the areas' tables (each lane adds its own at its merge). */

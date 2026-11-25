@@ -44,6 +44,7 @@ import type { SettleOptions, SettleResult, SettleSource } from './engine/settle.
 import { codeMessage } from './reporting/codes.js';
 import type { StructSceneModel } from './models/scene.js';
 import type { SettingsModel } from './features/settings/settings-model.js';
+import { type RunTask, StructTasks } from './models/tasks.js';
 import { StructTargetReader } from './selection/reader.js';
 import type { TargetReader } from './selection/types.js';
 import { codedError, isCodedError } from './reporting/errors.js';
@@ -107,6 +108,11 @@ export interface StructPlugin {
   attachCanvas(host: CanvasHost, options?: { id?: string }): Promise<StructView>;
   /** The view, else every view; the scene stays. */
   detachCanvas(view?: StructView | string): void;
+  /**
+   * A host's own work as a task (in `models.tasks`, shown and cancelled as a command's; never a history step): a core
+   * `Task`, or a label and an async function (plugin › Reporting › Tasks).
+   */
+  readonly runTask: RunTask;
   /** Stops what is in flight, then disposes creation backwards, awaiting each feature's disposal. */
   dispose(): Promise<void>;
 }
@@ -256,7 +262,21 @@ export async function createStructPlugin(
     undo.push(() => runner.dispose());
     scopeLate = () => runner.scope();
     const ext: Record<string, Readonly<Record<string, object>>> = {};
-    const models: Record<string, unknown> = { history: runner.history, log: log.model, ext };
+    // What is running (plugin › Reporting › Tasks): the runner's runs and groups, the engine's tasks, a host's own.
+    const tasks = new StructTasks({
+      commands: () => commands,
+      now: () => host.clock.now(),
+      lane: () => runner.current(),
+      report: (issue) => log.report(issue),
+    });
+    runner.tasks = tasks;
+    const engineTasks = host.bridge.tasks.listen(() => tasks.engine(host.bridge.tasks.value));
+    undo.push(() => {
+      engineTasks();
+      runner.tasks = undefined;
+      tasks.dispose();
+    });
+    const models: Record<string, unknown> = { history: runner.history, log: log.model, ext, tasks };
     // The target reader (plugin › Targets): the core's, with the composed features' keywords and languages.
     const targets = new StructTargetReader({
       config,
@@ -586,6 +606,7 @@ export async function createStructPlugin(
       commands,
       api: createApi((id, args, o) => manager.run(id, args, o)),
       behaviors: behaviorsApi(registry, (id, args, o) => manager.run(id, args, o)),
+      runTask: tasks.runTask,
       models: models as unknown as StructModels,
       targets,
       issues: log.issues,

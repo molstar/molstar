@@ -51,7 +51,9 @@ describe('generated commands', () => {
     expect(p.plugin.issues.value.slice(before).map((i) => i.code)).not.toContain('struct.binding.missing-command');
   });
 
+  // one test from load to clear: the file's tests run shuffled too
   it('F-CMD-11: loaded, one per chain and entity, made on demand; each selects what its id names', async () => {
+    await clearScene(p.engine);
     await load1cbs(p.engine);
     await p.settle();
     expect(generatedIds()).toEqual([
@@ -67,9 +69,8 @@ describe('generated commands', () => {
     expect(atoms()).toBe(22);
     expect(await commands().run('selection.set.chain.A')).toMatchObject({ ok: true });
     expect(atoms()).toBeGreaterThan(22);
-  });
 
-  it('their groups: Select › By entity (three), By chain hidden (one command, under the group minimum)', () => {
+    // their groups: Select › By entity (three), By chain hidden (one command, under the group minimum)
     commands().children(undefined);
     const ids = commands().groups.value.map((g) => g.id);
     expect(ids).toEqual(expect.arrayContaining(['select', 'select.by-entity']));
@@ -79,9 +80,8 @@ describe('generated commands', () => {
         .children('select.by-entity')
         .commands.map((m) => m.command.id),
     ).toHaveLength(3);
-  });
 
-  it('the scene cleared: made again on the next read, none left', async () => {
+    // the scene cleared: made again on the next read, none left
     await clearScene(p.engine);
     await p.settle();
     expect(commands().get('selection.set.chain.A')).toBeUndefined();

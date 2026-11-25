@@ -297,4 +297,18 @@ export async function eventProbes(plugin: StructPlugin) {
   void runs;
   // @ts-expect-error: the keymap is read-only
   plugin.models.keys.keymap.value.bindings.push({ command: 'x', keys: [], scope: 'global', layer: 'table' });
+
+  // Tasks (plugin › Reporting › Tasks): `runTask` resolves with the work's value.
+  const n: number = await plugin.runTask('Count', async (ctx) => {
+    ctx.progress('indeterminate');
+    return 1;
+  });
+  void n;
+  // @ts-expect-error: the value is the work's (a number), not a string
+  const text: string = await plugin.runTask('Count', async () => 1);
+  void text;
+  // @ts-expect-error: progress is { current, max } or 'indeterminate'
+  await plugin.runTask('Bad', async (ctx) => ctx.progress({ done: 1 }));
+  // @ts-expect-error: the tasks are read-only: no `set`
+  plugin.models.tasks.byId.set('x', undefined);
 }
