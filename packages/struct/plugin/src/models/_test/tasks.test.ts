@@ -5,6 +5,7 @@
  */
 
 import { Task } from '@molstar/core/task';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructPluginInternals } from '../../plugin.js';
@@ -32,6 +33,25 @@ const waitStarted = async () => {
   await gate?.started;
 };
 
+/** The lane runs' gates by name: opened by the test, an abort rejects. */
+const lanes = new Map<string, () => void>();
+const lane = (id: string): StructCommand<{ name: string }> => ({
+  id,
+  title: id,
+  category: 'Test',
+  effect: 'output',
+  params: () => ({ name: PD.Text('') }),
+  run: (args, _ctx, signal) =>
+    new Promise((resolve, reject) => {
+      lanes.set(args.name, () => resolve({ message: args.name }));
+      signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    }),
+});
+const opened = async (name: string) => {
+  for (let i = 0; i < 50 && !lanes.has(name); i++) await Promise.resolve();
+  expect(lanes.has(name)).toBe(true);
+};
+
 let plugin: StructPluginInternals;
 let inside: Promise<unknown> | undefined;
 
@@ -53,6 +73,8 @@ const TasksTest: StructFeature = {
   title: 'Tasks test',
   commands: () => [
     slow('tasks-test.slow'),
+    lane('tasks-test.a') as StructCommand,
+    lane('tasks-test.x') as StructCommand,
     slow('tasks-test.stuck', { cancellable: false }),
     {
       id: 'tasks-test.commit',
@@ -79,6 +101,7 @@ beforeAll(async () => {
 });
 afterAll(() => plugin.dispose());
 beforeEach(() => {
+  lanes.clear();
   gate = undefined;
   inside = undefined;
 });
@@ -113,6 +136,23 @@ describe('tasks', () => {
     expect(plugin.models.tasks.cancel(only().id)).toBe(true);
     expect(await r).toMatchObject({ ok: false, code: 'aborted' });
     expect(list()).toEqual([]);
+  });
+
+  it('Cancel aborts its own run: X#1 started after A, not X#2 queued behind it', async () => {
+    const a = plugin.commands.run('tasks-test.a', { name: 'a' });
+    await opened('a');
+    const x1 = plugin.commands.run('tasks-test.x', { name: 'x1' });
+    const x2 = plugin.commands.run('tasks-test.x', { name: 'x2' });
+    lanes.get('a')?.();
+    expect(await a).toMatchObject({ ok: true });
+    await opened('x1');
+    const task = list().find((t) => t.label === 'tasks-test.x');
+    expect(task).toBeDefined();
+    expect(plugin.models.tasks.cancel(task!.id)).toBe(true);
+    expect(await x1).toMatchObject({ ok: false, code: 'aborted' });
+    await opened('x2');
+    lanes.get('x2')?.();
+    expect(await x2).toMatchObject({ ok: true, message: 'x2' });
   });
 
   it('a command that cannot be cancelled says so: no Cancel', async () => {

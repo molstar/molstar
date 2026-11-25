@@ -140,10 +140,16 @@ export class StructTasks implements StructTasksModel, RunTasks {
 
   begin(frame: RunFrame, label: string, parent: number | undefined, cancellable: boolean, uiCommand: string): void {
     const id = runTaskId(frame.run);
-    // its `@molstar/ui` run: the newest of its command in `runs` not yet a task's (made just before the command runs)
+    // Its `@molstar/ui` run: the one of its command that is `running` and not yet a task's. Exact: the manager calls a
+    // command right after its run turns `running` (a beside run in the same tick as it is added, a lane run when the
+    // lane reaches it, one at a time), so no other unclaimed run of the command is running then; a queued one never is.
+    // (`CommandRun` carries no signal to match by: a ui run id or signal on it would make this a lookup, plugin ›
+    // Reporting › Tasks.)
     const runs = this.#o.commands().runs.value;
     let ui: number | undefined;
-    for (const r of runs) if (r.command.id === uiCommand && !this.#claimed.has(r.id) && (ui ?? -1) < r.id) ui = r.id;
+    for (const r of runs)
+      if (r.command.id === uiCommand && r.status === 'running' && !this.#claimed.has(r.id) && (ui ?? Infinity) > r.id)
+        ui = r.id;
     if (ui !== undefined) {
       const uiId = ui;
       this.#claimed.add(uiId);
