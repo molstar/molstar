@@ -56,6 +56,10 @@ more submodules will follow. Its first is the viewer, a new implementation built
 - **Principles**: "keep in mind all the rules we have for testing, performance etc already in the principles."
 - **Parametrized** (2026-11-24, on `settle()`'s fixed timeout): "should it get a parameter instead? in general, things
   should be parametrized."
+- **Gate 0** (2026-11-25, on `execution/foundations/gate-0.md`): "ok, go as recommended and we amend as needed once
+  this actually runs. when in doubt, generally go with "configurable" route." Every item as recommended; where a
+  recommendation picks one option among reasonable ones, the pick is the default of a configuration item, not the only
+  way.
 - **Events and rxjs** (2026-11-24, missing an event layer on the plugin): "a way for users to hook up to hover events
   etc. [...] should be using core/src/reactive. Actually, we should move packages/plugin to core/src/reactive as part of
   this."

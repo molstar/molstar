@@ -1,5 +1,10 @@
 # Gate 0: the decision sheet
 
+**Answered** (the author, 2026-11-25): "ok, go as recommended and we amend as needed once this actually runs. when in
+doubt, generally go with "configurable" route." Every item below is decided as recommended; where a recommendation picks
+one of several reasonable options, the pick is the default of a configuration item (`config.<area>.<item>` or
+`viewerSpec.<area>.<item>`), the others its values.
+
 Gate 0 promotes the 24 drafts in [drafts/](drafts/README.md) into `design/`. Before that the author answers every
 question below. **Answer with "as recommended, except G-n: …"**; an item under _Already answered_ needs no answer unless
 it is wrong. The last three sections are an agent's work once the answers are in: the `@molstar/ui` table needs a yes or
