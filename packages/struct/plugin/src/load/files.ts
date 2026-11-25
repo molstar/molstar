@@ -6,8 +6,8 @@
 
 // The files dispatcher (plugin › Loading › Opening files): a gesture's files sorted by the format registry before
 // anything loads (each by its name, else its first bytes: only those are read), then run in the load's group, one
-// file read at a time: the session first (it replaces the scene), then MolViewSpec, then the data files, one step for
-// the gesture. What a session or a MolViewSpec makes it announces itself (`loaded`); the data files' event is the
+// file read at a time: the session first (it replaces the scene), then MolViewSpec, then the data files, then
+// SeqViewSpec (linked to what loaded before it), one step for the gesture. What a session or a MolViewSpec makes it announces itself (`loaded`); the data files' event is the
 // dispatcher's.
 
 import { Sniffable } from '@molstar/core/util/sniffable';
@@ -26,15 +26,17 @@ export interface FilesPlan {
   readonly session?: { readonly file: LoadFile; readonly format: RegisteredFormat };
   readonly mvs: readonly { readonly file: LoadFile; readonly format: RegisteredFormat }[];
   readonly data: readonly { readonly file: LoadFile; readonly format: RegisteredFormat }[];
+  /** SeqViewSpec files (`data.load-svs` composed): after the data, so they link to what the gesture loaded. */
+  readonly svs?: readonly { readonly file: LoadFile; readonly format: RegisteredFormat }[];
   readonly opened: LoadFilesResult['opened'];
   readonly issues: readonly StructIssue[];
 }
 
 /**
  * The sorting: each file detected (its name, else its first bytes, its size checked first); the first session opens,
- * the others are said (EC-56); MolViewSpec files merge into one load (`config.files.mvsMultiple`); a SeqViewSpec or a
- * script is not here yet; an unknown file is an issue and the rest still load (EC-55); nothing loadable at all fails
- * as the first unknown.
+ * the others are said (EC-56); MolViewSpec files merge into one load (`config.files.mvsMultiple`); a SeqViewSpec
+ * opens through `data.load-svs` when the sequence feature is composed; a script is not here yet; an unknown file is an
+ * issue and the rest still load (EC-55); nothing loadable at all fails as the first unknown.
  */
 export async function planFiles(
   formats: FormatRegistry,
@@ -46,6 +48,7 @@ export async function planFiles(
   const sessions: { file: LoadFile; format: RegisteredFormat }[] = [];
   const mvs: { file: LoadFile; format: RegisteredFormat }[] = [];
   const data: { file: LoadFile; format: RegisteredFormat }[] = [];
+  const svs: { file: LoadFile; format: RegisteredFormat }[] = [];
   const opened: { name: string; as: Opened }[] = [];
   const issues: StructIssue[] = [];
   let failed: unknown;
@@ -77,6 +80,9 @@ export async function planFiles(
     } else if (f.category === 'mvs' && command) {
       mvs.push({ file, format: f });
       opened.push({ name, as: 'mvs' });
+    } else if (f.category === 'svs' && command) {
+      svs.push({ file, format: f });
+      opened.push({ name, as: 'svs' });
     } else if (f.command || f.category === 'svs' || f.category === 'script') {
       opened.push({ name, as: f.category === 'svs' || f.category === 'script' ? f.category : 'unknown' });
       const code = 'struct.data.unsupported-file';
@@ -96,14 +102,17 @@ export async function planFiles(
     issues.push({ code, severity: 'warning', message });
     mvs.splice(1);
   }
-  if (!sessions.length && !mvs.length && !data.length) {
+  if (!sessions.length && !mvs.length && !data.length && !svs.length) {
     if (failed) throw failed;
     throw formats.unknown(files.map((f) => `"${f.name}"`).join(', '));
   }
-  return { ...(sessions.length ? { session: sessions[0] } : {}), mvs, data, opened, issues };
+  return { ...(sessions.length ? { session: sessions[0] } : {}), mvs, data, svs, opened, issues };
 }
 
-/** The plan run in the load's group: the session first, then MolViewSpec (the later files' steps appended), then data. */
+/**
+ * The plan run in the load's group: the session first, then MolViewSpec (the later files' steps appended), then data,
+ * then SeqViewSpec (linked to what loaded before it).
+ */
 export async function runFiles(
   ctx: LoadContext,
   scope: StructGroupScope,
@@ -128,5 +137,6 @@ export async function runFiles(
   }
   for (const { file, format } of plan.data)
     add(await loadSource(ctx, scope, { file }, { ...options, format: format.id }));
+  for (const { file, format } of plan.svs ?? []) add(await openWith(ctx, scope, format, { file }, undefined));
   return out;
 }

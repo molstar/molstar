@@ -61,6 +61,7 @@ import type {
 import { DataLoads } from './features/data-loads/index.js';
 import { Trajectory } from './features/trajectory/index.js';
 import { Mvs } from './features/mvs/index.js';
+import { Sequence } from './features/sequence/index.js';
 import type { LoadAction, StructFormat } from './load/types.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
@@ -263,7 +264,8 @@ export type BuiltInFeatureId =
   | 'session'
   | 'snapshots'
   | 'look'
-  | 'hover';
+  | 'hover'
+  | 'sequence';
 
 /**
  * `overrides`, a closed set typed by the ids the composition can have (plugin › Composition › Parts): the behaviors'
@@ -337,6 +339,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       DataLoads,
       Trajectory,
       Mvs,
+      Sequence,
       Hover,
     ],
     extensions: [],
@@ -369,3 +372,4 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
 
 export { Core, Focus, Hover, Measurement, QueryLanguages, Security, Selection, Settings };
 export { DataLoads, Mvs, Trajectory };
+export { Sequence };

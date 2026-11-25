@@ -1,0 +1,550 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The sequence feature's chunk (plugin › Sequence): the headless Seq* viewer (composed here from Seq*'s headless
+// entry, never its default spec: no view, no story, no clock of its own), the structure adapter and its link, Seq*'s
+// history on the plugin's stack, and SeqViewSpec loading. Loaded at the first use of the feature.
+
+import type { Node } from '@molstar/core/repr/tree';
+import { Asset, type AssetManager } from '@molstar/core/util/assets';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { parseJson } from '@molstar/core/repr/codecs/json';
+import type { StructureElement } from '@molstar/model/model/structure/structure/element';
+import { Unit } from '@molstar/model/model/structure/structure/unit';
+import {
+  AddressingProvider,
+  type Archive,
+  archiveReader,
+  BuiltInRenderRegistry,
+  checkSeqSpec,
+  createSeqSpec,
+  createSeqViewer,
+  EditingProvider,
+  type EditContext,
+  type EditRunOptions,
+  type EditStep,
+  HoverProvider,
+  type Location,
+  linkStructure,
+  locationsEqual,
+  NavigateProvider,
+  readArchive,
+  type SeqHistory,
+  SeqRuntime,
+  type SeqViewer,
+  SelectProvider,
+  type StructureFacts,
+  type StructureSide,
+  structureFacts,
+} from '@molstar/seqx-viewer/headless';
+import type { StructOrigin, StructRunOptions } from '../../commands/types.js';
+import type { PendingWork } from '../../engine/settle.js';
+import { checkFileSize, fileBytes } from '../../load/pipeline.js';
+import { asStep } from '../../load/runs.js';
+import type { LoadResult } from '../../load/types.js';
+import { Changed } from '../../models/scene-edit.js';
+import type { Ref } from '../../models/scene-types.js';
+import { codeMessage } from '../../reporting/codes.js';
+import { codedError } from '../../reporting/errors.js';
+import { bundleTarget } from '../../selection/pick.js';
+import type { StructFeatureContext } from '../../spec.js';
+import type { HoverModel } from '../../models/hover.js';
+import { formatsOf } from '../data-loads/index.js';
+import {
+  buildLinkTable,
+  DescribedComplex,
+  describeStructure,
+  type LinkTable,
+  lociOfTarget,
+  rebindLinkTable,
+  targetOfLoci,
+} from './describe.js';
+import type { LoadSvsArgs, SequenceSaved, SequenceState } from './index.js';
+
+const decoder = new TextDecoder();
+const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+
+/** A Seq* edit waiting for its `sequence.edit` run. */
+interface WaitingEdit {
+  readonly work: (context: EditContext) => unknown;
+  readonly options: EditRunOptions<unknown>;
+  done: boolean;
+  value?: unknown;
+}
+
+/** The structure linked now: its table (once per structure, rebound by a frame) and the link's disposer. */
+interface Linked {
+  readonly ref: Ref;
+  readonly complex: string;
+  readonly table: LinkTable;
+  readonly dispose: () => void;
+}
+
+/** Who made a Seq* edit, as the plugin's origins say it (an agent's turn is the person's session). */
+const originOf = (kind: string): StructOrigin =>
+  kind === 'script' || kind === 'link' || kind === 'host' ? kind : 'person';
+
+/** A SeqViewSpec's complexes, by address (`/data/<id>`), with their names. */
+function complexesOf(root: Node): { address: string; name?: string }[] {
+  const out: { address: string; name?: string }[] = [];
+  for (const d of root.children ?? []) {
+    if (d.kind !== 'data') continue;
+    for (const c of d.children ?? []) {
+      if (c.kind !== 'complex' || !c.id) continue;
+      const name = c.params?.name;
+      out.push({ address: `/data/${c.id}`, ...(typeof name === 'string' ? { name } : {}) });
+    }
+  }
+  return out;
+}
+
+export class SequenceRuntime {
+  readonly viewer: SeqViewer;
+  readonly #ctx: StructFeatureContext;
+  readonly #state: SequenceState;
+  readonly #bump: () => void;
+  /** A whole root set by the plugin (a structure shown, a restore): not a change outside the history. */
+  #quiet = 0;
+  #contexts = 0;
+  readonly #active = new Set<number>();
+  readonly #edits = new Map<number, WaitingEdit>();
+  #link: Linked | undefined;
+  #archive: Archive | undefined;
+  /** Loads into the viewer in flight: a settle source. */
+  #loading = 0;
+  readonly #offs: (() => void)[] = [];
+  #disposed = false;
+
+  constructor(ctx: StructFeatureContext, state: SequenceState, bump: () => void) {
+    this.#ctx = ctx;
+    this.#state = state;
+    this.#bump = bump;
+    const reader: AssetReader = {
+      readBytes: (uri, signal) => this.#read(uri, signal),
+      readText: async (uri, signal) => decoder.decode(await this.#read(uri, signal)),
+    };
+    const history: SeqHistory = {
+      run: (step, work, options) => this.#run(step, work, options),
+      isActive: (c) => (c ? this.#active.has(c.id) : this.#quiet > 0),
+      // a spec change no run made: the plugin's earlier steps are unsafe (plugin › History)
+      outside: (reason) => ctx.models.history.invalidate(reason),
+      disposeWithViewer: false,
+    };
+    // the headless composition (plugin › Sequence, Viewer): the seq runtime and the core's layer types, the models'
+    // behaviors and the editing commands; no UI, no story (a jump is a cut), the plugin's stack
+    this.viewer = createSeqViewer({
+      registry: [{ kind: 'format-runtime', runtime: SeqRuntime }, ...BuiltInRenderRegistry],
+      behaviors: [
+        { provider: HoverProvider },
+        { provider: NavigateProvider },
+        { provider: SelectProvider },
+        { provider: AddressingProvider },
+        { provider: EditingProvider },
+      ],
+      ports: { assets: () => ({ reader }) },
+      history: () => history,
+    });
+    // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
+    this.#offs.push(ctx.engineData.listen(() => this.#follow()));
+  }
+
+  // ---- the history (plugin › Sequence, History) ----
+
+  /** Seq*'s edit as one step: a `sequence.edit` run of the plugin, or part of the run in progress. */
+  async #run<T>(step: EditStep, work: (c: EditContext) => T, options: EditRunOptions<T>): Promise<T> {
+    if (options.within && this.#active.has(options.within.id)) return work(options.within);
+    const id = ++this.#contexts;
+    const waiting: WaitingEdit = { work, options: options as EditRunOptions<unknown>, done: false };
+    this.#edits.set(id, waiting);
+    try {
+      const r = await this.#ctx.commands.run(
+        'sequence.edit',
+        { label: step.label, edit: id },
+        { origin: originOf(step.origin.kind) },
+      );
+      if (waiting.done) return waiting.value as T;
+      throw codedError(
+        'struct.sequence.edit-refused',
+        codeMessage('struct.sequence.edit-refused', { message: r.message }),
+      );
+    } finally {
+      this.#edits.delete(id);
+    }
+  }
+
+  /** `sequence.edit`'s run: the waiting edit's work, its spec commits the step's; a refused patch fails the step. */
+  applyEdit(id: number, label: string) {
+    const e = this.#edits.get(id);
+    if (!e) {
+      const code = 'struct.sequence.edit-refused';
+      throw codedError(code, codeMessage(code, { message: 'no such edit' }));
+    }
+    this.#active.add(id);
+    try {
+      e.value = e.work({ id });
+      e.done = true;
+    } finally {
+      this.#active.delete(id);
+    }
+    if (e.options.failed(e.value)) {
+      // the runner restores the checkpoint: the spec as it was
+      const code = 'struct.sequence.edit-refused';
+      throw codedError(code, codeMessage(code, { message: label }));
+    }
+    if (!e.options.changed(e.value)) return Promise.resolve({ changed: false, message: `${label}: no change` });
+    this.#bump();
+    return Promise.resolve({ ...Changed(label), label });
+  }
+
+  checkpoint(): SequenceSaved {
+    const s = this.#state;
+    // nothing shown yet: as before the viewer was made
+    if (!this.viewer.spec.loaded.value) return 'none';
+    return {
+      commit: this.viewer.spec.checkpoint(),
+      ...(s.structure.value ? { structure: s.structure.value } : {}),
+      ...(s.source.value ? { source: s.source.value } : {}),
+    };
+  }
+
+  /**
+   * A checkpoint restored (an undo, a redo, a failed run). A loaded SeqViewSpec and an edited description are the
+   * document: their commit comes back. A description is the view's (`sequence.show` is no step): before the viewer
+   * showed anything, or when the structure it described is gone, the band shows the structure it showed, else the
+   * first loaded, else nothing.
+   */
+  async restore(saved: SequenceSaved) {
+    const loaded = this.#structures();
+    const still = (ref: Ref | undefined) => (ref && loaded.includes(ref) ? ref : undefined);
+    if (saved !== 'none' && (saved.source === 'svs' || still(saved.structure))) {
+      await this.viewer.spec.restore(saved.commit);
+      this.#state.structure.set(saved.structure);
+      this.#state.source.set(saved.source);
+      this.#relink();
+      return;
+    }
+    const ref = still(this.#state.source.value === 'structure' ? this.#state.structure.value : undefined) ?? loaded[0];
+    if (ref === this.#state.structure.value && this.#state.source.value === 'structure') return this.#relink();
+    await this.show(ref);
+  }
+
+  /** Nothing shown (a restore to before the viewer showed anything). */
+  async clear() {
+    this.#unlink();
+    await this.#quietly(() => this.viewer.load(createSeqSpec().build()));
+    this.#state.structure.set(undefined);
+    this.#state.source.set(undefined);
+    this.#state.unlinked.set([]);
+  }
+
+  /** A whole root the plugin sets: `load` sets it synchronously (quiet), its sources open after (`settle`). */
+  async #quietly(work: () => Promise<void>) {
+    this.#loading++;
+    let opened: Promise<void>;
+    this.#quiet++;
+    try {
+      opened = work();
+    } finally {
+      this.#quiet--;
+    }
+    try {
+      await opened;
+    } finally {
+      this.#loading--;
+    }
+  }
+
+  // ---- what the band shows ----
+
+  /** `sequence.show`: a structure described to Seq* and linked, or nothing. */
+  async show(ref: Ref | undefined) {
+    if (!ref) return this.clear();
+    const structure = this.#ctx.models.scene.structureData(ref);
+    if (!structure) return;
+    const name = this.#ctx.models.scene.get(ref)?.label ?? ref;
+    this.#unlink();
+    await this.#quietly(() => this.viewer.load(describeStructure(structure, name)));
+    this.#state.source.set('structure');
+    this.#state.structure.set(ref);
+    this.#state.unlinked.set([]);
+    this.#relink();
+  }
+
+  // ---- SeqViewSpec (plugin › Sequence, Loading) ----
+
+  async loadSvs(args: LoadSvsArgs, run: { signal: AbortSignal; options: StructRunOptions; assets?: AssetManager }) {
+    const ctx = this.#ctx;
+    const formats = formatsOf(ctx.config)!;
+    const label = args.url?.split(/[?#]/)[0].split('/').pop() || args.file?.name || 'SeqViewSpec';
+    const step = await asStep({ ctx, formats }, label, run.signal, run.options, async (scope): Promise<LoadResult> => {
+      const bytes = await this.#bytesOf(args, run.assets);
+      let root: Node;
+      let archive: Archive | undefined;
+      let issues: LoadResult['issues'] = [];
+      let made: LoadResult = { made: [], structures: [], skipped: [], issues: [] };
+      if (isZip(bytes)) {
+        const read = await readArchive(bytes);
+        if (!read.archive) throw invalid(read.issues[0]?.message ?? 'not an archive');
+        archive = read.archive;
+        root = archive.spec;
+        // the structures an archive carries open as files, in the load's step (F-LOAD-8)
+        const files = [...archive.files]
+          .filter(([name]) => {
+            try {
+              const f = formats.detectByName(name);
+              return !!f && f.category === 'structure';
+            } catch {
+              return false;
+            }
+          })
+          .map(([name, data]) => ({ name, bytes: data }));
+        if (files.length) {
+          const r = await scope.run('data.load-files', { files });
+          if (!r.ok) throw codedError(r.detail?.code ?? 'struct.data.load-failed', r.message);
+          made = r.value as LoadResult;
+        }
+      } else {
+        const parsed = parseJson(decoder.decode(bytes));
+        if (!parsed.node || parsed.node.kind !== 'spec')
+          throw invalid(parsed.issues[0]?.message ?? 'the root is not a SeqViewSpec');
+        root = parsed.node;
+      }
+      this.#archive = archive;
+      this.#unlink();
+      // in the load's run: the root a commit of this step, never a change outside the history
+      await this.#quietly(() => this.viewer.load(root));
+      // the spec's issues are the load's (F-LOAD-8)
+      issues = [...checkSeqSpec(root), ...this.viewer.modelIssues.value].map((i) => ({
+        code: 'struct.svs.issue' as const,
+        severity: i.severity === 'error' ? ('error' as const) : ('warning' as const),
+        message: codeMessage('struct.svs.issue', { code: i.code, message: i.message }),
+        source: label,
+      }));
+      this.#bump();
+      this.#state.source.set('svs');
+      this.#state.structure.set(undefined);
+      this.#relink();
+      return { ...made, issues: [...made.issues, ...issues] };
+    });
+    // a spec loaded is a change of the document even when it made no scene node: one step
+    return { ...step, changed: true };
+  }
+
+  async #bytesOf(args: LoadSvsArgs, assets: AssetManager | undefined): Promise<Uint8Array> {
+    const max = this.#ctx.config.security.bounds.dataFileBytes;
+    if (args.url) {
+      const engine = this.#ctx.engine;
+      const w = await engine.runTask((assets ?? engine.managers.asset).resolve(Asset.Url(args.url), 'binary'));
+      const bytes = w.data;
+      w.dispose();
+      checkFileSize(args.url, bytes.length, max);
+      return bytes;
+    }
+    if (args.file) return (await fileBytes(args.file, max)).bytes;
+    const data = args.data!;
+    checkFileSize('data', data.length, max);
+    return typeof data === 'string' ? new TextEncoder().encode(data) : data;
+  }
+
+  /** A source's location: an entry of the archive loaded, else read through the plugin's assets (its read policy). */
+  async #read(uri: string, signal: AbortSignal): Promise<Uint8Array> {
+    if (this.#archive) {
+      try {
+        return await archiveReader(this.#archive).readBytes(uri, signal);
+      } catch {
+        // not an entry: read as any location
+      }
+    }
+    const engine = this.#ctx.engine;
+    const w = await engine.runTask(engine.managers.asset.resolve(Asset.Url(uri), 'binary'));
+    const bytes = w.data;
+    w.dispose();
+    return bytes;
+  }
+
+  // ---- the link (plugin › Sequence, Link) ----
+
+  /** The structures loaded now, by ref, in the tree's order. */
+  #structures(): Ref[] {
+    const scene = this.#ctx.models.scene;
+    const out: Ref[] = [];
+    for (const ref of this.#ctx.engine.state.data.cells.keys()) if (scene.structureData(ref)) out.push(ref);
+    return out;
+  }
+
+  /** The model Seq*'s translation reads: the spec's static model with the store's overlay. */
+  #model() {
+    const model = this.viewer.spec.model.value;
+    return { model, overlay: this.viewer.store.currentOverlay(model) };
+  }
+
+  /** Links the shown structure, or a loaded SeqViewSpec's first complex a loaded structure matches (EC-59). */
+  #relink() {
+    this.#unlink();
+    const source = this.#state.source.value;
+    if (source === 'structure') {
+      const ref = this.#state.structure.value;
+      const facts = structureFacts(this.#model(), DescribedComplex);
+      if (ref && facts) this.#linkTo(ref, DescribedComplex, facts);
+      return;
+    }
+    if (source !== 'svs') return;
+    const unlinked: string[] = [];
+    for (const c of complexesOf(this.viewer.spec.root.value)) {
+      const facts = structureFacts(this.#model(), c.address);
+      const ref = facts && !this.#link ? this.#match(c.name, facts) : undefined;
+      if (ref && facts) this.#linkTo(ref, c.address, facts);
+      else if (!this.#link || this.#link.complex !== c.address) unlinked.push(c.name ?? c.address);
+    }
+    if (unlinked.join('\n') !== this.#state.unlinked.value.join('\n')) {
+      this.#state.unlinked.set(unlinked);
+      if (unlinked.length) {
+        const code = 'struct.sequence.unlinked';
+        this.#ctx.report({
+          code,
+          severity: 'info',
+          message: codeMessage(code, { names: unlinked.join(', ') }),
+        });
+      }
+    }
+    if (this.#link) this.#state.structure.set(this.#link.ref);
+  }
+
+  /** A loaded structure with every polymer chain the complex names, and its entry id when the complex has a name. */
+  #match(name: string | undefined, facts: StructureFacts): Ref | undefined {
+    const chains = facts.units.filter((u) => u.kind === 'polymer' && u.chain).map((u) => u.chain!);
+    for (const ref of this.#structures()) {
+      const s = this.#ctx.models.scene.structureData(ref);
+      if (!s || !s.models.length) continue;
+      if (name && s.models[0].entryId.toLowerCase() !== name.toLowerCase()) continue;
+      const has = new Set<string>();
+      for (const u of s.units)
+        if (Unit.isAtomic(u)) has.add(u.model.atomicHierarchy.chains.label_asym_id.value(u.chainIndex[u.elements[0]]));
+      if (chains.length && chains.every((c) => has.has(c))) return ref;
+    }
+    return undefined;
+  }
+
+  #linkTo(ref: Ref, complex: string, facts: StructureFacts) {
+    const structure = this.#ctx.models.scene.structureData(ref);
+    if (!structure) return;
+    const table = buildLinkTable(structure, facts);
+    const limits = this.#ctx.config.sequence.syncLimits;
+    const gated = table.residues > limits.residues;
+    this.#state.wholeChains.set(gated);
+    // past the size the band lights whole chains: every message gated
+    const whole = { maxRuns: 0, maxLength: 0, over: 'units' as const };
+    const dispose = linkStructure(this.viewer, this.#side(ref, table), {
+      complexes: [{ complex }],
+      limits: gated ? { hover: whole, select: whole } : { hover: limits.hover, select: limits.select },
+    });
+    this.#link = { ref, complex, table, dispose };
+  }
+
+  #unlink() {
+    const l = this.#link;
+    this.#link = undefined;
+    l?.dispose();
+    this.#state.wholeChains.set(false);
+  }
+
+  /** After an engine update: a frame rebinds the table, another structure version links again, a gone one unlinks. */
+  #follow() {
+    if (this.#disposed) return;
+    const l = this.#link;
+    if (l) {
+      const now = this.#ctx.models.scene.structureData(l.ref);
+      if (now === l.table.structure) return;
+      if (now && rebindLinkTable(l.table, now)) return;
+      this.#relink();
+      return;
+    }
+    if (this.#state.source.value === 'svs' && this.#state.unlinked.value.length) this.#relink();
+    else if (this.#state.source.value === 'structure' && this.#state.structure.value) this.#relink();
+  }
+
+  /**
+   * The structure side of the link (plugin › Sequence, Link): Seq*'s hover, selection and focus as the plugin's
+   * commands (`hover.set` from the `sequence` surface, `selection.set`, `focus.set`), the plugin's models' changes as
+   * Seq*'s targets; what the side itself sent never comes back.
+   */
+  #side(ref: Ref, table: LinkTable): StructureSide {
+    const ctx = this.#ctx;
+    const run: typeof ctx.commands.run = (...a) => ctx.commands.run(...a);
+    const hasHover = 'hover' in ctx.models;
+    const loci = (t: Location) => lociOfTarget(table, t);
+    let sentSelection: Location | null = null;
+    const person = { origin: 'person' as const };
+    return {
+      highlight: (t) => {
+        if (!hasHover) return;
+        const l = t && loci(t);
+        if (l) void run('hover.set', { target: bundleTarget(ref, l), surface: 'sequence' }, person);
+        else void run('hover.clear', { surface: 'sequence' }, person);
+      },
+      select: (t) => {
+        sentSelection = t;
+        const l = t && loci(t);
+        if (l) void run('selection.set', { target: bundleTarget(ref, l) }, person);
+        else if (ctx.models.selection.lociOf(ref)) void run('selection.clear', {}, person);
+      },
+      focus: (t) => {
+        const l = loci(t);
+        if (l) void run('focus.set', { target: bundleTarget(ref, l) }, person);
+      },
+      onHover: (fn) => {
+        if (!hasHover) return () => {};
+        const hover = ctx.models.hover as HoverModel;
+        const off = hover.current.listen((h) => {
+          // the band's own hover is never sent back
+          if (h?.surface === 'sequence') return;
+          const l = h ? hover.loci() : undefined;
+          fn(l && l.structure === table.structure ? targetOfLoci(table, l) : null);
+        });
+        return off;
+      },
+      onSelect: (fn) => {
+        const off = ctx.models.selection.parts.listen((parts) => {
+          const l = (parts as ReadonlyMap<Ref, StructureElement.Loci>).get(ref);
+          const t = l ? targetOfLoci(table, l) : null;
+          // what Seq* selected, back from the plugin: not sent again
+          if (t === sentSelection || (t && sentSelection && locationsEqual(t, sentSelection))) return;
+          fn(t);
+        });
+        return off;
+      },
+      onFocus: (fn) => {
+        const off = ctx.models.focus.current.listen((f) => {
+          if (!f || ctx.models.focus.structure.value !== ref) return;
+          try {
+            const l = ctx.targets.resolveLoci(f.target).loci.get(ref);
+            const t = l && targetOfLoci(table, l);
+            if (t) fn(t);
+          } catch {
+            // a focus that resolves to nothing here: nothing to show
+          }
+        });
+        return off;
+      },
+    };
+  }
+
+  /** What settle waits for: loads into the viewer in flight. */
+  collect(out: PendingWork[]) {
+    if (this.#loading > 0) out.push({ kind: 'derived', label: 'sequence: loading' });
+  }
+
+  dispose() {
+    this.#disposed = true;
+    this.#unlink();
+    for (const off of this.#offs.splice(0)) off();
+    this.viewer.retire();
+  }
+}
+
+const invalid = (message: string) => codedError('struct.svs.invalid', codeMessage('struct.svs.invalid', { message }));
+
+export const ForTests = { complexesOf };

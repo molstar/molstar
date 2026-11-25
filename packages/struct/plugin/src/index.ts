@@ -90,6 +90,7 @@ export {
   Measurement,
   QueryLanguages,
   Selection,
+  Sequence,
   featureWithOptions,
   type LazyStructExtension,
   lazy,
@@ -100,3 +101,4 @@ export {
   type StructFeatureContext,
   type StructPluginSpec,
 } from './spec.js';
+export type { LoadSvsArgs, StructSequenceModel } from './features/sequence/index.js';

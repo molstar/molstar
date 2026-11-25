@@ -1,0 +1,315 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The `sequence` feature (plugin › Sequence): one headless Seq* viewer per plugin, made at its first use from a chunk
+// of its own (`runtime.ts`: Seq*'s headless entry, the structure adapter, the link); the band's structure
+// (`sequence.show`, followed by `sequence.behavior.follow`), SeqViewSpec loading (`data.load-svs`, `.svsj` and the
+// `.seqx` archive as formats), and Seq*'s edits as steps of the plugin's one stack (`sequence.edit`, the `sequences`
+// checkpoint level). In the default spec only: the minimal one carries none of it. Nothing here runs at module load,
+// so a bundle that never composes the feature drops it.
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { SeqViewer, SpecCommit } from '@molstar/seqx-viewer/headless';
+import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand } from '../../commands/types.js';
+import type { PendingWork } from '../../engine/settle.js';
+import { lazyChunk } from '../../load/made.js';
+import type { LoadFile, LoadResult, StructFormat } from '../../load/types.js';
+import { optional, Unchanged } from '../../models/scene-edit.js';
+import type { Ref } from '../../models/scene-types.js';
+import { codeMessage } from '../../reporting/codes.js';
+import { codedError } from '../../reporting/errors.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import type { SequenceRuntime } from './runtime.js';
+
+/** `data.load-svs`: exactly one source (EC-244). */
+export type LoadSvsArgs =
+  | { readonly url: string; readonly data?: never; readonly file?: never }
+  | { readonly data: string | Uint8Array; readonly url?: never; readonly file?: never }
+  | { readonly file: LoadFile; readonly url?: never; readonly data?: never };
+
+/** `plugin.models.sequence` (plugin › Sequence). */
+export interface StructSequenceModel {
+  /** The structure the band shows (F-SEQ-2) or a SeqViewSpec is linked to, or none. */
+  readonly structure: ReadonlyState<Ref | undefined>;
+  /** What the viewer shows: a structure described, a SeqViewSpec loaded, or nothing. */
+  readonly source: ReadonlyState<'structure' | 'svs' | undefined>;
+  /** Past `config.sequence.syncLimits.residues`: the link lights whole chains (the band's "whole chains" line). */
+  readonly wholeChains: ReadonlyState<boolean>;
+  /** A loaded SeqViewSpec's complexes no loaded structure matches yet (EC-59): linked when one arrives. */
+  readonly unlinked: ReadonlyState<readonly string[]>;
+  /** The headless Seq* viewer, made at its first use (its chunk loaded); a UI mounts this one. */
+  viewer(): Promise<SeqViewer>;
+  /** The viewer once made, without making it. */
+  readonly current: SeqViewer | undefined;
+}
+
+declare module '../../commands/types.js' {
+  interface StructModels {
+    readonly sequence: StructSequenceModel;
+  }
+}
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    'data.load-svs': Cmd<LoadSvsArgs, LoadResult>;
+    /** The band shows a structure (its polymer chains described to Seq*), or nothing (`null`). */
+    'sequence.show': Cmd<{ structure: Ref | null }>;
+    /** A Seq* edit as one step of the plugin's history (Seq*'s history port runs it; `edit` names the waiting edit). */
+    'sequence.edit': Cmd<{ label: string; edit: number }>;
+  }
+}
+
+declare module '../../behaviors/types.js' {
+  interface StructBehaviorTable {
+    /** On: the band follows the focused structure (`focus`) and shows the first structure a load made (`load`). */
+    'sequence.behavior.follow': { focus: boolean; load: boolean };
+  }
+}
+
+/** The writable side of the model: the runtime's. */
+export interface SequenceState {
+  readonly structure: State<Ref | undefined>;
+  readonly source: State<'structure' | 'svs' | undefined>;
+  readonly wholeChains: State<boolean>;
+  readonly unlinked: State<readonly string[]>;
+}
+
+const ascii = (head: Uint8Array, n: number) => String.fromCharCode(...head.subarray(0, Math.min(n, head.length)));
+
+/** SeqViewSpec as JSON (`.svsj`, a tree whose root is `spec`) and Seq*'s archive (`.seqx`: a zip with `index.json`). */
+export const SvsFormats: readonly StructFormat[] = [
+  {
+    id: 'svsj',
+    label: 'SeqViewSpec',
+    category: 'svs',
+    extensions: ['svsj'],
+    binary: false,
+    command: 'data.load-svs',
+    sniff: (h) => /^\s*\{\s*"kind"\s*:\s*"spec"/.test(ascii(h, 256)),
+  },
+  {
+    id: 'seqx',
+    label: 'SeqViewSpec archive',
+    category: 'svs',
+    extensions: ['seqx'],
+    binary: true,
+    command: 'data.load-svs',
+    sniff: (h) => ascii(h, 4) === 'PK\u0003\u0004' && ascii(h, 4096).includes('index.json'),
+  },
+];
+
+/**
+ * `sequence.behavior.follow` (plugin › Sequence, Behaviors): the band shows the focused structure when the focus moves
+ * to another one, and the first structure a load made. A SeqViewSpec keeps its own structure; a focus a replay restores
+ * is skipped (`history.restoring`), and an undo or a redo is no load.
+ */
+export const FollowBehavior: StructBehavior<BehaviorParams<'sequence.behavior.follow'>> = {
+  id: 'sequence.behavior.follow',
+  label: 'Sequence follows',
+  description: 'Show the sequence of the focused structure, and of a structure just loaded',
+  // pure: a bundle that never composes the feature drops it
+  params: { focus: /* @__PURE__ */ PD.Boolean(true), load: /* @__PURE__ */ PD.Boolean(true) },
+  triggers: [{ event: 'loaded' }, { state: 'focus' }],
+  explain: (p) => [
+    { trigger: 'loaded', label: p.load ? 'Show a loaded structure' : 'Off' },
+    { trigger: 'focus', label: p.focus ? 'Show the focused structure' : 'Off' },
+  ],
+  register(ctx, params) {
+    let p = params;
+    const seq = () => ctx.models.sequence;
+    ctx.event('loaded', (e) => {
+      const first = e.structures[0];
+      if (!p.load || !first || seq().source.value === 'svs' || seq().structure.value === first) return;
+      void ctx.run('sequence.show', { structure: first });
+    });
+    ctx.state(
+      'focus',
+      (m) => m.focus.structure,
+      (ref) => {
+        if (!p.focus || !ref || ref === seq().structure.value || ctx.models.history.restoring) return;
+        if (seq().source.value === 'svs') return;
+        void ctx.run('sequence.show', { structure: ref });
+      },
+    );
+    return { update: (next) => (p = next), unregister: () => {} };
+  },
+};
+
+const NoCheckpoint = 'none';
+
+/** What the `sequences` level holds: the spec's commit and what it shows, or none before the viewer exists. */
+export type SequenceSaved =
+  | typeof NoCheckpoint
+  | { readonly commit: SpecCommit; readonly structure?: Ref; readonly source?: 'structure' | 'svs' };
+
+/** The model with what the feature's commands and `init` reach: its runtime, made at the first use from its chunk. */
+class SequenceModel implements StructSequenceModel {
+  readonly state: SequenceState = {
+    structure: new State<Ref | undefined>(undefined),
+    source: new State<'structure' | 'svs' | undefined>(undefined),
+    wholeChains: new State(false),
+    unlinked: new State<readonly string[]>([]),
+  };
+  readonly structure = this.state.structure.asReadonly;
+  readonly source = this.state.source.asReadonly;
+  readonly wholeChains = this.state.wholeChains.asReadonly;
+  readonly unlinked = this.state.unlinked.asReadonly;
+  /** The `sequences` level's revision: raised by a commit that changed the spec (an edit, a load). */
+  revision = 0;
+  /** The chunk and the viewer being made: a settle source. */
+  readonly pending = new State(0);
+  runtime: SequenceRuntime | undefined;
+  #making: Promise<SequenceRuntime> | undefined;
+  readonly #chunk = lazyChunk(() => import('./runtime.js'));
+  readonly #ctx: StructFeatureContext;
+
+  constructor(ctx: StructFeatureContext) {
+    this.#ctx = ctx;
+  }
+
+  get current(): SeqViewer | undefined {
+    return this.runtime?.viewer;
+  }
+
+  viewer(): Promise<SeqViewer> {
+    return this.make().then((r) => r.viewer);
+  }
+
+  make(): Promise<SequenceRuntime> {
+    if (this.runtime) return Promise.resolve(this.runtime);
+    if (!this.#making) {
+      this.pending.set(this.pending.value + 1);
+      const making = this.#chunk()
+        .then((m) => {
+          this.runtime = new m.SequenceRuntime(this.#ctx, this.state, () => this.revision++);
+          return this.runtime;
+        })
+        .finally(() => this.pending.set(this.pending.value - 1));
+      this.#making = making;
+      making.catch(() => {
+        if (this.#making === making) this.#making = undefined;
+      });
+    }
+    return this.#making;
+  }
+
+  async dispose() {
+    await this.#making?.catch(() => undefined);
+    this.runtime?.dispose();
+  }
+}
+
+const modelOf = (ctx: StructFeatureContext) => ctx.models.sequence as SequenceModel;
+
+function sequenceCommands(ctx: StructFeatureContext): StructCommand[] {
+  const loadSvs: StructCommand<LoadSvsArgs, LoadResult> = {
+    id: 'data.load-svs',
+    title: 'Load SeqViewSpec',
+    category: 'Data',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({
+      url: optional(PD.Text('')),
+      data: optional(PD.Value<string | Uint8Array>('')),
+      file: optional(PD.Value<object>({})),
+    }),
+    // exactly one source (EC-244)
+    check: ((args: LoadSvsArgs) => {
+      const given = (['url', 'data', 'file'] as const).filter((k) => args[k] !== undefined && args[k] !== '');
+      if (given.length === 1) return undefined;
+      const problem = given.length ? `not ${given.join(' and ')}` : 'a URL, data or a file';
+      return {
+        message: codeMessage('struct.data.source', { problem }),
+        code: 'struct.data.source',
+        field: given[1] ?? 'url',
+      };
+    }) as unknown as NonNullable<StructCommand['check']>,
+    async run(args, runCtx, signal, options) {
+      const r = await modelOf(ctx).make();
+      return r.loadSvs(args, { signal, options, ...(runCtx.assets ? { assets: runCtx.assets } : {}) });
+    },
+  };
+  const show: StructCommand<{ structure: Ref | null }> = {
+    id: 'sequence.show',
+    title: 'Show sequence',
+    category: 'Sequence',
+    effect: 'view',
+    safe: true,
+    params: () => ({ structure: PD.Value<Ref | null>(null) }),
+    async run(args) {
+      const m = modelOf(ctx);
+      const ref = args.structure ?? undefined;
+      if (ref === m.structure.value && m.source.value === (ref ? 'structure' : undefined))
+        return Unchanged('Shown already');
+      if (ref !== undefined && !ctx.models.scene.structureData(ref))
+        throw codedError('struct.scene.not-found', `No structure '${ref}'`);
+      await (await m.make()).show(ref);
+      return {
+        changed: true,
+        message: ref ? `Sequence of ${ctx.models.scene.get(ref)?.label ?? ref}` : 'No sequence',
+      };
+    },
+  };
+  const edit: StructCommand<{ label: string; edit: number }> = {
+    id: 'sequence.edit',
+    title: 'Sequence edit',
+    category: 'Sequence',
+    effect: 'commit',
+    params: () => ({ label: PD.Text(''), edit: PD.Numeric(0) }),
+    async run(args) {
+      // an edit waits only in a made runtime: none made, nothing waits (and nothing is made by asking)
+      const r = modelOf(ctx).runtime;
+      if (!r)
+        throw codedError(
+          'struct.sequence.edit-refused',
+          codeMessage('struct.sequence.edit-refused', { message: 'no such edit' }),
+        );
+      return r.applyEdit(args.edit, args.label);
+    },
+  };
+  return [loadSvs, show, edit];
+}
+
+/** The `sequence` feature (plugin › Sequence): in the default spec, never the minimal one. */
+export const Sequence: StructFeature = {
+  id: 'sequence',
+  title: 'Sequence',
+  depends: ['data-loads', 'scene', 'selection', 'focus'],
+  formats: SvsFormats,
+  behaviors: [FollowBehavior],
+  models: (ctx) => ({ sequence: new SequenceModel(ctx) }),
+  commands: sequenceCommands,
+  init(ctx) {
+    const model = modelOf(ctx);
+    const offs = [
+      // Seq*'s spec beside the engine's tree in every checkpoint (plugin › Sequence, History)
+      ctx.checkpoint.add({
+        id: 'sequences',
+        revision: () => model.revision,
+        checkpoint: (): SequenceSaved => model.runtime?.checkpoint() ?? NoCheckpoint,
+        restore: async (saved) => {
+          // before the viewer exists there is nothing to restore
+          if (saved === NoCheckpoint && !model.runtime) return;
+          await (await model.make()).restore(saved as SequenceSaved);
+        },
+      }),
+      ctx.settle.add({
+        collect(out: PendingWork[]) {
+          if (model.pending.value > 0) out.push({ kind: 'derived', label: 'sequence: the viewer' });
+          model.runtime?.collect(out);
+        },
+        onChange: (fn) => model.pending.listen(fn),
+      }),
+    ];
+    return async () => {
+      for (const off of offs.reverse()) off();
+      await model.dispose();
+    };
+  },
+};
