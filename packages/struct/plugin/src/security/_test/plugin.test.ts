@@ -35,7 +35,8 @@ describe('F-SEC-1: the read seam on the engine', () => {
 describe('the features in the minimal composition', () => {
   it('give plugin.models.hostsPrompt and plugin.models.settings', () => {
     expect(plugin.models.hostsPrompt.pending.value).toBeUndefined();
-    expect(plugin.models.settings.ids).toEqual(['keys', 'layout', 'behaviors']);
+    // the canvas feature's settings are the device's area
+    expect(plugin.models.settings.ids).toEqual(['device', 'keys', 'layout', 'behaviors']);
   });
 
   it('F-SEC-4, EC-284: a link runs no unsafe command: refused with its code, nothing changed', async () => {

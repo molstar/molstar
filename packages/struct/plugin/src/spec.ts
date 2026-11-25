@@ -28,6 +28,7 @@ import type { AssetReadSeam, StructClock, StructStorage } from './engine/ports.j
 import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import { Camera } from './features/camera/index.js';
+import { Canvas } from './features/canvas/index.js';
 import { Component } from './features/component/index.js';
 import { Core } from './features/core/index.js';
 import { Security } from './features/security/index.js';
@@ -156,6 +157,8 @@ export interface StructFeature {
   readonly groups?: readonly CommandGroup[];
   /** A group in `plugin.models.settings`. */
   readonly settings?: PD.Params;
+  /** The settings area its `settings` are (default its id): the canvas feature's are the `device` area. */
+  readonly settingsArea?: string;
   /** Presets it adds to the registry (plugin › Presets): the look feature reads them from the composed features. */
   readonly presets?: readonly StructPreset[];
   /** What it does on its own, registered by default in this order after every `init` (plugin › Behaviors). */
@@ -215,6 +218,7 @@ export type BuiltInFeatureId =
   | 'component'
   | 'representation'
   | 'camera'
+  | 'canvas'
   | 'query-languages'
   | 'selection'
   | 'focus'
@@ -283,6 +287,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Component,
       Representation,
       Camera,
+      Canvas,
       QueryLanguages,
       Selection,
       Focus,
@@ -309,6 +314,7 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Component,
       Representation,
       Camera,
+      Canvas,
       Session,
       Snapshots,
       Look.with({ wrapped: false }),

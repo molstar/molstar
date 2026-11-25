@@ -630,6 +630,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.behavior.conflict`              | issue     | Behaviors {ids} all took {what}                                         | two gesture behaviors took one gesture: both ran, said once (EC-383)                                                           |
 | `struct.behavior.shadowed`              | issue     | "{id}" does not get {key}: "{by}" takes it first                        | a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)                                                |
 | `struct.behavior.listener-threw`        | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
+| `struct.canvas.unknown-item`            | invalid   | No look item "{item}"                                                   | `canvas.set` naming a section or item the look lacks (`data.allowed`)                                                          |
 
 ## Errors
 

@@ -1,0 +1,84 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { BehaviorSubject, State, Subject } from '@molstar/core/reactive';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Camera } from '@molstar/graphics/canvas3d/camera';
+import {
+  type Canvas3D,
+  type Canvas3DContext,
+  Canvas3DParams,
+  type Canvas3DProps,
+} from '@molstar/graphics/canvas3d/canvas3d';
+import type { CanvasHost } from '../../../engine/canvas-host.js';
+import { applyProps } from '../look.js';
+
+/**
+ * A canvas host whose canvas keeps its props and camera as Canvas3D would, with no GPU: what the look and the camera
+ * write to an attached view is read back from it (the native GL tests draw for real).
+ */
+export function standInCanvasHost(size: readonly [number, number] = [640, 480]) {
+  const subject = () => new Subject<never>();
+  const resize = { pipe: () => ({ subscribe: () => ({ unsubscribe() {} }) }) };
+  let props: Canvas3DProps = PD.getDefaultValues(Canvas3DParams);
+  const camera = new Camera({
+    ...Camera.createDefaultSnapshot(),
+    position: Vec3.create(0, 0, 100),
+    radius: 50,
+  });
+  const contextProps: Record<string, unknown> = {};
+  const moves: { durationMs?: number; easing?: unknown }[] = [];
+  const canvas3d = {
+    interaction: { click: subject(), drag: subject(), hover: subject() },
+    input: { resize, keyDown: subject(), keyUp: subject() },
+    xr: { isPresenting: new BehaviorSubject(false), requestFailed: subject() },
+    contextChanged: subject(),
+    outOfMemory: subject(),
+    representationFailed: subject(),
+    wake: subject(),
+    didDraw: new BehaviorSubject(0),
+    isIdle: true,
+    camera,
+    get props() {
+      return props;
+    },
+    setProps(p: Partial<Canvas3DProps>) {
+      props = applyProps(props, p);
+    },
+    requestCameraReset(o: { snapshot?: Partial<Camera.Snapshot>; durationMs?: number; easing?: unknown } = {}) {
+      moves.push({ durationMs: o.durationMs, easing: o.easing });
+      if (o.snapshot) camera.setState({ ...camera.getSnapshot(), ...o.snapshot });
+    },
+    add: () => {},
+    remove: () => {},
+    update: () => {},
+    commit: () => {},
+    tick: () => {},
+    syncVisibility: () => {},
+    cancelAnimationFrame: () => {},
+    dispose: () => {},
+  } as unknown as Canvas3D;
+  const context = {
+    setProps: (p: Record<string, unknown>) => Object.assign(contextProps, p),
+  } as unknown as Canvas3DContext;
+  const host: CanvasHost = {
+    kind: 'headless',
+    size: new State<readonly [number, number]>(size).asReadonly,
+    async create() {
+      return { canvas3d, context, dispose: () => {} };
+    },
+  };
+  return {
+    host,
+    canvas3d,
+    get props() {
+      return props;
+    },
+    contextProps,
+    moves,
+  };
+}

@@ -102,7 +102,9 @@ export const Settings: StructFeature = {
   id: 'settings',
   title: 'Settings',
   models(ctx) {
-    const areas = ctx.composed.flatMap((f) => (f.settings ? [{ id: f.id, title: f.title, params: f.settings }] : []));
+    const areas = ctx.composed.flatMap((f) =>
+      f.settings ? [{ id: f.settingsArea ?? f.id, title: f.title, params: f.settings }] : [],
+    );
     const part = createSettings({
       areas,
       storage: ctx.storage,

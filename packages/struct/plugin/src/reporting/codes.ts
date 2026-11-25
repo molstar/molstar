@@ -748,6 +748,15 @@ export const BehaviorCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The canvas, the camera and the image path (plugin › Canvas). */
+export const CanvasCodes = {
+  'struct.canvas.unknown-item': {
+    class: 'invalid',
+    message: 'No look item "{item}"',
+    when: '`canvas.set` naming a section or item the look lacks (`data.allowed`)',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -762,6 +771,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...SessionCodes,
   ...LookCodes,
   ...BehaviorCodes,
+  ...CanvasCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

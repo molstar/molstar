@@ -1,0 +1,162 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import type { Node } from '@molstar/core/repr/tree';
+import { clearScene, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
+import type { SavedFile } from '../../../session/index.js';
+import { CanvasPropSides, engineLook, lookOf, patchLook, propsOfLook, applyProps } from '../look.js';
+import { DeviceParams } from '../device.js';
+import { standInCanvasHost } from './stand-in.js';
+
+let p: SceneTestPlugin;
+beforeAll(async () => {
+  p = await sessionTestPlugin();
+});
+afterAll(() => p.dispose());
+beforeEach(async () => {
+  await p.run('session.clear', { confirm: true });
+  await clearScene(p.engine);
+  p.plugin.detachCanvas();
+  await p.run('canvas.set', { look: engineLook() });
+  await p.run('canvas.set-shown-background', { color: null });
+  p.models.settings.set('device', PD.getDefaultValues(DeviceParams));
+});
+
+describe('the look and the device: every Canvas3D prop is one or the other', () => {
+  it('the table classifies every prop, a group holding both by its items (a new prop fails here)', () => {
+    const table = CanvasPropSides as Record<string, unknown>;
+    expect(Object.keys(Canvas3DParams).sort()).toEqual(Object.keys(table).sort());
+    for (const [key, side] of Object.entries(table)) {
+      if (typeof side === 'string') {
+        expect(['look', 'device']).toContain(side);
+        continue;
+      }
+      const items = Object.keys(PD.getDefaultValues((Canvas3DParams as Record<string, PD.Group<any>>)[key].params));
+      expect([key, ...Object.keys(side as object).sort()]).toEqual([key, ...items.sort()]);
+    }
+  });
+
+  it("a look read from the engine's props and written back is the same look", () => {
+    const defaults = PD.getDefaultValues(Canvas3DParams);
+    const look = engineLook();
+    expect(lookOf(applyProps(defaults, propsOfLook(look, defaults)))).toEqual(look);
+    const dark = patchLook(look, { background: { color: '#101418' }, outline: { on: true }, fog: { on: false } });
+    expect(dark.background.color).toBe(0x101418);
+    expect(dark.outline.on).toBe(true);
+    expect(dark.fog.on).toBe(false);
+    // a device prop is never in the look
+    expect(JSON.stringify(dark)).not.toMatch(/pixelScale|trackball|multiSample|maxIterations/);
+  });
+});
+
+describe('canvas.set: the look is the document', () => {
+  it('commits one undo step; undo restores the look; "already so" changes nothing', async () => {
+    const before = p.models.history.steps.value.length;
+    const r = await p.run('canvas.set', { look: { background: { color: 0x101418 }, outline: { on: true } } });
+    expect(r.changed).toBe(true);
+    expect(p.models.canvas.look().value.background.color).toBe(0x101418);
+    expect(p.models.history.steps.value.length).toBe(before + 1);
+    expect((await p.run('canvas.set', { look: { background: { color: 0x101418 } } })).changed).toBe(false);
+    await p.run('history.undo');
+    expect(p.models.canvas.look().value.background.color).toBe(engineLook().background.color);
+    expect(p.models.canvas.look().value.outline.on).toBe(engineLook().outline.on);
+  });
+
+  it('an unknown section or item is invalid, naming what there is', async () => {
+    await expect(p.run('canvas.set', { look: { backdrop: { color: 1 } } })).rejects.toMatchObject({
+      code: 'struct.canvas.unknown-item',
+      run: 'invalid',
+    });
+    await expect(p.run('canvas.set', { look: { background: { colour: 1 } } })).rejects.toMatchObject({
+      code: 'struct.canvas.unknown-item',
+    });
+  });
+
+  it('the model writes the attached view: its look on attach, each change after; the device props stay', async () => {
+    await p.run('canvas.set', { look: { background: { color: 0x202020 } } });
+    const standIn = standInCanvasHost();
+    standIn.canvas3d.setProps({ trackball: { ...standIn.props.trackball, rotateSpeed: 9 } });
+    await p.plugin.attachCanvas(standIn.host);
+    expect(standIn.props.renderer.backgroundColor).toBe(0x202020);
+    await p.run('canvas.set', { look: { camera: { projection: 'orthographic' }, outline: { on: true } } });
+    expect(standIn.props.camera.mode).toBe('orthographic');
+    expect(standIn.props.postprocessing.outline.name).toBe('on');
+    // the device's own default (5) applied on attach, not kept from the look
+    expect(standIn.props.trackball.rotateSpeed).toBe(5);
+  });
+});
+
+describe('the device: a preference, never in the session, never undone', () => {
+  it('`settings.set { area: device }` applies to the view and is no undo step', async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    const before = p.models.history.steps.value.length;
+    const r = await p.run('settings.set', { area: 'device', values: { pixelScale: 1.5, rotateSpeed: 8 } });
+    expect(r.changed).toBe(true);
+    expect(standIn.contextProps.pixelScale).toBe(1.5);
+    expect(standIn.props.trackball.rotateSpeed).toBe(8);
+    expect(p.models.history.steps.value.length).toBe(before);
+  });
+
+  it('a session saved and opened keeps the look and not the device', async () => {
+    await p.run('canvas.set', { look: { background: { color: 0x334455 }, fog: { on: false } } });
+    await p.run('settings.set', { area: 'device', values: { pixelScale: 1.75 } });
+    const saved = (await p.run<SavedFile>('session.save', { form: 'tree' })).data!;
+    const tree = await treeOf(saved.bytes);
+    const scene = tree.children?.find((c: Node) => c.kind === 'scene');
+    const look = scene?.children?.find((c: Node) => c.kind === 'look');
+    expect(look?.id).toBe('main');
+    expect(JSON.stringify(tree)).not.toMatch(/pixelScale|1\.75|trackball/);
+
+    await p.run('canvas.set', { look: engineLook() });
+    await p.run('settings.set', { area: 'device', values: { pixelScale: 1 } });
+    await p.run('session.open', { file: { name: saved.name, bytes: saved.bytes } });
+    expect(p.models.canvas.look().value.background.color).toBe(0x334455);
+    expect(p.models.canvas.look().value.fog.on).toBe(false);
+    expect(p.models.settings.get('device').pixelScale).toBe(1);
+  });
+
+  it("reduced motion makes the camera's moves cuts", async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    await p.run('settings.set', { area: 'device', values: { reducedMotion: true } });
+    await p.run('camera.set', { camera: { target: [1, 2, 3] }, durationMs: 500 });
+    expect(standIn.moves.at(-1)).toEqual({ durationMs: 0, easing: 'cubic-in-out' });
+  });
+});
+
+describe('the shown background: a view effect over the look', () => {
+  it('is drawn, never saved and no undo step; null draws the look again', async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    const before = p.models.history.steps.value.length;
+    await p.run('canvas.set-shown-background', { color: '#000000' });
+    expect(standIn.props.renderer.backgroundColor).toBe(0);
+    expect(p.models.history.steps.value.length).toBe(before);
+    expect(p.models.canvas.look().value.background.color).toBe(engineLook().background.color);
+    await p.run('canvas.set-shown-background', { color: null });
+    expect(standIn.props.renderer.backgroundColor).toBe(engineLook().background.color);
+  });
+
+  it('`look.behavior.background-follows-ui` is off; on, the shown background follows the UI theme', async () => {
+    const info = () => p.plugin.behaviors.list().find((b) => b.id === 'look.behavior.background-follows-ui');
+    expect(info()?.enabled).toBe(false);
+    await p.plugin.behaviors.setEnabled('look.behavior.background-follows-ui', true);
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0xffffff);
+    p.models.settings.setUiTheme('dark');
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0x000000);
+    await p.plugin.behaviors.setEnabled('look.behavior.background-follows-ui', false);
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBeUndefined();
+    p.models.settings.setUiTheme('light');
+  });
+});

@@ -260,7 +260,8 @@ export async function createStructPlugin(
     reportLate = (issue) => report(issue);
     // The composed features' settings, each its params' values (the settings model replaces them when it lands).
     const settings: Record<string, Readonly<Record<string, unknown>>> = {};
-    for (const part of eager) if (part.settings) settings[part.id] = PD.getDefaultValues(part.settings);
+    for (const part of eager)
+      if (part.settings) settings[part.settingsArea ?? part.id] = PD.getDefaultValues(part.settings);
     const extensionContext: StructExtensionContext = {
       models: models as unknown as StructModels,
       targets,

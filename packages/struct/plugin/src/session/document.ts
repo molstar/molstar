@@ -27,6 +27,23 @@ import { dataLevel, liveCells, type SessionWriter } from './write.js';
 /** The view a camera is kept for when none is named (one view in v6). */
 export const MainView = 'main';
 
+/** The looks of a plugin's views as the session keeps them (plugin › Canvas › Look and device): the canvas feature's. */
+export interface SessionLooks {
+  /** Each view's look, by view id. */
+  read(): Readonly<Record<string, unknown>>;
+  apply(view: string, look: unknown): void;
+}
+
+const Looks = new WeakMap<PluginContext, SessionLooks>();
+
+/** The canvas feature gives the looks the session saves and opens; without it, nothing of the canvas is saved. */
+export function provideLooks(engine: PluginContext, looks: SessionLooks): () => void {
+  Looks.set(engine, looks);
+  return () => {
+    if (Looks.get(engine) === looks) Looks.delete(engine);
+  };
+}
+
 const child = (root: Node, kind: string) => root.children?.find((c) => c.kind === kind);
 
 /** Behavior cells whose params differ from their defaults, by ref. */
@@ -61,8 +78,11 @@ function sceneLevel(engine: PluginContext, w: SessionWriter): Node {
   const interactivity = encodeValue(engine.managers.interactivity.props, ctx);
   if (interactivity !== undefined) params.interactivity = interactivity;
   const looks: Node[] = [];
-  const props = engine.canvas3d ? encodeValue(engine.canvas3d.props, ctx) : undefined;
-  if (props !== undefined) looks.push({ kind: 'look', id: MainView, params: { props } });
+  // the look per view, never the device's settings
+  for (const [id, look] of Object.entries(Looks.get(engine)?.read() ?? {})) {
+    const props = encodeValue(look, ctx);
+    if (props !== undefined) looks.push({ kind: 'look', id, params: { props } });
+  }
   return { kind: 'scene', params, ...(looks.length ? { children: looks } : {}) };
 }
 
@@ -138,8 +158,11 @@ export async function applySession(
   }
   if (scene?.params?.interactivity)
     engine.managers.interactivity.setProps(decodeValue(scene.params.interactivity, ctx) as never);
-  const look = scene?.children?.find((c) => c.kind === 'look' && c.id === MainView);
-  if (look?.params?.props && engine.canvas3d) engine.canvas3d.setProps(decodeValue(look.params.props, ctx) as never);
+  const looks = Looks.get(engine);
+  for (const look of scene?.children ?? []) {
+    if (look.kind !== 'look' || !look.params?.props) continue;
+    looks?.apply(look.id ?? MainView, decodeValue(look.params.props, ctx));
+  }
 
   const behaviors = child(root, 'behaviors');
   if (behaviors?.children?.length) {

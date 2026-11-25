@@ -164,6 +164,7 @@ export const CanvasPropSides = {
     drawLists: D,
     sphereRaster: D,
     sphereRasterRadius: D,
+    sphereRasterObjects: D,
   },
   trackball: D,
   interaction: D,
