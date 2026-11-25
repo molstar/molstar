@@ -149,8 +149,8 @@ forms) and parses its in-app links as a dialect of those locators (dorothy's `do
 
 ## Open
 
-- The plain `mol` space (used in the mappings and the concept select above, and in §skills-and-tools and
-  §agent-protocol, with `(res n)`) predates the numberings; whether it is an alias of `mol.auth` (`(num n)`) or a space
+- The plain `mol` space (used in the mappings and the concept select above, and in agent-interface's skills-and-tools and
+  agent-protocol sections, with `(res n)`) predates the numberings; whether it is an alias of `mol.auth` (`(num n)`) or a space
   of its own is not settled.
 - How a language id relates to the spaces of its representation (`semanticSelect` keys roots by language id, its results
   are in `doc` and `mol`), and which space a result locator is in, is not settled.

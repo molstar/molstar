@@ -24,8 +24,11 @@ The package's modules. A project that adopts it keeps its own manifest in its in
 | [representations](representations/README.md) | rule set | state, documents, ids, sync, transactions | declarative state as recursive, streamable trees; committed vs transient state; stable addresses, hashing, collaboration; transactions and app-wide optimistic state |
 | [ui](ui/README.md) | rule set | UI code, models, design system, Storybook, views | frontend state and logic (view layer, models, responsiveness), design system and Storybook, views as representations |
 | [testing](testing/README.md) | rule set | tests, tiers, conformance suites, CI, evals | test tiers, app-level integration and smoke tests, CI, conformance library |
+| [queries](queries/README.md) | rule set | the query language, locators, coordinate spaces, mappings, selections | query DSLs, the semantic layer (concepts, spaces, mappings), embedded languages |
 | [_core](_core/README.md) | rule set | any non-trivial work (the `principles` skill loads it) | stable: how the principles work ([system.md](_core/system.md)) and how work is run ([workflow.md](_core/workflow.md); in parallel, [lanes.md](_core/lanes.md)): agent context and specs, design/plan/implement, iteration, keeping design, spec and code honest, meeting the author where they are. |
 | [_template](_template/README.md) | (skeletons) | adding a module | one skeleton per kind, for adding a module |
+
+**Provenance of local additions.** `queries/` is a local addition to this package, not yet upstream: from Seq\*'s instance (`.scaffolds/seq/principles/queries/`, itself from the meso\* instance, commit `84c41cd84`, 2026-11-17), moved here on 2026-11-25 because a second scaffold, Struct\*, needs it (Struct\* Gate 0, question 6); its dependency on `agent-interface` is optional (that module stays in Seq\*'s instance). An upstream proposal is carried by the author; until it lands, a re-sync keeps this folder.
 
 The sources the rules are drawn from and tested against (application ideas, existing codebases) live in the project's `.sources/` (§sources); they point at the rules, never the other way (§self-contained).
 

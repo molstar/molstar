@@ -14,7 +14,7 @@ the code follows is in the packages' `_spec/`.
   `7d03f60` (2026-11-17), re-synced at `c1ccd14` (2026-11-23: its rule budget, a lighter `_core`, Seq\*'s slices 3 to 5
   folded back). An update from it is a merge from that base. Edited on each sync: its `workspace` and `layout`
   modules removed (not adopted here) and their citations reworded, at the review's recommendation.
-- `queries/` and `agent-interface/` here: from the meso\* instance of the same package (`.meso/principles/` in the
+- `agent-interface/` here, and `queries/` until 2026-11-25 (now `.scaffolds/principles/queries/`, a local addition to the package; Struct\* Gate 0, 6): from the meso\* instance of the same package (`.meso/principles/` in the
   molstar-ludo repository), copied at commit `84c41cd84` (2026-11-17). Their links were repointed at `.scaffolds/principles/`, and
   queries' rule 14 (§bounded-work) became a pointer, the package's representations module now holding it.
 
@@ -43,12 +43,12 @@ it: read the package's first.
 | [representations](../../principles/representations/README.md) | rule set | the language, documents, ids, patches, derived forms | declarative state as recursive, streamable trees; committed vs transient state; addresses, hashing; derived forms; encodings |
 | [ui](../../principles/ui/README.md) | rule set | the viewer's models and views, Storybook | frontend state and logic, design system and Storybook, views as representations |
 | [testing](../../principles/testing/README.md) | rule set | tests, conformance suites | test tiers (here the repository's lanes), conformance library |
+| [queries](../../principles/queries/README.md) | rule set | the query language, locators, coordinate spaces, mappings | query DSLs, the semantic layer (concepts, spaces, mappings), embedded languages (from meso\*; local addition to the package, moved 2026-11-25) |
 
 ### The project's own
 
 | Module | Kind | Read before | Covers |
 |---|---|---|---|
-| [queries](queries/README.md) | rule set | the query language, locators, coordinate spaces, mappings | query DSLs, the semantic layer (concepts, spaces, mappings), embedded languages (from meso\*) |
 | [agent-interface](agent-interface/README.md) | rule set | exposing the language to agents | skills, the `<domain>_read`/`_write` tool surface taking expressions, outline-first reads, affordances in results (from meso\*) |
 
 ## Adaptations
