@@ -1,0 +1,119 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The conformance suite (plugin › Commands › Conformance): every registered command, run headless, against what the
+// commands design promises: params checked (an unknown key is `invalid`, EC-246), `when` and `describe` agree, a run
+// never throws and returns an outcome, the effect matches what changed, a `commit` that changed something is one step
+// and its undo restores the document. Framework-free: it returns findings; a test asserts there are none. A lane's
+// checks join `ConformanceChecks` at its merge (the security part's `safe` flag check).
+
+import { StateTree } from '@molstar/core/state';
+import type { RunOutcome } from '@molstar/ui/commands/types';
+import type { StructPluginInternals } from '../plugin.js';
+import { definitionOf } from './adapter.js';
+import type { StructCommand } from './types.js';
+
+export interface ConformanceFinding {
+  readonly command: string;
+  readonly check: string;
+  readonly message: string;
+}
+
+/** One command under test: its definition, the args it runs with, and the plugin. */
+export interface ConformanceSubject {
+  readonly plugin: StructPluginInternals;
+  readonly command: StructCommand;
+  readonly args: object;
+}
+
+/** A check: a message for each way the command fails it. */
+export type ConformanceCheck = (subject: ConformanceSubject) => Promise<readonly string[]> | readonly string[];
+
+/** The document as data: the engine's tree and each level's saved state, compared by value. */
+function documentOf(plugin: StructPluginInternals): string {
+  const tree = StateTree.toJSON(plugin.host.engine.state.data.tree);
+  const levels = plugin.runner.levels.list.map((l) => [l.id, l.checkpoint()]);
+  return JSON.stringify([tree, levels]);
+}
+
+/** EC-246: an unknown key is `invalid`, naming the allowed ones (a command with params only). */
+const paramsChecked: ConformanceCheck = async ({ plugin, command }) => {
+  if (!command.params) return [];
+  const r = await plugin.commands.run(command.id, { 'conformance-unknown-key': 1 });
+  return !r.ok && r.code === 'invalid' && r.field === 'conformance-unknown-key'
+    ? []
+    : [`an unknown key ran or failed otherwise (${r.ok ? 'ok' : r.code})`];
+};
+
+/** `describe` and a run agree: not available is `blocked` with the same reason. */
+const whenAgrees: ConformanceCheck = async ({ plugin, command, args }) => {
+  const described = plugin.commands.describe(command.id);
+  if (!described || described.available) return [];
+  const r = await plugin.commands.run(command.id, args);
+  return !r.ok && r.code === 'blocked' && r.message === described.reason
+    ? []
+    : [`describe says "${described.reason}" but the run ${r.ok ? 'ran' : `was ${r.code}`}`];
+};
+
+/** A run returns an outcome and never throws; a success's `changed: false` adds no step (EC-9). */
+const resultsAndEffect: ConformanceCheck = async ({ plugin, command, args }) => {
+  const out: string[] = [];
+  const before = documentOf(plugin);
+  const steps = plugin.models.history.steps.value.length;
+  let r: RunOutcome;
+  try {
+    r = await plugin.commands.run(command.id, args);
+  } catch (e) {
+    return [`the run threw: ${e instanceof Error ? e.message : String(e)}`];
+  }
+  if (typeof r?.ok !== 'boolean') return ['the run returned no outcome'];
+  await plugin.settle();
+  const changed = documentOf(plugin) !== before;
+  const stepped = plugin.models.history.steps.value.length !== steps;
+  const effect = command.effect;
+  if (effect !== 'commit' && effect !== 'history' && changed) out.push(`a ${effect} run changed the document`);
+  if (effect === 'commit' && r.ok && r.result.changed === false && (stepped || changed))
+    out.push('`changed: false` but it changed the document or added a step');
+  if (effect === 'commit' && r.ok && changed && !stepped) out.push('it changed the document but added no step');
+  if (effect === 'commit' && !r.ok && r.code !== 'blocked' && r.code !== 'invalid' && documentOf(plugin) !== before)
+    out.push('a failed run left a change behind (all or nothing)');
+  // Undo of a commit that changed something restores the document as it was.
+  if (effect === 'commit' && r.ok && stepped) {
+    const undo = await plugin.commands.run('history.undo');
+    if (!undo.ok) out.push(`its undo was refused: ${undo.message}`);
+    else if (documentOf(plugin) !== before) out.push('its undo did not restore the document');
+  }
+  return out;
+};
+
+/** The checks every command passes; each lane's join here at its merge. */
+export const ConformanceChecks: readonly ConformanceCheck[] = [paramsChecked, whenAgrees, resultsAndEffect];
+
+export interface ConformanceOptions {
+  /** Args by command id (a command with required params needs a case); default `{}`, its params' defaults. */
+  readonly cases?: Readonly<Record<string, object>>;
+  /** Ids left out, each with why (a command that waits for its signal). */
+  readonly skip?: Readonly<Record<string, string>>;
+  readonly checks?: readonly ConformanceCheck[];
+}
+
+/** Every registered command through every check, one after another; the findings, none when it conforms. */
+export async function checkConformance(
+  plugin: StructPluginInternals,
+  options: ConformanceOptions = {},
+): Promise<ConformanceFinding[]> {
+  const findings: ConformanceFinding[] = [];
+  const checks = options.checks ?? ConformanceChecks;
+  for (const def of plugin.commands.commands.value) {
+    const command = definitionOf(def);
+    if (!command || options.skip?.[def.id] !== undefined) continue;
+    for (const check of checks) {
+      const messages = await check({ plugin, command, args: options.cases?.[def.id] ?? {} });
+      for (const message of messages) findings.push({ command: def.id, check: check.name, message });
+    }
+  }
+  return findings;
+}

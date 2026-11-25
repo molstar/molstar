@@ -4,34 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/**
- * A coded error (plugin › Errors): `code` is `struct.<area>.<what>`, `detail` what the engine said. An engine error
- * never leaves the plugin as it was thrown: the bridge wraps it (`wrapEngineError`).
- */
-export interface CodedError extends Error {
-  readonly code: string;
-  readonly detail?: string;
-}
+import { type CodedError, codedError, isCodedError } from '../reporting/errors.js';
 
-class StructCodedError extends Error implements CodedError {
-  override name = 'CodedError';
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly detail?: string,
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-  }
-}
-
-export function codedError(code: string, message: string, detail?: string, cause?: unknown): CodedError {
-  return new StructCodedError(code, message, detail, cause === undefined ? undefined : { cause });
-}
-
-export function isCodedError(e: unknown): e is CodedError {
-  return e instanceof Error && typeof (e as Partial<CodedError>).code === 'string';
-}
+// A coded error (plugin › Errors) is the reporting module's (`reporting/errors.ts`), re-exported here for the engine's
+// modules. An engine error never leaves the plugin as it was thrown: the bridge wraps it (`wrapEngineError`).
+export { type CodedError, codedError, isCodedError };
 
 /** The engine's message of anything it threw or rejected with (an `Error`, a string, an object with `message`). */
 export function engineMessage(e: unknown): string {
