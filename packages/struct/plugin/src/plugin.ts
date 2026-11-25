@@ -237,9 +237,12 @@ export async function createStructPlugin(
         guard: (g) => runner.addGuard(g),
         scope: () => runner.scope(),
         scopeAssets: (p) => runner.scopeAssets(p),
+        narrow: (scope, work) => runner.narrow(scope, work),
       },
+      commands: manager as unknown as StructCommandManager,
       checkpoint: { add: (level) => runner.levels.add(level) },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
+      clock: host.clock,
       engineData: host.bridge.data,
       settle: {
         add(source) {

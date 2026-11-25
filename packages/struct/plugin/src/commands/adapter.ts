@@ -36,6 +36,7 @@ export function toDefinition(
     view: _view,
     coalesce: _coalesce,
     record: _record,
+    replacesData: _replacesData,
     ...base
   } = def;
   const missing = needs?.filter((n) => !composed(n)) ?? [];

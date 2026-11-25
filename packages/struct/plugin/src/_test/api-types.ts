@@ -112,6 +112,28 @@ export async function probes(plugin: StructPlugin) {
     return 1;
   });
 
+  // The session and the story (plugin › Session): their args and results typed.
+  const saved = await plugin.commands.run('session.save', { form: 'archive' });
+  if (saved.ok) void saved.value?.bytes.byteLength;
+  // @ts-expect-error: a form is an archive or a tree
+  await plugin.api.session.save({ form: 'zip' });
+  // @ts-expect-error: no such level
+  await plugin.api.session.save({ include: ['everything'] });
+  const opened = await plugin.api.session.open({ data: '{}' });
+  if (opened.ok) void opened.value?.placeholders;
+  // @ts-expect-error: a file is a name and its bytes
+  await plugin.api.session.open({ file: 'a.molsx' });
+  // @ts-expect-error: `snapshot.apply` needs its key
+  await plugin.commands.run('snapshot.apply');
+  // @ts-expect-error: a step moves to an index
+  await plugin.api.snapshot.move({ key: 'a', to: 'first' });
+  const step = await plugin.api.snapshot.add({ title: 'Site', include: ['data', 'camera'] });
+  if (step.ok) void step.value?.key.length;
+  // @ts-expect-error: `snapshot.set-key` needs `to`
+  await plugin.api.snapshot.setKey({ key: 'a' });
+  void plugin.models.snapshots.steps.value[0]?.include;
+  void plugin.models.session.placeholders.value.length;
+
   // The engine is never on the public type.
   // @ts-expect-error: the engine is private
   void plugin.engine;

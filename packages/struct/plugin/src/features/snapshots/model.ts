@@ -1,0 +1,443 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `plugin.models.snapshots` (plugin › Session › Snapshots): the story's steps, a list over the engine's snapshot list
+// (its owner for now: the MolViewSpec runtime writes it; plugin › Session › Runtime), each step keyed. Its edits are
+// saved, not undone; applying, playing and seeking are viewing. Playback and transitions step on the clock port, never
+// the host's timers. Each reaction is one named function (a trigger and its effect): `followEngineList`,
+// `playbackTick`, `transitionTick`.
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import type { PluginContext } from '@molstar/plugin/context';
+import { PluginState } from '@molstar/plugin/state';
+import type { PluginStateSnapshotManager } from '@molstar/plugin/state/manager/snapshots';
+import type { StructClock } from '../../engine/ports.js';
+import { codedError } from '../../reporting/errors.js';
+import { stepKeys, stepMeta } from '../../session/meta.js';
+import { refToId } from '../../session/ref-id.js';
+import type { SessionConfig, SessionLevel } from '../../session/types.js';
+import type { SettleSource } from '../../engine/settle.js';
+import type { StructIssue } from '../../reporting/log.js';
+import { type LinkCommand, type LinkContext, readOnLoad } from './links.js';
+
+/** What the story reaches of the plugin: the link context, a link's run (origin `link`), the log. */
+export interface SnapshotsHost {
+  links(): LinkContext;
+  runLink(command: LinkCommand): Promise<{ readonly ok: boolean; readonly message?: string }>;
+  report(issue: StructIssue): void;
+}
+
+/** A step of the story. */
+export interface SnapshotStep {
+  /** Its key: `#key` links between steps. */
+  readonly key: string;
+  readonly title: string;
+  /** Markdown, with command links. */
+  readonly description: string;
+  readonly durationMs?: number;
+  /** Whether it has a picture (an asset). */
+  readonly image: boolean;
+  readonly include: readonly SessionLevel[];
+  readonly form: 'patch' | 'full';
+  /** Whether it has a transition. */
+  readonly transition: boolean;
+}
+
+type Entry = PluginStateSnapshotManager.Entry;
+
+/** A removed step, kept for `snapshot.restore-removed` until `config.snapshot.restoreMs` passes. */
+interface Removed {
+  readonly entry: Entry;
+  readonly index: number;
+  readonly at: number;
+}
+
+export class SnapshotsModel {
+  readonly #steps = new State<readonly SnapshotStep[]>([]);
+  readonly #current = new State<string | undefined>(undefined);
+  readonly #playing = new State(false);
+  readonly #transition = new State(false);
+  readonly #lastRemoved = new State<SnapshotStep | undefined>(undefined);
+  #removed: Removed | undefined;
+  #cancelFrame: (() => void) | undefined;
+  #shownAt: number | undefined;
+  #transitionStart: number | undefined;
+
+  readonly steps: ReadonlyState<readonly SnapshotStep[]> = this.#steps.asReadonly;
+  readonly current: ReadonlyState<string | undefined> = this.#current.asReadonly;
+  readonly playing: ReadonlyState<boolean> = this.#playing.asReadonly;
+  /** A step's transition is playing. */
+  readonly transitionPlaying: ReadonlyState<boolean> = this.#transition.asReadonly;
+  readonly lastRemoved: ReadonlyState<SnapshotStep | undefined> = this.#lastRemoved.asReadonly;
+
+  constructor(
+    private readonly engine: PluginContext,
+    private readonly config: SessionConfig,
+    private readonly clock: StructClock,
+    private readonly host: SnapshotsHost,
+  ) {
+    this.sync();
+  }
+
+  /** The step being shown by playback, as settle's source: a test waits for it. */
+  readonly settleSource: SettleSource = {
+    collect: (out) => {
+      if (this.#inFlight) out.push({ kind: 'command', label: 'snapshot step' });
+    },
+  };
+  #inFlight: Promise<unknown> | undefined;
+
+  get #manager() {
+    return this.engine.managers.snapshot;
+  }
+
+  /** The engine's list read again: every entry keyed (`step-<n>` where it has none), the steps and the current one. */
+  sync() {
+    const m = this.#manager;
+    const entries = m.state.entries.toArray();
+    const keys = stepKeys(entries);
+    entries.forEach((e, i) => {
+      if (e.key !== keys[i])
+        m.update(e, { key: keys[i], name: e.name, description: e.description, descriptionFormat: e.descriptionFormat });
+    });
+    const steps = m.state.entries.toArray().map((e) => this.#stepOf(e));
+    this.#steps.set(steps);
+    this.#current.set(m.current?.key);
+  }
+
+  #stepOf(e: Entry): SnapshotStep {
+    const meta = stepMeta(e);
+    return {
+      key: e.key!,
+      title: e.name ?? '',
+      description: e.description ?? '',
+      ...(e.snapshot.durationInMs !== undefined ? { durationMs: e.snapshot.durationInMs } : {}),
+      image: !!e.image,
+      include: meta.include,
+      form: meta.form ?? this.config.session.stepForm,
+      transition: !!e.snapshot.transition,
+    };
+  }
+
+  entry(key: string): Entry {
+    const e = this.#manager.state.entries.find((x) => x.key === key);
+    if (!e) throw codedError('struct.snapshot.not-found', `No step "${key}"`, undefined, undefined, { key });
+    return e;
+  }
+
+  #snapshot(include: readonly SessionLevel[]): PluginState.Snapshot {
+    const scene = include.includes('scene');
+    return this.engine.state.getSnapshot({
+      durationInMs: undefined,
+      data: include.includes('data'),
+      behavior: include.includes('behaviors'),
+      componentManager: scene,
+      canvas3d: scene && !!this.engine.canvas3d,
+      canvas3dContext: scene && !!this.engine.canvas3d,
+      interactivity: scene,
+      // a camera only where a view is attached (headless, a step has none)
+      camera: include.includes('camera') && !!this.engine.canvas3d,
+      animation: false,
+      structureSelection: false,
+      image: false,
+    });
+  }
+
+  /** A new key from a title: an id, unique in the list. */
+  #newKey(title: string | undefined): string {
+    const used = new Set(this.#manager.state.entries.toArray().map((e) => e.key));
+    const slug =
+      (title ?? '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
+        .replace(/^-+|-+$/g, '') || 'step';
+    let key = slug;
+    for (let n = 2; used.has(key); n++) key = `${slug}-${n}`;
+    return key;
+  }
+
+  add(o: { title?: string; description?: string; include?: readonly SessionLevel[] }): string {
+    const include = o.include ?? this.config.snapshot.include;
+    const key = this.#newKey(o.title);
+    this.#manager.add({
+      timestamp: Date.now(),
+      snapshot: this.#snapshot(include),
+      key,
+      ...(o.title ? { name: o.title } : {}),
+      ...(o.description ? { description: o.description } : {}),
+      _transientData: { step: { include } },
+    });
+    this.sync();
+    return key;
+  }
+
+  retake(key: string) {
+    const e = this.entry(key);
+    const meta = stepMeta(e);
+    const snapshot = this.#snapshot(meta.include);
+    snapshot.durationInMs = e.snapshot.durationInMs;
+    if (e.snapshot.transition) snapshot.transition = e.snapshot.transition;
+    this.#manager.replace(e.snapshot.id, snapshot, {
+      key: e.key,
+      name: e.name,
+      description: e.description,
+      descriptionFormat: e.descriptionFormat,
+    });
+    const made = this.#manager.getEntry(snapshot.id);
+    if (made) made._transientData = { step: meta };
+    this.sync();
+  }
+
+  remove(key: string) {
+    const e = this.entry(key);
+    const index = this.#manager.getIndex(e);
+    // the picture stays with the removal: Restore brings it back (the engine's remove would delete its asset)
+    this.#removed = { entry: e, index, at: this.clock.now() };
+    const image = e.image;
+    if (image) (e as { image?: unknown }).image = undefined;
+    this.#manager.remove(e.snapshot.id);
+    if (image) (e as { image?: unknown }).image = image;
+    this.#lastRemoved.set(this.#stepOf(e));
+    this.sync();
+  }
+
+  restoreRemoved(): boolean {
+    const r = this.#removed;
+    if (!r || this.clock.now() - r.at > this.config.snapshot.restoreMs) return false;
+    this.#removed = undefined;
+    this.#lastRemoved.set(undefined);
+    const current = this.#manager.state.current;
+    this.#manager.add(r.entry);
+    this.#moveTo(r.entry.key!, r.index);
+    this.#keepCurrent(current);
+    this.sync();
+    return true;
+  }
+
+  #keepCurrent(id: string | undefined) {
+    if (id && this.#manager.getEntry(id)) this.#manager.setCurrent(id);
+    else this.#manager.clearCurrent();
+  }
+
+  #moveTo(key: string, to: number) {
+    const e = this.entry(key);
+    const n = this.#manager.state.entries.size;
+    const target = Math.max(0, Math.min(n - 1, to));
+    // the engine swaps a step with its neighbor: as many swaps as places, never across an end
+    for (let at = this.#manager.getIndex(e); at !== target; at += at < target ? 1 : -1)
+      this.#manager.move(e.snapshot.id, at < target ? 1 : -1);
+  }
+
+  move(key: string, to: number): boolean {
+    const e = this.entry(key);
+    if (this.#manager.getIndex(e) === to) return false;
+    const current = this.#manager.state.current;
+    this.#moveTo(key, to);
+    this.#keepCurrent(current);
+    this.sync();
+    return true;
+  }
+
+  #update(e: Entry, o: { key?: string; name?: string; description?: string }) {
+    const meta = e._transientData;
+    this.#manager.update(e, {
+      key: o.key ?? e.key,
+      name: o.name ?? e.name,
+      description: o.description ?? e.description,
+      descriptionFormat: e.descriptionFormat,
+    });
+    const made = this.#manager.getEntry(e.snapshot.id);
+    if (made) made._transientData = meta;
+  }
+
+  rename(key: string, title: string) {
+    this.#update(this.entry(key), { name: title });
+    this.sync();
+  }
+
+  /** A key renamed with its links: every `#old` (and `apply-snapshot=old`) in the story's descriptions, in one edit. */
+  setKey(key: string, to: string) {
+    const e = this.entry(key);
+    if (refToId(to) !== to || to.startsWith('r_'))
+      throw codedError(
+        'struct.snapshot.invalid-key',
+        `"${to}" is not a key: letters, digits, _, ., + or -`,
+        undefined,
+        undefined,
+        { key: to },
+      );
+    if (to !== key && this.#manager.state.entries.some((x) => x.key === to))
+      throw codedError('struct.snapshot.key-taken', `A step "${to}" is there already`, undefined, undefined, {
+        key: to,
+      });
+    const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const link = new RegExp(`(\\]\\(#|apply-snapshot=)${esc}(?=[)&\\s])`, 'g');
+    for (const x of this.#manager.state.entries.toArray()) {
+      const description = x.description?.replace(link, `$1${to}`);
+      if (x === e) this.#update(x, { key: to, ...(description !== undefined ? { description } : {}) });
+      else if (description !== x.description) this.#update(x, { description: description! });
+    }
+    this.sync();
+  }
+
+  setDescription(key: string, description: string) {
+    this.#update(this.entry(key), { description });
+    this.sync();
+  }
+
+  /** A step's duration (`null`: the list's), or the list's delay without a key. */
+  setDuration(key: string | undefined, ms: number | null) {
+    if (key === undefined) {
+      // the engine's list has no setter for its delay yet: its state written as the manager does
+      (this.#manager as unknown as { updateState(s: object): void }).updateState({
+        nextSnapshotDelayInMs: ms ?? this.config.snapshot.playDelayMs,
+      });
+    } else this.entry(key).snapshot.durationInMs = ms ?? undefined;
+    this.sync();
+  }
+
+  setTransition(key: string, transition: PluginState.StateTransition | null) {
+    const e = this.entry(key);
+    e.snapshot.transition = transition ?? undefined;
+    this.sync();
+  }
+
+  clear() {
+    this.stop();
+    this.#manager.clear();
+    this.sync();
+  }
+
+  /**
+   * Shows a step (viewing: the current step is the view's, never an undo step). Its on-load commands are read through
+   * the link table and run as `link` (only safe ones; the engine's `tryExecute` never runs); they are returned, each
+   * that failed said in the log.
+   */
+  async apply(key: string): Promise<LinkCommand[]> {
+    const e = this.entry(key);
+    this.#manager.setCurrent(e.snapshot.id);
+    const { onLoadMarkdownCommands, ...snapshot } = e.snapshot;
+    await this.engine.state.setSnapshot(snapshot as PluginState.Snapshot);
+    this.#shownAt = undefined;
+    this.sync();
+    const onLoad = readOnLoad(onLoadMarkdownCommands, this.host.links());
+    for (const c of onLoad) {
+      const r = await this.host.runLink(c);
+      if (!r.ok)
+        this.host.report({
+          code: 'struct.snapshot.on-load-failed',
+          severity: 'warning',
+          message: `The step "${key}" runs \`${c.id}\` on load: ${r.message}`,
+          source: key,
+        });
+    }
+    return onLoad;
+  }
+
+  /** The step after (or before) the current one, wrapping as the engine's list does. */
+  neighbor(dir: 1 | -1): string | undefined {
+    const id = this.#manager.getNextId(this.#manager.state.current, dir);
+    return id ? this.#manager.getEntry(id)?.key : undefined;
+  }
+
+  async play(o: { restart?: boolean; delayMs?: number } = {}) {
+    if (this.#playing.value && !o.restart) return false;
+    this.stop();
+    if (!this.#manager.state.entries.size) return false;
+    if (o.restart || !this.#manager.current) await this.apply(this.#steps.value[0].key);
+    this.#playing.set(true);
+    this.#playDelay = o.delayMs;
+    this.#shownAt = undefined;
+    this.#cancelFrame = this.clock.requestFrame((t) => this.playbackTick(t));
+    return true;
+  }
+
+  #playDelay: number | undefined;
+
+  /** The playback's reaction: a clock frame (trigger) moves to the next step once the current one has shown (effect). */
+  playbackTick(time: number) {
+    this.#cancelFrame = undefined;
+    if (!this.#playing.value) return;
+    this.#shownAt ??= time;
+    const current = this.#manager.current;
+    const duration = current?.snapshot.durationInMs ?? this.#playDelay ?? this.#manager.state.nextSnapshotDelayInMs;
+    if (time - this.#shownAt >= duration) {
+      const next = this.neighbor(1);
+      this.#shownAt = time;
+      if (!next || next === current?.key) {
+        this.stop();
+        return;
+      }
+      // a step that fails to show stops playback, said once; settle waits for the step in flight
+      const shown = this.apply(next).then(
+        () => {
+          this.#shownAt = time;
+        },
+        (e: unknown) => {
+          this.stop();
+          this.host.report({
+            code: 'struct.snapshot.apply-failed',
+            severity: 'error',
+            message: `The step "${next}" could not be shown: ${e instanceof Error ? e.message : String(e)}`,
+            source: next,
+          });
+        },
+      );
+      const flight: Promise<void> = shown.finally(() => {
+        if (this.#inFlight === flight) this.#inFlight = undefined;
+      });
+      this.#inFlight = flight;
+    }
+    this.#cancelFrame = this.clock.requestFrame((t) => this.playbackTick(t));
+  }
+
+  /** Plays the current step's (or `key`'s) transition, frame by frame on the clock. */
+  async playTransition(key?: string): Promise<boolean> {
+    const e = key ? this.entry(key) : this.#manager.current;
+    if (!e?.snapshot.transition) return false;
+    this.stop();
+    if (this.#manager.state.current !== e.snapshot.id) await this.apply(e.key!);
+    this.#transition.set(true);
+    this.#transitionStart = undefined;
+    this.#cancelFrame = this.clock.requestFrame((t) => this.transitionTick(t));
+    return true;
+  }
+
+  /** The transition's reaction: a clock frame (trigger) shows the frame its time falls in (effect), then ends. */
+  transitionTick(time: number) {
+    this.#cancelFrame = undefined;
+    if (!this.#transition.value) return;
+    this.#transitionStart ??= time;
+    const e = this.#manager.current;
+    const total = e ? (PluginState.getStateTransitionDuration(e.snapshot) ?? 0) : 0;
+    const elapsed = time - this.#transitionStart;
+    const loop = !!e?.snapshot.transition?.loop;
+    this.#manager.setSnapshotAnimationFrame(loop && total > 0 ? elapsed % total : Math.min(elapsed, total), true);
+    if (!e || (!loop && elapsed >= total)) {
+      this.#transition.set(false);
+      return;
+    }
+    this.#cancelFrame = this.clock.requestFrame((t) => this.transitionTick(t));
+  }
+
+  /** The current step's transition shown at `timeMs`. */
+  seek(timeMs: number) {
+    this.#manager.setSnapshotAnimationFrame(Math.max(0, timeMs), true);
+  }
+
+  stop(): boolean {
+    const was = this.#playing.value || this.#transition.value;
+    this.#cancelFrame?.();
+    this.#cancelFrame = undefined;
+    this.#playing.set(false);
+    this.#transition.set(false);
+    return was;
+  }
+
+  dispose() {
+    this.stop();
+  }
+}

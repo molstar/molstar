@@ -1,0 +1,285 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The `session` feature (plugin › Session): `session.save` (output: a file of the session tree, or its archive),
+// `session.open` (one undo step, for a session, its archive or a v5 file), `session.clear` (one undo step, asks
+// first), `plugin.models.session` (the placeholders, the last open's report). What saving and opening run is
+// `session/io.ts`, loaded when they first run.
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import type { StateTransformer } from '@molstar/core/state';
+import { StateTransform } from '@molstar/core/state';
+import { Asset } from '@molstar/core/util/assets';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { PluginContext } from '@molstar/plugin/context';
+import type { Cmd } from '../commands/table.js';
+import type { StructCommand } from '../commands/types.js';
+import type { StructPluginConfig } from '../config.js';
+import { optional } from '../models/scene-edit.js';
+import { codedError } from '../reporting/errors.js';
+import type { StructFeature, StructFeatureContext } from '../spec.js';
+import type { Placeholder } from './read.js';
+import { builtInTransformers } from './transformers.js';
+import type {
+  SavedFile,
+  SessionKind,
+  SessionLevel,
+  SessionOpenArgs,
+  SessionOpenReport,
+  SessionSaveArgs,
+} from './types.js';
+import { SessionLevels } from './types.js';
+
+/** What saving and opening run: loaded at the first save or open (the language, codecs, patches, the archive). */
+const io = () => import('./io.js');
+
+const encoder = new TextEncoder();
+
+declare module '../commands/types.js' {
+  interface StructModels {
+    /** The session of this composition (plugin › Session). */
+    readonly session: SessionModel;
+  }
+}
+
+declare module '../commands/table.js' {
+  interface StructCommandTable {
+    'session.save': Cmd<SessionSaveArgs, SavedFile>;
+    'session.open': Cmd<SessionOpenArgs, SessionOpenReport>;
+    'session.clear': Cmd<{ confirm?: boolean }>;
+  }
+}
+
+/** `plugin.models.session`. */
+export interface SessionModel {
+  /** What the last open could not make, kept and saved back unchanged. */
+  readonly placeholders: ReadonlyState<readonly Placeholder[]>;
+  /** The last open's report. */
+  readonly lastOpen: ReadonlyState<SessionOpenReport | undefined>;
+}
+
+/** The levels a step or a save may include, checked. */
+const LevelParam = () => PD.Value<readonly SessionLevel[]>([...SessionLevels]);
+
+export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): StructCommand[] {
+  const { engine, config } = ctx;
+
+  const save: StructCommand<SessionSaveArgs, SavedFile> = {
+    id: 'session.save',
+    title: 'Save session',
+    category: 'Session',
+    effect: 'output',
+    params: () => ({
+      form: optional(
+        PD.Select<'archive' | 'tree'>('archive', [
+          ['archive', 'Archive'],
+          ['tree', 'Tree'],
+        ]),
+      ),
+      include: optional(LevelParam()),
+      to: optional(
+        PD.Select<'file' | 'storage'>('file', [
+          ['file', 'File'],
+          ['storage', 'Storage'],
+        ]),
+      ),
+      title: optional(PD.Text('')),
+    }),
+    check: (args: SessionSaveArgs) => {
+      const bad = args.include?.find((l) => !SessionLevels.includes(l));
+      if (bad !== undefined)
+        return { message: `No level "${bad}"`, code: 'struct.session.unknown-level', field: 'include' };
+      if (args.to === 'storage')
+        return { message: 'Saving to storage is not here yet', code: 'struct.session.unsupported', field: 'to' };
+      return undefined;
+    },
+    async run(args) {
+      const file = await (await io()).saveSession(engine, config, part, args);
+      for (const i of file.issues) ctx.report(i);
+      return { data: file, message: `Saved ${file.name}` };
+    },
+  };
+
+  const open: StructCommand<SessionOpenArgs, SessionOpenReport> = {
+    id: 'session.open',
+    title: 'Open session',
+    category: 'Session',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({
+      file: optional(PD.Value<{ name: string; bytes: Uint8Array } | undefined>(undefined)),
+      data: optional(PD.Value<string | Uint8Array | undefined>(undefined)),
+      url: optional(PD.Text('')),
+      from: optional(
+        PD.Select<'storage' | 'server'>('storage', [
+          ['storage', 'Storage'],
+          ['server', 'Server'],
+        ]),
+      ),
+      id: optional(PD.Text('')),
+      confirm: optional(PD.Boolean(false)),
+    }),
+    check: (args: SessionOpenArgs) => {
+      const sources = (['file', 'data', 'url', 'from'] as const).filter((k) => args[k] !== undefined && args[k] !== '');
+      if (sources.length !== 1)
+        return {
+          message: sources.length
+            ? `One source, not ${sources.join(' and ')}`
+            : 'Nothing to open: a file, data or a URL',
+          code: 'struct.session.source',
+          field: sources[1] ?? 'file',
+        };
+      if (args.from !== undefined)
+        return {
+          message: 'Opening from storage or a server is not here yet',
+          code: 'struct.session.unsupported',
+          field: 'from',
+        };
+      return undefined;
+    },
+    async run(args, runCtx, signal) {
+      let bytes: Uint8Array;
+      if (args.file) bytes = args.file.bytes;
+      else if (typeof args.data === 'string') bytes = encoder.encode(args.data);
+      else if (args.data) bytes = args.data;
+      else {
+        // a URL: read through the run's own assets (judged by its scope)
+        const assets = runCtx.assets ?? engine.managers.asset;
+        const w = await engine.runTask(assets.resolve(Asset.Url(args.url!), 'binary'));
+        bytes = w.data;
+        w.dispose();
+      }
+      const report = await (await io()).openSession(engine, config, part, bytes, {
+        narrow: ctx.runs.narrow,
+        commands: new Set(ctx.commands.commands.value.map((c) => c.id)),
+        signal,
+        file: args.file?.name ?? args.url,
+      });
+      for (const i of report.issues) ctx.report(i);
+      part.lastOpen.set(report);
+      const lost = report.issues.length;
+      const message = lost
+        ? `Opened; ${report.placeholders} part${report.placeholders === 1 ? '' : 's'} could not be made: ${report.issues[0].message}`
+        : 'Opened';
+      return { data: report, message };
+    },
+  };
+
+  const clear: StructCommand<{ confirm?: boolean }> = {
+    id: 'session.clear',
+    title: 'Clear session',
+    category: 'Session',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({ confirm: optional(PD.Boolean(false)) }),
+    check: (args) =>
+      args.confirm || isEmpty(engine, part)
+        ? undefined
+        : {
+            message: 'Clearing removes everything loaded: run it with confirm',
+            code: 'struct.session.confirm-required',
+            field: 'confirm',
+          },
+    async run(args) {
+      if (isEmpty(engine, part)) return { changed: false, message: 'Nothing to clear' };
+      if (!args.confirm)
+        throw codedError('struct.session.confirm-required', 'Clearing asks first: run it with confirm');
+      await clearSession(engine, part);
+      return { changed: true, message: 'Cleared' };
+    },
+  };
+  return [save, open, clear];
+}
+
+function isEmpty(engine: PluginContext, part: SessionPart) {
+  const state = engine.state.data;
+  return (
+    state.tree.children.get(StateTransform.RootRef).size === 0 &&
+    part.placeholders.value.length === 0 &&
+    engine.managers.snapshot.state.entries.size === 0
+  );
+}
+
+/** Everything loaded removed, the story and the placeholders with it. */
+export async function clearSession(engine: PluginContext, part: SessionPart) {
+  const b = engine.build();
+  for (const ref of engine.state.data.tree.children.get(StateTransform.RootRef).values()) b.delete(ref);
+  await b.commit();
+  engine.managers.snapshot.clear();
+  part.setPlaceholders([]);
+}
+
+/** One plugin's session part: its language, its placeholders (a checkpoint level: an undone open takes them back). */
+export interface SessionPart {
+  /** What the language is built from, at the first save or open (`languageOf`). */
+  readonly transformers: readonly StateTransformer[];
+  readonly kinds: readonly SessionKind[];
+  /** What a definition's params read (the engine). */
+  readonly context: unknown;
+  readonly placeholders: ReadonlyState<readonly Placeholder[]>;
+  readonly lastOpen: State<SessionOpenReport | undefined>;
+  setPlaceholders(list: readonly Placeholder[]): void;
+  readonly revision: () => number;
+}
+
+function sessionPart(ctx: StructFeatureContext): SessionPart {
+  const transformers = [...builtInTransformers()];
+  const kinds: SessionKind[] = [];
+  for (const f of ctx.composed) {
+    transformers.push(...(f.session?.transformers ?? []));
+    kinds.push(...(f.session?.kinds ?? []));
+  }
+  const placeholders = new State<readonly Placeholder[]>([]);
+  let revision = 0;
+  return {
+    transformers,
+    kinds,
+    context: ctx.engine,
+    placeholders: placeholders.asReadonly,
+    lastOpen: new State<SessionOpenReport | undefined>(undefined),
+    setPlaceholders(list) {
+      if (list === placeholders.value || (list.length === 0 && placeholders.value.length === 0)) return;
+      placeholders.set(list);
+      revision++;
+    },
+    revision: () => revision,
+  };
+}
+
+/** Each plugin's part, by its composed config (made by `models`, read by `commands` and `init`). */
+const Parts = new WeakMap<StructPluginConfig, SessionPart>();
+
+export const Session: StructFeature = {
+  id: 'session',
+  title: 'Session',
+  models(ctx) {
+    const part = sessionPart(ctx);
+    Parts.set(ctx.config, part);
+    const model: SessionModel = {
+      placeholders: part.placeholders,
+      lastOpen: part.lastOpen.asReadonly,
+    };
+    return { session: model };
+  },
+  commands(ctx) {
+    return sessionCommands(ctx, Parts.get(ctx.config)!);
+  },
+  init(ctx) {
+    const part = Parts.get(ctx.config)!;
+    const off = ctx.checkpoint.add({
+      id: 'placeholders',
+      revision: part.revision,
+      checkpoint: () => part.placeholders.value,
+      restore: (saved) => part.setPlaceholders(saved as readonly Placeholder[]),
+    });
+    return () => {
+      off();
+      Parts.delete(ctx.config);
+    };
+  },
+};
+
+export type { SessionOpenReport, SavedFile };
