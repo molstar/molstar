@@ -15,6 +15,7 @@ import { DefaultSceneConfig, type SceneConfig } from './models/scene-config.js';
 import { DefaultLookConfig, type LookConfig } from './models/look-config.js';
 import { DefaultSelectionConfig, type SelectionConfig } from './selection/config.js';
 import { type SessionConfig, SessionConfigDefaults } from './session/types.js';
+import { type DataConfig, DataConfigDefaults } from './load/config.js';
 import { type InteractionConfig, InteractionConfigDefaults } from './events/config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
@@ -102,6 +103,7 @@ export type StructPluginConfig = CoreConfig &
   SelectionConfig &
   SessionConfig &
   LookConfig &
+  DataConfig &
   InteractionConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
@@ -137,6 +139,7 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     ...selection,
     ...SessionConfigDefaults(),
     ...DefaultLookConfig(),
+    ...DataConfigDefaults(),
     // `config.interaction`: the selection's items (click mode, select granularity) and the interaction's, one area
     events: interaction.events,
     interaction: {

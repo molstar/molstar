@@ -48,6 +48,8 @@ export interface SecurityBounds {
   readonly archiveRatioFloor: number;
   /** A name's length: 256. */
   readonly archiveNameLength: number;
+  /** A file or data a load is given (picked, dropped, passed), before it is read: 1 GB. */
+  readonly dataFileBytes: number;
 }
 
 const MB = 1024 * 1024;
@@ -69,6 +71,7 @@ export const DefaultSecurityBounds: SecurityBounds = {
   archiveRatio: 200,
   archiveRatioFloor: 64 * 1024,
   archiveNameLength: 256,
+  dataFileBytes: 1024 * MB,
 };
 
 /** `size` of `what` past `bound`: a coded refusal, or undefined within it (a size equal to the bound is within). */

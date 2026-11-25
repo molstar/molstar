@@ -1,0 +1,182 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// What the loads take and return (plugin › Loading): one result shape for every load, the sources (exactly one each,
+// typed), the format a feature declares, the `loaded` event and the load actions Home reads.
+
+import type { StructOrigin } from '../commands/types.js';
+import type { Ref } from '../models/scene-types.js';
+import type { StructIssue } from '../reporting/log.js';
+
+/** A preset named at load: an id, or an id with its params. */
+export type PresetChoice = string | { readonly id: string; readonly params?: object };
+
+/** What every structure load takes beside its source. */
+export interface StructureLoadOptions {
+  readonly label?: string;
+  /** A hierarchy preset: `default` (the first assembly, else the model), `model`, `all-models`. */
+  readonly hierarchy?: PresetChoice;
+  /** A representation preset id; default `config.presets.defaultRepresentation`. */
+  readonly preset?: PresetChoice;
+  readonly assembly?: string;
+  /** Models as frames of one structure, or each its own structure (F-TRAJ-5). */
+  readonly models?: 'frames' | 'structures';
+  /** Loads again what is loaded already (EC-50). */
+  readonly copy?: boolean;
+}
+
+export type EntrySource = 'pdb' | 'pdb-ihm' | 'afdb' | 'model-archive' | (string & {});
+
+export interface LoadEntryArgs extends StructureLoadOptions {
+  /** Ids, or one text of ids separated by commas or spaces (EC-53). */
+  readonly ids: string | readonly string[];
+  /** Default `pdb`. */
+  readonly source?: EntrySource;
+  /** The database provider (`pdbe`, `rcsb`); default `config.data.providers.pdb`. */
+  readonly provider?: string;
+}
+
+export interface LoadUrlArgs extends StructureLoadOptions {
+  readonly url: string;
+  /** A format id; default `auto`. */
+  readonly format?: string;
+  readonly binary?: boolean | 'auto';
+}
+
+export interface LoadDataArgs extends StructureLoadOptions {
+  /** Text, base64 text (`binary: true`) or bytes. */
+  readonly data: string | Uint8Array;
+  readonly format: string;
+  readonly binary?: boolean;
+}
+
+/** A picked or dropped file: a DOM `File`, or its name and bytes (headless). */
+export type LoadFile = File | { readonly name: string; readonly bytes: Uint8Array };
+
+export interface LoadFilesArgs extends StructureLoadOptions {
+  readonly files: readonly LoadFile[];
+  readonly format?: string;
+}
+
+/** Where one part of a trajectory comes from: a URL or a file, exactly one (EC-244). */
+export type TrajectorySource =
+  | { readonly url: string; readonly file?: never; readonly format?: string }
+  | { readonly file: LoadFile; readonly url?: never; readonly format?: string };
+
+export interface LoadTrajectoryArgs {
+  /** A model or a topology. */
+  readonly model: TrajectorySource;
+  readonly coordinates: TrajectorySource;
+  /** A periodic boxes file (NAMD `.xsc`). */
+  readonly box?: TrajectorySource;
+  readonly label?: string;
+  readonly preset?: PresetChoice;
+  readonly copy?: boolean;
+}
+
+/** `data.load-mvs`'s options beside its source. */
+export interface LoadMvsOptions {
+  /** `apply` the file's camera (default), `keep` the current one, or only follow its target (`orientation`). */
+  readonly camera?: 'apply' | 'keep' | 'orientation';
+  /** `replace` the story (default) or `append` to it (EC-58). */
+  readonly snapshots?: 'replace' | 'append';
+  /** The key or index of the step shown first; default the first. */
+  readonly firstSnapshot?: string | number;
+  /** The Mol* MolViewSpec extensions; default `config.mvs.extensions`. */
+  readonly extensions?: boolean;
+  readonly copy?: boolean;
+}
+
+/** `data.load-mvs`: a URL, data (`.mvsj` text, or `.mvsx` bytes) or a file, exactly one (EC-244). */
+export type LoadMvsArgs = LoadMvsOptions &
+  (
+    | { readonly url: string; readonly data?: never; readonly file?: never }
+    | { readonly data: string | Uint8Array; readonly url?: never; readonly file?: never }
+    | { readonly file: LoadFile; readonly url?: never; readonly data?: never }
+  );
+
+/** One result shape for every load (plugin › Loading). */
+export interface LoadResult {
+  /** The new scene nodes, with their kinds. */
+  readonly made: readonly { readonly ref: Ref; readonly kind: string; readonly label: string }[];
+  /** The structures made. */
+  readonly structures: readonly Ref[];
+  /** What it did not load and why (an entry loaded already: "Load a copy", EC-50). */
+  readonly skipped: readonly { readonly what: string; readonly reason: string }[];
+  readonly issues: readonly StructIssue[];
+}
+
+/** The files dispatcher's result: what each file became. */
+export interface LoadFilesResult extends LoadResult {
+  readonly opened: readonly {
+    readonly name: string;
+    readonly as: 'session' | 'mvs' | 'svs' | 'script' | 'data' | 'unknown';
+  }[];
+}
+
+export type FormatCategory =
+  | 'structure'
+  | 'trajectory-topology'
+  | 'coordinates'
+  | 'volume'
+  | 'particles'
+  | 'shape'
+  | 'session'
+  | 'mvs'
+  | 'svs'
+  | 'script'
+  | 'other';
+
+/** A format a feature or an extension reads (`StructFeature.formats`; a lazy stub's `stub.formats`). */
+export interface StructFormat {
+  readonly id: string;
+  readonly label: string;
+  readonly category: FormatCategory;
+  /** Lower case, without the dot. */
+  readonly extensions: readonly string[];
+  readonly binary: boolean;
+  /** Whether the first bytes are of this format (detection's last step). */
+  sniff?(head: Uint8Array): boolean;
+  /** The command a file of this format opens through (`session.open`, `data.load-mvs`), with `{ url | data | file }`. */
+  readonly command?: string;
+}
+
+/** A row of `plugin.models.formats`: who reads it and whether it is here now. */
+export interface RegisteredFormat extends StructFormat {
+  /** `engine` for the engine's own readers, else the feature or extension id. */
+  readonly owner: string;
+  readonly state: 'built-in' | 'loaded' | 'lazy';
+}
+
+/** An entry of the load-action registry: a command, drawn by Home as a well (plugin › Loading › Actions). */
+export interface LoadAction {
+  readonly command: string;
+  readonly title: string;
+  readonly description: string;
+  readonly order: number;
+  /** The args the command runs with beside the form's (`data.run-action`'s `action`). */
+  readonly args?: object;
+}
+
+/** `loaded` (plugin › Behaviors › Events): a load done, after its step is recorded; never for a replay. */
+export interface LoadEvent {
+  /** Who asked: a behavior's runs on it carry it. */
+  readonly origin: StructOrigin;
+  /** The scene was empty before it. */
+  readonly first: boolean;
+  /** It set the camera itself (a session, a MolViewSpec file that keeps its camera). */
+  readonly camera: boolean;
+  readonly made: readonly { readonly ref: Ref; readonly kind: string }[];
+  readonly structures: readonly Ref[];
+  readonly skipped: readonly { readonly what: string; readonly reason: string }[];
+  readonly issues: readonly StructIssue[];
+}
+
+declare module '../behaviors/types.js' {
+  interface StructEventTable {
+    readonly loaded: LoadEvent;
+  }
+}

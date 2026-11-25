@@ -56,6 +56,8 @@ export interface SecurityPart {
   readonly hostsPrompt: HostsPromptModel;
   /** The `blob:` locations the plugin made (a dropped file): the only ones read. */
   readonly blobs: Set<string>;
+  /** The `arcp:` archives the plugin opened (an `.mvsx`): their entries read as the file's, no other `arcp:`. */
+  readonly archives: Set<string>;
   /** The policy-checking manager once the engine's manager was wrapped. */
   readonly assets: PolicyAssetManager | undefined;
   /** Wraps the manager every read goes through. */
@@ -78,13 +80,15 @@ export function createSecurity(options: {
   report?: (issue: StructIssue) => void;
 }): SecurityPart {
   const blobs = new Set<string>();
+  const archives = new Set<string>();
   const { defaults, context } = securityInForce(options.config);
-  const policy = readPolicy(defaults, context, blobs);
+  const policy = readPolicy(defaults, context, blobs, archives);
   const hostsPrompt = new HostsPromptModel();
   let assets: PolicyAssetManager | undefined;
   return {
     hostsPrompt,
     blobs,
+    archives,
     get assets() {
       return assets;
     },

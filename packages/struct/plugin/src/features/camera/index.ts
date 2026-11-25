@@ -18,6 +18,7 @@ import type { StructCommand, StructCommandReturn } from '../../commands/types.js
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
+import { FrameOnLoad } from './frame-on-load.js';
 import { type TargetInput, targetStructures } from '../component/index.js';
 
 /** The camera as a host reads and writes it (the mock's `CameraState`); `fov` in degrees. */
@@ -259,6 +260,7 @@ export const CameraFeature: StructFeature = {
   title: 'Camera',
   depends: ['scene', 'component'],
   commands: cameraCommands,
+  behaviors: [FrameOnLoad],
 };
 
 export { CameraFeature as Camera };
