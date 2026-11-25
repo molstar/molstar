@@ -62,6 +62,9 @@ export function installTooltips(root: HTMLElement): () => void {
     const row = el.dataset.tipRow !== undefined;
     if (row) fillRow(tip, el);
     else tip.textContent = el.dataset.tip ?? el.textContent ?? '';
+    // A tip with no text (an empty `data-tip`, a row whose parts are empty) is no tooltip: it would be a role=tooltip
+    // without a name (axe `aria-tooltip-name`), shown empty.
+    if (!tip.textContent?.trim()) return hide();
     tip.dataset.kind = row ? 'row' : '';
     tip.style.paddingBlock = '';
     reveal();

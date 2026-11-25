@@ -47,6 +47,13 @@ describe('tooltips', () => {
     expect(tip().hidden).toBe(true);
   });
 
+  it('is never shown empty (an empty data-tip: a tooltip without a name)', () => {
+    a().dataset.tip = '';
+    over(a());
+    vi.advanceTimersByTime(400);
+    expect(tip().hidden).toBe(true);
+  });
+
   it('hides when its anchor is removed, at the next pointer event in the root', () => {
     over(a());
     vi.advanceTimersByTime(400);
