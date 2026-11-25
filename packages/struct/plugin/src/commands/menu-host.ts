@@ -37,7 +37,6 @@ export class MenuHost {
   #formats: CommandFormats<StructCommandContext> | undefined;
   #unregister: (() => void) | undefined;
   #shown: GroupsShown | undefined;
-  readonly #mins: { readonly min: number }[] = [];
   /** Raised by each part loaded: a menu model reads its prefixes again. */
   version = 0;
   /** Told each part loaded (a menu model rebuilds its formats). */
@@ -91,35 +90,25 @@ export class MenuHost {
     this.#unregister = this.#manager.registerGroups(this.groups());
   }
 
-  /** The menu model's formats and groups, from its first creation on. */
-  install(formats: CommandFormats<StructCommandContext>, shown: GroupsShown): void {
+  /** The menu model's formats (from its first creation on; rebuilt when a part loads). */
+  setFormats(formats: CommandFormats<StructCommandContext>): void {
     this.#formats = formats;
+  }
+
+  /** What shows the groups from a minimum (the menu model's), in place of registering them as they are. */
+  show(shown: GroupsShown): void {
     this.#unregister?.();
     this.#unregister = undefined;
     this.#shown = shown;
     shown.set(this.groups());
   }
 
-  get installed(): boolean {
-    return !!this.#shown;
+  get shown(): GroupsShown | undefined {
+    return this.#shown;
   }
 
-  setFormats(formats: CommandFormats<StructCommandContext>): void {
-    this.#formats = formats;
-  }
-
-  /** A menu model's minimum, until its release; the latest held applies, every group when none is. */
-  holdMin(min: number): () => void {
-    const hold = { min };
-    this.#mins.push(hold);
-    this.#shown?.setMin(min);
-    return () => {
-      const i = this.#mins.indexOf(hold);
-      if (i < 0) return;
-      this.#mins.splice(i, 1);
-      this.#shown?.setMin(this.#mins.at(-1)?.min ?? 0);
-    };
-  }
+  /** The menu models' minimums, the latest held applying (the menu model's). */
+  readonly mins: { readonly min: number }[] = [];
 
   dispose(): void {
     this.#unregister?.();

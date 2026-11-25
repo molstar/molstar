@@ -93,7 +93,7 @@ export const KeysBehavior: StructBehavior<BehaviorParams<'core.behavior.keys'>> 
   id: KeysBehaviorId,
   label: 'Keys',
   description: 'What a key runs: the commands’ own keys, changed by the table',
-  params: { table: PD.Value<KeyTable>({}) },
+  params: { table: /* @__PURE__ */ PD.Value<KeyTable>({}) },
   triggers: [{ key: '*' }],
   check: (params) => (params.table === undefined ? undefined : keyTableProblem(params.table)),
   explain: ({ table }) =>

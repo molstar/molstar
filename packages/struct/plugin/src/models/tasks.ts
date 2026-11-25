@@ -131,13 +131,19 @@ export class StructTasks implements RunTasks {
     const byId = this.#byId;
     const list = derive(this.#version, () => [...this.#entries.values()].map((e) => e.task as StructTask));
     this.model = {
-      byId: { get: (k) => byId.get(k), has: (k) => byId.has(k), key: (k) => byId.key(k), values: byId.values },
+      byId: {
+        get: (k) => byId.get(k),
+        has: (k) => byId.has(k),
+        key: (k) => byId.key(k),
+        get values() {
+          return byId.values;
+        },
+      },
       list,
       busy: derive(this.#version, () => this.#entries.size > 0),
       children: (id) => list.value.filter((t) => t.parent === id),
       cancel: (id) => this.#cancelTree(id),
     };
-    Object.defineProperty(this.model.byId, 'values', { get: () => byId.values });
   }
 
   // --- The runner's ------------------------------------------------------------------------------------------------

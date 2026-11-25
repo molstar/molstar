@@ -14,8 +14,27 @@ import { chordFromEvent, chordId, type KeyEventLike } from '@molstar/ui/commands
 import { ScopeAttribute } from '@molstar/ui/commands/keymap';
 import type { ModifierKeys } from '../../behaviors/types.js';
 
-const NotText = new Set(['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit']);
-const KeyRoles = new Set(['slider', 'spinbutton', 'radio', 'tab', 'menuitem', 'option', 'treeitem', 'listbox']);
+const NotText = /* @__PURE__ */ new Set([
+  'button',
+  'checkbox',
+  'radio',
+  'range',
+  'color',
+  'file',
+  'image',
+  'reset',
+  'submit',
+]);
+const KeyRoles = /* @__PURE__ */ new Set([
+  'slider',
+  'spinbutton',
+  'radio',
+  'tab',
+  'menuitem',
+  'option',
+  'treeitem',
+  'listbox',
+]);
 
 interface NodeLike {
   getAttribute?(name: string): string | null;

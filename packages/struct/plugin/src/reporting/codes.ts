@@ -930,37 +930,37 @@ export const CommandSurfaceCodes = {
   'struct.compose.duplicate-format': {
     class: 'error',
     message: 'The field format "{name}" is given by "{a}" and "{b}"',
-    when: "creation: two parts' `menu.formats` (or a part's and the built-in `target`) name one format",
+    when: "creation, or a lazy part's load: a field format named twice",
   },
   'struct.menu.prefix-taken': {
     class: 'issue',
     message: 'The menu prefix "{char}" of "{owner}" is left out: "{by}" has it',
-    when: "the menu model made with a part's or the host's prefix whose char an earlier one took",
+    when: "a menu model: a prefix's char already taken",
   },
   'struct.menu.prefix-failed': {
     class: 'issue',
     message: 'The menu prefixes of "{owner}" failed: {message}',
-    when: "a part's `menu.prefixes` threw while the menu model was made: its prefixes are left out",
+    when: "a menu model: a part's `menu.prefixes` threw",
   },
   'struct.keys.missing-command': {
     class: 'issue',
     message: 'Keys skipped, their commands not composed: {keys}',
-    when: "a host's or a person's keys naming commands the composition lacks (not a generated id): one issue, again when the set changes (EC-390)",
+    when: "a host's or a person's key to a command not composed (EC-390)",
   },
   'struct.keys.invalid': {
     class: 'issue',
     message: 'Keys skipped, not keys: {keys}',
-    when: 'a key in the keys table that reads as no key (`mod+`, an unknown modifier)',
+    when: 'a keys table entry that reads as no key',
   },
   'struct.task.aborted': {
     class: 'aborted',
     message: 'The task "{label}" was cancelled',
-    when: "`plugin.runTask`'s promise rejects with it when the task's signal aborts; never logged as an error",
+    when: '`plugin.runTask` aborted: its promise rejects, never logged',
   },
   'struct.task.failed': {
     class: 'issue',
     message: 'The task "{label}" failed: {message}',
-    when: "`plugin.runTask`'s work threw (not an abort): logged at error, and its promise rejects with the throw",
+    when: "`plugin.runTask`'s work threw: logged, its promise rejects",
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 

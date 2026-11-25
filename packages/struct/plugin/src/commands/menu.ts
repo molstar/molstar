@@ -43,9 +43,23 @@ export interface StructMenu<F = unknown> {
 
 /** The formats and the shown groups, once per plugin: the first menu model's. */
 function install(host: MenuHost, commands: StructCommandManager) {
-  if (host.installed) return;
-  host.install(menuFormats(host.parts), new MenuGroups(commands));
+  if (host.shown) return;
+  host.setFormats(menuFormats(host.parts));
+  host.show(new MenuGroups(commands));
   host.onPart = () => host.setFormats(menuFormats(host.parts));
+}
+
+/** A menu model's minimum, until its release; the latest still held applies, every group when none is. */
+function holdMin(host: MenuHost, min: number): () => void {
+  const hold = { min };
+  host.mins.push(hold);
+  host.shown?.setMin(min);
+  return () => {
+    const i = host.mins.indexOf(hold);
+    if (i < 0) return;
+    host.mins.splice(i, 1);
+    host.shown?.setMin(host.mins.at(-1)?.min ?? 0);
+  };
 }
 
 /** The menu's model over a plugin: its prefixes and forms, the manager's groups shown from `groupMin` commands. */
@@ -54,7 +68,7 @@ export function createStructMenu<F = unknown>(plugin: StructPlugin, options: Str
   const host = internals.menuHost;
   const commands = plugin.commands;
   install(host, commands);
-  const release = host.holdMin(options.groupMin ?? DefaultGroupMin);
+  const release = holdMin(host, options.groupMin ?? DefaultGroupMin);
 
   const said = new Set<string>();
   const say = (code: 'struct.menu.prefix-taken' | 'struct.menu.prefix-failed', owner: string, values: object) => {

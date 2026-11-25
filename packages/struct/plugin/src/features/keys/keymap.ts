@@ -61,7 +61,7 @@ export interface Keymap {
   readonly invalid: readonly string[];
 }
 
-const ModNames = new Set(['mod', 'cmd', 'command', 'ctrl', 'control', 'meta']);
+const ModNames = /* @__PURE__ */ new Set(['mod', 'cmd', 'command', 'ctrl', 'control', 'meta']);
 const KeyNames: Readonly<Record<string, string>> = {
   '←': 'arrowleft',
   '→': 'arrowright',
@@ -78,7 +78,7 @@ const KeyNames: Readonly<Record<string, string>> = {
 };
 
 /** Canonical ids of chord texts already read: a key typed again reads nothing (a bounded set: the keys pressed). */
-const Canonical = new Map<string, string | null>();
+const Canonical = /* @__PURE__ */ new Map<string, string | null>();
 
 /** A chord's text (`shift+mod+P`, `alt+←`, `?`) as `@molstar/ui`'s chord id, or `undefined` when it is no key. */
 export function keyId(text: string): string | undefined {
