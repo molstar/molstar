@@ -108,13 +108,6 @@ export function propsOfLook(look: CanvasLookPatch, now: Canvas3DProps): PartialC
     const c: Record<string, unknown> = { ...now.camera };
     if (camera.projection !== undefined) c.mode = camera.projection;
     if (camera.fov !== undefined) c.fov = camera.fov;
-    if (camera.stereo !== undefined)
-      c.stereo =
-        camera.stereo === (now.camera.stereo.name === 'on')
-          ? now.camera.stereo
-          : camera.stereo
-            ? { name: 'on', params: onDefaults((Canvas3DParams.camera as PD.Group<any>).params.stereo) }
-            : { name: 'off', params: {} };
     out.camera = c;
   }
   if (clipping) {
@@ -152,7 +145,14 @@ export function lookOfProps(props: Partial<Canvas3DProps>): CanvasLook {
 export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undefined, d: DeviceSettings) {
   context?.setProps({ pixelScale: d.pixelScale, resolutionMode: d.resolutionMode, pickScale: d.pickScale });
   const p = canvas3d.props;
+  const stereo =
+    (p.camera.stereo.name === 'on') === d.stereo
+      ? p.camera.stereo
+      : d.stereo
+        ? { name: 'on' as const, params: onDefaults((Canvas3DParams.camera as PD.Group<any>).params.stereo) as never }
+        : { name: 'off' as const, params: {} };
   canvas3d.setProps({
+    camera: { ...p.camera, stereo },
     multiSample: { ...p.multiSample, mode: d.antialiasing, sampleLevel: d.sampleCount },
     illumination: { ...p.illumination, maxIterations: d.illuminationBudget },
     trackball: { ...p.trackball, rotateSpeed: d.rotateSpeed, zoomSpeed: d.zoomSpeed },

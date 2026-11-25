@@ -13,6 +13,7 @@ import { sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
 import type { SavedFile } from '../../../session/index.js';
 import { CanvasPropSides, engineLook, IlluminationLook, lookOf, patchLook } from '../look.js';
 import { applyProps, propsOfLook } from '../view-props.js';
+import { testStructPlugin } from '../../../testing.js';
 import { DeviceParams } from '../device.js';
 import { standInCanvasHost } from './stand-in.js';
 
@@ -229,5 +230,24 @@ describe('the shown background: a view effect over the look', () => {
     await p.settle();
     expect(p.models.canvas.shownBackground().value).toBeUndefined();
     p.models.settings.setUiTheme('light');
+  });
+});
+
+describe('stereo and the settings areas', () => {
+  it("stereo is the device's: a device setting the view takes, not in the look", async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    await p.run('settings.set', { area: 'device', values: { stereo: true } });
+    await p.settle();
+    expect(standIn.props.camera.stereo.name).toBe('on');
+    expect('stereo' in p.models.canvas.look().value.camera).toBe(false);
+    await p.run('settings.set', { area: 'device', values: { stereo: false } });
+  });
+
+  it('two features giving one settings area fail creation', async () => {
+    const twin = { id: 'twin', title: 'Twin', settings: { x: PD.Boolean(false) }, settingsArea: 'device' };
+    await expect(testStructPlugin({ features: [twin] })).rejects.toMatchObject({
+      code: 'struct.compose.duplicate-settings-area',
+    });
   });
 });

@@ -59,11 +59,8 @@ export interface CanvasLook {
     /** Dim color and strength, marker priority, color marker; the edges (`marking`). */
     readonly params?: Readonly<Record<string, unknown>>;
   };
-  readonly camera: {
-    readonly projection: 'perspective' | 'orthographic';
-    readonly fov: number;
-    readonly stereo: boolean;
-  };
+  /** Stereo is the device's: it follows the viewer's hardware, not the picture. */
+  readonly camera: { readonly projection: 'perspective' | 'orthographic'; readonly fov: number };
   readonly clipping: {
     readonly radius: number;
     readonly far: boolean;
@@ -94,7 +91,7 @@ const D = 'device' as const;
  * another person sees. A new engine prop fails the table test until it is classified here.
  */
 export const CanvasPropSides = {
-  camera: { mode: L, fov: L, stereo: L, helper: D, manualReset: D },
+  camera: { mode: L, fov: L, stereo: D, helper: D, manualReset: D },
   cameraFog: L,
   cameraClipping: L,
   viewport: D,
@@ -250,7 +247,7 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
       selectStrength: r.selectStrength,
       params: { ...pick(r, MarkingRendererRest), ...p.marking },
     },
-    camera: { projection: p.camera.mode, fov: p.camera.fov, stereo: p.camera.stereo.name === 'on' },
+    camera: { projection: p.camera.mode, fov: p.camera.fov },
     clipping: {
       radius: p.cameraClipping.radius,
       far: p.cameraClipping.far,

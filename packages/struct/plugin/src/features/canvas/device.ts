@@ -28,6 +28,8 @@ export const DeviceParams = {
   xr: PD.Select('auto', PD.arrayToOptions(['auto', 'always', 'never'] as const)),
   rotateSpeed: PD.Numeric(5, { min: 1, max: 10, step: 1 }),
   zoomSpeed: PD.Numeric(7, { min: 1, max: 15, step: 1 }),
+  /** Side-by-side stereo: the viewer's hardware (a headset, glasses), not the picture. */
+  stereo: PD.Boolean(false),
   /** Camera moves are cuts (the person's setting; the platform's is the viewer's to pass). */
   reducedMotion: PD.Boolean(false),
 };

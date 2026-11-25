@@ -72,6 +72,11 @@ export const ComposeCodes = {
     message: '"{id}" options: {problem}',
     when: "`Feature.with(options)`: options its params refuse; a behavior's override with params its params refuse",
   },
+  'struct.compose.duplicate-settings-area': {
+    class: 'error',
+    message: 'Two features give the settings area "{area}"',
+    when: 'creation: two features with one `settingsArea` (or id)',
+  },
   'struct.compose.duplicate-model': {
     class: 'error',
     message: 'Two features give the model "{name}"',

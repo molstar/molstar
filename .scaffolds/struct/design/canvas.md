@@ -38,7 +38,7 @@ Every canvas setting is one or the other; the canvas settings card shows both, m
 | illumination on or off, its look (bounces, sky) | illumination's iteration budget per frame |
 | marking (highlight, select colors and strengths, dimming) | frame-rate cap, rendering while hidden |
 | clipping (near, far, the scene's radius factor) | XR on the toolbar (auto, always, never) |
-| projection and field of view | camera controls' speeds and inversions |
+| projection and field of view | camera controls' speeds and inversions; stereo (the viewer's hardware) |
 
 - **Marking in 3D**: the engine has one highlight mark and one select mark, each with one color; the plugin's
   highlight channels (interaction.md) share the highlight mark in 3D in v6 (priority picks what it shows), and their own
@@ -75,7 +75,7 @@ The card's quick rows are the items in bold; the rest is each section's form.
 | Fog | **on** (`cameraFog`, its intensity), with far clipping |
 | Illumination | **on** (`illumination.enabled`), denoise and its threshold, its look; its iteration budget is the device's |
 | Marking | highlight and select colors and strengths (`renderer.*Color`, `*Strength`), dim color and strength, edge colors, edge scale and strengths (`marking`), marker priority |
-| Camera | **projection** (perspective, orthographic), **field of view** (45°), stereo |
+| Camera | **projection** (perspective, orthographic), **field of view** (45°); stereo is the device's |
 | Clipping | radius (`cameraClipping.radius`), far, minimum near, the scene's radius factor, the clip ghost (`clipGhost`: what clip objects remove, drawn faint) |
 
 Everything else in Canvas3D's props is the device's (multi-sampling, antialiasing and sharpening, transparency
