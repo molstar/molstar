@@ -111,6 +111,13 @@ interface StructSecurityPolicy {
 - **A private address is refused before the unknown-hosts prompt**: the prompt never unlocks the private network (a
   prompt that did would invite a file to talk the person into reaching their intranet); `privateNetwork: 'allow'` is
   the host's.
+- **A run's origin travels with the run**: the link guard and the reads of a run are judged by that run's own origin
+  (its options, inherited by the runs a group or a lane run makes), never by whichever run holds the lane; the engine's
+  reads during a commit take that commit run's scope, and a view or read run reads through a reader bound to its own.
+- **The read policy is outermost**: no other part's read seam wraps it, and a plugin with the policy composed never
+  reads around it (both are composition errors).
+- **A plugin with no host named is `embedded`** (in a page or in Node): the strict column; the Node column is a host
+  that names itself.
 - **A location is judged as the reader will read it**: scheme, host and relative-ness come from the parsed location
   (controls, tabs and line breaks removed first, as a URL parser does), never from the raw text.
 - **`data:` locations** are bounded (`config.security.dataUrlMaxBytes`); `blob:` only for blobs the plugin made (a dropped
