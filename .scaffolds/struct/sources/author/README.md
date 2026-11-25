@@ -224,3 +224,4 @@ more submodules will follow. Its first is the viewer, a new implementation built
   - On lanes at once for the slices: "Three at once".
   - On the eight particle questions: "As recommended".
   - Slice-0 Gate 0: "about freezing the API .. the high level shape yes, small amendments are ok as needs arise. if we made a mistake in the composition, will have to revisit that. rest ok as recommended, start the loop."
+  - On the NAMES sheet: "As recommended".

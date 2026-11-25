@@ -225,3 +225,7 @@ SPIKE, UI-NOW, NAMES, CORE-POLICY, QUERIES (written with this plan); FIX at the 
   the extension entries and places); a small amendment (a field, an argument, a name) lands with its need, its design
   and the code mocks in the same change, no drift note; a mistake in the composition is revisited with a drift note
   and the author's word. Questions 2–7: "rest ok as recommended, start the loop."
+- 2026-11-25, NAMES's sheet answered (the author: "As recommended"): the 13 renames, `CommandRunOptions` and
+  `CommandEffect` in `@molstar/ui`, and the four questions as recommended (`group` and `describe` on `@molstar/ui`'s
+  `CommandManager`; one list of places and slots with one spelling; `plugin.models.themes` kept; `ClickEvent.effect`
+  renamed `command`). NAMES's round 2 applies them after UI-NOW merges.
