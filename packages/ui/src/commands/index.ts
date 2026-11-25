@@ -68,6 +68,7 @@ export type {
   CommandFormat,
   CommandFormats,
   CommandGroup,
+  CommandGroupHooks,
   CommandMenuItem,
   CommandMenuPrefix,
   CommandOutcome,
