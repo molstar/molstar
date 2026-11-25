@@ -60,6 +60,21 @@ list, plugin-context.md) and moved onto the manager's `resolve` in the lane that
 moved, the plugin does not offer that path to a `url` or `file` origin (it is reachable only by `person` and `host`
 commands), and the list is a row of the replacement list.
 
+The list as slice 0's spike found it, with the lane of the slicing plan that wraps each:
+
+| Where | The reads | Moved by |
+|---|---|---|
+| `@molstar/plugin` (core) | the volume-streaming header; the EMDB and PDBe APIs (`emdb.ts`); particle-pack range reads | slice-1, VOL-PART |
+| `@molstar/plugin` (core) | the AlphaFold DB API | slice-1, DATA |
+| `@molstar/plugin` (core) | snapshot upload, fetch and open-URL | slice-1, SESS |
+| `@molstar/graphics` | `loadImage` and `decodeImage` accept URLs | slice-1, CANVAS |
+| extensions | Model Archive (PAE, the AlphaFold DB) | slice-3, MA |
+| extensions | Zenodo, G3D | slice-3, IMPORTS |
+| extensions | SB NCBR (tunnels) | slice-4, INTER-TUNNELS |
+| extensions | volumes and segmentations, its API client | slice-4, VOLSEG |
+
+A read found later is added here by the lane that finds it.
+
 ```ts
 interface StructSecurityPolicy {
   schemes: readonly string[];                    // absolute locations

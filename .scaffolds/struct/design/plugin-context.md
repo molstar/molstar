@@ -190,6 +190,7 @@ Each engine part the plugin leans on, with what would replace it and the trigger
 | Interactivity, loci labels | the plugin's picking adapter over Canvas3D | a hover or picking change the engine's managers cannot take, or the hover hot path's allocation bound failing |
 | Structure selection and focus managers | the plugin's models writing marks and the focus representation themselves | the engine's select and focus behaviors replaced (they re-apply marks from the managers) |
 | Behaviors for keys (camera controls, snapshot controls) | the plugin's keymap commands | slice 1, if the behaviors' bindings conflict with the keymap |
+| Reads that bypass the asset manager (listed in [security.md](security.md), The asset policy) | each read through the asset manager's `resolve`, under the policy | the lane that wraps the feature or extension making the read |
 | Builders and presets | kept | a session or command need they cannot meet |
 | The engine as a whole | a context implementing only what transforms and MolViewSpec read (registries, assets, bond providers, substructure parent, log, task runner) | a fallback trigger of Performance fired and the engine-side fixes (lazy GPU backends, the canvas split) not enough, or the engine's managers getting in the way of a model |
 
@@ -280,7 +281,21 @@ plugin lists the sources it waits on, each with a test: the plugin's commands in
 (`isUpdating`) and its task manager; lazy parts loading; the bridges' pending writes; custom-property computations
 (`models.properties`); the focus representation's and volume streaming's pending updates (counters added where the
 engine has none); scheduled immediates the engine queued; derived models not yet computed; and, with `frames`, frames
-asked for and pending GPU work. Tests wait on it, never on a fixed step. It is parametrized per call:
+asked for and pending GPU work. Tests wait on it, never on a fixed step.
+
+Checked one by one in slice 0's spike: the engine signals only its state updates (`isUpdating`) and animations
+(`isAnimating`). The rest need a counter, each an engine change of slice 1 (Consequences):
+
+| Source | What the engine gives today | The counter |
+|---|---|---|
+| the task manager | no public count | a public count of tasks running |
+| the engine's commands | `dispatch` with no pending count | in flight between `dispatch` and its resolve |
+| the focus representation | its updates run unobserved | its pending updates |
+| volume streaming | its reads and rebuilds run unobserved | its pending reads and updates |
+| scheduled immediates and timers | queued with no record | queued and not yet run |
+| a frame | "draw requested" not readable | a frame asked for and not yet drawn (with `frames`) |
+
+The plugin's derived models need none: they compute on read. Settle is parametrized per call:
 
 ```ts
 interface SettleOptions {
@@ -492,10 +507,11 @@ viewer spec), `options.<port>` (ports, per instance).
 - **Slice 0, a spike before slice 1** (days, no UI): the engine wrapped headless with the minimal spec; save then open
   of every built-in transformer's params as a session (the ref ↔ id map, the non-JSON params listed with a serializer
   or "not saved" each); a bare engine's startup, heap and bundle measured as the baseline; the settle sources checked.
-  Its findings fixed the budgets above at GATE 1.
+  Its findings fixed the budgets above at GATE 1, listed the counters settle needs (Settle) and the reads that bypass
+  the asset manager (security.md, the replacement list).
 - **Engine changes**, each a lane and an entry in `.v6/plans/breaking-v6-changes.md` where it breaks: attaching a canvas
   after load and detaching it (slice 1); a clock for the animation loop (when canvas.md's animations are built); tiled
-  image export (the export slice, canvas.md); pending counters for settle where the engine has none.
+  image export (the export slice, canvas.md); the pending counters settle needs (Settle's table, slice 1).
 
 ## Tensions
 

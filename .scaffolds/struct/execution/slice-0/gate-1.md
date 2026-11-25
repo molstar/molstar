@@ -53,7 +53,7 @@ compared them), not by bytes.
 Skipping layout, toast, the hierarchies, component and measurement managers saves about 0.4 ms, 0.1 MB and 17
 subscriptions. **Recommended**: no engine change; plugin-context.md's Tension closes with the numbers.
 
-## G1-5 `group` and nested runs ([drift/command-group.md](drift/command-group.md))
+## G1-5 `group` and nested runs (the drift note `command-group`, deleted at FINALIZE: commands.md, Running from a host)
 
 UI-NOW landed `run` (concurrency by effect) and `describe` on ui's manager; `group` is missing, and a lane run that
 awaits another is refused (`blocked`), where it used to hang. **Recommended**: the note's (a) with (c)'s rule:
