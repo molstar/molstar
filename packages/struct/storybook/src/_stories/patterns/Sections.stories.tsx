@@ -162,10 +162,10 @@ export const Wells: Story = {
         {() => (
           <>
             <Docked height={820}>
-              <View title="Canvas" kind="Look" view={() => <Sections />} />
+              <View title="Canvas" view={() => <Sections />} />
             </Docked>
             <Docked width={NarrowWidth} height={820}>
-              <View title="Canvas" kind="Look" view={() => <Sections narrow />} />
+              <View title="Canvas" view={() => <Sections narrow />} />
             </Docked>
           </>
         )}

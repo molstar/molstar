@@ -907,8 +907,6 @@ function NodeInspector(props: { mock: SequenceMock; id: string }) {
     return (
       <Frame
         title="Sequence"
-        // The node's facts in the header's muted part (a representation's kind goes there).
-        kind={sequenceFacts(mock, s) as never}
         actions={() => (
           <Button
             variant="ghost"

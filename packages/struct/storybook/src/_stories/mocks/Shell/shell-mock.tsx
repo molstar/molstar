@@ -414,7 +414,6 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
       id: 'plots',
       title: plotCount > 1 ? 'Plots' : 'Predicted aligned error',
       icon: 'layout-grid',
-      kind: 'Stage pane',
       home: 'card',
       persistent: true,
       size: { width: viewerSpec.stagePane.floating.width, height: viewerSpec.stagePane.floating.height },

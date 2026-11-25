@@ -412,10 +412,6 @@ export function SnapshotEditor(props: { mock: SnapshotsMock }) {
       title="Snapshot"
       icon="camera"
       closable={false}
-      kind={derive(
-        [m.steps, m.currentId],
-        (steps, id) => `${steps.findIndex((x) => x.id === id) + 1} of ${steps.length}`,
-      )}
       view={() => (
         <ViewStack gap="sections">
           <div ref={(el: HTMLElement) => (host = el)} data-mock="editor-form">

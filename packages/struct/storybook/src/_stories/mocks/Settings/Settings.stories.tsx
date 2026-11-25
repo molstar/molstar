@@ -39,7 +39,6 @@ function story(options: StoryOptions, notes: readonly string[]) {
       <Panel
         id="struct-settings-mock"
         title="Settings"
-        kind="Preferences"
         width={width}
         body={() => <SettingsPage mock={m} query={query} open={options.open} />}
       />
@@ -48,7 +47,6 @@ function story(options: StoryOptions, notes: readonly string[]) {
       <Panel
         id="struct-canvas-settings-mock"
         title="Canvas settings"
-        kind="In the session"
         width={width}
         body={() => <CanvasCard mock={m} />}
         onClose={() => m.plugin.commands.run('view.open', { view: 'settings' })}
@@ -120,7 +118,7 @@ export const CanvasLook: StoryObj = {
       },
       [
         'check: the Canvas settings card (F-CANVAS-5): Background, Lighting and effects, Camera, Clipping, then "This device" folded. The fake canvas follows each edit at once (the look is drawn as it is dragged, its command and its undo step come at rest): background color and Transparent, Ambient and Key, Occlusion, Shadow, Outline, Fog (its switch and the sliders button for Far), Depth of field, Bloom, Illumination (its Bounces), Projection and Field of view.',
-        'check: the look is the session\'s: an Undo (Mock controls) steps back the last edit, with its name in the toast ("Undone: Outline"); the device fold is not undone. "This device" says "Kept in this browser" in its footer and the panel\'s kind word is "In the session" for the rest (canvas.md: a device row has a small device glyph and no undo hint).',
+        'check: the look is the session\'s: an Undo (Mock controls) steps back the last edit, with its name in the toast ("Undone: Outline"); the device fold is not undone. "This device" says "Kept in this browser" in its footer; the rest is the session\'s without a word for it (the header names no scope: visual-language.md B1) (canvas.md: a device row has a small device glyph and no undo hint).',
         'check: "Change the background elsewhere" (a command from another place): the form follows it at once; while a slider is being dragged the form never takes a change from elsewhere (EC-42).',
         'check: This device: Pixel scale, Graphics backend, XR. Pick WebGPU: the fake device cannot make it, the choice snaps back to what drew before, the status line says why (`canvas.set-backend`, F-CANVAS-6). Switch to Settings: Performance shows the same values.',
         'gap: the drafts list "Graphics backend (only when there are two)"; the fake device always has two, and the mock cannot show the card without it.',

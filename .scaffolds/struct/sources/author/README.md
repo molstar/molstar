@@ -210,3 +210,5 @@ more submodules will follow. Its first is the viewer, a new implementation built
     over the gauge).
   - On the Console's composer: "switching to the multiline version of the script loses focus, and the run button
     position is bad".
+  - On "Settings · Preferences" and "Canvas settings · In the session": "are these just temp labels to mark the mocks? in
+    general we should not show duplicate/unnecessary information like this".

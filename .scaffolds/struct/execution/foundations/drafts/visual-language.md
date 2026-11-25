@@ -61,6 +61,11 @@ Each rule: the rule, why, then **Do** and **Don't**.
 - **A group heading names several** (a section, a fold, a `ViewHeading`): its controls do not repeat it ("Lighting" →
   "Ambient", "Key", never "Lighting ambient").
 - **Never a label repeating the title or the section** ("Opacity" under a section called Opacity).
+- **A header's kind names only what the title does not** ("Representation" under "Polymer", "Volume" under a map's
+  name): never a scope or a category its place already says ("Preferences" on Settings, "In the session" on Canvas
+  settings), a count or state the body or the row above shows ("2 of 8" over a numbered list, the row's own
+  description, the selection's summary), nor a word marking the mock ("Stage pane"). Why: the author, "in general we
+  should not show duplicate/unnecessary information like this".
 - **Labels sit in the form's label column** (foundations §5: `--msui-label`, one width per form, never wrapping, fading
   with a tooltip past the cap). An unlabelled control spans from the label column's start to the trailing column (the
   full width), so a strip of icons or swatches reads as its own row, not as a value of the row above.

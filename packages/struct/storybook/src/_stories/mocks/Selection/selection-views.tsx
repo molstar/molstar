@@ -1198,13 +1198,9 @@ export function SelectionPanel(props: { mock: SelectionMock }) {
     open: derive(opened, (o) => o === id),
     onToggle: (open: boolean) => opened.set(open ? id : opened.value === id ? undefined : opened.value),
   });
-  const kind = derive(m.summary, (s) =>
-    s.empty ? '' : `${s.label} · ${s.perStructure.reduce((n, p) => n + p.count, 0).toLocaleString('en-US')} atoms`,
-  );
   return (
     <PanelFrame
       title="Selection"
-      kind={kind}
       actions={() => (
         <>
           <Button

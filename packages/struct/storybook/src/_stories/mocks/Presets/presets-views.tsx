@@ -222,12 +222,7 @@ function PresetCard(props: { mock: PresetsMock }) {
           <Show
             when={shown}
             fallback={() => (
-              <Frame
-                title="Preset"
-                kind="Highlight a preset"
-                closable={false}
-                view={() => <ViewEmpty>Its look shows here.</ViewEmpty>}
-              />
+              <Frame title="Preset" closable={false} view={() => <ViewEmpty>Its look shows here.</ViewEmpty>} />
             )}
           >
             {(def) => <Frame title={def.title} kind="Preset" closable={false} view={() => <PresetBody def={def} />} />}
