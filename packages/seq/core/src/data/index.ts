@@ -11,12 +11,10 @@ export {
   type Archive,
   ArchiveEntryMissing,
   ArchiveIndexName,
-  type ArchiveLimits,
   type ArchiveRead,
   ArchiveSpecName,
   type ArchiveWritten,
   archiveReader,
-  DefaultArchiveLimits,
   readArchive,
   writeArchive,
 } from './archive.js';
