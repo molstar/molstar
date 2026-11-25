@@ -88,6 +88,18 @@ applies them.
 - **A fold-back at every close** (tightens §reconcile-before-merge): every close writes `foldback.md` with the author's
   decision on its own line.
 - **The novice pass is standing** (tightens §used-before-done's "may"): every slice that draws.
+- **Configurable when in doubt** (with §parametrized): where a design picks one of several reasonable options, the pick
+  is the default of a configuration item and the others its values; a decision of shape stays one way. Why: the author
+  at Gate 0, 2026-11-25: "when in doubt, generally go with "configurable" route."
+- **Patterns before view mocks** (tightens §interactive-mocks): the shared component patterns come first, each page
+  proving its rules by a measured checklist and the alignment sweep; a view mock composes them and is reviewed against
+  them by measurement, never by eye alone. Why: the mocks composed lane by lane kept failing the author's look until
+  the patterns existed (foundations' fold-back, B1).
+- **A remark on a mock is a rule**: the author's correction on a mock is written into the visual language or the UX
+  principles in the same change, and into the sweep or the checklist when it can be measured. Why: the same looks
+  recurred until written down (B3).
+- **Lanes never stage** on the shared checkout: the orchestrator commits the paths a lane reports, never a whole tree.
+  Why: one lane's lines landed in another change's commit (B5).
 
 ## Open items
 

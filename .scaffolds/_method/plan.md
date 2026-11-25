@@ -55,7 +55,8 @@ it.>
 
 ### Stage 0: designs
 
-<The drafts, their mocks, their reviews; the gate where the author agrees them.>
+<The drafts; the component patterns, then the view mocks composed from them; the code mocks (the API as types,
+every draft's examples compiled); their reviews; the gate sheet and the gate where the author agrees them.>
 
 ### Stage <n>: <name>
 

@@ -24,6 +24,9 @@ two heavy test runs at once.
 - **The orchestrator stays in its own directory**: every command it runs on a lane's tree names it, by absolute path
   or `git -C <worktree>`, `pnpm -C <worktree>`; never a bare `cd` into a lane's worktree. Why: a `cd` moved the
   session's working directory, and the next commands ran against the wrong tree until it was noticed.
+- **Lanes never stage or commit on a shared checkout**: a lane reports the paths it changed; the orchestrator
+  stages and commits those paths only (`git commit -- <paths>`), never a whole tree. Why: on Struct\*'s foundations
+  one lane's lines landed in another change's commit, and a staged copy could differ from the tree.
 - **A lane's model follows its scope**: a closed item list and named outputs (a fix lane, a showcase,
   a pure split, a fast review) runs on the fast model; a lane that builds a design's core (<the language, the model,
   runtimes on untrusted input>) and its independent review keep the strong one. The brief names the model, the
@@ -144,6 +147,18 @@ At every `GATE` in `checklist.md`:
 - a short report to the author: what merged, the checks, screenshots from a visible pane, the representatives' numbers,
   the sizes, the decisions needed. The gate's row goes into `findings.md` and its line of `checklist.md` is ticked. The
   loop continues unless a decision is needed.
+
+**A design gate** (the gate that agrees drafts into `design/`) adds, before the author is asked:
+
+- **the code mocks compile**: the public API as types and every draft's code examples compiled against them, so a
+  disagreement between drafts, or with the libraries' real types, fails the build first (Struct\*'s code mocks found
+  about forty that four reviews and the gate missed);
+- **one gate sheet**: every open question with its recommendation, the ones the author's earlier words already
+  answer marked, so the author answers "as recommended, except …" (Struct\*'s 115 items in one line);
+- **promotion as a checked step**: the drafts copied into `design/` (the drafts stay as the record), their relative
+  links rewritten (never example links inside text), numbered spec citations written as words, a Defaults section
+  where the check asks, the designs without a package yet in `designs-in-specs.json`'s `pending`, every check run
+  before the gate's commit.
 
 **The novice pass** runs after the last lane that draws: a light agent plays a user in a visible browser with a task
 script per new view (a pointer path onto each menu and submenu), split by groups from the start. The orchestrator

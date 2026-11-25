@@ -98,3 +98,9 @@ a reference and not the truth (the mock rules), the work folder kept (this folde
 - Which of B1–B7 to merge, and where.
 
 ## Decided by the author
+
+Decided by the author, 2026-11-25: merged: "Merge all"
+
+Applied: B1, B3, B5 and B7 as lines of the instance's Adaptations (`principles/README.md`); B2, B4 and B6 as "A design
+gate" in `_method/loop.md`'s Gates, with the plan template's stage 0; B5 also in `_method/loop.md`'s Lanes at once; B3
+in `design/visual-language.md`'s Decision.

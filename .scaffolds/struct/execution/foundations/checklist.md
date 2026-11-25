@@ -38,6 +38,6 @@
 <!-- Gate 0 -->
 - [x] the gate sheet, `gate-0.md`, answered by the author (9a5c19d48)
 - [x] the code mocks: the public API as types and every draft's code examples, type-checked (`design/code/`) (fc304f8a2)
-- [x] GATE 0: the drafts agreed into `design/`, with their mocks (the author's words in the tick's commit) (this commit)
-- [x] the slicing plan drafted as the next work (this commit)
-- [ ] FINALIZE: reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line
+- [x] GATE 0: the drafts agreed into `design/`, with their mocks (the author's words in the tick's commit) (7c0bd5ca2)
+- [x] the slicing plan drafted as the next work (7394b9459)
+- [x] FINALIZE: reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line (this commit)

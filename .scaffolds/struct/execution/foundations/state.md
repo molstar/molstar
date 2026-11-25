@@ -11,7 +11,7 @@ record. The code mocks (the public API as types, every draft's example compiled)
 
 ## In progress
 
-- The slicing plan, the next work's plan.
+- None.
 
 ## Next
 
@@ -28,3 +28,5 @@ record. The code mocks (the public API as types, every draft's example compiled)
 ## Verify
 
 The scaffold's checks ([../../AGENTS.md](../../AGENTS.md), Checks), after `git add .scaffolds`.
+
+Closed 2026-11-25: `records/foundations/2026-11-25-foundations.md`

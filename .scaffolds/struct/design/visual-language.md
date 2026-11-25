@@ -39,6 +39,10 @@ UI may look as it likes and still gets the behavior (Part A).
 
 ## Decision
 
+**A remark becomes a rule**: each correction the author makes on a mock is written here (or in ux-principles.md) in the
+same change, and into the alignment sweep or the patterns' checklist when it can be measured (the toolbar's gap, the
+text and trailing columns, hover-only actions). Why: the same looks recurred until written down.
+
 Each rule: the rule, why, then **Do** and **Don't**.
 
 ### B1. Labels: only where the content does not say what it is

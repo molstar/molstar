@@ -13,9 +13,10 @@ principles and the visual language, the plugin, its composition and every view, 
 
 ## Open
 
-- `foundations`: the slicing plan, then Finalize (its `state.md`).
+- None: `foundations` is closed (its record in `records/foundations/`).
 
 ## Next
 
 The implementation slices (the author: "After we agree on the design, ux principles, etc, we should figure out how to
-split the implementation into multiple slices"), starting with slice 0's spike.
+split the implementation into multiple slices"), batched by layer, three lanes at once, starting with `slice-0`: the
+engine spike and the API freeze.
