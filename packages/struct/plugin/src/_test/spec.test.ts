@@ -8,14 +8,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it } from 'vitest';
 import type { StructCommand } from '../commands/types.js';
 import { createStructPlugin } from '../plugin.js';
-import {
-  Core,
-  DefaultStructPluginSpec,
-  featureWithOptions,
-  type LazyStructExtension,
-  MinimalStructPluginSpec,
-  type StructFeature,
-} from '../spec.js';
+import { featureWithOptions, type LazyStructExtension, type StructFeature } from '../spec.js';
+import { Core, DefaultStructPluginSpec, MinimalStructPluginSpec } from '../spec-default.js';
 import { fixtureAssets, testStructPlugin } from '../testing.js';
 
 const feature = (id: string, extra: Partial<StructFeature> = {}): StructFeature => ({ id, title: id, ...extra });

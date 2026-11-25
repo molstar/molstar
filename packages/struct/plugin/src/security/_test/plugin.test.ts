@@ -8,7 +8,7 @@ import { Asset } from '@molstar/core/util/assets';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryStorageArea, memoryStorage } from '../../persistence/storage.js';
 import { createStructPlugin, type StructPluginInternals } from '../../plugin.js';
-import { MinimalStructPluginSpec } from '../../spec.js';
+import { MinimalStructPluginSpec } from '../../spec-minimal.js';
 import { testStructPlugin } from '../../testing.js';
 
 // The security and settings features on the real plugin (the minimal composition): the read seam over the engine's

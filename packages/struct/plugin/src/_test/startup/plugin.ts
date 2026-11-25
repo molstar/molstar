@@ -8,7 +8,7 @@
 // default spec resolved; prints `{ processMs, createMs, heapMB }`.
 
 import { createStructPlugin } from '../../plugin.js';
-import { DefaultStructPluginSpec } from '../../spec.js';
+import { DefaultStructPluginSpec } from '../../spec-default.js';
 import { report } from './report.js';
 
 const t0 = performance.now();

@@ -8,7 +8,8 @@ import type { PluginContext } from '@molstar/plugin/context';
 import { describe, expect, it, vi } from 'vitest';
 import { CommandRunner } from '../commands/runner.js';
 import { createStructPlugin } from '../plugin.js';
-import { DefaultStructPluginSpec, MinimalStructPluginSpec, type StructFeature } from '../spec.js';
+import type { StructFeature } from '../spec.js';
+import { DefaultStructPluginSpec, MinimalStructPluginSpec } from '../spec-default.js';
 import { fixtureAssets, testStructPlugin } from '../testing.js';
 import { groupLabels, testFeature } from './fixture.js';
 

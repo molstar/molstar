@@ -12,7 +12,8 @@ import { createSettings, Settings } from '../../features/settings/index.js';
 import { MemoryStorageArea, memoryStorage } from '../../persistence/storage.js';
 import { StructStores } from '../../persistence/stores.js';
 import { createStructPlugin, type StructPluginInternals } from '../../plugin.js';
-import { Core, type StructFeature } from '../../spec.js';
+import type { StructFeature } from '../../spec.js';
+import { Core } from '../../spec-default.js';
 import { testStructPlugin } from '../../testing.js';
 
 // A run's origin travels with the run, not the lane (plugin › Commands › Runner; plugin › Security › Origins), and the

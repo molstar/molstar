@@ -6,7 +6,7 @@
 
 import { Asset } from '@molstar/core/util/assets';
 import { describe, expect, it } from 'vitest';
-import { MinimalStructPluginSpec } from '../spec.js';
+import { MinimalStructPluginSpec } from '../spec-minimal.js';
 import { fixtureAssets, manualClock, testStructPlugin } from '../testing.js';
 
 describe('@molstar/struct-plugin/testing (plugin › Testing)', () => {

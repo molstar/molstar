@@ -16,7 +16,7 @@ import type { StructPluginConfigPatch } from '../../config.js';
 import { cif1cbs } from '../../engine/_test/fixture.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import type { StructFeature } from '../../spec.js';
-import { MinimalStructPluginSpec } from '../../spec.js';
+import { MinimalStructPluginSpec } from '../../spec-minimal.js';
 import { testStructPlugin } from '../../testing.js';
 
 /** The features these tests compose: the minimal spec's (the scene's). */
