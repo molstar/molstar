@@ -79,6 +79,29 @@ export async function probes(plugin: StructPlugin) {
   // The models are typed: the scene's nodes.
   void plugin.models.scene.roots.value[0]?.kind;
 
+  // The looks' commands (plugin › Presets, plugin › Themes): their args and results typed.
+  // @ts-expect-error: `structure.apply-preset` needs its preset
+  await plugin.api.structure.applyPreset({ mode: 'replace' });
+  // @ts-expect-error: a mode is keep-mine, replace or add
+  await plugin.api.structure.applyPreset({ preset: 'auto', mode: 'merge' });
+  const applied = await plugin.api.structure.applyPreset({ preset: 'auto' });
+  if (applied.ok) void applied.value?.nodes.length;
+  // @ts-expect-error: a style layer kind is color, transparency, emissive, substance or clipping (no size)
+  await plugin.api.representation.addLayer({ target: 'ligand', kind: 'size', value: 1 });
+  // @ts-expect-error: `representation.color` needs its color
+  await plugin.api.representation.color({ target: 'ligand' });
+  const colored = await plugin.api.representation.color({ target: 'ligand', color: '#ff8800' });
+  if (colored.ok) void colored.value?.ref;
+  // @ts-expect-error: `look.set` takes values by the look's names
+  await plugin.api.look.set({ values: { visualQuality: 'high' } });
+  const look = await plugin.api.look.get();
+  if (look.ok) void look.value?.quality;
+  // @ts-expect-error: `preset.save-current` needs a title
+  await plugin.api.preset.saveCurrent({ target: 'all' });
+  // The models are typed: presets, themes, looks.
+  void plugin.models.presets.catalog.value[0]?.wrapped;
+  void plugin.models.looks.palette.value;
+
   // A group's scope runs typed too.
   await plugin.commands.group('Two', async ({ run }) => {
     // @ts-expect-error: `history.go` needs its `step` inside a group too

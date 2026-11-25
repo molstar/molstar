@@ -21,6 +21,9 @@ import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
+import type { StructGroupScope } from './commands/table.js';
+import type { CommandGroupHooks } from '@molstar/ui/commands/types';
+import type { StructOrigin, StructResult } from './commands/types.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type { AssetReadSeam, StructStorage } from './engine/ports.js';
 import type { EnginePartEngine } from './engine/spec.js';
@@ -30,6 +33,8 @@ import { Core } from './features/core/index.js';
 import { Security } from './features/security/index.js';
 import { Settings } from './features/settings/index.js';
 import { Data } from './features/data/index.js';
+import { Look } from './features/look/index.js';
+import type { StructPreset } from './features/look/presets.js';
 import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
 import { Structure } from './features/structure/index.js';
@@ -78,6 +83,18 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly settle: { add(source: SettleSource): () => void };
   /** The composed built-in features, in order: what the settings part reads the areas from (their `settings`). */
   readonly composed: readonly StructFeature[];
+  /** The plugin's commands: a lane command composes others in a `group` joined by its signal (plugin › Commands). */
+  readonly commands: StructFeatureCommands;
+}
+
+/** What a feature's commands compose others with: `plugin.commands.group` (an interface: the table is augmented late). */
+export interface StructFeatureCommands {
+  group<R>(
+    label: string,
+    fn: (scope: StructGroupScope) => Promise<R>,
+    hooks?: CommandGroupHooks,
+    options?: { signal?: AbortSignal; origin?: StructOrigin },
+  ): Promise<StructResult<R>>;
 }
 
 /**
@@ -115,6 +132,8 @@ export interface StructFeature {
   readonly groups?: readonly CommandGroup[];
   /** A group in `plugin.models.settings`. */
   readonly settings?: PD.Params;
+  /** Presets it adds to the registry (plugin › Presets): the look feature reads them from the composed features. */
+  readonly presets?: readonly StructPreset[];
   /** Wiring, awaited before creation resolves; returns its disposal. */
   init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
 }
@@ -197,7 +216,7 @@ export function featureWithOptions<O extends object>(
 /** Everything built in. The areas' features join this list at their merges. */
 export function DefaultStructPluginSpec(): StructPluginSpec {
   return {
-    features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera],
+    features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera, Look],
     extensions: [],
   };
 }
@@ -205,7 +224,20 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
 /** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
 export function MinimalStructPluginSpec(): StructPluginSpec {
   // the read policy wraps the assets port and the settings are always there (plugin › Composition, Built-in features)
-  return { features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera] };
+  return {
+    features: [
+      Core,
+      Security,
+      Settings,
+      Data,
+      Scene,
+      Structure,
+      Component,
+      Representation,
+      Camera,
+      Look.with({ wrapped: false }),
+    ],
+  };
 }
 
 export { Core, Security, Settings };
