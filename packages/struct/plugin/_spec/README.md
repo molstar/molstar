@@ -296,9 +296,10 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 ## Models
 
 `plugin.models` is one object, read-only from outside: `history` (`@molstar/ui`'s `HistoryModel`, plugin › History),
-`log` (`@molstar/ui`'s `LogModel`, plugin › Reporting › Log), `behaviors` (plugin › Behaviors), `ext` (extensions'
-models by id), and each feature's models by name (an extension's under `ext[id]`). Each area adds its names to
-`StructModels` where it defines them (`declare module` on `commands/types.ts`).
+`log` (`@molstar/ui`'s `LogModel`, plugin › Reporting › Log), `behaviors` (plugin › Behaviors), `tasks` (plugin ›
+Reporting › Tasks), `keys` (plugin › Keys), `ext` (extensions' models by id), and each feature's models by name (an
+extension's under `ext[id]`). Each area adds its names to `StructModels` where it defines them (`declare module` on
+`commands/types.ts`).
 
 ### Audio
 
@@ -372,7 +373,16 @@ suite through the default composition.
 
 A run returns ui's `RunOutcome` (`StructResult`), never thrown; a failure's specific code is `detail.code` (a thrown
 coded error's `code`, with its `data`), cataloged in plugin › Codes. A need missing is `blocked`
-(`struct.command.needs-missing`). _CMD completes this section._
+(`struct.command.needs-missing`).
+
+- **Classes for control flow, codes for programs**: `invalid` (the args, a field's format, `check`: with `field` and
+  `allowed`), `blocked` (`when`, a need, the lane for a `history` run), `not-found`, `aborted` (the signal, never logged
+  as an error), `failed` (a throw, its checkpoint restored). A refusal's `{ message, code, data? }` from `when` or
+  `check` is the outcome's `detail`. Why: a host branches on the class and logs the code, never the words.
+- **`changed: false`** is no step and says so (EC-9); a switch takes the wanted state, so the same call twice changes
+  nothing the second time.
+- **What a run reports beside its result** goes to the log with its run id (plugin › Reporting › Log); a long run is a
+  task with its progress (plugin › Reporting › Tasks).
 
 ### Menu
 
