@@ -602,7 +602,7 @@ GATE 1):
 plugin.commands.run<K extends string, O extends StructRunOptions = StructRunOptions>(id: K, ...rest: RunRest<K, O>): Promise<StructResult<RunResult<K, O>>>;
 // Several runs as one history step (below); hooks default to the manager's `groupHooks` (its constructor option,
 // `new CommandManager({ groupHooks })`, read at each call: the plugin's checkpoint).
-plugin.commands.group<R>(label: string, fn: (scope: { signal: AbortSignal; run: StructCommandManager['run'] }) => Promise<R>,
+plugin.commands.group<R>(label: string, fn: (scope: { signal: AbortSignal; run: StructCommandManager['run']; group: StructCommandManager['group'] }) => Promise<R>,
   hooks?: CommandGroupHooks, options?: { signal?: AbortSignal; origin?: StructOrigin }): Promise<StructResult<R>>;
 interface CommandGroupHooks { begin(label: string): void | Promise<void>; commit(): void | Promise<void>; rollback(): void | Promise<void> }
 // @molstar/ui's CommandRunOptions: `signal` (the caller's cancellation, reporting.md), `dryRun` (what would change,
@@ -636,7 +636,8 @@ interface StructRunOptions extends CommandRunOptions { origin?: 'person' | 'host
 - **`group(label, fn, hooks?, options?)`** runs several commands as one history step, all or nothing (GATE 1, the
   author, 2026-11-25). It takes the lane as one `commit` run titled `label`; `fn` gets `{ signal, run }`, `run` bound
   to the group: its runs pass the group's lane inline, never queued behind it, and take the group's signal and origin
-  (`options.origin`) unless they give their own. A `group` called with a running lane run's signal
+  (`options.origin`) unless they give their own; `scope.group` nests a group the same way. Every inner run, awaited or
+  not, settles before the group commits or rolls back. A `group` called with a running lane run's signal
   (`options.signal`) joins that run instead of taking the lane: that is how a lane command (a preset, a loader)
   composes others. `hooks.begin` takes the checkpoint before `fn`, `hooks.commit` makes
   one step of it when `fn` resolves and every inner run succeeded, `hooks.rollback` restores it otherwise: the first
@@ -645,7 +646,8 @@ interface StructRunOptions extends CommandRunOptions { origin?: 'person' | 'host
   the outer one. Why hooks: ui has no history; the
   plugin installs its checkpoint once, when it makes its manager, so a host calls `group(label, fn)`.
 - **Any other nested lane run is refused**: a `commit` or `output` run asked for from inside a lane run that is not a
-  group is `blocked` ("X cannot run inside Y"), at once, never a wait; `view`, `transient` and `read` runs from inside
+  group is `blocked` ("X cannot run inside Y"), at once, never a wait; a nested call is seen by its signal (the
+  scope's, or a running run's), since a page has no async context: a call without one is a host call, and queues; `view`, `transient` and `read` runs from inside
   run beside, as anywhere. Why: a lane run awaiting another waits for itself; presets and loaders that compose commands
   do it inside a group.
 - **Results are typed**: `plugin.api.<area>.<fn>` returns `StructResult<R>` with the command's own `R` (a load: the

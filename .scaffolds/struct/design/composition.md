@@ -157,7 +157,7 @@ interface StructCommand<P extends object = object, R = unknown>
   cancellable?: boolean;              // default true; false says the run cannot stop (reporting.md)
   reshapesScene?: boolean;            // its result changes the scene's shape (the scene panel re-derives groups)
   view?: boolean;                     // takes an optional `view` (camera, image commands; plugin-context.md, Views)
-  dryRun?(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<DryRunResult>;  // what would change, changing nothing
+  dryRun?(args: P, ctx: StructCommandContext, signal: AbortSignal, options?: StructRunOptions): Promise<DryRunResult>;  // what would change, changing nothing
   coalesce?: string;                  // runs with the same key coalesce into one undo step (a drag)
   needs?: string[];                   // features or extensions the command needs (lazy ones load first)
   record?: boolean;                   // kept in the record of runs (default true)
