@@ -1,0 +1,185 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A component holds a target, never atoms (plugin › Scene › Components): the target is compiled into the engine's
+// component params (a static keyword, a script, an expression, a bundle), so the engine re-resolves it when the
+// structure changes (an assembly, a model). The target itself is kept on the cell (`struct:target:` tag) for its
+// text and its combinations; params alone give it back too.
+
+import { StructureSelectionQueries } from '@molstar/plugin/state/queries/structure/catalog';
+import { StaticStructureComponentTypes } from '@molstar/plugin/state/helpers/structure-component';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { StructureSelection } from '@molstar/model/model/structure/query';
+import { Script } from '@molstar/model/script/script';
+import { codedError } from '../../engine/errors.js';
+import { InternalTagPrefix } from '../../models/scene.js';
+import type { Ref } from '../../models/scene-types.js';
+
+/** A MolScript expression (plain JSON). */
+export type ScriptExpression = { readonly head: unknown; readonly args?: unknown } | string | number | boolean;
+
+/** What a target names in a structure (the selection design's `Address`, the forms a component holds). */
+export type Address =
+  | { readonly all: true }
+  | { readonly keyword: string }
+  | { readonly query: string; readonly language: string }
+  | { readonly expression: ScriptExpression }
+  | { readonly bundle: StructureElement.Bundle; readonly structureHash?: string }
+  | { readonly node: Ref }
+  | { readonly combine: 'union' | 'intersect' | 'subtract'; readonly of: readonly Address[] };
+
+/** The one addressing type: what a component holds. */
+export interface Target {
+  readonly structures?: 'current' | readonly Ref[];
+  readonly select: Address;
+}
+
+export type TargetInput = Target | string;
+
+/** The engine's component `type` param. */
+export type ComponentType =
+  | { name: 'static'; params: string }
+  | { name: 'expression'; params: ScriptExpression }
+  | { name: 'bundle'; params: StructureElement.Bundle }
+  | { name: 'script'; params: { language: string; expression: string } };
+
+const TargetTag = `${InternalTagPrefix}target:`;
+
+/** Keywords and their engine names ('ions' reads as the engine's 'ion'). */
+const KeywordAliases: Readonly<Record<string, string>> = {
+  ions: 'ion',
+  ligands: 'ligand',
+  nonstandard: 'non-standard',
+};
+const StaticKeywords = new Set<string>(StaticStructureComponentTypes);
+
+const Queries = StructureSelectionQueries as unknown as Record<string, { expression: ScriptExpression } | undefined>;
+const KeywordQueries: Readonly<Record<string, string>> = { 'non-standard': 'nonStandardPolymer' };
+
+/**
+ * A target's text forms a component reads without the target reader: a keyword, `all`, `@<node>`, a MolScript query
+ * (`(sel.atom…)`). Other text (addresses, other languages) is the target reader's (`read`).
+ */
+export function readTarget(input: TargetInput, read?: (text: string) => Target): Target {
+  if (typeof input !== 'string') return input;
+  const text = input.trim();
+  if (text === 'all') return { select: { all: true } };
+  if (text.startsWith('@')) return { select: { node: text.slice(1) } };
+  const keyword = KeywordAliases[text] ?? text;
+  if (StaticKeywords.has(keyword)) return { select: { keyword } };
+  if (text.startsWith('(')) return { select: { query: text, language: 'mol-script' } };
+  if (read) return read(text);
+  throw codedError('struct.target.unreadable', `'${text}' is not a keyword, a node or a MolScript query`);
+}
+
+/** Compiles an address into the engine's component type; `nodeTarget` gives a component node's own target. */
+export function compileAddress(address: Address, nodeTarget: (ref: Ref) => Target | undefined): ComponentType {
+  if ('all' in address) return { name: 'static', params: 'all' };
+  if ('keyword' in address) {
+    const k = KeywordAliases[address.keyword] ?? address.keyword;
+    if (StaticKeywords.has(k)) return { name: 'static', params: k };
+    throw codedError('struct.target.unknown-keyword', `No keyword '${address.keyword}'`);
+  }
+  if ('query' in address) {
+    const language = address.language === 'molscript' ? 'mol-script' : address.language;
+    return { name: 'script', params: { language, expression: address.query } };
+  }
+  if ('expression' in address) return { name: 'expression', params: address.expression };
+  if ('bundle' in address) return { name: 'bundle', params: address.bundle };
+  if ('node' in address) {
+    const t = nodeTarget(address.node);
+    if (!t) return { name: 'static', params: 'all' };
+    return compileAddress(t.select, nodeTarget);
+  }
+  const parts = address.of.map((a) => toExpression(compileAddress(a, nodeTarget)));
+  return { name: 'expression', params: combine(address.combine, parts) };
+}
+
+/** A component type as a MolScript expression (for combinations). */
+export function toExpression(type: ComponentType): ScriptExpression {
+  switch (type.name) {
+    case 'expression':
+      return type.params;
+    case 'static': {
+      const q = Queries[KeywordQueries[type.params] ?? type.params];
+      if (!q) throw codedError('struct.target.cannot-combine', `'${type.params}' cannot be combined`);
+      return q.expression;
+    }
+    case 'bundle':
+      return StructureElement.Bundle.toExpression(type.params) as ScriptExpression;
+    case 'script':
+      return Script.toExpression(type.params as Script) as ScriptExpression;
+  }
+}
+
+function combine(op: 'union' | 'intersect' | 'subtract', parts: readonly ScriptExpression[]): ScriptExpression {
+  if (op === 'union') return apply('structure-query.combinator.merge', [...parts]);
+  const by = op === 'intersect' ? 'structure-query.modifier.intersect-by' : 'structure-query.modifier.except-by';
+  let e = parts[0];
+  for (let i = 1; i < parts.length; i++) e = apply(by, { 0: e, by: parts[i] });
+  return e;
+}
+
+function apply(name: string, args: unknown): ScriptExpression {
+  return { head: { name }, args };
+}
+
+/** The target a component's params give back (when its cell carries no target tag). */
+export function targetOfType(type: ComponentType): Target {
+  switch (type.name) {
+    case 'static':
+      return { select: type.params === 'all' ? { all: true } : { keyword: type.params } };
+    case 'script':
+      return { select: { query: type.params.expression, language: type.params.language } };
+    case 'expression':
+      return { select: { expression: type.params } };
+    case 'bundle':
+      return { select: { bundle: type.params } };
+  }
+}
+
+/** The canonical key of a compiled target: two components of one structure with one key are the same (F-COMP-1). */
+export function componentKey(type: ComponentType): string {
+  if (type.name === 'bundle') return `bundle:${bundleKey(type.params)}`;
+  return `${type.name}:${JSON.stringify(type.params)}`;
+}
+
+function bundleKey(b: StructureElement.Bundle) {
+  return `${b.hash}:${JSON.stringify(b.elements, (_, v) => (ArrayBuffer.isView(v) ? Array.from(v as Int32Array) : v))}`;
+}
+
+/** The tag that keeps a target on its cell. */
+export function targetTag(target: Target): string | undefined {
+  if ('bundle' in target.select) return undefined;
+  try {
+    return `${TargetTag}${JSON.stringify({ select: target.select })}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A target kept on a cell's tags, if any. */
+export function targetFromTags(tags: readonly string[] | undefined): Target | undefined {
+  const tag = tags?.find((t) => t.startsWith(TargetTag));
+  if (!tag) return undefined;
+  try {
+    return JSON.parse(tag.slice(TargetTag.length)) as Target;
+  } catch {
+    return undefined;
+  }
+}
+
+export function withoutTargetTag(tags: readonly string[] | undefined): string[] {
+  return (tags ?? []).filter((t) => !t.startsWith(TargetTag));
+}
+
+/** The atoms a compiled target selects in `structure` (for the camera and counts). */
+export function lociOf(type: ComponentType, structure: Structure): StructureElement.Loci {
+  if (type.name === 'bundle') return StructureElement.Bundle.toLoci(type.params, structure);
+  const selection = Script.getStructureSelection(toExpression(type) as never, structure);
+  return StructureSelection.toLociWithSourceUnits(selection);
+}

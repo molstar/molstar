@@ -1,0 +1,198 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The `representation` feature: show a target as a type, update one param by its path, remove, the eye. Colors,
+// themes and style layers are the looks' (`representation.color*`, `representation.*-layer`).
+
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { BallAndStick } from '@molstar/plugin/registry/structure/ball-and-stick';
+import { Cartoon } from '@molstar/plugin/registry/structure/cartoon';
+import { Spacefill } from '@molstar/plugin/registry/structure/spacefill';
+import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
+import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
+import { codedError } from '../../engine/errors.js';
+import {
+  Changed,
+  cellOf,
+  nodeOf,
+  removeCell,
+  sameValue,
+  setCellVisible,
+  Unchanged,
+  updateCellParams,
+} from '../../models/scene-edit.js';
+import {
+  optional,
+  type SceneCommand,
+  type SceneFeature,
+  type SceneFeatureContext,
+} from '../../models/scene-feature.js';
+import type { Ref } from '../../models/scene-types.js';
+import { ensureComponents, type TargetInput } from '../component/index.js';
+
+type ReprParams = { type: { name: string; params: object } } & Record<string, unknown>;
+
+export function representationCommands(ctx: SceneFeatureContext): SceneCommand[] {
+  const { engine } = ctx;
+  const scene = () => ctx.models.scene;
+
+  const set: SceneCommand<{ target: TargetInput; type: string; params?: object }> = {
+    id: 'representation.set',
+    title: 'Show as',
+    category: 'Representation',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({ target: PD.Text(''), type: PD.Text('cartoon'), params: optional(PD.Value<object>({})) }),
+    async run(args) {
+      if (!engine.representation.structure.registry.has(args.type)) {
+        throw codedError('struct.representation.unknown-type', `No representation type '${args.type}'`);
+      }
+      const { refs, added: components } = await ensureComponents(ctx, args.target);
+      let added = 0;
+      let updated = 0;
+      for (const component of refs) {
+        const data = cellOf(engine, component).obj?.data as Structure | undefined;
+        const desired = createStructureRepresentationParams(engine, data, {
+          type: args.type as never,
+          typeParams: args.params as never,
+        }) as unknown as ReprParams;
+        const existing = scene()
+          .children(component)
+          .value.find(
+            (n) =>
+              n.kind === 'representation' &&
+              (cellOf(engine, n.id).transform.params as ReprParams).type.name === args.type,
+          );
+        if (existing) {
+          const params = cellOf(engine, existing.id).transform.params as ReprParams;
+          if (!args.params || sameValue(params.type.params, { ...params.type.params, ...args.params })) continue;
+          const next = { ...params, type: { ...params.type, params: { ...params.type.params, ...args.params } } };
+          if (await updateCellParams(engine, existing.id, next)) updated++;
+          continue;
+        }
+        await engine
+          .build()
+          .to(component)
+          .apply(StructureRepresentation3D, desired as never)
+          .commit();
+        added++;
+      }
+      if (added + updated + components.length === 0) return Unchanged(`Already shown as ${args.type}`);
+      return Changed(`Shown as ${args.type}`);
+    },
+  };
+
+  const update: SceneCommand<{ ref: Ref; path: string; value: unknown }> = {
+    id: 'representation.update',
+    title: 'Update representation',
+    category: 'Representation',
+    effect: 'commit',
+    coalesce: 'representation.update',
+    params: () => ({ ref: PD.Text(''), path: PD.Text(''), value: PD.Value<unknown>(undefined) }),
+    async run(args) {
+      nodeOf(scene(), args.ref, ['representation'], 'representation');
+      const cell = cellOf(engine, args.ref);
+      const next = setPath(cell.transform.params as object, cell.params?.definition, args.path, args.value);
+      if (!(await updateCellParams(engine, args.ref, next))) return Unchanged(`'${args.path}' is already that`);
+      return Changed(`Set '${args.path}'`);
+    },
+  };
+
+  const remove: SceneCommand<{ ref: Ref }> = {
+    id: 'representation.remove',
+    title: 'Remove representation',
+    category: 'Representation',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({ ref: PD.Text('') }),
+    async run(args) {
+      const node = nodeOf(scene(), args.ref, ['representation'], 'representation');
+      await removeCell(engine, args.ref);
+      return Changed(`Removed '${node.label}'`);
+    },
+  };
+
+  const setVisibility: SceneCommand<{ ref: Ref; visible: boolean }> = {
+    id: 'representation.set-visibility',
+    title: 'Set representation visibility',
+    category: 'Representation',
+    effect: ctx.config.scene.visibilityUndoable ? 'commit' : 'view',
+    params: () => ({ ref: PD.Text(''), visible: PD.Boolean(true) }),
+    async run(args) {
+      const node = nodeOf(scene(), args.ref, ['representation'], 'representation');
+      if (!setCellVisible(engine, args.ref, args.visible)) {
+        return Unchanged(`'${node.label}' is already ${args.visible ? 'shown' : 'hidden'}`);
+      }
+      return Changed(`${args.visible ? 'Shown' : 'Hidden'} '${node.label}'`);
+    },
+  };
+
+  return [set, update, remove, setVisibility];
+}
+
+/**
+ * `params` with the value at `path` (dot-separated) replaced. A mapped param's `name` changed starts its `params` from
+ * the new choice's defaults (the type's, a theme's), read from the cell's definition; a path that is not there is
+ * `struct.representation.no-path`.
+ */
+export function setPath(params: object, definition: PD.Params | undefined, path: string, value: unknown): object {
+  const keys = path.split('.');
+  const go = (obj: Record<string, unknown>, def: PD.Any | PD.Params | undefined, i: number): object => {
+    const k = keys[i];
+    if (!(k in obj)) throw codedError('struct.representation.no-path', `No param '${path}'`);
+    const childDef = childDefinition(def, obj, k);
+    if (i === keys.length - 1) {
+      const out: Record<string, unknown> = { ...obj, [k]: value };
+      const mapped = def && (def as PD.Any).type === 'mapped' ? (def as PD.Mapped<PD.NamedParams>) : undefined;
+      if (k === 'name' && mapped && value !== obj.name) {
+        const choice = mapped.map(value as string);
+        out.params = choice.type === 'group' ? PD.getDefaultValues(choice.params) : choice.defaultValue;
+      }
+      return out;
+    }
+    const child = obj[k];
+    if (!child || typeof child !== 'object') throw codedError('struct.representation.no-path', `No param '${path}'`);
+    return { ...obj, [k]: go(child as Record<string, unknown>, childDef, i + 1) };
+  };
+  return go(params as Record<string, unknown>, definition, 0);
+}
+
+function childDefinition(
+  def: PD.Any | PD.Params | undefined,
+  obj: Record<string, unknown>,
+  key: string,
+): PD.Any | PD.Params | undefined {
+  if (!def) return undefined;
+  // a params record has no string `type` (its `type` key, if any, is a param)
+  const any = def as PD.Any;
+  if (any.type === 'group') return (any as PD.Group<PD.Params>).params[key];
+  if (any.type === 'mapped')
+    return key === 'params' ? (any as PD.Mapped<PD.NamedParams>).map(obj.name as string) : undefined;
+  if (typeof any.type === 'string') return undefined;
+  return (def as PD.Params)[key];
+}
+
+export interface RepresentationOptions {
+  /** The representation types' engine entries; default cartoon, ball-and-stick, spacefill. */
+  readonly types?: readonly PluginRegistryEntry[];
+}
+
+export function representationFeature(options: RepresentationOptions = {}): SceneFeature {
+  return {
+    id: 'representation',
+    title: 'Representations',
+    depends: ['scene', 'component'],
+    engine: { registry: options.types ?? [Cartoon, BallAndStick, Spacefill] },
+    commands: representationCommands,
+  };
+}
+
+export const Representation: SceneFeature & { with(options: RepresentationOptions): SceneFeature } = {
+  ...representationFeature(),
+  with: representationFeature,
+};
