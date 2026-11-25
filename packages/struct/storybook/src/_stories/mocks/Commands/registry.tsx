@@ -263,13 +263,9 @@ const themeOption = (t: ThemeTile): SwatchOption<string> => ({
   colors: t.colors,
 });
 
-/** Uniform: single colors the person picks; the command's `color` param is not here (gap in the story's notes). */
-const uniformOptions: SwatchOption<string>[] = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759'].map((c) => ({
-  value: c,
-  label: `Uniform ${c}`,
-  colors: [c],
-  dot: true,
-}));
+/** Uniform: one dotted tile, its color set in place from the color picker over the panel (styles §6); the command's
+ * `color` param is not here (gap in the story's notes), so the picked color stays in the form. */
+const uniformOption: SwatchOption<string> = { value: 'uniform', label: 'Uniform', colors: ['#4e79a7'], dot: true };
 
 const cutoffForm = new ParamsFormModel({
   paeCutoff: PD.Numeric(5, { min: 1, max: 30, step: 1 }, { label: 'PAE cut-off' }),
@@ -282,6 +278,7 @@ export const colorByForm: CommandFormView = {
     const theme = derive(p.invocation.state, (s) =>
       s.values.theme === undefined ? undefined : String(s.values.theme),
     );
+    const uniformColor = new State<number>(0x4e79a7);
     const categories = [...new Set(themeTiles.map((t) => t.category))];
     arrowsMove(
       p,
@@ -317,9 +314,10 @@ export const colorByForm: CommandFormView = {
         <div class="msui-block">
           <Swatches
             label="Uniform"
-            options={uniformOptions}
-            value={derive(theme, () => undefined)}
+            options={[uniformOption]}
+            value={derive(theme, (t) => (t === 'uniform' ? 'uniform' : undefined))}
             onChange={() => p.invocation.set('theme', 'uniform')}
+            color={{ value: uniformColor, onChange: (c) => uniformColor.set(c) }}
           />
         </div>
         {cutoff}

@@ -251,16 +251,16 @@ export class ExportMock {
   readonly previews = new State(0);
   readonly holdSettling: State<boolean>;
   readonly noClipboard = new State(false);
+  /** A mock control: the browser refuses the file at the end of a Download (a command that ran and failed). */
+  readonly saveFails = new State(false);
   readonly queuePolicy = new State<'wait' | 'refuse'>('wait');
   readonly job = new State<Job | undefined>(undefined);
   readonly waiting = new State<readonly Job[]>([]);
   /**
-   * What the person must act on, in place: a failure with its hint, or the picture to copy by hand when the clipboard
-   * is blocked. A finished action that needs nothing more is a toast instead (`status`, ux-principles.md 3).
+   * What the person must act on, in place: the picture to copy by hand when the clipboard is blocked. A finished action
+   * is a toast instead, and a failed one an error there with its hint and Retry (`status`, visual-language.md B9).
    */
-  readonly outcome = new State<
-    { ok: false; message: string; hint?: string } | { manualCopy: true; size: string } | undefined
-  >(undefined);
+  readonly outcome = new State<{ manualCopy: true; size: string } | undefined>(undefined);
   /** The stage's status line: finished actions as toasts (`@molstar/ui`'s `StatusModel`; fades, logged, spoken). */
   readonly status = new StatusModel();
 
@@ -456,7 +456,7 @@ export class ExportMock {
     const params = this.params.value;
     const r = this.plugin.commands.run<{ name: string; tiles: number; plan: Plan }>('export.image', { params });
     if (!r.ok) {
-      this.outcome.set({ ok: false, message: r.message, hint: r.hint });
+      this.#failed(r, () => this.download());
       return;
     }
     const { name, tiles, plan: pl } = r.value!;
@@ -467,6 +467,16 @@ export class ExportMock {
     this.#pendingBytes = params.format === 'png' ? 0.55 : 0.2;
     if (this.job.value) this.waiting.set([...this.waiting.value, { ...job, queued: true }]);
     else this.#start(job);
+  }
+
+  /**
+   * A command that ran and failed (visual-language.md B9): posted to the status line with its hint and Retry, staying
+   * until dismissed; never in the card. A size or crop out of range (`invalid`) is a check on what is typed: the card
+   * shows it in place already (the plan's problem), and the footer's action is refused there, not posted.
+   */
+  #failed(r: { class?: string; message: string; hint?: string }, retry: () => void) {
+    if (r.class === 'invalid') return;
+    this.status.post(r.message, 'error', { detail: r.hint, actions: [{ label: 'Retry', run: retry }] });
   }
 
   #pendingNote = '';
@@ -491,7 +501,15 @@ export class ExportMock {
     clearTimeout(this.#tick);
     const j = this.job.value;
     this.job.set(undefined);
-    if (j) {
+    if (j && ok && this.saveFails.value) {
+      this.#failed(
+        {
+          message: `Could not save ${j.name}: the browser blocked the download.`,
+          hint: 'Allow downloads for this page, or use Copy.',
+        },
+        () => this.download(),
+      );
+    } else if (j) {
       const px = this.#pendingSize.width * this.#pendingSize.height;
       this.status.post(
         ok
@@ -510,7 +528,7 @@ export class ExportMock {
     const a = this.animation.value;
     const r = this.plugin.commands.run<{ plan: Plan }>('export.animation', { params: this.params.value, animation: a });
     if (!r.ok) {
-      this.outcome.set({ ok: false, message: r.message, hint: r.hint });
+      this.#failed(r, () => this.render());
       return;
     }
     this.outcome.set(undefined);
@@ -552,7 +570,7 @@ export class ExportMock {
     } else if (r.detail?.code === 'struct.export.no-clipboard') {
       // The clipboard is blocked: the picture goes into the card for the person to copy by hand (the one in-place case).
       this.outcome.set({ manualCopy: true, size: sizeText(this.plan().output) });
-    } else this.outcome.set({ ok: false, message: r.message, hint: r.hint });
+    } else this.#failed(r, () => this.copy());
   }
 }
 

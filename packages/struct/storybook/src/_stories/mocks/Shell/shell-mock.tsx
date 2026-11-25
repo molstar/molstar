@@ -14,6 +14,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
+import { Keys } from '@molstar/ui/components/command-menu/footer';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import type { ToolbarGroup } from '@molstar/ui/components/toolbar/toolbar';
@@ -23,7 +24,7 @@ import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { findView } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ShellView } from '@molstar/ui/shell/shell-view';
-import { ViewEmpty, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { GlassWordmark } from '@molstar/ui/components/logo/glass-wordmark';
 import { GlassEmptyMark } from '@molstar/ui/stage/glass-empty-mark';
 import { Stage } from '@molstar/ui/stage/stage';
@@ -211,6 +212,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
       size="xs"
       icon={<Icon name={n.visible ? 'eye' : 'eye-off'} />}
       title={n.visible ? `Hide ${n.label}` : `Show ${n.label}`}
+      rowState={!n.visible}
       onClick={() => plugin.commands.run('scene.set-visibility', { node: n.id, visible: !n.visible })}
     />
   );
@@ -239,7 +241,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
           </ViewEmpty>
           <ViewHeading>Session</ViewHeading>
           {/* Actions are buttons with verbs, their explanation in the tooltip; a row is a thing (visual language B6). */}
-          <div class="msui-block" style="display: flex; flex-wrap: wrap; gap: var(--msui-space-2);">
+          <ViewToolbar label="Session">
             <Button
               icon={<Icon name="folder-open" />}
               title="Open a session or files"
@@ -262,7 +264,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
             >
               Clear
             </Button>
-          </div>
+          </ViewToolbar>
         </ViewStack>
       )),
     },
@@ -377,10 +379,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
               ['Cmd K', 'Search every command'],
               ['Esc', 'Close the innermost'],
             ].map(([k, v]) => (
-              <div class="msui-row msui-row-plain">
-                <span>{v}</span>
-                <kbd>{k}</kbd>
-              </div>
+              <ViewRow plain label={v} trailing={<Keys keys={k} />} />
             ))}
           </div>
         </ViewStack>

@@ -81,6 +81,12 @@ interface LogEntry {
 - **Toasts are a view of the log**: an entry toasts when its severity is at least `config.reporting.toast.minSeverity`
   (warning) or it has an action; the latest shows in the status column for `config.reporting.toast.holdMs` (4 s; errors stay
   until dismissed); a burst of the same code in one run is one toast with a count.
+- **A command's failure is a toast, never inline** (the author, on Home's "No entry 9XYZ in PDB." under its form: "the errors should appear in the notification area consistently instead", then "also move errors to the notification area"): a failed run's error shows in the status column with its hint
+  as the muted detail and its `action`s as buttons (`@molstar/ui`'s `StatusModel.post(text, 'error', { detail,
+  actions })`: Retry, Show; a press runs one and dismisses the toast unless the run posts again). The form it came from
+  keeps its values and its height. In place stay only a check on typed text before a run (at the field) and a thing's
+  lasting failed state (a failed cell, a failed stream: a mark on its row, posted once when it happens;
+  visual-language.md B9).
 - **Results go to the log** once: a failed run logs its message at error (aborted: not logged); a successful run with a
   message logs it at info.
 - `debug` entries are kept only when `config.reporting.log.debug` is on.

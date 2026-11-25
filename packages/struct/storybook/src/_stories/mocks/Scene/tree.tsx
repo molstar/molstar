@@ -8,41 +8,35 @@
 
 // The Scene tree (views.md, Scene): rows with an icon, a label, facts, the eye and "…"; lazy groups with a Loading row;
 // "Show all (N)" past `viewerSpec.scene.showAllAfter`; same names told apart; long names cut with the full name in the
-// tooltip (the row primitive's). Not virtual: the mock draws the rows it shows.
+// tooltip (the row primitive's). The tree is @molstar/ui's `Tree` (tree §1): a node opened or closed by hand folds.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { For, Show } from '@molstar/ui/dom';
-import { ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
+import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
+import { keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
+import { Show } from '@molstar/ui/dom';
+import { ViewEmpty } from '@molstar/ui/shell/view-frame';
 import { type SceneNode, themeLabel } from '../../support/fake-plugin.js';
 import { type SceneCtx, presets } from './context.js';
 
-/** One row of the flat list the tree draws. */
+/** One row of the flat list the tree draws (a node's open state is `ctx.expanded`'s, not the row's: the row is kept). */
 export interface RowDesc {
   key: string;
-  type: 'node' | 'show-all' | 'loading' | 'empty' | 'no-match';
+  type: 'node' | 'show-all' | 'loading';
   id?: string;
   level: number;
-  open?: boolean;
   hasKids?: boolean;
   count?: number;
 }
 
-const same = (a: readonly RowDesc[], b: readonly RowDesc[]) =>
-  a.length === b.length &&
-  a.every(
-    (r, i) =>
-      r.key === b[i].key &&
-      r.level === b[i].level &&
-      r.open === b[i].open &&
-      r.hasKids === b[i].hasKids &&
-      r.count === b[i].count,
-  );
+const sameRow = (a: RowDesc, b: RowDesc) =>
+  a.type === b.type && a.level === b.level && a.hasKids === b.hasKids && a.count === b.count;
 
 /** The visible rows: the tree flattened by what is open, lazy and shown in full; or the matches of a search. */
 export function rowsOf(ctx: SceneCtx): ReadonlyState<readonly RowDesc[]> {
+  const keep = keepRows<RowDesc>((r) => r.key, sameRow);
   return derive(
     [ctx.nodes, ctx.expanded, ctx.loaded, ctx.loading, ctx.showAll, ctx.query],
     (nodes, expanded, loaded, loading, showAll, query): readonly RowDesc[] => {
@@ -52,11 +46,8 @@ export function rowsOf(ctx: SceneCtx): ReadonlyState<readonly RowDesc[]> {
         const hits = nodes.filter(
           (n) => n.label.toLowerCase().includes(q) || (n.facts ?? '').toLowerCase().includes(q),
         );
-        return hits.length
-          ? hits.map((n) => ({ key: `q:${n.id}`, type: 'node', id: n.id, level: 0 }))
-          : [{ key: 'no-match', type: 'no-match', level: 0 }];
+        return keep(hits.map((n) => ({ key: `q:${n.id}`, type: 'node', id: n.id, level: 0 })));
       }
-      if (!nodes.length) return [{ key: 'empty', type: 'empty', level: 0 }];
       const kids = new Map<string | undefined, SceneNode[]>();
       for (const n of nodes) {
         const list = kids.get(n.parent) ?? [];
@@ -71,7 +62,7 @@ export function rowsOf(ctx: SceneCtx): ReadonlyState<readonly RowDesc[]> {
         for (const n of list.slice(0, limit)) {
           const open = expanded.has(n.id);
           const hasKids = !!n.lazy || (kids.get(n.id)?.length ?? 0) > 0;
-          out.push({ key: n.id, type: 'node', id: n.id, level, open, hasKids });
+          out.push({ key: n.id, type: 'node', id: n.id, level, hasKids });
           if (!open) continue;
           if (n.lazy && !loaded.has(n.id)) {
             out.push({ key: `${n.id}:loading`, type: 'loading', level: level + 1 });
@@ -83,9 +74,8 @@ export function rowsOf(ctx: SceneCtx): ReadonlyState<readonly RowDesc[]> {
         }
       };
       visit(undefined, 0);
-      return out;
+      return keep(out);
     },
-    same,
   );
 }
 
@@ -121,12 +111,22 @@ const kindIcon = (n: SceneNode): IconName => {
 /** A person's own look: a representation with params beyond opacity (the dot of the row). */
 const ownLook = (n: SceneNode) => !!n.repr && Object.keys(n.repr.params).some((k) => k !== 'opacity');
 
+/** A mark that is not a button (a state: its own look), always shown, its meaning in its tooltip (the Panel pattern's). */
+function Mark(props: { icon: 'palette' | 'loader-circle'; tip: string }) {
+  return (
+    <span data-tip={props.tip}>
+      <Icon name={props.icon} size={12} label={props.tip} />
+    </span>
+  );
+}
+
 function EyeButton(props: { visible: ReadonlyState<boolean>; label: string; onClick(): void }) {
   return (
     <Button
       variant="ghost"
       size="xs"
       title={props.label}
+      rowState={derive(props.visible, (v) => !v)}
       onClick={(e) => (e.stopPropagation(), props.onClick())}
       icon={
         <Show when={props.visible} fallback={() => <Icon name="eye-off" />}>
@@ -234,8 +234,8 @@ function rowMenu(ctx: SceneCtx, n: SceneNode): ContextMenuItem[] {
   ];
 }
 
-function NodeRow(props: { ctx: SceneCtx; desc: RowDesc }) {
-  const { ctx, desc } = props;
+/** A node's row: its kind icon (a leaf's: a node that opens shows its chevron), label, facts, the eye and "…". */
+function nodeView(ctx: SceneCtx, desc: RowDesc): TreeRowView {
   const id = desc.id!;
   const node = ctx.node(id);
   const n0 = node.value!;
@@ -257,144 +257,104 @@ function NodeRow(props: { ctx: SceneCtx; desc: RowDesc }) {
       }
     } else for (const c of hiddenByGroup) ctx.run('scene.set-visibility', { node: c, visible: true });
   };
-  // A row with a view of its own (the PAE plot, once loaded) opens it: its button, Enter, a double-click.
   const opensPae = n0.id === 'x-pae';
-  const openPae = () => ctx.run('stage-pane.open', { id: 'pae' });
-  const toggle = () => ctx.setOpen(ctx.node(id).value!, !desc.open);
-  const menu = (e: MouseEvent, at?: { x: number; y: number }) => {
-    const target = e.currentTarget as HTMLElement;
-    const r = target.getBoundingClientRect();
-    openContextMenu(
-      target.closest<HTMLElement>('.msui-root') ?? document.body,
-      at ?? { x: r.left, y: r.bottom },
-      rowMenu(ctx, ctx.node(id).value!),
-    );
+  return {
+    icon: kindIcon(n0),
+    label,
+    description: facts,
+    muted: derive(visible, (v) => !v),
+    trailing: (
+      <>
+        {n0.state === 'pending' ? <Mark icon="loader-circle" tip="Loading" /> : null}
+        {ownLook(n0) ? <Mark icon="palette" tip="Has its own look" /> : null}
+        {opensPae && n0.state !== 'pending' ? (
+          <Button
+            variant="ghost"
+            size="xs"
+            title="Open the PAE plot"
+            icon={<Icon name="chart-gantt" />}
+            onClick={(e) => (e.stopPropagation(), ctx.run('stage-pane.open', { id: 'pae' }))}
+          />
+        ) : null}
+        {n0.kind !== 'group' || isGroupEye ? (
+          <EyeButton visible={isGroupEye ? groupVisible : visible} label={`Show or hide ${n0.label}`} onClick={eye} />
+        ) : null}
+        <Button
+          variant="ghost"
+          size="xs"
+          title={`More for ${n0.label}`}
+          icon={<Icon name="ellipsis" />}
+          onClick={(e) => {
+            e.stopPropagation();
+            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            openMenu(ctx, id, e.currentTarget as HTMLElement, { x: r.left, y: r.bottom });
+          }}
+        />
+      </>
+    ),
   };
-  return (
-    <div data-hidden={derive(visible, (v) => String(!v))} class="scene-row">
-      <ViewRow
-        role="treeitem"
-        tabIndex={0}
-        aria-selected={derive(ctx.picked, (p) => String(p === id))}
-        aria-level={String(desc.level + 1)}
-        aria-expanded={desc.hasKids ? String(!!desc.open) : undefined}
-        level={desc.level}
-        icon={
-          desc.hasKids ? (
-            <span
-              role="button"
-              aria-label={desc.open ? `Collapse ${n0.label}` : `Expand ${n0.label}`}
-              style="display: inline-flex; cursor: pointer;"
-              onClick={(e: MouseEvent) => (e.stopPropagation(), toggle())}
-            >
-              <Icon name={desc.open ? 'chevron-down' : 'chevron-right'} />
-            </span>
-          ) : (
-            <Icon name={kindIcon(n0)} />
-          )
-        }
-        label={label}
-        description={facts}
-        onClick={() => ctx.run('scene.pick', { node: id })}
-        onKeyDown={(e: KeyboardEvent) => {
-          if (e.key === 'Enter' && opensPae && node.value?.state === 'ok') e.preventDefault(), openPae();
-          else if (e.key === 'Enter' || e.key === ' ') e.preventDefault(), ctx.run('scene.pick', { node: id });
-          else if (e.key === 'ArrowRight' && desc.hasKids && !desc.open) toggle();
-          else if (e.key === 'ArrowLeft' && desc.open) toggle();
-        }}
-        onDblClick={() => opensPae && node.value?.state === 'ok' && openPae()}
-        onContextMenu={(e: MouseEvent) => (e.preventDefault(), menu(e, { x: e.clientX, y: e.clientY }))}
-        trailing={
-          <span style="display: inline-flex; align-items: center; gap: 2px; --msui-icon-size: var(--msui-icon-sm);">
-            {n0.state === 'pending' ? <Icon name="loader-circle" /> : null}
-            {ownLook(n0) ? (
-              <span title="Has its own look" data-tip="Has its own look">
-                <Icon name="palette" />
-              </span>
-            ) : null}
-            {opensPae && n0.state !== 'pending' ? (
-              <Button
-                variant="ghost"
-                size="xs"
-                title="Open the PAE plot"
-                icon={<Icon name="chart-gantt" />}
-                onClick={(e) => (e.stopPropagation(), openPae())}
-              />
-            ) : null}
-            {n0.kind !== 'group' || isGroupEye ? (
-              <EyeButton
-                visible={isGroupEye ? groupVisible : visible}
-                label={`Show or hide ${n0.label}`}
-                onClick={eye}
-              />
-            ) : null}
-            <Button
-              variant="ghost"
-              size="xs"
-              title={`More for ${n0.label}`}
-              icon={<Icon name="ellipsis" />}
-              onClick={(e) => (e.stopPropagation(), menu(e))}
-            />
-          </span>
-        }
-      />
-    </div>
-  );
 }
 
-function Row(props: { ctx: SceneCtx; desc: RowDesc }) {
-  const { ctx, desc } = props;
-  switch (desc.type) {
-    case 'node':
-      return <NodeRow ctx={ctx} desc={desc} />;
-    case 'loading':
-      // The Loading row: a quiet line in place (EC-36, EC-223).
-      return <ViewRow level={desc.level} icon="loader-circle" label="Loading…" role="treeitem" aria-busy="true" />;
-    case 'show-all':
-      return (
-        <ViewRow
-          role="treeitem"
-          tabIndex={0}
-          level={desc.level}
-          label={`Show all (${desc.count})`}
-          onClick={() => ctx.toggle(ctx.showAll, desc.id!, true)}
-          onKeyDown={(e: KeyboardEvent) => e.key === 'Enter' && ctx.toggle(ctx.showAll, desc.id!, true)}
-        />
-      );
-    case 'no-match':
-      return (
-        <ViewEmpty action={<Button onClick={() => ctx.query.set('')}>Clear</Button>}>
-          Nothing matches '{ctx.query.value}'.
-        </ViewEmpty>
-      );
-    default:
-      return (
-        <ViewEmpty
-          action={
-            <Button variant="primary" onClick={() => ctx.run('view.open', { view: 'home' })}>
-              Open Home
-            </Button>
-          }
-        >
-          Nothing loaded. Open Home or drop a file here.
-        </ViewEmpty>
-      );
-  }
+function openMenu(ctx: SceneCtx, id: string, anchor: HTMLElement, at: { x: number; y: number }) {
+  const n = ctx.node(id).value;
+  if (n) openContextMenu(anchor.closest<HTMLElement>('.msui-root') ?? document.body, at, rowMenu(ctx, n));
 }
 
 export function SceneTree(props: { ctx: SceneCtx }) {
-  const rows = rowsOf(props.ctx);
+  const { ctx } = props;
+  const rows = rowsOf(ctx);
+  // A row with a view of its own (the PAE plot, once loaded) opens it: Enter, a double-click.
+  const activate = (r: RowDesc) => {
+    if (r.id === 'x-pae' && ctx.node(r.id).value?.state === 'ok') ctx.run('stage-pane.open', { id: 'pae' });
+    else if (r.type === 'node') ctx.run('scene.pick', { node: r.id });
+    else if (r.type === 'show-all') ctx.toggle(ctx.showAll, r.id!, true);
+  };
+  const tree = () => (
+    <Tree
+      rows={rows}
+      rowKey={(r) => r.key}
+      level={(r) => r.level}
+      expandable={(r) => !!r.hasKids}
+      expanded={ctx.expanded}
+      onToggle={(r, open) => ctx.setOpen(ctx.node(r.id!).value!, open)}
+      selected={derive([ctx.picked, ctx.query], (p, q) => (q.trim() && p ? `q:${p}` : p))}
+      onPick={(r) => {
+        if (r.type === 'node') ctx.run('scene.pick', { node: r.id });
+        else if (r.type === 'show-all') ctx.toggle(ctx.showAll, r.id!, true);
+      }}
+      onActivate={activate}
+      onMenu={(r, at, anchor) => r.type === 'node' && openMenu(ctx, r.id!, anchor, at)}
+      aria-label="Scene"
+      edge
+      render={(r) => {
+        if (r.type === 'node') return nodeView(ctx, r);
+        // The Loading row: a quiet line in place (EC-36, EC-223).
+        if (r.type === 'loading') return { icon: 'loader-circle', label: 'Loading…', busy: true };
+        return { label: `Show all (${r.count})` };
+      }}
+    />
+  );
   return (
-    <div role="tree" aria-label="Scene" class="msui-list" style="padding-block: var(--msui-space-1);">
-      <style>{`
-        .scene-row [aria-selected="true"] { background: var(--msui-control-active); }
-        .scene-row [role="treeitem"]:hover { background: var(--msui-control-hover); }
-        .scene-row [aria-selected="true"]:hover { background: var(--msui-control-active); }
-        .scene-row[data-hidden="true"] .msui-row { opacity: 0.55; }
-      `}</style>
-      <For each={rows} by={(r) => r.key}>
-        {(desc) => <Row ctx={props.ctx} desc={desc} />}
-      </For>
-    </div>
+    <Show when={derive([rows, ctx.nodes], (r, n) => (n.length === 0 ? 'empty' : r.length === 0 ? 'no-match' : 'tree'))}>
+      {(what) =>
+        what === 'tree' ? (
+          tree()
+        ) : what === 'no-match' ? (
+          <ViewEmpty action={<Button onClick={() => ctx.query.set('')}>Clear</Button>}>
+            Nothing matches '{ctx.query.value}'.
+          </ViewEmpty>
+        ) : (
+          <ViewEmpty
+            action={
+              <Button variant="primary" onClick={() => ctx.run('view.open', { view: 'home' })}>
+                Open Home
+              </Button>
+            }
+          >
+            Nothing loaded. Open Home or drop a file here.
+          </ViewEmpty>
+        )
+      }
+    </Show>
   );
 }

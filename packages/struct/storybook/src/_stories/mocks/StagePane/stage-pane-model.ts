@@ -9,6 +9,7 @@
 // None of these is in the fake plugin: each registered command is a design gap or a choice, named in the stories' notes.
 
 import { State } from '@molstar/core/reactive';
+import { StatusModel } from '@molstar/ui/status/status-model';
 import { type CommandResult, FakeStructPlugin, type SelectionSummary, type Target } from '../../support/fake-plugin.js';
 
 // --- The fake structure: chain A is residues 0..39, chain B 40..79 ---
@@ -126,7 +127,7 @@ export function errorColor(e: number): [number, number, number] {
 
 // --- The mock's context: plugin, pane state, channels, PAE state ---
 
-export type PaeStatus = 'fetchable' | 'fetching' | 'failed' | 'loaded';
+export type PaeStatus = 'fetchable' | 'fetching' | 'loaded';
 
 export interface StageMockOptions {
   /** The person's selection before the story starts. */
@@ -147,6 +148,8 @@ export function createStageMock(options: StageMockOptions = {}) {
   const mark = new State<readonly number[]>([]);
   const markBox = new State<Box | undefined>(undefined);
   const hasModel = new State(true);
+  /** The stage's status line: a failed fetch is an error there with Retry (visual-language.md B9). */
+  const status = new StatusModel();
 
   // Which plot the stage pane shows (the pane's place is the shell's: a card, or a window).
   const active = new State<string>('pae');
@@ -186,7 +189,13 @@ export function createStageMock(options: StageMockOptions = {}) {
     setTimeout(() => {
       if (pae.failures > 0) {
         pae.failures--;
-        pae.status.set('failed');
+        // A command that ran and failed (B9): the pane goes back to what it was (no PAE, its Fetch offer) and the
+        // failure is posted to the stage's status line with its hint and Retry, never as a line in the pane.
+        pae.status.set('fetchable');
+        status.post('Could not fetch PAE: AlphaFold DB did not answer.', 'error', {
+          detail: 'Check the connection and try again.',
+          actions: [{ label: 'Retry', run: () => plugin.commands.run('pae.fetch') }],
+        });
       } else pae.status.set('loaded');
     }, 900);
     return ok();
@@ -204,7 +213,7 @@ export function createStageMock(options: StageMockOptions = {}) {
     plugin.commands.run('selection.set', { summary: summaryOf(options.personSelection) });
   }
 
-  return { plugin, active, pae, preview, mark, markBox, hasModel };
+  return { plugin, active, pae, preview, mark, markBox, hasModel, status };
 }
 
 export type StageMock = ReturnType<typeof createStageMock>;

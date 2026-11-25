@@ -90,10 +90,10 @@ export const Selected: StoryObj = {
         notes={[
           'check: the panel title is Selection with the summary as its kind ("8 residues · 64 atoms"), a line per structure, Focus, Clear and the menu (…) in the header; one section open (Color, transparency, glow), the rest folded',
           'check: Apply in each section runs its command with target { select: { selection: true } } (see the commands strip) and the footer says what it acted on ("Colored 8 residues")',
-          'check: the bar is a toolbar pill: the summary as a menu (structures, Focus, Make a component, Measure, Clip…, More in Selection), then Color, Show as, Hide, Clear; Color and Show as open the command menu at their group (Color, Color by; Show as) with the selection as the target; their runs are the same representation.add-layer and representation.set commands',
+          'check: the bar is a toolbar pill: the summary as a menu (structures, Focus, Make a component, Measure, Clip…, More in Selection), then Color, Show as, Hide, Clear; Color and Show as open the Selection tab with their section expanded (Color, transparency, glow; Show as), the one exception to the command-menu rule: the selection has a panel of its own',
           'check: Hide dims the residues and runs representation.hide; Unfocus appears in the bar while focused (double-click a residue)',
           'check: the (…) menu holds Previous selection, History, Named selections (Apply, Remove, Save as…), Invert, Expand, Around: the body stays the actions',
-          "check: the bar's Color and Show as open the command menu in its usual place (centred, a modal), filtered to their group with the selection as the target; Escape on an empty search steps out to every command",
+          "check: the bar's Color opens the Selection tab (the view.show-section command) with Color, transparency, glow expanded and the others folded; Show as the same with Show as",
           'gap: a preset target has no hidden form in the menu; the commands carry the selection as a hidden target param (default selection) and run with { select: { selection: true } }',
           'gap: the section\'s "(1) layers" meta and the footer info are text only; Expandable has no muted meta style of its own to check against',
           'gap: ShellViewDef.heading is a string or a view, not a state, so the title stays "Selection" and the summary rides in the kind slot',
@@ -125,7 +125,6 @@ export const ClearedAndRestored: StoryObj = {
           'check: Shift+click and Cmd/Ctrl+click replace nothing; a plain click replaces the selection and pushes the old one onto the history',
           'check: a drag (rotate) never clears: press on empty canvas and drag past the slop; a gesture line says so',
           'gap: selection.previous restores only the newest entry; the History menu restores an older one through a selection.restore stand-in (index), which the commands draft lacks',
-          'question: the toast replaces the bar; if the bar had its command menu open on Show as, it is lost with it (nothing is selected, so nothing to act on): acceptable?',
         ]}
       />
     )),
@@ -181,7 +180,6 @@ export const Modes: StoryObj = {
                 <div class="msui-block">
                   <Segmented<number>
                     label="Click slop (px)"
-                    size="sm"
                     options={[
                       { value: 4, label: '4' },
                       { value: 10, label: '10' },
@@ -313,6 +311,8 @@ export const MeasureFlow: StoryObj = {
           'check: the section lists the points from the selection (1, 2, ...) and a Segmented of Distance, Angle, Dihedral, Label with the ones the count does not fit disabled, their reason in the tooltip',
           'check: Add runs measurement.add; with 2 residues Distance is picked and Add ready; with 3 Angle; select one residue: Label, the footer says "A distance needs 2 points, 1 picked" if Distance is chosen',
           'check: the measurements made list below with Remove; the section header counts them',
+          "check: a section's run that fails is posted to the stage's status line, bottom left, with its hint muted and Retry, staying until its ✕ (visual-language.md B9: a command's failure goes to the status line, never a line in the section); a name left empty (Component) is a check on what is typed and stays in the section. Each footer disables its action with the reason (the count, the structures) before anything runs, so from the panel a failure is rare: the status line is where one lands (the commands strip shows the `failed` or `blocked` result).",
+          "gap: no section run in this fake fails once its footer allows it, so the status line's error is not reachable from the panel here; the History mock shows the same error line with Retry.",
           'question: a selection of residues gives points in the order they were clicked; a range selection gives its first four, which is not what a measurement means: should Measure take atoms picked by the Measure tool instead?',
         ]}
       />

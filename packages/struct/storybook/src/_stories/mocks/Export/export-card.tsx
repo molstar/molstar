@@ -372,37 +372,26 @@ export function ExportCard(props: ExportCardProps) {
   );
   const outcome = (
     <Show when={mock.outcome}>
-      {(o) =>
-        'manualCopy' in o ? (
-          // The clipboard is blocked: the picture in the card, to copy by hand (its context menu, or a long press).
-          <div data-mock="manual-copy">
-            <ViewRow
-              icon="clipboard"
-              label={`The clipboard is blocked: right-click the image and choose Copy image.`}
-            />
-            <div class="msui-block">
-              {/* The built card puts the rendered image here as an <img>; the mock draws its fake picture. */}
-              <div
-                role="img"
-                aria-label="The exported image, to copy"
-                style={derive(
-                  frame,
-                  (f) =>
-                    `position: relative; width: 100%; aspect-ratio: ${f.width / Math.max(1, f.height)}; overflow: hidden; color: black;`,
-                )}
-              >
-                <Picture mock={mock} />
-              </div>
+      {() => (
+        // The clipboard is blocked: the picture in the card, to copy by hand (its context menu, or a long press).
+        <div data-mock="manual-copy">
+          <ViewRow icon="clipboard" label={`The clipboard is blocked: right-click the image and choose Copy image.`} />
+          <div class="msui-block">
+            {/* The built card puts the rendered image here as an <img>; the mock draws its fake picture. */}
+            <div
+              role="img"
+              aria-label="The exported image, to copy"
+              style={derive(
+                frame,
+                (f) =>
+                  `position: relative; width: 100%; aspect-ratio: ${f.width / Math.max(1, f.height)}; overflow: hidden; color: black;`,
+              )}
+            >
+              <Picture mock={mock} />
             </div>
           </div>
-        ) : (
-          <div data-mock="outcome">
-            <ViewError>
-              {o.message} {o.hint ?? ''}
-            </ViewError>
-          </div>
-        )
-      }
+        </div>
+      )}
     </Show>
   );
 
@@ -484,7 +473,7 @@ export function ExportCard(props: ExportCardProps) {
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
       data-mock="export-card"
-      data-tip-edge=""
+      data-tip-edge="right"
       style={`display: flex; flex-direction: column; flex: none; width: ${narrow ? '100%' : '380px'}; max-width: 100%; min-height: 0; background: var(--msui-surface); color: var(--msui-text); box-shadow: -1px 0 0 var(--msui-line);`}
     >
       <ViewFrame shell={shell} ref={id} def={def} placement="docked" onClose={() => props.onClose?.()} />

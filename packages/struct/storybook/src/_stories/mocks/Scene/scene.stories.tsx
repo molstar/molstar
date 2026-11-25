@@ -122,7 +122,7 @@ export const ExtensionTheme: Story = {
         picked="s1-polymer-cartoon"
         extensions
         notes={[
-          'check: the cartoon is colored by PAE (an extension\'s theme, from Model Archive): its quick view is the cut-off beside a small plot; the Color strip has two extension swatches; pick Confidence: no quick view, so its name and a generic summary ("2 options"); pick Chain ID and back.',
+          'check: the cartoon is colored by PAE (an extension\'s theme, from Model Archive): its quick view is the cut-off with a small plot under it; the Color strip has two extension swatches; pick Confidence: no quick view, so its name and a generic summary ("2 options"); pick Chain ID and back.',
           "check: below the selects, the theme's own editor (a histogram with a cut-off line to drag; committed at release as one command) and its Cut-off row; the Color theme select's params button holds the remaining params (palette, invert).",
           'check: Other holds an extension row with data (Confidence) and one whose data is being fetched (PAE: a spinner and "Fetching from AlphaFold DB", EC-223).',
           "gap: the fake scene node has no way to say a row's fetch finished (state is data; nothing can set it), so the PAE row stays pending.",

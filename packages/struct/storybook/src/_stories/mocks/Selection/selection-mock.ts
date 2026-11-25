@@ -10,6 +10,7 @@
 // plugin lacks is registered here and noted as a gap by the stories.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { StatusModel } from '@molstar/ui/status/status-model';
 import {
   type Address,
   type CommandResult,
@@ -219,6 +220,8 @@ export class SelectionMock {
   readonly kinds = new State<ReadonlyMap<string, Kind>>(new Map());
   readonly named = new State<readonly Named[]>([]);
   readonly toast = new State(false);
+  /** The stage's status line: a section's failed run is an error there (visual-language.md B9). */
+  readonly status = new StatusModel();
   /** The last picked residue: the start of a Shift+click range. */
   lastPicked: string | undefined;
   /** More structures in the selection (the Crowded story). */
@@ -238,6 +241,7 @@ export class SelectionMock {
 
   dispose() {
     clearTimeout(this.#timer);
+    this.status.retire();
   }
 
   get ids(): readonly string[] {

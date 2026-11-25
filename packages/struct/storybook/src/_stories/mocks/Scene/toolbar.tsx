@@ -245,70 +245,68 @@ export function SceneToolbar(props: { ctx: SceneCtx }) {
   };
   return (
     <>
-      <ViewToolbar label="Scene">
-        <Show
-          when={searching}
-          fallback={() => (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Icon name="sparkles" />}
-                onClick={() => menu.set('preset')}
-                aria-haspopup="dialog"
-              >
-                Preset
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Icon name="paintbrush" />}
-                onClick={() => menu.set('styles')}
-                aria-haspopup="dialog"
-              >
-                Styles
-              </Button>
-              <span style="flex: 1;" />
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Icon name="search" />}
-                title="Search"
-                onClick={() => searching.set(true)}
+      <Show
+        when={searching}
+        fallback={() => (
+          <ViewToolbar label="Scene">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="sparkles" />}
+              onClick={() => menu.set('preset')}
+              aria-haspopup="dialog"
+            >
+              Preset
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="paintbrush" />}
+              onClick={() => menu.set('styles')}
+              aria-haspopup="dialog"
+            >
+              Styles
+            </Button>
+            <span style="flex: 1;" />
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="search" />}
+              title="Search"
+              onClick={() => searching.set(true)}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="settings" />}
+              title="Component options"
+              onClick={(e) => {
+                const el = e.currentTarget as HTMLElement;
+                anchor.set(anchor.value ? undefined : el);
+              }}
+            />
+          </ViewToolbar>
+        )}
+      >
+        {() => {
+          // The search is the toolbar's own child (styles §8.2); focus and the empty-field Escape are on the bar.
+          const bar = (
+            <ViewToolbar label="Search the scene">
+              <TextInput
+                search
+                value={ctx.query}
+                onInput={(v) => ctx.query.set(v)}
+                placeholder="Search the scene"
+                aria-label="Search the scene"
               />
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Icon name="settings" />}
-                title="Component options"
-                onClick={(e) => {
-                  const el = e.currentTarget as HTMLElement;
-                  anchor.set(anchor.value ? undefined : el);
-                }}
-              />
-            </>
-          )}
-        >
-          {() => (
-            <>
-              <div
-                style="flex: 1; min-width: 0; display: grid;"
-                onKeyDown={(e: KeyboardEvent) => e.key === 'Escape' && !ctx.query.value && closeSearch()}
-                ref={(el: HTMLElement) => queueMicrotask(() => el.querySelector('input')?.focus())}
-              >
-                <TextInput
-                  search
-                  value={ctx.query}
-                  onInput={(v) => ctx.query.set(v)}
-                  placeholder="Search the scene"
-                  aria-label="Search the scene"
-                />
-              </div>
               <Button variant="ghost" size="sm" icon={<Icon name="x" />} title="Close search" onClick={closeSearch} />
-            </>
-          )}
-        </Show>
-      </ViewToolbar>
+            </ViewToolbar>
+          ) as HTMLElement;
+          bar.addEventListener('keydown', (e) => e.key === 'Escape' && !ctx.query.value && closeSearch());
+          queueMicrotask(() => bar.querySelector('input')?.focus());
+          return bar;
+        }}
+      </Show>
       <Show when={anchor}>
         {(a) => (
           <Popover

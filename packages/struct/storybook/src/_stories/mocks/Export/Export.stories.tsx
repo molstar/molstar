@@ -32,7 +32,8 @@ function Stage(props: { mock: ExportMock }) {
     <div style="flex: 1; min-width: 0; display: grid; grid-template-rows: 1fr auto; background: var(--msui-surface-sunken);">
       <div style="position: relative; min-height: 0;">
         <CanvasFrame mock={m} />
-        {/* The stage's status line, bottom left: a finished Copy, Download or Render is a toast here, not a row. */}
+        {/* The stage's status line, bottom left: a finished Copy, Download or Render is a toast here, not a row; a failed
+            one an error with its hint and Retry (visual-language.md B9). */}
         <div style="position: absolute; left: var(--msui-space-3); bottom: var(--msui-space-3);" data-mock="status">
           <StatusLine status={m.status} />
         </div>
@@ -50,6 +51,9 @@ function Stage(props: { mock: ExportMock }) {
         </Button>
         <Button size="xs" pressed={m.noClipboard} onClick={() => m.noClipboard.set(!m.noClipboard.value)}>
           No clipboard
+        </Button>
+        <Button size="xs" pressed={m.saveFails} onClick={() => m.saveFails.set(!m.saveFails.value)}>
+          Save fails
         </Button>
         <Button
           size="xs"
@@ -84,6 +88,7 @@ const common = [
   'gap: ParamsForm cannot disable a switch with its reason: Transparent is hidden for JPEG and Quality for PNG (hideIf), where the earlier mock showed Transparent disabled with a tooltip.',
   "gap: models.export lacks the image and animation settings, the preview state (settled, stale) and the queue (running, waiting, tile and frame progress): the mock keeps them in the story. A host's own UI or a headless test would need them as a read-only model.",
   'gap: commands.run is synchronous in the fake; a real export is long. Progress ("Rendering 4 of 9 tiles", "Frame 12 of 180"), queueing and the result have no typed shape in commands.md; the mock simulates them after an ok result.',
+  'check: "Save fails" (mock controls), then Download: the render runs and the save fails; the error is posted to the stage\'s status line ("Could not save …: the browser blocked the download.", its hint muted after it, Retry), staying until its ✕ (B9: a command\'s failure goes to the status line, never into the card; the card does not move). Retry downloads again; turn "Save fails" off first and it saves. A size or crop out of range is a check on what is typed: it stays in the card, Download refused there.',
   "question: Cancel has no command in the drafts (canvas.md gives the request a `signal`); the mock registers a stand-in `export.cancel`. Is Cancel a command, or the view's abort of its own call?",
   'question: the card checks a request itself with the same rules as `export.image` to disable Download and show the reason; a dry run (a `check` flag or `export.plan`) would keep one rule set in the plugin.',
   'question: the crop is None, Auto (the chip on the preview) or a Box (a drag of the box on the canvas); a way to start a box from None (a drag on the canvas) is not drafted.',
@@ -135,7 +140,7 @@ export const Huge: StoryObj = {
       ...common,
       'check: 7,680 × 4,320 px is past this fake device\'s 4,096 px render-target limit: a row says it is rendered as 4 tiles (2 × 2) with the RGBA size, and that bloom and depth of field are off; Download shows "Rendering N of 4 tiles" in the footer, with Cancel.',
       'check: Custom 8192 × 8192 is exactly config.export.image.maxPixels (67,108,864): allowed, 9 tiles; 8192 × 8193, 9000 × 4000 and 12000 × 8000 are refused with the range or the bound (EC-191).',
-      'check: a second Download while one runs waits ("1 waiting", config.export.queue: wait) or is refused as `blocked` (Queue: refuse); the footer shows only Cancel while one runs (F-EXPORT-7).',
+      'check: a second Download while one runs waits ("1 waiting", config.export.queue: wait) or is refused as `blocked` (Queue: refuse: an error in the status line with its hint and Retry, not in the card); the footer shows only Cancel while one runs (F-EXPORT-7).',
       'gap: canvas.md\'s example (12000 × 8000, "tiled") contradicts views.md (128–8192 px a side) and config.export.image.maxPixels (8,192² = 67 M px): 96 M px is refused by both. One of the three numbers has to move.',
       'gap: the tile count is computed here as ceil(side / (device limit − 2 × overlap)); the drafts do not say how many tiles a size makes, so the card cannot promise the number before the render.',
     ]),

@@ -103,15 +103,16 @@ function ThemeQuick(props: { ctx: SceneCtx; id: string; theme: ThemeProvider }) 
   }
   const { view } = nodeForm(ctx, props.id, pick(theme.params, theme.quick), themeValues, writeTheme, { cutoff: 'Å' });
   const cutoff = derive(node, (n) => Number(themeValues(n!).cutoff ?? 5));
+  // The plot is a block of its own under the form: beside it, the form's slider column would start left of the other rows'.
   return (
-    <div style="display: flex; align-items: center; gap: var(--msui-space-2);">
-      <div style="flex: 1; min-width: 0;">{view}</div>
+    <>
+      {view}
       {theme.own === 'pae' ? (
-        <div style="padding-inline-end: var(--msui-inner);">
+        <FullRow>
           <PaeThumb cutoff={cutoff} />
-        </div>
+        </FullRow>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -316,7 +317,7 @@ function PlainFacts(props: { ctx: SceneCtx; node: SceneNode }) {
         </div>
       ) : null}
       {rows.map(([k, v]) => (
-        <ViewRow label={k} description={v} />
+        <ViewRow plain label={k} description={v} />
       ))}
     </ViewStack>
   );
@@ -330,19 +331,40 @@ const kindWord = (n: SceneNode) =>
       : n.kind.charAt(0).toUpperCase() + n.kind.slice(1);
 
 /** One view frame in its own shell: the inspector's header (the node's title, its kind muted, the eye) and body. */
-export function Frame(props: { title: string; kind?: string; actions?: () => Child; view: () => Child }) {
+export function Frame(props: {
+  title: string;
+  kind?: string;
+  actions?: () => Child;
+  view: () => Child;
+  /** The view fills its body and scrolls its own parts (the tree; a tree over an inspector). */
+  fill?: boolean;
+  /** `none`: a frame inside a fill view that the outer header already names. */
+  head?: 'header' | 'none';
+  /** The docked view's ✕ (shell §3.1: every view has one); a frame nested in it has none. */
+  closable?: boolean;
+}) {
   const shell = new ShellModel();
-  const id = `scene-inspector-${props.title}`;
+  const id = `scene-frame-${props.title}-${props.head ?? 'header'}`;
   const def: ShellViewDef = {
     id,
     title: props.title,
     kind: props.kind,
     icon: 'layers',
     actions: props.actions ? domView(props.actions) : undefined,
+    fill: props.fill,
     render: domView(props.view),
   };
   shell.registerViews([def]);
-  return <ViewFrame shell={shell} ref={id} def={def} placement="docked" />;
+  return (
+    <ViewFrame
+      shell={shell}
+      ref={id}
+      def={def}
+      placement="docked"
+      head={props.head}
+      onClose={props.closable ? () => {} : undefined}
+    />
+  );
 }
 
 function NodeInspector(props: { ctx: SceneCtx; id: string; narrow?: boolean }) {

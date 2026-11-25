@@ -111,8 +111,8 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
   `selection.set-granularity`, `canvas.*`.
 - **Selection bar** (F-SEL-10): while something is selected: the summary as a menu button ("12 residues ▾": Focus, Show
   in Scene, Make a component, Measure, Clip…, extensions' rows, More in Selection), then the common actions as buttons:
-  **Color** and **Show as** (each opens the command menu at its group with the selection as the target: the colors and
-  themes, the types; ux-principles.md 3), **Hide**, then Unfocus (while focused) and Clear. Clear (and any clear) leaves
+  **Color** and **Show as** (each opens the Selection tab with its section expanded: the exception to the command-menu
+  rule, ux-principles.md 3), **Hide**, then Unfocus (while focused) and Clear. Clear (and any clear) leaves
   "Selection cleared · Restore" in the bar's place for `config.selection.restoreToastMs` (A5). Binds
   `plugin.models.selection`, `plugin.models.focus`; runs `representation.color`, `representation.set`,
   `representation.hide`, `selection.clear`, `selection.previous`.
@@ -141,10 +141,18 @@ playing, narrow; light and dark canvas).
 
 ### Home (optional)
 
-Shows (F-HOME-1, F-LOAD-1 to F-LOAD-9): the current session ("Nothing loaded" / "1CBS · 3,624 atoms" with Clear and its
-inline confirm), the annotation offer line (F-LOAD-12), Actions: Download structure (open: one field, ids, with the
-source chip and More options), Open files (a picker and a drop target, the readable formats in its tooltip), Load from
-URL, Trajectory, Volume, MolViewSpec, SeqViewSpec, then extensions' import sections (Zenodo, remote states); a footer
+Shows (F-HOME-1, F-LOAD-1 to F-LOAD-9): the current session as one line while something is loaded ("1CBS · 3,624 atoms"; nothing loaded, no line: the
+load actions are the empty state), with
+Clear only while something is loaded (no confirm: Undo, ux-principles.md 4); no Open or Save buttons of its own (opening
+is the actions below; saving is a file action, mod+S, in the command menu); the annotation offer line (F-LOAD-12); then
+**every load action the composition has, each a well titled by its action with its one-line description muted after the
+title** (the first open, the others folded): Download structure (ids with the source, its other params as the form's own
+groups, never a bold sub-fold), Open files (a picker and a drop target, the readable formats in its tooltip), Download
+density, Download file (a URL), Load trajectory, Download (string or binary data), then
+extensions' actions (G3D, Zenodo, remote states): the list is the registry's `data.load-*` and the extensions' import
+entries, not a fixed set (the author: "in general we should show the actions that are already present"); MolViewSpec
+and SeqViewSpec are formats of Open files, Download file and Download, not wells of their own (`data.load-mvs` and
+`data.load-svs` stay for a host and the command menu); a footer
 "Search every command ⌘K". Binds `data.load-*`, `session.open` (mod+O), `session.clear`, `plugin.models.session`. On an
 empty viewer the entry field has the focus, so opening an entry is two steps (ux-principles.md, Core tasks). A load
 started here, when Home is still open, opens Scene (F-HOME-3).
@@ -152,14 +160,16 @@ started here, when Home is still open, opens Scene (F-HOME-3).
 ```
 ┌ Home ────────────────────┐
 │     ✦ Mol*  (glass)      │
-│ Nothing loaded           │
-│ ▾ Download structure     │
-│   [ 1cbs, 4hhb      ] PDB▾│
-│   ▸ More options         │
-│   [ Load ]               │
-│ ▸ Open files             │
-│ ▸ Load from URL          │
-│ ▸ Zenodo                 │
+│ ▾ Download structure  Lo…│
+│   Source       [ PDB   ▾]│
+│   Ids          [ 1cbs   ]│
+│   Provider ›             │
+│   Options ›   [Download] │
+│ › Open files  Structure… │
+│ › Download density  Lo…  │
+│ › Download file  Load …  │
+│ › Load trajectory  Lo…   │
+│ › Zenodo                 │
 │ Search every command ⌘K  │
 └──────────────────────────┘
 ```
@@ -299,7 +309,7 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
   - **Focus**: Focus, Keep this view (`focus.keep`).
   - Extensions' sections (the "Selection section" place).
 - **The selection bar** over the canvas stays the quick subset (Color, Show as, Hide, Clear, the summary as a menu);
-  Color and Show as on it open the command menu at their group (the selection as the target), and the summary menu's
+  Color and Show as on it open this panel with their section expanded (`view.show-section`), and the summary menu's
   "More in Selection" opens this panel.
 
 Binds `plugin.models.selection` (the summary, `history`, `named`), `plugin.models.focus`, `plugin.models.layers`,
@@ -351,34 +361,56 @@ scrubber by fraction, the label exact. **Mock**: `Mocks/Trajectory` (row on scre
 
 ### Volume controls (optional with the volume feature)
 
-In a volume's inspector: facts (grid, voxel size, σ), Show as (isosurface, direct volume, slice), the levels control
-(histogram with a marker per level, a row per level: color, value in σ or map units, name; negative levels enclose
-below), the transfer function editor for direct volumes, density streaming's form for a structure's streamed density
-(F-VOL-1 to F-VOL-6). Binds `volume.*`.
+A volume is a node of the scene tree and each of its representations a node under it (the author: "different volume
+should just be different nodes in the scene tree"): a representation row is its type, its level in the shared unit, its
+color as a mark, the eye and "…"; a volume's "…" adds a representation (Isosurface, Direct volume, Slice, Dot). A
+streamed density is its structure's Density node with a volume node a channel (2Fo-Fc, Fo-Fc) under it. The picked
+volume's inspector: its facts as one muted line (grid, voxel size, σ), and for a streamed channel where it streams from.
+The picked representation's inspector: the title (its type) and kind with the eye; for a slice its plane first, Axis (X
+| Y | Z, a strip of words under its caption) and Position (a slider and a field, of the grid's planes along that axis:
+the author, "volume slice should get controls to select the axis and a slider for the axis position"; grid mode only,
+a frame or plane slice is placed by its form); then its level (the histogram with its one marker, σ | map units, and
+the level row: the color tile, which opens the color picker, the quick color change, the name, the value in the other
+unit and a field in this one; negative levels enclose below), or for a direct volume the transfer function editor with
+its palettes; then the full form (Type, Color theme, Size theme, each with its params button: the author, "i am again
+missing the full params"). Density's inspector is the streaming form (F-VOL-1 to F-VOL-6). Binds `volume.*`.
 
 ```
-│ ▁▂▅█▇▅▃▂▁▁▁   histogram (log)        │
-│      ▲1.5σ          ▲ -3.0σ          │
-│ ■ 1.5 σ  (0.42)   2Fo-Fc         ✕   │
-│ ■ -3.0 σ (-0.84)  Fo-Fc neg      ✕   │
-│ [σ | map units]          + Add level │
+│ ▾ EMD-1832  80 × 100 × 144 · 0.96 Å   │
+│   ◎ Isosurface 1.50 σ             ■   │
+│   ▤ Slice 1.79 σ                  ■   │
+│ Slice                Volume rep.  👁   │
+│ Axis X   [ X | Y | Z ]                 │
+│ Position ━━━●━━━━━━━  [ 40 ] of 80     │
+│ ▁▂▅█▇▅▃▂▁▁▁   histogram (log)  σ | abs │
+│ ■ Slice 0.572             [ 1.79 ] σ   │
+│ Type [Slice ▾] ⚙  Color theme [Uniform ▾] ⚙ │
 ```
 
 **Defaults**: streamed density before it arrives: the histogram's place says "Waiting for density" (EC-116); a drag is
-one step (EC-134). **Mock**: `Mocks/Volume` (levels, transfer function, streaming).
+one step (EC-134). **Mock**: `Mocks/Volume` (one map, two surfaces, a direct volume and a slice, streaming, a failed stream).
 
 ### Snapshots (optional) and the Story card
 
-Snapshots tab (F-SNAP-1 to F-SNAP-6): Add (with what it includes), numbered rows (thumbnail, name, `#key`, first line of
-the description), click or Enter applies, "…" (Retake, Move up, Move down, Remove), drag to reorder, play when two or
-more, the current one's editor below (name, key, description in Markdown, show for). Story card: the current snapshot's
-description rendered with its command links (the engine's dialect, hover highlights, inline swatches:
-[markdown.md](markdown.md)), step and play, the transition scrubber, the audio bar in its footer. Binds
-`plugin.models.snapshots`, `snapshot.*`.
+Snapshots tab (F-SNAP-1 to F-SNAP-6): Add (with what it includes), numbered rows in two views (styles §8.5), switched
+by an icon-only `Segmented` at the toolbar's end and remembered as a per-viewer preference (never in a session or a
+snapshot): **compact** (the default) one line a snapshot, its name, `#key` and first line of the description, no
+picture, the slot kept empty so every name starts on one column; **expanded** `ViewRow` `lg`, the thumbnail 64 × 44 in
+the media slot, the name over `#key` · first line (a picture is optional: a snapshot without one keeps its space, the
+names still on one column). Why: at 16 px a thumbnail cannot be read; a list of pictures is read by its pictures. In
+both, click or Enter applies, a Retake snapshot button (the current scene replaces the snapshot's; on hover, as every
+row action) and "…" (Retake snapshot, Move up, Move down, Remove), drag to reorder (`@molstar/ui`'s `reorderRows`:
+the whole row is the handle past the click slop, the drop line where it lands, Alt+↑/↓ by keyboard), play when two or
+more, the current one's editor below (name, key, description in Markdown, show for). A renamed key renames the `#key`
+links to it in every description (the same edit). The editor's preview renders links but never runs them (no click, no
+hover highlight): a description being written runs nothing. Story card: titled by the current step in its header (one
+title, not "Story" over the step's title), the description rendered with its command links (the engine's dialect, hover
+highlights, inline swatches: [markdown.md](markdown.md)), step and play, the transition scrubber, the audio bar in its
+footer. Binds `plugin.models.snapshots`, `snapshot.*`.
 
 **Defaults**: empty: "No snapshots. Add the current scene as one." with Add (EC-180); a duplicate key is refused inline
 (EC-181); after an MVS load with snapshots the Story card opens on its own (EC-58). **Mock**: `Mocks/Snapshots` (empty,
-eight snapshots, editor, story card with links).
+eight snapshots, expanded, editor, story card with links).
 
 ### Export (optional): one frame, an image or an animation
 
@@ -400,8 +432,8 @@ in the panel's place (F-EXPORT-1 to F-EXPORT-12, F-EXT-VIDEO-1), opened by the t
    rate, format (MP4, WebM), quality, Name.
 4. **The footer**, one row: an icon and the output line, muted ("867 × 1290 px · PNG"), then Copy (plain) and Download
    (the accent, the one primary action); Animation: the same row, Render, then progress ("Frame 120 of 300") and Cancel.
-5. **Camera** (a fold below): information, never a setting (the canvas sets the camera): position, target, distance,
-   up and field of view as read-only facts, live; its footer copies it as a MolViewSpec camera (`camera.snapshot`) and
+5. **Camera** (a fold below): information, never a setting (the canvas sets the camera): position, target, distance, up
+   and field of view as read-only facts, live; its footer copies it as a MolViewSpec camera (`camera.snapshot`) and
    saves or loads the viewport state as a file (F-EXPORT-8, F-EXPORT-9).
 
 ```
@@ -494,7 +526,11 @@ alone when History is left out. **Mock**: `Mocks/History`.
 
 The Seq\* viewer as a pane above the canvas: the followed structure's sequence in Tracks or Text, linked to hover,
 selection and focus (F-SEQ-1 to F-SEQ-7); the Sequence node in Scene and its inspector (tracks, style, letters, chains);
-a toolbar item (None, Text, Tracks, Edit in Scene). Binds Seq\*'s viewer through the plugin's sequence adapter; its
+a toolbar item (None, Text, Tracks, Edit in Scene). The band is only the sequences, on the canvas's background: the
+complex as a SeqViewSpec lays it out (every chain the inspector's Chains shows, one block a chain, named by its chain
+id), no head and no controls of its own; what it shows (style, letters, chains, tracks) is set in the Sequence node's
+inspector, so the canvas stays clean (the author: "perhaps should have the sequence section in scene instead for these
+controls to keep the view as clean as possible"). Binds Seq\*'s viewer through the plugin's sequence adapter; its
 edits on the one undo stack (F-HIST-2). **Defaults**: no polymer: no band (EC-44); chains set to none: no band until one
 is shown (EC-124); past the size gate whole chains light (EC-125). **Mock**: `Mocks/Sequence` (follow, Text and Tracks,
 hidden tracks hint).

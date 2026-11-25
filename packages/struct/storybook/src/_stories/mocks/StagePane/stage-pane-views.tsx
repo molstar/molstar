@@ -23,9 +23,10 @@ import { type Child, domView, drag, effect, frames, observeResize, on, onCleanup
 import { findView } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ShellView } from '@molstar/ui/shell/shell-view';
-import { ViewEmpty, ViewError, ViewFooter, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewFooter, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { GlassEmptyMark } from '@molstar/ui/stage/glass-empty-mark';
 import { Stage } from '@molstar/ui/stage/stage';
+import { StatusLine } from '@molstar/ui/status/status-line';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import { StageToolbar } from '@molstar/ui/stage/toolbar';
 import {
@@ -80,7 +81,10 @@ export function StagePaneMock(props: { mock: StageMock; options: StagePaneMockOp
   const { plugin, active, hasModel, mark, preview } = mock;
   const shell = new ShellModel({ compactWidth: viewerSpec.compactBelowPx });
   const stage = new StageModel({ empty: false });
-  onCleanup(() => stage.dispose());
+  onCleanup(() => {
+    stage.dispose();
+    mock.status.retire();
+  });
   let root!: HTMLElement;
 
   const panes: PaneDef[] = [
@@ -276,6 +280,7 @@ export function StagePaneMock(props: { mock: StageMock; options: StagePaneMockOp
             lead={<CanvasTools mock={mock} />}
             chips={<Legend items={cues} />}
             corner={<StageToolbar groups={toolbar} stage={stage} />}
+            status={<StatusLine status={mock.status} />}
             insets={m.pane.insets}
           />
         )}
@@ -319,11 +324,11 @@ function PaneBody(props: { mock: StageMock; panes: readonly PaneDef[] }) {
   const bodyOf = () => el.closest('[data-view-body]') ?? el;
   const measure = () => box.set({ w: Math.round(el.clientWidth), h: Math.round(bodyOf().clientHeight) });
   observeResize(el, measure);
-  const bodyObserver = new ResizeObserver(measure);
-  onCleanup(() => bodyObserver.disconnect());
+  // The view's body is known once this is in it: a scoped observer (none without ResizeObserver: a headless test).
+  const bodyObserver = observeResize(undefined, measure);
   queueMicrotask(() => {
     measure();
-    bodyObserver.observe(bodyOf());
+    bodyObserver?.observe(bodyOf());
   });
   return body;
 }
@@ -352,23 +357,11 @@ export function PaePane(props: { mock: StageMock; box: ReadonlyState<{ w: number
             </ViewEmpty>
           );
         }
-        if (status === 'fetching') {
-          return (
-            <div class="msui-list">
-              <ViewRow icon="refresh-cw" label="Fetching PAE from AlphaFold DB…" />
-            </div>
-          );
-        }
+        // Fetching: a failed fetch goes back to 'fetchable' and its error to the status line (B9).
         return (
-          <ViewError
-            action={
-              <Button size="sm" onClick={() => noPaeSelect(mock)}>
-                Try again
-              </Button>
-            }
-          >
-            Could not fetch PAE: AlphaFold DB did not answer. Check the connection and try again.
-          </ViewError>
+          <div class="msui-list">
+            <ViewRow icon="refresh-cw" label="Fetching PAE from AlphaFold DB…" />
+          </div>
         );
       }}
     </Show>

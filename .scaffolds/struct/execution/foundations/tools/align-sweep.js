@@ -55,6 +55,56 @@ async function sweep(prefix, { wait = 1500 } = {}) {
     // Containers and their text column: a view (its header's content start), a well (its title), the command menu
     // (its head's content start), a popover (its edge + its inset).
     const containers = [];
+    // The trailing column: where a view header's last button ends; nothing in its body ends past it (styles §8.3).
+    for (const v of doc.querySelectorAll('[data-view-body]')) {
+      if (!visible(v)) continue;
+      const head = v.parentElement?.querySelector(':scope > header, header');
+      const last = head && [...head.querySelectorAll('button')].filter(visible).pop();
+      if (!last) continue;
+      const end = last.getBoundingClientRect().right;
+      const lastIcon = last.querySelector('svg');
+      const iconEnd = lastIcon ? lastIcon.getBoundingClientRect().right : end;
+      const bodyWidth = v.getBoundingClientRect().width;
+      for (const b of v.querySelectorAll('button, [role=switch], select')) {
+        if (!visible(b) || b.closest('[role=toolbar], [role=menu], [role=listbox], [role=option]')) continue;
+        // A button as wide as a row (a well's head) is a row: its last icon ends where the header's last icon does.
+        const icons = [...b.querySelectorAll('svg')].filter(visible);
+        const wide = b.getBoundingClientRect().width > bodyWidth / 2 && icons.length;
+        const r = wide ? icons[icons.length - 1].getBoundingClientRect().right : b.getBoundingClientRect().right;
+        if (r > (wide ? iconEnd : end) + 1.5) out.push({ story: id, container: 'view', what: 'past the trailing column', text: (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 30), off: Math.round((wide ? iconEnd : end) - r) });
+      }
+    }
+    // A toolbar's field (a search): its text on the column, so its box on the wells' edge (styles §8.2: never wrapped).
+    for (const v of doc.querySelectorAll('[data-view-body]')) {
+      if (!visible(v)) continue;
+      // Only the view's own header (a nested frame's header is another column).
+      const head = v.parentElement?.querySelector(':scope > header');
+      if (!head || !visible(head)) continue;
+      const col = head.getBoundingClientRect().left + Number.parseFloat(frame.contentWindow.getComputedStyle(head).paddingLeft);
+      for (const f of v.querySelectorAll('[role=toolbar] > input:first-child')) {
+        if (!visible(f) || f.closest('[data-view-body]') !== v) continue;
+        const x = f.getBoundingClientRect().left + Number.parseFloat(frame.contentWindow.getComputedStyle(f).paddingLeft);
+        if (Math.abs(x - col) > 1.5) out.push({ story: id, container: 'toolbar', what: 'field text off the column', text: f.placeholder || f.getAttribute('aria-label') || '', off: Math.round(col - x) });
+      }
+      // A labelled button at a toolbar's start: its icon on the column.
+      for (const tb of v.querySelectorAll('[role=toolbar]')) {
+        const b = tb.firstElementChild;
+        // Measured against the frame it is in: its own header, else the nearest frame's with a header.
+        let fr = tb.closest('.msui-shell-view-frame');
+        // (a hidden header, a frame's that names it for a reader only, is not a column)
+        const shownHead = (x) => {
+          const h = x.querySelector(':scope > header');
+          return h && visible(h) ? h : undefined;
+        };
+        while (fr && !shownHead(fr)) fr = fr.parentElement?.closest('.msui-shell-view-frame');
+        if (!fr || shownHead(fr) !== head) continue;
+        if (!b || b.tagName !== 'BUTTON' || b.hasAttribute('data-icon-only') || !visible(b)) continue;
+        const icon = b.querySelector('svg');
+        if (!icon) continue;
+        const x = icon.getBoundingClientRect().left;
+        if (Math.abs(x - col) > 1.5) out.push({ story: id, container: 'toolbar', what: 'toolbar icon off the column', text: (b.textContent || '').trim(), off: Math.round(col - x) });
+      }
+    }
     for (const v of doc.querySelectorAll('[data-view-body]')) {
       if (!visible(v)) continue;
       const frameEl = v.parentElement;
@@ -97,6 +147,12 @@ async function sweep(prefix, { wait = 1500 } = {}) {
         // A group that pads its own content (the command menu's shared row) is judged by its content's start.
         const pad = Number.parseFloat(frame.contentWindow.getComputedStyle(el).paddingLeft) || 0;
         flag(el, 'strip', el.getBoundingClientRect().left + pad);
+      }
+      // A row's icon slot starts on the column too (a row padded from the wrong edge puts its icon left of it).
+      for (const row of c.querySelectorAll('.msui-row')) {
+        if (!visible(row) || row.closest('[role=toolbar], [role=menu], [role=listbox]')) continue;
+        const icon = row.querySelector('.msui-slot, svg');
+        if (icon && visible(icon)) flag(row, 'row icon', icon.getBoundingClientRect().left);
       }
       for (const el of c.querySelectorAll('svg, canvas, img')) {
         if (!visible(el)) continue;

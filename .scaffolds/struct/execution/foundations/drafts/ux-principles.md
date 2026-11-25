@@ -81,11 +81,14 @@ without inheriting the look.
   the view names its thing and leads back to it. Why: a person finds a plot by the data it plots, not by knowing which
   toolbar button holds it.
 - **A family of commands opens the command menu at its group.** A visible button that names a family (Preset, Styles,
-  Show as, Color by, Select, Measure; the selection bar's Color and Show as too, the selection as the target) opens the
+  Show as, Color by, Select, Measure) opens the
   command menu filtered to that group, in its usual place (centred, a modal: the author, "it might end up being too
   small"; an anchored menu was weighed and set aside for now), with search and keys as everywhere; Escape or Backspace
   on an empty search steps out to every command; it never grows its own
-  picker. A one-off action runs its command directly. Why: the families grow with extensions and settings, and one
+  picker. **The exception: a family with a panel of its own opens the panel.** The selection bar's Color and Show
+  as open the Selection tab with that section expanded (the author: "one (or few) exception to the rule of bringing up
+  the command menu. instead the button should navigate to the selection tab and expand the appropriate panel"): the
+  choice is made where its layers and preview are, and the command menu still lists the same commands. A one-off action runs its command directly. Why: the families grow with extensions and settings, and one
   picker to learn is shorter than many (the author: "many things should open the command menu").
 - **Commands read as sentences**: params inline, completions, the defaults said, a Run. A command whose params need
   their own UI supplies a form (rules in section 7).
@@ -130,6 +133,11 @@ without inheriting the look.
   keystroke.
 - **Failure says what and what next**: the code's message, a hint, the place to go ("Open the Log"). A partial result (a
   session opened with three parts missing) succeeds with its count and the first reason.
+- **A command's failure is posted to the status line**, never inline (the author, on Home's "No entry 9XYZ in PDB." under its form: "the errors should appear in the notification area consistently instead", then "also move errors to the notification area"): the message, the hint as its muted detail,
+  its actions (Retry, Show) as buttons, staying until dismissed; the form it came from keeps its values and its height.
+  Only a check on what is typed before anything runs stays at the field, and a failure that is a thing's lasting state
+  (a failed cell, a failed stream) stays as a mark on its row, its message posted once when it happens
+  (visual-language.md B9).
 - **Long and many are normal**: long names fade at the row's end with the full name in the tooltip; lists past a screen
   are virtual; groups past a handful show the first few and "Show all (N)".
 
@@ -153,7 +161,8 @@ The rules a command form or a row contributed by a feature or an extension follo
   target (EC-4); a target field reads targets and shows the query language only while the text is a query (EC-5).
 - **A command opened from a button, a key or a row** opens the palette on that command alone, prefilled with its subject
   (the row's structure and component); Escape closes it, there is no list to go back to (EC-7).
-- **A failed run keeps the sentence open** with the error under it (EC-8); a command that cannot run is listed greyed
+- **A failed run keeps the sentence open** (EC-8), its error in the status line with Retry (§6, visual-language.md B9);
+  a check of the typed text (a format, a field) stays under the sentence before it runs; a command that cannot run is listed greyed
   with its reason, and picking it says the reason above the list (EC-6).
 - **A highlighted row previews** in 3D and says its count after a rest (EC-13); moving on clears it.
 - **Rows are one height.** A contributed row has a label, one line, an optional eye and a menu, the same as the built-in

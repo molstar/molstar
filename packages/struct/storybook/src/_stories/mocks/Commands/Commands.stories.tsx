@@ -11,16 +11,13 @@
 // action runs `plugin.commands.run`. Deleted when the built view lands.
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { derive } from '@molstar/core/reactive';
 import type { CommandValues } from '@molstar/ui/commands/types';
 import { CommandMenu, type CommandMenuProps } from '@molstar/ui/components/command-menu/command-menu';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { onCleanup, Show } from '@molstar/ui/dom';
-import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewStack } from '@molstar/ui/shell/view-frame';
 import { state } from '@molstar/ui/state';
 import { MockFrame, mock } from '../../support/mock-frame.js';
 import { colorByForm, createMock, type MockContext, showAsForm } from './registry.js';
@@ -46,23 +43,35 @@ function Stage(props: Setup) {
     if (props.open) manager.open(props.open[0], props.open[2], props.open[1]);
   };
   start();
-  const form = new ParamsFormModel(
-    {
-      loaded: PD.Boolean(context.value.loaded, { label: 'Structure loaded' }),
-      busy: PD.Boolean(context.value.busy, { label: 'A load is running' }),
-      hasSelection: PD.Boolean(context.value.hasSelection, { label: 'Has a selection' }),
-    },
-    undefined,
-    { onChange: (v) => context.set({ ...context.value, ...v }) },
+  const flag = (key: 'loaded' | 'busy' | 'hasSelection', label: string) => (
+    <Button
+      size="xs"
+      pressed={derive(context, (c) => c[key])}
+      onClick={() => context.set({ ...context.value, [key]: !context.value[key] })}
+    >
+      {label}
+    </Button>
   );
   return (
     <MockFrame plugin={plugin} width={props.width} notes={props.notes}>
       <div
-        style="position: relative; flex: 1; overflow: hidden;"
+        style="flex: 1; min-width: 0; display: grid; grid-template-rows: 1fr auto; background: var(--msui-surface-sunken);"
         ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
       >
-        <ViewStack>
+        <div style="position: relative; min-height: 0;">
+          <Show when={open}>
+            {() => (
+              <CommandMenu manager={manager} onClose={() => open.set(false)} forms={forms} {...(props.menu ?? {})} />
+            )}
+          </Show>
+        </div>
+        <div
+          style="display: flex; align-items: center; gap: var(--msui-space-2); flex-wrap: wrap; padding: var(--msui-space-2) var(--msui-space-3); font-size: var(--msui-text-xs);"
+          data-mock="controls"
+        >
+          <strong>Mock controls</strong>
           <Button
+            size="xs"
             icon={<Icon name="search" />}
             onClick={() => {
               start();
@@ -71,13 +80,10 @@ function Stage(props: Setup) {
           >
             Open the command menu
           </Button>
-          <ParamsForm form={form} />
-        </ViewStack>
-        <Show when={open}>
-          {() => (
-            <CommandMenu manager={manager} onClose={() => open.set(false)} forms={forms} {...(props.menu ?? {})} />
-          )}
-        </Show>
+          {flag('loaded', 'Structure loaded')}
+          {flag('busy', 'A load is running')}
+          {flag('hasSelection', 'Has a selection')}
+        </div>
       </div>
     </MockFrame>
   );
@@ -89,7 +95,7 @@ const make = (setup: Setup): StoryObj => ({ render: () => mock(() => <Stage {...
 export const BrowsingEmpty = make({
   notes: [
     'check: empty menu lists the top-level groups (Browse) and the ungrouped commands under category captions; run something and reopen to see Recent.',
-    'check: Undo and Keep this view are greyed with their reasons; "Structure loaded" off greys most rows (picking one says why above the list).',
+    'check: Undo and Keep this view are greyed with their reasons; "Structure loaded" toggled off greys most rows (picking one says why above the list).',
     'question: the groups are Load, Select and Camera only; commands.md lists Show as, Color by, Preset, Styles, Measure, Superpose, Export, View, Snapshots as groups too. A group of one command (Show as with its presets) is a click for nothing: is a group only for three or more commands?',
   ],
 });
@@ -141,7 +147,7 @@ export const QueryNotFound = make({
   notes: [
     'check: "chain Z" reads as a PyMOL query that matches nothing: the field error says "Nothing matches …" and the hint "Searched chains A, B …"; Enter does not run. Edit the text to "resn REA and (chain A" for a broken query with its position ("Unclosed “(” at position 14").',
     'gap: the format port distinguishes only "unreadable" and not-ok: not-found (parsed, matches nothing) and invalid (does not parse) look the same in the menu; commands.md gives them different result classes (`not-found`, `invalid`).',
-    'gap: the run-time `not-found` from `plugin.commands.run` (a target that matched when typed and not at run time) arrives as a thrown message, not a field error on the target (`field` is in StructResult, not carried by the menu): try Show as with target "selection" after unticking "Has a selection".',
+    'gap: the run-time `not-found` from `plugin.commands.run` (a target that matched when typed and not at run time) arrives as a thrown message, not a field error on the target (`field` is in StructResult, not carried by the menu): try Show as with target "selection" after switching "Has a selection" off in the mock controls.',
   ],
 });
 
@@ -160,9 +166,9 @@ export const ShowAs = make({
 export const ColorBy = make({
   open: ['representation.color-by', { target: 'polymer' }],
   notes: [
-    "check: themes are grouped by category (Structure, Atoms, Confidence) and painted as swatches; each category's caption carries the picked theme's legend; the Uniform strip (dots) is last.",
+    "check: themes are grouped by category (Structure, Atoms, Confidence) and painted as swatches; each category's caption carries the picked theme's legend; the Uniform tile (dotted, painted in its color) is last: a press picks it and opens the color picker over the panel to set the color in place.",
     'gap: "painted on the structure as previews" (commands.md) needs the structure: the swatches here paint a fixed strip, not the person\'s structure. The preview port could draw it in 3D, but a swatch is a picture of the whole structure in that theme: who renders N swatches, and is that cached per structure?',
-    'gap: the Uniform swatches set the theme to `uniform` but carry no color: the `color` param is not in this command (commands.md has `representation.color` for it). Is the Uniform row part of Color by, or a link to Color?',
+    'gap: the Uniform tile sets the theme to `uniform` and its color in place, but the color reaches no param: the `color` param is not in this command (commands.md has `representation.color` for it). Is the Uniform row part of Color by, or a link to Color?',
   ],
 });
 
@@ -192,7 +198,7 @@ export const BlockedRows = make({
   menu: { initial: 'o' },
   notes: [
     'check: with nothing loaded Show as, Color by, Superpose, Select, Frame, Undo are greyed with their reasons; picking one says the reason above the list.',
-    'check: tick "Structure loaded" and "A load is running": commits are blocked with "A load is running; commits wait for it." and Load structure too; view commands (Frame) are not.',
+    'check: switch "Structure loaded" and "A load is running" on in the mock controls: commits are blocked with "A load is running; commits wait for it." and Load structure too; view commands (Frame) are not.',
     'question: commands.md says `view` and `read` runs go beside a running commit, but `when` is per command, not per effect: the stand-ins here copy the rule by hand. Should the manager derive the "load is running" block from `effect: commit`?',
   ],
 });

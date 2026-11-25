@@ -11,6 +11,7 @@
 // actions on it, each a folded well whose Apply runs its command with `{ selection: true }` as the target
 // (views.md Selection, selection.md "Acting on the selection"). Drawn only from `@molstar/ui`'s components.
 
+import { colorToHex } from '@molstar/ui/components/color/color-picker';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
@@ -20,9 +21,8 @@ import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/co
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
-import { CommandMenu } from '@molstar/ui/components/command-menu/command-menu';
 import { Segmented, type SegmentedOption } from '@molstar/ui/components/segmented/segmented';
-import { type SwatchOption, Swatches } from '@molstar/ui/components/swatches/swatches';
+import { ColorTile, type SwatchOption, Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import {
   Toolbar,
@@ -35,7 +35,7 @@ import { type Child, domView, effect, For, onCleanup, Show } from '@molstar/ui/d
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewError, ViewFrame, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
-import { colorForm, selectionCommands } from './selection-commands.js';
+import { StatusLine } from '@molstar/ui/status/status-line';
 import {
   addressOf,
   atomsOf,
@@ -416,14 +416,9 @@ export function structureRows(m: SelectionMock): { name: string; text: string }[
 /** The quick subset of the actions, over the canvas; its More opens the matching section of the panel. */
 export function SelectionBar(props: { mock: SelectionMock; compact?: boolean }) {
   const m = props.mock;
-  // Color and Show as open the command menu at their group, the selection the target (ux-principles §3).
-  const manager = selectionCommands(m);
-  const tray = new State<'color' | 'show' | undefined>(undefined);
-  const act = (cmd: string, rest?: object) => {
-    m.run(cmd, m.selArgs(rest));
-    tray.set(undefined);
-  };
-  const open = (group: 'color' | 'show') => () => tray.set(tray.value === group ? undefined : group);
+  // Color and Show as open their section of the Selection tab (the exception to ux-principles §3: the selection has a
+  // panel of its own, where the choice is made with its preview and its layers).
+  const act = (cmd: string, rest?: object) => m.run(cmd, m.selArgs(rest));
 
   const bar = derive([m.summary, m.focusIds], (s, focus): ToolbarGroup[] => [
     {
@@ -446,16 +441,14 @@ export function SelectionBar(props: { mock: SelectionMock; compact?: boolean }) 
         {
           id: 'color',
           icon: 'palette',
-          title: 'Color',
-          pressed: derive(tray, (t) => t === 'color'),
-          run: open('color'),
+          title: 'Color: opens the Selection tab at Color',
+          run: () => m.openSection('color'),
         },
         {
           id: 'show',
           icon: 'box',
-          title: 'Show as',
-          pressed: derive(tray, (t) => t === 'show'),
-          run: open('show'),
+          title: 'Show as: opens the Selection tab at Show as',
+          run: () => m.openSection('show'),
         },
         { id: 'hide', icon: 'eye-off', title: 'Hide', run: () => act('representation.hide') },
       ],
@@ -471,10 +464,7 @@ export function SelectionBar(props: { mock: SelectionMock; compact?: boolean }) 
           id: 'clear',
           icon: 'x',
           title: 'Clear',
-          run: () => {
-            tray.set(undefined);
-            m.clear();
-          },
+          run: () => m.clear(),
         },
       ],
     },
@@ -490,16 +480,6 @@ export function SelectionBar(props: { mock: SelectionMock; compact?: boolean }) 
           >
             <Toolbar groups={bar} grouping="separators" elevated menuSide="above" aria-label="Selection actions" />
           </div>
-        )}
-      </Show>
-      <Show when={tray}>
-        {(group) => (
-          <CommandMenu
-            manager={manager}
-            group={group}
-            forms={{ 'representation.color': colorForm }}
-            onClose={() => tray.set(undefined)}
-          />
         )}
       </Show>
       <RestoreToast mock={m} />
@@ -597,7 +577,12 @@ export function PanelFrame(props: {
 
 // --- The Selection panel ---
 
-/** What a section says after its Apply ("Colored 8 residues"), the failure it ran into; both clear with the selection. */
+/**
+ * What a section says after its Apply ("Colored 8 residues"), and a check on what was typed (a name left empty: in
+ * place, `invalid`); both clear with the selection. A run that failed otherwise (a measure with the wrong number of
+ * points, a superposition in one structure) is posted to the stage's status line with its hint and Retry, never in the
+ * section (visual-language.md B9).
+ */
 function outcome(m: SelectionMock) {
   const said = new State<string | undefined>(undefined);
   const failed = new State<string | undefined>(undefined);
@@ -607,7 +592,10 @@ function outcome(m: SelectionMock) {
   });
   const run = (id: string, args: object) => {
     const r = m.run(id, args);
-    failed.set(r.ok ? undefined : r.message);
+    failed.set(r.ok || r.class !== 'invalid' ? undefined : r.message);
+    if (!r.ok && r.class !== 'invalid') {
+      m.status.post(r.message, 'error', { detail: r.hint, actions: [{ label: 'Retry', run: () => run(id, args) }] });
+    }
     said.set(r.ok ? ((r.value as string | undefined) ?? 'Done') : undefined);
     return r;
   };
@@ -627,6 +615,8 @@ function ColorSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>
   const { run, info, failed } = outcome(m);
   const kind = new State<LayerKind>('color');
   const pick = new State<string>(colorOptions[0].value);
+  // Uniform's own color, set in place from its dotted tile (the color picker over the panel: styles §6).
+  const uniform = new State<number>(0xbab0ac);
   const forms = {
     transparency: new ParamsFormModel({
       amount: PD.Numeric(50, { min: 0, max: 100, step: 1 }, { label: 'Transparency' }),
@@ -653,7 +643,13 @@ function ColorSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>
       const v = pick.value;
       run(
         'representation.add-layer',
-        m.selArgs(v.startsWith('c:') ? { kind: k, color: v.slice(2) } : { kind: k, theme: v.slice(2) }),
+        m.selArgs(
+          v === 't:uniform'
+            ? { kind: k, color: colorToHex(uniform.value) }
+            : v.startsWith('c:')
+              ? { kind: k, color: v.slice(2) }
+              : { kind: k, theme: v.slice(2) },
+        ),
       );
     } else if (k === 'transparency')
       run('representation.add-layer', m.selArgs({ kind: k, amount: forms.transparency.values.value.amount / 100 }));
@@ -698,13 +694,17 @@ function ColorSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>
                 { value: 'material', label: 'Material' },
               ]}
               value={kind}
-              size="sm"
             />
           </div>
           <Show when={derive(kind, (k) => k === 'color')}>
             {() => (
               <div class="msui-block">
-                <Swatches label="Color" options={colorOptions} value={pick} />
+                <Swatches
+                  label="Color"
+                  options={colorOptions}
+                  value={pick}
+                  color={{ value: uniform, onChange: (c) => uniform.set(c) }}
+                />
               </div>
             )}
           </Show>
@@ -723,9 +723,10 @@ function ColorSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>
                     <ViewRow
                       icon={
                         l.kind === 'color' ? (
-                          // A data swatch: the layer's color (a theme's first stop).
-                          <span
-                            style={`width: 12px; height: 12px; border-radius: var(--msui-radius-md); background: ${l.color ?? themes[l.theme ?? 'chain-id'](byId.get(l.ids[0])!)};`}
+                          // The layer's color (a theme's first stop): `ColorTile`, a mark in the row's slot.
+                          <ColorTile
+                            colors={[l.color ?? themes[l.theme ?? 'chain-id'](byId.get(l.ids[0])!)]}
+                            label={`${cap(l.kind)} ${l.value}`}
                           />
                         ) : (
                           <Icon name={l.kind === 'glow' ? 'sparkles' : l.kind === 'material' ? 'layers' : 'eye'} />
@@ -759,6 +760,20 @@ function ShowAsSection(props: { mock: SelectionMock; open: ReadonlyState<boolean
   const { run, info, failed } = outcome(m);
   const type = new State<Kind>('cartoon');
   const mode = new State<'add' | 'replace'>('replace');
+  const modeForm = new ParamsFormModel(
+    {
+      mode: PD.Select(
+        'replace',
+        [
+          ['replace', 'Replace'],
+          ['add', 'Add'],
+        ],
+        { label: 'Mode' },
+      ),
+    },
+    { mode: 'replace' },
+    { onChange: (next) => mode.set((next as { mode: 'add' | 'replace' }).mode) },
+  );
   return (
     <Expandable
       title="Show as"
@@ -772,6 +787,7 @@ function ShowAsSection(props: { mock: SelectionMock; open: ReadonlyState<boolean
           onApply={() => void run('representation.set', m.selArgs({ type: type.value, mode: mode.value }))}
           onReset={() => {
             type.set('cartoon');
+            modeForm.reset();
             mode.set('replace');
           }}
         />
@@ -782,17 +798,8 @@ function ShowAsSection(props: { mock: SelectionMock; open: ReadonlyState<boolean
           <div class="msui-block">
             <Segmented<Kind> label="Type" options={kindOptions} value={type} iconOnly size="lg" />
           </div>
-          <div class="msui-block">
-            <Segmented<'add' | 'replace'>
-              aria-label="Add or replace"
-              size="sm"
-              options={[
-                { value: 'replace', label: 'Replace' },
-                { value: 'add', label: 'Add' },
-              ]}
-              value={mode}
-            />
-          </div>
+          {/* Rarely changed: the form's, below the type strip (the quick section holds only the often used). */}
+          <ParamsForm form={modeForm} />
           <Failed failed={failed} />
         </ViewStack>
       )}
@@ -913,7 +920,6 @@ function MeasureSection(props: { mock: SelectionMock; open: ReadonlyState<boolea
               <div class="msui-block">
                 <Segmented<MeasureKind>
                   aria-label="Measure"
-                  size="sm"
                   options={measureKinds.map(([value, label]) => ({
                     value,
                     label,
@@ -983,7 +989,6 @@ function ClipSection(props: { mock: SelectionMock; open: ReadonlyState<boolean>;
           <div class="msui-block">
             <Segmented<'clip' | 'exclude'>
               aria-label="Clip or exclude"
-              size="sm"
               options={[
                 { value: 'clip', label: 'Clip to it' },
                 { value: 'exclude', label: 'Exclude it' },
@@ -1307,6 +1312,10 @@ export function SelectionStage(props: { mock: SelectionMock; compact?: boolean }
         <Caption label="Gesture" value={m.gesture} />
       </div>
       <SelectionBar mock={m} compact={props.compact} />
+      {/* The stage's status line, bottom left: a section's failed run is an error here with Retry (B9). */}
+      <div style="position: absolute; left: var(--msui-space-3); bottom: var(--msui-space-3);" data-mock="status">
+        <StatusLine status={m.status} />
+      </div>
     </div>
   );
 }

@@ -130,12 +130,70 @@ more submodules will follow. Its first is the viewer, a new implementation built
   - On the Export card's Camera fold (position, target, up and field of view as number fields): "so the "camera" in
     export should actually be info about the camera, not setting it. maybe we should explicitly mark the mocks as basic
     reference, not source of truth. wdyt?"
-  - On the Export card's "Copied to the clipboard" row: "should things like the "copy" notification be toasts
-    actually? except for the case where it puts the inmage into the UI for user to copy manually where clipboard is
-    disabled."
+  - On the Export card's "Copied to the clipboard" row: "should things like the "copy" notification be toasts actually?
+    except for the case where it puts the inmage into the UI for user to copy manually where clipboard is disabled."
   - On Home's "Clear the session · Remove everything loaded" row: "this is bad UX too .. the action and description are
     almost same font, no separator etc .. i am sure there is a better pattern for this."
   - On the cartoon icon's third try (a ribbon that can read as an "M" at 12–16 px; a tilted helix offered): "Keep the
     ribbon".
   - On an anchored command menu (opening under its button, locked to its group): "i think it might end up being too
     small and we should keep it in the center, at least for now".
+- **Batch 2, play** (2026-11-24):
+  - On the Volume mock's Levels (facts as three rows, a Display well with a Show as select, an Isosurface well): "not
+    very efficient use of space. should the "display as" get similar icons to what structure representation has?"
+  - On Direct volume's transfer function: "missing the coloring options".
+  - Asked whether a renamed snapshot key renames the `#old-key` links in other descriptions: "hmmm ... ok"; whether
+    links in the editor's preview run on click: "no"; whether the Story card's header carries the step's title instead
+    of "Story" over it: "yes title in header".
+  - On the Home mock (Open…, Save and Clear buttons at the top; Open an entry with a bold "More options" sub-fold; Open
+    files; Recent), showing an earlier viewer's Home (every load action as a folded well, its title and a muted
+    description: Download Structure with Source, PDB Id(s), Provider ›, Options ›; Open Files; Download Density;
+    Download File; Load Trajectory; Download; Load Genome 3D (G3D); Zenodo; Remote states): "why the separate "open" and
+    "save" ... really? and clear only show when something is loaded? also really bad styling on the "more options" and
+    in general we should show the actions that are already present".
+  - On the snapshot editor (the Description field in the value column, three lines tall): "the description for the
+    snapshot should be full width and taller by default?"
+  - On the snapshot list: "we should be able to reorder the snapshots by dragging. there is a component for this in
+    packages/ui"; "also the screenshot is optional for a snapshot".
+  - "drop Recent from Home"; on the Settings and Export section headers: "the font sizing is off, should use smaller
+    font".
+  - On Home's MolViewSpec and SeqViewSpec wells: "mol/seqviewspec should be registered for "open file", maybe download
+    too, instead."
+  - On the State tree: "still too big offset in the state tree per level (compred to current version)"; "also likely
+    don't need the raw id of the transform in the tree?"
+  - On the Volume levels: "should have quick way to change the uniform color"; "the ui doesn't really work well with
+    multiple surfaces as you created it".
+  - On the Sequence mock's Scene view (a reduced list and a plain form): "the "scene" tab doesn't really make sense like
+    this. the way prism solved this was different and i am not sure we are improving on this. still ok it's called
+    "Scene" now instead of "structure"".
+  - On the band's head: "with how seqviewspec works, we could show complexes, and perhaps should have the sequence
+    section in scene instead for these controls to keep the view as clean as possible?"
+  - On the tree: "the tree component is missing animations (both on the chevrons and rows)"; then "the current animation
+    looks really bad, with skeletons blinking in weirdly etc... should be a lot better. but i think we talked about
+    adding a tree component to packages/ui?"; on the Volume: "i am again missing the full params. and different volume
+    should just be different nodes in the scene tree. basically it should behave similarly to how it does in prism
+    already."
+  - "snapshots should get controls only on hover. in general, controls should appear only on hover, except when they
+    indicate state (e.g. hidden representation)"; "and there should be "retake snapshot" button too to replace the
+    current snapshot with a new state".
+  - On the Scene panel: "the alignment of the preset button and the "settings" in top right is broken"; "also we should
+    position the panels so that the scrollbars appear in the "empty space"."; on the trajectory row: "bad UI clipping
+    for the trajectory."
+  - On the selection bar's Color: "one (or few) exception to the rule of bringing up the command menu. instead the
+    button should navigate to the selection tab and expand the appropriate panel?"
+  - On the inline load error in Home: "the errors should appear in the notification area consistently instead, wdyt?"
+  - On the inspector: "the spacing for the inspector is off here."; on Home: "also don't need the "nothing loaded" in the
+    main view"; "do you think we should add "component mocks" and make sure they follow our design principles, have good
+    spacing etc... you know all these UX rules, so you should apply them?"
+  - "also move errors to the notification area"; "and "volume slice" should get controls to select the axis and a slider
+    for the axis position."
+  - On the patterns' questions: a caption at 180, "No wrapping at 180: keep the strip in place"; sliders in wells, "this
+    depends on the width of the well i guess? i think this is now wrong ... with just the text value without a slider";
+    `Choices` for long words at 180, "ok"; "also only show drag grips on hover too?".
+  - On the Inspector pattern's Detail strip: "detail maybe we don't need to spend space on. and in general, this is just
+    a "pattern", same for the volumes. basically: custom often used controls up, detailed below."
+  - On the Uniform swatch: "the "uniform" color should likely get a color picker popup when clicked? so it can be
+    adjusted in place?"
+  - Asked whether a snapshot row without a picture keeps an empty slot so the names line up, or no slot, and told that
+    at 16 px the thumbnails are too small to read: "maybe we have two views of the snapshots? "compact" and "expanded"
+    that show bigger thumbnail where available?"

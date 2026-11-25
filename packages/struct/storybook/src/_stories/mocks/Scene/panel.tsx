@@ -25,18 +25,29 @@ export function ScenePanel(props: { ctx: SceneCtx; width: number; inspectorHeigh
       data-scene-panel=""
       style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; position: relative;`}
     >
-      <div style="flex: 1; min-height: 0; display: flex; flex-direction: column;">
-        <Frame
-          title="Scene"
-          view={() => (
-            <>
-              <SceneToolbar ctx={ctx} />
-              <SceneTree ctx={ctx} />
-            </>
-          )}
-        />
-      </div>
-      <Inspector ctx={ctx} height={props.inspectorHeight} narrow={props.width < 330} />
+      <Frame
+        title="Scene"
+        fill
+        closable
+        view={() => (
+          <>
+            <div style="flex: 1; min-height: 0; display: flex; flex-direction: column;">
+              <Frame
+                title="Scene"
+                head="none"
+                fill
+                view={() => (
+                  <>
+                    <SceneToolbar ctx={ctx} />
+                    <SceneTree ctx={ctx} />
+                  </>
+                )}
+              />
+            </div>
+            <Inspector ctx={ctx} height={props.inspectorHeight} narrow={props.width < 330} />
+          </>
+        )}
+      />
     </div>
   );
 }

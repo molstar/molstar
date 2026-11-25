@@ -128,12 +128,20 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   component as the title, the kind, the eye); the **quick section**: the type strip under its caption ("Type
   **Cartoon**": the common types, `viewerSpec.inspector.commonTypes`, a full-width strip of equal segments, large icons
   optically centred, the picked one raised), the color swatches under theirs ("Color **Chain ID**": the common themes,
-  `viewerSpec.inspector.commonThemes`, a single-color theme dotted), then the sliders touched most (Opacity, Size) with
+  `viewerSpec.inspector.commonThemes`, a single-color theme dotted, painted in its color, and a press on it opens the
+  color picker over the panel to set that color in place: the author, "so it can be adjusted in place"), then the sliders touched most (Opacity, Size) with
   their value and unit on the trailing column; then the **full params as the regular form**: a select per choice listing
   every choice ("Type", "Color theme", "Size theme"), a params button beside each that opens that choice's own params in
   place under its row (the form's mapped param); then contributed sections. Why: there are far more types and themes
   than icons; the strip and swatches are shortcuts to the common ones, never the only way, and the params are where the
   form puts them, not behind a fold of their own with a count. Nothing above the identity.
+- **Custom controls used most up, details below: one pattern for every inspector** (the author: "detail maybe we don't
+  need to spend space on. and in general, this is just a "pattern", same for the volumes. basically: custom often used
+  controls up, detailed below."). The quick section holds only the few controls a person reaches for most, drawn as
+  custom controls (a type strip, swatches, a plot, a plane's axis and position); everything else, quality and detail
+  included, is a param of the form below. A representation, a volume representation (its slice plane and level up, Type
+  and themes below), the Sequence node (style, letters, chains up): the same order. Why: space at the top is for what
+  changes often; a strip for a rarely changed setting pushes the form down for nothing.
 
 ### B4. Emphasis and color: one accent, used for acting and for the picked thing
 
@@ -192,6 +200,10 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   about the "rounded border with things"").
 - **Truncation by fade**, the whole text in the side tooltip (foundations §8.5); the UI's own labels never cut.
 - **Counts and Show all** are rows like the others (muted label), never buttons in a box.
+- **Actions on hover; states always** (foundations §8.5; the author: "controls should appear only on hover, except when
+  they indicate state (e.g. hidden representation)"): a row's buttons (the eye, a retake, "…") show on its hover or
+  keyboard focus, their place kept so nothing moves; a button that says the row's state (`rowState`: the eye of a hidden
+  node) and a mark that is not a button (its own look, a spinner, a color dot) always show.
 
 - **A row is a thing; an action is a button** (the author, on "Clear the session" drawn as a row with a muted
   description: "the action and description are almost same font, no separator"): an action has a verb on a button
@@ -236,12 +248,20 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   inset, never centred in a void; the canvas's empty state is the glass mark (Part A, 1).
 - **Loading**: a skeleton in place after the foundations' delay, never a spinner without words; work past the task delay
   is a task with its label and Cancel (Part A, 6).
-- **Error**: a line in the content in the danger color with its icon and what to do (`ViewError`), not a toast; a failed
-  command keeps its sentence open with the message and hint.
+- **Error: a command's failure goes to the status line** (the author, on Home's "No entry 9XYZ in PDB." under its form: "the errors should appear in the notification area consistently instead", then "also move errors to the notification area"): a load, a stream, an export, any action that ran and
+  failed is posted to the stage's status line (`StatusModel.post(text, 'error', { detail: hint, actions })`), its hint
+  muted after it and its actions (Retry, Show) as buttons, staying until dismissed (errors never fade). It never shows
+  inline in a form or a panel, and the form never changes height. Why: one place for every failure, wherever the person
+  is, and the controls stay where the next press lands.
+- **What stays in place**: a check on what is being typed before anything runs (an id in the wrong shape, an empty
+  field, a key already used: at the field, `ViewError` until `@molstar/ui` has a field error), and a failure that is
+  the lasting state of a thing (a failed cell in the State tree, a failed density stream on its row: a mark on the row
+  and its facts; its message also posted once, when it happens).
 - **A finished action is a toast** (the author: "should things like the "copy" notification be toasts"): what a
   Copy, a Download, a Render or a save did, needing nothing more, is said in the stage's status line (`@molstar/ui`'s
   `StatusModel.post`: it fades, is logged and spoken), never a row in the card. In place stays only what the person
-  must act on there: an error with its hint (`ViewError`), or the picture to copy by hand when the clipboard is blocked.
+  must act on there: the picture to copy by hand when the clipboard is blocked; a failure is an error in the status
+  line (above).
 - **A state never moves the controls** (the author, on a switch that pushed the form down: "moving the ui on the switch
   ... yuck"): a transient state (settling, busy, stale, saved) is shown in place, on the thing it is about (a mark on
   the preview, the control's own busy state, the footer's info line), never as a row inserted above the controls; a

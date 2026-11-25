@@ -114,7 +114,8 @@ export const FetchFails: StoryObj = stagePaneStory({
   paeStatus: 'fetchable',
   failFirstFetch: true,
   notes: [
-    'check: the first fetch fails: the pane keeps its place and shows the error line with "Try again" (the failure-kept-open form of reporting.md); the second try loads the plot.',
+    'check: press Fetch PAE: the busy row, then the first fetch fails: the pane goes back to its Fetch offer (no PAE is still its state) and the error is posted to the stage\'s status line, bottom left ("Could not fetch PAE: AlphaFold DB did not answer.", its hint muted after it, Retry), staying until its ✕ (visual-language.md B9: a command\'s failure goes to the status line, never a line in the pane). Retry (or Fetch again) loads the plot; the message goes.',
+    'question: the pane shows the same Fetch offer after a failure as before the first try; should it say that the last try failed (a muted line under the offer), or is the status line enough?',
     ...common,
   ],
 });
