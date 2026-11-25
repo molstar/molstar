@@ -156,7 +156,8 @@ stores them; `unregister` removes it (its kept layer stays for the next start); 
 
 An update merges into the layer below key by key; an object param (a table: bindings, keys) merges by entry, an entry's
 `null` kept as its value (the gesture runs nothing). Checked against the params before anything changes (`invalid`,
-`struct.behavior.invalid`, naming `params.<name>`).
+`struct.behavior.invalid`, naming `params.<name>`), then by the behavior's own `check` (what a `Value` param holds: a
+table's entries), which a kept layer and an override pass too.
 
 ### Commands
 
@@ -188,14 +189,14 @@ behaving differently.
 
 ### Default behaviors
 
-| Id                                  | Trigger                                                                                                                 | Effect                                                                                              | Params (default)                                         | On  |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --- |
-| `core.behavior.keep-light`          | event `history`; steps while a keep runs kept once after it, when it read an older history                              | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none                                                     | off |
-| `scene.behavior.properties-on-load` | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped   | `structure.compute-properties` (a commit)                                                           | `properties`: none                                       | off |
-| `camera.behavior.frame-on-load`     | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own) | `camera.frame` (everything)                                                                         | `when`: `first-load` (into an empty scene), `every-load` | on  |
-| `core.behavior.pointer-bindings`    | gesture `*`: every surface, before its event                                                                            | the table's command for the gesture (plugin › Events › Bindings)                                    | `table` (matrix)                                         | on  |
-| `core.behavior.keys`                | key `*`: every scope, after a nearer key behavior                                                                       | the keymap's command for the key in the nearest scope (plugin › Keys)                               | `table`: none (the commands' own keys)                   | on  |
-| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus         | `focus.set` of `focus.lost`                                                                         | none                                                     | off |
+| Id                                          | Trigger                                                                                                                 | Effect                                                                                              | Params (default)                                         | On  |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --- |
+| `core.behavior.keep-light`                  | event `history`; steps while a keep runs kept once after it, when it read an older history                              | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none                                                     | off |
+| `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped   | `structure.compute-properties` (a commit)                                                           | `properties`: none                                       | off |
+| `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own) | `camera.frame` (everything)                                                                         | `when`: `first-load` (into an empty scene), `every-load` | on  |
+| `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                            | the table's command for the gesture (plugin › Events › Bindings)                                    | `table` (matrix)                                         | on  |
+| `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                       | the keymap's command for the key in the nearest scope (plugin › Keys)                               | `table`: none (the commands' own keys)                   | on  |
+| `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus         | `focus.set` of `focus.lost`                                                                         | none                                                     | off |
 
 The rest (tiles, the background following the UI, audio, annotations) register with their features.
 
@@ -467,17 +468,28 @@ for what the persistent tree already holds.
 
 ## Keys
 
-`core.behavior.keys` (the core's, `src/features/keys/`) runs what a key gives; `plugin.models.keys` lists it. Keys are
-the plugin's and DOM-free: the viewer forwards a focused viewer's keydowns (`input.keyInput(chord, modifiers, scope)`,
-the canvas's through the bridge as `canvas`); only the focused viewer reacts (EC-240), and a text field keeps all but
-⌘/Ctrl chords (`@molstar/ui` commands §6.1), both the viewer's.
+The `keys` feature (`src/features/keys/`, in the default spec) brings `core.behavior.keys`, which runs what a key gives,
+and `plugin.models.keys`, which lists it. Keys are the plugin's and DOM-free: the viewer forwards a focused viewer's
+keydowns (`input.keyInput(chord, modifiers, scope)`, the canvas's through the bridge as `canvas`); only the focused
+viewer reacts (EC-240).
 
+- **One keymap, the plugin's**: `@molstar/ui`'s keymap gets it as its app layer (a default's or the table's first key,
+  `null` where the table took one away), so `manager.shortcut(id)`, Help and the menu's caps show it; the manager's
+  `handleKey(event)` reads a keydown as the plugin's key input (ui's rules: repeats, IME and handled events ignored, a
+  text field keeps all but ⌘/Ctrl chords, an arrow-stepping control its plain keys, the scope the nearest
+  `data-msui-scope`), so a viewer calling it runs a key once, through the behavior. Why the plugin's: keys are a
+  behavior with layers, kept preferences and EC-390, the same headless.
+- **Without the feature** (the minimal spec: no canvas, no Help) the commands' own keys, undo's mod+Z and redo's
+  shift+mod+Z, run through ui's `handleKey` as they are; `input.keyInput` takes none.
 - **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
   none: `?`, mod+S, mod+O global; B and alt+←, ← →, mod+A, F, R on the canvas), then the behavior's `table` (command id
   → a key, a list, or `null` for none), itself layered as every behavior's params (plugin › Behaviors › Layers): the
   composition's (`overrides['core.behavior.keys']`), a host's `update` (held for the run), a person's remap (origin
   `person`, kept in `settings` under `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one
   key without restating the rest, and Help's "Change keys" is one `update`.
+- **A table entry** is a key, a list of keys or `null` (none); another shape is refused in every layer (an override
+  fails creation, an update is `invalid`, a kept layer is dropped with `struct.settings.dropped`) through the behavior's
+  `check`, and never breaks the keymap.
 - **Chords** are written once with `mod` (⌘ on macOS, Ctrl elsewhere) and compared by `@molstar/ui`'s chord id (`keyId`:
   `shift+mod+P` is `mod+shift+p`, `alt+←` is `alt+arrowleft`, a symbol's Shift its own); one that reads as no key is
   skipped, said once a set (`struct.keys.invalid`).

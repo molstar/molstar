@@ -6,6 +6,7 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { StructBehavior } from '../../behaviors/types.js';
+import { Keys } from '../../features/keys/index.js';
 import { buildKeymap, candidates, keyId } from '../../features/keys/keymap.js';
 import { MemoryStorageArea, memoryStorage } from '../../persistence/storage.js';
 import type { StructPluginInternals } from '../../plugin.js';
@@ -60,7 +61,10 @@ const KeysTest: StructFeature = {
 };
 
 const None = { shift: false, alt: false, control: false, meta: false };
-const options = (more: TestStructPluginOptions = {}): TestStructPluginOptions => ({ features: [KeysTest], ...more });
+const options = (more: TestStructPluginOptions = {}): TestStructPluginOptions => ({
+  features: [Keys, KeysTest],
+  ...more,
+});
 
 let plugin: StructPluginInternals;
 const press = async (key: string, scope = 'global') => {
@@ -220,7 +224,44 @@ describe('keys', () => {
   });
 });
 
+describe('one keymap', () => {
+  const shortcut = (id: string) => plugin.commands.shortcut(plugin.commands.get(id)!);
+
+  it('ui’s keymap shows the plugin’s: a command’s own key, a default, a remap, a key taken away', async () => {
+    expect(shortcut('history.undo')).toEqual({ key: 'z', mod: true });
+    expect(shortcut('camera.reset')).toEqual({ key: 'r' });
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'history.undo': 'mod+u' } });
+    expect(shortcut('history.undo')).toEqual({ key: 'u', mod: true });
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'history.undo': null } });
+    expect(shortcut('history.undo')).toBeUndefined();
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'history.undo': undefined as never } });
+    expect(shortcut('history.undo')).toEqual({ key: 'z', mod: true });
+  });
+
+  it('`handleKey` is the plugin’s key input: a key runs once, in the scope around its target; a text field keeps it', () => {
+    const canvas = { getAttribute: (n: string) => (n === 'data-msui-scope' ? 'canvas' : null) };
+    expect(plugin.commands.handleKey({ key: 'g', target: { parentNode: canvas } }, false)).toBe(true);
+    expect(plugin.commands.handleKey({ key: 'g' }, false)).toBe(true);
+    const field = { tagName: 'INPUT', type: 'text', getAttribute: () => null };
+    expect(plugin.commands.handleKey({ key: 'g', target: field }, false)).toBe(false);
+    expect(plugin.commands.handleKey({ key: 'g', repeat: true }, false)).toBe(false);
+    expect(ran).toEqual(['keys-test.canvas', 'keys-test.global']);
+  });
+});
+
 describe('the keys’ layers', () => {
+  it('the minimal spec has no keys feature: the commands’ own keys run through ui’s `handleKey`', async () => {
+    const p = (await testStructPlugin({ features: [KeysTest] })) as StructPluginInternals;
+    try {
+      expect(p.models.keys).toBeUndefined();
+      expect(p.input.keyInput('g', None, 'global')).toBeUndefined();
+      expect(p.commands.handleKey({ key: 'g' }, false)).toBe(true);
+      expect(p.commands.shortcut(p.commands.get('history.undo')!)).toEqual({ key: 'z', mod: true });
+    } finally {
+      await p.dispose();
+    }
+  });
+
   it('a table entry of another shape is refused in every layer, never a broken keymap', async () => {
     const bad = { table: { 'camera.frame': 5 } } as never;
     // the composition's: creation fails

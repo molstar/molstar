@@ -430,7 +430,10 @@ export async function createStructPlugin(
         wants: (kind) => registry.wants(kind),
         emit: (kind, event) => after.emit(kind, event, runner.current()),
       },
-      input: { registerHover: (sink, owner) => input.registerHover(sink, owner) },
+      input: {
+        registerHover: (sink, owner) => input.registerHover(sink, owner),
+        keyInput: (key, modifiers, scope) => input.keyInput(key, modifiers, scope),
+      },
       labels: eager.flatMap((p) => p.labels ?? []),
       engineData: host.bridge.data,
       views: host.views.views,

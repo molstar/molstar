@@ -46,6 +46,7 @@ import { Scene } from './features/scene/index.js';
 import { Structure } from './features/structure/index.js';
 import { Focus } from './features/focus/index.js';
 import { Hover } from './features/hover/index.js';
+import { Keys } from './features/keys/index.js';
 import { Measurement } from './features/measurement/index.js';
 import { Selection } from './features/selection/index.js';
 import { QueryLanguages } from './selection/languages.js';
@@ -269,7 +270,8 @@ export type BuiltInFeatureId =
   | 'session'
   | 'snapshots'
   | 'look'
-  | 'hover';
+  | 'hover'
+  | 'keys';
 
 /**
  * `overrides`, a closed set typed by the ids the composition can have (plugin › Composition › Parts): the behaviors'
@@ -344,6 +346,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Trajectory,
       Mvs,
       Hover,
+      Keys,
     ],
     extensions: [],
   };
@@ -373,5 +376,5 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
   };
 }
 
-export { Core, Focus, Hover, Measurement, QueryLanguages, Security, Selection, Settings };
+export { Core, Focus, Hover, Keys, Measurement, QueryLanguages, Security, Selection, Settings };
 export { DataLoads, Mvs, Trajectory };

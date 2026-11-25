@@ -105,6 +105,23 @@ function readKey(text: string): string | undefined {
   return chordId(chord);
 }
 
+/** A chord id (`mod+shift+z`, `mod++`) back as `@molstar/ui`'s `KeyChord`. */
+export function chordOfId(id: string): KeyChord {
+  const chord: KeyChord = { key: '' };
+  let rest = id;
+  for (const [prefix, flag] of [
+    ['mod+', 'mod'],
+    ['alt+', 'alt'],
+    ['shift+', 'shift'],
+  ] as const)
+    if (rest.startsWith(prefix) && rest.length > prefix.length) {
+      chord[flag] = true;
+      rest = rest.slice(prefix.length);
+    }
+  chord.key = rest;
+  return chord;
+}
+
 /** Whether a key never types (⌘ or Ctrl without Alt, `@molstar/ui` commands §6.1): a refused command still takes it. */
 export function typesNoText(id: string): boolean {
   return id.startsWith('mod+') && !id.startsWith('mod+alt+');

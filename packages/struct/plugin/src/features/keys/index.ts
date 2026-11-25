@@ -16,7 +16,20 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { BehaviorParams, BehaviorsModel, KeyTable, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommandManager } from '../../commands/table.js';
 import { codeMessage } from '../../reporting/codes.js';
-import { buildKeymap, candidates, isKeyEntry, type Keymap, keyId, keyTableProblem, typesNoText } from './keymap.js';
+import { isMac } from '@molstar/ui/commands/keys';
+import type { KeyBindings } from '@molstar/ui/commands/types';
+import type { StructFeature } from '../../spec.js';
+import { keyInputOf } from './key-event.js';
+import {
+  buildKeymap,
+  candidates,
+  chordOfId,
+  isKeyEntry,
+  type Keymap,
+  keyId,
+  keyTableProblem,
+  typesNoText,
+} from './keymap.js';
 
 export { DefaultKeys, type KeyBinding, type KeyConflict, type Keymap, keyId } from './keymap.js';
 
@@ -76,7 +89,7 @@ export const KeysBehaviorId = 'core.behavior.keys';
  * `core.behavior.keys` (on): every key in the plugin's scopes; the keymap's command for it in the nearest scope runs as
  * the person's. Its table names commands by id; one the composition lacks (and no generated prefix declares) is said.
  */
-export const Keys: StructBehavior<BehaviorParams<'core.behavior.keys'>> = {
+export const KeysBehavior: StructBehavior<BehaviorParams<'core.behavior.keys'>> = {
   id: KeysBehaviorId,
   label: 'Keys',
   description: 'What a key runs: the commands’ own keys, changed by the table',
@@ -123,5 +136,51 @@ export const Keys: StructBehavior<BehaviorParams<'core.behavior.keys'>> = {
       return command;
     });
     return { update: (p) => check(p.table), unregister: () => {} };
+  },
+};
+
+/**
+ * The plugin's keymap as `@molstar/ui`'s app layer: a command's default or table key (its first), `null` where the
+ * table took it away; a command's own `shortcut` stays its own. What `manager.shortcut(id)`, Help and the menu's caps
+ * show follows the plugin's keys.
+ */
+export function uiBindings(keymap: Keymap, table: KeyTable): KeyBindings {
+  const out: Record<string, KeyBindings[string]> = {};
+  for (const [id, v] of Object.entries(table)) if (v === null) out[id] = null;
+  for (const b of keymap.bindings)
+    if (b.layer !== 'command') out[b.command] = b.keys.length ? chordOfId(b.keys[0]) : null;
+  return out;
+}
+
+/**
+ * The keys (plugin › Keys), in the default spec: `core.behavior.keys`, `plugin.models.keys`, and one key path. The
+ * plugin's keymap is the source: `@molstar/ui`'s keymap gets it as its app layer (what it shows), and the manager's
+ * `handleKey` reads a keydown as the plugin's key input, so a viewer calling it runs a key once, through the behavior.
+ * Without this feature (the minimal spec) the commands' own keys (undo, redo) run through ui's `handleKey` as they are.
+ */
+export const Keys: StructFeature = {
+  id: 'keys',
+  title: 'Keys',
+  models: (ctx) => ({ keys: keysModel(ctx.commands, ctx.models.behaviors, ctx.generated.accepts) }),
+  behaviors: [KeysBehavior],
+  init(ctx) {
+    const manager = ctx.commands;
+    const keys = ctx.models.keys;
+    const table = () =>
+      (ctx.models.behaviors.value.find((b) => b.id === KeysBehaviorId)?.params as { table?: KeyTable } | undefined)
+        ?.table ?? NoTable;
+    const feed = () => manager.keymap.setApp(uiBindings(keys.keymap.value, table()));
+    feed();
+    const off = keys.keymap.listen(feed);
+    const handleKey = manager.handleKey;
+    manager.handleKey = (e, mac = isMac()) => {
+      const k = keyInputOf(e, mac);
+      return k ? ctx.input.keyInput(k.key, k.modifiers, k.scope) !== undefined : false;
+    };
+    return () => {
+      off();
+      manager.handleKey = handleKey;
+      manager.keymap.setApp({});
+    };
   },
 };

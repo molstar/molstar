@@ -8,15 +8,13 @@
 // stands for (the context, the commands, the history, the log); its commands are undo, redo and the move to a step,
 // refused with their reason and code (`when`) while there is nothing to move (plugin › History). Its behaviors:
 // `core.behavior.keep-light` (off) keeps the scene for the next visit after each step; `core.behavior.pointer-bindings`
-// runs a gesture's command (plugin › Events › Bindings); `core.behavior.keys` a key's (plugin › Keys), its keymap
-// `plugin.models.keys`.
+// runs a gesture's command (plugin › Events › Bindings). The keys are the `keys` feature's (plugin › Keys).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import type { HistoryModel, HistoryRefusal, UndoResult } from '@molstar/ui/history/history-model';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import { PointerBindings } from '../../events/bindings.js';
-import { Keys, keysModel } from '../keys/index.js';
 import type { Checkpoint } from '../../commands/checkpoint.js';
 import type { StructCommand, StructCommandReturn } from '../../commands/types.js';
 import { codedError, type StructCode } from '../../reporting/errors.js';
@@ -136,7 +134,6 @@ export const KeepLight: StructBehavior<BehaviorParams<'core.behavior.keep-light'
 export const Core: StructFeature = {
   id: 'core',
   title: 'Core',
-  models: (ctx) => ({ keys: keysModel(ctx.commands, ctx.models.behaviors, ctx.generated.accepts) }),
   commands: (ctx) => historyCommands(ctx.models.history),
-  behaviors: [KeepLight, PointerBindings, Keys],
+  behaviors: [KeepLight, PointerBindings],
 };
