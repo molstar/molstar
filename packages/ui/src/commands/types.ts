@@ -127,12 +127,14 @@ export type RunErrorCode = 'not-found' | 'invalid' | 'blocked' | 'aborted' | 'fa
 
 /**
  * Why a command cannot run, for a person and a program (commands §2): `when` and `check` may answer it instead of a
- * string. `message` is shown; `code` (stable, namespaced) and `data` reach a host as the outcome's `detail`.
+ * string. `message` is shown; `field` (a check's) names the param; `code` (stable, namespaced) and `data` reach a host as the outcome's `detail`.
  */
 export interface CommandRefusal {
   message: string;
   code: string;
   data?: unknown;
+  /** The param it is about: a `check`'s outcome (`invalid`) and the invocation's form name it (`field`). */
+  field?: string;
 }
 
 /** A key chord that runs a command without the menu, e.g. { key: 't', alt: true }. */

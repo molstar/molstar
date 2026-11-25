@@ -387,6 +387,8 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.storage.unavailable`           | failed    | This browser does not keep data now                                     | a save when nothing can be kept; a storage that throws (said once, EC-243)                      |
 | `struct.storage.full`                  | failed    | Not kept: {store} holds {taken}                                         | a save past its store budget or a full storage (EC-291); a preference past its budget           |
 | `struct.storage.dropped`               | issue     | The kept {store} are not read; the defaults are used                    | a kept value of a newer or unknown version, or a migration that threw (EC-290)                  |
+| `struct.storage.confirm-required`      | invalid   | Forget everything asks first: run it with confirm                       | `storage.clear` run without `confirm` (its check refuses, `field: confirm`)                     |
+| `struct.storage.no-items`              | invalid   | {store} keeps no items to forget by id                                  | `storage.forget` of a preference store with an `id` (its check refuses, `field: id`)            |
 | `struct.settings.invalid`              | invalid   | Unknown settings area or value: {problem}                               | `settings.set` with an unknown area, name or a value out of range (EC-246)                      |
 | `struct.settings.dropped`              | issue     | The kept {area} settings no longer fit; the defaults are used           | a kept area its params refuse, at load                                                          |
 
@@ -899,8 +901,9 @@ opening a session never changes a preference.
 
 - `storage.list` (read), `storage.forget({ store, id? })` and `storage.clear({ confirm })`: all through the port, all
   headless, never undone (effect `view`). Only Forget everything asks: without `confirm` its check refuses it
-  (`invalid`). An empty `id` is no id: the whole store. Forgetting `settings`, `keymap` or `layout` resets the running
-  values of their areas: what is shown is what is kept.
+  (`invalid`, `field: 'confirm'`); forgetting a preference store by `id` is refused the same way (`field: 'id'`). An
+  empty `id` is no id: the whole store. Forgetting `settings`, `keymap` or `layout` resets the running values of their
+  areas: what is shown is what is kept.
 - `settings.get({ area? })` and `settings.set({ area, values })`: preferences only, never an undo step and never safe. A
   patch is checked deeply by its area's params (`@molstar/ui`'s `checkArgs`: unknown names fail with the allowed keys,
   values out of range with the range); "already so" is `changed: false` and keeps nothing. A kept area that no longer

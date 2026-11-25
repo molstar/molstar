@@ -159,16 +159,20 @@ function isColor(v: unknown): boolean {
 }
 
 /**
- * A `when` or `check` answer as a refusal (commands §4.6): a string is its message; `{ message, code, data? }` also
- * carries `detail`. `true`, `undefined` and an empty string are no refusal.
+ * A `when` or `check` answer as a refusal (commands §4.6): a string is its message; `{ message, code, data?, field? }` also
+ * carries `detail` (and the `field`). `true`, `undefined` and an empty string are no refusal.
  */
 export function refusalOf(
   answer: true | string | undefined | CommandRefusal,
-): { message: string; detail?: { code: string; data?: unknown } } | undefined {
+): { message: string; field?: string; detail?: { code: string; data?: unknown } } | undefined {
   if (answer === true || !answer) return undefined;
   if (typeof answer === 'string') return { message: answer };
-  const { message, code, data } = answer;
-  return { message, detail: { code, ...(data !== undefined ? { data } : {}) } };
+  const { message, code, data, field } = answer;
+  return {
+    message,
+    ...(field !== undefined ? { field } : {}),
+    detail: { code, ...(data !== undefined ? { data } : {}) },
+  };
 }
 
 /**

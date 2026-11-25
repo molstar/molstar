@@ -4,16 +4,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '../plugin.js';
 import { testStructPlugin } from '../testing.js';
 import { testFeature } from './fixture.js';
 
+// A plugin per test: the test feature counts its groups, which holds only from a fresh one.
 let plugin: StructPlugin;
-beforeAll(async () => {
+beforeEach(async () => {
   plugin = await testStructPlugin({ features: [testFeature()] });
 });
-afterAll(() => plugin.dispose());
+afterEach(() => plugin.dispose());
 
 describe('plugin.api (F-API-2)', () => {
   it('runs the same command as `run`, its result by id', async () => {

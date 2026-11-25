@@ -362,6 +362,16 @@ describe('privacy: forget and clear', () => {
     expect(Object.keys(await p.stores.items('presets'))).toEqual(['b']);
   });
 
+  it('forgetting a preference store by id is refused on the id', () => {
+    const forget = cmd(part({ storage: memoryStorage() }), 'storage.forget');
+    expect(forget.check?.({ store: 'settings', id: 'x' }, {} as never)).toMatchObject({
+      code: 'struct.storage.no-items',
+      field: 'id',
+    });
+    expect(forget.check?.({ store: 'presets', id: 'x' }, {} as never)).toBeUndefined();
+    expect(forget.check?.({ store: 'settings' }, {} as never)).toBeUndefined();
+  });
+
   it('F-STORE-3: forgetting settings resets the running values to their defaults', async () => {
     const storage = memoryStorage();
     const p = part({ storage });
@@ -377,7 +387,11 @@ describe('privacy: forget and clear', () => {
     const p = part({ storage });
     await p.stores.writeItem('presets', 'a', 1);
     const clear = cmd(p, 'storage.clear');
-    expect(clear.check?.({}, {} as never)).toBe('Forget everything asks first: run it with confirm');
+    expect(clear.check?.({}, {} as never)).toEqual({
+      message: 'Forget everything asks first: run it with confirm',
+      code: 'struct.storage.confirm-required',
+      field: 'confirm',
+    });
     await expect(clear.run({}, {} as never, signal, {})).rejects.toThrow('asks first');
     expect(Object.keys(await p.stores.items('presets'))).toEqual(['a']);
   });

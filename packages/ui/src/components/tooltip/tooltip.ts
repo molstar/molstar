@@ -7,8 +7,23 @@
 import { observeResize, on, restartable } from '../../dom/index.js';
 import { classes } from './_generated/tooltip.module.css.js';
 
-/** Shown after the pointer rests this long; moving to a neighbour while one is shown switches at once. */
+/** Shown after the pointer rests this long; moving to the next item of the group while one is shown switches at once. */
 const ShowDelayMs = 350;
+/** After a tip hides, the next anchor of its group still shows at once for this long (the pointer crossing the gap). */
+const GroupGraceMs = 300;
+
+/** The containers that are a tooltip group without `data-tip-group`: composite widgets and lists' rows. */
+const ImplicitGroups =
+  '[role="toolbar"], [role="menu"], [role="menubar"], [role="listbox"], [role="tree"], [role="tablist"], [role="grid"], [role="list"], ul, ol';
+
+/**
+ * The tooltip group of an anchor: its nearest ancestor with `data-tip-group` (`none` opts out: no group), else an
+ * implicit one (ux-principles §6). Its tip shows at once after another of the same group's; others wait.
+ */
+function groupOf(el: HTMLElement): Element | undefined {
+  const g = el.parentElement?.closest(`[data-tip-group], ${ImplicitGroups}`);
+  return g && (g as HTMLElement).dataset.tipGroup !== 'none' ? g : undefined;
+}
 
 /**
  * Tooltips for icon buttons: any element in `root` with `data-tip` (the text) gets one, placed by `data-tip-side`
@@ -22,6 +37,9 @@ const ShowDelayMs = 350;
  * parts' sizes and weights, its text level with the row's. Its side: the edge's `data-tip-edge="left"` or `"right"` if
  * there is room there, else the side with more room (toward the content a panel sits beside); none where neither has
  * room (a card over the panel would cover the next rows).
+ * Tooltip groups: once a tip is shown (or within a short grace after it hides), the next anchor of the same group shows
+ * at once; another group's waits. A group is the nearest ancestor with `data-tip-group` (`none` opts out), else a
+ * toolbar, menu, menubar, listbox, tree, tablist, grid or list. The keyboard's focus always shows at once.
  * Called in a scope (its listeners are `on`'s: paused and released with it); returns the uninstall function.
  */
 export function installTooltips(root: HTMLElement): () => void {
@@ -46,6 +64,14 @@ export function installTooltips(root: HTMLElement): () => void {
   let target: HTMLElement | undefined;
   // Whether the pointer (not the keyboard focus) brought the tip: it then ends when the pointer is not over the anchor.
   let byPointer = false;
+  // The group of the last tip shown, and when it hid (0 while shown): the next anchor of that group shows at once while
+  // one is shown or within `GroupGraceMs` of it hiding.
+  let shownGroup: Element | undefined;
+  let hiddenAt = 0;
+  const handsOff = (el: HTMLElement) => {
+    const g = groupOf(el);
+    return !!g && g === shownGroup && (!tip.hidden || Date.now() - hiddenAt <= GroupGraceMs);
+  };
   // The anchor waiting for the show delay. Its timer is the scope's (dom §6): held while the scope is paused (hidden UI
   // shows no tip), dropped with it.
   let pending: HTMLElement | undefined;
@@ -135,6 +161,7 @@ export function installTooltips(root: HTMLElement): () => void {
     pending = undefined;
     watch?.disconnect();
     target = undefined;
+    if (!tip.hidden) hiddenAt = Date.now();
     conceal();
   };
 
@@ -143,6 +170,7 @@ export function installTooltips(root: HTMLElement): () => void {
     if (target !== el || !usable(el)) return hide();
     place(el);
     if (tip.hidden) return;
+    shownGroup = groupOf(el);
     watch?.disconnect();
     watch?.observe(el);
   };
@@ -160,6 +188,11 @@ export function installTooltips(root: HTMLElement): () => void {
     }
     target = el;
     if (immediate) return showNow(el);
+    // Another group's (or none's) tip waits: the one shown for the previous anchor ends now.
+    if (!tip.hidden) {
+      hiddenAt = Date.now();
+      conceal();
+    }
     pending = el;
     timer.start(ShowDelayMs);
   };
@@ -180,7 +213,7 @@ export function installTooltips(root: HTMLElement): () => void {
     if (target && !target.isConnected) hide();
     const el = tipOf(e);
     if (!el || el === target) return;
-    show(el, !tip.hidden, true);
+    show(el, handsOff(el), true);
   };
   const onOut = (e: PointerEvent) => {
     const el = tipOf(e);
