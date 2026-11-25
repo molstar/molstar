@@ -14,8 +14,7 @@ Re-plan line.
 
 ## Next
 
-1. One code-mock lane for SEL's, SESS's and LOOK's amendments. Wave 3's merges, one at a time (each takes `struct-viewer` in first); the minimal bundle kept under
-   +120 kB (SEL's lazy languages, LOOK's lazy wrapped presets).
+1. One code-mock lane for SEL's, SESS's and LOOK's amendments (their reports, `packages/struct/TODO.md`).
 2. BEHAVIORS-CODE (strong): the registry and the built reactions as behaviors.
 3. Wave 4: HOVER (bindings as a behavior), DATA (frame-on-load), CANVAS (the camera's `cubic-in-out`).
 
