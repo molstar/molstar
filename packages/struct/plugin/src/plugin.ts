@@ -5,13 +5,17 @@
  */
 
 // `createStructPlugin` (plugin › Lifecycle): check the spec, compose the engine spec and create the engine, make the
-// models, then the commands, then each feature's wiring, and resolve; `dispose` runs it backwards. A creation that
+// models, then the commands, then each feature's wiring, then the composed behaviors, and resolve; `dispose` runs it
+// backwards. A creation that
 // fails half way disposes what it made before it rejects (EC-241). Nothing public returns or accepts the engine.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
+import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
+import { BehaviorRegistry, paramsProblem } from './behaviors/registry.js';
+import type { StructBehaviors } from './behaviors/types.js';
 import { toDefinition } from './commands/adapter.js';
 import { createApi } from './commands/api.js';
 import { CommandRunner } from './commands/runner.js';
@@ -31,6 +35,7 @@ import {
 import type { SettleOptions, SettleResult, SettleSource } from './engine/settle.js';
 import { codeMessage } from './reporting/codes.js';
 import type { StructSceneModel } from './models/scene.js';
+import type { SettingsModel } from './features/settings/settings-model.js';
 import { StructTargetReader } from './selection/reader.js';
 import type { TargetReader } from './selection/types.js';
 import { codedError, isCodedError } from './reporting/errors.js';
@@ -76,6 +81,8 @@ export interface StructPlugin {
   readonly commands: StructCommandManager;
   /** Typed helpers that run the same commands. */
   readonly api: StructApi;
+  /** What it does on its own: list, register, update, switch off (plugin › Behaviors). */
+  readonly behaviors: StructBehaviors;
   /** Reactive, read-only from outside. */
   readonly models: StructModels;
   /** Read text into targets, resolve them, print them back (plugin › Targets). */
@@ -97,6 +104,8 @@ export interface StructPluginInternals extends StructPlugin {
   readonly host: EngineHost;
   readonly runner: CommandRunner;
   readonly log: StructLog;
+  /** The behaviors and the occurrences they hear (`plugin.events` builds on it). */
+  readonly registry: BehaviorRegistry;
 }
 
 function featureFailed(part: StructFeature, e: unknown): never {
@@ -209,6 +218,35 @@ export async function createStructPlugin(
     });
     // `context` and `views` are plain states: nothing to stop once what feeds them is (a core `State` has no dispose).
     undo.push(() => manager.retire());
+    const commands = manager as unknown as StructCommandManager;
+    const registry = new BehaviorRegistry({
+      models: models as unknown as StructModels,
+      commands: () => commands,
+      report: (issue) => log.report(issue),
+      maxDepth: config.behaviors.maxDepth,
+      ambient: () => runner.ambient(),
+    });
+    models.behaviors = registry.model;
+    runner.observer = registry;
+    undo.push(() => {
+      runner.observer = undefined;
+      registry.dispose();
+    });
+    // A part's own behaviors at run time; those its `init` registers come after the composed list.
+    let early: (() => void)[] | undefined = [];
+    const behaviorsOf = (owner: string): StructExtensionContext['behaviors'] => ({
+      list: () => registry.list(),
+      register: async (behavior, params) => {
+        if (early) await new Promise<void>((r) => early!.push(r));
+        try {
+          registry.add(behavior, owner, params ? { params } : {});
+          return { ok: true, result: { changed: true } };
+        } catch (e) {
+          const message = (e as Error).message;
+          return { ok: false, code: 'invalid', message, detail: { message, code: (e as { code: string }).code } };
+        }
+      },
+    });
 
     const report = (issue: StructIssue, ctx?: Parameters<StructLog['report']>[1]) => {
       const run = runner.current();
@@ -227,8 +265,8 @@ export async function createStructPlugin(
       storage: options.storage ?? memoryStorage(),
       ...(options.persistKey !== undefined ? { persistKey: options.persistKey } : {}),
       runs: { scope: () => runner.scope() },
+      behaviors: behaviorsOf('host'),
     };
-    const commands = manager as unknown as StructCommandManager;
     // The features' own settle sources (plugin › Settle): the runner's first.
     const settleSources: SettleSource[] = [runner.settleSource];
     const featureContext: StructFeatureContext = {
@@ -256,9 +294,17 @@ export async function createStructPlugin(
         },
       },
     };
-    // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition).
-    const contextOf = (part: StructFeature): StructFeatureContext =>
-      composition.extensions.has(part.id) ? (extensionContext as StructFeatureContext) : featureContext;
+    // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition); each
+    // part registers its own behaviors through its own.
+    const contexts = new Map<string, StructFeatureContext>();
+    const contextOf = (part: StructFeature): StructFeatureContext => {
+      let c = contexts.get(part.id);
+      if (!c) {
+        const base = composition.extensions.has(part.id) ? extensionContext : featureContext;
+        contexts.set(part.id, (c = { ...base, behaviors: behaviorsOf(part.id) } as StructFeatureContext));
+      }
+      return c;
+    };
 
     // The models, then the commands, then each feature's wiring (plugin › Lifecycle).
     for (const part of eager) {
@@ -293,6 +339,8 @@ export async function createStructPlugin(
       } catch (e) {
         featureFailed(part, e);
       }
+      // the core's: the behaviors' commands (plugin › Behaviors › Commands)
+      if (part.id === 'core') commands = [...commands, ...behaviorCommands(registry)];
       for (const command of commands) {
         const owner = owners.get(command.id);
         if (owner !== undefined) {
@@ -340,6 +388,31 @@ export async function createStructPlugin(
       if (dispose) undo.push(dispose);
     }
 
+    // The composed behaviors, after every feature's wiring (plugin › Behaviors › Composed): the person's kept layer
+    // read first, then each in order; one whose override's params its params refuse fails creation.
+    const kept = models.settings as SettingsModel | undefined;
+    if (kept?.ids.includes(BehaviorsArea.id))
+      registry.keep({
+        read: () => kept.get(BehaviorsArea.id),
+        write: (id, layer) => {
+          kept.set(BehaviorsArea.id, { [id]: layer });
+        },
+        listen: (fn) => kept.group(BehaviorsArea.id).listen(fn),
+      });
+    for (const { behavior, owner, patch } of composition.behaviors) {
+      const problem = patch.params ? paramsProblem(behavior, patch.params) : undefined;
+      if (problem) {
+        const code = 'struct.compose.invalid-options';
+        throw codedError(code, codeMessage(code, { id: behavior.id, problem: problem.message }), undefined, undefined, {
+          field: problem.field,
+          allowed: problem.allowed,
+        });
+      }
+      registry.add(behavior, owner, patch);
+    }
+    for (const go of early.splice(0)) go();
+    early = undefined;
+
     const views = new State<readonly StructView[]>([]);
     const viewsSub = host.views.views.subscribe((list) =>
       views.set(list.map((v) => ({ id: v.id, size: v.size, dispose: v.dispose }))),
@@ -353,6 +426,7 @@ export async function createStructPlugin(
       config,
       commands,
       api: createApi((id, args, o) => manager.run(id, args, o)),
+      behaviors: behaviorsApi(registry, (id, args, o) => manager.run(id, args, o)),
       models: models as unknown as StructModels,
       targets,
       issues: log.issues,
@@ -373,6 +447,7 @@ export async function createStructPlugin(
       host,
       runner,
       log,
+      registry,
     };
     return plugin;
   } catch (e) {

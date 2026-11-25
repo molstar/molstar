@@ -14,7 +14,12 @@
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { CommandGroupHooks, CommandRefusal } from '@molstar/ui/commands/types';
-import { type HistoryContext, HistoryModel, type HistoryOrigin } from '@molstar/ui/history/history-model';
+import {
+  type HistoryContext,
+  HistoryModel,
+  type HistoryOrigin,
+  type StepOutcome,
+} from '@molstar/ui/history/history-model';
 import type { CoreConfig } from '../config.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { codeMessage } from '../reporting/codes.js';
@@ -35,6 +40,7 @@ import type {
   StructCommandContext,
   StructCommandReturn,
   StructOrigin,
+  StructResult,
   StructRunOptions,
 } from './types.js';
 
@@ -46,6 +52,17 @@ export interface RunFrame {
   readonly run: number;
   readonly command: string;
   readonly scope: RunScope;
+}
+
+/**
+ * What hears the runs (the behavior registry, plugin › Behaviors › Events): each run's end and each history move as
+ * occurrences, and the lane's bounds, inside which the behaviors' deliveries are held.
+ */
+export interface RunObserver {
+  wants(kind: string): boolean;
+  emit(kind: string, event: unknown, scope: RunScope | undefined): void;
+  laneBegin(): void;
+  laneEnd(committed: boolean, scope: RunScope | undefined): void;
 }
 
 export interface RunnerOptions {
@@ -84,6 +101,8 @@ export class CommandRunner {
   #saidDropped = false;
   #unbound: { unsubscribe(): void } | undefined;
   #disposed = false;
+  /** What hears the runs: set once by the plugin. */
+  observer: RunObserver | undefined;
 
   constructor(options: RunnerOptions) {
     this.#options = options;
@@ -112,16 +131,15 @@ export class CommandRunner {
           finish = r;
         });
         const run = ++this.#serial;
-        const origin: HistoryOrigin = { kind: 'group' };
+        // the group's own origin (else who asked: a person): its inner runs and engine reads judged so
+        const scope: RunScope = { origin: (options?.origin ?? 'person') as StructOrigin };
         const done = this.history
           .group(
             label,
-            origin,
+            { kind: 'group' },
             (context) =>
               this.#transaction(async () => {
-                // the group's own origin (else who asked: a person): its inner runs and engine reads judged so
-                const origin = (options?.origin ?? 'person') as StructOrigin;
-                this.#enterLane({ run, command: 'group', scope: { origin }, context });
+                this.#enterLane({ run, command: 'group', scope, context });
                 started();
                 const failed = await finished;
                 if (!failed) await this.#finishLane(new AbortController().signal);
@@ -129,7 +147,18 @@ export class CommandRunner {
               }),
             { failed: (v) => v.failed },
           )
-          .finally(() => this.#leaveLane(run));
+          .then(
+            (o) => {
+              this.#leaveLane(run);
+              this.#laneEnd(!o.failed, scope, o.step);
+              return o;
+            },
+            (e) => {
+              this.#leaveLane(run);
+              this.#laneEnd(false, scope);
+              throw e;
+            },
+          );
         done.catch(failed);
         this.#group = { finish, done };
       }),
@@ -203,6 +232,18 @@ export class CommandRunner {
     return this.#lane?.scope;
   }
 
+  /**
+   * The scope of a change made now (plugin › Behaviors › Origin): the lane run's, else the narrowest run in flight
+   * (a state changed beside two runs takes the one that may do less), else none: outside any run.
+   */
+  ambient(): RunScope | undefined {
+    if (this.#lane) return this.#lane.scope;
+    let out: RunScope | undefined;
+    for (const { frame } of this.#inFlight.values())
+      if (!out || scopeRank(frame.scope.origin) < scopeRank(out.origin)) out = frame.scope;
+    return out;
+  }
+
   /** The run reports belong to now: the lane's. */
   current(): RunFrame | undefined {
     return this.#lane;
@@ -263,6 +304,7 @@ export class CommandRunner {
     frame: RunFrame,
   ): Promise<StructCommandReturn<unknown>> {
     const run = frame.run;
+    const started = performance.now();
     // its reads judged by its own scope, never the lane's (a run beside the lane) nor none
     const scoped = this.#scopedAssets;
     if (scoped) ctx = { ...ctx, assets: scoped(frame.scope) };
@@ -272,10 +314,26 @@ export class CommandRunner {
           const refusal = guard(def, options);
           if (refusal) throw codedError(refusal.code, refusal.message, undefined, undefined, refusal.data);
         }
-        if (def.effect === 'commit') return await this.#commit(def, args, ctx, signal, options, frame);
-        if (def.effect === 'history') return await def.run(args, ctx, signal, options);
-        return await this.#beside(def, args, ctx, signal, options);
+        const result =
+          def.effect === 'commit'
+            ? await this.#commit(def, args, ctx, signal, options, frame)
+            : def.effect === 'history'
+              ? await this.#move(def, args, ctx, signal, options, frame)
+              : await this.#beside(def, args, ctx, signal, options);
+        this.#ran(def, args, frame, started, () => ({
+          ok: true,
+          value: result?.data,
+          ...(result?.message ? { message: result.message } : {}),
+          result: result ?? {},
+        }));
+        return result;
       } catch (e) {
+        this.#ran(def, args, frame, started, () => ({
+          ok: false,
+          code: signal.aborted ? 'aborted' : 'failed',
+          message: e instanceof Error ? e.message : String(e),
+          ...(isCodedError(e) ? { detail: { message: e.message, code: e.code, data: e.data } } : {}),
+        }));
         if (!signal.aborted) {
           const code = isCodedError(e) && e.code.startsWith('struct.') ? (e.code as StructCode) : undefined;
           this.#options.log.write({
@@ -317,6 +375,50 @@ export class CommandRunner {
     this.history.dispose();
   }
 
+  /** A run's end as an occurrence (plugin › Behaviors › Events), made only when someone hears it. */
+  #ran(def: StructCommand, args: object, frame: RunFrame, started: number, result: () => StructResult) {
+    const o = this.observer;
+    if (!o?.wants('command')) return;
+    const event = {
+      run: frame.run,
+      id: def.id,
+      args,
+      origin: frame.scope.origin,
+      result: result(),
+      durationMs: performance.now() - started,
+    };
+    o.emit('command', event, frame.scope);
+  }
+
+  /** The lane's end to the observer, and its step as a `history` occurrence when it committed one. */
+  #laneEnd(committed: boolean, scope: RunScope, step?: { readonly label: string }) {
+    const o = this.observer;
+    if (!o) return;
+    o.laneEnd(committed, scope);
+    if (committed && step && o.wants('history')) o.emit('history', { kind: 'committed', label: step.label }, scope);
+  }
+
+  /** Undo, redo, a move: its steps as a `history` occurrence. */
+  async #move(
+    def: StructCommand,
+    args: object,
+    ctx: StructCommandContext,
+    signal: AbortSignal,
+    options: StructRunOptions,
+    frame: RunFrame,
+  ): Promise<StructCommandReturn<unknown>> {
+    const before = this.history.lastMove.value;
+    const result = await def.run(args, ctx, signal, options);
+    const move = this.history.lastMove.value;
+    if (move && move !== before && this.observer?.wants('history'))
+      this.observer.emit(
+        'history',
+        { kind: move.kind === 'undo' ? 'undone' : 'redone', label: move.steps[0]?.label ?? '' },
+        frame.scope,
+      );
+    return result;
+  }
+
   async #commit(
     def: StructCommand,
     args: object,
@@ -341,25 +443,33 @@ export class CommandRunner {
         if (!this.#gesture) this.#gesture = { key, end: this.history.beginGroup(def.title, historyOrigin) };
       }
     }
-    const outcome = await this.history.run(
-      // a run may name its step ("Preset: Atomic detail"); else the command's title
-      (r: StructCommandReturn<unknown>) => r?.label ?? def.title,
-      historyOrigin,
-      (context) => {
-        if (within) return def.run(args, ctx, signal, options);
-        return this.#transaction(async () => {
-          this.#enterLane({ ...frame, context });
-          try {
-            const result = await def.run(args, ctx, signal, options);
-            await this.#finishLane(signal);
-            return result;
-          } finally {
-            this.#leaveLane(frame.run);
-          }
-        });
-      },
-      { ...(within ? { within } : {}), changed: (r) => r.changed !== false },
-    );
+    let outcome: StepOutcome<StructCommandReturn<unknown>>;
+    try {
+      outcome = await this.history.run(
+        // a run may name its step ("Preset: Atomic detail"); else the command's title
+        (r: StructCommandReturn<unknown>) => r?.label ?? def.title,
+        historyOrigin,
+        (context) => {
+          if (within) return def.run(args, ctx, signal, options);
+          return this.#transaction(async () => {
+            this.#enterLane({ ...frame, context });
+            try {
+              const result = await def.run(args, ctx, signal, options);
+              await this.#finishLane(signal);
+              return result;
+            } finally {
+              this.#leaveLane(frame.run);
+            }
+          });
+        },
+        { ...(within ? { within } : {}), changed: (r) => r.changed !== false },
+      );
+    } catch (e) {
+      if (!within) this.#laneEnd(false, frame.scope);
+      throw e;
+    }
+    // a gesture's runs are one step: told once it closes, not per run
+    if (!within) this.#laneEnd(!outcome.failed, frame.scope, historyOrigin.turn ? undefined : outcome.step);
     return outcome.value;
   }
 
@@ -411,6 +521,7 @@ export class CommandRunner {
   #enterLane(lane: Lane) {
     this.#laneEpoch++;
     this.#lane = lane;
+    this.observer?.laneBegin();
   }
 
   #leaveLane(run: number) {

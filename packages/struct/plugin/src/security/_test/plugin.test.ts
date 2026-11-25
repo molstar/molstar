@@ -35,7 +35,7 @@ describe('F-SEC-1: the read seam on the engine', () => {
 describe('the features in the minimal composition', () => {
   it('give plugin.models.hostsPrompt and plugin.models.settings', () => {
     expect(plugin.models.hostsPrompt.pending.value).toBeUndefined();
-    expect(plugin.models.settings.ids).toEqual(['keys', 'layout']);
+    expect(plugin.models.settings.ids).toEqual(['keys', 'layout', 'behaviors']);
   });
 
   it('F-SEC-4, EC-284: a link runs no unsafe command: refused with its code, nothing changed', async () => {

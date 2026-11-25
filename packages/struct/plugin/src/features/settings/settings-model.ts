@@ -98,6 +98,9 @@ interface Area {
 
 export class SettingsModel {
   private readonly areas = new Map<string, Area>();
+  readonly #uiTheme = new State<'light' | 'dark'>('light');
+  /** The UI theme shown now: the viewer's, resolved by it (a host may set it); `light` headless. Never kept. */
+  readonly uiTheme: ReadonlyState<'light' | 'dark'> = this.#uiTheme.asReadonly;
   private readonly empty = new State<Values>({});
   private readonly unlisten: () => void;
 
@@ -114,6 +117,11 @@ export class SettingsModel {
     this.unlisten = stores.onExternalChange((store) => {
       if (store === 'settings' || store === 'keymap' || store === 'layout') void this.reload(store);
     });
+  }
+
+  /** The viewer writes the theme it shows (a change outside any run: its behaviors run as the host). */
+  setUiTheme(theme: 'light' | 'dark'): void {
+    this.#uiTheme.set(theme);
   }
 
   /** The area ids, in the order composed. */

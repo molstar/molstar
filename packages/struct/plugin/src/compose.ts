@@ -6,11 +6,14 @@
 
 // Checking a spec (plugin › Composition › Parts): the core first, ids once, dependencies present and before their
 // dependents (one later in the list is moved, with a warning; a cycle fails), features overridden by id (`null` takes
-// one out, an object patches it). What fails is a coded error naming the parts (EC-11, EC-12, EC-221).
+// one out, an object patches it); the behaviors composed in the parts' order, each overridden by id (plugin ›
+// Behaviors › Composed). What fails is a coded error naming the parts (EC-11, EC-12, EC-221).
 
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { StructIssue } from './reporting/log.js';
+import type { BehaviorLayer } from './behaviors/registry.js';
+import type { StructBehavior } from './behaviors/types.js';
 import { isLazy, type LazyStructExtension, type StructFeature, type StructPluginSpec } from './spec.js';
 
 export type Part = StructFeature | LazyStructExtension;
@@ -22,17 +25,26 @@ export interface Composition {
   readonly extensions: ReadonlySet<string>;
   /** Command overrides by command id, with the part that owns the command (checked once commands are made). */
   readonly commandOverrides: ReadonlyMap<string, { readonly part: string; readonly patch: null | object }>;
+  /** The behaviors to register, in order: each part's, its override applied (removed, replaced, patched). */
+  readonly behaviors: readonly ComposedBehavior[];
   readonly issues: readonly StructIssue[];
 }
 
+export interface ComposedBehavior {
+  readonly behavior: StructBehavior<any>;
+  readonly owner: string;
+  readonly patch: BehaviorLayer;
+}
+
 const CommandPart = /^(.+?)\.command\.(.+)$/;
+const BehaviorPart = /^.+?\.behavior\..+$/;
 
 function fail(code: Parameters<typeof codeMessage>[0], values: Record<string, unknown>, data?: unknown): never {
   throw codedError(code, codeMessage(code, values), undefined, undefined, data);
 }
 
 export function compose(spec: StructPluginSpec): Composition {
-  const overrides = spec.overrides ?? {};
+  const overrides = (spec.overrides ?? {}) as Readonly<Record<string, null | object | undefined>>;
   const listed: Part[] = [...spec.features, ...(spec.extensions ?? [])];
   const extensions = new Set((spec.extensions ?? []).map((e) => e.id));
 
@@ -45,7 +57,7 @@ export function compose(spec: StructPluginSpec): Composition {
 
   const commandOverrides = new Map<string, { part: string; patch: null | object }>();
   for (const [id, patch] of Object.entries(overrides)) {
-    if (seen.has(id)) continue;
+    if (seen.has(id) || BehaviorPart.test(id)) continue;
     const m = CommandPart.exec(id);
     if (!m || !seen.has(m[1])) fail('struct.compose.unknown-override', { id }, { id });
     const other = commandOverrides.get(m[2]);
@@ -55,7 +67,7 @@ export function compose(spec: StructPluginSpec): Composition {
         { id: m[2], a: other.part, b: m[1] },
         { id: m[2], parts: [other.part, m[1]] },
       );
-    commandOverrides.set(m[2], { part: m[1], patch });
+    commandOverrides.set(m[2], { part: m[1], patch: patch ?? null });
   }
   // A part's own override: `null` takes it out, an object patches its fields (a title, its dependencies).
   const parts = listed
@@ -104,5 +116,37 @@ export function compose(spec: StructPluginSpec): Composition {
   };
   for (const p of parts) place(p);
 
-  return { parts: ordered, extensions, commandOverrides, issues };
+  return { parts: ordered, extensions, commandOverrides, behaviors: composeBehaviors(ordered, overrides), issues };
+}
+
+/**
+ * Each part's behaviors in the composed order, then overridden by id: `null` removes one, a behavior replaces it in
+ * its place, `{ enabled, params }` patches its defaults. An id twice fails `struct.compose.duplicate-id`; an override
+ * nobody registers `struct.compose.unknown-override` (EC-221), a lazy part's checked against its stub.
+ */
+function composeBehaviors(parts: readonly Part[], overrides: Readonly<Record<string, null | object | undefined>>) {
+  const owners = new Map<string, string>();
+  const out: ComposedBehavior[] = [];
+  const own = (id: string, part: string) => {
+    const other = owners.get(id);
+    if (other !== undefined) fail('struct.compose.duplicate-id', { id }, { id, owners: [other, part] });
+    owners.set(id, part);
+  };
+  for (const p of parts) {
+    if (isLazy(p)) {
+      for (const b of p.stub.behaviors ?? []) own(b.id, p.id);
+      continue;
+    }
+    for (const b of p.behaviors ?? []) {
+      own(b.id, p.id);
+      const o = overrides[b.id];
+      if (o === null) continue;
+      if (o && typeof (o as StructBehavior).register === 'function')
+        out.push({ behavior: o as StructBehavior<any>, owner: p.id, patch: {} });
+      else out.push({ behavior: b, owner: p.id, patch: (o ?? {}) as BehaviorLayer });
+    }
+  }
+  for (const id of Object.keys(overrides))
+    if (BehaviorPart.test(id) && !owners.has(id)) fail('struct.compose.unknown-override', { id }, { id });
+  return out;
 }
