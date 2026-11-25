@@ -1,0 +1,222 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `plugin.models.settings` (`_spec/README.md`, Persistence; Settings): the composition's settings by area (a
+// feature's `settings` params, the device, the keys, the layout), each patch checked deeply (EC-246: unknown names
+// fail with the allowed keys, values out of range with the range), "already so" changes nothing, never undone. What
+// differs from the defaults is kept as a preference (`settings`, `keymap`, `layout` stores); a store another tab
+// wrote is re-read; forgetting a store resets its areas' running values.
+
+import { State } from '@molstar/core/reactive';
+import type { ReadonlyState } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { type ArgsProblem, checkArgs, mergeArgs } from '@molstar/ui/commands/validate';
+import type { PreferenceStore, StructStores } from '../../persistence/stores.js';
+import { FeatureError, type FeatureIssue } from './seam.js';
+
+type Values = Readonly<Record<string, unknown>>;
+
+/** One area of the Settings page: a feature's params, or a free-form one with its own check (keys, layout). */
+export interface SettingsArea {
+  readonly id: string;
+  readonly title?: string;
+  /** Checked deeply by the params (`checkArgs`); a free-form area has none. */
+  readonly params?: PD.Params;
+  /** A free-form area's check of a patch. */
+  check?(values: Values): ArgsProblem | undefined;
+  /** Where it is kept: `settings` by default. */
+  readonly store?: PreferenceStore;
+}
+
+const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** `keys`: a command id to its keys (a chord's text, several, or `null`: none), kept in `keymap`. */
+export const KeysArea: SettingsArea = {
+  id: 'keys',
+  title: 'Keys',
+  store: 'keymap',
+  check(values) {
+    for (const [id, keys] of Object.entries(values)) {
+      const ok =
+        keys === null || typeof keys === 'string' || (Array.isArray(keys) && keys.every((k) => typeof k === 'string'));
+      if (!ok)
+        return {
+          field: `keys.${id}`,
+          message: `"keys.${id}" takes a key, a list of keys or null.`,
+          allowed: ['a key', 'a list of keys', 'null'],
+        };
+    }
+    return undefined;
+  },
+};
+
+/** `layout`: the shell's (docks, sizes, pins, open tabs), free-form, kept in `layout`. */
+export const LayoutArea: SettingsArea = {
+  id: 'layout',
+  title: 'Layout',
+  store: 'layout',
+  check(values) {
+    for (const [k, v] of Object.entries(values))
+      if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint')
+        return { field: `layout.${k}`, message: `"layout.${k}" takes data.`, allowed: ['data'] };
+    return undefined;
+  },
+};
+
+/** Deep equality of JSON-like values: what "already so" means. */
+function same(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) if (!same((a as Values)[k], (b as Values)[k])) return false;
+  return true;
+}
+
+/** What of `values` differs from `defaults`, deeply: what is kept. */
+function diff(values: Values, defaults: Values): Values {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(values)) {
+    const d = defaults[k];
+    if (same(v, d)) continue;
+    out[k] = plain(v) && plain(d) ? diff(v, d) : v;
+  }
+  return out;
+}
+
+interface Area {
+  readonly def: SettingsArea;
+  readonly defaults: Values;
+  readonly state: State<Values>;
+}
+
+export class SettingsModel {
+  private readonly areas = new Map<string, Area>();
+  private readonly empty = new State<Values>({});
+  private readonly unlisten: () => void;
+
+  constructor(
+    areas: readonly SettingsArea[],
+    private readonly stores: StructStores,
+    private readonly report: (issue: FeatureIssue) => void = () => {},
+  ) {
+    for (const def of areas) {
+      if (this.areas.has(def.id)) throw new Error(`Two settings areas are named "${def.id}"`);
+      const defaults = def.params ? (PD.getDefaultValues(def.params) as Values) : {};
+      this.areas.set(def.id, { def, defaults, state: new State<Values>(defaults) });
+    }
+    this.unlisten = stores.onExternalChange((store) => {
+      if (store === 'settings' || store === 'keymap' || store === 'layout') void this.reload(store);
+    });
+  }
+
+  /** The area ids, in the order composed. */
+  get ids(): readonly string[] {
+    return [...this.areas.keys()];
+  }
+
+  /** The device's area (`device`); an empty one until a feature composes it. */
+  get device(): ReadonlyState<Values> {
+    return this.group('device');
+  }
+
+  group(area: string): ReadonlyState<Values> {
+    return (this.areas.get(area)?.state ?? this.empty).asReadonly;
+  }
+
+  /** One area's values, or every area's by id. */
+  get(area?: string): Values {
+    if (area === undefined) return Object.fromEntries([...this.areas].map(([id, a]) => [id, a.state.value]));
+    const a = this.areas.get(area);
+    if (!a) throw this.unknownArea(area);
+    return a.state.value;
+  }
+
+  /** The first problem with a patch, or undefined: the area, then every name and value, deeply (EC-246). */
+  check(area: string, values: unknown): FeatureError | undefined {
+    const a = this.areas.get(area);
+    if (!a) return this.unknownArea(area);
+    if (!plain(values))
+      return new FeatureError('struct.settings.invalid', '"values" takes an object.', { field: 'values' });
+    const problem = a.def.params ? checkArgs(a.def.params, values, `${area}.`) : a.def.check?.(values);
+    return problem
+      ? new FeatureError('struct.settings.invalid', problem.message, { field: problem.field, allowed: problem.allowed })
+      : undefined;
+  }
+
+  /** Applies a checked patch; `changed: false` when every value was already so. Kept, debounced; never undone. */
+  set(area: string, values: Values): { changed: boolean } {
+    const problem = this.check(area, values);
+    if (problem) throw problem;
+    const a = this.areas.get(area)!;
+    const next = a.def.params ? mergeArgs(a.def.params, { ...a.state.value }, values) : { ...a.state.value, ...values };
+    if (same(next, a.state.value)) return { changed: false };
+    a.state.set(next);
+    this.keep(a.def.store ?? 'settings');
+    return { changed: true };
+  }
+
+  /** Reads what is kept and applies it (at creation); a kept value that no longer fits is dropped with one line. */
+  async load(): Promise<void> {
+    for (const store of ['settings', 'keymap', 'layout'] as const) await this.reload(store);
+  }
+
+  /** The areas kept in `store` back to their defaults: forgetting a store resets what is shown. */
+  reset(store: PreferenceStore): void {
+    for (const a of this.areas.values()) if ((a.def.store ?? 'settings') === store) a.state.set(a.defaults);
+  }
+
+  dispose(): void {
+    this.unlisten();
+  }
+
+  private async reload(store: PreferenceStore) {
+    const kept = await this.stores.read<Record<string, Values>>(store);
+    for (const a of this.areas.values()) {
+      if ((a.def.store ?? 'settings') !== store) continue;
+      const v = kept?.[a.def.id];
+      if (v === undefined) {
+        a.state.set(a.defaults);
+        continue;
+      }
+      const problem = this.check(a.def.id, v);
+      if (problem) {
+        this.report({
+          code: 'struct.settings.dropped',
+          severity: 'info',
+          message: `The kept ${a.def.id} settings no longer fit (${problem.message}); the defaults are used`,
+        });
+        a.state.set(a.defaults);
+        continue;
+      }
+      a.state.set(a.def.params ? mergeArgs(a.def.params, { ...a.defaults }, v) : { ...a.defaults, ...v });
+    }
+  }
+
+  private keep(store: PreferenceStore) {
+    const kept: Record<string, Values> = {};
+    for (const [id, a] of this.areas) {
+      if ((a.def.store ?? 'settings') !== store) continue;
+      const d = diff(a.state.value, a.defaults);
+      if (Object.keys(d).length) kept[id] = d;
+    }
+    this.stores.writePreference(store, kept);
+  }
+
+  private unknownArea(area: string) {
+    const allowed = this.ids;
+    return new FeatureError(
+      'struct.settings.invalid',
+      `Unknown settings area "${area}". Allowed: ${allowed.join(', ')}.`,
+      {
+        field: 'area',
+        allowed,
+      },
+    );
+  }
+}
