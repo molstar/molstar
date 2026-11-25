@@ -19,4 +19,4 @@
 - [x] **FIX** (`09beec547`) (`briefs/fix.md`, fast) G1-10: the engine's expression default, ui's stale dismiss layer, region-view's axe flake
 
 <!-- Finalize -->
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile (packages.md's slice column, the designs' Built notes, the spike branch named); `foldback.md` with the author's decision; the gate; the record; `state.md`'s closing line; slice-1's plan
+- [x] FINALIZE (`6c6c5f55e`, `4beed5aa4`; slice-1's plan: the next work): the unticked items run, cut or carried; reconcile (packages.md's slice column, the designs' Built notes, the spike branch named); `foldback.md` with the author's decision; the gate; the record; `state.md`'s closing line; slice-1's plan

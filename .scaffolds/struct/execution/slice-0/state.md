@@ -1,31 +1,18 @@
 # State: slice-0   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `09beec547`
+Branch: `struct-viewer`   Head: `4beed5aa4`
 
 ## Where it stands
 
-Gate 0 answered (the API's high-level shape frozen at GATE 1; small amendments as needs arise). Merged: QUERIES
-(`5aeebb554`), NAMES round 1 (`0afc514a6`), CORE-POLICY (`90f9ef153`), UI-NOW (`5f5d2a01c`, closed in `6b22a77ec`), UI-FLAKE (`e03b20339`), NAMES round 2
-(`4e4c614e9`).
-SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` kept, never merged.
-
-## In progress
-
-- Nothing running. GATE1-APPLY merged (`6bfd20bee`), FIX merged (`09beec547`).
+Every lane merged: QUERIES (`5aeebb554`), NAMES (`0afc514a6`, `4e4c614e9`), CORE-POLICY (`90f9ef153`), UI-NOW
+(`5f5d2a01c`), UI-FLAKE (`e03b20339`), FIX (`09beec547`), GATE1-APPLY (`6bfd20bee`), FINALIZE (`6c6c5f55e`). SPIKE
+reported ([measurements.md](measurements.md)); `struct/spike` parked. GATE 1 answered "As recommended"; the fold-back
+merged ("Merge all", `4beed5aa4`).
 
 ## Next
 
-1. GATE 1 gains NAMES round 2's review questions: `run`'s result (ui's `RunOutcome` or
-   `StructResult`, and how origin, gesture, confirm and progress reach a run); the pairs `toolbar`/`canvas-toolbar`,
-   `cards`/`card`, `tabs`/`rail-tab`; `scene-row`/`scene-row-part`; the places the lane added.
-2. GATE 1, one sheet: the budgets with their fallback triggers; the history bounds (confirmed); the non-JSON params; the
-   unused managers (not worth an engine change); the API's shape frozen; `drift/command-group.md`.
-3. FIX at the fix point, then FINALIZE: packages.md's slice column, the spike's lists into the designs, the fold-back,
-   the record, slice-1's plan.
-
-## Blockers and open questions
-
-- GATE 1's sheet, waiting for the author: [gate-1.md](gate-1.md). SPIKE's timings re-run alone (load 2.1–3.2, spread under 5 %): [measurements.md](measurements.md).
+slice-1's plan (the next work): its first lane `group` and `run`'s additions on `@molstar/ui`'s manager; the seq size
+check given an owner at its fix point (B5); a size command for `@molstar/ui` (B4).
 
 ## Followups
 
@@ -43,4 +30,6 @@ slice-1's plan, each with the lane that takes it:
 ## Verify
 
 The scaffold's checks ([../../AGENTS.md](../../AGENTS.md), Checks), after `git add .scaffolds`; green 2026-11-25 at
-`6b22a77ec`. The code mocks: `npx tsc -p packages/struct/storybook/tsconfig.json`.
+`4beed5aa4`. The code mocks: `npx tsc -p packages/struct/storybook/tsconfig.json`.
+
+Closed 2026-11-25: [records/slice-0/2026-11-25-slice-0.md](../../records/slice-0/2026-11-25-slice-0.md)
