@@ -312,3 +312,6 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
 - 2026-11-25, the author asked whether "focus on click" stays configurable: the designs say so (`config.bindings`,
   `config.interaction.clickMode`, `config.focus.*`), but no brief built the pointer bindings; HOVER's brief gains them
   (item 6), with the engine's own click behaviors left out so a click acts once.
+- 2026-11-25, the author: first-class behaviors with register/update/unregister, "not hardcoded features"; features
+  "an abstraction over the behaviors" ([drift/behaviors.md](drift/behaviors.md)). A design lane (BEHAVIORS, strong)
+  amends the designs and the code mocks before wave 4; wave 3 keeps its reactions behind one function each.
