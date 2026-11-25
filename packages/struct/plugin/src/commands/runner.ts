@@ -69,6 +69,7 @@ export class CommandRunner {
   readonly levels = new CheckpointLevels();
   readonly #options: RunnerOptions;
   #guards: RunGuard[] = [];
+  #finish: ((signal: AbortSignal) => Promise<void>)[] = [];
   #serial = 0;
   #lane: Lane | undefined;
   /** Lane runs started, ever: a check beside the lane reads whether one started while it ran. */
@@ -122,7 +123,9 @@ export class CommandRunner {
                 const origin = (options?.origin ?? 'person') as StructOrigin;
                 this.#enterLane({ run, command: 'group', scope: { origin }, context });
                 started();
-                return { failed: await finished };
+                const failed = await finished;
+                if (!failed) await this.#finishLane(new AbortController().signal);
+                return { failed };
               }),
             { failed: (v) => v.failed },
           )
@@ -150,6 +153,18 @@ export class CommandRunner {
   readonly #bySignal = new WeakMap<AbortSignal, RunFrame>();
 
   /** A guard every run passes first; the returned function removes it. */
+  /** Work every lane run does after its own, in its transaction and step (`StructFeatureContext.runs.finish`). */
+  addFinish(work: (signal: AbortSignal) => Promise<void>): () => void {
+    this.#finish = [...this.#finish, work];
+    return () => {
+      this.#finish = this.#finish.filter((w) => w !== work);
+    };
+  }
+
+  async #finishLane(signal: AbortSignal) {
+    for (const work of this.#finish) await work(signal);
+  }
+
   addGuard(guard: RunGuard): () => void {
     this.#guards = [...this.#guards, guard];
     return () => {
@@ -327,14 +342,17 @@ export class CommandRunner {
       }
     }
     const outcome = await this.history.run(
-      def.title,
+      // a run may name its step ("Preset: Atomic detail"); else the command's title
+      (r: StructCommandReturn<unknown>) => r?.label ?? def.title,
       historyOrigin,
       (context) => {
         if (within) return def.run(args, ctx, signal, options);
         return this.#transaction(async () => {
           this.#enterLane({ ...frame, context });
           try {
-            return await def.run(args, ctx, signal, options);
+            const result = await def.run(args, ctx, signal, options);
+            await this.#finishLane(signal);
+            return result;
           } finally {
             this.#leaveLane(frame.run);
           }

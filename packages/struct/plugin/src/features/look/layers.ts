@@ -1,0 +1,508 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Style layers are nodes over targets (plugin › Themes › Layers): a color, a transparency, a glow, a material or a
+// clipping exclusion over a target, without a component. The plugin owns them (kept on the structure's cell, in
+// order) and compiles them into the engine's layer cells, one per representation and kind, their targets resolved to
+// the representation's structure; a structure change re-resolves them (`LayerReresolution`).
+
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import type { StateObjectCell } from '@molstar/core/state';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { PluginContext } from '@molstar/plugin/context';
+import { ClippingStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/clipping';
+import { EmissiveStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/emissive';
+import { OverpaintStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/overpaint';
+import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/substance';
+import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand } from '../../commands/types.js';
+import {
+  isLayersTag,
+  layerRef,
+  layersFromTags,
+  layersTag,
+  parseLayerRef,
+  type StoredLayer,
+  type StyleLayer,
+  type StyleLayerKind,
+  StyleLayerKinds,
+} from '../../models/looks.js';
+import { InternalTagPrefix, type StructSceneModel } from '../../models/scene.js';
+import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
+import type { Ref } from '../../models/scene-types.js';
+import { codedError } from '../../reporting/errors.js';
+import type { StructFeatureContext } from '../../spec.js';
+import { compileTarget, componentTarget } from '../component/index.js';
+import { type ComponentType, componentKey, lociOf, type Target, type TargetInput } from '../component/target.js';
+import { readColor, structuresOf, targetOf } from './targets.js';
+import { EngineTransformers } from '../../models/scene-kinds.js';
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    /** "Color [target] [color]": compiled into a color layer; the same place again recolors it. */
+    'representation.color': Cmd<{ target: TargetInput; color: string | number }, { ref: Ref }>;
+    'representation.add-layer': Cmd<
+      { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref },
+      { ref: Ref }
+    >;
+    'representation.update-layer': Cmd<{ ref: Ref; value?: unknown; target?: TargetInput }>;
+    'representation.move-layer': Cmd<{ ref: Ref; to: number }>;
+    'representation.remove-layer': Cmd<{ ref: Ref }>;
+    'representation.clear-layers': Cmd<{ target?: TargetInput; structure?: Ref }>;
+  }
+}
+
+/** The engine's layer cell per kind (from bundles: the plugin resolves the targets). */
+const KindTransformers = {
+  color: OverpaintStructureRepresentation3DFromBundle,
+  transparency: TransparencyStructureRepresentation3DFromBundle,
+  emissive: EmissiveStructureRepresentation3DFromBundle,
+  substance: SubstanceStructureRepresentation3DFromBundle,
+  clipping: ClippingStructureRepresentation3DFromBundle,
+} as const;
+
+/** The engine cells the plugin compiles its layers into: another writer's layer cells are left alone. */
+const LayerCellTag = `${InternalTagPrefix}layer-cell`;
+
+const isClear = (v: unknown) => v === 'clear';
+
+/** A layer's value checked for its kind and normalized (a color read from text); `struct.layer.bad-value` else. */
+export function normalizeValue(kind: StyleLayerKind, value: unknown): unknown {
+  if (isClear(value)) return 'clear';
+  const bad = (what: string) => codedError('struct.layer.bad-value', `A ${kind} layer's value is ${what}`);
+  switch (kind) {
+    case 'color': {
+      const c = readColor(value);
+      if (c === undefined) throw bad('a color');
+      return c;
+    }
+    case 'transparency':
+    case 'emissive':
+      if (typeof value !== 'number' || !(value >= 0 && value <= 1)) throw bad('a number from 0 to 1');
+      return value;
+    case 'substance': {
+      const m = value as { metalness?: unknown; roughness?: unknown; bumpiness?: unknown } | null;
+      const ok = (x: unknown) => x === undefined || (typeof x === 'number' && x >= 0 && x <= 1);
+      if (!m || typeof m !== 'object' || !ok(m.metalness) || !ok(m.roughness) || !ok(m.bumpiness))
+        throw bad('a material (metalness, roughness, bumpiness from 0 to 1)');
+      return { metalness: m.metalness ?? 0, roughness: m.roughness ?? 1, bumpiness: m.bumpiness ?? 0 };
+    }
+    case 'clipping':
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw bad('clipping groups (a flag)');
+      return value;
+  }
+}
+
+/** The engine's layer entry of one stored layer over `bundle`. */
+function entryOf(kind: StyleLayerKind, value: unknown, bundle: StructureElement.Bundle): object {
+  const clear = isClear(value);
+  switch (kind) {
+    case 'color':
+      return { bundle, color: clear ? 0 : value, clear };
+    case 'transparency':
+    case 'emissive':
+      return { bundle, value: clear ? 0 : value };
+    case 'substance':
+      return {
+        bundle,
+        material: clear ? { metalness: 0, roughness: 1, bumpiness: 0 } : value,
+        clear,
+      };
+    case 'clipping':
+      return { bundle, groups: clear ? 0 : value };
+  }
+}
+
+/**
+ * The representation cells under a structure, each with its component, read from the engine's tree (the scene model
+ * derives after the update: a run's own representations are there before it).
+ */
+export function representationCells(engine: PluginContext, structure: Ref): { ref: Ref; component?: Ref }[] {
+  const state = engine.state.data;
+  const out: { ref: Ref; component?: Ref }[] = [];
+  const walk = (ref: Ref, component: Ref | undefined) => {
+    for (const c of state.tree.children.get(ref)?.values() ?? []) {
+      const t = state.cells.get(c)?.transform.transformer.id;
+      if (t === EngineTransformers.structureRepresentation) out.push({ ref: c, ...(component ? { component } : {}) });
+      else if (t === EngineTransformers.structureFromModel || t === EngineTransformers.structureFromTrajectory)
+        continue;
+      else walk(c, t === EngineTransformers.component ? c : component);
+    }
+  };
+  walk(structure, undefined);
+  return out;
+}
+
+/** A layer's place: its normalized target, scope and kind (the same place again replaces, plugin › Themes › Layers). */
+function placeOf(engine: PluginContext, layer: Pick<StoredLayer, 'kind' | 'target' | 'scope'>): string {
+  return `${layer.kind}|${layer.scope ?? ''}|${componentKey(compileTarget(engine, layer.target.select))}`;
+}
+
+/**
+ * Compiles a structure's layers into the engine's layer cells of its representations, in `b` (a builder of the
+ * caller's edit): per representation in scope and per kind, one cell with the layers in order; a kind with none has no
+ * cell. Writes only what differs; returns whether it wrote anything.
+ */
+export function compileLayers(
+  engine: PluginContext,
+  scene: StructSceneModel,
+  structure: Ref,
+  layers: readonly StoredLayer[],
+  b: ReturnType<PluginContext['build']>,
+): boolean {
+  const state = engine.state.data;
+  const types = new Map<string, ComponentType>();
+  const bundles = new Map<string, StructureElement.Bundle>();
+  let wrote = false;
+  for (const { ref: repr, component } of representationCells(engine, structure)) {
+    const cell = state.cells.get(repr);
+    const source = (cell?.obj?.data as { sourceData?: Structure } | undefined)?.sourceData;
+    if (!cell || !source) continue;
+    const existing = new Map<StyleLayerKind, StateObjectCell>();
+    for (const c of state.tree.children.get(repr)?.values() ?? []) {
+      const child = state.cells.get(c);
+      if (!child?.transform.tags?.includes(LayerCellTag)) continue;
+      const kind = StyleLayerKinds.find((k) => KindTransformers[k] === child.transform.transformer);
+      if (kind) existing.set(kind, child);
+    }
+    for (const kind of StyleLayerKinds) {
+      const entries: object[] = [];
+      for (const layer of layers) {
+        if (layer.kind !== kind || (layer.scope && layer.scope !== component)) continue;
+        let type = types.get(layer.id);
+        if (!type) {
+          type = compileTarget(engine, layer.target.select);
+          types.set(layer.id, type);
+        }
+        // the bundle is resolved on the structure's root: the same for every representation of it
+        const key = `${layer.id}`;
+        let bundle = bundles.get(key);
+        if (!bundle) {
+          bundle = StructureElement.Bundle.fromLoci(lociOf(type, source.root));
+          bundles.set(key, bundle);
+        }
+        entries.push(entryOf(kind, layer.value, bundle));
+      }
+      const current = existing.get(kind);
+      if (entries.length === 0) {
+        if (current) {
+          b.delete(current.transform.ref);
+          wrote = true;
+        }
+        continue;
+      }
+      const params = { layers: entries };
+      if (current) {
+        if (sameValue(current.transform.params, params)) continue;
+        b.to(current.transform.ref).update(params as never);
+      } else {
+        b.to(repr).apply(KindTransformers[kind] as never, params as never, { tags: [LayerCellTag] });
+      }
+      wrote = true;
+    }
+  }
+  return wrote;
+}
+
+/** `plugin.models.looks`' layers: a structure's style layers, in order, each with whether it matches anything. */
+export class StructLayersModel {
+  constructor(
+    private readonly engine: PluginContext,
+    private readonly scene: StructSceneModel,
+  ) {}
+
+  /** The stored layers of a structure now. */
+  stored(structure: Ref): readonly StoredLayer[] {
+    return layersFromTags(this.engine.state.data.cells.get(structure)?.transform.tags);
+  }
+
+  /** The layers now, each with its ref and match (EC-313: one that matches nothing stays, marked). */
+  now(structure: Ref): readonly StyleLayer[] {
+    const data = this.scene.structureData(structure);
+    return this.stored(structure).map((l) => {
+      let matches: 'some' | 'nothing' = 'nothing';
+      try {
+        if (data && !StructureElement.Loci.isEmpty(lociOf(compileTarget(this.engine, l.target.select), data)))
+          matches = 'some';
+      } catch {
+        // a target that no longer compiles (a component it named is gone) matches nothing
+      }
+      return { ...l, ref: layerRef(structure, l.id), structure, matches };
+    });
+  }
+
+  layers(structure: Ref): ReadonlyState<readonly StyleLayer[]> {
+    return derive(this.scene.node(structure), () => this.now(structure));
+  }
+}
+
+/**
+ * A reaction (a behavior once the plugin has them): what a structure with layers shows changed (a switch, a
+ * representation added or rebuilt), so its layers are compiled again onto what is there now. Trigger: the end of a lane
+ * run (a commit or a group), inside its transaction and step, so the compile is part of the run that caused it; effect:
+ * `compileLayers`, for the structures whose objects, representations or layers moved since their last compile.
+ * Compiling what is compiled writes nothing. Returns the work the runner calls (`runs.finish`).
+ */
+export function layerReresolution(ctx: StructFeatureContext): (signal: AbortSignal) => Promise<void> {
+  const { engine } = ctx;
+  const scene = () => ctx.models.scene;
+  /** Per structure, what its last compile saw: a compile again only when any of it moved. */
+  const seen = new Map<Ref, readonly unknown[]>();
+  const signature = (structure: Ref): readonly unknown[] => {
+    const state = engine.state.data;
+    const cell = state.cells.get(structure);
+    const out: unknown[] = [cell?.obj, (cell?.transform.tags ?? []).find(isLayersTag)];
+    for (const r of representationCells(engine, structure)) out.push(r.ref, state.cells.get(r.ref)?.obj);
+    return out;
+  };
+  const same = (a: readonly unknown[] | undefined, b: readonly unknown[]) =>
+    !!a && a.length === b.length && a.every((x, i) => x === b[i]);
+
+  return async () => {
+    const state = engine.state.data;
+    const b = engine.build();
+    let wrote = false;
+    for (const root of scene().roots.value) {
+      if (root.kind !== 'structure') continue;
+      const layers = layersFromTags(state.cells.get(root.id)?.transform.tags);
+      if (layers.length === 0 && !seen.has(root.id)) continue;
+      const sig = signature(root.id);
+      if (same(seen.get(root.id), sig)) continue;
+      wrote = compileLayers(engine, scene(), root.id, layers, b) || wrote;
+      if (layers.length === 0) seen.delete(root.id);
+      else seen.set(root.id, sig);
+    }
+    for (const ref of seen.keys()) if (!state.cells.has(ref)) seen.delete(ref);
+    if (wrote) {
+      await b.commit();
+      // what the compile wrote moved the objects: seen as they are now
+      for (const ref of seen.keys()) seen.set(ref, signature(ref));
+    }
+  };
+}
+
+/** A layer's target and scope from a target input: a component node is its own target, scoped to it. */
+function layerTarget(
+  ctx: StructFeatureContext,
+  input: TargetInput,
+  scope?: Ref,
+): { structures: readonly Ref[]; target: Target; scope?: Ref } {
+  const scene = ctx.models.scene;
+  const target = targetOf(input);
+  if ('bundle' in target.select) {
+    throw codedError('struct.layer.bad-target', 'A layer holds a query, never atoms: write an element-level query');
+  }
+  if ('node' in target.select) {
+    const node = scene.get(target.select.node);
+    const structures = structuresOf(scene, target);
+    if (node?.kind === 'component') {
+      const own = componentTarget(ctx.engine, node.id)!;
+      return { structures, target: { select: own.select }, scope: node.id };
+    }
+    return { structures, target: { select: { all: true } }, ...(scope ? { scope } : {}) };
+  }
+  // the structures resolved now are the layer's: each structure keeps its own
+  return { structures: structuresOf(scene, target), target: { select: target.select }, ...(scope ? { scope } : {}) };
+}
+
+export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
+  const { engine } = ctx;
+  const scene = () => ctx.models.scene;
+  const stored = (s: Ref) => layersFromTags(engine.state.data.cells.get(s)?.transform.tags);
+
+  /** Writes a structure's layers (its tag) and compiles them, in one edit. */
+  const write = async (structure: Ref, layers: readonly StoredLayer[]) => {
+    const cell = engine.state.data.cells.get(structure)!;
+    const b = engine.build();
+    const old = (cell.transform.tags ?? []).filter(isLayersTag);
+    const to = b.to(structure);
+    if (old.length) to.untag(old);
+    const tag = layersTag(layers);
+    if (tag) to.tag(tag);
+    compileLayers(engine, scene(), structure, layers, b);
+    await b.commit();
+    const max = ctx.config.themes.layers.maxPerStructure;
+    if (layers.length > max) {
+      const code = 'struct.layer.many';
+      ctx.report({
+        code,
+        severity: 'warning',
+        message: `${layers.length} style layers on '${scene().get(structure)?.label}': many layers slow updates`,
+      });
+    }
+  };
+
+  const layerOf = (ref: Ref) => {
+    const at = parseLayerRef(ref);
+    const layers = at ? stored(at.structure) : [];
+    const index = at ? layers.findIndex((l) => l.id === at.id) : -1;
+    if (!at || index < 0) throw codedError('struct.layer.not-found', `No style layer '${ref}'`);
+    return { structure: at.structure, layers, index };
+  };
+
+  const add = async (args: { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref }) => {
+    if (args.scope !== undefined && scene().get(args.scope)?.kind !== 'component') {
+      throw codedError('struct.scene.not-found', `No component '${args.scope}'`);
+    }
+    const value = normalizeValue(args.kind, args.value);
+    const { structures, target, scope } = layerTarget(ctx, args.target, args.scope);
+    const refs: Ref[] = [];
+    let changed = false;
+    for (const structure of structures) {
+      const layers = [...stored(structure)];
+      const layer = { kind: args.kind, target, value, ...(scope ? { scope } : {}) };
+      const place = placeOf(engine, layer);
+      const same =
+        ctx.config.themes.layers.samePlace === 'replace' ? layers.findIndex((l) => placeOf(engine, l) === place) : -1;
+      if (same >= 0) {
+        refs.push(layerRef(structure, layers[same].id));
+        if (sameValue(layers[same].value, value)) continue;
+        layers[same] = { ...layers[same], value };
+      } else {
+        const id = `l${layers.reduce((m, l) => Math.max(m, Number(l.id.slice(1)) || 0), 0) + 1}`;
+        layers.push({ id, ...layer });
+        refs.push(layerRef(structure, id));
+      }
+      await write(structure, layers);
+      changed = true;
+    }
+    const data = { ref: refs[0] };
+    if (!changed) return { ...Unchanged('The layer is already so'), data };
+    return {
+      ...Changed(
+        `${args.kind === 'color' ? 'Colored' : `Added a ${args.kind} layer to`} ${refs.length} structure${refs.length === 1 ? '' : 's'}`,
+      ),
+      data,
+    };
+  };
+
+  const color: StructCommand<{ target: TargetInput; color: string | number }, { ref: Ref }> = {
+    id: 'representation.color',
+    title: 'Color',
+    category: 'Representation',
+    effect: 'commit',
+    params: () => ({ target: PD.Value<TargetInput>(''), color: PD.Value<string | number>(0) }),
+    run: (args) => add({ target: args.target, kind: 'color', value: args.color }),
+  };
+
+  const addLayer: StructCommand<
+    { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref },
+    { ref: Ref }
+  > = {
+    id: 'representation.add-layer',
+    title: 'Add style layer',
+    category: 'Representation',
+    effect: 'commit',
+    params: () => ({
+      target: PD.Value<TargetInput>(''),
+      kind: PD.Select<StyleLayerKind>('color', PD.arrayToOptions([...StyleLayerKinds])),
+      value: PD.Value<unknown>(undefined),
+      scope: optional(PD.Text('')),
+    }),
+    run: (args) => add(args),
+  };
+
+  const updateLayer: StructCommand<{ ref: Ref; value?: unknown; target?: TargetInput }> = {
+    id: 'representation.update-layer',
+    title: 'Update style layer',
+    category: 'Representation',
+    effect: 'commit',
+    coalesce: 'representation.update-layer',
+    params: () => ({
+      ref: PD.Text(''),
+      value: optional(PD.Value<unknown>(undefined)),
+      target: optional(PD.Value<TargetInput>('')),
+    }),
+    async run(args) {
+      const { structure, layers, index } = layerOf(args.ref);
+      const layer = layers[index];
+      const next: StoredLayer = {
+        ...layer,
+        ...(args.value !== undefined ? { value: normalizeValue(layer.kind, args.value) } : {}),
+        ...(args.target !== undefined ? { target: layerTarget(ctx, args.target).target } : {}),
+      };
+      if (sameValue(next, layer)) return Unchanged('The layer is already so');
+      const list = [...layers];
+      list[index] = next;
+      await write(structure, list);
+      return Changed(`Updated the ${layer.kind} layer`);
+    },
+  };
+
+  const moveLayer: StructCommand<{ ref: Ref; to: number }> = {
+    id: 'representation.move-layer',
+    title: 'Move style layer',
+    category: 'Representation',
+    effect: 'commit',
+    params: () => ({ ref: PD.Text(''), to: PD.Numeric(0, { min: 0, step: 1 }) }),
+    async run(args) {
+      const { structure, layers, index } = layerOf(args.ref);
+      const to = Math.max(0, Math.min(layers.length - 1, Math.floor(args.to)));
+      if (to === index) return Unchanged('The layer is already there');
+      const list = [...layers];
+      const [layer] = list.splice(index, 1);
+      list.splice(to, 0, layer);
+      await write(structure, list);
+      return Changed(`Moved the ${layer.kind} layer to ${to + 1}`);
+    },
+  };
+
+  const removeLayer: StructCommand<{ ref: Ref }> = {
+    id: 'representation.remove-layer',
+    title: 'Remove style layer',
+    category: 'Representation',
+    effect: 'commit',
+    params: () => ({ ref: PD.Text('') }),
+    async run(args) {
+      const { structure, layers, index } = layerOf(args.ref);
+      await write(
+        structure,
+        layers.filter((_, i) => i !== index),
+      );
+      return Changed(`Removed the ${layers[index].kind} layer`);
+    },
+  };
+
+  const clearLayers: StructCommand<{ target?: TargetInput; structure?: Ref }> = {
+    id: 'representation.clear-layers',
+    title: 'Clear style layers',
+    category: 'Representation',
+    effect: 'commit',
+    params: () => ({ target: optional(PD.Value<TargetInput>('')), structure: optional(PD.Text('')) }),
+    async run(args) {
+      let structures: readonly Ref[];
+      let key: string | undefined;
+      if (args.structure !== undefined) {
+        if (scene().get(args.structure)?.kind !== 'structure')
+          throw codedError('struct.scene.not-found', `No structure '${args.structure}'`);
+        structures = [args.structure];
+      } else if (args.target !== undefined) {
+        const t = layerTarget(ctx, args.target);
+        structures = t.structures;
+        key = componentKey(compileTarget(engine, t.target.select));
+      } else {
+        structures = scene()
+          .roots.value.filter((n) => n.kind === 'structure')
+          .map((n) => n.id);
+      }
+      let removed = 0;
+      for (const s of structures) {
+        const layers = stored(s);
+        const kept = key ? layers.filter((l) => componentKey(compileTarget(engine, l.target.select)) !== key) : [];
+        if (kept.length === layers.length) continue;
+        removed += layers.length - kept.length;
+        await write(s, kept);
+      }
+      if (removed === 0) return Unchanged('No style layers to clear');
+      return Changed(`Cleared ${removed} style layer${removed === 1 ? '' : 's'}`);
+    },
+  };
+
+  return [color, addLayer, updateLayer, moveLayer, removeLayer, clearLayers];
+}

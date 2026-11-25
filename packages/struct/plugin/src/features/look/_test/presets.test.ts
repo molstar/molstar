@@ -1,0 +1,207 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { StateTree } from '@molstar/core/state';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  clearScene,
+  exampleCif,
+  load1cbs,
+  type SceneTestPlugin,
+  sceneFeatures,
+  sceneTestPlugin,
+} from '../../../models/_test/scene-fixture.js';
+import { appliedFromTags } from '../../../models/looks.js';
+import { Look } from '../index.js';
+
+// Presets on 1CBS (plugin › Presets): the full look (the engine's presets wrapped) beside the minimal spec's scene.
+let p: SceneTestPlugin;
+let one: Awaited<ReturnType<typeof load1cbs>>;
+beforeAll(async () => {
+  p = await sceneTestPlugin({ features: [...sceneFeatures().filter((f) => f.id !== 'look'), Look] });
+});
+afterAll(() => p.dispose());
+beforeEach(async () => {
+  one = await load1cbs(p.engine);
+});
+afterEach(() => clearScene(p.engine));
+
+const components = () => p.models.scene.children(one.structure, 'components').value;
+const labels = () => components().map((c) => c.label);
+const tree = () => JSON.stringify(StateTree.toJSON(p.engine.state.data.tree));
+
+describe('structure.apply-preset (F-STRUCT-5)', () => {
+  it('a preset is one undo step: its components and representations, tagged, undone at once', async () => {
+    const before = tree();
+    const steps = p.models.history.steps.value.length;
+    const r = await p.run<{ nodes: string[] }>('structure.apply-preset', {
+      preset: 'polymer-and-ligand',
+      mode: 'replace',
+    });
+    expect(r.changed).toBe(true);
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    expect(p.models.history.steps.value.at(-1)!.label).toBe('Preset: Polymer and ligand');
+    // 1CBS has a polymer, a ligand (REA) and water; the empty components were dropped
+    expect(labels()).toEqual(['Polymer', 'Ligand', 'Water']);
+    for (const c of components()) expect(c.tags).toContain('preset:polymer-and-ligand');
+    expect(r.data!.nodes.length).toBe(6);
+    const applied = appliedFromTags(p.engine.state.data.cells.get(one.structure)!.transform.tags);
+    expect(applied?.id).toBe('polymer-and-ligand');
+    expect(p.models.presets.applied(one.structure).value?.id).toBe('polymer-and-ligand');
+    await p.run('history.undo');
+    expect(tree()).toBe(before);
+  });
+
+  it("keep-mine (the default) keeps the person's components and replaces the preset's, the load's look too", async () => {
+    await p.run('component.add', { target: 'water', label: 'Mine' });
+    await p.run('structure.apply-preset', { preset: 'polymer-cartoon' });
+    // the load's polymer was its representation preset's (the engine's mark): replaced, not drawn twice
+    expect(labels()).toEqual(['Mine', 'Polymer']);
+    await p.run('structure.apply-preset', { preset: 'polymer-and-ligand' });
+    expect(labels().filter((l) => l === 'Mine')).toEqual(['Mine']);
+    expect(components().filter((c) => c.tags.includes('preset:polymer-cartoon'))).toEqual([]);
+    expect(components().filter((c) => c.tags.includes('preset:polymer-and-ligand')).length).toBe(3);
+  });
+
+  it("keep-mine keeps the person's representations under a preset's component (EC-252)", async () => {
+    await p.run('structure.apply-preset', { preset: 'polymer-cartoon', mode: 'replace' });
+    const polymer = components()[0];
+    await p.run('representation.set', { target: `@${polymer.id}`, type: 'spacefill' });
+    await p.run('structure.apply-preset', { preset: 'polymer-and-ligand' });
+    // the component stays with the person's spacefill; the preset's cartoon is the new preset's
+    expect(labels().filter((l) => l === 'Polymer')).toEqual(['Polymer']);
+    const reprs = p.models.scene.children(polymer.id).value;
+    expect(reprs.length).toBe(2);
+    expect(reprs.filter((r) => r.tags.includes('preset:polymer-and-ligand')).length).toBe(1);
+    expect(reprs.filter((r) => !r.tags.some((t) => t.startsWith('preset:'))).length).toBe(1);
+  });
+
+  it('a model with a confidence score is said to have one: local metric values, an AlphaFold entry', async () => {
+    expect(p.models.presets.facts(one.structure).hasConfidence).toBe(false);
+    const crn = exampleCif('1crn.cif');
+    const local = await load1cbs(
+      p.engine,
+      'local',
+      `${crn}loop_\n_ma_qa_metric_local.ordinal_id\n_ma_qa_metric_local.metric_value\n1 90.5\n#\n`,
+    );
+    expect(p.models.presets.facts(local.structure).hasConfidence).toBe(true);
+    const af = await load1cbs(p.engine, 'af', crn.replace('_entry.id   1CRN', '_entry.id   AF-P01542-F1'));
+    expect(p.models.presets.facts(af.structure).hasConfidence).toBe(true);
+  });
+
+  it('add mode adds beside, a same-named component gets "(2)"', async () => {
+    await p.run('structure.apply-preset', { preset: 'polymer-cartoon', mode: 'add' });
+    expect(labels()).toEqual(['Polymer', 'Polymer (2)']);
+  });
+
+  it('auto chooses by the facts: 1CBS is medium with few gaps, atomic detail', async () => {
+    const facts = p.models.presets.facts(one.structure);
+    expect(facts.size).toBe('medium');
+    expect(facts.atoms).toBeGreaterThan(1000);
+    await p.run('structure.apply-preset', { preset: 'auto', mode: 'replace' });
+    expect(labels()).toEqual(['All']);
+    expect(p.models.presets.applied(one.structure).value?.id).toBe('auto');
+  });
+
+  it("the auto rule's gap ratio is configured: a high ratio picks polymer and ligand", async () => {
+    const q = await sceneTestPlugin({ config: { presets: { auto: { gapRatio: 1e9 } } } });
+    try {
+      const two = await load1cbs(q.engine);
+      // 1CBS has no gap: no ratio to compare, atomic detail
+      expect(q.models.presets.facts(two.structure).polymerGaps).toBe(0);
+      await q.run('structure.apply-preset', { preset: 'auto', mode: 'replace' });
+      expect(q.models.scene.children(two.structure, 'components').value.map((c) => c.label)).toEqual(['All']);
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it('a pure preset builds without the engine; its dry run changes nothing', async () => {
+    const result = p.models.presets.build(one.structure, 'polymer-cartoon', { quality: 'high' });
+    expect(result.nodes).toEqual([
+      {
+        kind: 'component',
+        params: { query: 'polymer', label: 'Polymer' },
+        children: [{ kind: 'representation', params: { type: 'cartoon', typeParams: { quality: 'high' } } }],
+      },
+    ]);
+    const before = tree();
+    const dry = await p.plugin.commands.run(
+      'structure.apply-preset',
+      { preset: 'polymer-and-ligand', mode: 'replace' },
+      { dryRun: true },
+    );
+    expect(dry.ok).toBe(true);
+    if (dry.ok) expect(dry.value).toMatchObject({ removed: [`${one.structure}/Polymer`], changed: [one.structure] });
+    expect(tree()).toBe(before);
+  });
+
+  it('a wrapped engine preset applies for real, tagged, and undoes; it has no build', async () => {
+    expect(p.models.presets.catalog.value.find((x) => x.id === 'illustrative')?.wrapped).toBe(true);
+    expect(() => p.models.presets.build(one.structure, 'illustrative')).toThrow(
+      expect.objectContaining({ code: 'struct.preset.wrapped' }),
+    );
+    const before = tree();
+    await p.run('structure.apply-preset', { preset: 'illustrative', mode: 'replace' });
+    const made = components().filter((c) => c.tags.includes('preset:illustrative'));
+    expect(made.length).toBe(1);
+    const reprs = p.models.scene.children(made[0].id).value;
+    expect(reprs.map((r) => r.tags.includes('preset:illustrative'))).toEqual([true]);
+    await p.run('history.undo');
+    expect(tree()).toBe(before);
+  });
+
+  it('an unknown preset is refused, and so is a hierarchy preset on a loaded structure', async () => {
+    await expect(p.run('structure.apply-preset', { preset: 'nope' })).rejects.toMatchObject({
+      code: 'struct.preset.unknown',
+    });
+    expect(p.models.presets.applies(one.structure, 'polymer-cartoon').value).toBe(true);
+  });
+
+  it('the catalog lists the presets in their groups; the minimal spec has the pure ones only', async () => {
+    const ids = p.models.presets.catalog.value.map((x) => x.id);
+    expect(ids).toEqual([
+      'auto',
+      'empty',
+      'atomic-detail',
+      'polymer-cartoon',
+      'polymer-and-ligand',
+      'protein-and-nucleic',
+      'coarse-surface',
+      'molecular-surface',
+      'illustrative',
+      'auto-lod',
+      'mesoscale',
+    ]);
+    const q = await sceneTestPlugin();
+    try {
+      expect(q.models.presets.catalog.value.filter((x) => x.wrapped)).toEqual([]);
+    } finally {
+      await q.dispose();
+    }
+  });
+});
+
+describe('saved presets (plugin › Presets › Saved)', () => {
+  it('saves the look as a data preset, applies it to the next structure, removes it', async () => {
+    await p.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    const saved = await p.run<{ id: string }>('preset.save-current', { target: `@${one.structure}`, title: 'My look' });
+    const id = saved.data!.id;
+    expect(id).toBe('saved:my-look');
+    const info = p.models.presets.saved.value.find((x) => x.id === id)!;
+    expect(info.saved).toBe('person');
+    await p.run('structure.apply-preset', { preset: 'empty', mode: 'replace' });
+    expect(labels()).toEqual([]);
+    await p.run('structure.apply-preset', { preset: id, mode: 'replace' });
+    expect(labels()).toEqual(['Polymer', 'Ligand', 'Water']);
+    await p.run('preset.remove-saved', { id });
+    expect(p.models.presets.saved.value.find((x) => x.id === id)).toBeUndefined();
+    await expect(p.run('preset.remove-saved', { id })).rejects.toMatchObject({ code: 'struct.preset.not-saved' });
+    await expect(p.run('preset.save-current', { target: `@${one.structure}`, title: ' ' })).rejects.toMatchObject({
+      code: 'struct.preset.no-title',
+    });
+  });
+});

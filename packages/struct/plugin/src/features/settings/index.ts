@@ -82,6 +82,11 @@ declare module '../../commands/types.js' {
 /** Each plugin's part, by its composed config (one object per plugin). */
 const Parts = new WeakMap<StructPluginConfig, SettingsPart>();
 
+/** The stores of the plugin composed with `config` (what another built-in feature keeps items in: saved presets). */
+export function storesOf(config: StructPluginConfig): StructStores | undefined {
+  return Parts.get(config)?.stores;
+}
+
 /**
  * The settings feature: the stores over `ctx.storage` and `ctx.persistKey`, the settings model over the composed
  * features' `settings` params (keys and layout always), the `settings.*` and `storage.*` commands; what is kept is read

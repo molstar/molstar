@@ -12,6 +12,7 @@ import { isProductionMode } from '@molstar/core/util/debug';
 import { type PersistenceConfig, PersistenceConfigDefaults } from './persistence/stores.js';
 import { type SecurityConfig, SecurityConfigDefaults } from './security/config.js';
 import { DefaultSceneConfig, type SceneConfig } from './models/scene-config.js';
+import { DefaultLookConfig, type LookConfig } from './models/look-config.js';
 import { DefaultSelectionConfig, type SelectionConfig } from './selection/config.js';
 import { type SessionConfig, SessionConfigDefaults } from './session/types.js';
 
@@ -94,7 +95,8 @@ export type StructPluginConfig = CoreConfig &
   PersistenceConfig &
   SceneConfig &
   SelectionConfig &
-  SessionConfig;
+  SessionConfig &
+  LookConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -125,6 +127,7 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     ...DefaultSceneConfig(),
     ...DefaultSelectionConfig(),
     ...SessionConfigDefaults(),
+    ...DefaultLookConfig(),
   };
 }
 

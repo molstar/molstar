@@ -387,6 +387,100 @@ export const SceneCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** Presets, themes, layers and the look (plugin › Presets, plugin › Themes). */
+export const LookCodes = {
+  'struct.preset.unknown': {
+    class: 'invalid',
+    message: 'No preset "{id}"',
+    when: '`structure.apply-preset` of an id the registry lacks',
+  },
+  'struct.preset.not-applicable': {
+    class: 'invalid',
+    message: '{reason}',
+    when: 'a preset whose `applies` refuses a structure (its reason), a hierarchy preset on a loaded structure',
+  },
+  'struct.preset.wrapped': {
+    class: 'failed',
+    message: '"{id}" is an engine preset: it applies for real, with no preview',
+    when: 'a build or a dry run of a wrapped preset',
+  },
+  'struct.preset.failed': {
+    class: 'failed',
+    message: 'The preset failed: {message}',
+    when: 'a preset whose build or apply threw (nothing is left changed)',
+  },
+  'struct.preset.missing-type': {
+    class: 'issue',
+    message: 'No representation type "{type}": skipped',
+    when: 'a preset naming a representation type not composed (a warning)',
+  },
+  'struct.preset.missing-theme': {
+    class: 'issue',
+    message: 'No color theme "{name}": the representation\'s default is used',
+    when: "a preset naming a color theme not composed (auto's quality theme without its extension; a warning)",
+  },
+  'struct.preset.no-title': {
+    class: 'invalid',
+    message: 'A saved preset needs a title',
+    when: '`preset.save-current` with an empty title',
+  },
+  'struct.preset.not-kept': {
+    class: 'issue',
+    message: 'Not kept (no query to write them as): {labels}',
+    when: '`preset.save-current` of components whose targets do not generalize (info)',
+  },
+  'struct.preset.not-saved': {
+    class: 'not-found',
+    message: 'No saved preset "{id}" of yours',
+    when: '`preset.remove-saved` of an app preset or an unknown one',
+  },
+  'struct.theme.unknown': {
+    class: 'invalid',
+    message: 'No color theme "{name}"',
+    when: '`color-by` or a preview of a theme not composed',
+  },
+  'struct.theme.not-applicable': {
+    class: 'invalid',
+    message: '"{label}" does not apply here',
+    when: '`color-by` of a theme that applies to none of the target structures (`data.field`), an annotation the structure lacks (EC-310)',
+  },
+  'struct.theme.no-representation': {
+    class: 'failed',
+    message: 'Nothing shown there to color',
+    when: '`color-by` of a target with no representation',
+  },
+  'struct.theme.bad-palette': {
+    class: 'invalid',
+    message: 'No palette "{palette}"',
+    when: '`set-palette` of an unknown name or a list with a non-color',
+  },
+  'struct.layer.bad-value': {
+    class: 'invalid',
+    message: 'A {kind} layer value is {what}',
+    when: 'a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)',
+  },
+  'struct.layer.bad-target': {
+    class: 'invalid',
+    message: 'A layer holds a query, never atoms',
+    when: 'a layer over a bundle (a layer re-resolves on a structure change)',
+  },
+  'struct.layer.not-found': {
+    class: 'not-found',
+    message: 'No style layer "{ref}"',
+    when: 'a layer command naming a layer that is not there',
+  },
+  'struct.layer.many': {
+    class: 'issue',
+    message: '{count} style layers on "{label}": many layers slow updates',
+    when: 'past `config.themes.layers.maxPerStructure` (a warning, never a refusal)',
+  },
+  'struct.look.bad-value': {
+    class: 'invalid',
+    message: '{problem}',
+    when: '`look.set` with an unknown key or a value its param refuses (`data.field`)',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** The session and its story (plugin › Session). */
 export const SessionCodes = {
   'struct.session.source': {
@@ -617,6 +711,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...SceneCodes,
   ...SelectionCodes,
   ...SessionCodes,
+  ...LookCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

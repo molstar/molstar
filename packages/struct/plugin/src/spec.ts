@@ -20,8 +20,8 @@ import type { EngineDataChange } from './engine/bridge.js';
 import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
-import type { StructCommandManager } from './commands/table.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
+import type { StructCommandManager } from './commands/table.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type { AssetReadSeam, StructClock, StructStorage } from './engine/ports.js';
 import type { FeatureSession } from './session/types.js';
@@ -32,6 +32,8 @@ import { Core } from './features/core/index.js';
 import { Security } from './features/security/index.js';
 import { Settings } from './features/settings/index.js';
 import { Data } from './features/data/index.js';
+import { Look } from './features/look/index.js';
+import type { StructPreset } from './features/look/presets.js';
 import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
 import { Structure } from './features/structure/index.js';
@@ -77,10 +79,19 @@ export interface StructFeatureContext extends StructExtensionContext {
     scope(): RunScope | undefined;
     /** The assets each run reads through, bound to its scope (the security feature's `forScope`). */
     scopeAssets(provider: (scope: RunScope) => AssetManager): () => void;
+    /**
+     * Work every lane run (a commit or a group) does after its own, inside its transaction and step (plugin ›
+     * Commands › Runner): what a feature keeps derived in the document (style layers' compiled cells). The returned
+     * function removes it.
+     */
+    finish(work: (signal: AbortSignal) => Promise<void>): () => void;
     /** Runs `work` with the lane run's reads judged in a narrower scope (an open's: its file's), never a wider one. */
     narrow<T>(scope: RunScope, work: () => Promise<T>): Promise<T>;
   };
-  /** The plugin's commands: what a feature runs on a person's or a link's behalf (a step's on-load links). */
+  /**
+   * The plugin's commands: what a feature runs on a person's or a link's behalf (a step's on-load links), and how a lane
+   * command composes others (a `group` joined by its run's own signal, plugin › Commands).
+   */
   readonly commands: StructCommandManager;
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
@@ -129,6 +140,8 @@ export interface StructFeature {
   readonly groups?: readonly CommandGroup[];
   /** A group in `plugin.models.settings`. */
   readonly settings?: PD.Params;
+  /** Presets it adds to the registry (plugin › Presets): the look feature reads them from the composed features. */
+  readonly presets?: readonly StructPreset[];
   /** Wiring, awaited before creation resolves; returns its disposal. */
   init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
   /** What it brings to the session (plugin › Session): the transformers it builds through, its kinds, v5 translators. */
@@ -229,6 +242,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Measurement,
       Session,
       Snapshots,
+      Look,
     ],
     extensions: [],
   };
@@ -238,7 +252,20 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
 export function MinimalStructPluginSpec(): StructPluginSpec {
   // the read policy wraps the assets port and the settings are always there (plugin › Composition, Built-in features)
   return {
-    features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera, Session, Snapshots],
+    features: [
+      Core,
+      Security,
+      Settings,
+      Data,
+      Scene,
+      Structure,
+      Component,
+      Representation,
+      Camera,
+      Session,
+      Snapshots,
+      Look.with({ wrapped: false }),
+    ],
   };
 }
 

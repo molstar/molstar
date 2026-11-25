@@ -1,0 +1,84 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A structure's facts for presets (plugin › Presets): counts, entity kinds, gaps, carbohydrates, a confidence score,
+// the space group, the size class by the configured thresholds. One pass over the structure's models, cached by the
+// scene node's version (`LookFactsCache`).
+
+import { SpacegroupCell } from '@molstar/core/math/geometry';
+import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
+import { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { StructureFacts, StructureSize } from '../features/look/presets.js';
+import type { SizeThresholds } from './look-config.js';
+import type { Ref } from './scene-types.js';
+
+const Sizes: readonly StructureSize[] = ['small', 'medium', 'large', 'huge', 'gigantic'];
+
+/** Entities in at least this many copies, of at least this many kinds: a mesoscale model (the engine's notion). */
+const MesoscaleEntities = 50;
+
+type Category = { _rowCount?: number; mode?: { value(i: number): string } } | undefined;
+
+/**
+ * Whether a model carries a per-residue confidence score (a predicted model's, F-LOAD-1), read from its source data:
+ * ModelCIF's local QA metric values (Model Archive, AlphaFold DB's mmCIF), a ModelCIF metric declared local (its values
+ * elsewhere), or an AlphaFold DB entry (`AF-…`: the pLDDT in the B-factor column, its PDB files carrying no metric).
+ */
+export function hasConfidenceScore(structure: Structure): boolean {
+  for (const m of structure.models) {
+    const db = (m.sourceData as { data?: { db?: Record<string, Category> } }).data?.db;
+    if ((db?.ma_qa_metric_local?._rowCount ?? 0) > 0) return true;
+    const metric = db?.ma_qa_metric;
+    for (let i = 0; i < (metric?._rowCount ?? 0); i++) if (metric?.mode?.value(i) === 'local') return true;
+    if (/^AF-/i.test(m.entryId)) return true;
+  }
+  return false;
+}
+
+export function structureFacts(structure: Structure, thresholds: SizeThresholds | 'engine'): StructureFacts {
+  const kinds = new Set<string>();
+  let entities = 0;
+  for (const m of structure.models) {
+    const types = m.entities.data.type;
+    for (let i = 0; i < m.entities.data._rowCount; i++) kinds.add(types.value(i));
+    entities += m.entities.data._rowCount;
+  }
+  const symmetry = ModelSymmetry.Provider.get(structure.models[0]);
+  const cell = symmetry?.spacegroup.cell;
+  const size = Structure.getSize(structure, thresholds === 'engine' ? Structure.DefaultSizeThresholds : thresholds);
+  return {
+    atoms: structure.elementCount,
+    residues: structure.atomicResidueCount,
+    polymerResidues: structure.polymerResidueCount,
+    polymerGaps: structure.polymerGapCount,
+    entityKinds: [...kinds],
+    hasCarbohydrates: kinds.has('branched'),
+    hasConfidence: hasConfidenceScore(structure),
+    ...(cell && !SpacegroupCell.isZero(cell) ? { spaceGroup: symmetry.spacegroup.name } : {}),
+    models: structure.models.length,
+    mesoscale: entities >= MesoscaleEntities && structure.units.length >= MesoscaleEntities,
+    coarse: structure.isCoarseGrained,
+    size: Sizes[size],
+  };
+}
+
+/** Facts per structure, kept for one version of its node. */
+export class LookFactsCache {
+  readonly #cache = new Map<Ref, { version: number; facts: StructureFacts }>();
+
+  get(ref: Ref, version: number, compute: () => StructureFacts): StructureFacts {
+    const hit = this.#cache.get(ref);
+    if (hit && hit.version === version) return hit.facts;
+    const facts = compute();
+    this.#cache.set(ref, { version, facts });
+    return facts;
+  }
+
+  /** Structures no longer in the scene. */
+  retain(refs: ReadonlySet<Ref>) {
+    for (const ref of this.#cache.keys()) if (!refs.has(ref)) this.#cache.delete(ref);
+  }
+}
