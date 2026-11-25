@@ -18,6 +18,7 @@ import { BloomPass } from './bloom.js';
 import { MultiSamplePass, MultiSampleParams, MultiSampleHelper } from './multi-sample.js';
 import { createSupportedPropsLimiter } from './supported-props.js';
 import { Camera } from '../camera.js';
+import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Viewport } from '../camera/util.js';
 import { PixelData } from '@molstar/core/util/image';
 import type { Helper } from '../helper/helper.js';
@@ -35,7 +36,7 @@ import { ShaderManager } from '../helper/shader-manager.js';
 import type { RenderContext } from '../util.js';
 import { createPrepareBuilder, type PassBuilder } from './pass-builder.js';
 import { PassTargets } from './pass-targets.js';
-import { type ImageRect, type ImageTileGrid, ImageTiles } from './image-tiles.js';
+import { type ImageRect, type ImageTileGrid, ImageTiles, type TileEffects } from './image-tiles.js';
 
 export const ImageParams = {
   transparentBackground: PD.Boolean(false),
@@ -387,16 +388,24 @@ export class ImagePass {
     return ImagePass.untileable(this.props, this.scene);
   }
 
+  /** The screen-space effects on in `props`, by what decides their reach (`ImageTiles.reach`) */
+  static tileEffects(props: Pick<ImageProps, 'postprocessing'>): TileEffects {
+    const { occlusion, shadow, outline } = props.postprocessing;
+    return {
+      ...(occlusion.name === 'on' ? { occlusion: occlusion.params } : {}),
+      ...(shadow.name === 'on' ? { shadow: shadow.params } : {}),
+      ...(outline.name === 'on' ? { outline: outline.params } : {}),
+    };
+  }
+
   /**
-   * The overlap tiles need for the screen-space effects on in `props`, at least `floor`: occlusion's blur kernel and
-   * outline's scale, in pixels, with a margin
+   * The overlap tiles need for the screen-space effects on in `props`, at least `floor`, in pixels: each effect's reach
+   * (`ImageTiles.reach`) at `ppu` pixels per world unit (`ImageTiles.pixelsPerUnit`; without it, only the blur and
+   * the outline's scale count)
    */
-  static tileOverlap(props: Pick<ImageProps, 'postprocessing'>, floor = MinTileOverlap) {
-    const { occlusion, outline } = props.postprocessing;
-    let px = floor;
-    if (occlusion.name === 'on') px = Math.max(px, 2 * occlusion.params.blurKernelSize);
-    if (outline.name === 'on') px = Math.max(px, 4 * Math.ceil(outline.params.scale));
-    return px;
+  static tileOverlap(props: Pick<ImageProps, 'postprocessing'>, floor = MinTileOverlap, ppu = 0) {
+    const r = ImageTiles.reach(ImagePass.tileEffects(props), ppu);
+    return Math.max(floor, r.occlusion ?? 0, r.shadow ?? 0, r.outline ?? 0);
   }
 
   /**
@@ -414,7 +423,19 @@ export class ImagePass {
     const region = options?.region ?? { x: 0, y: 0, width, height };
     const device = ImagePass.maxTargetSize(this.graphics);
     const maxSide = Math.min(options?.maxTargetSize ?? device, device);
-    const overlap = options?.overlap ?? ImagePass.tileOverlap(this.props);
+    const s = this.camera.state;
+    const ppu = ImageTiles.pixelsPerUnit({
+      distance: Vec3.distance(s.position, s.target),
+      radius: s.radius,
+      near: this.camera.near,
+      fov: s.fov,
+      mode: s.mode,
+      frameHeight: height,
+    });
+    const overlap = Math.min(
+      options?.overlap ?? ImagePass.tileOverlap(this.props, MinTileOverlap, ppu),
+      ImageTiles.maxOverlap(maxSide),
+    );
     const grid = ImageTiles.grid(width, height, maxSide, overlap);
 
     if (grid.tiles.length === 1) {

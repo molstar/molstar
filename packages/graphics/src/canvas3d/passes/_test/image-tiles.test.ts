@@ -143,13 +143,25 @@ describe('what tiles', () => {
         ...props.postprocessing,
         bloom: { name: 'on', params: { mode: 'luminosity' } },
         dof: { name: 'on', params: {} },
-        occlusion: { name: 'on', params: { blurKernelSize: 41 } },
+        occlusion: { name: 'on', params: { radius: 5, blurKernelSize: 41, resolutionScale: 0.5 } },
+        shadow: { name: 'on', params: { maxDistance: 3 } },
         outline: { name: 'on', params: { scale: 3 } },
       },
       illumination: { ...props.illumination, enabled: true },
     } as unknown as typeof props;
     expect(ImagePass.untileable(on, { emissiveAverage: 0 })).toEqual(['bloom', 'dof', 'illumination']);
     expect(ImagePass.tileOverlap(props, 64)).toBe(64);
+    // without a camera only the blur (41 at half resolution) and the outline's scale count
     expect(ImagePass.tileOverlap(on, 16)).toBe(82);
+    // at 10 px a world unit occlusion's sample radius (2^5) reaches 320 px past its blur; shadow's march 30 px
+    expect(ImageTiles.reach(ImagePass.tileEffects(on), 10)).toEqual({ occlusion: 402, shadow: 30, outline: 12 });
+    expect(ImagePass.tileOverlap(on, 16, 10)).toBe(402);
+  });
+
+  it('pixels per world unit at the nearest depth drawn; a tile keeps a quarter of itself', () => {
+    const v = { distance: 100, radius: 50, near: 1, fov: Math.PI / 2, frameHeight: 1000 } as const;
+    expect(ImageTiles.pixelsPerUnit({ ...v, mode: 'perspective' })).toBeCloseTo(10);
+    expect(ImageTiles.pixelsPerUnit({ ...v, mode: 'orthographic' })).toBeCloseTo(5);
+    expect(ImageTiles.maxOverlap(4096)).toBe(1536);
   });
 });

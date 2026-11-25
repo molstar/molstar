@@ -32,7 +32,67 @@ export interface ImageTileGrid {
   readonly tiles: readonly ImageTile[];
 }
 
+/** Where a frame's camera is, for the screen reach of effects measured in world units */
+export interface TileView {
+  /** From the camera to its target */
+  readonly distance: number;
+  /** The camera's radius about its target (the near clipping follows it) */
+  readonly radius: number;
+  /** The near plane's distance */
+  readonly near: number;
+  /** Radians, vertical */
+  readonly fov: number;
+  readonly mode: 'perspective' | 'orthographic';
+  /** The frame's height in pixels */
+  readonly frameHeight: number;
+}
+
+/** The screen-space effects' parameters that decide how far they reach */
+export interface TileEffects {
+  readonly occlusion?: {
+    readonly radius: number;
+    readonly multiScale?: { readonly name: string; readonly params?: { readonly levels?: readonly { radius: number }[] } };
+    readonly blurKernelSize: number;
+    readonly resolutionScale: number;
+  };
+  readonly shadow?: { readonly maxDistance: number };
+  readonly outline?: { readonly scale: number };
+}
+
 export namespace ImageTiles {
+  /**
+   * Pixels per world unit at the nearest depth drawn (the near plane, or the camera's radius short of its target):
+   * what an effect's world-space reach covers on screen at its widest
+   */
+  export function pixelsPerUnit(v: TileView): number {
+    const half = Math.tan(v.fov / 2);
+    const depth = v.mode === 'orthographic' ? v.distance : Math.max(v.near, v.distance - v.radius, 1e-3);
+    return v.frameHeight / (2 * half * depth);
+  }
+
+  /**
+   * How far each effect on reads past a pixel, in pixels of the frame: occlusion's sample radius (2^radius, the largest
+   * level when multi-scale) projected and its blur at its resolution; shadow's ray march (its maximum distance)
+   * projected; outline's scale
+   */
+  export function reach(effects: TileEffects, ppu: number): { occlusion?: number; shadow?: number; outline?: number } {
+    const out: { occlusion?: number; shadow?: number; outline?: number } = {};
+    const o = effects.occlusion;
+    if (o) {
+      const levels = o.multiScale?.name === 'on' ? (o.multiScale.params?.levels ?? []) : [];
+      const r = Math.max(o.radius, ...levels.map((l) => l.radius));
+      out.occlusion = Math.ceil(Math.pow(2, r) * ppu + o.blurKernelSize / Math.max(o.resolutionScale, 0.1));
+    }
+    if (effects.shadow) out.shadow = Math.ceil(effects.shadow.maxDistance * ppu);
+    if (effects.outline) out.outline = 4 * Math.ceil(effects.outline.scale);
+    return out;
+  }
+
+  /** The widest overlap a tile of `maxSide` takes: a quarter of it stays its own */
+  export function maxOverlap(maxSide: number) {
+    return Math.floor((maxSide * 3) / 8);
+  }
+
   /**
    * The tile grid of a `width` × `height` frame rendered on targets of at most `maxSide` a side: one tile when the frame
    * fits, else tiles whose rendered part reaches `overlap` pixels past their own on every side inside the frame, so
