@@ -9,7 +9,19 @@
 // structure changes (an assembly, a model). The target itself is kept on the cell (`struct:target:` tag) for its
 // text and its combinations; params alone give it back too.
 
-import { StructureSelectionQueries } from '@molstar/plugin/state/queries/structure/catalog';
+import { all } from '@molstar/plugin/state/queries/structure/basic';
+import { nonStandardPolymer } from '@molstar/plugin/state/queries/structure/residue';
+import {
+  branched,
+  coarse,
+  ion,
+  ligand,
+  lipid,
+  nucleic,
+  polymer,
+  protein,
+  water,
+} from '@molstar/plugin/state/queries/structure/type';
 import { StaticStructureComponentTypes } from '@molstar/plugin/state/helpers/structure-component';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
@@ -57,8 +69,20 @@ const KeywordAliases: Readonly<Record<string, string>> = {
 };
 const StaticKeywords = new Set<string>(StaticStructureComponentTypes);
 
-const Queries = StructureSelectionQueries as unknown as Record<string, { expression: ScriptExpression } | undefined>;
-const KeywordQueries: Readonly<Record<string, string>> = { 'non-standard': 'nonStandardPolymer' };
+/** Each static keyword's query, for combinations (the engine's selection queries). */
+const Queries: Readonly<Record<string, { readonly expression: unknown } | undefined>> = {
+  all,
+  polymer,
+  protein,
+  nucleic,
+  water,
+  ion,
+  lipid,
+  branched,
+  ligand,
+  coarse,
+  'non-standard': nonStandardPolymer,
+};
 
 /**
  * A target's text forms a component reads without the target reader: a keyword, `all`, `@<node>`, a MolScript query
@@ -105,9 +129,9 @@ export function toExpression(type: ComponentType): ScriptExpression {
     case 'expression':
       return type.params;
     case 'static': {
-      const q = Queries[KeywordQueries[type.params] ?? type.params];
+      const q = Queries[type.params];
       if (!q) throw codedError('struct.target.cannot-combine', `'${type.params}' cannot be combined`);
-      return q.expression;
+      return q.expression as ScriptExpression;
     }
     case 'bundle':
       return StructureElement.Bundle.toExpression(type.params) as ScriptExpression;
