@@ -75,7 +75,7 @@ export const ComposeCodes = {
   'struct.compose.duplicate-settings-area': {
     class: 'error',
     message: 'Two features give the settings area "{area}"',
-    when: 'creation: two features with one `settingsArea` (or id)',
+    when: 'creation',
   },
   'struct.compose.duplicate-model': {
     class: 'error',
@@ -758,42 +758,42 @@ export const CanvasCodes = {
   'struct.canvas.unknown-item': {
     class: 'invalid',
     message: 'No look item "{item}"',
-    when: '`canvas.set` naming a section or item the look lacks (`data.allowed`)',
+    when: '`canvas.set`',
   },
   'struct.export.bad-size': {
     class: 'invalid',
     message: 'No image size "{size}"',
-    when: '`export.image` with a size not offered, or under `config.export.crop.minPx` a side',
+    when: '`export.image`: size',
   },
   'struct.export.too-large': {
     class: 'invalid',
     message: '{width} × {height} is past the bound of {maxPixels} pixels',
-    when: '`export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)',
+    when: '`export.image`: maxPixels',
   },
   'struct.export.bad-crop': {
     class: 'invalid',
     message: 'A crop is a box inside the frame, at least {minPx} px a side',
-    when: '`export.image` with a crop outside the frame or under `config.export.crop.minPx`',
+    when: '`export.image`: crop',
   },
   'struct.export.untileable': {
     class: 'invalid',
     message: 'A tiled image cannot draw {off}',
-    when: '`export.image` tiled with bloom, depth of field or illumination on and `config.export.tile.untileable`: `refuse`',
+    when: '`export.image`: tiled, refuse',
   },
   'struct.export.busy': {
     class: 'blocked',
     message: 'An image is being exported',
-    when: '`export.image` while one runs and `config.export.queue`: `refuse`',
+    when: '`export.image`: queue refuse',
   },
   'struct.export.effects-off': {
     class: 'issue',
     message: 'Turned off for a tiled image: {off}',
-    when: 'a tiled `export.image` with effects that cannot tile (`config.export.tile.untileable`: `off`), once',
+    when: 'a tiled `export.image`',
   },
   'struct.export.format-unsupported': {
     class: 'failed',
     message: 'No {format} encoder here: use png or rgba',
-    when: '`export.image` as JPEG or WebP where the platform has no encoder (Node)',
+    when: '`export.image`: no encoder',
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
