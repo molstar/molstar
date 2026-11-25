@@ -7,3 +7,5 @@
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.
 - **Per-args `coalesce` keys** (`representation.update`: one undo step per ref and path).
 - **`@molstar/seqx-viewer` headless subpaths** allowed by the plugin's layer rule when SEQ adds them.
+- **`@molstar/ui`'s commands pull 72 kB of `@molstar/core`** (linear algebra, color, zip) through `param-definition`: a
+  lighter import path in core, a slice-2 lane with its own measurement (slice-1's GATE 1).

@@ -306,3 +306,6 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
   SCENE's merge.
 - 2026-11-25, stage A's fix point runs before GATE 1 (the checklist has it after): its seven items were known at the
   last merge, and the gate's sheet reads a tree without known order failures.
+- 2026-11-25, GATE 1 answered (the author: "As recommended", [gate-1.md](gate-1.md)): stage A's amendments to the frozen
+  API accepted; redirects fail closed until slice-2; a lighter `param-definition` import path in core is a slice-2
+  lane; wave 3 (SESS, LOOK, SEL) starts.
