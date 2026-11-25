@@ -1,7 +1,8 @@
 # Drafts: the review as a whole
 
 The twenty-four drafts of `foundations`, provisional, reviewed together before any is promoted into `design/`. Read in
-this order; each draft's own Gate questions section has the detail and the recommendation.
+this order. Gate 0 is answered ([../gate-0.md](../gate-0.md): as recommended, configurable when in doubt) and each
+draft says what is decided.
 
 | Draft | Covers |
 |---|---|
@@ -77,63 +78,10 @@ the canvas toolbar as one compact pill (B7; views, Stage chrome); the export car
 preview of the frame with Auto-crop, superseding the frame drawn only on the canvas (views, Export; canvas;
 features; extensions).
 
-## The questions, by weight
+## Gate 0
 
-**Shape-setting** (they change several drafts):
-
-1. One command definition per operation, no separate operation layer; `plugin.api` generated from it, typed results
-   (commands).
-2. Two click modes on the canvas (Interact: a click focuses, modifiers select; Select) or one (a click selects, a
-   double click focuses) (ux-principles).
-3. One serializable `Target` everywhere; `Loci` only from a `loci` entry and inside the hover path (selection).
-4. A component is a target (a query, an address list), a bundle only past a limit (scene-model).
-5. Named selections are committed and replace "groups"; focus transient, with "Keep this view" (selection, views).
-6. Events and states by one rule: an event for every interaction, a state where it has a current value; observe-only,
-   behavior through bindings (events).
-7. Every read carries an origin and is judged by a policy-checking asset manager (security).
-8. The canvas's look is the session's, its device settings are preferences (canvas).
-9. Style layers as plugin-owned `struct:layer` nodes over targets, compiled into the engine's cells (themes).
-10. A preset is pure data out, applied as one transaction; engine presets wrapped until ported (presets).
-11. One label-line registry, shared with Seq\*'s hover card (interaction).
-12. A failure carries a result class (control flow) and a specific `struct.*` code (reporting).
-13. The library keeps nothing by default; the app opts into IndexedDB (persistence).
-14. **The undo table**: commits and opening or clearing a session undone; the camera, the live selection, focus and the
-    snapshot list not, each with its own short history (plugin-context).
-15. Shift+click extends, Cmd/Ctrl+click toggles, on every surface and in both modes (ux-principles).
-
-**Public API and engine changes** (each the author's OK):
-
-16. **The complete params form** in `@molstar/ui` (every `ParamDefinition` type, nested) with **one editor registry**
-    used by every surface; the largest addition, needed by the inspector (packages, commands, views).
-17. `@molstar/ui`'s `CommandManager`: `run(id, args, { signal, dryRun })` and concurrent `view` and `read` runs beside
-    a commit (packages, commands).
-18. The other `@molstar/ui` additions: tree, grouped list, toast host, tasks view, drop target, a storage adapter;
-    tabs and the preview card later (packages).
-19. **Engine changes**: attaching a canvas after a load (existing representations added), a clock for the animation
-    loop, tiled export in the image pass, settle counters (plugin-context, canvas).
-20. Seq\*'s asset policy and archive limits promoted to `@molstar/core` (security, packages).
-21. The plugin importing seqx-viewer's headless modules by path (the spec model, the ports, `StructureSide`)
-    (packages, formats).
-22. The `repr` additions if slice 1 needs them: a language built at run time, ids unique across a level (packages,
-    session).
-23. Seq\*'s `queries` principles module moved into the shared package (selection).
-24. Parts of the default UI mountable alone as `@molstar/struct-viewer` exports (views).
-
-**Scope**:
-
-25. Extensions in the first version: all planned ones, with those that have no UI today in a late slice of their own;
-    volume tools, orbitals and the ligand editor deferred (features, extensions).
-26. How much of v5 translates: the data tree, assets, camera, scene, snapshots with transitions, selections as late
-    queries; focus, behaviors beyond their settings and unknown extension ids dropped with an issue (session).
-27. Export as MolViewSpec later; loading first (session).
-28. The kept record of runs (F-HIST-6): defer with the agent tools? (features)
-29. The share link (F-SESS-10) in the first version, as an entry and a view only: recommended yes (features).
-30. Size layers deferred until the engine has one (F-REPR-12) (themes).
-
-**Smaller**, in each draft's Gate questions: session file extensions; the history's byte bound and
-`settle(options)`; non-flat params in the Options fold; Scene and Selection in one panel; opt-in features in the app;
-the Seq\* structure adapter's place; the Storybook's order; auto-framing; animation in the session; the palette's
-default; previews headless; granularity per gesture; touch hold; the click slop; the selection and camera history
-sizes; the default query language (PyMOL in the default composition); the app's host policy; default bounds; sessions
-kept in the browser; recents; tabs sharing a key; numbering; visibility undoable; properties on demand; measurements
-by bundle; the stage pane's default side.
+The questions the drafts carried (the shape-setting ones, the public API and engine changes, scope, the smaller ones)
+and those the mocks raised are in [../gate-0.md](../gate-0.md), each with its recommendation. The author, 2026-11-25:
+"ok, go as recommended and we amend as needed once this actually runs. when in doubt, generally go with "configurable"
+route." The drafts were amended to say what is decided (`../briefs/gate-0-amend.md`): a pick among reasonable options
+is the default of a Configuration row.

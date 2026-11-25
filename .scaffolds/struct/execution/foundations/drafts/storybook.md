@@ -1,7 +1,5 @@
 # Storybook: one Struct\* group, design before components before the viewer
 
-**Provisional: for review with the other drafts.**
-
 ## Intent
 
 The Storybook is where the viewer is designed, looked at and checked before and while it is built: the design pages
@@ -23,10 +21,10 @@ compositions, and each extension. The author: "The storybook should be organised
 
 - `@molstar/struct-storybook`, `packages/struct/storybook`, private; registered in `storybook/packages.ts` with group
   `Struct*`, its Vite plugin serving the fixtures, and a preview module that loads `@molstar/ui`'s foundations
-  stylesheet and theme decorator (as the `UI` group's). Its stories live in `src/_stories/`, its twins in
-  `src/_stories/_test/`.
-- It depends on `@molstar/struct-plugin`, `@molstar/struct-viewer`, and (as devDependencies) the extensions it shows.
-  Nothing imports it.
+  stylesheet and theme decorator (as the `UI` group's). Its stories live in `src/_stories/`, its twins in `_test/`.
+- It depends on `@molstar/struct-plugin`, `@molstar/struct-viewer`, and (as devDependencies) the extensions it shows;
+  until those packages exist the mocks run on `@molstar/core` and `@molstar/ui` with stand-in models
+  (`support/fake-plugin.ts`). Nothing imports it.
 - Extensions' stories live here, not in the extension packages: an extension package then needs no Storybook
   dependency, and every extension story uses the same fixtures and decorator.
 
@@ -37,14 +35,16 @@ Struct*/
   Introduction                         what Struct* is, how to read this group (MDX)
   Viewer/
     Design/                            the design pages (MDX), in reading order:
-      Overview, UX principles, Features, Edge cases, Packages, Plugin context, Commands,
-      Composition, Session, Formats, Views, Extensions, Storybook
-      Mocks/                           the UI mocks played at design gates, one folder per view:
-        batch 1 (played): Shell, Scene (with the Inspector), Selection, Commands, Export, StagePane
-        batch 2: State tree, Home and drop, Presets, Snapshots and Story, Settings and canvas look,
-                 History, Help and keys, Sequence band, Volume, Trajectory, Measurements,
-                 Extension places
-        then: Tasks/<core task>, Tasks/Recover, Touch, Keyboard only
+      UX principles, Visual language (with its Examples)       built
+      Overview, Features, Edge cases, Packages, Plugin context, Commands, Composition,
+      Session, Formats, Views, Extensions, Storybook            each with its promoted design
+      Patterns/                        the component patterns every mock is built from, each proving
+                                       the rules it lists (README: the review checklist):
+        Panel, Inspector, Rows, Media rows, Sections, States, Command menu, Popover
+      Mocks/                           the UI mocks played at the design gate, one folder per view:
+        Shell, Scene (with its inspector), Selection, Commands, Export, StagePane, State tree,
+        Home (and drop), Presets, Snapshots (and the Story card), Settings (and the canvas look),
+        History (and the Log), Help, Sequence (and the trajectory), Volume
     Components/                        the viewer's parts in isolation, over stand-in models:
       <Part>/Default, Empty, Crowded, Long names, Busy, Error, Narrow, Dark
     Features/                          how something works, on whichever data shows it best:
@@ -55,7 +55,8 @@ Struct*/
     Examples/                          datasets as a reader would open them: 1CBS, 4HHB, an EMDB map,
                                        an AlphaFold model, an MVS story, a trajectory, …
   Extensions/
-    <Name>/Mock                        the extension's mock (until its views land)
+    <Name>/Mock                        the extension's mock (until its views land): Model Archive,
+                                       Command language; the others' with their slice
     <Name>/<Story>                     its views in the real viewer, and its parts in isolation
 ```
 
@@ -63,9 +64,13 @@ Struct*/
   the packages needs) and is updated in the change that changes the design; it never cites the scaffold. The pages
   with no UI (Packages, Plugin context, Commands, Session) carry the code mocks as highlighted, type-checked code
   (the code imported from `src/_stories/design/code/*.ts`, compiled with the package).
+- **Patterns before mocks**: a pattern page shows one shared UI pattern from `@molstar/ui` only, in light and dark, at
+  the docked width (280) and the narrowest (180); a mock composes patterns and never sets its own padding, gap or type,
+  and is reviewed against the patterns' checklist. A look no pattern has is a gap in `@molstar/ui`, not a local style.
 - **Mocks are a reference, not the source of truth** (the author, 2026-11-24): they show a flow so it can be felt; the
-  drafts decide behavior and `@molstar/ui` the look, and where a mock differs, the mock is wrong (a note, never a
-  decision). Mocks are crude on purpose: fake data, stand-in models with the same shapes as the plugin's models (from the
+  designs decide behavior and `@molstar/ui` the look, and where a mock differs, the mock is wrong (a note, never a
+  decision). Every mock sits in a `Docked` place on the right (`support/docked.tsx`), as the shell docks its panels, so
+  it is nested as the built view will be. A mock is one folder however long (never split for size). Mocks are crude on purpose: fake data, stand-in models with the same shapes as the plugin's models (from the
   code mocks), no performance work. No package imports a mock; the change that lands a built view deletes its mock and
   moves its story into Components or Viewer. A mock has a smoke twin (it mounts, it has no console error), nothing
   more.
@@ -107,7 +112,7 @@ Struct*/
 - The global order puts the libraries first, then the modules: `UI`, `Struct*`, `Seq*`, then the rest; existing
   groups unrelated to Struct\* are left as they are.
 - Inside `Struct*`: Introduction, Viewer (Design, Components, Features, Viewer, Examples), Extensions (alphabetical).
-  Inside Design: the pages in reading order, then Mocks.
+  Inside Design: the pages in reading order, then Patterns, then Mocks.
 - The order is one entry in `storybook/.storybook/preview.ts`'s `storySort`, added with the package.
 
 ## Defaults
@@ -115,7 +120,7 @@ Struct*/
 - A Components story opens at its default state with the theme toolbar's current theme; the states are sibling stories,
   not controls, so each has its own URL and twin.
 - A mock story has the "Reference mock" banner across its top (`support/mock-frame.tsx`, `ReferenceBanner`): it shows
-  the flow; the drafts and `@molstar/ui` decide.
+  the flow; the designs and `@molstar/ui` decide. Its notes (`check:`, `gap:`, `question:`) sit under it.
 
 **Mock**: none (this design is about where mocks go). **Precedent**: Seq\*'s storybook.
 
@@ -123,9 +128,10 @@ Struct*/
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `Struct*` (the sidebar group's name) | `Struct*` | the module's name | `Struct* (next)` while it replaces another |
-| online stories | marked, out of the smoke run | no flakes from the network | none at all |
+| `Struct*` (the sidebar group's name) | `Struct*` from the start | the module's name; nothing it replaces shares it | `Struct* (next)` while it replaces another |
+| online stories | marked `Online` (name and tag), out of the smoke run, their twins stub the fetch | no flakes from the network | none at all |
 | extensions' stories | in the storybook package | one fixture set, no Storybook dependency in extensions | in each extension |
+| the global sidebar order | `UI`, `Struct*`, `Seq*`, then the rest | the libraries, then the modules | any (one `storySort` entry) |
 
 ## Rejected alternatives
 
@@ -139,8 +145,8 @@ Struct*/
 
 - The package joins the inventory, the workspace and the root tsconfig references; `storybook/packages.ts` and
   `preview.ts`'s order gain one entry each.
-- Every mock follows [ux-principles.md](ux-principles.md)'s Visual language and is played against its Visual checks;
-  the mock lanes' rules are in the work folder's `briefs/mocks-rules.md`.
+- Every mock follows [visual-language.md](visual-language.md) and is played against its Visual checks and the patterns'
+  checklist; the mock lanes' rules are in the work folder's `briefs/mocks-rules.md`.
 - Every design that draws something names its mock under `Struct*/Viewer/Design/Mocks/` or
   `Struct*/Extensions/<Name>/Mock`; every built part lands with its Components stories and twins.
 - `pnpm deploy:local` publishes the group with the rest of the Storybook.
@@ -154,6 +160,8 @@ Struct*/
 
 ## Self-check
 
+- Claim: mocks compose the patterns and never style themselves. Negated: a mock needs a look no pattern has. That
+  world is a gap in `@molstar/ui`, added there and shown as a pattern.
 - Claim: mocks live under Design and die when their view lands. Negated: a mock outlives its view. That world shows
   two versions of a view; the landing change deletes the mock by rule.
 - Claim: stories need no network. Negated: a story depends on a live server. That world flakes; online stories are
@@ -168,9 +176,3 @@ Struct*/
 | Twins as quick or medium tests | design-only: the package's tests follow the repository's lanes |
 | Fixtures and the network rule | design-only: the package's README |
 
-## Gate questions
-
-1. **Group name `Struct*` from the start** (nothing it replaces shares the name)? Recommended yes.
-2. **Extensions' stories in the storybook package**? Recommended yes.
-3. **Online stories: marked and out of the smoke run, or none?** Recommended marked.
-4. **Should `Seq*` move after `Struct*` in the global order** (libraries, then modules)? Recommended yes.

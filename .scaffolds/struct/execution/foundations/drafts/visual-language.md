@@ -1,11 +1,8 @@
 # Visual language: `@molstar/ui`'s foundations, applied strictly, and the few rules a viewer adds
 
-**Provisional: for review with the other drafts; reviewed before any more mocks** (the author, 2026-11-24: "maybe we
-write the ux principles first before we continue with the mocks?"). Part B of the UX principles; Part A, interaction, is
-[ux-principles.md](ux-principles.md). Revised after the author's second review (2026-11-24, `sources/author`, "Visual
-language, review"): bigger strip icons, squircle swatches with a concentric ring, folds that keep their place, the
-narrow width, and three patterns the author showed from an earlier viewer, decided: the inspector (B3), the canvas
-toolbar and the export card (Defaults).
+Part B of the UX principles; Part A, interaction, is [ux-principles.md](ux-principles.md). The rules are shown as
+component patterns (`Struct*/Viewer/Design/Patterns`, each page proving the rules it lists) and every mock is built from
+them and reviewed against their checklist.
 
 ## Intent
 
@@ -71,7 +68,8 @@ Each rule: the rule, why, then **Do** and **Don't**.
   full width), so a strip of icons or swatches reads as its own row, not as a value of the row above.
 - **Units and formats**: the unit after the number in its own column (foundations §5, numbers by place), figures
   tabular, thousands separated ("3,624 atoms"), the precision the value needs ("1.5 σ", "0.78 Å", "1.00" only where two
-  places mean something; opacity as a percent or 0–1 decided once: 0–1 with two places).
+  places mean something). Opacity is shown as a percent ("100 %", the form's unit) and kept 0 to 1 in the model and the
+  commands (`viewerSpec.units.opacity`).
 
 Do:
 
@@ -159,7 +157,7 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
 - **Swatches take the controls' shape** (the author: "consistent borders (squircles) on the swatches"):
   `--msui-radius-md` with the root's `corner-shape` (`--msui-corner-shape`: squircles where the browser draws them), as
   the type strip's segments. **The ring is concentric** (foundations §6): 2 px of `--msui-focus` 2 px outside the tile,
-  its radius the tile's plus its offset (an outline follows the tile's radius and shape), proposed as
+  its radius the tile's plus its offset (an outline follows the tile's radius and shape), built as
   `--msui-picked-ring`.
 - **Data colors only in data**: chain and theme colors, swatches, legends, a plot's scale. The UI around them is tokens;
   data colors keep their values in dark (themes.md); a swatch on a surface of nearly its color gets the foundations'
@@ -180,7 +178,7 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
 | 2–4 choices with icons (a mode, a side)                                       | `Segmented`, icon only with tooltips                                                                                                                             |
 | 2–4 short words                                                               | `Segmented` with text                                                                                                                                            |
 | 5 or more choices, or long names                                              | `Select`                                                                                                                                                         |
-| the common themes (painted choices)                                           | a swatch strip (proposed: `Swatches`) under a caption naming its value                                                                                           |
+| the common themes (painted choices)                                           | a swatch strip (`Swatches`) under a caption naming its value                                                                                                     |
 | a color                                                                       | a swatch with its value opening `ColorPicker`                                                                                                                    |
 | a number in a range                                                           | slider and number (`ParamsForm`'s numeric), the unit after it                                                                                                    |
 | a number without a range                                                      | `NumberInput` with its unit                                                                                                                                      |
@@ -229,6 +227,10 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   floating stage pane, the command menu take the float shadow and `lg` radius; a well is rounded but never shadowed. The
   panel itself is square to its column.
 - **Concentric corners** for anything inside a rounded surface (foundations §6); a popover covers its column.
+- **Scrollbars in the side gutter** (the author: "position the panels so that the scrollbars appear in the "empty
+  space""): a scroll viewport ends on its frame's edge, its bar in the view's side padding, never over the content or
+  the trailing column; never a scroll inside a scroll (a long list in a section scrolls the panel, a plot or a
+  transcript is the one scroll of its view).
 - **The canvas's chrome** (the toolbar, status, selection bar) takes its ink from the canvas (foundations: the stage's
   canvas ink) and floats: rounded `lg`, the float shadow. The toolbar is **one compact pill** (the author's direction:
   "the more compact toolbar was nice"): icon buttons, groups told apart by hairlines (`Toolbar` `grouping="separators"`,
@@ -247,6 +249,13 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   no implementation words (cell, transform, ref) outside the state tree; hints say what to do ("Drop a file here"), not
   what failed internally.
 
+- **Markdown text** (descriptions, the Story card, Help; [markdown.md](markdown.md)): the body at the panel's text size
+  and line height, headings a step or two above it (never above the card's title), paragraphs and lists on the 4 px
+  grid; a command link in the text color with a dotted accent underline, a web link with a trailing external icon, an
+  inert or blocked link muted without underline (its reason in its tooltip); tables scroll sideways inside the text;
+  code in the mono token on the sunken surface; images at most the text's width and `viewerSpec.markdown.maxImageHeight`
+  tall; the text scrolls inside the card, the card's head and footer stay.
+
 ### B9. Empty, loading and error
 
 - **Empty** (foundations §8.4, `ViewEmpty`): one muted line saying what goes here and how, with its action, at the
@@ -259,7 +268,8 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   inline in a form or a panel, and the form never changes height. Why: one place for every failure, wherever the person
   is, and the controls stay where the next press lands.
 - **What stays in place**: a check on what is being typed before anything runs (an id in the wrong shape, an empty
-  field, a key already used: at the field, `ViewError` until `@molstar/ui` has a field error), and a failure that is
+  field, a key already used: at the field, the params form's field error: `aria-invalid` and one line under the field,
+  added to `@molstar/ui` before slice 1), and a failure that is
   the lasting state of a thing (a failed cell in the State tree, a failed density stream on its row: a mark on the row
   and its facts; its message also posted once, when it happens).
 - **A finished action is a toast** (the author: "should things like the "copy" notification be toasts"): what a
@@ -279,11 +289,11 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   density, never text scaled to fit.
 - **The narrowest width a view supports** (foundations §8.4: 180 docked, 240 a window) keeps every rule: the label
   column takes at most 40% of the form and fades (foundations §5), strips wrap by whole tiles, a strip of primary
-  choices steps down to `Segmented` `md` where its `lg` segments do not fit (five at 180), the header's kind word goes
-  before the title fades, nothing overflows. What `@molstar/ui` still lacks there (the author: "the density: broken
-  already"; checked at 180): a slider row keeps a 48 px number box and leaves its track under 20 px, and a select with
-  its params button leaves its value a few letters; below about 120 px of value column a slider should drop its track
-  and keep the number, and a form should put each label over its value (proposed below).
+  choices steps down to `Segmented` `md` where its `lg` segments do not fit (five at 180), a caption stays over its
+  strip (no wrapping of the strip's place), words that do not fit as segments are `Choices`, the header's kind word goes
+  before the title fades, nothing overflows. **The narrow form** (`@molstar/ui`'s, built: the author, "the density:
+  broken already"): below about 120 px of value column a slider drops its track and keeps its number, and the form puts
+  each label over its value, so at 180 a select with its params button has the full width.
 
 ### B11. Dark and contrast
 
@@ -396,6 +406,7 @@ The gate plays every mock and view against these, light and dark, desktop and co
 10. Empty, loading and error look as B9 says; long text fades; nothing overflows at the narrowest width; toggling any
     control moves nothing above or beside it (press every switch and select and watch the rows).
 11. Dark and contrast from the tokens; data colors unchanged.
+12. Every scroll viewport ends on its frame's edge, its bar in the side gutter; no scroll inside a scroll.
 
 ### The lint-able subset
 
@@ -409,7 +420,7 @@ What a mock lane and, later, a lint rule check mechanically in `packages/struct/
 
 ## Configuration
 
-No item of its own: every size, gap, radius and color is a foundations token; the viewer-level items it reads are Part
+Every size, gap, radius and color is a foundations token, restyled by tokens; the viewer-level items it reads are Part
 A's (`viewerSpec.density.rowPx`, `viewerSpec.targets.minPx`, `viewerSpec.layout.compactBelowPx`).
 
 | Item                                           | Default                                                                | Why                                                                  | Alternatives                 |
@@ -417,10 +428,13 @@ A's (`viewerSpec.density.rowPx`, `viewerSpec.targets.minPx`, `viewerSpec.layout.
 | `viewerSpec.theme` (Part A)                    | `auto`                                                                 | follows the person                                                   | `light`, `dark`, `contrast`  |
 | `viewerSpec.inspector.commonTypes` (views.md)  | cartoon, ball & stick, spacefill, molecular surface, putty             | the type strip's shortcuts; every type stays in the Type select      | any list; empty: no strip    |
 | `viewerSpec.inspector.commonThemes` (views.md) | chain ID, element symbol, secondary structure, hydrophobicity, uniform | the swatches' shortcuts; every theme stays in the Color theme select | any list; empty: no swatches |
+| `viewerSpec.units.opacity`                     | `percent` ("100 %"; the model keeps 0 to 1)                           | a person reads opacity as a percent                                  | `fraction` ("1.00")          |
+| `viewerSpec.markdown.maxImageHeight` (markdown.md) | 320 px                                                             | the text stays readable in a 340 px card                             | any                          |
 
-## Proposed foundations additions (each `@molstar/ui`'s, the author's OK)
+## Foundations additions (each `@molstar/ui`'s)
 
-Built in the `@molstar/ui` polish pass (2026-11-24, awaiting the author's review), unless marked open:
+Built in `@molstar/ui` (the polish pass), unless marked otherwise; what is still to add is in packages.md's additions
+table with its slice:
 
 - **`Segmented` `lg`** (built): 32 px segments with 20 px icons in a 40 px well, for a strip of primary choices (B5, B8;
   foundations §4.1). Its segments already share the column's width equally (no `fill` option was needed); tabs of an
@@ -441,10 +455,17 @@ Built in the `@molstar/ui` polish pass (2026-11-24, awaiting the author's review
 - **A section's footer inside its well** (built, `Expandable`'s `footer` holding an `ActionFooter`: set defaults, an
   info line, the trailing actions with the primary one in the accent) (B7). The well itself was already `Expandable`'s,
   as Settings uses it.
-- **The export preview** (open, the viewer's): the frame, the crop box with its handles and the Auto-crop chip are the
-  export view's own, not generic enough for `@molstar/ui`; the footer's leading icon is `ActionFooter`'s reset.
-- **Fold meta** (open): `Expandable`'s `meta` slot drawn muted and terse, and the params form computing "N changed"
-  (B3), for the folds that keep one (not the inspector's choices).
+- **The export preview** (not `@molstar/ui`'s: the viewer's own): the frame, the crop box with its handles and the
+  Auto-crop chip are the export view's, not generic enough for `@molstar/ui`; the footer's leading icon is
+  `ActionFooter`'s reset.
+- **Fold meta** (slice 2): `Expandable`'s `meta` slot drawn muted and terse, and the params form computing "N changed"
+  (B3), for the folds that keep one (not the inspector's choices); with it a per-row changed mark and Use default.
+- **The params form's field error** (now, before slice 1): `aria-invalid` and a line under the field (B9).
+- **`ColorTile`** (built): a Uniform swatch and a level's color tile open `ColorPicker` in a popover over the panel's
+  column (B3).
+- **Rows** (built: `ViewRow` `size`, `content`, `plain`, actions on hover, `rowState`; a checklist row; drag grips on
+  hover in `reorderRows`) (B6).
+- **The toast host** (built: `StatusModel.post` with actions, auto-dismiss with its countdown) (B9).
 - **Unlabelled blocks** (built): `.msui-block` puts a self-describing block (a strip under its caption, a caption, a
   plot, a preview) on the text column in a view's body or a well, as a form or a row is; nothing pads by hand.
 
@@ -467,8 +488,10 @@ Built in the `@molstar/ui` polish pass (2026-11-24, awaiting the author's review
 
 - Every view in [views.md](views.md) and every mock is drawn and reviewed by these rules; views.md's sketches follow
   them (the inspector, the Scene panel, the command menu's fold).
-- The mock rules (`../briefs/mocks-rules.md`) carry the Visual checks and the lint-able subset.
-- packages.md's `@molstar/ui` additions gain the proposed foundations additions above.
+- The mock rules (`../briefs/mocks-rules.md`) carry the Visual checks and the lint-able subset; the patterns' README
+  carries the review checklist (the alignment sweep, the columns, the rhythm, the scrollbar, nothing moving, actions on
+  hover).
+- packages.md's `@molstar/ui` additions table lists the foundations additions still to add, each with its slice.
 - A lint rule for the subset in `@molstar/struct-viewer` (slice 1), so the rules hold after the mocks.
 
 ## Tensions
@@ -482,7 +505,7 @@ Built in the `@molstar/ui` polish pass (2026-11-24, awaiting the author's review
 The claim: a view built only from `@molstar/ui`'s components and tokens, with these few placement rules, looks right
 without local styling. Negated: a view needs a look the components cannot give. The negated world explains the proposed
 additions (a picked ring, a swatch strip, a strip height): each is added to `@molstar/ui`, not drawn locally. Built: the
-foundations additions marked built above (the `@molstar/ui` polish pass); the mocks are revised against it next.
+foundations additions marked built above; the mocks are built from the patterns.
 
 ## In the specs
 
@@ -490,4 +513,4 @@ foundations additions marked built above (the `@molstar/ui` polish pass); the mo
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | Labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words | viewer › Visual language                                                 |
 | The lint-able subset                                                  | viewer › Visual language › Lint                                          |
-| Foundations additions                                                 | design-only: proposed to `@molstar/ui`'s foundations spec, decided there |
+| Foundations additions                                                 | design-only: `@molstar/ui`'s foundations spec, decided there          |

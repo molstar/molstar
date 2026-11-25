@@ -29,6 +29,7 @@ open's "Show issues".
 interface StructTask {
   id: string; label: string;            // "Loading 1CBS", "Computing interactions"
   parent?: string;                      // nested: a load's download, parse, build
+  run?: number;                         // the command run it belongs to (plugin.events.command's run id)
   progress?: { current: number; max: number } | 'indeterminate';
   cancellable: boolean;
   started: number;
@@ -41,8 +42,15 @@ interface StructTask {
   command; the engine's runtime context is aborted by it. A run cancelled before its effect lands returns `aborted`
   and restores its checkpoint (all or nothing). A command that cannot be cancelled once started says so
   (`cancellable: false` on its definition); its task shows no Cancel.
+- **Progress from inside a run**: a command reports through its run context, `ctx.progress({ current, max, label? })`,
+  which updates the run's task; a long run's units are its own (an export's tiles, a video's frames, a fetch's bytes,
+  'indeterminate' until a size is known). A host finds a run's task by `run`, and `plugin.events.command` carries the
+  same id.
 - **Shown after a delay**: a task is drawn only once it has run `config.reporting.tasks.showAfterMs` (500), so quick runs never flicker; progress is updated at most once a frame.
-- **Cancel from the UI**: the status column's Cancel aborts the root task's signal; children are cancelled with it.
+- **Cancel is the signal, only**: a task's Cancel (the status column's, a view's own, History's task pill) aborts the
+  root run's signal; children are cancelled with it. There are no `*.cancel` commands; a host aborts its own call.
+- **Until `@molstar/ui`'s status tasks have parent and children** (slice 2), the status column shows root tasks
+  only, with their children's progress folded into the root's.
 
 ### Two code systems, one meaning
 
@@ -69,18 +77,26 @@ interface LogEntry {
   source: string;                       // 'data', 'session', 'ext:anvil', 'engine'
   message: string; detail?: string;     // detail: the engine's message, a stack in debug
   code?: string;                        // a specific code
+  count?: number;                       // a repeated entry: how many times, `time` the last
   context?: { command?: string; run?: number; open?: number };   // which run or which open it belongs to
   action?: { label: string; command: string; params?: object }; // "Retry", "Show issues"
 }
 ```
 
-- **One log** (`plugin.models.log`), bounded (`config.reporting.log.max`); every severity; the Log view filters it.
+- **One log** (`plugin.models.log`), bounded (`config.reporting.log.max`); every severity; the Log is a view of its own,
+  opened from History's header and from the status line (a message's click, a failed task's Show), and filters it.
+- **A repeated entry is one entry**: the plugin merges an entry with the same code, source and context as one already
+  in the same run into it, raising its `count` (`config.reporting.log.mergeRepeats`: `per-run`); so one toast with
+  its count.
 - **An issue is a log entry tied to an open or a load** (`context.open`): a v5 translation's dropped node, a skipped
   file, a missing asset. `plugin.issues` is the view of the current open's issues (cleared by the next open); a result
   carries its issues too. So the open's "Show issues" and the Log show the same entries.
 - **Toasts are a view of the log**: an entry toasts when its severity is at least `config.reporting.toast.minSeverity`
   (warning) or it has an action; the latest shows in the status column for `config.reporting.toast.holdMs` (4 s; errors stay
-  until dismissed); a burst of the same code in one run is one toast with a count.
+  until dismissed, the others auto-dismissing with a visible countdown, held while hovered).
+- **What the status line says** besides failures: a finished action with its undo ("Undid Hide the water · Redo",
+  "Cleared · Undo"); a cancelled run "Cancelled <task>", which is not logged; a failed task's toast has Show, which
+  opens the Log at its entry.
 - **A command's failure is a toast, never inline** (the author, on Home's "No entry 9XYZ in PDB." under its form: "the errors should appear in the notification area consistently instead", then "also move errors to the notification area"): a failed run's error shows in the status column with its hint
   as the muted detail and its `action`s as buttons (`@molstar/ui`'s `StatusModel.post(text, 'error', { detail,
   actions })`: Retry, Show; a press runs one and dismisses the toast unless the run posts again). The form it came from
@@ -124,6 +140,7 @@ plugin.events.log.pipe(filter((e) => e.severity === 'error')).subscribe((e) => m
 | `config.reporting.log.debug` | off | debug lines are for developers | on |
 | `config.reporting.toast.minSeverity` | warning | info stays in the log | info, error |
 | `config.reporting.toast.holdMs` | 4,000 (errors: until dismissed) | read once, then gone | a host's |
+| `config.reporting.log.mergeRepeats` | `per-run` | a warning per frame is one fact | `off` (every entry kept) |
 
 ## Rejected alternatives
 
@@ -137,7 +154,9 @@ plugin.events.log.pipe(filter((e) => e.severity === 'error')).subscribe((e) => m
 - plugin-context.md: "Cancellation is `cancelled`" becomes the `aborted` class; the tasks and log rows of the ownership
   table name this draft.
 - ux-principles.md: `tasks.showAfterMs` is `config.reporting.tasks.showAfterMs`.
-- views.md: the status column and Log read the log; toasts follow the rules above.
+- views.md: the status column and the Log view read the log; toasts follow the rules above.
+- packages.md (the `@molstar/ui` additions): status tasks with parent and children, and `LogEntry` `code`,
+  `context`, `action`, `count`, both slice 2.
 - session.md, formats.md: their issue codes are specific codes in the catalog, their issues log entries with an
   `open` context.
 
@@ -170,9 +189,3 @@ In [features.md](features.md): F-LOG-3 to F-LOG-5.
 
 In [edge-cases.md](edge-cases.md), Reporting: EC-330 to EC-335.
 
-## Gate questions
-
-1. **Every run takes an `AbortSignal`**, a command that cannot be cancelled says so: recommended yes.
-2. **Result class plus specific code**, both on a failure: recommended yes.
-3. **One log; issues are entries with an open's context; toasts a view of it**: recommended yes.
-4. **English only in this version**, strings in one module per area: recommended yes.

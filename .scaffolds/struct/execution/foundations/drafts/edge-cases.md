@@ -30,7 +30,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-5 | commands | A target text field | Completes keywords, addresses and queries; shows the language field only while the text reads as a query; explains a broken query; an example fills the field for editing instead of running | F-CMD-8, F-SEL-9 |
 | EC-6 | commands | A command that cannot run (nothing loaded, no canvas, a run in flight) | Its row greyed with the reason; picking it says why above the list; its key is not swallowed; its toolbar button greyed with the reason as tooltip | F-CMD-2, F-CMD-12 |
 | EC-7 | commands | A command opened from a button, a key or a row menu, not from the list | The palette opens on that command alone; Esc closes it (no list to go back to) | F-CMD-3, F-COMP-3 |
-| EC-8 | commands | A run fails from the palette | The sentence stays open with the error and the hint | F-CMD-3, F-CMD-15 |
+| EC-8 | commands | A run fails from the palette | The sentence stays open with its values; the failed field is marked; the error and its hint go to the status line, never under the sentence | F-CMD-3, F-CMD-15 |
 | EC-9 | commands | The same call twice; a switch already in the wanted state | Nothing changes, no step is made, the result says "already so" | F-CMD-15 |
 | EC-10 | commands | Generated commands (per entity, chain, residue, element) before anything is loaded | A key or override bound to such an id is accepted; the list appears when structures load and refreshes when they change | F-CMD-11 |
 | EC-11 | commands | A command removed from the composition | Its keys, toolbar buttons and menu items go with it; a part that names it fails at creation | F-COMPOSE-4 |
@@ -58,8 +58,8 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-35 | scene | Thousands of chains or entities (mesoscale) | Contents computed only on expand; the first few then "Show all (N)"; rows recycled; flattening once per burst; a one-node change in a thousand-component tree within a frame | F-SCENE-2, F-SCENE-3, F-SCENE-7 |
 | EC-36 | scene | Lazy children expanded | A Loading row until computed; a search reaches into them | F-SCENE-3, F-SCENE-4 |
 | EC-37 | scene | The picked node disappears (removed, undone, replaced) | Its inspector closes; the pick moves to nothing | F-SCENE-5 |
-| EC-38 | scene | A representation changes type | Its params form changes shape to the new type's (defaults, opacity kept); quick settings hide the sliders the type does not have; the row's second line follows | F-REPR-1, F-REPR-3 |
-| EC-39 | scene | A theme list where only some themes apply | Only those offered; "Color by theme" has no "none" | F-REPR-4 |
+| EC-38 | scene | A representation changes type | Its params form changes shape to the new type's (defaults, opacity kept); the focus stays on the type control; quick settings hide the sliders the type does not have; the row's facts follow | F-REPR-1, F-REPR-3, F-VOL-1 |
+| EC-39 | scene | A theme list where only some themes apply | A theme that applies to none is absent; those that apply to some are listed under "Applies to some (N)", marked; "Color by theme" has no "none" | F-REPR-4, F-REPR-9 |
 | EC-40 | scene | An extension row whose view draws nothing | It is not shown (its `when` is false); a row that depends on outside state (a fetched file) is asked again when it changes | F-SCENE-8 |
 | EC-41 | scene | The selection filter on | Asked per row and cached until the selection changes; cleared when the selection clears | F-SCENE-4 |
 | EC-42 | scene | An inspector form edited while the node changes elsewhere (undo, a command, a session) | The form follows, except while the person edits it | F-SCENE-5, F-TREE-1 |
@@ -72,7 +72,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 
 | Id | Area | Situation | Behavior (invariant) | Features |
 |---|---|---|---|---|
-| EC-50 | load | An entry, URL or component already loaded | Says so and does nothing, no step, unless a copy is asked | F-LOAD-1, F-LOAD-2, F-COMP-1 |
+| EC-50 | load | An entry, URL or component already loaded | Says so in the status line with "Load a copy" (the same run with `copy: true`); nothing loaded, no step, unless a copy is asked | F-LOAD-1, F-LOAD-2, F-COMP-1 |
 | EC-51 | load | A load fails or is aborted | The run restores its checkpoint (nothing half-built); the result has a code and a hint | F-LOAD-1, F-HIST-1 |
 | EC-52 | load | An unknown format | Fails listing the known formats | F-LOAD-3 |
 | EC-53 | load | Several ids in one field | Comma or space separated; ids under 4 characters dropped unless numeric | F-LOAD-1 |
@@ -90,8 +90,8 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 |---|---|---|---|---|
 | EC-70 | selection | Nothing selected | Modify-by-selection icons and "from the selection" disabled; Measure and Superpose say what to select; the panel says how to select | F-COMP-2, F-MEAS-1, F-SUP-1, F-SEL-11 |
 | EC-71 | selection | `selection.set` finds nothing | Fails not-found; the selection is unchanged | F-SEL-4 |
-| EC-72 | selection | A selection across several structures | The summary names a few structures and counts the rest; focusing it focuses one part with a warning | F-SEL-11, F-FOCUS-1 |
-| EC-73 | selection | Several structures and an operation that names none | Structure-scoped operations apply to every one; one-structure operations fail ambiguous with the names; removing always needs a name | F-STRUCT-8 |
+| EC-72 | selection | A selection across several structures | The summary names up to three structures with their counts and "and N more structures" for the rest (`viewerSpec.selection.summary.namedStructures`, 3); focusing it focuses one part with a warning | F-SEL-11, F-FOCUS-1 |
+| EC-73 | selection | Several structures and an operation that names none | Structure-scoped operations apply to every one; one-structure operations fail ambiguous with the names; a typed target resolving in two structures completes as one row per structure, and run as typed fails ambiguous with a hint naming them; removing always needs a name | F-STRUCT-8, F-CMD-3 |
 | EC-74 | selection | A structure changes (a frame, a transform) under a selection | The selection is remapped; removed with the structure | F-SEL-12 |
 | EC-75 | selection | Focusing what is already focused | Nothing changes | F-FOCUS-1 |
 | EC-76 | selection | The selection cleared from the sequence by a pointer or a key | The camera resets once; cleared from 3D, the bar or a command, it does not | F-SEQ-1 |
@@ -104,7 +104,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 
 | Id | Area | Situation | Behavior (invariant) | Features |
 |---|---|---|---|---|
-| EC-90 | measure | Fewer picks than a measurement needs | Fails saying how many it needs and how many there are | F-MEAS-1 |
+| EC-90 | measure | Fewer atoms than a measurement needs, or a selection of ranges or residues | Said in place, nothing run: "A distance needs 2 atoms" (the count it needs and has); the Measure tool picks point by point | F-MEAS-1 |
 | EC-91 | measure | The same kind on the same targets in the same order | Not made again; the existing one is returned | F-MEAS-2 |
 | EC-92 | measure | Measurement options | Restored by undo and sessions | F-MEAS-3 |
 | EC-93 | superpose | A method with a selection it cannot use | That structure's row says why; Superpose is disabled with the reason | F-SUP-1 |
@@ -128,7 +128,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-113 | trajectory | Several periodic boxes | An operation without a name fails ambiguous naming them | F-TRAJ-4 |
 | EC-114 | trajectory | Frames and the sequence | Each frame rebinds the link; the document is not rebuilt; hover is not cleared | F-SEQ-7 |
 | EC-115 | volume | Negative levels (Fo-Fc) | They enclose below their value | F-VOL-3 |
-| EC-116 | volume | Streamed density before it arrives | The histogram waits on the server's statistics | F-VOL-3, F-VOL-5 |
+| EC-116 | volume | Streamed density before it arrives | The histogram waits on the server's statistics; a changed request (view, radius, detail) keeps the old density drawn until the new arrives | F-VOL-3, F-VOL-5 |
 | EC-117 | volume | A level removed mid-drag | The drag ends; the rows follow | F-VOL-3 |
 | EC-118 | volume | A transfer curve with two points | Points cannot go below two; stops stay in the theme's domain and in order | F-VOL-4 |
 | EC-119 | volume | Density streaming for a structure with several models or no density | The row is not offered; when offered and the server has no entry, the row says so | F-VOL-5 |
@@ -137,7 +137,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-122 | sequence | A followed structure removed | Following goes back to automatic | F-SEQ-2 |
 | EC-123 | sequence | A track provider that throws | The track is left out with a warning; the document is kept | F-SEQ-4 |
 | EC-124 | sequence | Chains set to none | No band until a chain is shown | F-SEQ-3 |
-| EC-125 | sequence | Past the size gate (residues, items) | Whole chains are linked instead of residues | F-SEQ-1 |
+| EC-125 | sequence | Past the size gate (residues, items) | Whole chains are linked instead of residues, past Seq\*'s `DefaultSyncLimits` (hover: 2,000 runs or 20,000 positions; select: 20,000 runs or 200,000 positions; `config.sequence.syncLimits`); the Sequence node and the band say "whole chains", muted | F-SEQ-1, F-SEQ-3 |
 
 ## History
 
@@ -163,7 +163,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-146 | session | A state of locally opened files | It saves; opening it without the files says what is missing | F-SESS-2, F-SESS-5 |
 | EC-147 | session | A file name with path or reserved characters | Replaced by "-"; the extension added; an empty name taken from the loaded entries | F-SESS-2, F-EXPORT-6 |
 | EC-148 | session | A session from a newer version | Read leniently within its major version (unknown kinds warn); a newer major fails naming the version | F-SESS-1 |
-| EC-149 | session | Clearing the scene | Data, representations and the current state go; snapshots and kept files stay; per-step undo turns back on | F-SESS-6 |
+| EC-149 | session | Clearing the scene | Data, representations and the current state go, in one step ("Cleared · Undo" in the status line, no confirm); snapshots and kept files stay; per-step undo turns back on | F-SESS-6, F-HOME-1 |
 
 ## v5 session translation
 
@@ -188,7 +188,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 |---|---|---|---|---|
 | EC-180 | snapshots | No snapshots | The list explains how to add one; the story card says there are none; no playback chrome | F-SNAP-1, F-SNAP-4 |
 | EC-181 | snapshots | A duplicate key | Refused: keys are unique | F-SNAP-1 |
-| EC-182 | snapshots | Removing or replacing a snapshot | Its thumbnail goes with it | F-SNAP-1 |
+| EC-182 | snapshots | Removing or replacing a snapshot | Its picture, when it has one, goes with it | F-SNAP-1 |
 | EC-183 | snapshots | A snapshot with a transition during playback | The transition plays first; the per-snapshot time beats the list's | F-SNAP-3, F-SNAP-5 |
 | EC-184 | snapshots | Scrubbing a transition | Frames apply without timing logs; settings settle once after the scrub stops | F-SNAP-5 |
 | EC-185 | snapshots | On-load commands | Run once when the snapshot applies, never on a scrub | F-SNAP-6 |
@@ -199,14 +199,14 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 
 | Id | Area | Situation | Behavior (invariant) | Features |
 |---|---|---|---|---|
-| EC-190 | export | An image larger than the canvas | Rendered offscreen at that size (128–8192 px a side); the preview is a small render of the whole frame with the crop on it | F-EXPORT-3 |
-| EC-191 | export | A size or crop out of range | Fails invalid with what is allowed | F-EXPORT-3, F-EXPORT-5 |
-| EC-192 | export | No canvas (headless without rendering), no clipboard | Unavailable with a hint; Copy fails "Download the image instead." | F-EXPORT-6, F-API-1 |
+| EC-190 | export | An image larger than the canvas | Rendered offscreen at that size, tiled past the device's render-target limit, up to `config.export.image.maxPixels`; the card's preview is a small render of the whole frame with the crop on it | F-EXPORT-3 |
+| EC-191 | export | A size or crop out of range (past `config.export.image.maxPixels`, under 32 px a side) | Fails invalid with what is allowed | F-EXPORT-3, F-EXPORT-5 |
+| EC-192 | export | No canvas (headless without rendering), no clipboard | No canvas: unavailable with a hint; no clipboard: the image shown in the card to copy by hand, with Download | F-EXPORT-6, F-API-1 |
 | EC-193 | export | The canvas's context was released | Restored first; the render holds it | F-EXPORT-7, F-API-7 |
 | EC-194 | export | Exports and previews overlap | One at a time; each uses its own settings; helpers restored after each, failures too; a newer preview aborts an older one not started; stale answers dropped | F-EXPORT-7, F-EXPORT-2 |
-| EC-195 | export | Settings change during a preview | The preview is marked not settled; auto-crop claims a crop only when settled; a folded section previews nothing | F-EXPORT-2, F-EXPORT-5 |
+| EC-195 | export | Settings change during a preview | The preview is marked not settled; auto-crop claims a crop only when settled; Download with Auto-crop waits for the settle up to `viewerSpec.export.frame.maxWaitMs`, then crops from the render; a folded section previews nothing | F-EXPORT-2, F-EXPORT-5 |
 | EC-196 | export | Nothing shown (geometry), no selection (models), a coarse model | Clear errors ("Nothing is shown to export", "Select atoms first", "cannot export coarse models") | F-EXT-GEO-1, F-EXT-MODEL-1 |
-| EC-197 | export | A video the browser cannot encode; a second export while one runs | A hint to try the other format; the second is blocked | F-EXT-VIDEO-1 |
+| EC-197 | export | A video the browser cannot encode; a second export while one runs | A hint to try the other format; a second export waits for the first (`config.export.queue`: `wait`) or is refused (`refuse`) | F-EXT-VIDEO-1 |
 
 ## Shell and layout
 
@@ -218,7 +218,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-203 | shell | Fullscreen in a frame that forbids it | The button greyed with the reason; the browser's own exit written back | F-SHELL-8 |
 | EC-204 | shell | Toolbar menus taller than the room above | Bounded and scrolled, focus kept in view | F-CANVAS-1 |
 | EC-205 | shell | Long lists (log, tree, state tree, palette, segments) | Virtualized, a screenful at a time | F-LOG-1, F-SCENE-1, F-TREE-1, F-EXT-VOLSEG-1 |
-| EC-206 | shell | Empty states everywhere | Home "Nothing loaded"; History "Nothing has happened yet"; Storage "Nothing is kept"; the selection bar, camera tools and playback hidden until relevant | F-SHELL-1, F-HOME-1 |
+| EC-206 | shell | Empty states everywhere | Home: no session line, the load actions are the empty state; History "Nothing has happened yet"; Storage "Nothing is kept"; Scene, Selection and Snapshots stay on the rail with their empty states; the selection bar, camera tools and playback hidden until relevant | F-SHELL-1, F-SHELL-4, F-HOME-1 |
 | EC-207 | shell | The empty mark during a load | Never shown: any work restarts its wait | F-SHELL-13 |
 | EC-208 | shell | A canvas scrolled back into view after its context was released | Restored; until then the last frame, not a dark box | F-API-7 |
 | EC-209 | shell | A conditional tab (an extension's) whose data goes away | The tab hides; if open, the panel shows the previous tab | F-SHELL-16, F-EXT-KIN-1 |
@@ -230,10 +230,10 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-220 | extensions | A lazy extension fails to load (network, throws, brings something undeclared, disposed meanwhile) | All or nothing: the stub is put back, a status error says why, the placeholder offers Retry, a later call retries; a chunk missing after a deploy says to reload | F-COMPOSE-5 |
 | EC-221 | extensions | An override or key for a part nobody registers | Creation fails naming it; lazy parts are checked against their stubs | F-COMPOSE-4 |
 | EC-222 | extensions | An extension row that does not apply (no protein, not a PDB entry, no annotation) | Not shown | F-SCENE-8, F-EXT-ANVIL-1, F-EXT-SYMM-1 |
-| EC-223 | extensions | A network fetch an extension needs (symmetry, PAE, tunnels, Zenodo) | A busy state, then the result or an error naming the service; the structure removed meanwhile says so | F-EXT-SYMM-1, F-EXT-MA-3, F-EXT-SBNCBR-2, F-EXT-ZENODO-1 |
+| EC-223 | extensions | A network fetch an extension needs (symmetry, PAE, tunnels, Zenodo) | A busy state on its row, then the result; a failure in the status line naming the service, with Retry, the row's offer as it was; a fetch the policy refuses disables the action with the reason; the structure removed meanwhile says so | F-EXT-SYMM-1, F-EXT-MA-3, F-EXT-MA-4, F-EXT-SBNCBR-2, F-EXT-ZENODO-1 |
 | EC-224 | extensions | A debounced control edit pending when its structure goes or its row folds | The pending call is cancelled | F-EXT-ANVIL-1 |
 | EC-225 | extensions | A large matrix (PAE) | Drawn as an image, not an element per cell; pointer events once per frame | F-EXT-MA-3 |
-| EC-226 | extensions | A plot click selected residues, then the person changed the selection | The person's selection is never overwritten | F-EXT-MA-3 |
+| EC-226 | extensions | A plot's click, hover and drag | A click on a cell selects the pair (an act: "Selection replaced · Restore"); hover and a drag only light and mark, never change the selection | F-EXT-MA-3 |
 | EC-227 | extensions | Thousands of segments, long or missing names | A virtualized list; names cut with a tooltip; placeholders for unnamed ones | F-EXT-VOLSEG-1 |
 | EC-228 | extensions | A script submission with a failing line | The whole submission rolls back, the failing line explained | F-EXT-CMDL-1 |
 | EC-229 | extensions | An untrusted text (a record's title, an uploader's note) | Shown quoted, never as Markdown or HTML | F-EXT-ZENODO-1 |
@@ -330,7 +330,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-291 | storage | Saving a session or preset past its store's budget | Fails `struct.storage.full` naming what is taken and the budget, with the hint to download or forget something | F-STORE-5 |
 | EC-292 | storage | Two tabs with the same key change the same store | Last write wins per key; the other tab re-reads and shows the change | F-STORE-7 |
 | EC-293 | storage | `storage.clear` while a save to storage runs | The save completes or fails first; then everything is cleared; nothing half-written remains | F-STORE-6 |
-| EC-294 | storage | A recent local file reopened | Asks the person to pick the file again, naming it; nothing is read without it | F-STORE-4 |
+| EC-294 | storage | A recent local file reopened | Deferred with F-STORE-4: asks the person to pick the file again, naming it; nothing is read without it | F-STORE-4 |
 | EC-295 | storage | The light restore larger than its budget | Not kept, said once; the previous restore is removed so a stale scene never comes back | F-SESS-9 |
 
 ## Canvas
@@ -343,7 +343,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-303 | camera | A gesture during a camera transition | The transition stops where it is; the gesture continues from there; no jump | F-CANVAS-13 |
 | EC-304 | camera | Reset with nothing visible | The camera goes to the default view of an empty scene; no error | F-CANVAS-13 |
 | EC-305 | export | An image larger than the device's render-target limit | Rendered in tiles with overlap and stitched; an effect that cannot tile is off for this render, said in the result | F-EXPORT-11 |
-| EC-306 | export | An image past `export.image.maxPixels` | Refused before rendering, naming the bound and the request's pixel count | F-EXPORT-11 |
+| EC-306 | export | An image past `config.export.image.maxPixels` | Refused before rendering, naming the bound and the request's pixel count | F-EXPORT-11 |
 | EC-307 | export | The graphics context lost during an export | The export waits for the restore up to its timeout, then fails `struct.view.context-lost`; the scene is untouched | F-EXPORT-11, F-CANVAS-6 |
 | EC-308 | animation | A commit while an animation plays | The animation stops first (`animation.stopOnCommit`); the commit is one step as usual | F-ANIM-3, F-ANIM-2 |
 | EC-309 | animation | A video export of an animation | Frames rendered by stepping the clock at the video's frame rate, not in real time; identical frames run to run | F-ANIM-3, F-EXPORT-11 |
@@ -380,9 +380,9 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 
 | Id | Area | Situation | Behavior (invariant) | Features |
 |---|---|---|---|---|
-| EC-330 | reporting | A run cancelled after part of its effect landed | The checkpoint is restored; the result is `aborted`; nothing is logged as an error | F-LOG-3 |
+| EC-330 | reporting | A run cancelled after part of its effect landed | The checkpoint is restored; the result is `aborted`; the status line says "Cancelled <task>"; nothing is logged | F-LOG-3 |
 | EC-331 | reporting | A command that cannot be cancelled is running | Its task shows no Cancel; aborting its signal is ignored until it ends, then the result is ok | F-LOG-3 |
-| EC-332 | reporting | The same warning a hundred times in one run (a missing residue per frame) | One log entry with a count; one toast | F-LOG-5 |
+| EC-332 | reporting | The same warning a hundred times in one run (a missing residue per frame) | One log entry with its count (`config.reporting.log.mergeRepeats`); one toast | F-LOG-5 |
 | EC-333 | reporting | An open with many issues, then another open | The first open's issues stay in the Log; "Show issues" shows the second's | F-LOG-5 |
 | EC-334 | reporting | A failure the engine raises with no code | Wrapped as `failed` with `struct.engine.error`, the engine's message as detail | F-LOG-4 |
 | EC-335 | reporting | Many quick tasks in a row | None drawn (each under the delay); the status column does not flicker | F-LOG-3 |
@@ -400,8 +400,8 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-346 | reporting | A failure message naming a location with a token or credentials | The location is written without credentials, query or fragment | F-SEC-6 |
 | EC-347 | structure | Alternate locations | The first location is shown by default, the others selectable by `altloc` in a target; the hover label names the location; a component made from a selection keeps its altloc | F-SEL-13 |
 | EC-348 | structure | A structure with no polymer (a small molecule, a solvent box) | The auto preset shows ball-and-stick; residue-level picking falls back to the element so atoms stay reachable; the sequence band hides | F-STRUCT-5, F-SEQ-1 |
-| EC-349 | trajectory | All models of an NMR ensemble shown at once | "Show all models" makes one structure per model under one group row (collapsed past `viewerSpec.scene.showAllAfter`); selection and coloring apply per model or to all | F-TRAJ-1 |
-| EC-350 | sequence | The sequence band at mesoscale (thousands of chains) | The band lists chains lazily by entity, never draws all residues at once; past `config.sequence.maxChains` it shows the entity list with "Open a chain" | F-SEQ-1 |
+| EC-349 | trajectory | All models of an NMR ensemble shown at once | "Show all models" makes one structure per model under one group row (collapsed past `viewerSpec.scene.showAllAfter`); selection and coloring apply per model or to all; the group has one Sequence node, a band hover lighting every shown model (`config.sequence.ensemble`: `group`); a trajectory's band lights the shown model only | F-TRAJ-1, F-SEQ-3 |
+| EC-350 | sequence | The sequence band at mesoscale (thousands of chains) | The band lists chains lazily by entity, never draws all residues at once; the Sequence node's chains are a checklist with a search by chain id (and a pick on the canvas); past `config.sequence.maxChains` it shows the entity list with "Open a chain" | F-SEQ-1, F-SEQ-3 |
 | EC-351 | loading | Offline or a slow network | A fetch past `config.data.fetch.slowMs` shows a task with Cancel; offline fails at once with "offline" and Retry; nothing half-loads | F-LOAD-1 |
 | EC-352 | volume | A very large map (past `config.data.volume.maxBytes`) | Offered as streamed (a region around the view) or downsampled, never loaded whole silently; the choice is said | F-VOL-1 |
 | EC-353 | shell | A landscape phone (short and wide) | Compact by height too: a side sheet instead of a bottom sheet, the canvas keeps the larger side | F-SHELL-9 |
@@ -413,10 +413,19 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-359 | views | A floating stage pane moved or resized past the stage, or the stage shrinking under it | It stays inside the stage (moved in, shrunk to its minimum, `viewerSpec.stagePane.floating`); below the compact width it becomes a sheet; docked, it takes the panel's place and the canvas keeps its width | F-SHELL-17 |
 | EC-360 | sessions | A share link asked for a scene not reproducible from public ids (local files, edits) | Says what cannot be shared and offers the session file; the link never carries data | F-SESS-10 |
 | EC-361 | export | A print size whose pixels pass `config.export.image.maxPixels` | Refused with the largest DPI that fits, offered as the fix | F-EXPORT-12 |
-| EC-362 | markdown | A link's refs resolve to nothing in this scene | The link is inert and muted, saying nothing by that name is here; a link with some refs resolving acts on those | F-SNAP-6, F-SNAP-7 |
+| EC-362 | markdown | A link's refs resolve to nothing in this scene, or a `#key` names no snapshot | The link is inert and muted, its tooltip saying nothing by that name is here; a link with some refs resolving acts on those | F-SNAP-6, F-SNAP-7 |
 | EC-363 | markdown | A link to an engine extension with no entry in the link table | Shown as text with its key; never run through the engine | F-SNAP-6, F-SEC-4 |
 | EC-364 | markdown | A highlight-only link on touch | A tap shows the highlight until the next tap elsewhere; nothing else runs | F-SNAP-7 |
 | EC-365 | markdown | An inline renderer no extension provides (an engine React renderer) | Its alt text is shown | F-SNAP-8 |
 | EC-366 | markdown | Audio from an unlisted host, a failing source, or no media headless | Refused with an issue, or the bar says it failed; headless `audio.*` reports unsupported | F-SNAP-9, F-SEC-1 |
 | EC-367 | markdown | The description is replaced (a step) while a link is hovered | The `link` highlight clears; playing audio continues | F-SNAP-7, F-SNAP-9 |
 
+## From the mocks
+
+| Id | Area | Situation | Behavior (invariant) | Features |
+|---|---|---|---|---|
+| EC-368 | superpose | More than five structures, or a reference the person wants other than the first | The section lists five rows then "Show all (N)"; every usable structure is superposed onto the reference, the first loaded unless the section's Reference picks another | F-SUP-1 |
+| EC-369 | state tree | A cell that failed to build (a session's node, a representation in a run that completed) | It stays a failed cell, marked on its row and posted once to the status line; Retry is `state.update { ref, force: true }`, not a step; an Update of a failed cell is refused and the cell keeps its values; the state tree's toolbar counts failed cells | F-HIST-1, F-TREE-1 |
+| EC-370 | layers | A second color on the same atoms (from the selection bar, the Selection section or a command) | It replaces the color layer of the same place and kind (one undo step); layers of other kinds stack on it | F-REPR-5, F-REPR-11 |
+| EC-371 | selection | A named selection saved under a name already in use | It replaces the earlier one: one commit, undoable | F-SEL-14 |
+| EC-372 | views | A stage pane with marks closed, or its tabs switched | Closing it clears its marks (its owner's); switching its tabs keeps them | F-SHELL-17, F-FOCUS-5 |

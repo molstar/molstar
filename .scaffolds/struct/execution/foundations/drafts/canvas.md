@@ -55,6 +55,34 @@ Every canvas setting is one or the other; the canvas settings card shows both, m
   look. The device settings are the plugin's (one per page's graphics context).
 - **v5 sessions**: the engine's canvas props are split by this table on translation; device props are dropped with
   one info line (session.md, the v5 translator).
+- **Quality**: representation quality is the scene's look (Component options, themes.md, F-LOOK-1), saved with the
+  session; the device's lever on the cost is Pixel scale. A setting that is truly both is split into a look value and a
+  device cap (Self-check).
+
+### The look's items
+
+`canvas.set { view, look }` takes the look by section. Each item is the engine's param of the same meaning (Canvas3D's
+props), drawn by the one form from its definition, so a new engine param needs a row in the table test, not a new UI.
+The card's quick rows are the items in bold; the rest is each section's form.
+
+| Section | Items (the engine's params; the engine's defaults) |
+|---|---|
+| Background | **color** (`renderer.backgroundColor`), **transparent** (`transparentBackground`), style (`postprocessing.background.variant`: off, horizontal gradient, radial gradient, image, skybox; extensions' styles, F-EXT-BG-1, each with its params) |
+| Lighting | **light direction** (`renderer.light`: inclination 150°, azimuth 320°, its color and intensity 0.6; a list, the first drawn as a direction control), ambient color and **intensity** (0.4), exposure |
+| Occlusion | **on** (`postprocessing.occlusion`), samples, multi-scale, radius, bias, blur kernel and depth bias, resolution scale, color, transparent threshold |
+| Shadow | **on**, steps, maximum distance, tolerance |
+| Outline | **on**, scale, threshold, color, include transparent |
+| Depth of field | **on**, blur size and spread, in-focus distance, center, mode |
+| Bloom | **on**, strength, radius, threshold, mode, transparency |
+| Fog | **on** (`cameraFog`, its intensity), with far clipping |
+| Illumination | **on** (`illumination.enabled`), denoise and its threshold, its look; its iteration budget is the device's |
+| Marking | highlight and select colors and strengths (`renderer.*Color`, `*Strength`), dim color and strength, edge colors, edge scale and strengths (`marking`), marker priority |
+| Camera | **projection** (perspective, orthographic), **field of view** (45°), stereo |
+| Clipping | radius (`cameraClipping.radius`), far, minimum near, the scene's radius factor |
+
+Everything else in Canvas3D's props is the device's (multi-sampling, antialiasing and sharpening, transparency
+iterations, volume resolution scale, culling, draw lists, sphere raster, the trackball, pointer and interaction helpers,
+XR, the viewport); the table test classifies each prop, and a new one fails until classified.
 
 ### The camera
 
@@ -73,6 +101,8 @@ after the fact (review 1). A command during a gesture interrupts the gesture.
 - **Transitions**: every camera move a command makes is animated over `config.camera.transition.durationMs` with
   `config.camera.transition.easing`; under reduced motion (the person's setting or the platform's) it is a cut. A transition
   is interrupted by a gesture or by the next move, never queued.
+- **Camera history**: every finished move (not a drag in progress) is kept, `config.camera.historySize` deep; Back
+  (`camera.back`) steps it (F-CANVAS-14).
 - **Saved, not undone** (session.md, `view.cameras`): moving the camera never costs an undo step; snapshots carry a
   camera per view.
 - **Headless**: the camera model exists with no view attached (a pending camera); `attachCanvas` applies it. Commands
@@ -88,8 +118,8 @@ after the fact (review 1). A command during a gesture interrupts the gesture.
 - **The plugin's clock port drives time** (plugin-context.md, Ports), so a test steps a manual clock and a video
   export renders frame by frame at its frame rate, never in real time. Today the engine's animation loop reads the
   global time and Canvas3D's frame request; the plugin drives it through the loop's `tick(t, { isSynchronous })` from
-  the clock. **An engine change** gives the loop and Canvas3D a clock, when the animations are built (plugin-context.md,
-  Consequences).
+  the clock. **An engine change** gives the loop and Canvas3D a clock, in a lane of the animation slice
+  (plugin-context.md, Consequences).
 - **Undo while playing** is unavailable with its reason (F-ANIM-2); a command that commits stops the animation first
   (`config.animation.stopOnCommit`, on).
 - **Not animations**: snapshot transitions (session.md: frames of patches) and wiggle (a representation's look,
@@ -103,40 +133,65 @@ One pipeline for every picture: the screenshot, the export card's preview of the
 ```ts
 interface ImageRequest {
   view?: string;                          // default: the focused view, else 'main'
-  size: 'viewport' | 'hd' | 'full-hd' | 'uhd' | '8k' | { width: number; height: number };
+  size: 'viewport' | 'hd' | 'full-hd' | 'uhd' | '8k'
+    | { width: number; height: number; unit?: 'px' | 'mm' | 'in'; dpi?: number };   // mm, in: a print size at a DPI
   crop?: 'none' | 'auto' | { x: number; y: number; width: number; height: number };   // fractions of the frame
   transparent?: boolean;                  // PNG, WebP
-  overlays?: { axes?: boolean; scale?: boolean };
+  overlays?: { axes?: boolean; scale?: boolean; legend?: boolean };   // legend: the color themes in use
   format?: 'png' | 'jpeg' | 'webp' | 'rgba';   // 'rgba': raw pixels, for an encoder of the host's (video)
   quality?: number;                       // JPEG, WebP
   signal?: AbortSignal;
 }
 ```
 
-1. **Resolve the frame**: the size (a preset or custom, within `viewerSpec.export.image.sidePx`; out of range: `invalid` with the
-   range), the camera (the view's, at the frame's aspect: the view's field of view kept, the frame widened or
-   narrowed), the crop (auto: from the last settled preview's content box; a box: validated).
-2. **Render offscreen** with the image pass at the frame's size. **Past the device's render-target limit** (the
-   smaller of `viewerSpec.export.image.sidePx` max and the device's maximum), the frame is rendered as tiles:
-   sub-frusta of the one camera (Canvas3D's camera view offset, as its jitter uses), each with an overlap set per effect
-   from its kernel (`config.export.tile.overlapPx` as the floor) for screen-space effects (occlusion, outline), stitched
-   without seams. Effects that cannot tile (bloom's mip chain, progressive illumination's accumulation, depth of field
-   over the whole frame) are turned off for a tiled render with one warning in the result. **An engine change**: the
-   image pass renders the whole frame today (review 1, A3; the export slice).
+1. **Resolve the frame**: the size (a preset or custom; a print size is converted to pixels at its DPI; **one bound**,
+   `config.export.image.maxPixels` on the frame's pixel count, and at least `config.export.crop.minPx` a side; out of
+   range: `invalid` with the range), the camera (the view's, at the frame's aspect: the view's field of view kept, the
+   frame widened or narrowed), the crop (auto: from the last settled preview's content box, else, with no settled
+   preview (a host, Node), from the render's own; a box: validated, at least `config.export.crop.minPx` a side). The
+   device's render-target size (8,192 on most) is not a bound: it decides only whether the frame tiles.
+2. **Render offscreen** with the image pass at the frame's size. **Past the device's render-target limit**, the frame
+   is rendered as tiles: sub-frusta of the one camera (Canvas3D's camera view offset, as its jitter uses), each with an
+   overlap set per effect from its kernel (`config.export.tile.overlapPx` as the floor) for screen-space effects
+   (occlusion, outline), stitched without seams. Effects that cannot tile (bloom's mip chain, progressive illumination's
+   accumulation, depth of field over the whole frame) are turned off for a tiled render with one warning in the result
+   (`config.export.tile.untileable`: `off`; `refuse` fails the request instead). The tile grid is known when the frame
+   resolves, before any render. **An engine change**: the image pass renders the whole frame today; tiling is a lane of
+   the export slice (review 1, A3).
 3. **Overlays**: axes and the scale line drawn into the pixels at the frame's resolution.
 4. **Crop, then encode** (the `files` port's encoder in Node; the browser's otherwise).
 5. **Restore** every helper setting the render changed (F-EXPORT-7); the scene and the camera are untouched; the
    export is not a step.
 
-- **One at a time**: a second request waits or is refused by `config.export.queue` (`wait`); a request is cancelled by its
-  `signal`.
+- **One at a time**: a second request waits or is refused by `config.export.queue` (`wait`). A request is cancelled by
+  its `signal`, and only so: the task's Cancel (the status column's, the card's own) aborts the run's signal; there is
+  no `export.cancel` command, and a host aborts its own call.
 - **Memory bound**: a frame past `config.export.image.maxPixels` is refused before rendering, with the bound (an RGBA
-  frame costs 4 bytes a pixel before encoding).
+  frame costs 4 bytes a pixel before encoding); a print size past it is refused with the largest DPI that fits
+  (EC-361).
+- **A dry run resolves without rendering**: `export.image` with `dryRun` (commands.md, `run` options) returns the
+  frame's pixel size, its tile grid, the effects a tiled render turns off, the memory estimate, or the refusal with
+  the bound. The export card checks every change with it (its Download disabled with the reason), and the busy state
+  counts the tiles it announced ("Rendering 4 of 9 tiles").
 - **The export card's preview** (views.md, Export) is this path at `viewerSpec.export.preview.sidePx` on its long side,
   debounced, never claiming a crop until settled (EC-195); the canvas draws the frame's outline meanwhile. A host's
   thumbnail is the same path.
-- **Animation** (the export card's Animation output, encoded as video): an exporter asks for `rgba` frames at its size and frame rate, stepping the clock (Animation); the frame
-  settings (size, crop, overlays) are the image section's.
+- **The crop in the preview**: a box is kept as fractions of the frame, so a change of size or aspect keeps it; a drag
+  on the preview with None starts a box; the arrow keys move the box by 1 px of the frame (Shift: 10), Alt+arrows move
+  its right and bottom edges (Alt+→ and Alt+← the right edge, Alt+↓ and Alt+↑ the bottom one), so its top-left corner
+  stays; it never goes under `config.export.crop.minPx` a side. Download with Auto-crop waits for the preview to settle,
+  bounded by `viewerSpec.export.frame.maxWaitMs` (views.md); past it, the crop comes from the render's own content box.
+- **Print size**: switching mm and in converts the number shown; the pixels, and so the frame, stay.
+- **Animation** (the export card's Animation output, encoded as video): an exporter asks for `rgba` frames at its size
+  and frame rate, stepping the clock (Animation); the frame settings (size, crop, overlays) are the image section's.
+
+### The export model
+
+`plugin.models.export` (view state, never saved): the request being edited (the image settings, an `ImageRequest`;
+the chosen output, Image or Animation, with the animation's settings when an exporter brings it), its resolution (the dry run above), the preview's state (`idle`, `rendering`, `settled`, or
+`stale` after a change until the next settle), and the queue: the running export with its progress (tiles done of N,
+frames of M, reported to its task, reporting.md) and the waiting ones. The export card binds it; a host's own export UI
+reads the same model.
 
 ### Headless and the graphics context
 
@@ -155,8 +210,8 @@ interface ImageRequest {
 - **Frame budget**: the default look renders the 1CBS and the 4V6X fixtures within `config.canvas.frameBudgetMs` on the
   reference machine (a heavy-lane bound, best of three, `itWithin`); an effect over budget is reported by the
   measurement, not turned off silently.
-- **Export cost**: an 8K PNG of 4V6X within its bound (heavy lane); a tiled 16K render's peak memory under
-  `config.export.image.maxPixels`' estimate.
+- **Export cost**: an 8K PNG of 4V6X within its bound (heavy lane); a tiled render at the bound (8,192², with the
+  device's render target capped at 4,096 in the test) peaks under `config.export.image.maxPixels`' estimate.
 
 ### Code mocks
 
@@ -173,7 +228,11 @@ await plugin.api.camera.reset({ view: 'main' });
 
 // An image, in the browser or in Node: the same call.
 const view = plugin.views.value[0];
-const png = await view.image({ size: { width: 12000, height: 8000 }, crop: 'auto', transparent: true });   // tiled
+const png = await view.image({ size: { width: 10000, height: 6000 }, crop: 'auto', transparent: true });   // tiled
+
+// The export card's check: resolved, not rendered.
+const plan = await plugin.commands.run('export.image', { size: { width: 180, height: 120, unit: 'mm', dpi: 600 } }, { dryRun: true });
+// → { ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 48_217_680 } }
 
 // An animation, driven by the clock port: deterministic in a test.
 await plugin.commands.run('animation.play', { name: 'camera-spin', params: { speed: 0.5 } });
@@ -202,8 +261,8 @@ clock.step(1000 / 60);
 
 - **Camera**: the first load frames the scene; reset frames what is visible; moves take 250 ms.
 - **Animation card**: the animation list (camera spin first), its params folded, Play.
-- **Image**: Viewport size, PNG, auto-crop (views.md); a tiled render shows "Rendering 4 of 9 tiles" in the busy
-  state.
+- **Image**: Resolution Viewport, PNG, auto-crop (views.md); a tiled render shows "Rendering 4 of 9 tiles" in the
+  busy state; the crop at least 32 px a side.
 
 **Mock**: the canvas settings card is part of `Mocks/Settings` (views.md), with the device section; the tiled busy
 state part of `Mocks/Export`. **Precedent**: image editors' export dialogs (a size beyond the screen rendered in
@@ -217,6 +276,7 @@ tiles).
 | `config.camera.framePadding` | 0.1 of the radius | the frame's edge is not the molecule's | any |
 | `config.camera.transition.durationMs` | 250 ms | long enough to follow, short enough not to wait | 0 (cut); per command (`durationMs`) |
 | `config.camera.transition.easing` | ease-in-out | moves start and stop softly | linear |
+| `config.camera.historySize` | 20 moves | Back reaches a few views back without holding many | any |
 | `config.camera.headlessSize` | 1024 × 768 | framing needs an aspect with no view | a host's |
 | `config.canvas.lookDefaults` | the engine's Canvas3D defaults, light background | the picture people know | a host's look (an app's dark canvas) |
 | `config.canvas.contextRestoreTimeoutMs` | 5,000 ms | a restore usually comes; an image does not wait for ever | any; per request |
@@ -225,12 +285,15 @@ tiles).
 | `config.export.image.sizes` | viewport, HD 1280×720, Full HD 1920×1080, UHD 3840×2160, 8K 7680×4320 | the common screens and print | a host's list |
 | `config.export.image.maxPixels` | 67,108,864 (8,192²; 256 MB as RGBA) | a bound on memory before rendering and encoding | a host's (16,384² is 1 GB) |
 | `config.export.tile.overlapPx` | 64 px (a floor; each effect's own kernel when wider) | occlusion's and outline's default kernels | per effect |
+| `config.export.tile.untileable` | `off` (the effect off for this render, one warning) | a large picture without bloom beats no picture | `refuse` (a host that must match the screen) |
+| `config.export.crop.minPx` | 32 px a side (the frame and the crop) | a box still grabbable and an image still an image | any |
 | `viewerSpec.export.preview.sidePx` | 512 px | a preview cheap enough to refresh | any |
 | `config.export.queue` | `wait` | one export at a time, none lost | `refuse` |
 | `config.illumination.exportIterations` | 128 | an exported illuminated picture is converged enough to print | any (a device setting) |
 
-(`viewerSpec.export.image.sidePx`, `viewerSpec.export.frame.restMs`
-are views.md's rows; tiling raises the size past the device's limit up to `config.export.image.maxPixels`.)
+(`viewerSpec.export.frame.restMs` and `viewerSpec.export.frame.maxWaitMs` are views.md's rows. There is no per-side
+size bound: `config.export.image.maxPixels` is the one bound, and tiling takes the size past the device's limit up to
+it.)
 
 ## Rejected alternatives
 
@@ -246,12 +309,15 @@ are views.md's rows; tiling raises the size past the device's limit up to `confi
 - session.md: the `scene` level's `canvas` keyed by view id holds the look only (Edits).
 - plugin-context.md: `StructView.canvas` is the look; device settings in `models.settings`; the animation row reads
   the clock port (Edits).
-- views.md: the canvas settings card marks device settings ("This device"); the export card's size choice goes past
-  8,192 px when tiled; the animation card lists animations only (Edits).
-- packages.md and plugin-context.md (Consequences): engine changes: tiling in the image pass (sub-frusta with
-  overlap), a clock for the animation loop and Canvas3D, attaching a canvas after load.
+- views.md: the canvas settings card marks device settings ("This device") and draws the look's items above; the
+  export card's Resolution goes up to `config.export.image.maxPixels`, tiled past the device's limit, checked by the
+  dry run; the animation card lists animations only (Edits).
+- packages.md and plugin-context.md (Consequences): engine changes, each a lane of the slice that first needs it:
+  tiling in the image pass (sub-frusta with overlap) in the export slice, a clock for the animation loop and Canvas3D
+  in the animation slice, attaching a canvas after load where plugin-context.md places it.
+- plugin-context.md: `models.export` (The export model) in the models table.
 - commands.md: `canvas.set` (look, commit), `settings.set` (device, no step), `camera.*` with `durationMs`,
-  `animation.play|stop|set`, `export.image` with `ImageRequest`.
+  `animation.play|stop|set`, `export.image` with `ImageRequest` and `dryRun`; no `*.cancel` command.
 - Tests: the look/device split by a table test (every Canvas3D prop classified, a new prop failing until classified);
   a session saved and opened keeps the look and not the device; the camera model is the one owner (a gesture and a
   command interleaved); a tiled render equals an untiled one within one level per channel at a size both can do; video
@@ -273,8 +339,8 @@ In [features.md](features.md): F-CANVAS-12 to F-CANVAS-13, F-EXPORT-11, F-ANIM-3
   effect.
 - **Illumination's look vs its budget**: progressive illumination's result depends on iterations; an export waits for
   `config.illumination.exportIterations` (a device setting) so two machines agree only to within noise.
-- **Background "follow the UI theme"**: tempting for dark UIs, but the picture would differ by viewer; kept off
-  (themes.md, dark mode).
+- **Background "follow the UI theme"**: tempting for dark UIs, but the picture would differ by viewer; never in the
+  default composition, a host's option only (`config.canvas.background.followUi`, off; themes.md, dark mode).
 
 ## Self-check
 
@@ -292,13 +358,4 @@ device cap. Carried for illumination (above).
 | Animations as providers, time from the clock | plugin › Canvas › Animation |
 | One image path, tiling, one export at a time | plugin › Canvas › Image |
 | Headless views and a lost context | plugin › Canvas › Headless |
-
-## Gate questions
-
-1. **The look/device split** as tabled (the look saved and undone, the device a preference): recommended yes.
-2. **Auto-frame on the first load only**: recommended yes.
-3. **Tiled export past the device's limit** (an engine addition), raising the size bound to `config.export.image.maxPixels`:
-   recommended yes, in the export slice.
-4. **The clock port drives the engine's animation loop**, through `tick` now and a clock the engine takes later (an
-   engine change): recommended yes (deterministic tests and video).
-5. **The chosen animation saved in the session's `view` level**: recommended yes; playback never saved.
+| The export model and the dry run | plugin › Canvas › Export |

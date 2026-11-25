@@ -62,34 +62,43 @@ One set, each a reactive model (`@molstar/core/reactive`), read-only from outsid
 
 | Model | Shape (one line) | Owner |
 |---|---|---|
-| `scene` | the scene's nodes keyed by ref: structures, components, representations, volumes, shapes, particles, measurements, extension rows; lazy groups and facts | [scene-model.md](scene-model.md) |
+| `scene` | the scene's nodes keyed by ref: structures, components, representations, volumes, shapes, particles, measurements, extension rows; lazy groups and facts; a group's pending state, a row's fetch state (idle, fetching, failed) and `opens` (the view or async command its Open runs: fetch, then open, the row busy until it settles); `SceneNode.label` stored plain, any suffix ("· 2 chains") display only | [scene-model.md](scene-model.md) |
+| `cells` | the engine's state tree read-only, a cell per ref (transformer, params, status, error, `cell:collapsed`), for the state tree page | session.md, this draft (Guardrail 2) |
 | `properties` | custom properties per structure: status (off, computing, on, failed), `ensure`, cancel | scene-model.md |
-| `selection` | the live selection (a bundle per structure, the order of additions, `asTarget()`), its bounded history, named selections | [selection.md](selection.md) |
+| `selection` | the live selection (a bundle per structure, the order of additions, `asTarget()`), `mode` (interact, select), `lastPicked` (Shift+click's start), its bounded history (`config.selection.historySize`, 10), `named` | [selection.md](selection.md) (`SelectionModel`) |
 | `focus` | the focused target or none, a short history | selection.md |
 | `hover` | the current hover per surface and view, and `current` | [interaction.md](interaction.md), [events.md](events.md) |
 | `drag`, `input` | the drag in progress or none; the modifiers and buttons held | events.md |
-| `highlight` | the highlight channels' current targets (a plugin concept; one 3D mark in v6) | interaction.md |
-| `camera` | the camera per view (`camera.view(id)`), mirroring Canvas3D's | [canvas.md](canvas.md) |
+| `highlight` | the highlight channels' current targets (a plugin concept; one 3D mark in v6) and the marks per owner, each with its tone | interaction.md |
+| `camera` | the camera per view (`camera.view(id)`), mirroring Canvas3D's; its history for `camera.back` (20) | [canvas.md](canvas.md) |
 | `looks` | per view the canvas look; the data palette; style layers per structure | canvas.md, [themes.md](themes.md) |
-| `presets` | the preset registry by kind, `applies` per structure, `build` | [presets.md](presets.md) |
+| `export` | view state, never saved: the request being edited (an `ImageRequest`; the output, Image or Animation, with the animation's settings), its resolution (the dry run), the preview's state (`idle`, `rendering`, `settled`, `stale`), the queue: the running export with its progress and the waiting ones | [canvas.md](canvas.md), The export model |
+| `presets` | the catalog by kind, `applies` per structure, `build`; the saved presets; the preset last applied per structure; each preset's icon or thumbnail | [presets.md](presets.md) |
 | `registries` | representation and theme providers for forms and pickers | themes.md |
-| `formats` | the readable formats, with lazy extensions' stubs | formats.md |
-| `snapshots` | the story's steps, the current step, playback | [session.md](session.md) |
-| `session` | the session's title, file, dirty flag, last open's issues | session.md |
-| `history` | undo and redo (`@molstar/ui`'s `HistoryModel`) | this draft, Commands and undo |
-| `tasks` | running tasks, nested, with progress and cancel | [reporting.md](reporting.md) |
+| `formats` | the readable formats, with lazy extensions' stubs | [formats.md](formats.md) |
+| `loadActions` | the load-action registry: each entry a command (`data.load-*`, an extension's import, `data.run-action`) with a title, a one-line description, an order and a `when`; built-ins first, then extensions in composition order | formats.md |
+| `annotations` | the annotation offer: per structure loaded by a person, an annotation beyond the built-ins, offered once (Show runs `annotation.apply`, Dismiss), never saved | formats.md |
+| `snapshots` | the story's steps, the current step, playing, the last removal (Restore step) | [session.md](session.md) |
+| `audio` | the one audio player of descriptions: source, playing, position, duration | [markdown.md](markdown.md) |
+| `session` | the current session as data, absent while nothing is loaded: its title, file, dirty flag, last open's issues, the counts (structures, atoms, volumes) and Home's line ("1CBS · 3,624 atoms") | session.md, formats.md |
+| `history` | undo and redo (`@molstar/ui`'s `HistoryModel`); each step's label, target and change (F-HIST-3) | this draft, Commands and undo |
+| `tasks` | running tasks (`StructTask`), nested by `parent`, with `progress`, `cancellable` and `run` (the command run they belong to) | [reporting.md](reporting.md) |
 | `log` | one bounded log (`@molstar/ui`'s `LogModel`) | reporting.md |
 | `settings` | the composition's settings and the device preferences | [composition.md](composition.md), canvas.md |
-| `measurements`, `volumes`, `trajectory`, `animation` | rows and players over engine cells | features, canvas.md |
+| `measurements`, `trajectory`, `animation` | rows and players over engine cells | features, canvas.md |
+| `volumes` | volumes and their representations over engine cells; each map's statistics (min, max, mean, sigma) and histogram | scene-model.md, views.md |
 | `busy` | any commit or task in flight | reporting.md |
 
-An extension's models join under its id (`plugin.models.ext['anvil']`).
+An extension's models join under its id (`plugin.models.ext['anvil']`). What is the viewer's alone is not a plugin
+model: a stage pane's place (the panel's or floating) and its floating box, the snapshot list's view (compact or
+expanded), folds and widths are kept in the viewer's `layout` store ([persistence.md](persistence.md)).
 
 ### Guardrail 1: the engine is private
 
 - The engine is constructed, owned and disposed by the plugin. Models, commands and the API read and write it; their
-  signatures use the plugin's own types (refs as strings, `repr` nodes, `Loci` only where `@molstar/model` already
-  speaks it, see Tensions).
+  signatures use the plugin's own types (refs as strings, `repr` nodes, the serializable `Target`); models hold
+  targets, never `Loci`: a `Loci` is made only by a `loci()` entry and inside the hover path
+  ([selection.md](selection.md)).
 - An extension reaches the engine in two ways only ([composition.md](composition.md), An extension): declaratively,
   `engine: { registry, behaviors, config }` (registry entries the plugin registers and unregisters for it), and, for
   what has no declarative form, one hook, `StructExtension.engineHook?(ctx: StructEngineContext)`, given the engine and
@@ -237,8 +246,8 @@ the DOM, so its defaults work in Node and in a browser alike; the DOM defaults a
 
 | Port | What | The plugin's default | The viewer's and the app's (`domPorts()`) |
 |---|---|---|---|
-| `options.assets` | fetch, files, archives; held bytes for saving; one manager for the engine, the plugin, Seq\*'s data store and the session ([composition.md](composition.md), Ports and options) | a new `DefaultAssetManager` (global `fetch`), wrapped by the read policy ([security.md](security.md)), disposed with the plugin | the same; tests a fixture manager |
-| `options.storage` | settings, keymap, layout, recents, saved presets and sessions, the light restore ([persistence.md](persistence.md)) | in memory for the run | the app's `browserStorage()` (IndexedDB, a `localStorage` mirror for the theme), keys under `options.persistKey` |
+| `options.assets` | fetch, files, archives; held bytes for saving; wrapped by the read policy, whose `check(location, origin)` answers before a press without reading ([security.md](security.md)); one manager for the engine, the plugin, Seq\*'s data store and the session ([composition.md](composition.md), Ports and options) | a new `DefaultAssetManager` (global `fetch`), wrapped by the read policy ([security.md](security.md)), disposed with the plugin | the same; tests a fixture manager |
+| `options.storage` | settings, keymap, layout, saved presets and sessions, the light restore ([persistence.md](persistence.md)) | in memory for the run | the app's `browserStorage()` (IndexedDB, a `localStorage` mirror for the theme), keys under `options.persistKey` |
 | `options.clock` | time and frames (`now`, `requestFrame`) | a manual clock: `now` from `performance.now()`, frames when stepped or when a view asks | the DOM host's animation frames |
 | `options.canvas` | a canvas host and its renderer backend | none (headless); `headlessCanvasHost()` (the `gl` renderer) on request | the DOM canvas the viewer mounts (`domCanvasHost(element)`) |
 | `options.files` | saving a file | returns the bytes (`{ name, bytes }`) | an anchor download |
@@ -286,14 +295,18 @@ Described once here; [commands.md](commands.md) and the other drafts refer to it
   one engine transaction, and on failure or `aborted` restores the checkpoint, so no half-applied change remains. One
   run is one undo step labelled by the command.
 - **A dry run** (`plugin.commands.run(id, args, { dryRun: true })`) is offered by commands whose effect can be computed
-  without the engine (pure presets, the plugin's own levels): it returns what would change (nodes added, removed,
-  changed) and changes nothing.
+  without the engine (pure presets, the plugin's own levels, an export's plan): it returns what would change (nodes
+  added, removed, changed; for `export.image` the size, the tiles, what the frame holds) and changes nothing.
 - **Previews and drags are overlays, not engine edits.** A hovered preset (pure ones only), a theme previewed in the
   picker, a slider being dragged: the plugin shows them through transient overlays (highlight, a preview
   representation, a param override applied at release) with a cost bound (`config.preview.maxAtoms`); past it, no
   preview, only the result on release. A drag coalesces to one commit at release.
-- **Concurrency**: `view` and `read` commands run while a `commit` runs (a click, a camera move, a selection during a
-  load); two commits queue (`@molstar/ui`'s `CommandManager` additions, packages.md).
+- **Concurrency is derived from the effect**, never from each command's `when`: `view`, `transient` and `read`
+  commands run while a `commit` runs (a click, a camera move, a selection during a load); commits and outputs queue;
+  undo and redo are refused while a commit is in flight ([commands.md](commands.md), Effects; `@molstar/ui`'s
+  `CommandManager` additions, packages.md).
+- **Every run takes an `AbortSignal`**; aborting it before the effect lands restores the checkpoint and returns
+  `aborted`.
 
 **Undo scope**, the one table:
 
@@ -303,8 +316,9 @@ Described once here; [commands.md](commands.md) and the other drafts refer to it
 | opening a session, clearing the scene | yes, one step (undo restores the scene before it) | an open that replaced work by mistake is recoverable |
 | the snapshot list's edits (add, retake, reorder, remove, describe) | no; the list keeps its own last removal ("Restore step") | viewing and authoring the story is not editing the scene |
 | applying a snapshot step, playback | no | viewing |
-| the camera | no; a camera history (`camera.back`) | looking around never costs a step |
-| the live selection | no; a bounded selection history and a Restore toast ([selection.md](selection.md)) | review 1, A5 |
+| the camera | no; a camera history (`camera.back`, 20 entries) | looking around never costs a step |
+| the live selection | no; a bounded selection history (10 entries) and Restore in the status line ([selection.md](selection.md)) | review 1, A5 |
+| retrying a failed cell (`state.update { force: true }`) | no step; a failed load leaves a failed cell | a retry repeats what the step already holds |
 | focus | no; a short focus history | transient |
 | settings: the look of a view (in the session) | yes | the document |
 | settings: device preferences, layout, keymap | no | preferences |
@@ -388,8 +402,8 @@ viewer spec), `options.<port>` (ports, per instance).
 | `config.views.max` | 1 | the engine has one Canvas3D | more once viewports of one scene are built (v6.x) |
 | `config.views.defaultId` | `'main'` | sessions and commands name it when no view is given | a host's id |
 | `config.engine.behaviors` | the dynamic behaviors the spec's features list | ignored engine parts cost startup | the engine's default behaviors |
-| `config.history.limit` | 10 steps | a checkpoint holds the engine's tree; ten bound the memory | 1–100 |
-| `config.history.maxCheckpointBytes` | 200 MB in all | checkpoints of a large scene cost with it | a host's |
+| `config.history.limit` | 10 steps (confirmed by slice 0's measurement) | a checkpoint holds the engine's tree; ten bound the memory | 1–100 |
+| `config.history.maxCheckpointBytes` | 200 MB in all (confirmed by slice 0's measurement) | checkpoints of a large scene cost with it | a host's |
 | `config.preview.maxAtoms` | 500,000 | a preview past it costs more than it shows | a host's |
 | `options.persistKey` | none; the app's `struct-viewer` | namespaces every stored key; one plugin per key on a page | a host's |
 
@@ -453,17 +467,3 @@ viewer spec), `options.<port>` (ports, per instance).
 | Settle | plugin › Settle |
 | Performance budgets | plugin › Performance |
 | The replacement list | design-only: a plan for future slices, read at each fold-back |
-
-## Gate questions
-
-1. **Models hold serializable targets, not `Loci`**: settled by [selection.md](selection.md) (`Target`; `Loci` from the `loci` entry and inside the hover path).
-2. **The extension's ways to the engine** (`StructExtension.engine`, declarative, and `engineHook`, a registrar that
-   undoes): recommended yes; nothing else of the engine reaches an extension.
-3. **History bounded by count and bytes** (`config.history.limit` 10, `config.history.maxCheckpointBytes`): recommended
-   yes; the numbers set by slice 0.
-4. **`settle(options)`**: a timeout by default (30 s, coded, the plugin's configuration: `config.settle.timeoutMs`), per call `timeoutMs`,
-   `signal`, `frames` and `onTimeout`: recommended yes.
-5. **Undo scope** as tabled (Commands and undo): opening a session undoable, the snapshot list's edits not: recommended
-   yes.
-6. **Engine changes** listed in Consequences (attach after load, a clock, tiled export, settle counters): recommended
-   yes, each a lane of the slice that needs it.

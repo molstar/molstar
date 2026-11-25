@@ -52,6 +52,10 @@ same manager. `policyAssets` and `ArchiveLimits` (Seq\*'s, promoted to `@molstar
 the archive bounds. A read the policy refuses is an **issue on its source** (the cell, the node, the load), never an
 exception; the rest of the file loads.
 
+**Checked before a press.** The manager answers `check(location, origin)` without reading, so a view disables an
+action whose read would be refused, with the reason (a PAE's Open on a host the policy refuses, extensions.md), rather
+than failing after the press.
+
 **Reads that bypass the manager.** Some engine and extension code fetches directly (`ajaxGet`, `fetchData`: structure
 actions, volume streaming, validation reports, other extensions' services). Each is listed as found (slice 0 starts the
 list, plugin-context.md) and moved onto the manager's `resolve` in the lane that wraps its feature or extension; until
@@ -107,7 +111,9 @@ interface StructSecurityPolicy {
 
 ### Bounds on everything a file sizes
 
-Refused with a coded issue before allocating (§bounded-work); each a configuration item (`config.security.bounds.*`):
+Refused with a coded issue before allocating (§bounded-work); each a configuration item (`config.security.bounds.*`).
+The defaults below are the starting values; slice 1 measures them on the largest real sessions and MolViewSpec files
+and raises any a real file passes:
 
 | What | Default |
 |---|---|
@@ -196,7 +202,7 @@ JSON, a SeqViewSpec naming a local file. Each bound tested at its value and one 
 ## Consequences
 
 - packages.md: `policyAssets`, `AssetPolicy` and `ArchiveLimits` (with the zip reader's bounds) promoted from Seq\* to
-  `@molstar/core` (an addition, the author's call); Seq\* imports them from there.
+  `@molstar/core`, one policy for both modules; Seq\* imports them from there.
 - composition.md: the `assets` port is wrapped by the policy; a host passing its own manager passes its policy.
 - commands.md: the `safe` flag on definitions; the origin on every run; `link` runs checked.
 - session.md, formats.md: opening reads as origin `file`; the bounds row; the prompt before apply.
@@ -237,12 +243,3 @@ In [features.md](features.md): F-SEC-1 to F-SEC-5.
 
 In [edge-cases.md](edge-cases.md), Security: EC-280 to EC-289.
 
-## Gate questions
-
-1. **Origins** on every read, the policy per origin: recommended yes.
-2. **The app reads any public host without credentials**, private networks refused from untrusted origins; unknown
-   hosts asked once per file: recommended yes (alternative: an allow-list in the app too).
-3. **Promote Seq\*'s asset policy and archive limits to `@molstar/core`**: recommended yes.
-4. **The `safe` flag on command definitions**, configuration only narrowing it: recommended yes.
-5. **Default bounds** as in the table (256 MB tree, depth 512, 2,000,000 nodes, 1 GB archive for sessions):
-   recommended yes, measured on the largest real sessions in slice 1.

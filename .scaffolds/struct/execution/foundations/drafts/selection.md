@@ -62,7 +62,9 @@ type Address =
 `plugin.targets.resolve(target) → ResolvedTarget`: per structure in scope, an element bundle and its counts
 (atoms, residues, chains), cached by (canonical key, structure version). A target that resolves to nothing is
 `not-found` with what was searched (commands.md); one that should name one structure and finds several is
-`ambiguous`.
+`ambiguous`: its result's hint names the structures it found, and the target field's completion offers the text once
+per structure (`1CBS · A:12-40`, `4HHB · A:12-40`), so a person picks before running instead of after failing
+(`Mocks/Commands`).
 
 - **Parse once, resolve per structure**: a query is parsed and compiled when read (errors with their position, never
   run, EC-5); the compiled expression runs per structure.
@@ -79,7 +81,7 @@ type Address =
   composition and MolScript in the minimal one (the only one it carries). Why: typed text is what people already know
   (PyMOL's selection syntax is the most widely typed in structural biology); MolScript stays the form every language
   compiles to and the one a `Target` stores once compiled (`expression`), so the stored form does not depend on the
-  default. Settles features (F-SEL-9) and this draft, which said both.
+  default (F-SEL-9).
 
 ### The live selection
 
@@ -94,7 +96,10 @@ interface SelectionModel {
   readonly summary: ReadonlyState<{ label: string; count: Counts; structures: readonly string[] }>;
   readonly additions: ReadonlyState<readonly Target[]>;    // the order of additions (F-SEL-12), newest last
   readonly granularity: ReadonlyState<Granularity>;        // what a click selects (F-SEL-2)
+  readonly mode: ReadonlyState<'interact' | 'select'>;     // the canvas's click mode (ux-principles.md, 2)
+  readonly lastPicked: ReadonlyState<Target | undefined>;  // where Shift+click extends from; none: a plain add
   readonly previous: ReadonlyState<readonly SelectionEntry[]>;  // the selection history, newest first, bounded
+  readonly named: ReadonlyState<readonly NamedSelection[]>;     // the session's named selections, by name
   asTarget(): Target;                                       // the selection as a target: an address list, else bundles
 }
 ```
@@ -102,38 +107,56 @@ interface SelectionModel {
 - **The truth is the bundle per structure** (fast for picks, toggles and 3D marks); `asTarget()` writes it as an
   address list (by author numbering, ranges compressed) when it is named, made a component, sent in an event or
   shown, and as `{ bundle, structureHash }` past `component.fromSelection.maxRanges` (scene-model.md).
-- **Operations** (`selection.set`, `.add`, `.remove`, `.toggle`, `.invert`, `.expand`, `.around`, `.clear`) take a
-  target and the granularity; each is one model write and one marks update per frame (coalesced).
+- **Operations** (`selection.set`, `.add`, `.remove`, `.toggle`, `.extend`, `.invert`, `.expand`, `.around`,
+  `.clear`) take a target and the granularity; each is one model write and one marks update per frame (coalesced).
+- **Extend** (Shift+click, `selection.extend`): from `lastPicked` to the target along the sequence (or the structure's
+  order for non-polymers), added to the selection; with no earlier pick it is a plain add (`Mocks/Selection`). Every
+  pick and toggle sets `lastPicked`; a clear unsets it. One grammar on every surface and in both modes
+  (ux-principles.md, 2).
 - **Additions** (F-SEL-12) are the order of what was added, used by measurements and superposition; bounded
-  (`selection.additions.limit`), remapped when a structure changes (as components are), dropped with it. They are not
-  an undo history.
+  (`config.selection.additions.limit`), remapped when a structure changes (as components are), dropped with it. They
+  are not an undo history. **Measure from the selection** reads the additions only: the last two, three or four atoms
+  added make a distance, an angle or a dihedral; a selection made as a range (a residue, a query) says "A distance
+  needs 2 atoms" and offers the Measure tool for picking. Why: the order of atoms in a range is not one the person
+  chose.
 - **On a structure switch** the selection re-resolves from `asTarget()` taken before the switch (scene-model.md).
 - **The selection history** (the author's A5): every change that replaces or clears a non-empty selection pushes the
   one before it (as `asTarget()` plus its label and count) onto `previous`, bounded by `config.selection.historySize`;
-  `selection.previous` restores the newest (again: the one before). A clear says "Selection cleared · Restore" (a toast
-  with the action, for `config.selection.restoreToastMs`); a stray click cannot clear it at all when the press moved
-  past `viewerSpec.interaction.clickSlopPx` (a rotate). Transient: never saved, never undone; a structure removed drops
-  its entries.
+  `selection.previous` restores the newest (again: the one before), `selection.restore { index }` any entry (the
+  summary menu's list). A clear says "Selection cleared · Restore" (a toast with the action, for `viewerSpec.restoreMs`,
+  the one restore time of every Restore in the viewer); a stray click cannot clear it at all when the press moved past
+  `viewerSpec.interaction.clickSlopPx` (a rotate). A double-click in Select mode runs its two clicks at once (no wait
+  for a second click) and then `focus.set`; the repeat of the same click writes no second entry, so the history keeps
+  one. Transient: never saved, never undone; a structure removed drops its entries.
 - **In a session**, a bundle past `config.session.inlineMaxBytes` (a named selection, a component made from a large
   selection) is written as an asset (session.md).
 
 ### Acting on the selection
 
 The selection is shown with what you do with it (the author: "combine the "selections" with the actions on them";
-views.md, Selection): the actions that take a target (`representation.add-layer`, `representation.set`,
-`component.add`, `measurement.add`, `clipping.add`, `superposition.*`, `focus.set`, `focus.keep`) take
-`target: { select: { selection: true } }` (the live selection, resolved at run time; an alias of `asTarget()`), so one
-form serves the Selection panel's sections, the selection bar's trays and the command menu. Each runs as one step and
-says what it acted on ("Colored 8 residues"); an empty selection makes them `unavailable` with "Select something
-first" (EC-70). The history and the named selections are reached from the summary's menu, not as lists in the panel's
-body.
+views.md, Selection): the actions that take a target (`representation.color`, `representation.set`,
+`representation.hide`, `component.add`, `measurement.add`, `clipping.add`, `superposition.*`, `focus.set`,
+`focus.keep`) take `target: { select: { selection: true } }` (the live selection, resolved at run time; an alias of
+`asTarget()`), so one form serves the Selection panel's sections, the selection bar and the command menu. Each runs as
+one step and says what it acted on ("Colored 8 residues"); an empty selection makes them `unavailable` with "Select
+something first" (EC-70).
+
+- **Color** is `representation.color { target, color }`, the sentence, compiled into a color style layer
+  (themes.md, Style layers): the layers model is the truth, the bar and the section run the same command. A second
+  color on the same atoms replaces the layer of the same place and kind; other kinds stack (themes.md).
+- **Actions that need input** (Make a component, Measure, Clip, Superpose) open their section of the Selection panel
+  from the summary's menu ("…" on the label), never run at defaults; Focus and Show in Scene run at once.
+- The history and the named selections are reached from the summary's menu, not as lists in the panel's body.
+- **The summary across structures** names each structure with its count up to `viewerSpec.selection.summary.namedStructures`
+  (3), then "and N more structures" (EC-72).
 
 ### Named selections (no "groups")
 
 A **named selection** is a committed query: `selection.save-named({ name })` stores `asTarget()` (an address list or a
 query, never bundles where an address list fits) in the session's `selections` level; `selection.apply-named` resolves
-it again. An undo step; saved; offered in the target field and the Select group. "Groups" are not a separate concept:
-a named selection is the group.
+it again. An undo step; saved. Saving under a name that exists replaces it (a commit, so Undo brings the old one
+back), never asks. Offered in three places: the summary's menu, the target field's completions, and the command
+menu's Select group. "Groups" are not a separate concept: a named selection is the group.
 
 ### Focus
 
@@ -160,7 +183,7 @@ interface FocusOptions { surroundings: number; showInteractions: boolean; dimRes
 | hover | what the pointer is over | `models.hover` | the canvas, a row, the sequence; `hover.set` from code | no | no | the hover highlight and label |
 | highlight | something shown from code or another view | `models.hover` (a second channel) | `highlight.set` (the sequence, a card) | no | no | the highlight color |
 | selection | what operations act on | `models.selection` | clicks in Select mode, `selection.*` | no (named: yes) | no (named: yes) | the selection color |
-| focus | what is looked at closely | `models.focus` | double click, `focus.set` | no | no | surroundings, framing, dimming |
+| focus | what is looked at closely | `models.focus` | a click (Interact), a double click (Select), `focus.set` | no | no | surroundings, framing, dimming |
 | marks | ranges a view points at (F-FOCUS-5) | `models.marks` per owner | `highlight.mark` | no | no | two tones, optional dimming |
 
 Each surface binds the same models (ux-principles.md, one grammar); a host reads and sets them through the same
@@ -175,9 +198,9 @@ selection's numbering.
 
 ### Queries in the principles
 
-Struct\* needs query rules (a target language, parse once, resolve per scope, errors as data); Seq\*'s scaffold keeps
-a `queries` module of its own, to move into the shared principles package "once we have more scaffolds"
-(`.scaffolds/AGENTS.md`, Rules). Recommended: **move it now**, with its dependency on the agent-interface module made
+Struct\* needs query rules (a target language, parse once, resolve per scope, errors as data). Seq\*'s `queries`
+module **moves into the shared principles package** (a module moves when a second scaffold needs it,
+`.scaffolds/AGENTS.md`, Rules: Struct\* is the second), with its dependency on the agent-interface module made
 optional (Struct\* adopts no agent tools), and Struct\*'s manifest lists it.
 
 ### Performance
@@ -224,9 +247,13 @@ In [edge-cases.md](edge-cases.md), Selection: EC-270 to EC-279.
 | `config.targets.languages` | MolScript; PyMOL, VMD, Jmol in the default composition | a minimal plugin carries no transpilers | per composition |
 | `config.targets.defaultLanguage` | `pymol` (default composition), `molscript` (minimal) | what people type | any composed language |
 | `config.selection.historySize` | 10 | a lost selection is one Restore away | 0 (off), any |
-| `config.selection.restoreToastMs` | 8,000 ms | time to notice and press Restore | any |
+| `viewerSpec.restoreMs` | 8,000 ms | one restore time for every Restore (selection, snapshot, layer) | any |
 | `config.selection.additions.limit` | 64 | measurements need four, superposition a few; bound the memory | a host's number |
 | `config.selection.granularity` | residue | what a click means to most people | any level |
+| `config.selection.saveNamed.onExisting` | `replace` (undoable) | a name means one thing; Undo brings the old back | `suffix` ("Ligands (2)") |
+| `config.selection.measureFrom` | `additions` (atoms in the order added) | a range has no order the person chose | `additions-or-range` (a range's first and last atoms) |
+| `viewerSpec.selection.summary.namedStructures` | 3 | the summary stays one line | any |
+| `viewerSpec.selection.namedIn` | summary menu, target completions, Select group | a named selection is found where a target is typed or picked | any subset |
 | `config.focus.history.limit` | 10 | "Focus again" lists recent ones | a host's number |
 | `config.focus.radius` | 5 Å | the usual surroundings | a host's number; per call |
 | `config.focus.frame` | on | focusing means looking at it | off; per call |
@@ -243,13 +270,14 @@ In [edge-cases.md](edge-cases.md), Selection: EC-270 to EC-279.
 
 ## Consequences
 
-- commands.md: `selection.save-named`, `.apply-named`, `.remove-named`; the target param's type is `Target`; Targets
-  read into it.
+- commands.md: `selection.save-named`, `.apply-named`, `.remove-named`, `.extend`, `.restore { index }`;
+  `representation.color` compiled into a color layer; the target param's type is `Target`; Targets read into it.
+- plugin-context.md: `models.selection` with `mode`, `lastPicked`, `named` (the interface above).
 - events.md: `Target` is this type.
 - session.md: `selections` holds named selections as `Target`s; focus is not saved (already so).
 - plugin-context.md: the selection and focus rows (Edits below); the `Loci` tension settled.
 - scene-model.md: components hold `Target`s.
-- The principles: `queries` moves into the shared package (the author's call, plan gate 4).
+- The principles: `queries` moves into the shared package, in its own change to `.scaffolds/principles`.
 - Tests: the target reader over every text form (round trip with `printTarget`); normalization equal for equal
   targets; resolution cached by structure version; author and label numbering on a fixture with insertion codes;
   the selection's operations headless with counts; `asTarget()` round trip on picks; focus not in a saved session.
@@ -279,15 +307,12 @@ them, and fails honestly when the version is gone; carried as that limit.
 | Focus is transient, with a short history | plugin › Focus |
 | Hover, highlight, selection, focus, marks | plugin › Selection › Channels |
 | Measurements by bundle and structure hash | plugin › Measurements |
-| `queries` in the shared principles package | design-only: a principles change, the author's call |
+| Extend from the last pick; measure from the additions; ambiguity per structure | plugin › Selection |
+| `queries` in the shared principles package | design-only: a principles change |
 
-## Gate questions
+## Open
 
-1. **One `Target` type** for commands, events, components, presets, layers and named selections; `Loci` only from the
-   `loci` entry: recommended yes.
-2. **The live selection is view state** (bundles, never saved or undone); **named selections** are the saved form and
-   replace "groups": recommended yes.
-3. **Focus is transient** with a short history; snapshots keep the camera, not focus: recommended yes.
-4. **Author numbering by default** for addresses, label by a prefix: recommended yes.
-5. **Move Seq\*'s `queries` module** into the shared principles package now: recommended yes.
-6. **Measurements by bundle and structure hash**, re-mapped by atom identity on a switch: recommended yes.
+- **Superpose past five structures, and the reference's pick** (a gap the sheet names without a draft). Recommended:
+  the first structure added (else the first loaded) is the reference, changeable in the section; past
+  `viewerSpec.selection.superpose.listedStructures` (5) the section lists five and "Show all (N)"; superposition itself
+  is not bounded.

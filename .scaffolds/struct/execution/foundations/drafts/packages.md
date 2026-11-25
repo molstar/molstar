@@ -47,9 +47,10 @@ extensions/<x>/src/struct-viewer.tsx ──► struct-viewer (+ struct-plugin)
   registry, keymap, invocation), `history`, `log`, `status`, `forms` (`ParamsFormModel`). Why: the plugin's commands,
   undo, log and status are those models; a custom UI then binds the same objects the default one does. It imports no
   `.tsx`, no `@molstar/ui/dom`, no `@molstar/ui/shell` or `stage` (the UI's). From `@molstar/seqx-viewer` it imports
-  only its headless modules: the spec model (the history participant), the ports, the structure link
-  (`StructureSide`) and `createSeqViewer` with no target (headless); never its views. Why: those live in seqx-viewer
-  today (review 1); moving them into seqx-core is the alternative, the author's call with Seq\*.
+  only its headless modules, through subpath exports seqx-viewer adds for them (never a path into its `src`, the root
+  rule): the spec model (the history participant), the ports, the structure link (`StructureSide`) and
+  `createSeqViewer` with no target (headless); never its views. Why: those live in seqx-viewer today (review 1); they
+  move into seqx-core with Seq\*'s next slice, and the plugin's imports follow.
 - **`@molstar/struct-viewer`** imports `@molstar/struct-plugin`, `@molstar/ui` (any module), `@molstar/seqx-viewer`,
   and nothing of `@molstar/plugin` directly (the engine is the plugin's: `plugin-context.md`, Guardrail 1).
   `@molstar/graphics` only for what the canvas host needs (the canvas element's attach), through the plugin's canvas
@@ -67,7 +68,7 @@ Biome `noRestrictedImports` overrides (architecture, not style):
 
 | Files | Forbidden |
 |---|---|
-| `packages/struct/plugin/**` | `@molstar/ui/dom*`, `@molstar/ui/shell*`, `@molstar/ui/stage*`, `@molstar/ui/components/*`, `@molstar/ui/react*`, `@molstar/ui/elements/*`, `**/*.tsx`, `@molstar/seqx-viewer`'s view modules (its headless modules allowed by path), `@molstar/plugin-ui*`, `@molstar/struct-viewer*`, `rxjs` (except the one engine bridge file, `src/engine/bridge.ts`: plugin-context.md, Guardrail 4) |
+| `packages/struct/plugin/**` | `@molstar/ui/dom*`, `@molstar/ui/shell*`, `@molstar/ui/stage*`, `@molstar/ui/components/*`, `@molstar/ui/react*`, `@molstar/ui/elements/*`, `**/*.tsx`, `@molstar/seqx-viewer` except its headless subpath exports, `@molstar/plugin-ui*`, `@molstar/struct-viewer*`, `rxjs` (except the one engine bridge file, `src/engine/bridge.ts`: plugin-context.md, Guardrail 4) |
 | `packages/struct/viewer/**` | `@molstar/plugin/*`, `@molstar/plugin-ui*`, `rxjs` |
 | `apps/struct-viewer/**` | `@molstar/plugin/*`, `rxjs` |
 | `packages/extensions/*/src/struct-plugin*.ts` | `@molstar/struct-viewer*`, `@molstar/ui/dom*`, `**/*.tsx` |
@@ -77,23 +78,60 @@ references them; each published package's `package.json` has `"./<dir>/_test/*":
 
 ### What `@molstar/ui` gains
 
-Each is generic (no structure in it), each is a public API change and needs the author's OK before a lane builds it.
-The recommendation is per row.
+Each is generic (no structure in it) and a public API change, with its own spec section and stories under the UI
+group. "Built" is in `packages/ui/src` today; **now** is a lane before slice 1; **slice** lands with the slice that
+first draws it; **no** is not added, with what is used instead.
 
-| Addition | What | Generic? | Recommendation |
-|---|---|---|---|
-| `components/tree` | a tree view over `flattenTree`: rows with indent, toggle, `aria-level`, row slots (icon, label, trailing actions), keys from `TreeNavigation`, virtualized through `VirtualList`, a selection of rows, drag to reorder through `dragToReorder` | yes: the scene panel, the state tree, Seq\*'s track groups | **add** (slice 1 or 2) |
-| `components/grouped-list` | a virtual list with group headers, single and multiple selection, keyboard ranges, a row slot | yes: the selection panel, the snapshot list, recents | **add** |
-| `components/tabs` | a standalone tab strip with panels (roving focus, overflow menu) | yes, low priority: shell groups already tab | **add when a panel needs it**; `Segmented` until then |
-| `status/toast-host` | toasts with actions and links over `StatusModel` (stacked, dismissable, an action button) | yes | **add** (load failures with "Retry", session issues with "Show") |
-| `status/tasks-view` | a task list over `StatusModel.tasks` (progress, cancel) | yes | **add** (small) |
-| `dom/drop-target` | a per-element file drop target (the shell's whole-area drop exists) | yes | **add** (small; Home's drop zone, a volume card) |
-| `forms`: the complete params form | `ParamsForm` today draws flat fields only (text, boolean, select, number, slider); a structure viewer's params are among the deepest in Mol\* (representation and theme params are mapped unions of groups). The addition: a renderer for every `ParamDefinition` type with nesting, folds and terse "N changed" meta (visual-language.md, B3), and one **editor registry** (by param type, by field format, by provider) read by every form (below) | yes: settings, command forms, any inspector | **add** (slice 1: the scene inspector needs it); the largest `@molstar/ui` item |
-| `components/preview-card` | a card frame with a preview area, a size readout and a footer of actions | maybe | **don't add yet**: the export card composes `SectionList`, `Segmented`, `ParamsForm` and `ActionFooter`; promote when a second card needs the frame (§promote-on-reuse) |
-| storage adapter | a namespaced store implementing the models' stores (layout, keymap, recents) over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | yes | **add** (small); used by the app's `browserStorage()`, never the plugin's default (the plugin's default is memory) |
-| `commands`: `CommandManager.run(id, args, options)` and concurrency | run a registered command by id with typed args, returning its result (no invocation UI), with an `AbortSignal` and `dryRun`; today the manager holds one run in flight and refuses others: `view` and `read` runs go beside a running `commit`, commits queue | yes: every headless host and test, a click during a load | **add** (slice 1; review 1, A3) ([commands.md](commands.md), [plugin-context.md](plugin-context.md), Commands and undo) |
-| `commands`: non-flat params in the menu's fold | the command menu's Options fold renders the full `ParamsForm` (groups, lists, mapped params) for a command whose params are not flat | yes | **add**, with the `editors` row above ([commands.md](commands.md), [ux-principles.md](ux-principles.md)) |
-| `stage`: crop box | a drag-to-size box over the stage with handles and a size readout (the image export's crop) | maybe | **keep in the viewer** until a second user ([views.md](views.md)) |
+| Addition | Who needs it | Decision |
+|---|---|---|
+| `CommandManager.run(id, args, { signal, dryRun })`, concurrency by effect (`view`, `transient`, `read` beside a commit; commits queue) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); `Mocks/Commands`, `Export`, `Home` | **now** (today one run in flight; review 1, A3); `dryRun` serves the export card's check |
+| params form: every `ParamDefinition` type, nested (`components/params/params-form.tsx`; the menu's Options fold draws it) | commands, views | built |
+| params form: an editor registry (type, format, provider) read by every form | commands, extensions | **slice 1** (the inspector) |
+| params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Mocks/Scene`, `StateTree` | **slice 1** |
+| params form: "N changed" and `Expandable` `meta` | visual-language B3; `Mocks/Settings`, `Selection` | slice 2 |
+| params form: a per-row changed mark and Use default | F-LOOK-2; `Mocks/Settings`, `Scene` | slice |
+| params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Mocks/Home` | **now** |
+| params form: disabled, a whole form or a field, with its reason | `Mocks/StateTree`, `Export` | slice |
+| params form: paging past two levels | EC-251; `Mocks/Scene` | slice 2 |
+| params form: a select's choices with their own `when` (applies to some, absent for none) | themes; `Mocks/Commands`, `Scene` | slice |
+| `components/tree` (folds as one block, one chevron, 12 px a level, keys, virtual) | views; the scene panel, the state tree | built; reorder stays `reorderRows` |
+| `ViewRow` `size`, `content`, `plain`, actions on hover, `rowState`, row states | visual-language B6 | built |
+| `ColorTile`, a Uniform swatch opening the picker | `Mocks/Volume`, `Selection` | built |
+| `Swatches`, `Caption`, `Segmented` `lg`, units, toolbar badge, view kind, `Expandable` footer, `.msui-block`, the narrow form | visual-language, Proposed additions | built |
+| `ViewToolbar` with a growing multi-line field | `Extensions/Command language` | built |
+| status actions and auto-dismiss with its countdown (`StatusModel.post`, `StatusLine`): the toast host | every finished action and failure ([reporting.md](reporting.md)) | built |
+| a checklist row (`ViewRow` `role="checkbox"`) | `Mocks/Sequence` | built |
+| status tasks with parent and children (the tasks view) | reporting; `Mocks/History` | slice 2 |
+| `LogEntry` `code`, `context`, `action`, `count` | reporting; `Mocks/History` | slice 2 |
+| `HistoryView`: go to a step by command, a step's target, the large-scene notice | `Mocks/History` | slice 2 |
+| `dom/drop-target` per element (the shell's whole-area drop exists) | `Mocks/Home` | slice (Home) |
+| storage adapter: a namespaced store over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | the app's `browserStorage()`, never the plugin's default (memory) | slice (app) |
+| shell: a card's own width | views (export 640); `Mocks/Shell`, `StagePane` | slice (export) |
+| shell: Back in a card's title bar | views, extensions; `Mocks/Shell`, `StagePane` | **now** |
+| shell: a compact height rule, a side sheet, `sheet.height` | views, F-SHELL-9, EC-353; `Mocks/Shell` | slice (shell) |
+| shell: a focused view claims Escape before the card closes | `Mocks/StagePane` | slice |
+| shell: a reactive view title (a snapshot's name, a summary) | `Mocks/Snapshots`, `Selection` | **now** |
+| shell: a floating window's corner placement, kept per pane | `Mocks/Shell`, `StagePane` | slice |
+| stage: bottom-row slots shared by the selection and trajectory bars | `Mocks/Shell` | slice (stage) |
+| command menu: a row's thumbnail and description | presets, views; `Mocks/Presets` | slice (presets) |
+| command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Mocks/Commands` | slice 2 |
+| command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | slice 2 |
+| context menu: a title row; per-item picture and description | ux-principles (atom menu); `Mocks/Selection`, `Scene` | slice 2 |
+| `Choices` columns by width | `Mocks/Commands` | slice |
+| `ActionFooter`: a disabled reason, a tooltip, no apply action | `Mocks/Selection`, `Home`, `Settings` | **now** |
+| `SettingsView` meta and footer slots | `Mocks/Settings` | slice (settings) |
+| Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Mocks/Snapshots` | slice (snapshots) |
+| `StepCard` slots (transition scrubber, audio bar) | views; `Mocks/Snapshots` | slice (snapshots) |
+| `TimelineRow` actions slot | `Mocks/Sequence` | slice (trajectory) |
+| a styled number field with its unit outside the form | `Mocks/Volume` | slice |
+| several keys per command; bindings as a table by mode; Help's keys by area and scope, search | commands, Keys; `Mocks/Help` | slice (Help) |
+| `TextInput` key port; a completion listbox that keeps the field's focus; a mono label, a marked part of a label | `Extensions/Command language` | slice (Console) |
+| a plot's axes and a ticked scale | `Extensions/Model Archive` | **no**: in the extension until a second plot needs them |
+| a view head slot above the scroll | `Mocks/Help` | **no**: `ViewToolbar` in a fill view |
+| `components/grouped-list` | the selection panel, the snapshot list | **no**: rows and `reorderRows`; no mock needed it |
+| `components/tabs` | stage panes | **no**: `Segmented` in a pane's body from two plots; the shell's groups tab |
+| `components/preview-card` | the export card | **no**: the card composes `SectionList`, `Segmented`, `ParamsForm`, `ActionFooter`; promoted when a second card needs the frame (§promote-on-reuse) |
+| `stage`: the crop box; a `StagePlaceholder` export | the image export | **no**: in the viewer until a second user |
 
 What stays in Struct\* (viewer-specific): the scene, selection, measurement, volume and trajectory panels; the
 export card and its image preview; the theme and representation pickers (they read the plugin's registries); the
@@ -102,37 +140,38 @@ status, log and toasts.
 
 ### The params form: one control per parameter type
 
-What the complete form draws for each `ParamDefinition` type, and where the control lives. "ui" is `@molstar/ui`
-(generic, built on its components); "viewer" is `@molstar/struct-viewer`'s editor registered by type, format or
+What the form draws for each `ParamDefinition` type, and where the control lives. "ui" is `@molstar/ui`
+(generic, built on its components; the form draws every type, nested, today: `components/params/params-form.tsx`); "viewer" is `@molstar/struct-viewer`'s editor registered by type, format or
 provider ([commands.md](commands.md), Parameter UI everywhere). A type no editor claims shows its value read-only with
 "Open where it lives" when a command or node edits it elsewhere, never "unsupported" (EC-248).
 
 | Param type | Control | Where |
 |---|---|---|
-| `boolean`, `text`, `select`, `number` (with or without a range: a slider) | as today | ui (built) |
-| `multi-select` | a checklist, `Choices` with several on | ui |
-| `color` | a swatch opening `ColorPicker` | ui (component built) |
-| `color-list` | interpolate or set, a strip of stops, a list of presets painted as strips, add and remove a stop | ui |
-| `interval` | a two-handle range with both values editable | ui |
-| `vec3`, `mat4` | three fields in a row; a matrix as a folded 4×4 grid (rare: advanced only) | ui |
-| `line-graph` | the transfer function editor (points on a histogram) | ui (component built) |
-| `group` | a fold with a head summarizing what differs from the defaults (`presets` as a menu in the head); `isFlat` inline | ui |
-| `mapped` | a select of the name, then the chosen name's params below; switching keeps what carries over (EC-38, EC-249) | ui |
-| `conditioned` | the condition as a segmented control, the conditioned param below | ui |
-| `object-list` | rows with a one-line summary, add, remove, reorder, a row expanding to its form | ui |
-| `converted` | the converted param's control, values converted both ways | ui |
-| `url`, `file`, `file-list` | a field and a picker that is also a drop target | ui (with `dom/drop-target`) |
+| `boolean`, `text`, `select`, `number` (with or without a range: a slider) | a field, a toggle, a select, a slider | ui (built) |
+| `multi-select` | a checklist, `Choices` with several on | ui (built) |
+| `color` | a swatch opening `ColorPicker` | ui (built) |
+| `color-list` | interpolate or set, a strip of stops, a list of presets painted as strips, add and remove a stop | ui (built) |
+| `interval` | a two-handle range with both values editable | ui (built) |
+| `vec3`, `mat4` | three fields in a row; a matrix as a folded 4×4 grid (rare: advanced only) | ui (built) |
+| `line-graph` | the transfer function editor (points on a histogram) | ui (built) |
+| `group` | a fold with a head summarizing what differs from the defaults (`presets` as a menu in the head); `isFlat` inline | ui (built) |
+| `mapped` | a select of the name, then the chosen name's params below; switching keeps what carries over (EC-38, EC-249) | ui (built) |
+| `conditioned` | the condition as a segmented control, the conditioned param below | ui (built) |
+| `object-list` | rows with a one-line summary, add, remove, reorder, a row expanding to its form | ui (built) |
+| `converted` | the converted param's control, values converted both ways | ui (built) |
+| `url`, `file`, `file-list` | a field and a picker that is also a drop target | ui (built; the per-element drop target with Home's slice) |
 | `script` | a query field with its language, checked as typed | viewer (the `target` editor: Struct\*'s query languages) |
 | `value-ref`, `data-ref` | a pick of the scene's nodes of the right kind | viewer (the `node` editor) |
 | `value`, hidden params | not drawn | ui |
 
-The form is a headless model (`ParamsFormModel`, extended with nested paths, folds and validity) and a view; its
+The form is a headless model (`ParamsFormModel`, with nested paths, folds and validity) and a view; what it gains is
+the editor registry and the rows of the additions table; its
 tests run in Node (the model) and in the browser's event order (the view, as the manifest's testing line says). Its performance representative: a representation's full form (cartoon with the
 chain-id theme, about 60 params at three levels) renders in one frame and an edit re-renders the changed field only.
 
-### What `@molstar/core/repr` may gain
+### What `@molstar/core/repr` gains, if slice 1's schema needs it
 
-From `session.md`, each the author's call:
+From `session.md`; slice 1 checks each against the session language and adds what it needs:
 
 - **A language built at run time**: the session language's kinds come from the composition's registry (transformers
   and extensions), so the language description is assembled when the plugin is created, not written once. Needs
@@ -140,9 +179,9 @@ From `session.md`, each the author's call:
 - **Ids unique across a level**: cells are addressed by ref across the whole data level, not only among siblings; a
   validation option for "unique within this subtree".
 
-### What `@molstar/core` may gain
+### What `@molstar/core` gains
 
-From `security.md`, the author's call: `policyAssets`, `AssetPolicy`, `ArchiveLimits` and the zip reader's bounds,
+From `security.md`, so Seq\* and Struct\* share one policy: `policyAssets`, `AssetPolicy`, `ArchiveLimits` and the zip reader's bounds,
 from Seq\* to `@molstar/core/util/assets-policy` and `@molstar/core/data/archive`; Seq\* imports them from there.
 
 ### Folder layout of `@molstar/struct-plugin`
@@ -177,6 +216,9 @@ None: packages and layers are not configurable.
   plugin and one in the UI, with an adapter between; the UI's models are already DOM-free and tested in Node.
 - **Extensions as separate Struct\* packages** (`@molstar/struct-ext-<x>`): the extension's engine code, its formats
   and its UI belong together; two entry points in one package keep them so.
+- **The plugin importing seqx-viewer's modules by path**: the root rule forbids reaching into a package's `src`;
+  subpath exports until the move.
+- **The app named `@molstar/struct-viewer`**: taken by the library; the app is `@molstar/struct-viewer-app`.
 
 ## Consequences
 
@@ -187,8 +229,8 @@ None: packages and layers are not configurable.
 
 ## Tensions
 
-- **The app's package name** `@molstar/struct-viewer-app` vs `@molstar/struct-viewer` (taken by the library);
-  recommended the former.
+- **The seqx-viewer subpath exports**: the plugin's headless imports from a viewer package are a stopgap; carried until
+  Seq\*'s next slice moves them into seqx-core.
 
 ## Self-check
 
@@ -207,17 +249,3 @@ None: packages and layers are not configurable.
 | Extensions' two entry points | plugin › Extensions |
 | `@molstar/ui` additions | design-only: each lands with its own spec section in `@molstar/ui` |
 | `repr` additions | design-only: each lands in `@molstar/core/repr`'s spec when agreed |
-
-## Gate questions
-
-1. **The `@molstar/ui` additions**: `CommandManager.run` with concurrency (decided, review 1 A3), the complete params
-   form, tree, grouped list, toast host, tasks view, drop target, storage adapter recommended; tabs when needed;
-   preview card not yet. Which do you approve?
-6. **The plugin imports seqx-viewer's headless modules** by path, or they move into seqx-core: recommended the
-   former now, the move with Seq\*'s next slice.
-2. **The plugin imports `@molstar/ui`'s headless models** (commands, history, log, status, forms): recommended yes.
-3. **Extensions' two entry points** (`src/struct-plugin.ts`, `src/struct-viewer.tsx`) in the extension's own package:
-   recommended yes.
-4. **The app's package name**: `@molstar/struct-viewer-app` recommended.
-5. **The `repr` additions** (a language built at run time, ids unique across a level): to be confirmed in slice 1;
-   recommended yes if the schema needs them.

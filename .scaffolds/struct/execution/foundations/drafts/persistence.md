@@ -4,8 +4,8 @@
 
 ## Intent
 
-A person comes back and finds their theme, layout, key remaps, recent files, saved looks and, if they asked, the scene
-they left; a host decides whether anything is kept at all. This draft says what is kept through the `storage` port,
+A person comes back and finds their theme, layout, key remaps, saved looks, the sessions they kept in the browser and,
+if they asked, the scene they left; a host decides whether anything is kept at all. This draft says what is kept through the `storage` port,
 under which keys, how versions and budgets work, what happens when storage fails, and what is preference (kept per
 browser) versus document (kept in a session file).
 
@@ -24,7 +24,7 @@ The plugin's part: the stores, their keys, versions, budgets and commands. The v
 | Kept | Where | Why |
 |---|---|---|
 | theme, layout, key remaps, settings that differ from defaults (canvas defaults, history limit, presets' defaults) | storage (preference) | how this person likes the viewer, on this browser |
-| recents (ids, URLs, file names), saved presets, saved sessions, the light restore | storage (the person's) | theirs, on this browser; never in a session |
+| saved presets, saved sessions, the light restore | storage (the person's) | theirs, on this browser; never in a session |
 | the scene, its looks, selections by name, cameras, snapshots, held files | the session (document) | what is shared, reopened, versioned (session.md) |
 
 A preference is never written into a session and a session never changes a preference; opening a session leaves the
@@ -44,7 +44,7 @@ interface StructStorage {
 ```
 
 - **The plugin keeps nothing by default** (`options.storage`: an in-memory store for the run; the plugin imports no
-  DOM). The app passes `browserStorage()` (`@molstar/struct-viewer`, over `@molstar/ui`'s storage adapter): IndexedDB for every store, with a `localStorage` mirror of the theme and layout for `readSync`
+  DOM). The app passes `browserStorage()` (`@molstar/struct-viewer`, over `@molstar/ui`'s storage adapter, built in the app's slice): IndexedDB for every store, with a `localStorage` mirror of the theme and layout for `readSync`
   (no flash of the wrong theme). Node: in memory; tests: a fake store with injectable failures.
 - **Keys**: `<persistKey>/<store>/v<version>[/<id>]` (`struct-viewer/settings/v1`, `struct-viewer/sessions/v1/<id>`).
   One plugin per `persistKey` on a page (composition.md, Several plugins); two tabs with the same key share it, last
@@ -57,11 +57,13 @@ interface StructStorage {
 |---|---|---|---|---|
 | `settings` | the settings that differ from defaults | on change, debounced | 64 KB | none (fails with a code past it) |
 | `keymap` | remaps | on change | 16 KB | none |
-| `layout` | docks, sizes, pins, open tabs (not in the embedded layout) | on change, debounced | 16 KB | none |
-| `recents` | ids, URLs (no credentials, EC-288), file names (no bytes), with time | on a load by the person | 50 items | oldest first |
-| `presets` | saved looks (presets.md, data presets) | by the person's command | 100 items, 2 MB | none (fails with a code) |
+| `layout` | docks, sizes, pins, open tabs; each stage pane's place (docked or floating) and floating box; the snapshot list's view (compact or expanded) (not in the embedded layout) | on change, debounced | 16 KB | none |
+| `presets` | saved looks (presets.md, data presets); removed and exported in Settings › Storage (`preset.remove-saved`, `preset.export`) | by the person's command | 100 items, 2 MB | none (fails with a code) |
 | `sessions` | sessions saved in the browser (the tree form, held files included up to the budget) | by `session.save({ to: 'storage' })` | 20 items, 500 MB | none (fails with a code, the hint to download) |
 | `restore` | the light restore (F-SESS-9): the session serialized without held files (session.md), after each step | after each commit, debounced, only when on | one, 10 MB | replaced |
+
+**Deferred**: a `recents` store (ids, URLs, file names a person loaded) and F-STORE-4, until a view reads them (Home
+shows no Recent); the command menu's Recent is the command manager's own, in memory.
 
 Every number is a configuration item (`config.persist.<store>.*`). A store's value carries its version; a reader
 migrates a known older version, and drops an unknown or newer one with one info line in the log (never an error).
@@ -76,12 +78,13 @@ forget something in Storage).
 
 ### Privacy
 
-- Nothing is kept unless the host passes a store; the app keeps preferences once a person changes one, and recents
-  only while `config.persist.recents` is on (on in the app).
+- Nothing is kept unless the host passes a store; the app keeps preferences once a person changes one.
 - `storage.clear` (everything under this `persistKey`) and `storage.forget({ store, id? })` are commands; the Storage
-  view (F-STORE-3) lists each store with its size and age and runs them. A private window keeps nothing past the visit
-  (the browser's rule; the viewer says nothing).
-- Recents keep no file contents and no credentials; a recent local file reopens only by picking it again.
+  view (F-STORE-3) lists each store with its size and age and runs them. Only Forget everything asks first; forgetting
+  one item or one store does not (it says what went). Forgetting `settings` (or `keymap`) also resets the running
+  values to their defaults, so what is shown is what is kept. A private window keeps nothing past the visit (the
+  browser's rule; the viewer says nothing).
+- Stored locations keep no credentials and no file contents.
 
 ### Commands
 
@@ -94,11 +97,11 @@ forget something in Storage).
 |---|---|---|---|
 | `options.storage` | in memory for the run | a library keeps nothing unless asked | `browserStorage()` (`@molstar/struct-viewer`), a host's store |
 | `options.persistKey` | none; the app's `struct-viewer` | namespaces every key; one plugin per key | a host's |
-| `config.persist.recents` | on in the app | reopening what was open is the common case | off |
+| `config.persist.sessions.enabled` | on in the app (with a store) | keeping a session without a download is small on top of the store | off |
+| `config.persist.crossTab` | `reread` (last write wins per key, the other tab re-reads) | two tabs agree without locks | `off` (each tab keeps its own until reload) |
 | `config.persist.restore` | off (the app with `?restore`) | keeping the scene is a choice | on |
 | `config.persist.settings.maxBytes` | 64 KB | settings are small; growth means a bug | a host's |
 | `config.persist.keymap.maxBytes`, `.layout.maxBytes` | 16 KB each | as above | a host's |
-| `config.persist.recents.max` | 50 | a list a person scans | a host's |
 | `config.persist.presets.max`, `.maxBytes` | 100, 2 MB | looks are small trees | a host's |
 | `config.persist.sessions.max`, `.maxBytes` | 20, 500 MB | browsers allow it; a person downloads past it | a host's |
 | `config.persist.restore.maxBytes` | 10 MB | a scene without held files | a host's |
@@ -136,10 +139,3 @@ In [features.md](features.md): F-STORE-4 to F-STORE-7.
 
 In [edge-cases.md](edge-cases.md), Storage: EC-290 to EC-295.
 
-## Gate questions
-
-1. **The library keeps nothing by default**, the app opts in: recommended yes.
-2. **IndexedDB for every store**, a `localStorage` mirror only for what the first paint needs: recommended yes.
-3. **Sessions kept in the browser** (F-STORE-5) in the first version: recommended yes (small on top of the store).
-4. **Recents on in the app**, file names but no contents: recommended yes.
-5. **Last write wins between tabs**, re-read on another tab's write: recommended yes.

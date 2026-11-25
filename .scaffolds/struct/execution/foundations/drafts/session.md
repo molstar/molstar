@@ -13,8 +13,10 @@ A host stores the same thing in a state server, in browser storage or in its own
 (`.molj`, `.molx`) opens too, translated on open, with what could not be translated said; the viewer never writes v5.
 
 The session is the plugin's (`@molstar/struct-plugin`), headless: saving, opening, translating and applying snapshots
-are commands that run in Node. The default UI only offers them (the Export card's Session section, Open on Home, the
-Snapshots panel). Undo, the light restore on reload and remote states use the same tree.
+are commands that run in Node. The default UI only offers them: Save and Save as are file actions (mod+S,
+mod+shift+S, the command menu), never in the export card or on Home; a session file opens through Home's Open files, a
+drop or mod+O, as a format like any other (formats.md); the Snapshots panel edits the story. Undo, the light restore on
+reload and remote states use the same tree.
 
 ## Precedents
 
@@ -141,7 +143,17 @@ per step, as in Seq\*:
 
 A **transition** is a list of frames, each a patch over the step and a camera, with durations; frames played by
 interpolation apply their patch as a preview (transient), never a commit. Applying a step is viewing: the current step
-is `view`'s, never an undo step (the saved-view row above). Retake replaces a step's content with the current levels.
+is `view`'s, never an undo step (the saved-view row above). Retake replaces a step's content (and its picture, when it
+has one) with the current levels.
+
+- **Add** takes its include set from `config.snapshot.include` (data, scene, camera by default), a standing choice
+  beside Add (a setting, `settings.set`), not asked per step; a step's own include set is kept with it.
+- **The picture is optional**: a step without one is complete; the list shows pictures only where they exist (its
+  compact and expanded views, views.md).
+- **A key is renamed with its links**: renaming a step's key rewrites every `#old-key` link in the story's
+  descriptions in the same edit of the list; a `#key` naming no step is inert and muted (markdown.md).
+- **The list's edits** (add, retake, rename, reorder, remove) are saved, not undone; the last removal has Restore for
+  `viewerSpec.restoreMs` (plugin-context.md, Undo).
 
 ### Assets and the archive
 
@@ -153,7 +165,8 @@ is `view`'s, never an undo step (the saved-view row above). Retake replaces a st
   index, `assets/<id>` with each held file's bytes, compressed formats stored, not deflated. Opened over the assets
   port, so a host can read an archive from anywhere it can read bytes.
 - **Bounds**: a byte limit on held files (the save fails naming the largest files and offers the tree form); a reader's bounds on entries, sizes and depth, configured in [security.md](security.md) (Bounds); opening reads as origin `file`, through the policy, with the unknown-hosts prompt before anything changes (security.md, What an opened file may cause).
-- **File names**: new extensions, never `.molj`/`.molx` (Gate question 4).
+- **File names**: `.molsj` (the tree) and `.molsx` (the archive), so a v5 build never misreads a new file; never
+  `.molj`/`.molx`, which only the v5 translator reads.
 
 ### Encodings and versions
 
@@ -183,7 +196,11 @@ One command, `session.open`, for every source (a file, bytes, a URL, a state ser
 ### The v5 translator
 
 `translateV5(file) → { session, issues }`, pure, headless, in the plugin; extensions add translators for their own
-transformer ids. It never writes v5.
+transformer ids as they get their Struct\* entry. It never writes v5.
+
+**Coverage**: the data tree, assets, the camera, the scene (the look by canvas.md's table), snapshots with their
+transitions, and selections (late, as queries). **Dropped**, each with an issue: focus, the behavior tree beyond the
+settings of known behaviors, and extension transformer ids no translator claims.
 
 | v5 | Session | Notes |
 |---|---|---|
@@ -209,7 +226,7 @@ Issues use stable codes (`struct.session.v5.unknown-transformer`, `.missing-asse
 
 ### MolViewSpec
 
-**Provisional: the snapshots path.** The plugin wraps the Mol\* state engine whole for now
+**The snapshots path, first version.** The plugin wraps the Mol\* state engine whole for now
 ([plugin-context.md](plugin-context.md)), and the MVS runtime writes its snapshots into that engine's snapshot list.
 In the first version the session's `snapshots` level is filled by translating that list after a load (one step per
 entry, one commit), and applying a step goes through the engine; the steps-as-patches form below holds for the data
@@ -221,9 +238,10 @@ also when the wrapped engine's snapshot list stops being used.
   transition), its archive's files into `assets`. A cell built from MVS carries `cell:tags` naming its MVS node, so the
   scene tree can show where it came from.
 - **Opening an MVS as a session** (the session's Open given an MVS) is the same with the scene cleared first.
-- **Exporting as MVS** is a subset, lossy by design: what MVS can say (structures, components by selector,
-  representations, colors, labels, camera, snapshots, data in an archive). What it cannot (extension cells, component
-  options, behaviors, custom per-cell state) is listed in the export's report; an export never fails for it.
+- **Exporting as MVS comes later** (after the first slices; loading first, F-SESS-11 deferred). When it comes it is a
+  subset, lossy by design: what MVS can say (structures, components by selector, representations, colors, labels,
+  camera, snapshots, data in an archive). What it cannot (extension cells, component options, behaviors, custom
+  per-cell state) is listed in the export's report; an export never fails for it.
 
 ### Code mocks
 
@@ -266,7 +284,8 @@ const steps = plugin.models.snapshots.steps.value;                       // read
 |---|---|---|---|
 | `config.session.form` | `archive` when a held file exists, else `tree` | a session that reopens | always ask |
 | `config.session.maxHeldBytes` | 1 GiB | a browser holds the zip in memory | host's |
-| `config.session.include` | data, scene, behaviors, sequences, camera; selections off | what a person expects back | per save |
+| `config.session.include` | data, scene, behaviors, sequences, selections (the named ones), camera | what a person expects back; a named selection is what they chose to keep | per save |
+| `config.snapshot.include` | data, scene, camera | a step shows a scene from a view; behaviors and sequences rarely differ per step | any set of the levels; changed beside Add |
 | `config.session.stepForm` | patch, full state past half the base's size | small files, stable steps | always full |
 | `config.history.applyBudgetMs` | 500 | a step that takes longer is said, undo stays on | off |
 | `config.session.encoding` | JSON; MessagePack when a column exceeds 64 kB | readable by default | always MessagePack |
@@ -330,17 +349,3 @@ report: covered by `selections` and `scene`; it also explains layout loss, which
 | the v5 translator | plugin › Session › v5 |
 | MolViewSpec in and out | plugin › Session › MolViewSpec |
 
-## Gate questions
-
-1. ~~The session tree as the truth~~: decided (review 1, A1): the engine's tree is the truth for `data`, serialized at
-   save; the plugin's own levels repr-native.
-2. **Cell state in the `cell:` namespace** (`cell:hidden`, `cell:tags`) rather than a nested params group? Recommended:
-   yes.
-3. **Snapshots as steps** (patch or full state per step) rather than v5's whole state per entry? Recommended: yes, as
-   Seq\* stories.
-4. **File extensions**: new ones, so a v5 build never misreads a new file. Recommended: `.molsj` (tree) and `.molsx`
-   (archive); alternatives `.mol6j`/`.mol6x`, or keeping `.molj`/`.molx` and telling them apart by content.
-5. **v5 coverage**: translate the data tree, assets, camera, scene, snapshots with transitions, and selections (late,
-   as queries); drop focus, the behavior tree beyond settings, and unknown extension ids with issues. Recommended: this
-   set; extensions add their own translators as they get their Struct\* entry.
-6. **Export as MVS** in the first version, or later? Recommended: later (after the first slices), loading MVS first.

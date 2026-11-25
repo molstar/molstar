@@ -48,6 +48,13 @@ scene row / band / summary / command ──► Target ────────�
   pipeline below it is the same, so it is tested in Node.
 - **Click** goes through the bindings (events.md: `config.bindings`, whose default is ux-principles.md's interaction
   matrix): the binding's command runs with the click's target, then `plugin.events.click` fires with the command it ran.
+  The bindings read the click mode (`models.selection.mode`): in Interact a plain click focuses and a modifier
+  selects; in Select a plain click selects and a double click focuses (ux-principles.md, 2). Shift+click extends and
+  Cmd/Ctrl+click toggles in both modes and on every surface.
+- **A plot in a stage pane** (a PAE matrix, a contact map) is a surface like the band: its crosshair is `hover.set`
+  with the pair's target, so it lights every surface; a box dragged on it is `highlight.mark` owned by the plot (two
+  tones: the aligned and the scored range); a click on a cell selects the pair (`selection.set`, an act with Restore
+  after), a drag only marks. A plot never changes the selection by hover or drag (EC-226).
 
 ### Granularity, per gesture
 
@@ -62,8 +69,9 @@ The level a pick is normalized to before it becomes a target:
 | drag (lasso, when built) | residue | `config.interaction.granularity.lasso` |
 
 Levels: element, residue, secondary-structure element, chain, entity, model, structure, operator. A person changes the
-picking level from the canvas toolbar (it sets `hover` and `select` together); a host or a tool sets any. Coarse
-representations (a surface, a coarse model) pick at their own level when it is coarser.
+picking level from the canvas toolbar, which sets `hover` and `select` together (`viewerSpec.interaction.levelSets`:
+`hover-and-select`; `select` alone for a host whose hover stays fine-grained); a host or a tool sets any gesture.
+Coarse representations (a surface, a coarse model) pick at their own level when it is coarser.
 
 ### Label lines: one registry
 
@@ -101,13 +109,24 @@ with the highest priority picks the target drawn there. Per-channel colors in 3D
 |---|---|---|
 | `hover` | the hover model | the next hover, or leaving |
 | `link` | a description link's hover or keyboard focus (markdown.md) | leaving the link, the description replaced, the card closed |
-| `preview` | a command preview, a preset preview, a snapshot step's preview | the preview ending |
+| `preview` | a command preview, a preset preview, a snapshot step's preview (never a plot) | the preview ending |
 | `search` | the command menu's target field, Seq\*'s search | the field cleared |
 | `measurement` | a measurement row's hover | leaving the row |
-| `marks.<owner>` | `highlight.mark` by a view or a host (F-FOCUS-5) | its owner's clear |
+| `marks.<owner>` | `highlight.mark` by a view or a host (F-FOCUS-5): a plot's box, a view's ranges | its owner's unmark; closing the owner's pane (switching its tabs keeps them) |
+
+The commands (their shapes for commands.md):
+
+```ts
+'hover.set'        { target: Target | null }                          // null: no hover
+'highlight.set'    { channel: string; target: Target }                // a named channel (link, search, measurement, …)
+'highlight.clear'  { channel: string }
+'highlight.mark'   { owner: string; target: Target; tone?: 'primary' | 'secondary' }   // one owner, two tones
+'highlight.unmark' { owner: string }
+```
 
 Selection is not a channel: it is its own mark (selection.md). Colors (2D surfaces) and priorities are configuration
-(`config.interaction.channels.<name>.color`, `.priority`). A channel is written only when its target changes.
+(`config.interaction.channels.<name>.color`, `.priority`); a mark's two tones are the theme's
+(`config.interaction.marks.tones`). A channel is written only when its target changes.
 
 ### Touch and pen
 
@@ -148,7 +167,7 @@ export const ValidationLabel: LabelProvider = {
 };
 
 // Hover from a host's own list, lighting every surface; the same pipeline as a pointer.
-myList.onHover((residue) => plugin.commands.run('hover.set', { target: residue ? { ref: '@structure-1', query: residue } : null }));
+myList.onHover((residue) => plugin.commands.run('hover.set', { target: residue ? { structures: ['@structure-1'], select: { address: residue } } : null }));
 
 // Picking at element level for a measuring tool, and back.
 await plugin.commands.run('selection.set-granularity', { gesture: 'select', level: 'element' });
@@ -170,8 +189,12 @@ await plugin.commands.run('selection.set-granularity', { gesture: 'select', leve
 | `config.interaction.labels.priority` | each provider's own | the core's first | per id |
 | `config.interaction.channels.<name>.color` | the theme's highlight colors | one look per channel | a host's |
 | `config.interaction.channels.<name>.priority` | hover over preview over search over marks | the pointer wins | a host's |
+| `config.interaction.marks.tones` | the theme's two mark tones | one owner shows two ranges (aligned, scored) | a host's pair |
 | `config.interaction.touch.holdMs` | 400 | longer than a tap, shorter than impatience | a host's |
+| `config.interaction.touch.hover` | `hold` (a press and hold shows the label) | touch has no hover; a hold is the one free gesture | `off` (a tap only) |
 | `viewerSpec.interaction.clickSlopPx` | 4 px (10 px on touch) | a rotate is not a click (A5) | any |
+| `viewerSpec.interaction.levelSets` | `hover-and-select` | people know one picking level | `select` |
+| `config.interaction.plot.click` | `select` (the pair, with Restore) | a click on a cell is an act; a drag only marks | `mark` (a click marks too) |
 
 ## Rejected alternatives
 
@@ -183,7 +206,9 @@ await plugin.commands.run('selection.set-granularity', { gesture: 'select', leve
 
 - events.md: `HoverEvent.label` is the joined lines; `ClickEvent.effect` the binding's command.
 - composition.md: `StructFeature.labels`; `config.bindings`; the `config.interaction.*` items.
-- commands.md: `hover.set`, `highlight.set`, `highlight.clear`, `highlight.mark`, `selection.set-granularity`.
+- commands.md: `hover.set`, `highlight.set`, `highlight.clear`, `highlight.mark`, `highlight.unmark` with the shapes
+  above (`tone` on `mark`), `selection.set-granularity`.
+- extensions.md, Model Archive: the PAE pane's crosshair, box and cell click as above.
 - plugin-context.md: the hover row of the ownership table (the plugin's model; the engine's interactivity for picking
   and marking only); `engine.labels` on the replacement list.
 - formats.md, the Seq\* adapter: hover card lines from this registry.
@@ -209,7 +234,8 @@ pointers (two views in 7.0).
 | One hover target for every surface; the pipeline | plugin › Interaction |
 | Granularity per gesture | plugin › Interaction › Granularity |
 | The label registry, plain text, shared with Seq\* | plugin › Interaction › Labels |
-| Highlight channels | plugin › Interaction › Channels |
+| Highlight channels; marks with an owner and two tones | plugin › Interaction › Channels |
+| A plot's hover, marks and cell click | plugin › Interaction |
 | Hover allocates nothing; marking within a frame | plugin › Performance |
 
 ## Features
@@ -219,10 +245,3 @@ In [features.md](features.md): F-HOVER-1 to F-HOVER-5.
 ## Edge cases
 
 In [edge-cases.md](edge-cases.md), Interaction: EC-320 to EC-327.
-
-## Gate questions
-
-1. **One hover target for every surface**, `Loci` only inside the bridge: recommended yes.
-2. **Granularity per gesture** with the toolbar setting hover and select together: recommended yes.
-3. **One label registry shared with Seq\*'s card**: recommended yes.
-4. **Touch hover by press and hold** (400 ms): recommended yes.

@@ -143,12 +143,14 @@ interface StructFeature {
   init?(ctx: StructFeatureContext): void | (() => void);  // wiring; returns its disposal
 }
 
-// A command: @molstar/ui's CommandDefinition plus what the plugin needs (commands.md has the semantics).
+// A command: @molstar/ui's CommandDefinition plus what the plugin needs (commands.md has the semantics). One
+// definition per operation, no operation layer under it; `plugin.api` is generated from these.
 interface StructCommand<P = any, R = any> extends CommandDefinition<StructCommandContext, P, R> {
-  effect: 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';   // plugin-context.md, Commands and undo
+  effect: 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';   // decides undo and concurrency
+                                                                             // (plugin-context.md, Commands and undo)
   safe?: boolean;                     // may run from a link in a description (security.md); view and read only
   cancellable?: boolean;              // default true; false says the run cannot stop (reporting.md)
-  reshapes?: boolean;                 // its result changes the scene's shape (the scene panel re-derives groups)
+  reshapesScene?: boolean;            // its result changes the scene's shape (the scene panel re-derives groups)
   view?: boolean;                     // takes an optional `view` (camera, image commands; plugin-context.md, Views)
   dryRun?(ctx: StructCommandContext, params: P): Promise<DryRunResult>;  // what would change, changing nothing
   coalesce?: string;                  // runs with the same key coalesce into one undo step (a drag)
@@ -238,11 +240,12 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
   };
 }
 
-// Loads mmCIF and BinaryCIF, two presets, no extension, no sequence view, no snapshots, no measurements.
+// Loads mmCIF and BinaryCIF, two presets, no extension, no sequence view, no snapshots, no measurements; targets
+// read MolScript only (the default composition adds PyMOL, VMD and Jmol, PyMOL the default: selection.md).
 export function MinimalStructPluginSpec(): StructPluginSpec {
   return {
     features: [
-      Core,
+      Core,                                                   // the target reader with MolScript
       Data.with({ formats: [MmcifFormat, BcifFormat], sources: ['url', 'data'] }),
       Scene,
       Structure.with({ presets: [CartoonPreset, BallAndStickPreset] }),
@@ -264,7 +267,7 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
 interface StructViewerSpec {
   layout?: { mode?: 'auto' | 'desktop' | 'compact' | 'embedded'; start?: string; tabs?: Record<string, { dock?: string; order?: number }> };
   theme?: 'light' | 'dark' | 'auto';
-  splash?: boolean;                   // the glass empty mark (the only splash)
+  splash?: boolean;                   // the glass empty mark (the only splash); the URL's `splash=off` its only value
   tabs: ViewerTab[];                  // Home, Scene, Selection, Snapshots, History, Settings, Help, …
   cards: ViewerCard[];                // Export, Canvas, Story, Animation, …
   toolbar: ToolbarItem[];             // command ids, grouped, with a face or a menu
@@ -276,7 +279,8 @@ interface StructViewerSpec {
 }
 ```
 
-- **Closed slots** an extension's viewer part adds to: `home.import`, `home.recent`, `export` (a section of the Export
+- **Closed slots** an extension's viewer part adds to: `home.import` (a load action in Home's one list of wells),
+  `export` (a section of the Export
   card), `export.image` (a picture exporter), `selection` (a section of the Selection tab: measurements,
   superposition, clipping, move), `canvas` (a section of the Canvas card), `animation`, `settings`, `inspector:<kind>`
   (a section of the inspector for a node kind), `scene.row:<kind>` (a part of a scene-tree row: an eye, a badge, a
@@ -287,7 +291,11 @@ interface StructViewerSpec {
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.selection`, `anvil.row.membrane`); `overrides` removes
   (`null`) or patches any by id; an override of an id nobody registers fails creation naming it (EC-221), except a
   part of a lazy extension, checked against its stub.
-- **Every view takes the plugin** and reads its models, runs its commands; none reaches the engine.
+- **Every view takes the plugin** and reads its models, runs its commands; none reaches the engine. The shell's own
+  navigation is commands too: a rail press, Back, Pop out and Dock run `view.*` ([commands.md](commands.md)), so a
+  host's own rail does the same.
+- **Layout modes**: `auto` is desktop or compact by width (`viewerSpec.layout.compactBelowPx`); `embedded` is only
+  the host's option (or the app's URL option), never picked by size.
 
 ### A custom UI
 
@@ -376,15 +384,16 @@ const plugin = await createStructPlugin({
   ...DefaultStructPluginSpec(),
   extensions: [
     AnvilStructExtension, AssemblySymmetryStructExtension, InteractionsStructExtension, WwpdbStructExtension,
-    ModelArchiveStructExtension, PdbeStructExtension, RcsbStructExtension, BondOrdersStructExtension,
-    lazy(KinemageStructExtensionStub), lazy(VolsegStructExtensionStub), lazy(CommandLanguageStructExtensionStub),
-    lazy(GeoExportStructExtensionStub), lazy(ModelExportStructExtensionStub), lazy(VideoExportStructExtensionStub),
-    lazy(ZenodoStructExtensionStub), lazy(SbNcbrStructExtensionStub), lazy(G3dStructExtensionStub),
+    PdbeStructExtension, RcsbStructExtension, BondOrdersStructExtension, GeoExportStructExtension,
+    ModelExportStructExtension, ZenodoStructExtension, SbNcbrStructExtension, G3dStructExtension,
+    // the five lazy ones (large bundles; extensions.md), measured in the extension host's slice:
+    lazy(CommandLanguageStructExtensionStub), lazy(ModelArchiveStructExtensionStub), lazy(VolsegStructExtensionStub),
+    lazy(KinemageStructExtensionStub), lazy(VideoExportStructExtensionStub),
   ],
   config: { ...DefaultStructPluginConfig(), options: urlOptions },
 }, {
   ...domPorts(),                                          // the DOM clock, download, canvas host and key scoping
-  storage: browserStorage(),                              // the app keeps settings, keymap, recents; the library does not
+  storage: browserStorage(),                              // the app keeps settings, keymap, layout; the library does not
   persistKey: 'struct-viewer',
 });
 const viewer = await createStructViewer(plugin, document.getElementById('app')!, {
@@ -421,8 +430,9 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
 | `options.assets` | a new `DefaultAssetManager` per plugin, disposed with it | one cache, one place for network options | a host's manager, shared with `disposeWithPlugin: false` |
 | `options.storage` | in memory for the run | a library keeps nothing unless asked | `browserStorage()` (the app's), a host's store |
 | `options.clock`, `options.files`, `options.canvas` | Node-safe: a manual clock, bytes returned, no canvas | the plugin is headless | `domPorts()` (`@molstar/struct-viewer`) |
-| `viewerSpec.layout.mode` | `auto` (compact below `viewerSpec.layout.compactBelowPx`) | one layout for any width | `desktop`, `compact`, `embedded` |
-| `viewerSpec.splash` | on (the glass mark) | the only splash | off |
+| `viewerSpec.layout.mode` | `auto` (desktop or compact by width, below `viewerSpec.layout.compactBelowPx`) | one layout for any width; embedding is the host's decision, not the width's | `desktop`, `compact`, `embedded` (the host's option only) |
+| `viewerSpec.splash` | on (the glass mark) | the only splash | off (the URL's `splash=off`) |
+| the app's lazy extensions | the five with large bundles: command language, Model Archive, volume and segmentation, kinemage, video export | parity with a small first load | any extension eager or lazy (`lazy(stub)` in the app's list) |
 | `LazyStructExtension.preload` | off | a chunk is loaded when used | on, per extension |
 
 ## Rejected alternatives
@@ -433,6 +443,9 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
 - **Open slots** (an extension places a view anywhere by a selector): the default UI could not be laid out or tested.
 - **The engine on the public surface**: hosts would depend on it and it could never be replaced
   ([plugin-context.md](plugin-context.md)).
+- **A removable `core`**: every feature needs the context, commands, history and the target reader; a spec without
+  it could make nothing.
+- **`<molstar-viewer>` as the element's name**: kept for a later umbrella element over every module's viewer.
 
 ## Consequences
 
@@ -449,8 +462,8 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
 
 - **Feature granularity**: one feature per area (about 25) keeps the minimal plugin small; finer (per representation
   type, per format) is done by `Feature.with(options)`, not by more features.
-- **Extensions that have no UI today** need only a plugin part; whether each gets a viewer part in the first version is
-  [extensions.md](extensions.md)'s.
+- **Extensions that have no UI today** need only a plugin part; every planned extension is in the first version, those
+  with no UI today in a late slice of their own ([extensions.md](extensions.md)).
 - **Closed slots vs an extension's need**: a new slot is a change of the viewer's spec, asked for by an extension's
   design, not added by the extension.
 
@@ -472,14 +485,3 @@ check. Built: nothing yet; planned for the first slice (the minimal composition 
 | The viewer spec, closed slots, viewer parts | viewer › Composition |
 | The custom element | viewer › Element |
 | The app as the composition root | design-only: the app has no spec; its README says what it composes |
-
-## Gate questions
-
-1. **Two specs** (plugin, viewer) and **two entries per extension** (`struct-plugin`, `struct-viewer`)? Recommended
-   yes.
-2. **One shape** for built-in features and extensions, the engine reached by built-ins through the context and by
-   extensions only through one hook? Recommended yes.
-3. **Closed slots** for extensions' viewer parts (tabs and cards allowed, no free placement)? Recommended yes.
-4. **`core` never removable**, everything else optional, `Feature.with(options)` to narrow? Recommended yes.
-5. **The custom element's name**: `<struct-viewer>`? Recommended yes (alternative `<molstar-viewer>`, kept for a
-   later umbrella element).

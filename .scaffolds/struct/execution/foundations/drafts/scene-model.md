@@ -39,6 +39,7 @@ interface SceneModel {
   node(id: string): ReadonlyState<SceneNode | undefined>;  // by the cell's ref
   children(id: string, group?: string): ReadonlyState<readonly SceneNode[]>;   // lazy groups computed on first read
   facts(id: string): ReadonlyState<SceneFacts | 'pending'>; // counts and kinds, computed lazily, cached by version
+  group(id: string, group: string): ReadonlyState<{ state: 'idle' | 'pending' | 'ready'; count?: number }>;  // a lazy group's state
   readonly current: ReadonlyState<readonly string[]>;      // the current structures (below)
 }
 
@@ -46,13 +47,19 @@ interface SceneNode {
   id: string;                    // the cell's ref: stable across saves, opens and switches
   kind: string;                  // 'structure', 'component', 'representation', … or 'ext:<name>'
   parent?: string;               // the scene parent (not always the tree parent: hidden cells are skipped)
-  label: string;                 // display label, collision-suffixed (Naming)
+  label: string;                 // the plain label; a collision suffix is the view's (Naming)
   tags: readonly string[];       // 'preset:<id>', an MVS node's ref, an extension's
   visible: boolean;              // the cell's visibility
   state: 'ok' | 'pending' | 'error';  error?: Issue;
+  fetch?: { state: 'fetching' | 'failed'; label: string };   // a row whose data comes from a service ("Fetching from AlphaFold DB")
+  opens?: string;                // the command that opens its view (a plot, a player); may be async (fetch, then open)
   version: number;               // the cell's version: caches key on it
 }
 ```
+
+- **A row that opens a view** (a PAE matrix, a trajectory, an extension's data: "things like the PAE etc will need a
+  way to navigate to them") carries `opens`; while that command runs (a fetch, then the open) the node's `fetch` says
+  so and the row is busy; a failure leaves the row as it was, the message in the status line.
 
 ### Node kinds and the engine's cells
 
@@ -66,6 +73,7 @@ interface SceneKind {
   label(cell: CellView): string;
   facts?(cell: CellView): SceneFacts;        // lazy
   group?: string;                            // under a structure: 'components', 'other', …
+  opens?(cell: CellView): string | undefined;   // the command id that opens its view
 }
 ```
 
@@ -76,7 +84,7 @@ interface SceneKind {
 | a structure (model, assembly, symmetry) | `structure`, a root | its params say which assembly or model |
 | a component | `component`, in the structure's Components group | Components, below |
 | a structure representation | `representation`, under its component | |
-| a volume and its representations | `volume`, `volume-representation` | roots |
+| a volume and its representations | `volume` (a root, one per volume), `volume-representation` under it (one per level or type) | each volume and each representation a node with the full params |
 | a shape, a particle set | `shape`, `particles` | roots |
 | measurements | `measurement`, in a Measurements root group | selection.md, Measurements |
 | an extension's cell | its registered kind, in its group (Other by default) | extensions.md, Scene row |
@@ -84,6 +92,8 @@ interface SceneKind {
 
 A cell no kind matches is **hidden**, never an "unknown" row; the scene as text (F-SCENE-9) lists hidden cells on
 request. The structure's groups (Entities, Sequence, Components, Other, F-SCENE-2) are the scene model's, not cells.
+The Sequence group is one node (`sequence`) over the band's document (formats.md, the Seq\* adapter): its eye shows or
+hides the band, its inspector holds the band's chains, style, follow and legend (views.md).
 
 ### Components
 
@@ -154,9 +164,10 @@ kept on the group in the session. Hiding a structure hides its descendants' draw
 ### Naming and collisions
 
 A node's label is its cell's label (`cell:label`, set by rename, F-SCENE-6) or derived (an entry's id and title, a
-component's target in words, a representation's type and theme). Two nodes of the same parent and label read
-"1CBS" and "1CBS (2)" (EC-32, EC-33): the suffix is display only, never stored, never used to address (commands take
-refs, selection.md).
+component's target in words, a representation's type and theme). `SceneNode.label` is that plain label; two nodes of
+the same parent and label read "1CBS" and "1CBS (2)" in a view (EC-32, EC-33): the suffix is computed by the view
+(`sceneDisplayLabels(siblings)`, exported beside the model), never stored, never used to address (commands take refs,
+selection.md).
 
 ### Presets' results
 
@@ -166,7 +177,7 @@ cells under the structure, in one patch; the scene model derives their nodes lik
 ### Lazy contents and facts
 
 Entities and chains (F-SCENE-7) are a lazy group: computed on first expand (`children(id, 'entities')`), cached by
-the structure's version, a Loading row meanwhile (EC-36). Facts (atoms, residues, chains, entities, models) are
+the structure's version, a Loading row meanwhile (EC-36), read from `group(id, 'entities').state`. Facts (atoms, residues, chains, entities, models) are
 computed lazily too and cached. "Show all (N)" past `scene.showAllAfter` (views.md) is the panel's; the model returns
 all children.
 
@@ -211,7 +222,9 @@ In [edge-cases.md](edge-cases.md), Scene model: EC-260 to EC-269.
 | `config.component.reresolveOnFrame` | off | a position query per frame is costly and surprising | on |
 | `config.properties.autoAttach` | none | properties cost time; attach when something needs them | ids to attach on load |
 | `config.scene.facts.lazy` | on | counts of a huge structure cost time nobody asked for | eager |
-| `config.scene.visibilityUndoable` | on | hiding is an edit of the picture | off: visibility as view state |
+| `config.scene.visibilityUndoable` | on (coalesced per gesture) | hiding is an edit of the picture | off: visibility as view state |
+| `config.scene.switch.focus` | `clear` | the focused atoms may not exist after an assembly or model switch | `reresolve` (from its target) |
+| `config.scene.switch.emptyComponents` | `keep` (says "empty") | a component may fill again on the next switch | `remove` (as `nullIfEmpty`) |
 
 ## Rejected alternatives
 
@@ -226,7 +239,9 @@ In [edge-cases.md](edge-cases.md), Scene model: EC-260 to EC-269.
 - session.md: `cell:hidden`, `cell:label` and a group's hidden set; which properties are on; large bundles as assets.
 - commands.md: `scene.set-visibility`, `structure.set-assembly` and `.set-model` keep the structure's id; `component.add`
   returns the existing component on a duplicate.
-- plugin-context.md: the custom-properties row gains the lifecycle model; the structure-hierarchy row names this draft.
+- plugin-context.md: the custom-properties row gains the lifecycle model; the structure-hierarchy row names this draft;
+  `models.scene` with a group's state, a row's `fetch` and `opens`, `label` stored plain.
+- extensions.md, Scene row: a `SceneKind` with `opens` (an async command allowed, the row busy until it settles).
 - presets.md: results land as component cells with targets as queries (already so).
 - extensions.md: the scene row place registers a `SceneKind`.
 - Tests: the kind mapping over every built-in transformer (a cell either matches a kind or is plumbing); a one-node
@@ -257,12 +272,4 @@ are the reasonable reading, and the bundle form remains for picks too scattered 
 | A component is a target with a label and tags | plugin › Scene › Components |
 | Switches update the structure cell in place and re-resolve | plugin › Scene › Switches |
 | The custom-property lifecycle | plugin › Properties |
-
-## Gate questions
-
-1. **A component is a target** (keyword, address, query), a bundle only past the address-list limit: recommended yes.
-2. **A switch updates the structure in place** and re-resolves components and the selection, keeping looks:
-   recommended yes.
-3. **Visibility is committed and undoable** (coalesced per gesture), with a configuration item to make it view state:
-   recommended yes.
-4. **Properties attach on demand only**, none on load by default: recommended yes.
+| Rows that open a view; fetch and group states; plain labels | plugin › Scene |

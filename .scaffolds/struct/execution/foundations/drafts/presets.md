@@ -36,6 +36,8 @@ interface StructPreset<P extends PD.Params = PD.Params> {
   id: string;                          // 'atomic-detail', 'ext:anvil-membrane'
   kind: 'hierarchy' | 'representation';
   title: string; description?: string; group?: string;      // the menu's grouping (Basic, Surfaces, Quality, …)
+  icon?: string; thumbnail?: string;   // the menu row's picture: an icon name, or a painted thumbnail (a data URL or an asset)
+  adds?: boolean;                      // adds beside what is there, never replaces (a membrane, a quality look)
   params(facts: StructureFacts): P;    // ParamDefinition params; a provider in the editor registry
   applies?(facts: StructureFacts): boolean | string;        // false or a reason: listed greyed with it
   build(facts: StructureFacts, values: PD.Values<P>): PresetResult;   // pure: no engine, no effects
@@ -54,7 +56,10 @@ interface PresetResult {
   and reads the same in a session. Why: previewable (build, then preview the patch), diffable, testable in Node with no
   engine, and the same result written into a session or a MolViewSpec.
 - **Hierarchy presets** build what a trajectory becomes (which models, which assembly, symmetry); representation
-  presets build what a structure shows. A load names one of each, or neither (the configured defaults).
+  presets build what a structure shows. A load names one of each, or neither (the configured defaults). The hierarchy
+  presets' ids: `default` (the first assembly, else the model), `all-models`, `unit-cell`, `supercell`,
+  `crystal-contacts`, `crystal-symmetry`. They are rows of the structure's menu (next to its assembly and model),
+  never of the Preset menu, which lists representation presets only (`Mocks/Presets`, `Mocks/Sequence`).
 
 ### Applying a preset
 
@@ -64,13 +69,21 @@ step, one history label ("Preset: Atomic detail"). Modes:
 
 | Mode | What happens | Default for |
 |---|---|---|
-| `replace` | the structure's components and representations are replaced | the menu's Preset group, a load |
-| `keep-mine` | only the components a preset made are replaced; the person's own stay | when the structure has components the person made (asked once in the menu as a toggle) |
-| `add` | the result is added beside what is there; a same-named component gets "(2)" | an extension's preset (a membrane, a quality look) |
+| `keep-mine` | only the components a preset made are replaced; the person's own stay (with none of the person's, the same as `replace`) | every call and every row of the menu (`config.presets.applyMode`) |
+| `replace` | the structure's components and representations are replaced | the menu's mode toggle ("Replace all"), a call that asks |
+| `add` | the result is added beside what is there; a same-named component gets "(2)" | a preset with `adds` (a membrane, a quality look), whatever the mode |
+
+- **One mode for every row**: the menu shows one mode toggle in its head (only while the structure has the person's
+  components), and it applies to every row; a preset that `adds` says "Adds" on its row instead.
+- **Params at their defaults**: a row applies the preset at its defaults (its form is not asked first); its form is in
+  the inspector of the structure, with Apply again (`appliedPreset` below).
+- **The menu's captions are the presets' groups** (`group`), in the catalog's order; extensions' presets in their
+  groups.
 
 - **Tags**: every node a preset makes carries `preset:<id>` and its params' hash; a person's own nodes carry none. The
   scene panel tells them apart (EC-34), `keep-mine` reads them, and the session keeps them.
-- **Preview, pure presets only**: hovering a pure preset in the menu (after the browse delay) builds its result
+- **Preview, pure presets only**: hovering a pure preset in the menu (after the command manager's browse delay,
+  `viewerSpec.menu.browseDelayMs`: the menu's one delay, not a preset setting) builds its result
   (a dry run) and shows it as a transient overlay, reverted on leave, never a commit, and only under
   `config.preview.maxAtoms` (plugin-context.md, Commands and undo). A wrapped preset has no hover preview: its row
   shows its thumbnail and description, and it applies on click (review 1, A3).
@@ -80,6 +93,16 @@ step, one history label ("Preset: Atomic detail"). Modes:
 - **Selection and focus** are not touched by a preset; `view.focus` moves the camera only (a view effect, not undone).
 
 ### The registry
+
+```ts
+interface PresetsModel {
+  readonly catalog: ReadonlyState<readonly PresetInfo[]>;   // composed presets by kind: id, kind, title, group, icon, thumbnail, wrapped, adds
+  readonly saved: ReadonlyState<readonly PresetInfo[]>;     // data presets: the person's (storage) and the app's
+  applied(structure: string): ReadonlyState<{ id: string; params: unknown } | undefined>;   // the structure's appliedPreset
+  applies(structure: string, id: string): ReadonlyState<true | string>;                    // true, or the reason
+  build(structure: string, id: string, params?: unknown): PresetResult;                    // pure presets only
+}
+```
 
 `plugin.models.presets` (reactive): the composed presets by kind, each with its `applies` per structure. Features and
 extensions add presets declaratively (`StructFeature.presets`, `StructExtension.presets`, composition.md); a lazy
@@ -114,12 +137,15 @@ A model carrying a confidence score opens colored by it (F-LOAD-1) through the s
 
 ### Saved presets
 
-"Save look as preset" (`preset.save-current({ target, title })`) writes the structure's components (as queries,
-generalized from the structure: chain and entity names by role where the facts allow, else as written) and their
-representations as a **data preset**: a `repr` subtree with a title, kept in the `storage` port (the person's) or
-shipped by an app (`config.presets.saved`). A data preset is a `StructPreset` whose `build` instantiates the subtree;
-it can be exported as a file (the session's encodings), and a MolViewSpec file holding one structure's components can
-be read as one (gate question).
+Saved presets are in the first version (small, and the look a person made is what they want next time). "Save look as
+preset" (`preset.save-current({ target, title })`) writes the structure's components (as queries, generalized from
+the structure: chain and entity names by role where the facts allow, else as written) and their representations as a
+**data preset**: a `repr` subtree with a title, kept in the `storage` port (the person's) or shipped by an app
+(`config.presets.saved`). Its description lists what it keeps, as written ("Polymer as cartoon by chain · Ligand as
+ball and stick · chain B kept as B"), so a person sees what will not generalize. A data preset is a `StructPreset`
+whose `build` instantiates the subtree; it is listed in the Preset menu under Saved, and removed or exported in
+Settings › Storage (`preset.remove-saved`, `preset.export`: the session's encodings). A MolViewSpec file holding one
+structure's components read as a preset comes later, after MolViewSpec export.
 
 ### Code mocks
 
@@ -159,9 +185,11 @@ await plugin2.api.data.loadEntry({ ids: ['1cbs'], hierarchy: 'default', preset: 
 | `config.presets.auto.sizeThresholds` | the engine's structure size thresholds | one notion of size across the engine and the plugin | a host's numbers |
 | `config.presets.auto.gapRatio` | 3 (residues per gap) | below it, a cartoon breaks too often to read | a host's number |
 | `config.presets.auto.qualityTheme` | on | a predicted model's confidence is the first thing to see | off |
-| `config.presets.applyMode` | `replace`; `keep-mine` when the person has components | a person's work is never lost silently | per call (`mode`) |
+| `config.presets.applyMode` | `keep-mine` | a person's work is never lost silently; with none of theirs it is `replace` | `replace`, `add`; per call (`mode`) |
 | `config.presets.preview` | on for pure presets, after the menu's browse delay, under `config.preview.maxAtoms` | see before choosing | off |
 | `config.presets.saved` | none | a library ships no looks of its own beyond the catalog | an app's data presets |
+| `viewerSpec.presets.save` | on ("Save look as preset", the Saved group) | the look a person made is what they want next time | off |
+| `viewerSpec.presets.applyAtDefaults` | on (a row applies at once; the form in the inspector) | one press for the common case | off (the form first) |
 | `config.presets.omit` | none | a composition may hide catalog presets | ids to leave out of the menu |
 
 ## Rejected alternatives
@@ -172,20 +200,26 @@ await plugin2.api.data.loadEntry({ ids: ['1cbs'], hierarchy: 'default', preset: 
 - **Record only the preset in the session** (`appliedPreset` and replay it on open): a preset changed or missing
   would change or lose the scene; the nodes are the truth, the preset is a note on them.
 - **Components by ref in a preset**: a preset would apply to one structure only; queries generalize.
+- **Hierarchy presets in the Preset menu**: they change what the structure is (models, cells), not how it looks; they
+  are the structure menu's rows.
+- **A mode per row**: one mode for the menu reads as one decision; a preset that only adds says so itself (`adds`).
 
 ## Consequences
 
 - composition.md: `StructFeature.presets` and `StructExtension.presets`; a lazy stub lists its presets.
-- commands.md: `structure.apply-preset` with `mode`; `preset.save-current`, `preset.remove-saved`, `preset.export`;
-  the menu's Preset group reads `plugin.models.presets`.
+- commands.md: `structure.apply-preset` with `mode` (default `keep-mine`) and `preset` a representation or hierarchy
+  preset id (the hierarchy ids above); `preset.save-current`, `preset.remove-saved`, `preset.export`; the menu's
+  Preset group reads `plugin.models.presets`.
+- plugin-context.md: `models.presets` (catalog, saved, applied) as above.
 - formats.md: loads take `hierarchy` and `preset` (names or `{ id, params }`); URL parameters map onto them.
 - session.md: `appliedPreset` on a structure node; `preset:<id>` tags on the nodes a preset made.
 - plugin-context.md: the presets row of the ownership table (registry, apply in one transaction with a checkpoint,
   over wrapped engine presets); a replacement-list row per wrapped preset group.
-- views.md: the structure menu's Preset group with painted thumbnails, the mode toggle when the structure has the
-  person's components, "Apply again" and "Reset to preset" in the inspector, "Save look as preset" in the structure
-  menu. Mock: `Mocks/Presets` (the group with thumbnails and a preview; keep-mine; a preset that does not apply with its
-  reason; a saved preset).
+- views.md: the Preset button opens the command menu at its group (the presets' groups as captions, thumbnails and
+  descriptions on rows, the one mode toggle in the head while the structure has the person's components); the
+  structure menu's hierarchy rows; "Apply again" and "Reset to preset" in the inspector with the preset's form; "Save
+  look as preset" in the structure menu; saved presets' Remove and Export in Settings › Storage. Mock: `Mocks/Presets`
+  (the group with thumbnails and a preview; keep-mine; a preset that does not apply with its reason; a saved preset).
 - extensions.md: Anvil, Model Archive, DNATCO, RCSB, PDBe, wwPDB, G3D add presets through the registry; their
   preset forms are editors (`preset:<id>`).
 - Edge cases: EC-34 (preset components and a person's), EC-252 to EC-255 below.
@@ -207,7 +241,8 @@ In [edge-cases.md](edge-cases.md), Presets: EC-252 to EC-255, and EC-34.
   from the start.
 - **Generalizing a saved look's components into queries** is heuristic (chain names by role); what cannot be
   generalized is kept as written, and the preset then applies only where those names exist (said by `applies`).
-- **MolViewSpec as a preset format**: close in shape; whether a one-structure MVS file is a preset is a gate question.
+- **MolViewSpec as a preset format**: close in shape; a one-structure MolViewSpec file read as a preset comes after
+  MolViewSpec export, which shares its mapping.
 
 ## Self-check
 
@@ -225,12 +260,5 @@ wrapped form.
 | The automatic choice and its configuration | plugin › Presets › Auto |
 | Wrapped engine presets | plugin › Presets › Wrapped |
 | Saved presets | plugin › Presets › Saved |
-
-## Gate questions
-
-1. **A preset is pure** (`build(facts, params) → nodes`), engine presets wrapped until ported: recommended yes.
-2. **`keep-mine` as the default** when the person has components of their own: recommended yes.
-3. **Preview on hover** in the menu (transient, after the browse delay): recommended yes.
-4. **Saved presets** in the first version, or later: recommended first version (small, and the look a person made is
-   what they want next time).
-5. **A one-structure MolViewSpec file as a preset**: recommended later.
+| The presets model; hierarchy preset ids | plugin › Presets |
+| One mode for the menu; rows at their defaults; hierarchy presets in the structure menu | viewer › Views |

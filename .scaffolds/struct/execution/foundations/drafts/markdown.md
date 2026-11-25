@@ -1,7 +1,5 @@
 # Markdown in descriptions: the engine's dialect, run through commands
 
-**Provisional: for review with the other drafts.**
-
 ## Intent
 
 MolViewSpec stories and sessions carry Markdown descriptions written for the Mol\* plugin engine: links that focus or
@@ -39,7 +37,8 @@ typesetting.
   `[next](!next-snapshot=1)`); the first parser that accepts the text gives the arguments (the engine's parsers, by
   priority: the default and any an engine extension registers). An image whose `src` parses the same way is an **inline
   renderer** (`![](!color-swatch=#e66)`).
-- **`#key`** applies the snapshot with that key. **`https:` links** open in a new tab (security.md, Links).
+- **`#key`** applies the snapshot with that key; a `#key` to no snapshot is inert and muted, "No snapshot `key`" in its
+  tooltip. **`https:` links** open in a new tab (security.md, Links).
 - **Our own commands** are reached through one key of the same dialect: `!cmd=<command id>&<param>=<text>`, as in
   `[pocket](!cmd=focus.set&target=A:12-40)`; each param read from its text form by the command's param reader (the
   target reader for `Target`s, selection.md). No second syntax: the `!struct:` form of the earlier drafts is dropped.
@@ -61,11 +60,11 @@ read links the same way.
 | `next-snapshot=<1 \| -1>`                                                                          | click                                   | `snapshot.next` or `snapshot.previous`                                                                                              |
 | `play-snapshots`                                                                                   | click                                   | `snapshot.play { restart: true }`                                                                                                   |
 | `stop-animation`                                                                                   | click                                   | `snapshot.stop`                                                                                                                     |
-| `play-transition`                                                                                  | click                                   | `snapshot.play-transition` (new; Gate 3)                                                                                            |
+| `play-transition`                                                                                  | click                                   | `snapshot.play-transition` (a command of its own)                                                                                   |
 | `center-camera`                                                                                    | click                                   | `camera.reset`                                                                                                                      |
 | `focus-refs=<a,b>`                                                                                 | click                                   | `focus.set { target: { select: { combine: 'union', of: [{ node }…] } } }`                                                           |
 | `highlight-refs=<a,b>`                                                                             | enter, leave                            | `highlight.set { channel: 'link', target }`, `highlight.clear { channel: 'link' }`                                                  |
-| `query=<expr>&lang=<mol-script \| pymol \| vmd \| jmol>&action=<highlight,focus>&focus-radius=<Å>` | enter, leave (highlight); click (focus) | `highlight.set`/`.clear { channel: 'link', target: { select: { query, language } } }`; `focus.set { target, radius }` (default 3 Å) |
+| `query=<expr>&lang=<mol-script \| pymol \| vmd \| jmol>&action=<highlight,focus>&focus-radius=<Å>` | enter, leave (highlight); click (focus) | `highlight.set`/`.clear { channel: 'link', target: { select: { query, language } } }`; `focus.set { target, radius }` (default `config.markdown.focusRadius`) |
 | `play-audio=<src>`, `toggle-audio[=<src>]`, `pause-audio`, `stop-audio`, `dispose-audio`           | click                                   | `audio.play { src }`, `audio.toggle { src? }`, `audio.pause`, `audio.stop`, `audio.close`                                           |
 | `cmd=<id>&…`                                                                                       | click                                   | `<id>` with its params; enter and leave only for `highlight.*`                                                                      |
 
@@ -73,7 +72,7 @@ read links the same way.
   MolViewSpec's: `mvs-ref:` tags) and mapped to scene node ids (scene-model.md). A ref that resolves to nothing leaves
   the link inert and muted, with "Nothing named `lig` in this scene" on hover (EC-362); some resolving is enough.
 - **`safe`** is the command's flag (security.md): every command in the table is safe; a `cmd=` link to an unsafe command
-  reads as `blocked` and renders as text naming it (EC-284). Configuration only narrows the table
+  reads as `blocked` and renders muted as text, the reason in its tooltip (EC-284). Configuration only narrows the table
   (`config.markdown.links`).
 - **The `link` highlight channel** is new (interaction.md, Highlight channels): below `hover`, above `preview`; cleared
   on leave, when the description is replaced (the next snapshot) and when the card closes.
@@ -81,8 +80,8 @@ read links the same way.
   Enter is `click`. On touch a tap is `click` only; highlight-only links (no click command) get a tap that shows the
   highlight until the next tap elsewhere (EC-364).
 - **The engine's own query action** highlights on enter only when `action` includes `focus` (an inverted check: with the
-  default `action=highlight` nothing lights). The table follows the documented meaning; the engine fix is a separate
-  change (Gate 4).
+  default `action=highlight` nothing lights). The table follows the documented meaning; the engine is fixed in its own
+  change.
 
 ### Extensions add links and renderers
 
@@ -108,22 +107,22 @@ read links the same way.
   (origin `file`); the engine's audio element is not used. Started only by a gesture (a link click), so the browser's
   autoplay rule holds; headless, `audio.*` reports `unsupported` (no media port). The viewer's audio bar sits in the
   Story card's footer (play/pause, time, stop), never inside the text (EC-366).
-- **Snapshot step**: changing the snapshot keeps the audio playing (a narration may span steps); `audio.close` or
-  closing the card stops it; a session never stores the player's state.
+- **Snapshot step**: changing the snapshot keeps the audio playing by default (a narration may span steps;
+  `config.audio.onStep`); `audio.close` or closing the card stops it; a session never stores the player's state.
 
 ### Where Markdown is rendered
 
 The Story card and the Snapshots editor's preview (views.md), the MolViewSpec global description in Home's loaded entry,
 Help pages; extensions' text only where their format says Markdown (extensions.md). Each uses
-`createMarkdownHost(plugin, { origin, snapshot? })` from `@molstar/struct-viewer`, which a custom UI reuses.
+`createMarkdownHost(plugin, { origin, snapshot?, inert? })` from `@molstar/struct-viewer`, which a custom UI reuses. The
+editor's preview is `inert`: links render as links but run nothing (no click, no hover highlight), so a description
+being written runs nothing. A renamed snapshot key renames the `#key` links to it in every description, in the same
+edit (`snapshot.set-key`).
 
-### Typesetting (for the visual language)
+### Typesetting
 
-Proposed, to be taken into visual-language.md when it is reconciled with the polish pass: body at the panel's text size
-and line height, headings a step or two above it (never above the card title), paragraphs and lists on the 4 px grid;
-command links in the text color with a dotted accent underline, web links with a trailing external icon, a blocked or
-inert link muted without underline; tables scroll sideways inside the text; code in the mono token on the sunken
-surface; the text scrolls inside the card, the card's head and footer stay.
+[visual-language.md](visual-language.md), B8 (Markdown text). `@molstar/ui`'s `Markdown` gains the link states (inert,
+blocked as text with its reason), focus and tap as events and the image height bound, in the snapshots slice.
 
 ### Tests
 
@@ -135,12 +134,14 @@ surface; the text scrolls inside the card, the card's head and footer stay.
 
 ## Configuration
 
-| Item                                 | Default         | Why                                         | Overridable   |
-| ------------------------------------ | --------------- | ------------------------------------------- | ------------- |
-| `config.markdown.links`              | the table above | the stories in the wild use these           | narrower only |
-| `config.markdown.maxImages`          | 32              | a description is a paragraph, not a gallery | yes           |
-| `config.markdown.maxImageBytes`      | 8 MB            | one bound for an image read from a file     | yes           |
-| `viewerSpec.markdown.maxImageHeight` | 320 px          | the text stays readable in a 340 px card    | yes           |
+| Item | Default | Why | Alternatives |
+|---|---|---|---|
+| `config.markdown.links` | the table above | the stories in the wild use these | narrower only (never wider: `safe` holds) |
+| `config.markdown.maxImages` | 32 | a description is a paragraph, not a gallery | any |
+| `config.markdown.maxImageBytes` | 8 MB | one bound for an image read from a file | any |
+| `config.markdown.focusRadius` | 3 Å | a query link's focus when the link gives none (the engine's) | any |
+| `config.audio.onStep` | `keep` (playing across a snapshot step) | a narration may span steps | `stop` |
+| `viewerSpec.markdown.maxImageHeight` | 320 px | the text stays readable in a 340 px card | any |
 
 ## Rejected alternatives
 
@@ -148,6 +149,11 @@ surface; the text scrolls inside the card, the card's head and footer stay.
   the `safe` rule, undo's view of effects, the log and the headless API.
 - **A new syntax (`!struct:`) beside the engine's**: two dialects for one feature; files written for the engine would
   need translating or would lose their links.
+- **Running engine Markdown extensions without a table row when the composition marks them trusted**: the `safe` rule
+  would hang on a flag; an extension adds a row instead (`StructExtension.links`).
+- **`snapshot.play { transition: true }`** instead of `snapshot.play-transition`: one command would mean two acts.
+- **Audio in the viewer only**: a story's narration would leave the headless contract, and a custom UI could not show
+  it.
 - **The engine's audio element**: an `HTMLAudioElement` made in the engine (DOM in the headless layer) and a URL read
   without the policy.
 
@@ -160,8 +166,7 @@ surface; the text scrolls inside the card, the card's head and footer stay.
 
 ## Tensions
 
-- **Engine extensions without a table row are dead links** here while they work in the old viewer; the trade is the
-  `safe` rule (Gate 2).
+- **Engine extensions without a table row are text here**; the trade is the `safe` rule: an extension adds its row.
 - **Highlight on hover from text** competes with the person's own hover; the `link` channel sits below `hover`.
 
 ## In the specs
@@ -181,13 +186,3 @@ In [features.md](features.md): F-SNAP-4, F-SNAP-6, F-SNAP-7 to F-SNAP-9, F-SEC-4
 
 In [edge-cases.md](edge-cases.md): EC-284, EC-285, EC-362 to EC-367.
 
-## Gate questions
-
-1. **The engine's dialect as the only one**, our commands through `!cmd=`: recommended yes.
-2. **Every link through the link table, never `tryExecute`**; engine extensions without a row shown as text: recommended
-   yes (alternative: run them when the composition marks them trusted).
-3. **`snapshot.play-transition`** as a command (or `snapshot.play { transition: true }`): recommended the command.
-4. **Fix the engine's query action** (highlight on hover when `action` has `highlight`) in its own change: recommended
-   yes.
-5. **Audio in the plugin** (`models.audio`, `audio.*`) rather than the viewer only: recommended yes, so a story's
-   narration is part of the headless contract and a custom UI can show it.

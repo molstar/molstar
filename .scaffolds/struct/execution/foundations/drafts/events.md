@@ -85,14 +85,21 @@ interface HoverEvent {
   page?: [x: number, y: number];       // where on the page, when from a pointer
   loci(): Loci;                        // the engine's Loci for this target, made on request (not stored)
 }
-interface ClickEvent extends HoverEvent { effect: string | undefined }   // the command the binding ran, if any
+interface ClickEvent extends HoverEvent {
+  count: 1 | 2;                        // 2: the second click of a double click
+  effect: string | undefined;          // the command the binding ran, if any
+}
 ```
 
 - **The target is the plugin's `Target`** (selection.md): a ref and an address, the same type commands take, so a host
   can pass it straight back (`plugin.commands.run('focus.set', { target: e.target })`) and it survives `JSON`.
   `loci()` is for a host that speaks `@molstar/model`; it is computed on call.
-- **Every surface emits the same events**: a hover in the sequence band is a hover with `surface: 'sequence'`, so a host
-  that wants "whatever is hovered" listens once.
+- **Every surface emits the same events**: a hover in the sequence band is a hover with `surface: 'sequence'`, a
+  plot's crosshair a hover with the plot's surface (`'pae'`), so a host that wants "whatever is hovered" listens once.
+  On touch a hover is a hold (the interaction's hold time, 400 ms; [interaction.md](interaction.md)).
+- **A double click is two clicks, then the double**: no click waits to see whether a second follows; each click runs
+  its binding at once, then the double click's (`focus.set`). A repeated selection writes one selection-history entry
+  ([selection.md](selection.md)).
 ### Both forms, where "current" means something
 
 The author (2026-11-24): "some of these (like hover) are naturally behaviors .. but maybe we should have both event and
@@ -123,8 +130,25 @@ Events are **observe-only**: a listener cannot stop the plugin's own reaction. T
 changes the **binding** (`config.bindings`: gesture × surface × modifiers → a command, or none; ux-principles'
 interaction matrix is its default) and listens to `click` to run its own command or code. Why: every effect stays a
 command (recorded, undoable, the same in Node), the order of listeners never matters, and the default UI and a custom
-UI see the same behavior. The binding table is configuration (§parametrized): `{ 'canvas.click': 'selection.toggle',
-'canvas.click+shift': 'selection.extend', 'canvas.dblclick': 'focus.set', … }`, `null` to do nothing.
+UI see the same behavior. The binding table is configuration (§parametrized): a key is
+`<surface>.<gesture>[+<modifiers>][@<mode>]`, its value a command id, `null` to do nothing. Its default is
+ux-principles' interaction matrix, with the two click modes (`config.interaction.clickMode`, `interact` at start):
+
+```ts
+{
+  'canvas.click@interact': 'focus.set',      // Interact: a click looks at it; selecting is a decision
+  'canvas.click@select': 'selection.set',    // Select: a click selects
+  'canvas.dblclick': 'focus.set',
+  '*.click+mod': 'selection.toggle',         // Cmd/Ctrl+click toggles, on every surface, in both modes
+  '*.click+shift': 'selection.extend',       // Shift+click extends from the last picked (a plain add with none)
+  'sequence.click': 'selection.set',
+  'pae.click': 'selection.set',              // a plot cell selects the pair: an act, with Restore
+  'pae.drag': 'highlight.mark',              // a plot's drag only marks; hover and drag never change the selection
+  …
+}
+```
+
+A binding names the gesture's command only; a surface without a mode has no `@mode` key.
 
 ### Cost: nothing when nobody listens
 
@@ -178,7 +202,7 @@ plugin.events.click
 // Replacing what a click does: bindings, then listen.
 const plugin2 = await createStructPlugin({
   ...DefaultStructPluginSpec(),
-  config: { bindings: { 'canvas.click': null, 'canvas.dblclick': 'focus.set' } },
+  config: { bindings: { 'canvas.click@interact': null, 'canvas.click@select': null, 'canvas.dblclick': 'focus.set' } },
 });
 plugin2.on('click', (e) => e.target && plugin2.commands.run('my-ext.inspect', { target: e.target }));
 
@@ -194,7 +218,9 @@ plugin.models.selection.subscribe((sel) => otherView.select(sel.targets));
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `config.bindings` | the interaction matrix (ux-principles.md) | behavior changes through commands, not interception | a host's table; `null` per gesture |
+| `config.bindings` | the interaction matrix (ux-principles.md), keyed by surface, gesture, modifiers and click mode | behavior changes through commands, not interception | a host's table; `null` per gesture |
+| `config.events.doubleClick` | `immediate` (each click runs at once, then the double) | a click answers at once; the double click's focus only adds to it | `wait` (a click waits the double-click time and runs only if no second follows) |
+| `config.events.delivery` | `sync` (after the plugin's own reaction) | a listener reads consistent models | — (shape) |
 | `config.events.hoverPerFrame` | on (one hover event per frame from the canvas) | the pointer moves faster than frames | every pointer move |
 | `config.events.frame` | driven only while observed | a frame event costs a delivery per frame | always |
 
@@ -244,13 +270,3 @@ that decides, plus `when` on commands, cover it without interception; carried if
 | Observe-only; bindings change behavior | plugin › Events › Bindings |
 | Nothing allocated when unobserved | plugin › Performance |
 | One bridge file until the engine moves; the move later | plugin › Engine bridge; the move itself design-only (a migration recorded in `.v6/plans/breaking-v6-changes.md`) |
-
-## Gate questions
-
-1. **Both forms by one rule**: every interaction an event; a state (a behavior) where it has a current value (hover,
-   drag, input, selection, focus, highlight, busy), none for click and key: recommended yes.
-2. **Observe-only events, behavior through `config.bindings`**: recommended yes.
-3. **Payloads carry a serializable `Target`, `Loci` on request**: recommended yes.
-4. ~~Move graphics with the plugin in the first slice~~: decided (review 1, A2): the engine, graphics included, moves
-   after the viewer being replaced is deleted; one bridge file until then.
-5. **Synchronous delivery** after the plugin's own reaction: recommended yes.
