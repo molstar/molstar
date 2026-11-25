@@ -41,7 +41,9 @@
     "./load/_test/*": null,
     "./features/data-loads/_test/*": null,
     "./features/trajectory/_test/*": null,
-    "./features/mvs/_test/*": null
+    "./features/mvs/_test/*": null,
+    "./features/canvas/_test/*": null,
+    "./features/export/_test/*": null
   },
   "files": [
     "lib",

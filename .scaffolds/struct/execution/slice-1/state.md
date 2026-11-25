@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `599c9ef03`
+Branch: `struct-viewer`   Head: `8afff9a82`
 
 ## Where it stands
 
@@ -15,7 +15,6 @@ recommended (listed in `gaps.md`), GATE 3 deferred, FINALIZE prepared for the au
 plan), not closed.
 
 Running (started 2026-11-25):
-- CANVAS (`struct/canvas`): merging `struct-viewer` in, then the WebGPU variant of its image tests on Dawn.
 - ADAPTER (`struct/adapter`, fast): the real plugin in the Storybook; the MolViewSpec stories (item 4).
 - CMD (`struct/cmd`, strong): started after DATA's merge.
 
