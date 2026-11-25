@@ -18,7 +18,7 @@
 - [ ] **SESS** (`briefs/sess.md`, strong) the session tree, save, open, the v5 translator, snapshots, the link table
 - [ ] **LOOK** (`briefs/look.md`, strong) presets, themes as providers, style layers, scene defaults
 - [ ] **SEL** (`briefs/sel.md`, strong) the selection model, the target reader, focus, named selections, measurements
-- [ ] **BEHAVIORS** (`briefs/behaviors.md`, strong) first-class behaviors in the designs and the code mocks (drift/behaviors.md); the built code's reactions listed
+- [x] **BEHAVIORS** (`8293ae605`) (`briefs/behaviors.md`, strong) first-class behaviors in the designs and the code mocks (the behaviors drift note, resolved); the built code's reactions listed
 - [ ] **HOVER** (`briefs/hover.md`, strong) hover channels, marks, `plugin.events` complete, label lines
 - [ ] **DATA** (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
 - [ ] **CANVAS** (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling

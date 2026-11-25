@@ -2,7 +2,7 @@
 
 **Answered** (the author, 2026-11-25): "As recommended".
 
-The BEHAVIORS design ([drift/behaviors.md](drift/behaviors.md)) and its strong review. The review's two blocking issues
+The BEHAVIORS design (the behaviors drift note (resolved: composition.md, Behaviors)) and its strong review. The review's two blocking issues
 and its should-fix items follow from the design's own rules and the security design, and are in the lane's fix round,
 not here: a state-triggered run takes the origin of the run that changed the state (never `host` for a link's change);
 behaviors inside a `group` run only after it commits; only a person's changes are kept as preferences (a host's last

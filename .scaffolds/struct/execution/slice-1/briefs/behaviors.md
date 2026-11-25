@@ -4,7 +4,7 @@
 log --oneline -1` shows the head commit your launch names, or a later one; stop otherwise). Branch `struct/behaviors`.
 Beside you: wave 3's lanes merging (code, not designs). Never stage or commit on the main checkout.
 
-**Why**: [drift/behaviors.md](../drift/behaviors.md), decided by the author (2026-11-25): "first class behaviors that
+**Why**: the behaviors drift note (resolved: composition.md, Behaviors), decided by the author (2026-11-25): "first class behaviors that
 have the register/update/unregister semantics, and not "hardcoded features" .. the features could still be an
 abstraction over the behaviors in a way." Wave 4 (HOVER's bindings, CMD's keys, CANVAS's camera) builds on it.
 
