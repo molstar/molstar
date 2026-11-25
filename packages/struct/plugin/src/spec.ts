@@ -22,7 +22,8 @@ import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
-import type { AssetReadSeam, StructStorage } from './engine/ports.js';
+import type { AssetReadSeam, StructClock, StructStorage } from './engine/ports.js';
+import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import { Camera } from './features/camera/index.js';
 import { Component } from './features/component/index.js';
@@ -78,6 +79,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly settle: { add(source: SettleSource): () => void };
   /** The composed built-in features, in order: what the settings part reads the areas from (their `settings`). */
   readonly composed: readonly StructFeature[];
+  /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
+  readonly clock: StructClock;
 }
 
 /**
@@ -117,6 +120,8 @@ export interface StructFeature {
   readonly settings?: PD.Params;
   /** Wiring, awaited before creation resolves; returns its disposal. */
   init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
+  /** What it brings to the session (plugin › Session): the transformers it builds through, its kinds, v5 translators. */
+  readonly session?: FeatureSession;
 }
 
 /**

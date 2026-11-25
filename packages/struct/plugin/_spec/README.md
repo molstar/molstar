@@ -391,6 +391,34 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.storage.no-items`              | invalid   | {store} keeps no items to forget by id                                  | `storage.forget` of a preference store with an `id` (its check refuses, `field: id`)            |
 | `struct.settings.invalid`              | invalid   | Unknown settings area or value: {problem}                               | `settings.set` with an unknown area, name or a value out of range (EC-246)                      |
 | `struct.settings.dropped`              | issue     | The kept {area} settings no longer fit; the defaults are used           | a kept area its params refuse, at load                                                          |
+| `struct.session.source` | invalid | One source, not {sources} | `session.open` with no source or two (EC-246 style: the field names one) |
+| `struct.session.unsupported` | invalid | {what} is not here yet | `session.save` to storage, `session.open` from storage or a server (slice-2) |
+| `struct.session.unknown-level` | invalid | No level "{level}" | a save or a step naming a level the session has not |
+| `struct.session.not-a-session` | failed | Not a session: {why} | open: the bytes are no session, v5 session or archive of one; nothing changes |
+| `struct.session.newer` | failed | A session of version {version}: this viewer reads {ours} | open: a newer major version; nothing changes |
+| `struct.session.invalid` | failed | The session is not valid: {first} | open: an error other than an unknown kind (a duplicate id across the data level, a bad cell value); nothing changes |
+| `struct.session.nothing-made` | failed | Nothing in the session could be made | open: every cell a placeholder (held files live only in the archive form) |
+| `struct.session.too-large` | failed | The held files are {bytes} bytes, more than {max} | save: an archive past `config.session.maxHeldBytes`, naming the largest files |
+| `struct.session.confirm-required` | invalid | Clearing removes everything loaded: run it with confirm | `session.clear` without `confirm` while something is loaded |
+| `struct.session.unknown-kind` | issue | "{kind}" is not in this composition: kept as a placeholder | open: a kind the composition lacks (its subtree kept, saved back unchanged); save: a transformer id that is no kind |
+| `struct.session.missing-asset` | issue | A file this session reads is not in it | open: a held file missing (a tree form, an input not saved): the cell a placeholder |
+| `struct.session.cell-failed` | issue | '{label}' could not be made | open: a cell failed to build; the open goes on |
+| `struct.session.unknown-behavior` | issue | A behavior this session sets is not in this composition | open: a behavior setting for a behavior not composed |
+| `struct.session.stale-step` | issue | The step "{key}" no longer applies to its base: retake it | open: a step whose patch does not apply to its base |
+| `struct.session.not-held` | issue | Held files are not in a tree | save: the tree form with held files (they reopen only from an archive) |
+| `struct.session.unsaved-input` | issue | {n} inputs not saved: re-supplied on open | save: inputs saved "not saved" (`config.session.unsavedInputs`) |
+| `struct.session.param-dropped` | issue | A param of "{kind}" is not a value | save: a param that is a function (an engine bug where it is a default) |
+| `struct.session.v5.unknown-transformer` | issue | Cells of transformers this composition lacks were dropped: {list} | v5: transformer ids no translator claims, with counts |
+| `struct.session.v5.missing-asset` | issue | The file "{name}" is not in this session | v5: a file asset of a `.molj`, or one an archive lacks |
+| `struct.session.v5.partial-camera` | issue | The camera lacks {fields}: the defaults used | v5: a camera with missing fields |
+| `struct.session.v5.dropped` | issue | {what} is not kept | v5: focus, selection bundles, host state no translator reads |
+| `struct.snapshot.not-found` | failed | No step "{key}" | a snapshot command naming a key not in the story |
+| `struct.snapshot.none` | blocked | No steps in the story | a snapshot command that needs a step, with none |
+| `struct.snapshot.nothing-removed` | blocked | Nothing to restore | `snapshot.restore-removed` with no removal |
+| `struct.snapshot.invalid-key` | failed | "{key}" is not a key | `snapshot.set-key` to a word that is no id |
+| `struct.snapshot.key-taken` | failed | A step "{key}" is there already | `snapshot.set-key` to a key another step has |
+| `struct.snapshot.invalid-duration` | invalid | A duration is a number of milliseconds, or null | `snapshot.set-duration` with a negative or non-number `ms` |
+| `struct.snapshot.confirm-required` | invalid | Clearing the story removes every step: run it with confirm | `snapshot.clear` without `confirm` while steps exist |
 
 ## Errors
 

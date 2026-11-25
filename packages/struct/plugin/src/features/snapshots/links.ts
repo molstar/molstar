@@ -1,0 +1,147 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The descriptions' links (plugin › Markdown): one dialect, the engine's. `readLink(href)` reads a link into what it
+// does, every event a command of the link table, run by the host with origin `link` (only `safe` commands run; the
+// engine's own `tryExecute` is never called). `#key` applies a step; `https:` opens a page; `!k=v&…` is an engine
+// action or `!cmd=<id>&<param>=<text>`.
+
+import type { CommandDefinition } from '@molstar/ui/commands/types';
+import { definitionOf } from '../../commands/adapter.js';
+import type { StructCommandContext } from '../../commands/types.js';
+import { checkLinkCommand, type LinkCommands } from '../../security/links.js';
+
+export type LinkEvent = 'click' | 'enter' | 'leave';
+
+/** One command a link's event runs. */
+export interface LinkCommand {
+  readonly id: string;
+  readonly args: Readonly<Record<string, unknown>>;
+}
+
+export type LinkReading =
+  | { readonly kind: 'command'; readonly events: Readonly<Partial<Record<LinkEvent, readonly LinkCommand[]>>> }
+  | { readonly kind: 'snapshot'; readonly key: string }
+  | { readonly kind: 'web'; readonly url: string }
+  | { readonly kind: 'blocked'; readonly command: string; readonly reason: string }
+  | { readonly kind: 'unknown'; readonly key: string };
+
+/** What a link is judged against: the registered commands and `config.security.linkCommands`. */
+export interface LinkContext {
+  readonly commands?: { readonly commands: { readonly value: readonly CommandDefinition<StructCommandContext>[] } };
+  readonly linkCommands?: LinkCommands;
+  /** `config.markdown.focusRadius`: a query link's focus when it gives none (3 Å). */
+  readonly focusRadius?: number;
+}
+
+/** `!a=1&b=2` as its arguments, URI-decoded; undefined for a malformed escape. */
+export function parseLinkArgs(text: string): Map<string, string> | undefined {
+  const out = new Map<string, string>();
+  for (const part of text.split('&')) {
+    if (!part) continue;
+    const eq = part.indexOf('=');
+    try {
+      const k = decodeURIComponent(eq < 0 ? part : part.slice(0, eq));
+      const v = eq < 0 ? '' : decodeURIComponent(part.slice(eq + 1));
+      out.set(k, v);
+    } catch {
+      return undefined;
+    }
+  }
+  return out;
+}
+
+const refsTarget = (refs: string) => ({
+  select: {
+    combine: 'union',
+    of: refs
+      .split(',')
+      .map((r) => r.trim())
+      .filter(Boolean)
+      .map((node) => ({ node })),
+  },
+});
+
+/** The link table: an engine action's arguments as each event's commands (or undefined: no row). */
+function table(args: Map<string, string>, ctx: LinkContext): Partial<Record<LinkEvent, LinkCommand[]>> | undefined {
+  const c = (id: string, a: Record<string, unknown> = {}): LinkCommand => ({ id, args: a });
+  if (args.has('cmd')) {
+    const id = args.get('cmd')!;
+    const params: Record<string, unknown> = {};
+    for (const [k, v] of args) if (k !== 'cmd') params[k] = v;
+    // enter and leave only for highlights: a description's hover runs nothing else
+    if (id.startsWith('highlight.'))
+      return { enter: [c(id, params)], leave: [c('highlight.clear', { channel: 'link' })], click: [c(id, params)] };
+    return { click: [c(id, params)] };
+  }
+  if (args.has('apply-snapshot')) return { click: [c('snapshot.apply', { key: args.get('apply-snapshot') })] };
+  if (args.has('next-snapshot'))
+    return { click: [c(args.get('next-snapshot') === '-1' ? 'snapshot.previous' : 'snapshot.next')] };
+  if (args.has('play-snapshots')) return { click: [c('snapshot.play', { restart: true })] };
+  if (args.has('stop-animation')) return { click: [c('snapshot.stop')] };
+  if (args.has('play-transition')) return { click: [c('snapshot.play-transition')] };
+  if (args.has('center-camera')) return { click: [c('camera.reset')] };
+  if (args.has('focus-refs')) return { click: [c('focus.set', { target: refsTarget(args.get('focus-refs')!) })] };
+  if (args.has('highlight-refs')) {
+    const target = refsTarget(args.get('highlight-refs')!);
+    return {
+      enter: [c('highlight.set', { channel: 'link', target })],
+      leave: [c('highlight.clear', { channel: 'link' })],
+    };
+  }
+  if (args.has('query')) {
+    const target = { select: { query: args.get('query'), language: args.get('lang') ?? 'mol-script' } };
+    const action = (args.get('action') ?? 'highlight').split(',');
+    const out: Partial<Record<LinkEvent, LinkCommand[]>> = {};
+    if (action.includes('highlight')) {
+      out.enter = [c('highlight.set', { channel: 'link', target })];
+      out.leave = [c('highlight.clear', { channel: 'link' })];
+    }
+    if (action.includes('focus')) {
+      const radius = Number(args.get('focus-radius') ?? ctx.focusRadius ?? 3);
+      out.click = [c('focus.set', { target, radius })];
+    }
+    return out;
+  }
+  if (args.has('play-audio')) return { click: [c('audio.play', { src: args.get('play-audio') })] };
+  if (args.has('toggle-audio'))
+    return { click: [c('audio.toggle', args.get('toggle-audio') ? { src: args.get('toggle-audio') } : {})] };
+  if (args.has('pause-audio')) return { click: [c('audio.pause')] };
+  if (args.has('stop-audio')) return { click: [c('audio.stop')] };
+  if (args.has('dispose-audio')) return { click: [c('audio.close')] };
+  return undefined;
+}
+
+/** What a link does: its events' commands (each judged by the `safe` rule), a step, a page, or nothing known. */
+export function readLink(href: string, ctx: LinkContext = {}): LinkReading {
+  const h = href.trim();
+  if (h.startsWith('#')) return { kind: 'snapshot', key: h.slice(1) };
+  if (/^https:\/\//i.test(h)) return { kind: 'web', url: h };
+  if (!h.startsWith('!')) return { kind: 'unknown', key: h.split(/[:?#/]/)[0] ?? h };
+  const args = parseLinkArgs(h.slice(1));
+  if (!args) return { kind: 'unknown', key: 'malformed' };
+  const events = table(args, ctx);
+  if (!events) return { kind: 'unknown', key: [...args.keys()][0] ?? '' };
+  const registered = ctx.commands?.commands.value;
+  for (const list of Object.values(events)) {
+    for (const cmd of list ?? []) {
+      const def = registered?.find((d) => d.id === cmd.id);
+      const command = def ? (definitionOf(def) ?? { id: def.id }) : registered ? undefined : { id: cmd.id, safe: true };
+      const j = checkLinkCommand(cmd.id, command, ctx.linkCommands);
+      if (!j.allowed) return { kind: 'blocked', command: cmd.id, reason: j.reason };
+    }
+  }
+  return { kind: 'command', events };
+}
+
+/** A snapshot's on-load commands (v5's `onLoadMarkdownCommands`) through the same table: what a host runs as `link`. */
+export function readOnLoad(commands: Readonly<Record<string, unknown>> | undefined, ctx: LinkContext = {}): LinkCommand[] {
+  if (!commands || !Object.keys(commands).length) return [];
+  const args = new Map(Object.entries(commands).map(([k, v]) => [k, v === true ? '' : String(v)]));
+  const href = `!${[...args].map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}`;
+  const r = readLink(href, ctx);
+  return r.kind === 'command' ? [...(r.events.click ?? [])] : [];
+}

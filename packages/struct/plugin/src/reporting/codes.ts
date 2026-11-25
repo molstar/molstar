@@ -382,6 +382,150 @@ export const SceneCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The session and its story (plugin › Session). */
+export const SessionCodes = {
+  'struct.session.source': {
+    class: 'invalid',
+    message: 'One source, not {sources}',
+    when: '`session.open` with no source or two (EC-246 style: the field names one)',
+  },
+  'struct.session.unsupported': {
+    class: 'invalid',
+    message: '{what} is not here yet',
+    when: '`session.save` to storage, `session.open` from storage or a server (slice-2)',
+  },
+  'struct.session.unknown-level': {
+    class: 'invalid',
+    message: 'No level "{level}"',
+    when: 'a save or a step naming a level the session has not',
+  },
+  'struct.session.not-a-session': {
+    class: 'failed',
+    message: 'Not a session: {why}',
+    when: 'open: the bytes are no session, v5 session or archive of one; nothing changes',
+  },
+  'struct.session.newer': {
+    class: 'failed',
+    message: 'A session of version {version}: this viewer reads {ours}',
+    when: 'open: a newer major version; nothing changes',
+  },
+  'struct.session.invalid': {
+    class: 'failed',
+    message: 'The session is not valid: {first}',
+    when: 'open: an error other than an unknown kind (a duplicate id across the data level, a bad cell value); nothing changes',
+  },
+  'struct.session.nothing-made': {
+    class: 'failed',
+    message: 'Nothing in the session could be made',
+    when: 'open: every cell a placeholder (held files live only in the archive form)',
+  },
+  'struct.session.too-large': {
+    class: 'failed',
+    message: 'The held files are {bytes} bytes, more than {max}',
+    when: 'save: an archive past `config.session.maxHeldBytes`, naming the largest files',
+  },
+  'struct.session.confirm-required': {
+    class: 'invalid',
+    message: 'Clearing removes everything loaded: run it with confirm',
+    when: '`session.clear` without `confirm` while something is loaded',
+  },
+  'struct.session.unknown-kind': {
+    class: 'issue',
+    message: '"{kind}" is not in this composition: kept as a placeholder',
+    when: 'open: a kind the composition lacks (its subtree kept, saved back unchanged); save: a transformer id that is no kind',
+  },
+  'struct.session.missing-asset': {
+    class: 'issue',
+    message: 'A file this session reads is not in it',
+    when: 'open: a held file missing (a tree form, an input not saved): the cell a placeholder',
+  },
+  'struct.session.cell-failed': {
+    class: 'issue',
+    message: "'{label}' could not be made",
+    when: 'open: a cell failed to build; the open goes on',
+  },
+  'struct.session.unknown-behavior': {
+    class: 'issue',
+    message: 'A behavior this session sets is not in this composition',
+    when: 'open: a behavior setting for a behavior not composed',
+  },
+  'struct.session.stale-step': {
+    class: 'issue',
+    message: 'The step "{key}" no longer applies to its base: retake it',
+    when: 'open: a step whose patch does not apply to its base',
+  },
+  'struct.session.not-held': {
+    class: 'issue',
+    message: 'Held files are not in a tree',
+    when: 'save: the tree form with held files (they reopen only from an archive)',
+  },
+  'struct.session.unsaved-input': {
+    class: 'issue',
+    message: '{n} inputs not saved: re-supplied on open',
+    when: 'save: inputs saved "not saved" (`config.session.unsavedInputs`)',
+  },
+  'struct.session.param-dropped': {
+    class: 'issue',
+    message: 'A param of "{kind}" is not a value',
+    when: 'save: a param that is a function (an engine bug where it is a default)',
+  },
+  'struct.session.v5.unknown-transformer': {
+    class: 'issue',
+    message: 'Cells of transformers this composition lacks were dropped: {list}',
+    when: 'v5: transformer ids no translator claims, with counts',
+  },
+  'struct.session.v5.missing-asset': {
+    class: 'issue',
+    message: 'The file "{name}" is not in this session',
+    when: 'v5: a file asset of a `.molj`, or one an archive lacks',
+  },
+  'struct.session.v5.partial-camera': {
+    class: 'issue',
+    message: 'The camera lacks {fields}: the defaults used',
+    when: 'v5: a camera with missing fields',
+  },
+  'struct.session.v5.dropped': {
+    class: 'issue',
+    message: '{what} is not kept',
+    when: 'v5: focus, selection bundles, host state no translator reads',
+  },
+  'struct.snapshot.not-found': {
+    class: 'failed',
+    message: 'No step "{key}"',
+    when: 'a snapshot command naming a key not in the story',
+  },
+  'struct.snapshot.none': {
+    class: 'blocked',
+    message: 'No steps in the story',
+    when: 'a snapshot command that needs a step, with none',
+  },
+  'struct.snapshot.nothing-removed': {
+    class: 'blocked',
+    message: 'Nothing to restore',
+    when: '`snapshot.restore-removed` with no removal',
+  },
+  'struct.snapshot.invalid-key': {
+    class: 'failed',
+    message: '"{key}" is not a key',
+    when: '`snapshot.set-key` to a word that is no id',
+  },
+  'struct.snapshot.key-taken': {
+    class: 'failed',
+    message: 'A step "{key}" is there already',
+    when: '`snapshot.set-key` to a key another step has',
+  },
+  'struct.snapshot.invalid-duration': {
+    class: 'invalid',
+    message: 'A duration is a number of milliseconds, or null',
+    when: '`snapshot.set-duration` with a negative or non-number `ms`',
+  },
+  'struct.snapshot.confirm-required': {
+    class: 'invalid',
+    message: 'Clearing the story removes every step: run it with confirm',
+    when: '`snapshot.clear` without `confirm` while steps exist',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -392,6 +536,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...SecurityCodes,
   ...PersistenceCodes,
   ...SceneCodes,
+  ...SessionCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

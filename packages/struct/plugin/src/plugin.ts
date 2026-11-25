@@ -227,6 +227,7 @@ export async function createStructPlugin(
       },
       checkpoint: { add: (level) => runner.levels.add(level) },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
+      clock: host.clock,
       engineData: host.bridge.data,
       settle: {
         add(source) {
