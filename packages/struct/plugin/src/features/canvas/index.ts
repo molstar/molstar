@@ -17,7 +17,7 @@ import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
-import { provideLooks } from '../../session/document.js';
+import { provideLooks } from '../../session/looks.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { applyDevice, DeviceParams, type DeviceSettings } from './device.js';
 import {
