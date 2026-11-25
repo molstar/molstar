@@ -4,17 +4,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { setPath } from '../index.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
   p = await sceneTestPlugin();
-  one = await load1cbs(p.engine);
 });
 afterAll(() => p.dispose());
+// each test from one fresh load: the tests run shuffled too
+beforeEach(async () => {
+  one = await load1cbs(p.engine);
+});
+afterEach(() => clearScene(p.engine));
 
 type Params = { type: { name: string; params: Record<string, unknown> }; colorTheme: { name: string } };
 const params = (ref: string) => p.engine.state.data.cells.get(ref)!.transform.params as Params;

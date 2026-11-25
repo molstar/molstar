@@ -4,19 +4,23 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DefaultSceneConfig } from '../scene-config.js';
 import type { PropertyStatus } from '../scene-types.js';
 import { countingProperty } from './property-fixture.js';
-import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from './scene-fixture.js';
+import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from './scene-fixture.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
   p = await sceneTestPlugin();
-  one = await load1cbs(p.engine);
 });
 afterAll(() => p.dispose());
+// each test from one fresh load: the tests run shuffled too
+beforeEach(async () => {
+  one = await load1cbs(p.engine);
+});
+afterEach(() => clearScene(p.engine));
 
 const registered: string[] = [];
 function register(prop: ReturnType<typeof countingProperty>) {

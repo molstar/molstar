@@ -121,3 +121,11 @@ export async function load1cbs(engine: PluginContext, label = '1cbs', cif = cif1
   const cartoon = await engine.builders.structure.representation.addRepresentation(polymer, { type: 'cartoon' });
   return { data: data.ref, model: model.ref, structure: structure.ref, polymer: polymer.ref, cartoon: cartoon.ref };
 }
+
+/** Everything loaded removed: each test of a file starts from an empty scene (the files run shuffled too). */
+export async function clearScene(engine: PluginContext) {
+  const state = engine.state.data;
+  const b = engine.build();
+  for (const ref of state.tree.children.get(state.tree.root.ref)?.values() ?? []) b.delete(ref);
+  await b.commit();
+}

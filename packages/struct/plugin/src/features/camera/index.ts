@@ -247,7 +247,7 @@ function sameSnapshot(a: Camera.Snapshot, b: Camera.Snapshot) {
   );
 }
 
-/** The engine handle's camera manager is the only writer: a frame or a reset needs a view (`when`). */
+/** The camera commands: the engine's camera manager moves the view; each needs one (`when`). */
 export const CameraFeature: SceneFeature = {
   id: 'camera',
   title: 'Camera',

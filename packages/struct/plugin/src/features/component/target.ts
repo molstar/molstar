@@ -22,7 +22,7 @@ import type { Ref } from '../../models/scene-types.js';
 /** A MolScript expression (plain JSON). */
 export type ScriptExpression = { readonly head: unknown; readonly args?: unknown } | string | number | boolean;
 
-/** What a target names in a structure (the selection design's `Address`, the forms a component holds). */
+/** What a target names in a structure: the `Address` forms a component holds (plugin › Scene › Components). */
 export type Address =
   | { readonly all: true }
   | { readonly keyword: string }

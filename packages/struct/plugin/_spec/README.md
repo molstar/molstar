@@ -92,3 +92,131 @@ quiescence signal, so each source is listed:
 - Sources with a change signal wake the wait; the rest are read again every `pollMs` (4). Settle waits on real timers;
   under fake timers its timeout message says so.
 - An abort is checked before settle resolves, so an aborted signal never reads as settled.
+
+## Scene
+
+`plugin.models.scene` (`src/models/scene.ts`): the scene as data, derived from the engine's data tree; the tree is the
+truth, the model holds caches only.
+
+- **Derived per changed cell.** The bridge's write of an update names the cells changed and removed; only those are
+  derived again, parents first. A write it missed (a revision skipped) derives every cell. Why: the cost follows the
+  change, not the scene (≤ 1 ms for one change at 10,000 cells, quick; at 100,000, heavy).
+- **Nodes by the cell's ref**, so an id is stable across saves, opens and switches. A node's `parent` is the scene
+  parent (plumbing skipped), its `group` its place under a structure (`components`, `other`, `entities`). Its `version`
+  moves when its derivation, its transform's version or its object changes; caches key on it.
+- **Who is told**: a node's state when it changes; its parent's children list (the list holds the nodes); nothing else.
+  A one-cell change tells one node and one list.
+- **Plain labels**: `label` is the cell's label or the kind's (a root structure: its entry id); "1CBS (2)" is the view's
+  (`sceneDisplayLabels`: the second and later of one label numbered, never a label a sibling has), never stored, never
+  used to address.
+- **A row's `opens`** is its kind's (the command that opens its view); `fetch` says a row's service is fetching or
+  failed; a lazy group's `group(id, name)` is `idle`, `pending` or `ready` with a count.
+- **Tags** starting `struct:` are the plugin's own (a component's target) and kept off `SceneNode.tags`.
+
+### Kinds
+
+- **A registry** (`kinds`, `registerKind`): the first kind whose `match` takes a cell makes its node; registered kinds
+  are tried before the built-ins (a later one first), and registering derives the scene again. A cell no kind matches is
+  plumbing and **hidden**, never an "unknown" row (`scene.describe { hidden }` lists them).
+- **The built-ins** (`src/models/scene-kinds.ts`): a structure from a model or a trajectory (a root), a component (in
+  its structure's Components), a structure representation (under its nearest node), measurements (roots), a volume and
+  its representations, a particle list and its representations, a shape. Data, parse, trajectory, model, a conformation
+  transform, custom properties: plumbing.
+- `parent` is a ref, `skip-to-parent` (the nearest ancestor that is a node) or undefined (a root);
+  `CellView.structureRef` is the nearest structure-kind ancestor.
+
+### Visibility
+
+- A node's `visible` is its cell's own eye (`isHidden`). `scene.set-visibility`, `component.set-visibility` and
+  `representation.set-visibility` set it as desired state (`config.scene.visibilityUndoable`: a commit, coalesced per
+  gesture, or view state).
+- **What is drawn follows every eye on the path**: hiding a structure hides its descendants' drawing without changing
+  their eyes; showing it draws exactly those whose eyes are on (`features/scene/visibility.ts`, after each update). Why:
+  the engine draws a representation by its own cell's eye only, and a group's eye must restore what it hid.
+
+### Current structures
+
+`current` by `config.scene.current.rule` (default: named, focused, the selection's, every visible); `currentRule` says
+which chose; `resolveStructures(named)` answers a target that names structures. The selection model feeds the focus and
+the selection's structures (`connectCurrent`).
+
+### Facts and lazy groups
+
+- `facts(id)` is `'pending'` until computed; a read never computes: the pass (counts, chains, entities, ligands, one
+  pass over the units) runs off the frame (`schedule`, a macrotask) and is cached by the node's version. 1,000,000
+  atoms: the read under 1 ms, the pass about 20 ms (heavy).
+- **Entities** is a lazy group: `children(id, 'entities')` starts it (a Loading row meanwhile, EC-36), entity rows
+  (`<structure>/entities/<entity>`) with their chain rows under them; an expanded group is computed again for a new
+  version. 2,000 chains list under a frame once computed (heavy).
+- The model's pending lazy work is a settle source (`derived`).
+
+### Components
+
+- **A component is a target** (a keyword, `all`, a query, an expression, a bundle, a combination), compiled into the
+  engine's component cell (`static`, `script`, `expression`, `bundle`), so the engine re-resolves it when its structure
+  changes. The target is kept on the cell (a `struct:target:` tag) for its text and combinations; the params alone give
+  it back too.
+- **No duplicates**: the same structure and compiled target return the existing component, `changed: false` (EC-9).
+- **Modify** combines targets (`union`, `subtract`, `intersect`) as one flat list per operation, never atoms; a target
+  already included or subtracted changes nothing.
+- Text a component reads alone: a keyword, `all`, `@<node>`, a MolScript query; other text is the target reader's.
+- An empty component is kept (`config.scene.switch.emptyComponents`: `keep`) or removed (`nullIfEmpty`).
+
+### Switches
+
+- **A switch updates the structure cell's params in place** (`structure.set-assembly`, `.set-symmetry`; `.set-model` the
+  model cell's index): the structure's id stays, the engine derives what hangs from it again: components re-resolve from
+  their targets, representations and their params stay. An assembly without an id is the first one.
+- A transform is the structure's conformation decorator, inserted the first time, its matrix written after; reset writes
+  the identity. A removal takes the structure's plumbing up to the first ancestor holding anything else.
+
+### Commands
+
+Every command is desired state (EC-9: the same call twice is `changed: false`) and fails by throwing a coded error:
+`struct.scene.not-found`, `struct.target.unreadable`, `.unknown-keyword`, `.cannot-combine`, `.no-structure`,
+`.not-found`, `struct.component.no-target`, `struct.structure.no-assembly`, `.no-model`, `.no-models`, `.no-symmetry`,
+`struct.representation.unknown-type`, `.no-path`, `struct.view.none`, `.not-found`.
+
+| Feature          | Commands                                                                                                                            | Effect        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `data`           | (the formats' engine entries; loads are the loading area's)                                                                         |               |
+| `scene`          | `scene.set-visibility`, `scene.describe`                                                                                            | commit / read |
+| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties`         | commit        |
+| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`                                                        | commit / read |
+| `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                    | commit        |
+| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set` | view / read   |
+
+Camera commands need a view (`when`); `view` other than `main` is `struct.view.not-found`.
+
+## Properties
+
+`plugin.models.properties` (`src/models/scene-properties.ts`): the engine's providers compute or fetch; the plugin adds
+the lifecycle.
+
+- **On demand**: `ensure(structure, property)` attaches through the engine's task (a settle source, `property`); nothing
+  attaches on load but `config.properties.autoAttach`.
+- **A status per structure**: `absent`, `computing`, `ready`, `failed` with its issue (`struct.properties.failed`,
+  `.unknown`, `.not-applicable`, `.no-structure`).
+- **Cancellable** (EC-263): `cancel`, or the signal of `ensure`, sets it absent at once and aborts the task; a result
+  that lands after is dropped.
+- **Kept by structure version**: a structure gone drops its properties; one changed (a switch) drops them and attaches
+  again those that were on or attaching.
+
+## Configuration: scene
+
+| Item                                       | Default                                    |
+| ------------------------------------------ | ------------------------------------------ |
+| `config.scene.current.rule`                | `named`, `focused`, `selection`, `visible` |
+| `config.scene.facts.lazy`                  | true                                       |
+| `config.scene.visibilityUndoable`          | true                                       |
+| `config.scene.switch.focus`                | `clear`                                    |
+| `config.scene.switch.emptyComponents`      | `keep`                                     |
+| `config.component.fromSelection.maxRanges` | 1,000                                      |
+| `config.component.reresolveOnFrame`        | false                                      |
+| `config.properties.autoAttach`             | none                                       |
+| `config.camera.historySize`                | 20                                         |
+| `config.camera.durationMs`                 | 250                                        |
+
+`config.scene.switch.focus` and `config.component.fromSelection.maxRanges` are read by the selection model (focus on a
+switch, components from the selection), `config.component.reresolveOnFrame` by trajectory playback; the scene model
+reads the rest.

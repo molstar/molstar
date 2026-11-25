@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
@@ -12,11 +12,12 @@ import type { CameraState } from '../index.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
-beforeAll(async () => {
+// each test on a plugin of its own: the camera's history is the commands'
+beforeEach(async () => {
   p = await sceneTestPlugin();
   one = await load1cbs(p.engine);
 });
-afterAll(() => p.dispose());
+afterEach(() => p.dispose());
 
 const Home: Partial<Camera.Snapshot> = { position: Vec3.create(0, 0, 100), target: Vec3.create(0, 0, 0), radius: 50 };
 

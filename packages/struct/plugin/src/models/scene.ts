@@ -274,6 +274,8 @@ export class StructSceneModel implements SceneModel {
     this.join(node, dirty);
     this.nodes.set(ref, node);
     if (prev && prev.version !== node.version) this.invalidateLazy(ref);
+    // `config.scene.facts.lazy` off: facts computed for every structure as it is made or changed
+    if (node.kind === 'structure' && !this.config.scene.facts.lazy) this.ensureSurvey(ref);
   }
 
   private makeNode(cell: StateObjectCell, view: CellView, kind: SceneKind, parent: Ref | undefined): SceneNode {

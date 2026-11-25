@@ -4,24 +4,28 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
 import { itWithin } from '@molstar/test-harness/timing';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import { StructSceneModel } from '../scene.js';
+import { DefaultSceneConfig } from '../scene-config.js';
 import { sceneDisplayLabels } from '../scene-labels.js';
 import type { SceneKind, SceneNode } from '../scene-types.js';
-import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from './scene-fixture.js';
+import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from './scene-fixture.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
   p = await sceneTestPlugin();
-  one = await load1cbs(p.engine);
-  await p.settle();
 });
 afterAll(() => p.dispose());
+// each test from one fresh load: the tests run shuffled too
+beforeEach(async () => {
+  one = await load1cbs(p.engine);
+});
+afterEach(() => clearScene(p.engine));
 
 const scene = () => p.models.scene;
 
@@ -170,6 +174,18 @@ describe('the current structures (F-STRUCT-8)', () => {
 });
 
 describe('lazy contents and facts', () => {
+  it('with `scene.facts.lazy` off, facts are computed as each structure is made', async () => {
+    const config = DefaultSceneConfig();
+    const q = await sceneTestPlugin({ config: { ...config, scene: { ...config.scene, facts: { lazy: false } } } });
+    try {
+      const loaded = await load1cbs(q.engine);
+      await q.settle();
+      expect(q.models.scene.facts(loaded.structure).value).not.toBe('pending');
+    } finally {
+      q.dispose();
+    }
+  });
+
   it('facts are pending until read, then computed off the frame and cached by version', async () => {
     const facts = scene().facts(one.structure);
     expect(facts.value).toBe('pending');

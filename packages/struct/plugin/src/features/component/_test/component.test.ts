@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { componentTarget, modifyTarget } from '../index.js';
 import { readTarget, type Target } from '../target.js';
 
@@ -14,9 +14,13 @@ let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
   p = await sceneTestPlugin();
-  one = await load1cbs(p.engine);
 });
 afterAll(() => p.dispose());
+// each test from one fresh load: the tests run shuffled too
+beforeEach(async () => {
+  one = await load1cbs(p.engine);
+});
+afterEach(() => clearScene(p.engine));
 
 const atoms = (ref: string) => (p.engine.state.data.cells.get(ref)!.obj?.data as Structure | undefined)?.elementCount;
 
@@ -75,6 +79,7 @@ describe('component.rename, set-visibility, remove, list', () => {
   });
 
   it('lists the components with their targets; removes one', async () => {
+    await p.run('component.add', { target: 'ion', label: 'Ions' });
     const list = (await p.run<{ ref: string; label: string; target: Target }[]>('component.list')).data!;
     expect(list.map((c) => c.ref)).toContain(one.polymer);
     expect(list.find((c) => c.ref === one.polymer)?.target).toEqual({ select: { keyword: 'polymer' } });
@@ -101,8 +106,7 @@ describe('component.modify: combine by target (F-COMP-2)', () => {
     const withWater = atoms(ref)!;
     expect(withWater).toBeGreaterThan(22);
     expect((await p.run('component.modify', { ref, by: 'union', target: 'water' })).changed).toBe(false);
-    // the ligand component existed (added above): modified in place, its label kept
-    expect(p.models.scene.get(ref)?.label).toBe('Retinoic acid');
+    expect(p.models.scene.get(ref)?.label).toBe('Site');
   });
 
   it('a subtraction removes atoms; without a target it is refused', async () => {
