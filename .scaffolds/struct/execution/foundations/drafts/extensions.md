@@ -37,22 +37,63 @@ tools, molecular orbitals and the ligand editor deferred (Deferred, below).
   fails creation, naming it (EC-221).
 
 ```ts
+import type { ReactiveModel } from '@molstar/core/reactive';
+import type { PlaceContext } from '../api/index.js';
+import {
+  type PluginRegistryEntry,
+  type Ref,
+  type SessionKind,
+  type StructCommand,
+  type StructExtension,
+  type StructFeatureContext,
+  type StructViewerExtension,
+  sceneRow,
+  type V5Translator,
+} from '../api/index.js';
+import type { ViewRenderer } from '@molstar/ui/dom';
+
+interface MembraneModel extends ReactiveModel {
+  applies(structure: Ref): boolean;
+}
+
+declare const anvilShow: StructCommand;
+declare const anvilHide: StructCommand;
+declare const anvilFit: StructCommand;
+declare const anvilLook: StructCommand;
+declare const anvilInfo: StructCommand;
+declare function createMembraneModel(ctx: StructFeatureContext): MembraneModel;
+declare const AnvilProperty: PluginRegistryEntry;
+declare const MembraneRepresentation: PluginRegistryEntry;
+declare const MembranePreset: PluginRegistryEntry;
+declare const AnvilMembraneKind: SessionKind;
+declare const translateMembrane: V5Translator;
+declare const MembraneRow: ViewRenderer<PlaceContext & { structure: Ref }>;
+
 // @molstar/anvil/struct-plugin
 export const Anvil: StructExtension = {
   id: 'anvil',
   title: 'Membrane orientation',
-  commands: (ctx) => [anvilShow, anvilHide, anvilFit, anvilLook, anvilInfo],     // `anvil.show`, `anvil.fit`, …
+  commands: (_ctx) => [anvilShow, anvilHide, anvilFit, anvilLook, anvilInfo], // `anvil.show`, `anvil.fit`, …
   models: (ctx) => ({ membrane: createMembraneModel(ctx) }),
   engine: { registry: [AnvilProperty, MembraneRepresentation, MembranePreset] },
-  session: { kinds: ['anvil:membrane'], translate: [translateMembrane] },
+  session: { kinds: [AnvilMembraneKind], translate: [translateMembrane] },
 };
 
 // @molstar/anvil/struct-viewer
 export const AnvilViews: StructViewerExtension = {
   id: 'anvil',
-  places: [sceneRow({ id: 'anvil.row.membrane', when: (s) => s.models.membrane.applies(s.structure), view: MembraneRow })],
+  places: [
+    sceneRow<{ membrane: MembraneModel }>({
+      id: 'anvil.row.membrane',
+      label: 'Membrane',
+      when: (s) => s.models.membrane.applies(s.structure),
+      view: MembraneRow,
+    }),
+  ],
 };
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/extensions.ts`.
 
 ### Lazy loading
 
@@ -97,7 +138,8 @@ export const AnvilViews: StructViewerExtension = {
 ### The places
 
 One list of places. Each is a contract: what the extension gives (its **view type**: a `@molstar/ui/dom` view over the
-plugin's models, given the place's context), what the default UI draws around it, its **lifecycle** (when it mounts and
+plugin's models, given the place's context; `View<X>` below is `@molstar/ui/dom`'s `ViewRenderer<PlaceContext & X>`,
+`PlaceContext` holding the plugin), what the default UI draws around it, its **lifecycle** (when it mounts and
 unmounts), and the edge cases the place handles for every extension. A place outside this list is a change of the viewer
 spec, asked for by an extension's design (composition.md, Closed slots).
 

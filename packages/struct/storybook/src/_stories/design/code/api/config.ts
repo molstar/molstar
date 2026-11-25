@@ -292,8 +292,15 @@ export interface StructPluginConfig {
   sequence: {
     /** 'plugin': the plugin's bindings win. */
     keysOnConflict: 'plugin' | 'seq';
-    /** Seq*'s `DefaultSyncLimits` (hover 2,000 runs, 20,000 positions; select 20,000 runs, 200,000 positions). */
-    syncLimits: { hover: { runs: number; positions: number }; select: { runs: number; positions: number } };
+    /**
+     * Seq*'s `DefaultSyncLimits` (hover 2,000 runs, 20,000 positions; select 20,000 runs, 200,000 positions) and
+     * `residues`, 50,000: past it the band's per-residue links light whole chains.
+     */
+    syncLimits: {
+      hover: { runs: number; positions: number };
+      select: { runs: number; positions: number };
+      residues: number;
+    };
     /** 'group': one Sequence node for an ensemble. */
     ensemble: 'group' | 'model';
     /** 500: past it the band lists entities. */

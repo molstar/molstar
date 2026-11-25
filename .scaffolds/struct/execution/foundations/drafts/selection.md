@@ -54,8 +54,8 @@ type Address =
 - **One normal form**: `normalizeTarget(t)` (keywords and addresses compiled to an expression, unions flattened,
   bundles sorted) gives a canonical key; equal targets resolve once (the cache) and duplicates are found by it
   (F-COMP-1).
-- **`Loci` on request**: `toLoci(resolved)` in `@molstar/struct-plugin/loci` (the entry that imports
-  `@molstar/model`); the main entry's types never name `Loci` (plugin-context.md, Tensions).
+- **`Loci` on request**: `toLoci(plugin, resolved)` in `@molstar/struct-plugin/loci` (the entry that imports
+  `@molstar/model`; the plugin, since the bundles name its structures); the main entry's types never name `Loci` (plugin-context.md, Tensions).
 
 ### Resolution
 
@@ -95,7 +95,7 @@ interface SelectionModel {
   readonly byStructure: ReadonlyState<ReadonlyMap<string, { bundle: ElementBundle; count: Counts }>>;
   readonly summary: ReadonlyState<{ label: string; count: Counts; structures: readonly string[] }>;
   readonly additions: ReadonlyState<readonly Target[]>;    // the order of additions (F-SEL-12), newest last
-  readonly granularity: ReadonlyState<Granularity>;        // what a click selects (F-SEL-2)
+  readonly granularity: ReadonlyState<Granularity>;        // what a click selects (F-SEL-2): `config.interaction.granularity.select`
   readonly mode: ReadonlyState<'interact' | 'select'>;     // the canvas's click mode (ux-principles.md, 2)
   readonly lastPicked: ReadonlyState<Target | undefined>;  // where Shift+click extends from; none: a plain add
   readonly previous: ReadonlyState<readonly SelectionEntry[]>;  // the selection history, newest first, bounded
@@ -213,23 +213,31 @@ optional (Struct\* adopts no agent tools), and Struct\*'s manifest lists it.
 
 ### Code mocks
 
+The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
+
 ```ts
-// Text and data are the same target.
-const t1 = plugin.targets.read('A:12-40');                     // { select: { address: 'A:12-40' } }
-const t2: Target = { select: { query: 'resn REA', language: 'pymol' } };
-const r = plugin.targets.resolve(t2);                           // per structure: bundle, counts
+import { type StructPlugin, type Target, toLoci } from '../api/index.js';
 
-// The selection as a target, kept as a named selection.
-await plugin.commands.run('selection.set', { target: { select: { keyword: 'ligand' } } });
-await plugin.commands.run('selection.save-named', { name: 'Ligands' });
+export async function exampleSelection(plugin: StructPlugin) {
+  // Text and data are the same target.
+  const t1 = plugin.targets.read('A:12-40'); // { select: { address: 'A:12-40' } }
+  const t2: Target = { select: { query: 'resn REA', language: 'pymol' } };
+  const r = plugin.targets.resolve(t2); // per structure: bundle, counts
 
-// A host passes an event's target straight back.
-plugin.on('click', (e) => e.target && plugin.commands.run('focus.set', { target: e.target, frame: true }));
+  // The selection as a target, kept as a named selection.
+  await plugin.commands.run('selection.set', { target: { select: { keyword: 'ligand' } } });
+  await plugin.commands.run('selection.save-named', { name: 'Ligands' });
 
-// Loci for a host that speaks @molstar/model.
-import { toLoci } from '@molstar/struct-plugin/loci';
-const loci = toLoci(plugin, plugin.targets.resolve(t1));
+  // A host passes an event's target straight back.
+  plugin.on('click', (e) => e.target && plugin.commands.run('focus.set', { target: e.target, frame: true }));
+
+  // Loci for a host that speaks @molstar/model.
+  const loci = toLoci(plugin, plugin.targets.resolve(t1));
+  return { r, loci };
+}
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/selection.ts`.
 
 ## Features
 
@@ -249,7 +257,6 @@ In [edge-cases.md](edge-cases.md), Selection: EC-270 to EC-279.
 | `config.selection.historySize` | 10 | a lost selection is one Restore away | 0 (off), any |
 | `viewerSpec.restoreMs` | 8,000 ms | one restore time for every Restore (selection, snapshot, layer) | any |
 | `config.selection.additions.limit` | 64 | measurements need four, superposition a few; bound the memory | a host's number |
-| `config.selection.granularity` | residue | what a click means to most people | any level |
 | `config.selection.saveNamed.onExisting` | `replace` (undoable) | a name means one thing; Undo brings the old back | `suffix` ("Ligands (2)") |
 | `config.selection.measureFrom` | `additions` (atoms in the order added) | a range has no order the person chose | `additions-or-range` (a range's first and last atoms) |
 | `viewerSpec.selection.summary.namedStructures` | 3 | the summary stays one line | any |

@@ -20,7 +20,8 @@ answered as recommended, configurable when in doubt ([../gate-0.md](../gate-0.md
 2. [storybook.md](../drafts/storybook.md): the code mocks live in `src/_stories/design/code/`, compiled with the
    package, shown on the Design pages as highlighted code.
 3. The real types the API builds on, imported, never redeclared: `@molstar/core` (`reactive`: `State`, `ReadonlyState`,
-   `derive`, `watch`; the `repr` and state-tree types where a draft names them) and `@molstar/ui` (`CommandManager`
+   `derive`, and a state's `subscribe`, which replays its current value: `watch` is `@molstar/ui/dom`'s, bound to a
+   view's scope, not core's; the `repr` and state-tree types where a draft names them) and `@molstar/ui` (`CommandManager`
    and its command types, `ParamDefinition` and the params form, `StatusModel`, shell `ShellViewDef`). The storybook
    package depends on both; add no dependency.
 

@@ -55,6 +55,13 @@ interface SceneNode {
   opens?: string;                // the command that opens its view (a plot, a player); may be async (fetch, then open)
   version: number;               // the cell's version: caches key on it
 }
+
+interface SceneFacts {           // what a host's panel lists (views.md, A custom panel)
+  atoms: number; residues: number; models: number;
+  chains: readonly { id: string; label: string; entity: string }[];
+  entities: readonly { id: string; label: string; kind: string }[];
+  ligands: readonly { name: string; label: string; count: number }[];
+}
 ```
 
 - **A row that opens a view** (a PAE matrix, a trajectory, an extension's data: "things like the PAE etc will need a
@@ -66,10 +73,17 @@ interface SceneNode {
 Which cells become which nodes is a **registry** (`plugin.models.scene.kinds`), so an extension adds its kinds:
 
 ```ts
+interface CellView {             // an engine cell, read-only, as a kind matches it
+  ref: string; transformer: string; params: object;
+  parent: string | undefined;    // the tree parent
+  structureRef: string | undefined;          // the structure the cell hangs from, when it does
+  objectType: string;            // the type of the cell's object
+}
+
 interface SceneKind {
   kind: string;                  // 'structure', 'ext:membrane'
   match(cell: CellView): boolean;            // by transformer id and the object's type
-  parent(cell: CellView): string | 'skip-to-parent';   // where the node sits in the scene
+  parent(cell: CellView): string | 'skip-to-parent' | undefined;   // where the node sits; undefined: a root
   label(cell: CellView): string;
   facts?(cell: CellView): SceneFacts;        // lazy
   group?: string;                            // under a structure: 'components', 'other', …
@@ -97,10 +111,11 @@ hides the band, its inspector holds the band's chains, style, follow and legend 
 
 ### Components
 
-A component is **what it selects, not the atoms it selected**:
+A component is **what it selects, not the atoms it selected** (`SceneComponent`: `Component` is the built-in feature's
+name, composition.md):
 
 ```ts
-interface Component {
+interface SceneComponent {
   target: Target;                // a keyword, an address or a query (selection.md); never a bare bundle unless picked
   label: string;                 // shown; renamable (`cell:label`)
   tags: string[];                // 'preset:<id>' for a preset's, none for a person's (presets.md)
@@ -183,27 +198,41 @@ all children.
 
 ### Code mocks
 
-```ts
-// A host's own structure list over the headless scene model.
-watch(plugin.models.scene.roots, (roots) =>
-  render(roots.filter((n) => n.kind === 'structure').map((s) => ({ id: s.id, label: s.label, visible: s.visible }))));
-await plugin.commands.run('scene.set-visibility', { node: '@1cbs-structure', visible: false });
+The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
 
-// A component from a query; the same again changes nothing.
-const r = await plugin.commands.run('component.add', { target: 'resn REA', label: 'Retinoic acid' });
-// Switch to an assembly: components re-resolve, looks stay; one undo step.
-await plugin.commands.run('structure.set-assembly', { node: '@1cbs-structure', assembly: '1' });
+```ts
+import type { SceneKind, StructPlugin } from '../api/index.js';
+
+declare function render(rows: readonly { id: string; label: string; visible: boolean }[]): void;
+
+export async function exampleSceneModel(plugin: StructPlugin) {
+  // A host's own structure list over the headless scene model.
+  plugin.models.scene.roots.subscribe((roots) =>
+    render(roots.filter((n) => n.kind === 'structure').map((s) => ({ id: s.id, label: s.label, visible: s.visible }))),
+  );
+  await plugin.commands.run('scene.set-visibility', { node: '1cbs-structure', visible: false });
+
+  // A component from a query; the same again changes nothing.
+  const r = await plugin.commands.run('component.add', { target: 'resn REA', label: 'Retinoic acid' });
+  // Switch to an assembly: components re-resolve, looks stay; one undo step.
+  await plugin.commands.run('structure.set-assembly', { structure: '1cbs-structure', assembly: '1' });
+
+  // A property, on demand.
+  await plugin.models.properties.ensure('1cbs-structure', 'secondary-structure');
+  return r;
+}
 
 // An extension's scene kind.
 export const MembraneKind: SceneKind = {
-  kind: 'ext:membrane', group: 'other',
+  kind: 'ext:membrane',
+  group: 'other',
   match: (c) => c.transformer === 'anvil:membrane',
-  parent: (c) => c.structureRef, label: () => 'Membrane',
+  parent: (c) => c.structureRef,
+  label: () => 'Membrane',
 };
-
-// A property, on demand.
-await plugin.models.properties.ensure('@1cbs-structure', 'secondary-structure');
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/scene-model.ts`.
 
 ## Features
 

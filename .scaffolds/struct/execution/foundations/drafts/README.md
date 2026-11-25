@@ -39,7 +39,7 @@ draft says what is decided.
 viewer's `domPorts()`), `StructPluginSpec`, `StructFeature`, `StructExtension` (`engine`, `engineHook`),
 `StructViewerExtension` (`places`, `editors`, `forms`), `StructCommand` (composition.md); `plugin.commands` (`@molstar/ui`'s
 `CommandManager`, with `run`), `plugin.api.<area>.<fn>` (typed results), `plugin.models.<name>` (one table in
-plugin-context.md), `plugin.events`, `plugin.settle(options)`, `plugin.attachCanvas(host) → StructView`
+plugin-context.md), `plugin.targets` (the target reader), `plugin.events`, `plugin.settle(options)`, `plugin.attachCanvas(host) → StructView`
 (`plugin.views`, one in v6); `createStructViewer(plugin, element, viewerSpec?)`; command ids `<area>.<verb>[-<noun>]`
 from commands.md's list only (loads `data.load-*`, extensions by their id); configuration `config.<area>.<item>`,
 `viewerSpec.<area>.<item>`, `options.<port>`; the undo table in plugin-context.md.

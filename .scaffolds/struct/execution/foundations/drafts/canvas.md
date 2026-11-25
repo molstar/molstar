@@ -215,29 +215,49 @@ reads the same model.
 
 ### Code mocks
 
+The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
+
 ```ts
-// The look: committed, one undo step per edit.
-await plugin.commands.run('canvas.set', { view: 'main', look: { background: { color: 0x101418 }, outline: { on: true } } });
+import { manualClock, type StructPlugin } from '../api/index.js';
 
-// The device: a preference, never in the session.
-await plugin.commands.run('settings.set', { renderer: { pixelScale: 1.5, backend: 'webgpu' } });
+export async function exampleCanvas(plugin: StructPlugin) {
+  // The look: committed, one undo step per edit.
+  await plugin.commands.run('canvas.set', {
+    view: 'main',
+    look: { background: { color: 0x101418 }, outline: { on: true } },
+  });
 
-// The camera: frame the selection; reset; transitions from configuration.
-await plugin.commands.run('camera.frame', {});
-await plugin.api.camera.reset({ view: 'main' });
+  // The device: a preference, never in the session.
+  await plugin.commands.run('settings.set', { area: 'device', values: { pixelScale: 1.5, backend: 'webgpu' } });
 
-// An image, in the browser or in Node: the same call.
-const view = plugin.views.value[0];
-const png = await view.image({ size: { width: 10000, height: 6000 }, crop: 'auto', transparent: true });   // tiled
+  // The camera: frame the selection; reset; transitions from configuration.
+  await plugin.commands.run('camera.frame', {});
+  await plugin.api.camera.reset({ view: 'main' });
 
-// The export card's check: resolved, not rendered.
-const plan = await plugin.commands.run('export.image', { size: { width: 180, height: 120, unit: 'mm', dpi: 600 } }, { dryRun: true });
-// → { ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 48_217_680 } }
+  // An image, in the browser or in Node: the same call.
+  const view = plugin.views.value[0];
+  const png = await view?.image({ size: { width: 10000, height: 6000 }, crop: 'auto', transparent: true }); // tiled
+
+  // The export card's check: resolved, not rendered.
+  const plan = await plugin.commands.run(
+    'export.image',
+    { size: { width: 180, height: 120, unit: 'mm', dpi: 600 } },
+    { dryRun: true },
+  );
+  // → { ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 48_217_680 } }
+  if (plan.ok && plan.value) console.log(plan.value.tiles);
+
+  return png;
+}
 
 // An animation, driven by the clock port: deterministic in a test.
-await plugin.commands.run('animation.play', { name: 'camera-spin', params: { speed: 0.5 } });
-clock.step(1000 / 60);
+export async function exampleAnimation(plugin: StructPlugin, clock = manualClock()) {
+  await plugin.commands.run('animation.play', { name: 'camera-spin', params: { speed: 0.5 } });
+  clock.step(1000 / 60);
+}
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/canvas.ts`.
 
 ## Defaults
 

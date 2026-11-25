@@ -120,7 +120,8 @@ F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-14
 
 ### Opening files and drops
 
-- `plugin.api.files.open(files, { origin })` is the one dispatcher, headless: it sorts the files into sessions,
+- `data.load-files` (`plugin.api.data.loadFiles({ files }, { origin })`, generated like every helper) is the one
+  dispatcher, headless: it sorts the files into sessions,
   MolViewSpec, SeqViewSpec, scripts and data by the registry, then:
   - a session replaces the scene; several sessions: the first opens, with the warning "Opened <name> only: a
     session replaces what is loaded" (EC-56);
@@ -175,7 +176,7 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 | Action | Command | Shown | Its other groups |
 |---|---|---|---|
 | Download structure | `data.load-entry` | source (PDB, PDB-IHM, AlphaFold DB, Model Archive), ids | assembly, representation preset, models as frames or as structures (F-TRAJ-5), the database provider (F-LOAD-13) |
-| Open files | `plugin.api.files.open` (`data.load-files`) | the picker and its drop target | format (`auto`), label, models, assembly |
+| Open files | `data.load-files` (`plugin.api.data.loadFiles`) | the picker and its drop target | format (`auto`), label, models, assembly |
 | Download density | `data.load-volume` | source (the entry's map from the density server: 2Fo-Fc and Fo-Fc, or EMDB), id | the iso level (1.5 σ, F-LOAD-6), streamed or whole (past `config.data.volume.maxBytes`, EC-352) |
 | Download file | `data.load-url` | URL, format (`auto`) | binary (`auto`), label, models, assembly |
 | Load trajectory | `data.load-trajectory` | model (file or URL, with its format), coordinates (file or URL, with its format) | periodic boxes file |
@@ -206,12 +207,12 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
 | `config.data.providers` (`pdb`, `emdb`, `map`) | PDBe | Mol\*'s default | RCSB |
-| `config.data.volumeStreaming.server` | the provider's | follows the provider | a URL; off |
+| `config.volume.streaming.server` | the provider's | follows the provider (one `config.volume.streaming` area with views.md's radius, detail and levels) | a URL; off |
 | `config.data.volume.isoLevel` | 1.5 σ | readable on most maps | absolute |
 | `config.mvs.extensions` | on | MolViewSpec files written for Mol\* use them | off |
 | `viewerSpec.files.dropTarget` | on with the default UI | the commonest way to open a file | off (a host handles drops) |
 | `config.sequence.keysOnConflict` | the plugin's win | one keymap, the viewer's first | Seq\*'s win |
-| `config.sequence.syncLimits` | Seq\*'s `DefaultSyncLimits` (hover 2,000 runs, 20,000 positions; select 20,000 runs, 200,000 positions) | one rule for both modules; a frame stays cheap | a host's |
+| `config.sequence.syncLimits` | Seq\*'s `DefaultSyncLimits` (hover 2,000 runs, 20,000 positions; select 20,000 runs, 200,000 positions) and `residues`: 50,000 (past it whole chains light; measured in the sequence slice) | one rule for both modules and for the band's per-residue links; a frame stays cheap | a host's; per call |
 | `config.sequence.ensemble` | `group` (one Sequence node for an ensemble) | one band for one molecule's models | `model` |
 | `config.files.mvsMultiple` | `merge` (snapshots appended) | a story split over files opens whole | `first` |
 | `config.annotations.offer` | on | a person learns what their data carries | off |
@@ -234,7 +235,7 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 ## Consequences
 
 - The plugin gains `plugin.models.formats`, `plugin.models.loadActions`, `plugin.models.session`,
-  `plugin.models.annotations`, `plugin.api.files.open` and the `data.load-*` commands ([commands.md](commands.md);
+  `plugin.models.annotations` and the `data.load-*` commands (`data.load-files` the dispatcher) ([commands.md](commands.md);
   the models in plugin-context.md's table); the `sequence` feature gains the structure adapter, the first Mol\* adapter for the new
   Seq\* (a lane of its own, with tests on a two-chain fixture and a trajectory).
 - The default UI gains the drop overlay (a part of the shell view) and Home's load actions.

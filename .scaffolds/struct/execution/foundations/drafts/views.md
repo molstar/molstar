@@ -335,7 +335,7 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
   `target: selection`), shown greyed with the reason when nothing is selected or the need is unmet:
   - **Color, transparency, glow**: a strip of words, Color | Transparency | Glow | Material (no caption: the section's
     title names it, visual-language.md B1), the value, Apply; below, the style layers already applied
-    (`plugin.models.layers`: swatch, where, value, remove; Clear all). Color runs `representation.color { target,
+    (`plugin.models.looks.layers(structure)`: swatch, where, value, remove; Clear all). Color runs `representation.color { target,
     color }`, the same sentence as the bar's, compiled into a color layer; the other kinds run `representation.add-layer
     { kind }`. A second value of one kind on the same place replaces that layer; layers of other kinds stack.
   - **Show as**: the representation types as the type strip, Add or Replace on the selection.
@@ -355,7 +355,7 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
   panel.
 
 Binds `plugin.models.selection` (the summary, mode, last picked, `history`, `named`), `plugin.models.focus`,
-`plugin.models.layers`, commands `selection.*`, `representation.color`, `representation.add-layer`,
+`plugin.models.looks`, commands `selection.*`, `representation.color`, `representation.add-layer`,
 `representation.set`, `component.add`, `measurement.*`, `clipping.*`, `superposition.*`, `focus.*`.
 
 ```
@@ -451,7 +451,7 @@ that fails marks the Density row (its facts say why) and posts once to the statu
 ### Snapshots (optional) and the Story card
 
 Snapshots tab (F-SNAP-1 to F-SNAP-6): Add, with what it includes as a standing choice beside it (a menu on the button:
-data, scene, camera by default, `viewerSpec.snapshots.include`), numbered rows in two views (styles §8.5), switched
+data, scene, camera by default, `config.snapshot.include`, session.md), numbered rows in two views (styles §8.5), switched
 by an icon-only `Segmented` at the toolbar's end and kept in the viewer's `layout` store (never in a session or a
 snapshot): **compact** (the default) one line a snapshot, its name, `#key` and first line of the description, no
 picture, the slot kept empty so every name starts on one column; **expanded** `ViewRow` `lg`, the thumbnail 64 × 44 in
@@ -623,7 +623,7 @@ apart }`, behind a chain checklist with a search by chain id (and a pick on the 
 is usable. Tracks are listed in the composition's order (the built-ins, then the extensions' by order). An ensemble has
 one Sequence node for the group, showing the shown model. Binds Seq\*'s viewer through the plugin's sequence adapter;
 its edits on the one undo stack (F-HIST-2). **Defaults**: no polymer: no band (EC-44); chains set to none: no band until
-one is shown (EC-124); past the size gate (`config.sequence.residueLinkMax`) whole chains light and the inspector says
+one is shown (EC-124); past the size gate (`config.sequence.syncLimits`, its `residues` field) whole chains light and the inspector says
 so in a muted "whole chains" line (EC-125). **Mock**: `Mocks/Sequence` (the band, tracks, a big structure, a
 trajectory, NMR models).
 
@@ -673,38 +673,62 @@ each returns `dispose()`.
 The mock a host writes against the public surface only (models as `ReadonlyState`, one `Target` shape, typed results):
 
 ```ts
-import { createStructPlugin, DefaultStructPluginSpec, type Target } from '@molstar/struct-plugin';
-import { domPorts, domCanvasHost, mountThemePicker } from '@molstar/struct-viewer';
-import { watch } from '@molstar/core/reactive';
+import {
+  createStructPlugin,
+  DefaultStructPluginSpec,
+  domCanvasHost,
+  domPorts,
+  mountThemePicker,
+  type Ref,
+  type Target,
+} from '../api/index.js';
 
-const plugin = await createStructPlugin(DefaultStructPluginSpec(), domPorts());
-await plugin.attachCanvas(domCanvasHost(canvasEl));              // before the first load (plugin-context.md)
-const r = await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] });
-if (!r.ok) showError(r.message);                                  // typed: r.value.structures on success
+declare const canvasEl: HTMLElement;
+declare const list: HTMLElement;
+declare const ligands: HTMLElement;
+declare const summary: HTMLElement;
+declare const pickerEl: HTMLElement;
+declare function showError(message: string): void;
 
-// One way to read state: a model is a ReadonlyState; `watch` calls back now and on change.
-const structure = r.ok ? r.value.structures[0] : undefined;
-watch(plugin.models.scene.facts(structure!), (facts) => {          // chains, ligands, entities (scene-model.md)
-  list.replaceChildren(...facts.chains.map((c) => row(c.label, { chain: c.id, structure: structure! })));
-  ligands.replaceChildren(...facts.ligands.map((l) => row(l.label, { ligand: l.name, structure: structure! })));
-});
+export async function exampleCustomPanel() {
+  const plugin = await createStructPlugin(DefaultStructPluginSpec(), domPorts());
+  await plugin.attachCanvas(domCanvasHost(canvasEl)); // before the first load (plugin-context.md)
+  const r = await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] });
+  if (!r.ok) return showError(r.message); // typed: r.value.structures on success
 
-// One target shape everywhere: commands, events and models take the same `Target`.
-function row(label: string, select: Target['select'] & object) {
-  const el = document.createElement('button');
-  el.textContent = label;
-  const target: Target = { structure: select.structure, select };
-  el.onclick = () => plugin.commands.run('selection.set', { target });
-  el.onmouseenter = () => plugin.commands.run('hover.set', { target });
-  el.onmouseleave = () => plugin.commands.run('hover.clear');
-  return el;
+  // One way to read state: a model is a ReadonlyState; `subscribe` calls back now and on change.
+  const structure = r.value?.structures[0];
+  if (!structure) return;
+  plugin.models.scene.facts(structure).subscribe((facts) => {
+    // chains, ligands, entities (scene-model.md); 'pending' while computed
+    if (facts === 'pending') return;
+    list.replaceChildren(...facts.chains.map((c) => row(c.label, structure, { address: c.id })));
+    ligands.replaceChildren(
+      ...facts.ligands.map((l) => row(l.label, structure, { query: `resn ${l.name}`, language: 'pymol' })),
+    );
+  });
+
+  // One target shape everywhere: commands, events and models take the same `Target`.
+  function row(label: string, structure: Ref, select: Target['select']) {
+    const el = document.createElement('button');
+    el.textContent = label;
+    const target: Target = { structures: [structure], select };
+    el.onclick = () => plugin.commands.run('selection.set', { target });
+    el.onmouseenter = () => plugin.commands.run('hover.set', { target });
+    el.onmouseleave = () => plugin.commands.run('hover.clear');
+    return el;
+  }
+  plugin.models.selection.summary.subscribe((s) => {
+    summary.textContent = s.label;
+  });
+  plugin.on('click', (e) => e.target && plugin.commands.run('focus.set', { target: e.target }), { surface: 'canvas' });
+
+  // One default part, alone.
+  mountThemePicker(plugin, pickerEl, { target: { select: { selection: true } } });
 }
-watch(plugin.models.selection.summary, (s) => (summary.textContent = s.label));
-plugin.on('click', (e) => e.target && plugin.commands.run('focus.set', { target: e.target }), { surface: 'canvas' });
-
-// One default part, alone.
-mountThemePicker(plugin, pickerEl, { target: { selection: true } });
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/views-custom-panel.ts`.
 
 **Story**: `Struct*/Viewer/Viewer/Custom UI` (this panel beside the canvas, with the theme picker; its twin runs it
 headless with `testStructPlugin()`), written with the plugin's first slice.
@@ -729,9 +753,9 @@ stories for the layout.
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `viewerSpec.panels` | Home, Scene, Selection, Snapshots; History, Settings, Help in the foot | the work at the top, the app at the bottom; a stable rail (they stay with nothing loaded) | any subset, order, dock |
+| `viewerSpec.tabs` | Home, Scene, Selection, Snapshots; History, Settings, Help in the foot | the work at the top, the app at the bottom; a stable rail (they stay with nothing loaded) | any subset, order, dock |
 | `viewerSpec.toolbar` | one pill: spin, mode (with the picking level) · camera, expand · illumination, canvas settings · more (export, Measure, XR (auto), features' items) | the tools a person reaches for over the canvas, compact | per item off, added, or moved between the pill and More |
-| `viewerSpec.slots` | the built-ins, then extensions' by order | one place per kind of task | any subset |
+| `viewerSpec.sections` | the built-ins, then extensions' by order | one place per kind of task | any subset |
 | `viewerSpec.home.atStart` | when nothing is loaded and the host loads nothing | an empty viewer says what to do | never, always |
 | `viewerSpec.layout.mode` | `auto`: desktop, or compact under the widths below | size gives compact; embedded is a host's choice, never a size's | `desktop`, `compact`, `embedded` |
 | `viewerSpec.layout.compactBelowPx` | 720 (of the viewer's own width) | the shell's rule for the sheet; cards and panes follow it | any |
@@ -744,14 +768,12 @@ stories for the layout.
 | `viewerSpec.stateTree.onRail` | off (a page by its command) | expert words | on |
 | `viewerSpec.stateTree.splitBelowPx` | 560 (of the main area) | under it the cell's column would cut the tree: the cell becomes a sheet over it | any; 0: always side by side |
 | `viewerSpec.sequence.style` | Tracks, when the followed structure has polymers | the most-used view of a protein | Text, none |
-| `config.sequence.residueLinkMax` | 50,000 residues, measured in the sequence slice | past it per-residue links cost more than a frame: whole chains light | any; per call |
 | `viewerSpec.scene.showAllAfter` | 8 children | a long list shows its first eight and "Show all (N)" | any count |
 | `viewerSpec.inspector.commonTypes` | cartoon, ball & stick, spacefill, molecular surface, putty | the type strip's shortcuts: the types most picked; every type stays in the Type select | any list (an extension's type too); empty: no strip |
 | `viewerSpec.inspector.commonThemes` | chain ID, element symbol, secondary structure, hydrophobicity, uniform | the swatches' shortcuts; every theme stays in the Color theme select | any list; empty: no swatches |
 | `viewerSpec.selection.summary.namedStructures` | 3 | the summary names the first three structures, counts the rest | any |
 | `viewerSpec.selection.oneOpen` | on (one action section open at a time) | the panel stays short | off |
 | `viewerSpec.selection.superposeReference` | the first of the selection's structures | predictable; the section's select changes it | `most-atoms` |
-| `viewerSpec.snapshots.include` | data, scene, camera | what a step usually needs; a standing choice beside Add | any subset |
 | `viewerSpec.snapshots.view` | compact (the person's choice kept in the `layout` store) | names read at 16 px, pictures do not | expanded |
 | `viewerSpec.export.cardWidthPx` | 640 (at most half the viewer, at least the panel's width) | a crop needs a preview larger than the panel | any; the panel's width |
 | `viewerSpec.export.frame.restMs` | 250 ms | the frame overlay and Auto crop wait for a rest | any |
@@ -764,7 +786,7 @@ stories for the layout.
 | `config.volume.streaming.detail` | 3 (0 to the server's levels) | readable and quick | any |
 | `config.volume.streaming.levels` | X-ray: 2Fo-Fc 1.5 σ; Fo-Fc ±3 σ (green, red). EM: the entry's recommended level | the levels a crystallographer and a microscopist start from | any per channel |
 | `viewerSpec.settings.debounceMs` | 150 ms | a settings edit is one step, not one per keystroke | any |
-| `config.snapshots.playDelayMs` | 1,500 ms | a story reads at that pace (F-SNAP-3) | per list or per snapshot; per call (`snapshot.play`) |
+| `config.snapshot.playDelayMs` | 1,500 ms | a story reads at that pace (F-SNAP-3) | per list or per snapshot; per call (`snapshot.play`) |
 
 ## Rejected alternatives
 

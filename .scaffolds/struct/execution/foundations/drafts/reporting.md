@@ -70,20 +70,20 @@ interface StructTask {
 
 ### One log, issues as its entries
 
+The entry is `@molstar/ui`'s `LogEntry` (`plugin.models.log` is its `LogModel`), with the four fields reporting needs
+beside it (the `@molstar/ui` additions, packages.md). Why: one entry type for the plugin's log and the UI's views.
+
 ```ts
-interface LogEntry {
-  id: number; time: number;
-  severity: 'debug' | 'info' | 'warning' | 'error';
-  source: string;                       // 'data', 'session', 'ext:anvil', 'engine'
-  message: string; detail?: string;     // detail: the engine's message, a stack in debug
+type StructLogEntry = LogEntry & {     // @molstar/ui: id, time, kind ('info' | 'success' | 'warning' | 'error' | 'debug'),
+                                       // text, source ('data', 'session', 'ext:anvil', 'engine'), detail (the engine's message)
   code?: string;                        // a specific code
   count?: number;                       // a repeated entry: how many times, `time` the last
   context?: { command?: string; run?: number; open?: number };   // which run or which open it belongs to
   action?: { label: string; command: string; params?: object }; // "Retry", "Show issues"
-}
+};
 ```
 
-- **One log** (`plugin.models.log`), bounded (`config.reporting.log.max`); every severity; the Log is a view of its own,
+- **One log** (`plugin.models.log`), bounded (`config.reporting.log.max`); every kind; the Log is a view of its own,
   opened from History's header and from the status line (a message's click, a failed task's Show), and filters it.
 - **A repeated entry is one entry**: the plugin merges an entry with the same code, source and context as one already
   in the same run into it, raising its `count` (`config.reporting.log.mergeRepeats`: `per-run`); so one toast with
@@ -91,7 +91,7 @@ interface LogEntry {
 - **An issue is a log entry tied to an open or a load** (`context.open`): a v5 translation's dropped node, a skipped
   file, a missing asset. `plugin.issues` is the view of the current open's issues (cleared by the next open); a result
   carries its issues too. So the open's "Show issues" and the Log show the same entries.
-- **Toasts are a view of the log**: an entry toasts when its severity is at least `config.reporting.toast.minSeverity`
+- **Toasts are a view of the log**: an entry toasts when its kind is at least `config.reporting.toast.minSeverity`
   (warning) or it has an action; the latest shows in the status column for `config.reporting.toast.holdMs` (4 s; errors stay
   until dismissed, the others auto-dismissing with a visible countdown, held while hovered).
 - **What the status line says** besides failures: a finished action with its undo ("Undid Hide the water · Redo",
@@ -119,17 +119,29 @@ result and duration), `plugin.models.tasks`, `plugin.models.log`, `plugin.issues
 
 ### Code mocks
 
-```ts
-// A host cancels a long load after 10 s.
-const ac = new AbortController();
-setTimeout(() => ac.abort(), 10_000);
-const r = await plugin.commands.run('data.load-url', { url }, { signal: ac.signal });
-if (!r.ok && r.code === 'aborted') console.log('cancelled; nothing changed');
-else if (!r.ok) console.error(r.detail?.code, r.message, r.hint);
+The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
 
-// A host routes errors to its own reporting.
-plugin.events.log.pipe(filter((e) => e.severity === 'error')).subscribe((e) => myReport(e.code, e.message));
+```ts
+import { filter } from '@molstar/core/reactive';
+import type { StructPlugin } from '../api/index.js';
+
+declare const url: string;
+declare function myReport(code: string | undefined, message: string): void;
+
+export async function exampleReporting(plugin: StructPlugin) {
+  // A host cancels a long load after 10 s.
+  const ac = new AbortController();
+  setTimeout(() => ac.abort(), 10_000);
+  const r = await plugin.commands.run('data.load-url', { url }, { signal: ac.signal });
+  if (!r.ok && r.code === 'aborted') console.log('cancelled; nothing changed');
+  else if (!r.ok) console.error(r.detail?.code, r.message, r.hint);
+
+  // A host routes errors to its own reporting.
+  plugin.events.log.pipe(filter((e) => e.kind === 'error')).subscribe((e) => myReport(e.code, e.text));
+}
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/reporting.ts`.
 
 ## Configuration
 

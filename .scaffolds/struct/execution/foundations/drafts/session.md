@@ -133,7 +133,7 @@ would be a second truth read back on every change. So:
 
 ### Snapshots: steps over the levels
 
-`snapshots` holds the story's steps in order. A step has an `id` (its key: `#id` links between steps), a title, a
+`snapshots` holds the story's steps in order. A step has a `key` (`#key` links between steps; `snapshot.apply { key }`), a title, a
 Markdown description (with command links), a duration, an optional image (an asset), what it includes (data, scene,
 behaviors, sequences, selections, camera: the save options), and its content in one of two forms, the writer's choice
 per step, as in Seq\*:
@@ -245,34 +245,63 @@ also when the wrapped engine's snapshot list stops being used.
 
 ### Code mocks
 
+The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
+
 ```ts
-// Save: a command; the archive is the default when anything is held.
-const file = await plugin.commands.run('session.save', { form: 'archive', include: { selections: true } });
-// → { name: '1cbs.molsx', bytes: Uint8Array, issues: [] }
+import {
+  type SessionKind,
+  sessionCodecs,
+  type StructExtension,
+  type StructPlugin,
+  translateV5,
+  type V5Translator,
+} from '../api/index.js';
 
-// Open: any source; the report says what could not be made.
-const report = await plugin.commands.run('session.open', { source: { kind: 'file', file } });
-// → { opened: true, cells: 42, placeholders: 0, issues: [...] }
+declare const text: string;
+declare const composition: { v5Translators: readonly V5Translator[] };
+declare const MembraneOrientationKind: SessionKind;
 
-// Headless translation, e.g. in a converter script.
-import { translateV5 } from '@molstar/struct-plugin/session/v5';
-const { session, issues } = translateV5(JSON.parse(text), { translators: composition.v5Translators });
-const json = sessionCodecs.json.encode(session);
+export async function exampleSession(plugin: StructPlugin) {
+  // Save: a command; the archive is the default when anything is held.
+  const saved = await plugin.commands.run('session.save', {
+    form: 'archive',
+    include: ['data', 'scene', 'behaviors', 'sequences', 'selections', 'camera'],
+  });
+  // → { ok: true, value: { name: '1cbs.molsx', bytes: Uint8Array, issues: [] } }
+
+  // Open: any source; the report says what could not be made.
+  if (!saved.ok || !saved.value) return;
+  const report = await plugin.commands.run('session.open', { file: saved.value });
+  // → { ok: true, value: { opened: true, cells: 42, placeholders: 0, issues: [...] } }
+
+  // Headless translation, e.g. in a converter script.
+  const { session, issues } = translateV5(JSON.parse(text), { translators: composition.v5Translators });
+  const json = sessionCodecs.json.encode(session);
+
+  // Snapshots: a step is a patch over the levels it includes.
+  await plugin.commands.run('snapshot.add', { title: 'Binding site', include: ['data', 'camera'] });
+  await plugin.commands.run('snapshot.apply', { key: 'binding-site' }); // viewing: no undo step
+  const steps = plugin.models.snapshots.steps.value; // read-only, reactive
+  return { report, issues, json, steps };
+}
 
 // An extension registers its translator with its kinds.
 export const AnvilExtension: StructExtension = {
-  id: 'anvil', title: 'Membrane orientation',
+  id: 'anvil',
+  title: 'Membrane orientation',
   session: {
     kinds: [MembraneOrientationKind],
-    translate: [{ v5: 'ms-plugin.membrane-orientation-3d', to: (cell, ctx) => ctx.node('anvil:membrane-orientation', cell.params) }],
+    translate: [
+      {
+        v5: 'ms-plugin.membrane-orientation-3d',
+        to: (cell, ctx) => ctx.node('anvil:membrane-orientation', cell.params),
+      },
+    ],
   },
 };
-
-// Snapshots: a step is a patch over the levels it includes.
-await plugin.commands.run('snapshot.add', { title: 'Binding site', include: ['data', 'camera'] });
-await plugin.commands.run('snapshot.apply', { id: 'binding-site' }); // viewing: no undo step
-const steps = plugin.models.snapshots.steps.value;                       // read-only, reactive
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/session.ts`.
 
 **Views**: `view` keeps a camera per view id (plugin-context.md, Views); a session saved with one view opens in a
   plugin with one, a camera for a view that is not attached is kept and applied when a view of that id attaches, and a

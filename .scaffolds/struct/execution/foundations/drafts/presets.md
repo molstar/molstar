@@ -40,14 +40,21 @@ interface StructPreset<P extends PD.Params = PD.Params> {
   adds?: boolean;                      // adds beside what is there, never replaces (a membrane, a quality look)
   params(facts: StructureFacts): P;    // ParamDefinition params; a provider in the editor registry
   applies?(facts: StructureFacts): boolean | string;        // false or a reason: listed greyed with it
-  build(facts: StructureFacts, values: PD.Values<P>): PresetResult;   // pure: no engine, no effects
+  build?(facts: StructureFacts, values: PD.Values<P>): PresetResult;  // pure: no engine, no effects; a wrapped one has none
+  wrapped?: boolean;                   // an engine preset applied for real: no hover preview, no dry run
 }
 
 interface PresetResult {
-  nodes: SceneNode[];                  // components (a query, a label, tags) with their representations, as repr nodes
+  nodes: readonly Node[];              // @molstar/core/repr nodes: components (a query, a label, tags) with their representations
   view?: { focus?: Target; camera?: 'reset' | 'keep' };     // what the view does after
-  issues?: Issue[];                    // "no ligand found": said, not failed
+  issues?: readonly StructIssue[];     // "no ligand found": said, not failed
 }
+
+// What a pure `build` writes with, from the plugin: a component node (its target a query) and a representation node.
+declare function component(query: string, label: string, representations: readonly Node[]): Node;
+declare function repr(type: string, params?: Record<string, unknown>): Node;
+// The common params: hydrogens, quality, the theme (global, carbon and symmetry colors), focus.
+declare const CommonPresetParams: { ignoreHydrogens: PD.BooleanParam; quality: PD.Select<string>; theme: PD.Group<{ global: string | undefined; carbon: string; symmetry: string; focus: string }> };
 ```
 
 - **`build` is pure**: it reads `StructureFacts` (sizes, entity kinds, polymer gaps, has carbohydrates, has a
@@ -149,10 +156,25 @@ structure's components read as a preset comes later, after MolViewSpec export.
 
 ### Code mocks
 
+The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
+
 ```ts
+import {
+  CommonPresetParams,
+  component,
+  createStructPlugin,
+  DefaultStructPluginSpec,
+  repr,
+  type StructPlugin,
+  type StructPreset,
+} from '../api/index.js';
+
 // A feature's preset, pure.
 export const PolymerAndLigand: StructPreset<typeof CommonPresetParams> = {
-  id: 'polymer-and-ligand', kind: 'representation', title: 'Polymer and ligand', group: 'Basic',
+  id: 'polymer-and-ligand',
+  kind: 'representation',
+  title: 'Polymer and ligand',
+  group: 'Basic',
   params: () => CommonPresetParams,
   build: (facts, p) => ({
     nodes: [
@@ -163,18 +185,34 @@ export const PolymerAndLigand: StructPreset<typeof CommonPresetParams> = {
   }),
 };
 
-// Applying, headless; one undo step.
-await plugin.commands.run('structure.apply-preset', { target: '@structure-1', preset: 'polymer-and-ligand', mode: 'replace' });
-await plugin.api.structure.applyPreset({ preset: 'auto' });            // the selection's structures, else all
+export async function examplePresets(plugin: StructPlugin) {
+  // Applying, headless; one undo step.
+  await plugin.commands.run('structure.apply-preset', {
+    target: '@structure-1',
+    preset: 'polymer-and-ligand',
+    mode: 'replace',
+  });
+  await plugin.api.structure.applyPreset({ preset: 'auto' }); // the selection's structures, else all
 
-// Previewing what a preset would do, without applying.
-const result = plugin.models.presets.build('@structure-1', 'molecular-surface', { quality: 'high' });
-const patch = plugin.models.scene.diff('@structure-1', result.nodes);  // what would change
+  // Previewing what a preset would do, without applying: the same command, a dry run.
+  const result = plugin.models.presets.build('structure-1', 'molecular-surface', { quality: 'high' });
+  const patch = await plugin.commands.run(
+    'structure.apply-preset',
+    { target: '@structure-1', preset: 'molecular-surface', params: { quality: 'high' } },
+    { dryRun: true },
+  ); // what would change: added, removed, changed
 
-// A load with presets and the auto rule's numbers set by the host.
-const plugin2 = await createStructPlugin(DefaultStructPluginSpec(), {});
-await plugin2.api.data.loadEntry({ ids: ['1cbs'], hierarchy: 'default', preset: 'auto' });
+  // A load with presets and the auto rule's numbers set by the host.
+  const plugin2 = await createStructPlugin({
+    ...DefaultStructPluginSpec(),
+    config: { presets: { auto: { gapRatio: 4 } } },
+  });
+  await plugin2.api.data.loadEntry({ ids: ['1cbs'], hierarchy: 'default', preset: 'auto' });
+  return { result, patch };
+}
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/presets.ts`.
 
 ## Configuration
 

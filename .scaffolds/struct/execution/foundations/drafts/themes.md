@@ -30,7 +30,8 @@ card, the layers list in the Selection tab (views.md).
 
 ### Themes are providers
 
-`plugin.models.themes` (reactive): the composed color and size themes, each a provider from the engine's registries
+`plugin.models.themes` (reactive; `catalog`, `applies(target, name)`, `preview(structure, theme)`): the composed color
+themes, each a provider from the engine's registries
 (built-in and extensions', `engine.registry`), seen through one shape:
 
 ```ts
@@ -164,20 +165,29 @@ color, symmetry color, focus theme) are drawn by each theme's provider editor; c
 
 ### Code mocks
 
+The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
+
 ```ts
-// Color by a theme: offered only where it applies; one undo step.
-await plugin.commands.run('representation.color-by', { target: '(polymer)', theme: 'chain-id' });
+import type { StructPlugin } from '../api/index.js';
 
-// The palette: committed, every categorical theme re-colored at once.
-await plugin.commands.run('representation.set-palette', { palette: 'colorblind' });
+export async function exampleThemes(plugin: StructPlugin) {
+  // Color by a theme: offered only where it applies; one undo step.
+  await plugin.commands.run('representation.color-by', { target: 'polymer', theme: 'chain-id' });
 
-// A color over a target, without a component: compiled into a color layer; again on the same target replaces it.
-await plugin.commands.run('representation.color', { target: '(ligand)', color: '#ff8800' });
-await plugin.commands.run('representation.add-layer', { target: '(not (ligand))', kind: 'transparency', value: 0.5 });
+  // The palette: committed, every categorical theme re-colored at once.
+  await plugin.commands.run('representation.set-palette', { palette: 'colorblind' });
 
-// Painted previews, headless (a host's own picker).
-const strip = await plugin.models.themes.preview('@structure-1', { kind: 'color', name: 'sequence-id' });   // colors
+  // A color over a target, without a component: compiled into a color layer; again on the same target replaces it.
+  await plugin.commands.run('representation.color', { target: 'ligand', color: '#ff8800' });
+  await plugin.commands.run('representation.add-layer', { target: 'not ligand', kind: 'transparency', value: 0.5 });
+
+  // Painted previews, headless (a host's own picker).
+  const strip = await plugin.models.themes.preview('structure-1', { kind: 'color', name: 'sequence-id' }); // colors
+  return strip;
+}
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/themes.ts`.
 
 ## Defaults
 
@@ -237,7 +247,8 @@ and swatches.
 - features.md: F-REPR-6's "kept in sessions" names the level (Edits).
 - scene-model.md: the `looks` node among a structure's children; custom properties attached by themes.
 - selection.md: `Target` as the layer's and the theme command's target; Color on the selection is `representation.color`.
-- views.md: the Selection tab's layers list reads `plugin.models.layers`; the theme picker's tiles read the previews.
+- views.md: the Selection tab's layers list reads `plugin.models.looks.layers(structure)`; the theme picker's tiles read
+  the previews (`plugin.models.themes.preview`).
 - commands.md: `representation.color` (compiled into a color layer), `representation.color-by`,
   `representation.set-palette` (commit), `representation.add-layer`, `update-layer`, `remove-layer`, `move-layer`,
   `clear-layers`.

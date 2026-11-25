@@ -44,10 +44,12 @@ const viewer = await createStructViewer(plugin, element: HTMLElement, viewerSpec
 
 ```ts
 interface StructPluginSpec {
-  features: StructFeature[];          // ordered; dependencies first (checked)
-  extensions?: StructExtension[];     // other packages' features, eager or lazy
-  config?: StructPluginConfig;        // `config.<area>.<item>`: every configuration item of the drafts' tables
-                                      // (bindings, history, presets, session, security, …); ports are options
+  features: (StructFeature | LazyStructExtension)[];      // ordered; dependencies first (checked); a lazy built-in
+                                                          // (the sequence feature) by its stub
+  extensions?: (StructExtension | LazyStructExtension)[]; // other packages' features, eager or lazy
+  config?: StructPluginConfigPatch;   // `config.<area>.<item>`: a patch over `DefaultStructPluginConfig()`, every item
+                                      // optional at any depth (bindings, history, presets, session, security, …);
+                                      // ports are options
   overrides?: Record<string, null | object>;  // by part id: null removes, an object patches
   finalize?(engine: EnginePluginSpec): EnginePluginSpec;  // the last word on the composed engine spec
 }
@@ -144,8 +146,13 @@ interface StructFeature {
 }
 
 // A command: @molstar/ui's CommandDefinition plus what the plugin needs (commands.md has the semantics). One
-// definition per operation, no operation layer under it; `plugin.api` is generated from these.
-interface StructCommand<P = any, R = any> extends CommandDefinition<StructCommandContext, P, R> {
+// definition per operation, no operation layer under it; `plugin.api` is generated from these. `CommandDefinition` is
+// generic in its context only and its `run` returns a `CommandResult`: a Struct* command has its own typed `run`, and
+// the plugin adapts it to the manager's result at registration. The base's `view` (open where it lives) is the
+// viewer's, mapped by the viewer spec, never in a plugin definition.
+interface StructCommand<P extends object = object, R = unknown>
+  extends Omit<CommandDefinition<StructCommandContext>, 'run' | 'view'> {
+  run(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<StructResult<R>>;
   effect: 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';   // decides undo and concurrency
                                                                              // (plugin-context.md, Commands and undo)
   safe?: boolean;                     // may run from a link in a description (security.md); view and read only
@@ -156,6 +163,18 @@ interface StructCommand<P = any, R = any> extends CommandDefinition<StructComman
   coalesce?: string;                  // runs with the same key coalesce into one undo step (a drag)
   needs?: string[];                   // features or extensions the command needs (lazy ones load first)
   record?: boolean;                   // kept in the record of runs (default true)
+}
+
+// What `engineHook` gets: the engine and a registrar whose registrations are undone with the extension.
+interface StructEngineContext {
+  readonly engine: EnginePluginContext;
+  readonly models: StructModels;
+  readonly registrar: {
+    mvsExtension(extension: MvsExtension): void;
+    registryEntry(entry: PluginRegistryEntry): void;
+    behavior(behavior: EngineBehavior): void;
+    add(dispose: () => void): void;   // anything else, with its undo
+  };
 }
 ```
 
@@ -202,6 +221,15 @@ interface LazyStructExtension {
   load(): Promise<StructExtension>;
   preload?: boolean;
 }
+
+// Marks a stub as lazy in a composition's list (the app's `lazy(stub)`).
+declare function lazy(stub: LazyStructExtension): LazyStructExtension;
+
+// @molstar/<ext>/struct-viewer, lazy: the viewer part loaded when its UI first shows.
+interface LazyStructViewerExtension {
+  id: string;
+  load(): Promise<StructViewerExtension>;
+}
 ```
 
 - **Two entries per extension package**: `@molstar/<ext>/struct-plugin` (the `StructExtension`) and
@@ -232,7 +260,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
   return {
     features: [
       Core, Data, Scene, Structure, Component, Representation, Look, Annotation, Selection, Focus, Camera,
-      Measurement, Superposition, Trajectory, Volume, Particles, Shape, StateTree, Clipping, Animation,
+      Measurement, Superposition, Trajectory, Volume, Particles, Shape, StateTree, Clipping, Move, Animation,
       Snapshots, Export, Mvs, LazySequence,
     ],
     extensions: [],
@@ -303,32 +331,40 @@ A host writes its own panel over the plugin with any framework; the default view
 overrides.
 
 ```ts
-const plugin = await createStructPlugin(MinimalStructPluginSpec(), domPorts());
-const view = await plugin.attachCanvas(domCanvasHost(myCanvasElement));  // a StructView ('main'), before the first load
+export async function exampleCustomUi() {
+  const plugin = await createStructPlugin(MinimalStructPluginSpec(), domPorts());
+  await plugin.attachCanvas(domCanvasHost(myCanvasElement)); // a StructView ('main'), before the first load
 
-// The host's own list of structures with eyes, no @molstar/struct-viewer.
-const list = document.getElementById('structures')!;
-plugin.models.scene.structures.subscribe((structures) => {
-  list.replaceChildren(...structures.map((s) => {
-    const row = document.createElement('label');
-    const eye = Object.assign(document.createElement('input'), { type: 'checkbox', checked: s.visible });
-    eye.onchange = () => plugin.commands.run('component.set-visibility', { target: `@${s.id}`, visible: eye.checked });
-    row.append(eye, s.label);
-    return row;
-  }));
-});
-await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] });
+  // The host's own list of structures with eyes, no @molstar/struct-viewer.
+  const list = document.getElementById('structures');
+  plugin.models.scene.roots.subscribe((roots) => {
+    const structures = roots.filter((n) => n.kind === 'structure');
+    list?.replaceChildren(
+      ...structures.map((s) => {
+        const row = document.createElement('label');
+        const eye = Object.assign(document.createElement('input'), { type: 'checkbox', checked: s.visible });
+        eye.onchange = () => plugin.commands.run('scene.set-visibility', { node: s.id, visible: eye.checked });
+        row.append(eye, s.label);
+        return row;
+      }),
+    );
+  });
+  await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] });
+
+  // Or keep the default viewer and replace one part.
+  await createStructViewer(plugin, el, {
+    ...DefaultStructViewerSpec(),
+    overrides: { 'core.tab.snapshots': null, 'core.toolbar.xr': null },
+    tabs: [
+      ...DefaultStructViewerSpec().tabs,
+      { id: 'host.tab.notes', title: 'Notes', icon: 'pencil', view: domView(NotesView) },
+    ],
+  });
+}
 ```
 
-Or keep the default viewer and replace one part:
-
-```ts
-await createStructViewer(plugin, el, {
-  ...DefaultStructViewerSpec(),
-  overrides: { 'core.tab.snapshots': null, 'core.toolbar.xr': null },
-  tabs: [...DefaultStructViewerSpec().tabs, { id: 'host.tab.notes', title: 'Notes', icon: 'note', view: NotesView }],
-});
-```
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/composition.ts`, with the
+examples above.
 
 ### Sessions and what is composed
 
@@ -378,32 +414,75 @@ removed) before it rejects (EC-241).
 ### The app: the composition root
 
 ```ts
-// apps/struct-viewer/src/index.ts (the spec, options and viewer spec come from compose.ts, tested headless)
-const urlOptions = readUrlOptions(location.search);       // F-URL-2, F-URL-3: invalid values ignored, logged once
-const plugin = await createStructPlugin({
-  ...DefaultStructPluginSpec(),
-  extensions: [
-    AnvilStructExtension, AssemblySymmetryStructExtension, InteractionsStructExtension, WwpdbStructExtension,
-    PdbeStructExtension, RcsbStructExtension, BondOrdersStructExtension, GeoExportStructExtension,
-    ModelExportStructExtension, ZenodoStructExtension, SbNcbrStructExtension, G3dStructExtension,
-    // the five lazy ones (large bundles; extensions.md), measured in the extension host's slice:
-    lazy(CommandLanguageStructExtensionStub), lazy(ModelArchiveStructExtensionStub), lazy(VolsegStructExtensionStub),
-    lazy(KinemageStructExtensionStub), lazy(VideoExportStructExtensionStub),
-  ],
-  config: { ...DefaultStructPluginConfig(), options: urlOptions },
-}, {
-  ...domPorts(),                                          // the DOM clock, download, canvas host and key scoping
-  storage: browserStorage(),                              // the app keeps settings, keymap, layout; the library does not
-  persistKey: 'struct-viewer',
-});
-const viewer = await createStructViewer(plugin, document.getElementById('app')!, {
-  ...DefaultStructViewerSpec(),
-  extensions: DefaultStructViewerExtensions(),            // the viewer parts of the same extensions, lazy
-  layout: { mode: urlOptions.ui.embedded ? 'embedded' : 'auto' },
-});
-await runUrlLoads(plugin, location.search);               // F-URL-1: after ready, in a fixed order, origin 'url'
-if (!loadedFromUrl && urlOptions.ui.restore) await plugin.commands.run('session.restore-light');
-(window as any).molstar = { plugin, viewer };
+// --- apps/struct-viewer/src/index.ts (the spec, options and viewer spec come from compose.ts, tested headless) ---
+
+declare function readUrlOptions(search: string): {
+  config: StructPluginConfigPatch;
+  ui: { embedded: boolean; restore: boolean };
+};
+declare function runUrlLoads(plugin: Awaited<ReturnType<typeof createStructPlugin>>, search: string): Promise<boolean>;
+declare const AnvilStructExtension: StructExtension;
+declare const AssemblySymmetryStructExtension: StructExtension;
+declare const InteractionsStructExtension: StructExtension;
+declare const WwpdbStructExtension: StructExtension;
+declare const PdbeStructExtension: StructExtension;
+declare const RcsbStructExtension: StructExtension;
+declare const BondOrdersStructExtension: StructExtension;
+declare const GeoExportStructExtension: StructExtension;
+declare const ModelExportStructExtension: StructExtension;
+declare const ZenodoStructExtension: StructExtension;
+declare const SbNcbrStructExtension: StructExtension;
+declare const G3dStructExtension: StructExtension;
+declare const CommandLanguageStructExtensionStub: LazyStructExtension;
+declare const ModelArchiveStructExtensionStub: LazyStructExtension;
+declare const VolsegStructExtensionStub: LazyStructExtension;
+declare const KinemageStructExtensionStub: LazyStructExtension;
+declare const VideoExportStructExtensionStub: LazyStructExtension;
+
+export async function exampleApp() {
+  const urlOptions = readUrlOptions(location.search); // F-URL-2, F-URL-3: invalid values ignored, logged once
+  const plugin = await createStructPlugin(
+    {
+      ...DefaultStructPluginSpec(),
+      extensions: [
+        AnvilStructExtension,
+        AssemblySymmetryStructExtension,
+        InteractionsStructExtension,
+        WwpdbStructExtension,
+        PdbeStructExtension,
+        RcsbStructExtension,
+        BondOrdersStructExtension,
+        GeoExportStructExtension,
+        ModelExportStructExtension,
+        ZenodoStructExtension,
+        SbNcbrStructExtension,
+        G3dStructExtension,
+        // the five lazy ones (large bundles; extensions.md), measured in the extension host's slice:
+        lazy(CommandLanguageStructExtensionStub),
+        lazy(ModelArchiveStructExtensionStub),
+        lazy(VolsegStructExtensionStub),
+        lazy(KinemageStructExtensionStub),
+        lazy(VideoExportStructExtensionStub),
+      ],
+      config: { ...DefaultStructPluginConfig(), ...urlOptions.config },
+    },
+    {
+      ...domPorts(), // the DOM clock, download, canvas host and key scoping
+      storage: browserStorage(), // the app keeps settings, keymap, layout; the library does not
+      persistKey: 'struct-viewer',
+    },
+  );
+  const app = document.getElementById('app');
+  if (!app) return;
+  const viewer = await createStructViewer(plugin, app, {
+    ...DefaultStructViewerSpec(),
+    extensions: DefaultStructViewerExtensions(), // the viewer parts of the same extensions, lazy
+    layout: { mode: urlOptions.ui.embedded ? 'embedded' : 'auto' },
+  });
+  const loadedFromUrl = await runUrlLoads(plugin, location.search); // F-URL-1: after ready, in a fixed order, origin 'url'
+  if (!loadedFromUrl && urlOptions.ui.restore) await plugin.commands.run('session.restore-light');
+  (window as unknown as { molstar: object }).molstar = { plugin, viewer };
+}
 ```
 
 - The app is a composition, never a place for features: anything it does a host can do with the same calls.

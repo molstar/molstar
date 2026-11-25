@@ -41,8 +41,9 @@ interface StructPlugin {
   readonly api: StructApi;                                  // typed helpers that run the same commands
   readonly models: StructModels;                            // reactive, read-only from outside
   readonly events: StructEvents;                           // what happened ([events.md](events.md)); models are what is
-  on<K extends keyof StructEvents>(kind: K, fn: (e: EventOf<K>) => void, filter?: EventFilter): () => void;
-  readonly issues: State<readonly Issue[]>;                 // what composition and loading reported
+  readonly targets: TargetReader;                          // read text into a `Target`, resolve, print ([selection.md](selection.md))
+  on<K extends StructEventKind>(kind: K, fn: (e: EventOf<K>) => void, filter?: EventFilter): () => void;
+  readonly issues: ReadonlyState<readonly StructIssue[]>;   // what composition and loading reported
   settle(options?: SettleOptions): Promise<SettleResult>;  // all pending work done (Settle lists the sources)
   readonly views: ReadonlyState<readonly StructView[]>;     // the attached views; one in v6 (Views, below)
   attachCanvas(host: CanvasHost, options?: { id?: string }): Promise<StructView>;   // a view on the host's canvas, or offscreen
@@ -54,7 +55,8 @@ interface StructPlugin {
 `plugin.engine` exists on the implementation and is not on the public type. Nothing public returns or accepts a
 `PluginContext`, a `StateObjectCell`, an rxjs observable or an immutable.js collection. `plugin.commands` is
 `@molstar/ui`'s `CommandManager` itself (with the `run` and concurrency additions, [packages.md](packages.md)), not a
-wrapper; `plugin.api` is generated from the same definitions.
+wrapper; `plugin.api` is generated from the same definitions. `StructEventKind` is every key of `StructEvents` but
+`ext` (extensions' events are read from `plugin.events.ext[id]`).
 
 ### The models
 
@@ -74,7 +76,8 @@ One set, each a reactive model (`@molstar/core/reactive`), read-only from outsid
 | `looks` | per view the canvas look; the data palette; style layers per structure | canvas.md, [themes.md](themes.md) |
 | `export` | view state, never saved: the request being edited (an `ImageRequest`; the output, Image or Animation, with the animation's settings), its resolution (the dry run), the preview's state (`idle`, `rendering`, `settled`, `stale`), the queue: the running export with its progress and the waiting ones | [canvas.md](canvas.md), The export model |
 | `presets` | the catalog by kind, `applies` per structure, `build`; the saved presets; the preset last applied per structure; each preset's icon or thumbnail | [presets.md](presets.md) |
-| `registries` | representation and theme providers for forms and pickers | themes.md |
+| `themes` | the composed color themes (`ThemeInfo`), what applies per target, painted previews (`preview(structure, theme)`) | [themes.md](themes.md) |
+| `registries` | representation and volume-representation providers for forms and pickers | themes.md |
 | `formats` | the readable formats, with lazy extensions' stubs | [formats.md](formats.md) |
 | `loadActions` | the load-action registry: each entry a command (`data.load-*`, an extension's import, `data.run-action`) with a title, a one-line description, an order and a `when`; built-ins first, then extensions in composition order | formats.md |
 | `annotations` | the annotation offer: per structure loaded by a person, an annotation beyond the built-ins, offered once (Show runs `annotation.apply`, Dismiss), never saved | formats.md |
@@ -248,8 +251,8 @@ the DOM, so its defaults work in Node and in a browser alike; the DOM defaults a
 |---|---|---|---|
 | `options.assets` | fetch, files, archives; held bytes for saving; wrapped by the read policy, whose `check(location, origin)` answers before a press without reading ([security.md](security.md)); one manager for the engine, the plugin, Seq\*'s data store and the session ([composition.md](composition.md), Ports and options) | a new `DefaultAssetManager` (global `fetch`), wrapped by the read policy ([security.md](security.md)), disposed with the plugin | the same; tests a fixture manager |
 | `options.storage` | settings, keymap, layout, saved presets and sessions, the light restore ([persistence.md](persistence.md)) | in memory for the run | the app's `browserStorage()` (IndexedDB, a `localStorage` mirror for the theme), keys under `options.persistKey` |
-| `options.clock` | time and frames (`now`, `requestFrame`) | a manual clock: `now` from `performance.now()`, frames when stepped or when a view asks | the DOM host's animation frames |
-| `options.canvas` | a canvas host and its renderer backend | none (headless); `headlessCanvasHost()` (the `gl` renderer) on request | the DOM canvas the viewer mounts (`domCanvasHost(element)`) |
+| `options.clock` | time and frames (`now`, `requestFrame`) | a manual clock (`ManualClock`, with `step(ms)`; a test makes one with `manualClock()` from `@molstar/struct-plugin/testing`): `now` from `performance.now()`, frames when stepped or when a view asks | the DOM host's animation frames |
+| `options.canvas` | the factory of the canvas host the viewer (or a host's own code) passes to `attachCanvas`; `attachCanvas(host)` always takes the host itself, so a host never needs the option | none (headless); `headlessCanvasHost()` (the `gl` renderer) on request | the DOM canvas the viewer mounts (`domCanvasHost(element)`) |
 | `options.files` | saving a file | returns the bytes (`{ name, bytes }`) | an anchor download |
 
 The engine's animation loop reads the global clock and Canvas3D's frame request; the clock port drives it through the
@@ -349,46 +352,70 @@ rxjs lane. The plugin's hover state updates in place and computes its target and
 
 ### Code mocks
 
-```ts
-import { createStructPlugin, DefaultStructPluginSpec, MinimalStructPluginSpec } from '@molstar/struct-plugin';
-
-// A full plugin in Node: no canvas, everything through commands; the defaults are Node-safe.
-const plugin = await createStructPlugin(DefaultStructPluginSpec());
-await plugin.commands.run('data.load-entry', { ids: ['1cbs'], source: 'pdb' });
-await plugin.settle();
-plugin.models.scene.value.structures.length; // 1
-
-// The same through the typed API.
-await plugin.api.data.loadEntry({ ids: ['1cbs'] });
-plugin.api.selection.set({ query: 'ligand' });
-
-// Read state as values; subscribe through reactive states.
-const stop = watch(plugin.models.selection.summary, (s) => console.log(s.label));
-
-// Attach a canvas (browser; `domCanvasHost` is @molstar/struct-viewer's), or an offscreen renderer (Node, for images):
-// a view, 'main'. Before the first load until the engine's attach-after-load lands (Lifetime).
-const view = await plugin.attachCanvas(domCanvasHost(canvasElement));
-await plugin.commands.run('camera.reset', { view: view.id });   // `view` optional: the only one in v6
-const png = await view.image({ width: 1920, height: 1080 });
-
-// A minimal plugin: loads mmCIF, draws two presets, nothing else.
-const tiny = await createStructPlugin(MinimalStructPluginSpec());
-
-plugin.dispose();
-```
+The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
 
 ```ts
+import {
+  createStructPlugin,
+  DefaultStructPluginSpec,
+  domCanvasHost,
+  MinimalStructPluginSpec,
+  type MvsExtension,
+  type PluginRegistryEntry,
+  type StructCommand,
+  type StructExtension,
+} from '../api/index.js';
+
+declare const canvasElement: HTMLElement;
+declare const MyTransform: PluginRegistryEntry;
+declare const MyProperty: PluginRegistryEntry;
+declare const MyMvsExtension: MvsExtension;
+
+export async function examplePluginInNode() {
+  // A full plugin in Node: no canvas, everything through commands; the defaults are Node-safe.
+  const plugin = await createStructPlugin(DefaultStructPluginSpec());
+  await plugin.commands.run('data.load-entry', { ids: ['1cbs'], source: 'pdb' });
+  await plugin.settle();
+  plugin.models.scene.roots.value.filter((n) => n.kind === 'structure').length; // 1
+
+  // The same through the typed API.
+  await plugin.api.data.loadEntry({ ids: ['1cbs'] });
+  await plugin.api.selection.set({ target: 'ligand' });
+
+  // Read state as values; subscribe through reactive states (a state replays its current value first).
+  const stop = plugin.models.selection.summary.subscribe((s) => console.log(s.label));
+
+  // Attach a canvas (browser; `domCanvasHost` is @molstar/struct-viewer's), or an offscreen renderer (Node, for images):
+  // a view, 'main'. Before the first load until the engine's attach-after-load lands (Lifetime).
+  const view = await plugin.attachCanvas(domCanvasHost(canvasElement));
+  await plugin.commands.run('camera.reset', { view: view.id }); // `view` optional: the only one in v6
+  const png = await view.image({ size: { width: 1920, height: 1080 } });
+
+  // A minimal plugin: loads mmCIF, draws two presets, nothing else.
+  const tiny = await createStructPlugin(MinimalStructPluginSpec());
+
+  stop.unsubscribe();
+  plugin.dispose();
+  return { png, tiny };
+}
+
 // An extension that needs the engine: registers a transformer and a custom property; its user actions are commands.
 export const MyExtension: StructExtension = {
   id: 'my-ext',
   title: 'My extension',
-  engine: { registry: [MyTransform, MyProperty] },          // registered and unregistered by the plugin
-  engineHook: ({ engine, registrar }) => {                  // only for what has no declarative form
+  engine: { registry: [MyTransform, MyProperty] }, // registered and unregistered by the plugin
+  engineHook: ({ registrar }) => {
+    // only for what has no declarative form
     registrar.mvsExtension(MyMvsExtension);
   },
-  commands: (ctx) => [/* StructCommand[] */],
+  commands: (_ctx) =>
+    [
+      /* StructCommand[] */
+    ] satisfies StructCommand[],
 };
 ```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/plugin-context.ts`.
 
 ## Configuration
 

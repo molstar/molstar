@@ -131,18 +131,348 @@ sentence in the menu; *own form* means the viewer draws a form for it (§Custom 
 `view.*`, `help.show` and `move.*` need the page (`needs: ['page']`); headless they are `unavailable` with the
 reason, and a key or override naming them does not fail creation headless (EC-242).
 
-**The volume commands' shapes** (a volume and each of its representations are scene nodes, by ref):
+**The shapes** of every command, the table's ids with their args and results (`Ref` is a scene node's ref, bare: the
+`@` prefix belongs to a target's text form only; structure-level commands name it `structure`, a node's eye `node`):
 
 ```ts
-'volume.add-representation': { volume: Ref; type: 'isosurface' | 'direct-volume' | 'slice' | 'dots' | 'segments'; params?: object };
-'volume.set-representation': { ref: Ref; type?: VolumeReprType; params?: object };   // a type change keeps what carries over
-'volume.set-isovalue':       { ref: Ref; value: number; unit: 'sigma' | 'absolute' };  // a volume or one representation
-'volume.set-visibility':     { ref: Ref; visible: boolean };
-'volume.remove':             { ref: Ref };
-'volume.set-streaming':      { structure: Ref; on?: boolean; view?: 'auto' | 'selection' | 'camera-target';
-                               radius?: number; detail?: number; channels?: StreamChannels; retry?: boolean };
-'volume.color-from':         { ref: Ref; source: Ref | null };
-'volume.transform':          { ref: Ref; matrix: Mat4 };
+type Cmd<A, R = void> = { args: A; result: R };   // NoArgs: no args; Copy: `{ copy?: boolean }`; TargetInput: a `Target` or its text
+
+interface StructCommands {
+  // data: each load takes exactly one source; `copy` loads what is already loaded again.
+  'data.load-entry': Cmd<LoadEntryArgs & Copy, LoadResult>;
+  'data.load-url': Cmd<LoadUrlArgs & Copy, LoadResult>;
+  'data.load-data': Cmd<LoadDataArgs & Copy, LoadResult>;
+  /** The one files dispatcher (sessions, MolViewSpec, SeqViewSpec, scripts, data). */
+  'data.load-files': Cmd<LoadFilesArgs & Copy, FilesOpenResult>;
+  'data.load-trajectory': Cmd<LoadTrajectoryArgs & Copy, LoadResult>;
+  'data.load-volume': Cmd<LoadVolumeArgs & Copy, LoadResult>;
+  'data.load-mvs': Cmd<LoadMvsArgs & Copy, LoadResult>;
+  'data.load-svs': Cmd<LoadSvsArgs & Copy, LoadResult>;
+  'data.run-action': Cmd<{ action: string; params?: object } & Copy, LoadResult>;
+
+  // session
+  'session.open': Cmd<SessionOpenArgs, SessionOpenReport>;
+  'session.save': Cmd<SessionSaveArgs, SavedFile>;
+  /** Deferred (F-SESS-11): lossy, what it cannot say listed in the report. */
+  'session.export-mvs': Cmd<NoArgs, SavedFile>;
+  'session.clear': Cmd<{ confirm?: boolean }>;
+  'session.restore-light': Cmd<NoArgs, SessionOpenReport>;
+  'session.share-link': Cmd<{ entry?: string; view?: boolean }, { url: string }>;
+  'session.open-remote': Cmd<{ server?: string; id: string }, SessionOpenReport>;
+  'session.save-remote': Cmd<{ server?: string; title?: string }, { id: string }>;
+  'session.list-remote': Cmd<{ server?: string }, readonly { id: string; title: string; time: number }[]>;
+  'session.remove-remote': Cmd<{ server?: string; id: string }>;
+
+  // snapshot: list edits are saved, not undone; apply, play, seek are viewing.
+  'snapshot.add': Cmd<{ title?: string; description?: string; include?: readonly SessionLevelName[] }, { key: string }>;
+  'snapshot.retake': Cmd<{ key: string }>;
+  'snapshot.remove': Cmd<{ key: string }>;
+  'snapshot.restore-removed': Cmd<NoArgs>;
+  'snapshot.move': Cmd<{ key: string; to: number }>;
+  'snapshot.rename': Cmd<{ key: string; title: string }>;
+  /** The `#key` links in other descriptions renamed with it. */
+  'snapshot.set-key': Cmd<{ key: string; to: string }>;
+  'snapshot.set-description': Cmd<{ key: string; description: string }>;
+  /** No `key`: the list's delay; `ms: null` returns a step to it. */
+  'snapshot.set-duration': Cmd<{ key?: string; ms: number | null }>;
+  'snapshot.clear': Cmd<{ confirm?: boolean }>;
+  'snapshot.apply': Cmd<{ key: string }>;
+  'snapshot.next': Cmd<NoArgs>;
+  'snapshot.previous': Cmd<NoArgs>;
+  'snapshot.play': Cmd<{ restart?: boolean; delayMs?: number }>;
+  'snapshot.stop': Cmd<NoArgs>;
+  'snapshot.seek': Cmd<{ key?: string; time?: number }>;
+  'snapshot.set-transition': Cmd<{ key: string; transition: object | null }>;
+  'snapshot.play-transition': Cmd<{ key?: string }>;
+
+  // scene
+  /** Any scene node by ref: the rows' eye. */
+  'scene.set-visibility': Cmd<{ node: Ref; visible: boolean }>;
+  'scene.describe': Cmd<{ hidden?: boolean }, string>;
+
+  // structure
+  'structure.apply-preset': Cmd<
+    { target?: TargetInput; preset: string; params?: object; mode?: PresetApplyMode },
+    { nodes: readonly Ref[] }
+  >;
+  'structure.apply-style': Cmd<{ target?: TargetInput; style: string }>;
+  'structure.set-assembly': Cmd<{ structure: Ref; assembly: string }>;
+  'structure.set-model': Cmd<{ structure: Ref; model: number }>;
+  'structure.set-symmetry': Cmd<{ structure: Ref; symmetry: string; params?: object }>;
+  'structure.set-bonds': Cmd<{ structure: Ref; provider: string; params?: object }>;
+  'structure.show-unit-cell': Cmd<{ structure: Ref; visible: boolean }>;
+  'structure.transform': Cmd<{ structure: Ref; matrix: Mat4 }>;
+  'structure.reset-transform': Cmd<{ structure: Ref }>;
+  'structure.remove': Cmd<{ structure: Ref }>;
+  'structure.compute-properties': Cmd<{ structure: Ref; properties: readonly string[] }>;
+
+  // preset (saved presets: storage)
+  'preset.save-current': Cmd<{ target: TargetInput; title: string }, { id: string }>;
+  'preset.remove-saved': Cmd<{ id: string }>;
+  'preset.export': Cmd<{ id: string }, SavedFile>;
+
+  // component
+  /** A duplicate (the same structure and normalized target) returns the existing one, `changed: false`. */
+  'component.add': Cmd<{ target: TargetInput; label?: string; structures?: readonly Ref[] }, { ref: Ref }>;
+  'component.modify': Cmd<{ ref: Ref; by: 'union' | 'subtract' | 'intersect'; target?: TargetInput }>;
+  'component.rename': Cmd<{ ref: Ref; label: string }>;
+  'component.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+  'component.remove': Cmd<{ ref: Ref }>;
+  'component.list': Cmd<{ structure?: Ref }, readonly { ref: Ref; label: string; target: Target }[]>;
+
+  // contents
+  'contents.get': Cmd<{ structure: Ref }, object>;
+  'contents.set-visibility': Cmd<{ structure: Ref; target: TargetInput; visible: boolean }>;
+
+  // representation; a layer of the same place and kind is replaced, other kinds stack.
+  'representation.set': Cmd<{ target: TargetInput; type: string; params?: object }>;
+  /** The changed path; a slider coalesces to one step by `ref` + `path`. */
+  'representation.update': Cmd<{ ref: Ref; path: string; value: unknown }>;
+  'representation.remove': Cmd<{ ref: Ref }>;
+  'representation.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+  /** "Color [target] [color]": compiled into a color layer. */
+  'representation.color': Cmd<{ target: TargetInput; color: ColorInput }>;
+  'representation.color-by': Cmd<{ target: TargetInput; theme: string; params?: object }>;
+  'representation.set-palette': Cmd<{ palette: string | readonly ColorInput[] }>;
+  'representation.add-layer': Cmd<
+    { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref },
+    { ref: Ref }
+  >;
+  'representation.update-layer': Cmd<{ ref: Ref; value?: unknown; target?: TargetInput }>;
+  'representation.move-layer': Cmd<{ ref: Ref; to: number }>;
+  'representation.remove-layer': Cmd<{ ref: Ref }>;
+  'representation.clear-layers': Cmd<{ target?: TargetInput; structure?: Ref }>;
+  'representation.wiggle': Cmd<{ ref: Ref; on: boolean; params?: object }>;
+  /** The selection bar's Hide: a transparency layer. */
+  'representation.hide': Cmd<{ target: TargetInput }>;
+
+  // look (the scene's look defaults)
+  'look.set': Cmd<{ values: object }>;
+  'look.reset': Cmd<NoArgs>;
+  'look.get': Cmd<NoArgs, object>;
+
+  // annotation
+  'annotation.list': Cmd<{ structure: Ref }, readonly { id: string; title: string }[]>;
+  'annotation.apply': Cmd<{ structure: Ref; id: string }>;
+
+  // selection: the live selection is view; named selections commit.
+  /** The group argument: set, add, remove, intersect. */
+  'selection.set': Cmd<
+    { target: TargetInput; op?: 'set' | 'add' | 'remove' | 'intersect'; granularity?: Granularity },
+    { count: number; target: Target }
+  >;
+  'selection.add': Cmd<{ target: TargetInput }, { count: number; target: Target }>;
+  'selection.remove': Cmd<{ target: TargetInput }, { count: number; target: Target }>;
+  /** A gesture's Cmd/Ctrl+click. */
+  'selection.toggle': Cmd<{ target: TargetInput }, { count: number; target: Target }>;
+  /** Shift+click: from the last picked; a plain add with none. */
+  'selection.extend': Cmd<{ target: TargetInput }, { count: number; target: Target }>;
+  'selection.all': Cmd<NoArgs>;
+  /** Offers Restore. */
+  'selection.clear': Cmd<NoArgs>;
+  'selection.previous': Cmd<NoArgs>;
+  /** An entry of the selection history; Restore is `0`. */
+  'selection.restore': Cmd<{ index: number }>;
+  'selection.invert': Cmd<NoArgs>;
+  'selection.around': Cmd<{ radius: number; wholeResidues?: boolean }>;
+  'selection.expand': Cmd<{ by?: Granularity }>;
+  'selection.set-mode': Cmd<{ mode: 'interact' | 'select' }>;
+  'selection.set-granularity': Cmd<{
+    gesture?: 'hover' | 'select' | 'measure' | 'focus' | 'lasso';
+    level: Granularity;
+  }>;
+  /** An existing name is replaced (undoable). */
+  'selection.save-named': Cmd<{ name: string; target?: TargetInput }>;
+  'selection.apply-named': Cmd<{ name: string }>;
+  'selection.remove-named': Cmd<{ name: string }>;
+
+  // focus
+  'focus.set': Cmd<{ target: TargetInput } & Partial<FocusOptions> & { radius?: number }>;
+  'focus.clear': Cmd<NoArgs>;
+  'focus.again': Cmd<{ index?: number }>;
+  'focus.history': Cmd<NoArgs, readonly Target[]>;
+  /** "Keep this view": the focus made a component with its look. */
+  'focus.keep': Cmd<{ label?: string }, { ref: Ref }>;
+
+  // highlight (transient)
+  'highlight.set': Cmd<{ channel: string; target: TargetInput }>;
+  'highlight.clear': Cmd<{ channel?: string }>;
+  /** A plot's box: one owner, two tones. */
+  'highlight.mark': Cmd<{ owner: string; target: TargetInput; tone?: 'primary' | 'secondary'; dim?: boolean }>;
+  /** Closing a pane clears its owner's marks. */
+  'highlight.unmark': Cmd<{ owner: string; target?: TargetInput }>;
+
+  // hover (transient): a surface without a canvas pointer sets the hover.
+  'hover.set': Cmd<{ target: TargetInput | null; surface?: string }>;
+  'hover.clear': Cmd<{ surface?: string }>;
+
+  // audio (markdown.md): one player per plugin.
+  'audio.play': Cmd<{ src: string }>;
+  'audio.toggle': Cmd<{ src?: string }>;
+  'audio.pause': Cmd<NoArgs>;
+  'audio.stop': Cmd<NoArgs>;
+  'audio.close': Cmd<NoArgs>;
+
+  // camera: each takes an optional `view` (default the focused view, the only one in v6).
+  'camera.frame': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
+  'camera.reset': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
+  'camera.back': Cmd<{ view?: string }>;
+  'camera.orient': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
+  'camera.set-projection': Cmd<{ view?: string; projection: 'perspective' | 'orthographic'; fov?: number }>;
+  'camera.snapshot': Cmd<{ view?: string }, CameraState>;
+  'camera.set': Cmd<{ view?: string; camera: Partial<CameraState>; durationMs?: number }>;
+
+  // measurement
+  'measurement.add-distance': Cmd<{ a?: TargetInput; b?: TargetInput }, { ref: Ref }>;
+  'measurement.add-angle': Cmd<{ a?: TargetInput; b?: TargetInput; c?: TargetInput }, { ref: Ref }>;
+  'measurement.add-dihedral': Cmd<{ a?: TargetInput; b?: TargetInput; c?: TargetInput; d?: TargetInput }, { ref: Ref }>;
+  'measurement.add-label': Cmd<{ target?: TargetInput }, { ref: Ref }>;
+  'measurement.add-orientation': Cmd<{ target?: TargetInput }, { ref: Ref }>;
+  'measurement.add-plane': Cmd<{ target?: TargetInput }, { ref: Ref }>;
+  'measurement.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+  'measurement.remove': Cmd<{ ref: Ref }>;
+  'measurement.list': Cmd<NoArgs, readonly { ref: Ref; label: string }[]>;
+  'measurement.set-options': Cmd<{ values: object }>;
+
+  // tool (a mode that claims canvas clicks)
+  'tool.set': Cmd<{ tool: 'measure' | 'clip' | 'move' | (string & {}) }>;
+  'tool.clear': Cmd<NoArgs>;
+
+  // superposition
+  'superposition.by-chains': Cmd<{ reference?: Ref; structures?: readonly Ref[] }>;
+  'superposition.by-tm-align': Cmd<{ reference?: Ref; structures?: readonly Ref[] }>;
+  'superposition.by-database': Cmd<{ reference?: Ref; structures?: readonly Ref[] }>;
+  'superposition.by-ligands': Cmd<{ reference?: Ref; structures?: readonly Ref[] }>;
+  'superposition.by-atoms': Cmd<{ reference?: Ref; target?: TargetInput }>;
+  'superposition.remove': Cmd<{ structure?: Ref }>;
+  'superposition.list': Cmd<NoArgs, readonly { structure: Ref; rmsd: number }[]>;
+
+  // trajectory: frame, playback, options are view; periodic boxes commit.
+  'trajectory.set-frame': Cmd<{ structure?: Ref; frame: number }>;
+  'trajectory.play': Cmd<{ structure?: Ref }>;
+  'trajectory.stop': Cmd<{ structure?: Ref }>;
+  'trajectory.set-options': Cmd<{ mode?: 'loop' | 'palindrome' | 'once'; secondsPerPass?: number }>;
+  'trajectory.get': Cmd<{ structure?: Ref }, { frame: number; frames: number; playing: boolean }>;
+  'trajectory.set-periodic': Cmd<{ structure: Ref; on: boolean; params?: object }>;
+
+  // volume: a volume and each of its representations are scene nodes, by ref.
+  'volume.add-representation': Cmd<{ volume: Ref; type: VolumeReprType; params?: object }, { ref: Ref }>;
+  /** A type change keeps what carries over. */
+  'volume.set-representation': Cmd<{ ref: Ref; type?: VolumeReprType; params?: object }>;
+  /** A volume or one representation. */
+  'volume.set-isovalue': Cmd<{ ref: Ref; value: number; unit: 'sigma' | 'absolute' }>;
+  'volume.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+  'volume.remove': Cmd<{ ref: Ref }>;
+  /** The Density row's eye is `{ on }`; `retry` fetches again after a failure. */
+  'volume.set-streaming': Cmd<{
+    structure: Ref;
+    on?: boolean;
+    view?: 'auto' | 'selection' | 'camera-target';
+    radius?: number;
+    detail?: number;
+    channels?: StreamChannels;
+    retry?: boolean;
+  }>;
+  'volume.color-from': Cmd<{ ref: Ref; source: Ref | null }>;
+  'volume.transform': Cmd<{ ref: Ref; matrix: Mat4 }>;
+  'volume.list': Cmd<NoArgs, readonly { ref: Ref; label: string }[]>;
+
+  // particles
+  'particles.set-targets': Cmd<{ ref: Ref; targets: object }>;
+  'particles.set-frame': Cmd<{ ref: Ref; frame: number }>;
+  'particles.play': Cmd<{ ref: Ref }>;
+  'particles.stop': Cmd<{ ref: Ref }>;
+  'particles.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+  'particles.remove': Cmd<{ ref: Ref }>;
+
+  // shape
+  'shape.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+  'shape.update': Cmd<{ ref: Ref; params: object }>;
+  'shape.remove': Cmd<{ ref: Ref }>;
+
+  // state (the raw state tree)
+  'state.get': Cmd<{ ref?: Ref }, object>;
+  /** One step; `force` retries a failed cell (not a step); an Update of a failed cell is refused. */
+  'state.update': Cmd<{ ref: Ref; path?: string; params: object; force?: boolean }>;
+  'state.apply': Cmd<{ parent: Ref; transformer: string; params?: object }, { ref: Ref }>;
+  'state.run-action': Cmd<{ ref: Ref; action: string; params?: object }>;
+  'state.remove': Cmd<{ ref: Ref }>;
+  'state.set-visibility': Cmd<{ selector: string; visible: boolean }>;
+
+  // clipping
+  'clipping.add': Cmd<{ target?: TargetInput; params?: object }, { ref: Ref }>;
+  'clipping.update': Cmd<{ ref: Ref; params: object }>;
+  'clipping.remove': Cmd<{ ref: Ref }>;
+  'clipping.clear': Cmd<NoArgs>;
+  'clipping.list': Cmd<NoArgs, readonly { ref: Ref; label: string }[]>;
+  'clipping.keep-whole': Cmd<{ ref: Ref; on: boolean }>;
+  'clipping.release': Cmd<{ ref: Ref }>;
+  'clipping.show-cut': Cmd<{ ref: Ref; on: boolean }>;
+
+  // move (the handles; the transform is `structure.transform`, `volume.transform`)
+  'move.start': Cmd<{ ref: Ref }>;
+  'move.end': Cmd<NoArgs>;
+
+  // animation
+  'animation.play': Cmd<{ name?: string; params?: object }>;
+  'animation.stop': Cmd<NoArgs>;
+  'animation.set': Cmd<{ name: string; params?: object }>;
+
+  // sequence: chains, tracks, colors commit; follow, legend, style are view.
+  'sequence.set-chains': Cmd<SequenceChains>;
+  'sequence.follow': Cmd<{ on: boolean }>;
+  'sequence.set-legend': Cmd<{ visible: boolean }>;
+  'sequence.set-style': Cmd<{ style: 'none' | 'text' | 'tracks' }>;
+  'sequence.add-track': Cmd<{ structure?: Ref; track: string; params?: object }>;
+  'sequence.remove-track': Cmd<{ structure?: Ref; track: string }>;
+  'sequence.set-colors': Cmd<{ structure?: Ref; theme: string; params?: object }>;
+
+  // canvas: `set` is the look (commit); backend and XR are the device's.
+  'canvas.set': Cmd<{ view?: string; look: CanvasLookPatch }>;
+  'canvas.set-backend': Cmd<{ backend: 'auto' | 'webgpu' | 'webgl2' | 'webgl1' }>;
+  'canvas.toggle-xr': Cmd<{ on: boolean }>;
+
+  // view: the shell's navigation (`needs: ['page']`); never a step.
+  'view.open': Cmd<{ view: string; section?: string; context?: object }>;
+  'view.show-section': Cmd<{ view: string; section: string }>;
+  'view.back': Cmd<NoArgs>;
+  'view.close': Cmd<{ pane: string }>;
+  'view.pop-out': Cmd<{ pane: string }>;
+  'view.dock': Cmd<{ pane: string }>;
+  'view.expand': Cmd<{ on?: boolean }>;
+  'view.fullscreen': Cmd<{ on?: boolean }>;
+  'view.reset-layout': Cmd<NoArgs>;
+  'view.show-tabs': Cmd<{ on?: boolean }>;
+  'view.next-theme': Cmd<NoArgs>;
+
+  // export (output)
+  'export.image': Cmd<ImageRequest, ImageResult>;
+  'export.copy-image': Cmd<ImageRequest>;
+  'export.viewport': Cmd<{ view?: string }, SavedFile>;
+  /** A view effect. */
+  'export.load-viewport': Cmd<{ file: File | Uint8Array }>;
+
+  // history
+  'history.undo': Cmd<NoArgs>;
+  'history.redo': Cmd<NoArgs>;
+  /** History's Undo to and Redo to. */
+  'history.go': Cmd<{ step: number }>;
+
+  // settings (preferences; no undo step)
+  'settings.get': Cmd<{ area?: string }, object>;
+  /** An area per group of the Settings page: `device`, `layout`, `keys`, a feature's group. */
+  'settings.set': Cmd<{ area: 'device' | 'layout' | 'keys' | (string & {}); values: object }>;
+
+  // storage
+  'storage.list': Cmd<NoArgs, readonly { store: string; id?: string; bytes: number; time: number }[]>;
+  /** Forgetting `settings` resets the running values. */
+  'storage.forget': Cmd<{ store: string; id?: string }>;
+  /** Forget everything: the only one that asks. */
+  'storage.clear': Cmd<{ confirm?: boolean }>;
+
+  // help
+  'help.show': Cmd<{ topic?: string }>;
+}
 ```
 
 The Density row's eye is `volume.set-streaming { on }`; a changed request keeps the old density until the new one
@@ -215,7 +545,9 @@ type StructErrorCode = 'invalid' | 'blocked' | 'unavailable' | 'not-found' | 'am
 to it (packages.md):
 
 ```ts
-plugin.commands.run<R>(id: string, args?: object, options?: RunOptions): Promise<StructResult<R>>;
+// Typed by the command table: required args where the command has a required field, the result by id, a dry run's
+// value (`SceneDiff`, or `ExportPlan` for `export.image`) when `{ dryRun: true }`; an extension's id is untyped.
+plugin.commands.run<K extends string, O extends RunOptions = RunOptions>(id: K, ...rest: RunRest<K, O>): Promise<StructResult<RunResult<K, O>>>;
 plugin.commands.group<R>(label: string, fn: () => Promise<R>): Promise<StructResult<R>>;   // one history step
 plugin.commands.describe(id: string): { available: true } | { available: false; reason: string } | undefined;
 interface RunOptions {
@@ -424,8 +756,8 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
      no editor claims; slice 1. The form already draws every type, nested.
   4. Several keys per command, the menu's group minimum and placement, a failed run's hint and `field`, per-choice
      `when`: with the slices that draw them (packages.md's table).
-- The generated typed helpers need a build step or a typed command map per feature (`defineCommands` returning a
-  typed record).
+- The generated typed helpers come from the typed command map (`StructCommands`, above; a feature's own by
+  `defineCommands` returning a typed record): `plugin.api.<area>.<camelCase verb>` is a mapped type, no build step.
 - Every feature's commands are tested headless: params validated, `when`, results, the effect checked against what
   changed, undo of each `commit` command (a conformance suite over the registry).
 - Edge cases covered: EC-1…13, EC-20…23, EC-130…134, EC-240, EC-242, EC-244, EC-246, EC-248…251.
