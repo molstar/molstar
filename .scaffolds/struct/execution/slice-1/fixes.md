@@ -14,11 +14,16 @@
   the base (graphics untouched by the lane): an order dependence between its tests. Done when: green under four seeds.
 - **A tooltip shown follows the pointer to the next item** (the author, 2026-11-25, every surface with tips: "once a
   tooltip is shown and user moves to the next item, it should show immediately ... not "disappear and wait again"").
-  `@molstar/ui`'s `installTooltips` (`components/tooltip/tooltip.ts`, `show`) waits `ShowDelayMs` for every new anchor;
-  while a tip is shown, or within a short grace after it hides (about 300 ms, a constant beside `ShowDelayMs`), the next
-  anchor's tip shows at once (kind: look). The rule: ux-principles.md, section 6. Done when: tests with fake timers, "a
-  tip shown moves to the next item at once", "after the grace the first tip waits again", "focus from the keyboard keeps
-  its own rule"; the tooltip stories checked in a visible pane.
+  The author then: "should prolly have "tooltip groups" for this so it applies selectively". `@molstar/ui`'s
+  `installTooltips` (`components/tooltip/tooltip.ts`, `show`) waits `ShowDelayMs` for every new anchor. A **tooltip
+  group** is the nearest ancestor with `data-tip-group`, else an implicit one: `role="toolbar"`, `menu`, `menubar`,
+  `listbox`, `tree`, `tablist`, `grid`, a list's rows. While a tip is shown, or within a short grace after it hides
+  (about 300 ms, a constant beside `ShowDelayMs`), the next anchor **in the same group** shows at once; another
+  group's, or one with none, waits (kind: look). `data-tip-group="none"` opts a container out. The rule:
+  ux-principles.md, section 6; ui's tooltip `_spec`. Done when: tests with fake timers, "a tip moves to the next item
+  of its group at once", "a tip in another group waits", "after the grace the group's first tip waits again", "an
+  implicit group (a toolbar's role) hands off", "focus from the keyboard keeps its own rule"; the tooltip stories
+  (a toolbar, a tree, a toolbar beside a list) checked in a visible pane.
 - **plugin.api's count depends on order** (SECSTORE's shuffled run, 2026-11-25, `packages/struct/plugin`).
   `src/_test/api.test.ts` expects `count: 1`, which holds only in file order; fails with `--sequence.shuffle
   --sequence.seed=1795632797636` (CORE's test, untouched by the lane). Done when: green under that seed and three more.
