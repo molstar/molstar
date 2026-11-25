@@ -1,0 +1,338 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The `hover` feature (plugin › Interaction): `plugin.models.hover` (one hover target from every surface) and
+// `plugin.models.highlight` (channels and marks), the label-line registry with the core's lines, the `hover.*` and
+// `highlight.*` commands (transient: never a step), and the one 3D highlight written once a microtask however many
+// changes came (coalesced; `settle` waits for it). The canvas's hover reaches it through its registration with the
+// pointer input; what names a structure that left the scene is cleared.
+
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { PluginContext } from '@molstar/plugin/context';
+import type { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand } from '../../commands/types.js';
+import type { PendingWork, SettleSource } from '../../engine/settle.js';
+import type { InteractionSurface } from '../../events/types.js';
+import { HighlightModel, type StructHighlightModel } from '../../models/highlight.js';
+import { HoverModel, type StructHoverModel } from '../../models/hover.js';
+import { LabelRegistry } from '../../models/hover-labels.js';
+import { optional, Unchanged } from '../../models/scene-edit.js';
+import { engineGranularity } from '../../selection/pick.js';
+import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
+import type { Target, TargetInput } from '../../selection/types.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { CoreLabels, engineLabels } from './labels.js';
+
+declare module '../../commands/types.js' {
+  interface StructModels {
+    /** What is hovered, per surface and view (plugin › Interaction). */
+    readonly hover: StructHoverModel;
+    /** Lit targets by channel, marks by owner (plugin › Interaction › Channels). */
+    readonly highlight: StructHighlightModel;
+  }
+}
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    /** A surface without a canvas pointer (a row, the band, a plot's crosshair) or a host sets the hover. */
+    'hover.set': Cmd<{ target: TargetInput | null; surface?: string }>;
+    /** A surface's hover, or every surface's. */
+    'hover.clear': Cmd<{ surface?: string }>;
+    'highlight.set': Cmd<{ channel: string; target: TargetInput }>;
+    /** A channel, or every commanded channel. */
+    'highlight.clear': Cmd<{ channel?: string }>;
+    /** A plot's box: one owner, two tones. */
+    'highlight.mark': Cmd<{ owner: string; target: TargetInput; tone?: 'primary' | 'secondary'; dim?: boolean }>;
+    /** Closing a pane clears its owner's marks. */
+    'highlight.unmark': Cmd<{ owner: string; target?: TargetInput }>;
+  }
+}
+
+/** Internal: the hover model with its writes (the commands', the pointer's). */
+interface Models {
+  readonly hover: HoverModel;
+  readonly highlight: HighlightModel;
+}
+
+const read = (targets: StructTargetReader, input: TargetInput): Target =>
+  typeof input === 'string' ? targets.read(input) : input;
+
+function hoverCommands(ctx: StructFeatureContext): StructCommand[] {
+  const m = () => ctx.models as unknown as Models;
+  const target = () => PD.Value<TargetInput>('selection');
+  const base = { category: 'Highlight', effect: 'transient', safe: true, record: false } as const;
+  const changed = (yes: boolean, message: string) => (yes ? { changed: true, message } : Unchanged(message));
+  return [
+    {
+      ...base,
+      id: 'hover.set',
+      title: 'Hover',
+      params: () => ({ target: PD.Value<TargetInput | null>(null), surface: optional(PD.Text('command')) }),
+      run: async (a: { target: TargetInput | null; surface?: string }) => {
+        const t = a.target === null ? undefined : read(ctx.targets as StructTargetReader, a.target);
+        return changed(m().hover.set(a.surface ?? 'command', t), t ? 'Hovered' : 'Hover left');
+      },
+    },
+    {
+      ...base,
+      id: 'hover.clear',
+      title: 'Clear the hover',
+      params: () => ({ surface: optional(PD.Text('command')) }),
+      run: async (a: { surface?: string }) => changed(m().hover.clear(a.surface), 'Hover left'),
+    },
+    {
+      ...base,
+      id: 'highlight.set',
+      title: 'Highlight',
+      params: () => ({ channel: PD.Text('preview'), target: target() }),
+      run: async (a: { channel: string; target: TargetInput }) =>
+        changed(
+          m().highlight.set(a.channel, read(ctx.targets as StructTargetReader, a.target)),
+          `Highlighted (${a.channel})`,
+        ),
+    },
+    {
+      ...base,
+      id: 'highlight.clear',
+      title: 'Clear a highlight',
+      params: () => ({ channel: optional(PD.Text('preview')) }),
+      run: async (a: { channel?: string }) => changed(m().highlight.clear(a.channel), 'Highlight cleared'),
+    },
+    {
+      ...base,
+      id: 'highlight.mark',
+      title: 'Mark',
+      params: () => ({
+        owner: PD.Text('host'),
+        target: target(),
+        tone: optional(PD.Select<'primary' | 'secondary'>('primary', PD.arrayToOptions(['primary', 'secondary']))),
+        dim: optional(PD.Boolean(false)),
+      }),
+      run: async (a: { owner: string; target: TargetInput; tone?: 'primary' | 'secondary'; dim?: boolean }) =>
+        changed(
+          m().highlight.mark(a.owner, read(ctx.targets as StructTargetReader, a.target), a.tone, a.dim),
+          'Marked',
+        ),
+    },
+    {
+      ...base,
+      id: 'highlight.unmark',
+      title: 'Unmark',
+      params: () => ({ owner: PD.Text('host'), target: optional(target()) }),
+      run: async (a: { owner: string; target?: TargetInput }) =>
+        changed(
+          m().highlight.unmark(
+            a.owner,
+            a.target === undefined ? undefined : read(ctx.targets as StructTargetReader, a.target),
+          ),
+          'Unmarked',
+        ),
+    },
+  ] as StructCommand[];
+}
+
+/**
+ * The one 3D highlight (plugin › Interaction › Channels): the channel of the highest priority, its atoms written to
+ * the engine's highlight mark once a microtask however many changes came, and only when what wins changed (its kind,
+ * name and version, and the scene's revision: a scene change redraws, an undo or a redo too). The comparison reads
+ * numbers and names only; what a write makes is the engine's (the level's atoms, its marks).
+ */
+export class MarksWriter implements SettleSource {
+  #scheduled = false;
+  #disposed = false;
+  /** What is drawn: 0 nothing, 1 the hover, 2 a commanded channel, 3 the marks; its name, version, scene revision. */
+  #kind = 0;
+  #name = '';
+  #version = -1;
+  #scene = -1;
+  /** The scene's revision (raised by every engine update). */
+  scene = 0;
+  /** One wrapper for the engine's call: it copies what it keeps. */
+  readonly #repr: { loci: StructureElement.Loci; repr?: undefined } = { loci: undefined as never };
+  readonly #listeners = new Set<() => void>();
+  readonly #offs: (() => void)[];
+  readonly flush = () => this.#flush();
+  readonly schedule = () => {
+    if (this.#scheduled || this.#disposed) return;
+    this.#scheduled = true;
+    queueMicrotask(this.flush);
+    this.#tell();
+  };
+
+  constructor(
+    private readonly engine: PluginContext,
+    private readonly models: Models,
+    private readonly targets: StructTargetReader,
+    private readonly channels: Readonly<Record<string, { readonly priority: number }>>,
+  ) {
+    this.#offs = [models.highlight.channels.listen(this.schedule), models.highlight.marks.listen(this.schedule)];
+  }
+
+  collect(out: PendingWork[]) {
+    if (this.#scheduled) out.push({ kind: 'derived', label: 'highlight: marks' });
+  }
+
+  onChange(fn: () => void) {
+    this.#listeners.add(fn);
+    return () => {
+      this.#listeners.delete(fn);
+    };
+  }
+
+  dispose() {
+    this.#disposed = true;
+    for (const off of this.#offs) off();
+    this.#listeners.clear();
+  }
+
+  #priority(channel: string): number {
+    return this.channels[channel]?.priority ?? 0;
+  }
+
+  #tell() {
+    if (this.#listeners.size) for (const fn of this.#listeners) fn();
+  }
+
+  #flush() {
+    this.#scheduled = false;
+    if (this.#disposed) return;
+    const { hover, highlight } = this.models;
+    let kind = 0;
+    let name = '';
+    let top = -Infinity;
+    if (hover.current.value) {
+      kind = 1;
+      top = this.#priority('hover');
+    }
+    if (highlight.own.size)
+      for (const channel of highlight.own.keys()) {
+        const p = this.#priority(channel);
+        if (p > top) [kind, name, top] = [2, channel, p];
+      }
+    if (highlight.marks.value.size && this.#priority('marks') > top) kind = 3;
+    const version = kind === 1 ? hover.version : highlight.version;
+    if (kind !== this.#kind || name !== this.#name || version !== this.#version || this.scene !== this.#scene) {
+      this.#kind = kind;
+      this.#name = name;
+      this.#version = version;
+      this.#scene = this.scene;
+      this.#write(kind, name);
+    }
+    this.#tell();
+  }
+
+  #write(kind: number, name: string) {
+    const h = this.engine.managers.interactivity?.lociHighlights;
+    if (!h) return;
+    if (kind === 0) {
+      h.clearHighlights();
+      return;
+    }
+    h.clearHighlights(true);
+    if (kind === 1) {
+      const hover = this.models.hover;
+      const pick = hover.pick;
+      if (!pick) {
+        const loci = hover.loci();
+        if (loci) this.#draw(h, loci);
+        return;
+      }
+      // the pick as the engine gave it, its level the highlight's: the engine makes the level's atoms
+      const level = engineGranularity(hover.pickLevel);
+      if (h.props.granularity !== level) h.setProps({ granularity: level });
+      this.#repr.loci = pick;
+      h.highlight(this.#repr, true);
+      return;
+    }
+    const highlight = this.models.highlight;
+    if (kind === 2) {
+      const t = highlight.own.get(name);
+      if (t) this.#target(h, t);
+      return;
+    }
+    // every owner's marks: one highlight shows them all (one color in v6)
+    for (const list of highlight.marks.value.values()) for (const m of list) this.#target(h, m.target);
+  }
+
+  #target(h: Highlights, t: Target) {
+    let r: LociResolution;
+    try {
+      r = this.targets.resolveLoci(t);
+    } catch {
+      return;
+    }
+    for (const loci of r.loci.values()) this.#draw(h, loci);
+  }
+
+  #draw(h: Highlights, loci: StructureElement.Loci) {
+    this.#repr.loci = loci;
+    h.highlight(this.#repr, false);
+  }
+}
+
+type Highlights = PluginContext['managers']['interactivity']['lociHighlights'];
+
+export const Hover: StructFeature = {
+  id: 'hover',
+  title: 'Hover and highlight',
+  labels: CoreLabels,
+  models(ctx) {
+    const config = ctx.config.interaction;
+    const labels = new LabelRegistry([...ctx.labels, engineLabels(ctx.engine)], config.labels, (issue) =>
+      ctx.report(issue),
+    );
+    const hover = new HoverModel({
+      engine: ctx.engine,
+      targets: ctx.targets as StructTargetReader,
+      labels,
+      granularity: () => config.granularity.hover,
+      numbering: ctx.config.targets.numbering,
+      viewId: ctx.config.views.defaultId,
+    });
+    const highlight = new HighlightModel(hover);
+    hover.onChange = () => highlight.hoverChanged();
+    return { hover, highlight };
+  },
+  commands: hoverCommands,
+  init(ctx) {
+    const models = ctx.models as unknown as Models;
+    const registration = ctx.input.registerHover(
+      {
+        hover: (e) => models.hover.fromEngine(e),
+        labelOf: (target: Target, surface: InteractionSurface) => models.hover.labelOf(target, surface),
+      },
+      'hover',
+    );
+    models.hover.events = registration;
+    const writer = new MarksWriter(
+      ctx.engine,
+      models,
+      ctx.targets as StructTargetReader,
+      ctx.config.interaction.channels,
+    );
+    models.highlight.writer = writer;
+    const offSettle = ctx.settle.add(writer);
+    // the structures changed (one went, an undo, a redo): what names one no longer there leaves, and the 3D is redrawn
+    const cells = ctx.engine.state.data.cells;
+    const has = (ref: string) => cells.has(ref);
+    const offData = ctx.engineData.listen(() => {
+      models.hover.sync(has);
+      models.highlight.sync(has);
+      writer.scene++;
+      if (models.hover.current.value || models.highlight.own.size || models.highlight.marks.value.size)
+        writer.schedule();
+    });
+    return () => {
+      offData();
+      offSettle();
+      writer.dispose();
+      models.highlight.writer = undefined;
+      registration?.dispose();
+      models.hover.dispose();
+    };
+  },
+};

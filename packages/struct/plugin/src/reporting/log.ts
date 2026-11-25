@@ -88,6 +88,8 @@ export class StructLog {
   readonly #revision = new State(0);
   readonly #issues = new State<readonly StructIssue[]>([]);
   #open = 0;
+  /** Told each entry written and each issue reported (`plugin.events.log`, `.issue`). */
+  observer: { entry(e: StructLogEntry): void; issue(i: StructIssue): void } | undefined = undefined;
 
   constructor(options: StructLogOptions) {
     this.#options = options;
@@ -137,7 +139,9 @@ export class StructLog {
       this.#prune();
     }
     if (key !== undefined) this.#repeats.set(key, entry);
-    return this.#withExtras(entry);
+    const out = this.#withExtras(entry);
+    this.observer?.entry(out);
+    return out;
   }
 
   /** An issue: a log entry in the current open (and the current run, if given), listed in `issues`. */
@@ -152,6 +156,7 @@ export class StructLog {
       ...(issue.hint !== undefined ? { detail: issue.hint } : {}),
     });
     if (ctx.open === this.#open && entry?.count === 1) this.#issues.set([...this.#issues.value, issue]);
+    this.observer?.issue(issue);
     return entry;
   }
 

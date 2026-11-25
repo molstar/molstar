@@ -16,6 +16,7 @@ import { DefaultLookConfig, type LookConfig } from './models/look-config.js';
 import { DefaultSelectionConfig, type SelectionConfig } from './selection/config.js';
 import { type SessionConfig, SessionConfigDefaults } from './session/types.js';
 import { type DataConfig, DataConfigDefaults } from './load/config.js';
+import { type InteractionConfig, InteractionConfigDefaults } from './events/config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
 export type ConfigPatch<T> = {
@@ -102,7 +103,8 @@ export type StructPluginConfig = CoreConfig &
   SelectionConfig &
   SessionConfig &
   LookConfig &
-  DataConfig;
+  DataConfig &
+  InteractionConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -127,15 +129,24 @@ export function CoreConfigDefaults(): CoreConfig {
 
 /** Every item at its default, a fresh value a host edits. */
 export function DefaultStructPluginConfig(): StructPluginConfig {
+  const selection = DefaultSelectionConfig();
+  const interaction = InteractionConfigDefaults();
   return {
     ...CoreConfigDefaults(),
     ...SecurityConfigDefaults(),
     ...PersistenceConfigDefaults(),
     ...DefaultSceneConfig(),
-    ...DefaultSelectionConfig(),
+    ...selection,
     ...SessionConfigDefaults(),
     ...DefaultLookConfig(),
     ...DataConfigDefaults(),
+    // `config.interaction`: the selection's items (click mode, select granularity) and the interaction's, one area
+    events: interaction.events,
+    interaction: {
+      ...selection.interaction,
+      ...interaction.interaction,
+      granularity: { ...selection.interaction.granularity, ...interaction.interaction.granularity },
+    },
   };
 }
 

@@ -236,3 +236,37 @@ export const wrongParam: StructOverrides = {
   // @ts-expect-error: a behavior's params are typed
   'scene.behavior.properties-on-load': { params: { properties: 'p' } },
 };
+
+// `plugin.events` and `plugin.on` are typed by kind and read-only; the bindings and the hover commands are typed.
+export async function eventProbes(plugin: StructPlugin) {
+  plugin.events.hover.subscribe((e) => void e.target?.structures);
+  plugin.on('click', (e) => void (e.count === 2 && e.command), { surface: 'canvas', modifiers: { shift: true } });
+  // @ts-expect-error: no event kind 'hovr'
+  plugin.on('hovr', () => {});
+  // @ts-expect-error: a click event has no `phase` (a drag's)
+  plugin.on('click', (e) => void e.phase);
+  // @ts-expect-error: the filter's surface is a string
+  plugin.on('hover', () => {}, { surface: 1 });
+  // @ts-expect-error: a stream is read-only: no `next`
+  plugin.events.click.next(undefined as never);
+  // @ts-expect-error: `plugin.events` is read-only
+  plugin.events.hover = plugin.events.click;
+  void plugin.events.ext.anvil.done.subscribe(() => {});
+
+  await plugin.behaviors.update('core.behavior.pointer-bindings', { table: { 'canvas.click@select': null } });
+  // @ts-expect-error: a binding is a command id or null
+  await plugin.behaviors.update('core.behavior.pointer-bindings', { table: { 'canvas.click': 1 } });
+
+  await plugin.commands.run('hover.set', { target: null, surface: 'sequence' });
+  // @ts-expect-error: `hover.set` needs its target (or null)
+  await plugin.commands.run('hover.set', { surface: 'sequence' });
+  // @ts-expect-error: a mark's tone is primary or secondary
+  await plugin.commands.run('highlight.mark', { owner: 'pae', target: 'A:1', tone: 'tertiary' });
+  // @ts-expect-error: `highlight.set` names its channel
+  await plugin.commands.run('highlight.set', { target: 'A:1' });
+
+  const h = plugin.models.hover.current.value;
+  void h?.lines[0]?.format;
+  // @ts-expect-error: the hover state is read-only
+  if (h) h.label = '';
+}

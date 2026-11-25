@@ -852,6 +852,30 @@ export const DataCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The interaction's (plugin › Interaction, plugin › Events › Bindings). */
+export const InteractionCodes = {
+  'struct.binding.missing-command': {
+    class: 'issue',
+    message: 'Pointer bindings skipped, their commands not composed: {bindings}',
+    when: "a host's or a person's pointer bindings naming commands the composition lacks: one issue, again when the set changes (EC-390)",
+  },
+  'struct.pointer.hover-taken': {
+    class: 'issue',
+    message: '"{owner}" cannot take the hover: "{by}" has it',
+    when: 'a second hover sink registered with the pointer input: refused, the first keeps it',
+  },
+  'struct.label.slow': {
+    class: 'issue',
+    message: 'Label line "{id}" over {budget} ms {times} times: off for this session',
+    when: 'a label provider past `config.interaction.labels.budgetMs` three hovers in a row',
+  },
+  'struct.label.threw': {
+    class: 'issue',
+    message: 'The label line "{id}" failed: {message}',
+    when: 'a label provider threw: its line is left out of that hover, said once per provider',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -867,6 +891,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...LookCodes,
   ...BehaviorCodes,
   ...DataCodes,
+  ...InteractionCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */
