@@ -18,6 +18,7 @@ import type {
   EditorContribution,
   LazyStructViewerExtension,
   PlaceContext,
+  PlaceContribution,
   StructViewerExtension,
 } from './extensions.js';
 import type { StructStorage } from './persistence.js';
@@ -51,21 +52,6 @@ export interface ToolbarItem {
   where?: 'pill' | 'more';
 }
 
-/** A section into a closed slot: `home.import`, `export`, `export.image`, `selection`, `canvas`, `animation`, `settings`, `inspector:<kind>`, `scene.other`, `selection-bar`, `node-menu:<kind>`, `toolbar.canvas`. */
-export interface SlotContribution {
-  slot: string;
-  id: string;
-  title?: string;
-  view: ViewRenderer<PlaceContext>;
-}
-
-/** A part of a scene-tree row (`scene.row:<kind>`): an eye, a badge, a value. */
-export interface RowContribution {
-  kind: string;
-  id: string;
-  view: ViewRenderer<PlaceContext & { node: Ref }>;
-}
-
 export interface StructViewerSpec {
   layout?: {
     /** 'auto': desktop, or compact under the widths below; `embedded` is the host's choice only. */
@@ -91,9 +77,8 @@ export interface StructViewerSpec {
   cards: ViewerCard[];
   /** One pill: spin, mode · camera, expand · illumination, canvas settings · more. */
   toolbar: ToolbarItem[];
-  /** The built-ins, then extensions' by order. */
-  sections: SlotContribution[];
-  rows: RowContribution[];
+  /** The built-ins' parts in the one list of places an extension uses too; the built-ins, then extensions' by order. */
+  places: PlaceContribution[];
   /** The one editor registry. */
   editors: EditorContribution[];
   extensions?: (StructViewerExtension | LazyStructViewerExtension)[];

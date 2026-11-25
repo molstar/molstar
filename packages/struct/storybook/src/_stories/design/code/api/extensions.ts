@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An extension's viewer part and the one list of places it may use, each a contract (what it gives, what the default
-// UI draws, its lifecycle); the one editor registry. Follows the extensions design (The places), the composition design
-// (The viewer spec, closed slots) and the commands design (Parameter UI everywhere).
+// An extension's viewer part and the one list of places it and the default UI use, each a contract (what it gives, what
+// the default UI draws, its lifecycle); the one editor registry. Follows the extensions design (The places), the
+// composition design (The viewer spec, closed places) and the commands design (Parameter UI everywhere).
 
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { CommandFieldView, CommandFormView } from '@molstar/ui/components/command-menu/types';
@@ -160,7 +160,51 @@ export interface SettingsSectionPlace {
   view: ViewRenderer<PlaceContext>;
 }
 
-/** The one list of places (registry entries and editors are their own entries). */
+/** A folded section of the Selection tab, the Canvas card or the Animation card. */
+export interface SectionPlace {
+  place: 'selection-section' | 'canvas-section' | 'animation-section';
+  id: string;
+  title?: string;
+  view: ViewRenderer<PlaceContext>;
+}
+
+/** A part of a scene-tree row, by node kind: an eye, a badge, a value. */
+export interface SceneRowPartPlace {
+  place: 'scene-row-part';
+  kind: string;
+  id: string;
+  view: ViewRenderer<PlaceContext & { node: Ref }>;
+}
+
+/** An action in the selection bar, after the built-in ones. */
+export interface SelectionBarPlace {
+  place: 'selection-bar';
+  id: string;
+  title?: string;
+  view: ViewRenderer<PlaceContext>;
+}
+
+/** Rows of a node kind's menu, after the built-in ones. */
+export interface NodeMenuPlace {
+  place: 'node-menu';
+  kind: string;
+  id: string;
+  title?: string;
+  view: ViewRenderer<PlaceContext & { node: Ref }>;
+}
+
+/** An item of the canvas toolbar, in the pill or under More. */
+export interface CanvasToolbarPlace {
+  place: 'canvas-toolbar';
+  id: string;
+  title?: string;
+  view: ViewRenderer<PlaceContext>;
+}
+
+/**
+ * The one list of places, the default UI's parts and an extension's alike (registry entries and editors are their own
+ * entries).
+ */
 export type PlaceContribution =
   | SceneRowPlace
   | InspectorSectionPlace
@@ -177,7 +221,12 @@ export type PlaceContribution =
   | PalettePrefixPlace
   | SequenceTrackPlace
   | LabelLinePlace
-  | SettingsSectionPlace;
+  | SettingsSectionPlace
+  | SectionPlace
+  | SceneRowPartPlace
+  | SelectionBarPlace
+  | NodeMenuPlace
+  | CanvasToolbarPlace;
 
 /** A scene row with its extension's models typed. */
 export declare function sceneRow<M = Readonly<Record<string, unknown>>>(
