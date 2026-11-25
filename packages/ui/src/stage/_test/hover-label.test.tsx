@@ -34,7 +34,11 @@ beforeEach(() => {
     return 0;
   };
 });
+// Every mounted label's disposer: its scroll listener is on the document, so one left behind counts in a later test.
+let disposers: (() => void)[] = [];
 afterEach(() => {
+  for (const d of disposers) d();
+  disposers = [];
   document.body.innerHTML = '';
   for (let i = 0; i < 4 && queue.length; i++) frame();
   DomHost.requestAnimationFrame = host;
@@ -46,6 +50,7 @@ async function mount(placement: 'corner' | 'cursor', initial: readonly HoverLine
   document.body.append(area);
   const lines = new State<readonly HoverLine[]>(initial);
   const dispose = render(() => <HoverLabel model={{ lines }} area={() => area} placement={placement} />, area);
+  disposers.push(dispose);
   // The pointer's listeners attach once the label is in the page (a microtask).
   await Promise.resolve();
   const label = area.querySelector<HTMLElement>('[data-placement]')!;
