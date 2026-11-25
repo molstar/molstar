@@ -511,6 +511,26 @@
       }
     },
     {
+      "includes": ["packages/struct/**", "!packages/struct/plugin/src/engine/bridge.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["rxjs", "rxjs/**"],
+                    "message": "rxjs only in src/engine/bridge.ts (plugin, Engine bridge)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/ai/src/threads/**", "!packages/ai/src/threads/**/_test/**"],
       "linter": {
         "rules": {

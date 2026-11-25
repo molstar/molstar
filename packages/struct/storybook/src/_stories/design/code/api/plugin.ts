@@ -93,6 +93,7 @@ export interface PendingWork {
     | 'property'
     | 'focus'
     | 'streaming'
+    | 'scheduled'
     | 'derived'
     | 'frame';
   label: string;

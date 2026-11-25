@@ -262,6 +262,9 @@
       "path": "./packages/seq/viewer"
     },
     {
+      "path": "./packages/struct/plugin"
+    },
+    {
       "path": "./packages/seq/examples"
     },
     {
