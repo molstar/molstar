@@ -39,13 +39,16 @@ import {
   type LazyStructExtension,
   type Ref,
   lazy,
+  Look,
   MinimalStructPluginSpec,
   MmcifFormat,
   Representation,
   Scene,
   Structure,
   type StructBehavior,
+  type StructCommand,
   type StructExtension,
+  type StructFeature,
   type StructPluginConfigPatch,
   type StructPluginSpec,
 } from '../api/index.js';
@@ -283,4 +286,46 @@ export async function exampleBehaviors() {
 
   // What failed, as a host's own list reads it.
   return plugin.models.behaviors.subscribe((list) => console.log(list.filter((b) => b.state === 'failed')));
+}
+
+// The look feature narrowed: no engine presets wrapped (the pure catalog only), one preset of the host's beside it.
+export function MyLookSpec(): StructPluginSpec {
+  const minimal = MinimalStructPluginSpec();
+  return {
+    ...minimal,
+    features: minimal.features.map((f) =>
+      'id' in f && f.id === 'look' ? Look.with({ wrapped: false, presets: [CartoonPreset] }) : f,
+    ),
+  };
+}
+
+declare const rederive: (signal: AbortSignal) => Promise<void>;
+declare const openAsItsFile: StructCommand;
+
+// A built-in feature's context: work inside every lane run, and a read judged in a narrower scope.
+export const Derived: StructFeature = {
+  id: 'derived',
+  title: 'Derived cells',
+  commands: (ctx) => {
+    // The commands the plugin runs; a `group` composes others in one history step.
+    void ctx.commands.group('Both', async (scope) => scope.run('look.reset'));
+    return [openAsItsFile];
+  },
+  init: (ctx) => {
+    // Kept derived in the same transaction and step as the run that moved what it follows; undone with it.
+    const off = ctx.runs.finish(rederive);
+    // A read judged as the file's, never wider than the run's: an open reads as its file.
+    void ctx.runs.narrow({ origin: 'file' }, async () => undefined);
+    return off;
+  },
+};
+
+export function compileProbes() {
+  // @ts-expect-error `wrapped` is a boolean: the engine's presets are on or off.
+  Look.with({ wrapped: 'no' });
+  // @ts-expect-error a step's `label` is text: "Preset: <title>".
+  const wrongLabel: ReturnType<StructCommand['run']> = Promise.resolve({ label: 3 });
+  // @ts-expect-error `replacesData` is a flag, not a reason.
+  const wrongFlag: Pick<StructCommand, 'replacesData'> = { replacesData: 'a step' };
+  return { wrongLabel, wrongFlag };
 }

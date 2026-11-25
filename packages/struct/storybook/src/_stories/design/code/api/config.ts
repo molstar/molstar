@@ -243,6 +243,8 @@ export interface StructPluginConfig {
     inlineMaxBytes: number;
     /** 'asset': a non-serializable input's bytes saved as an asset when at hand; 'placeholder': "not saved", re-supplied. */
     unsavedInputs: 'asset' | 'placeholder';
+    /** Off: a URL asset's request headers and body (a token) are not saved (`struct.session.request-dropped`). */
+    keepRequestHeaders: boolean;
   };
   snapshot: {
     /** data, scene, camera; changed beside Add. */

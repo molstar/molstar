@@ -75,6 +75,10 @@ export interface TargetReader {
   normalize(target: Target): Target;
   /** The text form back, where one exists. */
   print(target: Target): string | undefined;
+  /** The composed keywords (the built-in set and each feature's `targets.keywords`). */
+  readonly keywords: readonly TargetKeyword[];
+  /** The composed languages (MolScript, and `QueryLanguages`' PyMOL, VMD and Jmol when composed). */
+  readonly languages: readonly QueryLanguageEntry[];
 }
 
 /** A keyword of the registry (`StructFeature.targets.keywords`). */
@@ -84,11 +88,20 @@ export interface TargetKeyword {
   expression: MolScriptExpression;
 }
 
+/** What a language's `compile` is told: names its text may use besides its words (named selections). */
+export interface QueryCompileOptions {
+  resolveName?(name: string): MolScriptExpression | undefined;
+}
+
 /** A composed query language (`StructFeature.targets.languages`). */
 export interface QueryLanguageEntry {
   id: QueryLanguage;
   title: string;
-  compile(text: string): { expression: MolScriptExpression } | { error: string; offset: number };
+  /** The text compiled, never run; an error carries its offset in the text where the parser says it. */
+  compile(
+    text: string,
+    options?: QueryCompileOptions,
+  ): { expression: MolScriptExpression } | { error: string; offset?: number };
 }
 
 /** Levels a pick is normalized to (the interaction design, Granularity). */

@@ -60,6 +60,8 @@ export interface StructPreset<P extends PD.Params = PD.Params> {
   applies?(facts: StructureFacts): boolean | string;
   /** Pure: no engine, no effects. A wrapped engine preset has none. */
   build?(facts: StructureFacts, values: PD.Values<P>): PresetResult;
+  /** The rule of a preset that applies another (`auto`): the chosen preset's id and params. */
+  choose?(facts: StructureFacts, values: PD.Values<P>): { id: string; params?: object };
   /** An engine preset applied for real (no hover preview, no dry run). */
   wrapped?: boolean;
 }
