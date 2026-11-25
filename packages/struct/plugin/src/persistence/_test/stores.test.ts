@@ -136,7 +136,7 @@ describe('each store round-trips', () => {
   it('F-SESS-9: the light restore is kept and replaced when on', async () => {
     const p = part({
       storage: memoryStorage(),
-      config: { ...DefaultPersistConfig, restore: { enabled: true, maxBytes: 100 } },
+      config: { ...DefaultPersistConfig, restore: { maxBytes: 100 } },
     });
     expect(await p.stores.writeRestore({ scene: 1 })).toBe(true);
     expect(await p.stores.writeRestore({ scene: 2 })).toBe(true);
@@ -299,7 +299,7 @@ describe('failures', () => {
 
   it('EC-295: the light restore past its budget is not kept, said once, and the previous one removed', async () => {
     const storage = memoryStorage();
-    const p = part({ storage, config: { ...DefaultPersistConfig, restore: { enabled: true, maxBytes: 20 } } });
+    const p = part({ storage, config: { ...DefaultPersistConfig, restore: { maxBytes: 20 } } });
     await p.stores.writeRestore({ a: 1 });
     expect(await p.stores.writeRestore({ a: 'x'.repeat(30) })).toBe(false);
     expect(await p.stores.writeRestore({ a: 'x'.repeat(30) })).toBe(false);

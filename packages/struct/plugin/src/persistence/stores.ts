@@ -32,7 +32,8 @@ export interface PersistConfig {
   readonly sessions: { readonly enabled: boolean; readonly max: number; readonly maxBytes: number };
   /** `reread`: last write wins per key, the other tab re-reads; `off`: each tab keeps its own until reload. */
   readonly crossTab: 'reread' | 'off';
-  readonly restore: { readonly enabled: boolean; readonly maxBytes: number };
+  /** The light restore: written when `core.behavior.keep-light` is on, at most `maxBytes`. */
+  readonly restore: { readonly maxBytes: number };
   readonly settings: { readonly maxBytes: number };
   readonly keymap: { readonly maxBytes: number };
   readonly layout: { readonly maxBytes: number };
@@ -46,7 +47,7 @@ const MB = 1024 * KB;
 export const DefaultPersistConfig: PersistConfig = {
   sessions: { enabled: false, max: 20, maxBytes: 500 * MB },
   crossTab: 'reread',
-  restore: { enabled: false, maxBytes: 10 * MB },
+  restore: { maxBytes: 10 * MB },
   settings: { maxBytes: 64 * KB },
   keymap: { maxBytes: 16 * KB },
   layout: { maxBytes: 16 * KB },
@@ -333,7 +334,7 @@ export class StructStores {
    */
   writeRestore(value: unknown): Promise<boolean> {
     return this.enqueue(async () => {
-      if (!this.config.restore.enabled || this.inMemory) return false;
+      if (this.inMemory) return false;
       const bytes = sizeOf(value);
       if (bytes > this.config.restore.maxBytes) {
         await this.safely(() => this.storage.remove(this.key('restore')));

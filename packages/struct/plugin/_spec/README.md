@@ -693,56 +693,56 @@ The core's `config.<area>.<item>` (`CoreConfig`, `src/config.ts`); each area's t
 defaults `DefaultStructPluginConfig()` at its merge. A spec's patch is applied by item at any depth (lists and functions
 whole).
 
-| Item                                                         | Default                                                                                 |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`     | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                            |
-| `config.views.max`, `defaultId`                              | 1; `'main'`                                                                             |
-| `config.engine.behaviors`                                    | `'features'`                                                                            |
-| `config.history.limit`                                       | 10 steps keep their checkpoint                                                          |
-| `config.history.maxCheckpointBytes`                          | 200 MB, estimated retained heap                                                         |
-| `config.history.applyBudgetMs`                               | 500                                                                                     |
-| `config.preview.maxAtoms`                                    | 500,000                                                                                 |
-| `config.keybindings`                                         | none                                                                                    |
-| `config.commands.checkEffects`                               | on, unless a production build                                                           |
-| `config.behaviors.maxDepth`                                  | 8 runs deep from one occurrence (plugin › Behaviors › Origin)                           |
-| `config.reporting.tasks.showAfterMs`                         | 500                                                                                     |
-| `config.reporting.log.max`, `debug`, `mergeRepeats`          | 1,000; off; `'per-run'`                                                                 |
-| `config.reporting.toast.minSeverity`, `holdMs`               | `'warning'`; 4,000                                                                      |
-| `config.scene.current.rule`                                  | `named`, `focused`, `selection`, `visible`                                              |
-| `config.scene.facts.lazy`                                    | true                                                                                    |
-| `config.scene.visibilityUndoable`                            | true                                                                                    |
-| `config.scene.switch.emptyComponents`                        | `keep`                                                                                  |
-| `config.component.fromSelection.maxRanges`                   | 1,000                                                                                   |
-| `config.component.reresolveOnFrame`                          | false                                                                                   |
-| `config.camera.historySize`                                  | 20                                                                                      |
-| `config.camera.durationMs`                                   | 250                                                                                     |
-| `config.security.host`                                       | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                |
-| `config.security.app`, `embedded`, `node`, `test`            | plugin › Security › Defaults                                                            |
-| `config.security.base`, `root`, `dataUrlMaxBytes`            | none; none; 16 MB                                                                       |
-| `config.security.bounds.*`, `linkCommands`                   | plugin › Security › Bounds; `'safe'`                                                    |
-| `config.persist.*`                                           | plugin › Persistence › Stores (sessions off, restore off, `crossTab: 'reread'`, 500 ms) |
-| `config.targets.numbering`, `defaultLanguage`                | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                             |
-| `config.targets.ambiguous`, `cache.size`                     | `'ask'`; 256 resolved targets                                                           |
-| `config.selection.historySize`, `additions.limit`            | 10; 64                                                                                  |
-| `config.selection.saveNamed.onExisting`, `measureFrom`       | `'replace'`; `'additions'`                                                              |
-| `config.selection.aroundRadius`                              | 5 Å                                                                                     |
-| `config.interaction.clickMode`, `granularity.select`         | `'interact'`; `'residue'` (the interaction feature owns the rest of `interaction`)      |
-| `config.focus.history.limit`, `radius`, `frame`              | 10; 5 Å; on                                                                             |
-| `config.session.form`, `maxHeldBytes`, `include`             | `'auto'` (an archive when a file is held); 1 GiB; every level                           |
-| `config.session.stepForm`, `fullRatio`                       | `'patch'`; 0.5 of the base's nodes                                                      |
-| `config.session.encoding`, `inlineMaxBytes`                  | `'auto'` (MessagePack past it); 64 kB                                                   |
-| `config.session.unsavedInputs`, `keepRequestHeaders`         | `'asset'` (`'placeholder'`: saved "not saved"); false                                   |
-| `config.snapshot.include`, `playDelayMs`, `restoreMs`        | data, scene, camera; 1,500; 5,000                                                       |
-| `config.presets.defaultRepresentation`, `defaultHierarchy`   | `'auto'`; `'default'` (a load's)                                                        |
-| `config.presets.auto.sizeThresholds`, `gapRatio`             | `'engine'`; 3 residues per gap                                                          |
-| `config.presets.auto.qualityTheme`, `qualityThemeName`       | on; `'plddt-confidence'`                                                                |
-| `config.presets.applyMode`, `preview`                        | `'keep-mine'`; on                                                                       |
-| `config.presets.saved`, `omit`                               | none; none                                                                              |
-| `config.themes.palette.default`, `legacy`                    | `'default'`; `'standard'`                                                               |
-| `config.themes.swatches.extra`                               | white, light grey, grey, dark grey, black                                               |
-| `config.themes.preview.maxElements`, `budgetMs`, `cacheSize` | 512; 4; 256                                                                             |
-| `config.themes.layers.maxPerStructure`, `samePlace`          | 64 (a warning); `'replace'`                                                             |
-| `config.themes.someApplicable`, `annotations`                | `'listed'`; uncertainty, secondary structure, sequence, residue name                    |
+| Item                                                         | Default                                                                                                                     |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`     | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                                                                |
+| `config.views.max`, `defaultId`                              | 1; `'main'`                                                                                                                 |
+| `config.engine.behaviors`                                    | `'features'`                                                                                                                |
+| `config.history.limit`                                       | 10 steps keep their checkpoint                                                                                              |
+| `config.history.maxCheckpointBytes`                          | 200 MB, estimated retained heap                                                                                             |
+| `config.history.applyBudgetMs`                               | 500                                                                                                                         |
+| `config.preview.maxAtoms`                                    | 500,000                                                                                                                     |
+| `config.keybindings`                                         | none                                                                                                                        |
+| `config.commands.checkEffects`                               | on, unless a production build                                                                                               |
+| `config.behaviors.maxDepth`                                  | 8 runs deep from one occurrence (plugin › Behaviors › Origin)                                                               |
+| `config.reporting.tasks.showAfterMs`                         | 500                                                                                                                         |
+| `config.reporting.log.max`, `debug`, `mergeRepeats`          | 1,000; off; `'per-run'`                                                                                                     |
+| `config.reporting.toast.minSeverity`, `holdMs`               | `'warning'`; 4,000                                                                                                          |
+| `config.scene.current.rule`                                  | `named`, `focused`, `selection`, `visible`                                                                                  |
+| `config.scene.facts.lazy`                                    | true                                                                                                                        |
+| `config.scene.visibilityUndoable`                            | true                                                                                                                        |
+| `config.scene.switch.emptyComponents`                        | `keep`                                                                                                                      |
+| `config.component.fromSelection.maxRanges`                   | 1,000                                                                                                                       |
+| `config.component.reresolveOnFrame`                          | false                                                                                                                       |
+| `config.camera.historySize`                                  | 20                                                                                                                          |
+| `config.camera.durationMs`                                   | 250                                                                                                                         |
+| `config.security.host`                                       | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                    |
+| `config.security.app`, `embedded`, `node`, `test`            | plugin › Security › Defaults                                                                                                |
+| `config.security.base`, `root`, `dataUrlMaxBytes`            | none; none; 16 MB                                                                                                           |
+| `config.security.bounds.*`, `linkCommands`                   | plugin › Security › Bounds; `'safe'`                                                                                        |
+| `config.persist.*`                                           | plugin › Persistence › Stores (sessions off, the restore's switch `core.behavior.keep-light`, `crossTab: 'reread'`, 500 ms) |
+| `config.targets.numbering`, `defaultLanguage`                | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                                                                 |
+| `config.targets.ambiguous`, `cache.size`                     | `'ask'`; 256 resolved targets                                                                                               |
+| `config.selection.historySize`, `additions.limit`            | 10; 64                                                                                                                      |
+| `config.selection.saveNamed.onExisting`, `measureFrom`       | `'replace'`; `'additions'`                                                                                                  |
+| `config.selection.aroundRadius`                              | 5 Å                                                                                                                         |
+| `config.interaction.clickMode`, `granularity.select`         | `'interact'`; `'residue'` (the interaction feature owns the rest of `interaction`)                                          |
+| `config.focus.history.limit`, `radius`, `frame`              | 10; 5 Å; on                                                                                                                 |
+| `config.session.form`, `maxHeldBytes`, `include`             | `'auto'` (an archive when a file is held); 1 GiB; every level                                                               |
+| `config.session.stepForm`, `fullRatio`                       | `'patch'`; 0.5 of the base's nodes                                                                                          |
+| `config.session.encoding`, `inlineMaxBytes`                  | `'auto'` (MessagePack past it); 64 kB                                                                                       |
+| `config.session.unsavedInputs`, `keepRequestHeaders`         | `'asset'` (`'placeholder'`: saved "not saved"); false                                                                       |
+| `config.snapshot.include`, `playDelayMs`, `restoreMs`        | data, scene, camera; 1,500; 5,000                                                                                           |
+| `config.presets.defaultRepresentation`, `defaultHierarchy`   | `'auto'`; `'default'` (a load's)                                                                                            |
+| `config.presets.auto.sizeThresholds`, `gapRatio`             | `'engine'`; 3 residues per gap                                                                                              |
+| `config.presets.auto.qualityTheme`, `qualityThemeName`       | on; `'plddt-confidence'`                                                                                                    |
+| `config.presets.applyMode`, `preview`                        | `'keep-mine'`; on                                                                                                           |
+| `config.presets.saved`, `omit`                               | none; none                                                                                                                  |
+| `config.themes.palette.default`, `legacy`                    | `'default'`; `'standard'`                                                                                                   |
+| `config.themes.swatches.extra`                               | white, light grey, grey, dark grey, black                                                                                   |
+| `config.themes.preview.maxElements`, `budgetMs`, `cacheSize` | 512; 4; 256                                                                                                                 |
+| `config.themes.layers.maxPerStructure`, `samePlace`          | 64 (a warning); `'replace'`                                                                                                 |
+| `config.themes.someApplicable`, `annotations`                | `'listed'`; uncertainty, secondary structure, sequence, residue name                                                        |
 
 `config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
 `config.component.reresolveOnFrame` by trajectory playback; the scene model reads the rest. A behavior's on/off and
@@ -751,8 +751,9 @@ params are not config items (plugin › Behaviors › Layers).
 ## Testing
 
 - **`testStructPlugin(options)`** (`@molstar/struct-plugin/testing`): the minimal spec plus the features a test names
-  (or `replace`), its config and overrides, a fixture asset manager, a manual clock. Every test of the package uses it,
-  never a hand-built plugin; one plugin per quick-lane file where the tests can share it.
+  (or `replace`), its config and overrides, a fixture asset manager, a manual clock, a `storage` (one area shared by
+  plugins made in turn). Every test of the package uses it, never a hand-built plugin; one plugin per quick-lane file
+  where the tests can share it.
 - **`fixtureAssets(...names)`**: reads `data/examples/<name>` for a URL whose last segment (or `fixture:<name>`) names
   one; any other URL fails at once ("Not a fixture"). Tests never reach the network.
 - Module state: the quick lane runs three times, one shuffled (`--sequence.shuffle`).

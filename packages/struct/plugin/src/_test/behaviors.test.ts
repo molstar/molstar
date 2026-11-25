@@ -9,11 +9,11 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CommandRunEvent, HistoryEvent, StructBehavior } from '../behaviors/types.js';
 import type { StructModels } from '../commands/types.js';
-import { createStructPlugin, type StructPlugin, type StructPluginInternals } from '../plugin.js';
+import type { StructPlugin, StructPluginInternals } from '../plugin.js';
 import { MemoryStorageArea, memoryStorage } from '../persistence/storage.js';
-import { MinimalStructPluginSpec, type StructExtension, type StructOverrides } from '../spec.js';
+import type { StructExtension, StructOverrides } from '../spec.js';
 import { storesOf } from '../features/settings/index.js';
-import { fixtureAssets, testStructPlugin } from '../testing.js';
+import { testStructPlugin } from '../testing.js';
 import { behavior, type Probe, probeFeature } from './behaviors-fixture.js';
 import { testFeature } from './fixture.js';
 
@@ -439,18 +439,13 @@ describe('failures and bounds', () => {
 
     // kept by a plugin without it (one with it would drop it at once), read by one with it
     const area = new MemoryStorageArea();
-    const spec = (behaviors: StructBehavior<any>[]) => ({
-      ...MinimalStructPluginSpec(),
-      features: [...MinimalStructPluginSpec().features, probeFeature(behaviors)],
-    });
-    const a = await createStructPlugin(spec([]), { assets: fixtureAssets(), storage: memoryStorage({ area }) });
+    const a = await testStructPlugin({ features: [probeFeature()], storage: memoryStorage({ area }) });
     await a.commands.run('settings.set', {
       area: 'behaviors',
       values: { 'probe.behavior.when': { params: { when: 'never' } } },
     });
     await a.dispose();
-    const b = await createStructPlugin(spec([when]), { assets: fixtureAssets(), storage: memoryStorage({ area }) });
-    plugins.push(b);
+    const b = await make({ features: [probeFeature([when])], storage: memoryStorage({ area }) });
     expect(issues(b, 'struct.settings.dropped')).toHaveLength(1);
     expect(info(b, 'probe.behavior.when')?.params).toEqual({ when: 'first' });
   });
@@ -541,11 +536,8 @@ describe('layers and composition', () => {
   it('three layers: the host’s held for the run, the person’s kept under `behaviors.<id>`; `reset` forgets the person’s', async () => {
     const area = new MemoryStorageArea();
     const calls: object[] = [];
-    const spec = () => ({
-      ...MinimalStructPluginSpec(),
-      features: [...MinimalStructPluginSpec().features, probeFeature([tunable(calls)])],
-    });
-    const a = await createStructPlugin(spec(), { assets: fixtureAssets(), storage: memoryStorage({ area }) });
+    const options = () => ({ features: [probeFeature([tunable(calls)])], storage: memoryStorage({ area }) });
+    const a = await testStructPlugin(options());
     await a.behaviors.update('probe.behavior.tunable' as never, { when: 'host' } as never);
     await a.commands.run('behavior.update', { id: 'probe.behavior.tunable', params: { table: { a: 'person' } } });
     expect(calls.at(-1)).toEqual({ when: 'host', table: { a: 'person', b: 'y' } });
@@ -554,8 +546,7 @@ describe('layers and composition', () => {
     });
     await a.dispose();
 
-    const b = await createStructPlugin(spec(), { assets: fixtureAssets(), storage: memoryStorage({ area }) });
-    plugins.push(b);
+    const b = await make(options());
     expect(calls.at(-1)).toEqual({ when: 'first', table: { a: 'person', b: 'y' } });
     await b.behaviors.update('probe.behavior.tunable' as never, { when: 'host' } as never);
     await b.behaviors.reset('probe.behavior.tunable' as never);
@@ -625,7 +616,6 @@ describe('the built reactions as behaviors', () => {
   it('`core.behavior.keep-light` keeps the scene after each step through `session.keep-light`', async () => {
     const p = await make({
       features: [testFeature()],
-      config: { persist: { restore: { enabled: true } } },
       overrides: { 'core.behavior.keep-light': { enabled: true } },
     });
     await p.commands.run('test.add', { label: 'a' });
@@ -655,7 +645,6 @@ describe('the built reactions as behaviors', () => {
     );
     const p = await make({
       features: [testFeature(), probeFeature([watch])],
-      config: { persist: { restore: { enabled: true } } },
       overrides: { 'core.behavior.keep-light': { enabled: true } },
     });
     await p.commands.run('test.bump', { by: 1 }, { gesture: 'slider' });

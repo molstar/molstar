@@ -113,7 +113,7 @@ With no store passed it says "This viewer keeps nothing between visits". **Mock*
 | `options.persistKey` | none; the app's `struct-viewer` | namespaces every key; one plugin per key | a host's |
 | `config.persist.sessions.enabled` | on in the app (with a store) | keeping a session without a download is small on top of the store | off |
 | `config.persist.crossTab` | `reread` (last write wins per key, the other tab re-reads) | two tabs agree without locks | `off` (each tab keeps its own until reload) |
-| `core.behavior.keep-light` | off (the app switches it on with `?restore`, and then runs `session.restore-light` once at start) | keeping the scene is a choice | on |
+| `core.behavior.keep-light` | off (the app switches it on with `?restore`, and then runs `session.restore-light` once at start); its on/off is the only switch of the light restore, no config item beside it (BEHAVIORS-CODE's review, 2026-11-25) | keeping the scene is a choice | on |
 | `config.persist.settings.maxBytes` | 64 KB | settings are small; growth means a bug | a host's |
 | `config.persist.keymap.maxBytes`, `.layout.maxBytes` | 16 KB each | as above | a host's |
 | `config.persist.presets.max`, `.maxBytes` | 100, 2 MB | looks are small trees | a host's |
