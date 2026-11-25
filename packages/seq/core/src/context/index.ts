@@ -9,17 +9,6 @@
 
 export { withAdapter } from './adapters.js';
 export {
-  type AssetPolicy,
-  AssetRefused,
-  BrowserAssetPolicy,
-  checkLocation,
-  HeadlessAssetPolicy,
-  headlessAssetPolicy,
-  policyAssets,
-  rootUrl,
-  utf8Length,
-} from './assets.js';
-export {
   type AssetsPort,
   configItem,
   composeSeqContext,

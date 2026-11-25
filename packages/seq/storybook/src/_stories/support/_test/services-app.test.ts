@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { location } from '@molstar/seqx-core/query';
-import { AssetRefused } from '@molstar/seqx-core/context';
+import { AssetRefused } from '@molstar/core/util/assets-policy';
 import { Recorded, serviceUrl } from '@molstar/seqx-examples/services/endpoints';
 import { PackageFolder } from '@molstar/seqx-examples/node-assets';
 import { ServiceAddresses } from '@molstar/seqx-examples/services/composed';

@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 import {
-  type AssetReader,
   DefaultOpenLimits,
   type FormatRuntime,
   type OpenedSource,

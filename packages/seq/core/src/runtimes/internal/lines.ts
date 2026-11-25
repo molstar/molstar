@@ -20,7 +20,8 @@ import {
 } from '@molstar/io/common/tabix';
 import { SourceIssues } from '../../data/issues.js';
 import { indexedExtent, indexSpan, LevelCandidates, tabixLevels } from './levels.js';
-import { type AssetReader, abortError, type FailureKind, isAbortError, type OpenLimits } from '../../data/protocol.js';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { abortError, type FailureKind, isAbortError, type OpenLimits } from '../../data/protocol.js';
 import { SourceOpenError } from '../../data/seq-runtime.js';
 
 // A tab-line source read whole or by region through tabix (_spec/README.md "Data", Genome runtimes' internals): lines

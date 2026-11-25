@@ -8,7 +8,7 @@ import { decodeMsgPack } from '@molstar/core/data/msgpack';
 import { msgPackColumnDecoder } from '@molstar/core/repr/codecs/msgpack';
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import type { Node } from '@molstar/core/repr/tree';
-import type { AssetReader } from '@molstar/seqx-core/data';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { SeqLanguage } from '@molstar/seqx-core/lang';
 import { RecordedFiles } from '@molstar/seqx-examples';
 import { genbankSummary } from '@molstar/seqx-examples/genomes/genbank';

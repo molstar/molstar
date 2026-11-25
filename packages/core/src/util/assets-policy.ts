@@ -4,18 +4,27 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Asset, type AssetManager, type AssetRangeReader, openRanges } from '@molstar/core/util/assets';
-import { SizeLimitExceeded } from '@molstar/core/util/assets';
-import type { AssetReader } from '@molstar/seqx-core/data';
+import { Asset, type AssetManager, type AssetRangeReader, openRanges, SizeLimitExceeded } from './assets.js';
 
-// The assets port's policy wrapper (_spec/README.md "Context", Ports): the application's `AssetManager` behind the
+/** The asset port as a runtime sees it: text or bytes by location, never the network in tests. */
+export interface AssetReader {
+  readText(uri: string, signal: AbortSignal): Promise<string>;
+  /** The bytes as stored (a MessagePack file; a text read whole whose size is bounded before it is parsed). */
+  readBytes(uri: string, signal: AbortSignal): Promise<Uint8Array>;
+  /**
+   * Byte ranges of the asset (core's `AssetRangeReader`): an indexed format (bigWig) reads a header, an index and a few
+   * blocks. Optional: a format reads the file whole through `readBytes` when the host has none.
+   */
+  openRange?(uri: string, signal: AbortSignal): Promise<AssetRangeReader>;
+}
+
+// The asset policy (`_spec/assets.md` §11): the application's `AssetManager` behind the
 // rules of what may be read (schemes, hosts, relative locations under a base), how large one asset may be and how long
-// a read may take, adapted to the source protocol's `AssetReader`. A read the policy refuses rejects with
+// a read may take, adapted to an `AssetReader`. A read the policy refuses rejects with
 // `AssetRefused`; a source's opening turns that into an issue on the source, never a throw to the caller.
 //
 // What the policy enforces is a decision on the location, made on the URL it resolves to (never on the string it came
-// in as), and four choices it passes to the manager on every read (`AssetManager.ResolveOptions`, core's
-// `util/_spec/assets.md` §8; a manager honors each or refuses the read): `credentials` (`'omit'` unless the policy says
+// in as), and four choices it passes to the manager on every read (`AssetManager.ResolveOptions`, §8; a manager honors each or refuses the read): `credentials` (`'omit'` unless the policy says
 // otherwise), `redirect` (`'error'` unless the policy says `'follow'`: the location checked is the location read), the read's
 // signal (the caller's, and the timeout's) and `maxBytes`, enforced while the body streams. The policy also checks the
 // size once the body is read, and abandons a read the manager did not end in time, for a manager that falls short.
@@ -212,8 +221,7 @@ function isRefusedRedirect(e: unknown) {
 }
 
 /**
- * The manager's reads under the policy, as the source protocol's reader: text and bytes alike (_spec/README.md
- * "Data", Protocol). It sets no header of its own.
+ * The manager's reads under the policy, as a reader: text and bytes alike (`_spec/assets.md` §11). It sets no header of its own.
  */
 export function policyAssets(manager: AssetManager, policy: AssetPolicy): AssetReader {
   async function readAs<T extends 'string' | 'binary'>(uri: string, signal: AbortSignal, type: T) {
@@ -298,7 +306,7 @@ export function policyAssets(manager: AssetManager, policy: AssetPolicy): AssetR
   }
 
   /**
-   * Range reads (core's `openRanges`, `util/_spec/assets.md` §10) under the same rules as `readBytes`: the location
+   * Range reads (core's `openRanges`, §10) under the same rules as `readBytes`: the location
    * checked, the policy's credentials and redirect rule on every request, `maxBytes` the asset's size, and each read
    * (the open, then every `read`) under the caller's signal and the policy's time.
    */

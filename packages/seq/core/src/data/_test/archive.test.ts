@@ -20,7 +20,7 @@ import {
   readArchive,
   writeArchive,
 } from '../archive.js';
-import type { AssetReader } from '../protocol.js';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();

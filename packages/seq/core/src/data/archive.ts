@@ -11,7 +11,7 @@ import type { RuntimeContext } from '@molstar/core/task';
 import { unzip, zip } from '@molstar/core/util/zip/zip';
 import { checkSpecBounds, DefaultSpecBounds, type SpecBounds } from '@molstar/seqx-core/lang';
 import { ArchiveIssues } from './issues.js';
-import type { AssetReader } from './protocol.js';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 
 // Archives over the assets port (_spec/README.md "Data", Archives): a spec with its data files and an index as one zip,
 // read and written with `@molstar/core/util/zip`. An opened archive is a spec and its files; `archiveReader` is the

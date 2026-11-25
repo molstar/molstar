@@ -37,7 +37,6 @@ export {
   tileWidth,
 } from './keys.js';
 export {
-  type AssetReader,
   type CellsCodes,
   type CellsMajority,
   type CellsTable,

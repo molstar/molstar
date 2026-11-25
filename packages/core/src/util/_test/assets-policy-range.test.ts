@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DefaultAssetManager } from '@molstar/core/util/assets';
+import { DefaultAssetManager } from '../assets.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AssetRefused, BrowserAssetPolicy, headlessAssetPolicy, policyAssets } from '../assets.js';
+import { AssetRefused, BrowserAssetPolicy, headlessAssetPolicy, policyAssets } from '../assets-policy.js';
 
-// The policy's range reads (_spec/README.md "Context", Ports; core's `util/_spec/assets.md` §10): the same rules as
+// The policy's range reads (`_spec/assets.md` §10, §11): the same rules as
 // `readBytes` (the location, the credentials and redirect rule on every request, the size bound, the time), over core's
 // manager and a fake `fetch` that honours ranges. Nothing reaches the network.
 
