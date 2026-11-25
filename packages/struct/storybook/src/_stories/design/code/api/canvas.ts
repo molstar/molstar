@@ -62,10 +62,10 @@ export interface DeviceSettings {
 }
 
 /** `plugin.models.camera.view(id)` and `StructView.camera`: commands write it, it writes Canvas3D. */
-export type CameraModel = ReadonlyState<CameraState>;
+export type ViewCamera = ReadonlyState<CameraState>;
 
-export interface CamerasModel {
-  view(id?: string): CameraModel;
+export interface CameraModel {
+  view(id?: string): ViewCamera;
   /** The camera history for `camera.back`, by view. */
   history(id?: string): ReadonlyState<readonly CameraState[]>;
 }

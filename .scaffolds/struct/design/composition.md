@@ -151,8 +151,8 @@ interface StructFeature {
 interface StructCommand<P extends object = object, R = unknown>
   extends Omit<CommandDefinition<StructCommandContext>, 'run' | 'view'> {
   run(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<StructResult<R>>;
-  effect: 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';   // decides undo and concurrency
-                                                                             // (plugin-context.md, Commands and undo)
+  effect: CommandEffect;               // @molstar/ui's ('commit' | 'view' | 'transient' | 'read' | 'output' | 'history'):
+                                      // decides undo and concurrency (plugin-context.md, Commands and undo)
   safe?: boolean;                     // may run from a link in a description (security.md); view and read only
   cancellable?: boolean;              // default true; false says the run cannot stop (reporting.md)
   reshapesScene?: boolean;            // its result changes the scene's shape (the scene panel re-derives groups)
@@ -168,7 +168,7 @@ interface StructEngineContext {
   readonly engine: EnginePluginContext;
   readonly models: StructModels;
   readonly registrar: {
-    mvsExtension(extension: MvsExtension): void;
+    mvsExtension(extension: MvsLoadingExtension): void;
     registryEntry(entry: PluginRegistryEntry): void;
     behavior(behavior: EngineBehavior): void;
     add(dispose: () => void): void;   // anything else, with its undo

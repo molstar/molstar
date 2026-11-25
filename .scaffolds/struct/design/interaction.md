@@ -256,7 +256,7 @@ the hover and highlight channels, and on touch the label after a press and hold.
 
 ## Consequences
 
-- events.md: `HoverEvent.label` is the joined lines; `ClickEvent.effect` the binding's command.
+- events.md: `HoverEvent.label` is the joined lines; `ClickEvent.command` the binding's command.
 - composition.md: `StructFeature.labels`; `config.bindings`; the `config.interaction.*` items.
 - commands.md: `hover.set`, `highlight.set`, `highlight.clear`, `highlight.mark`, `highlight.unmark` with the shapes
   above (`tone` on `mark`), `selection.set-granularity`.

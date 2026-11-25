@@ -12,7 +12,7 @@ import {
   DefaultStructPluginSpec,
   domCanvasHost,
   MinimalStructPluginSpec,
-  type MvsExtension,
+  type MvsLoadingExtension,
   type PluginRegistryEntry,
   type StructCommand,
   type StructExtension,
@@ -21,7 +21,7 @@ import {
 declare const canvasElement: HTMLElement;
 declare const MyTransform: PluginRegistryEntry;
 declare const MyProperty: PluginRegistryEntry;
-declare const MyMvsExtension: MvsExtension;
+declare const MyMvsExtension: MvsLoadingExtension;
 
 export async function examplePluginInNode() {
   // A full plugin in Node: no canvas, everything through commands; the defaults are Node-safe.

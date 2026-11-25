@@ -10,7 +10,7 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Node, Params } from '@molstar/core/repr/tree';
-import type { SessionLevelName } from './config.js';
+import type { SessionLevel } from './config.js';
 import type { StructIssue } from './reporting.js';
 
 /** A session tree's node: `@molstar/core/repr`'s. */
@@ -31,7 +31,7 @@ export interface SessionSaveArgs {
   /** Default `config.session.form`. */
   form?: 'archive' | 'tree';
   /** Default `config.session.include`. */
-  include?: readonly SessionLevelName[];
+  include?: readonly SessionLevel[];
   /** A file (the `files` port), or the browser's store. */
   to?: 'file' | 'storage';
   title?: string;
@@ -62,7 +62,7 @@ export interface SnapshotStep {
   durationMs?: number;
   /** An asset id. */
   image?: string;
-  include: readonly SessionLevelName[];
+  include: readonly SessionLevel[];
   form: 'patch' | 'full';
 }
 
@@ -89,7 +89,7 @@ export interface V5Cell {
   params: Params;
 }
 
-export interface V5TranslateContext {
+export interface V5TranslatorContext {
   /** A node of the session language. */
   node(kind: string, params?: Params): SessionNode;
   issue(issue: StructIssue): void;
@@ -98,7 +98,7 @@ export interface V5TranslateContext {
 /** One extension's part of reading v5 sessions, by v5 transformer id. */
 export interface V5Translator {
   v5: string;
-  to(cell: V5Cell, ctx: V5TranslateContext): SessionNode | undefined;
+  to(cell: V5Cell, ctx: V5TranslatorContext): SessionNode | undefined;
 }
 
 /** `@molstar/struct-plugin/session/v5`: pure, headless; never writes v5. */

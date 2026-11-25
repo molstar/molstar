@@ -8,7 +8,7 @@
 // Results and errors).
 
 import type { KeyedState, ReadonlyState } from '@molstar/core/reactive';
-import type { LogEntry as UiLogEntry, LogModel } from '@molstar/ui/log/log-model';
+import type { LogEntry as UiLogEntry } from '@molstar/ui/log/log-model';
 
 /** How a run ended, for control flow. */
 export type StructErrorCode =
@@ -100,9 +100,6 @@ export type StructLogEntry = UiLogEntry & {
   /** "Retry", "Show issues": a command to run. */
   readonly action?: { label: string; command: string; params?: object };
 };
-
-/** `plugin.models.log`: `@molstar/ui`'s `LogModel`, bounded by `config.reporting.log.max`. */
-export type StructLog = LogModel;
 
 /** `plugin.issues`: the current open's issues (cleared by the next open). */
 export type IssuesState = ReadonlyState<readonly StructIssue[]>;

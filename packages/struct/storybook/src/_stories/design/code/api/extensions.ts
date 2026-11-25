@@ -81,7 +81,7 @@ export interface ToolModePlace {
 }
 
 /** Rows of the atom menu, under its heading row (the target's label), after the built-in ones. */
-export interface AtomMenuRowsPlace {
+export interface AtomMenuPlace {
   place: 'atom-menu';
   rows: readonly { label: string; when(target: Target): boolean; command: string; args?(target: Target): object }[];
 }
@@ -168,7 +168,7 @@ export type PlaceContribution =
   | CardPlace
   | CanvasOverlayPlace
   | ToolModePlace
-  | AtomMenuRowsPlace
+  | AtomMenuPlace
   | ExportOutputPlace
   | ExportSectionPlace
   | HomeImportPlace

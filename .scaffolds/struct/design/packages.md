@@ -82,7 +82,7 @@ first draws it; **no** is not added, with what is used instead.
 
 | Addition | Who needs it | Decision |
 |---|---|---|
-| `CommandManager.run(id, args, { signal, dryRun })`, concurrency by effect (`view`, `transient`, `read` beside a commit; commits queue) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); `Mocks/Commands`, `Export`, `Home` | **now** (today one run in flight; review 1, A3); `dryRun` serves the export card's check |
+| `CommandManager.run(id, args, options: CommandRunOptions)` (`signal`, `dryRun`), concurrency by effect (`view`, `transient`, `read` beside a commit; commits queue) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); `Mocks/Commands`, `Export`, `Home` | **now** (today one run in flight; review 1, A3); `dryRun` serves the export card's check |
 | params form: every `ParamDefinition` type, nested (`components/params/params-form.tsx`; the menu's Options fold draws it) | commands, views | built |
 | params form: an editor registry (type, format, provider) read by every form | commands, extensions | **slice 1** (the inspector) |
 | a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | **slice 1** (the hover label) |

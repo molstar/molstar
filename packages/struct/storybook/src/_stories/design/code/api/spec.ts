@@ -20,7 +20,7 @@ import type {
   EngineConfigItem,
   EnginePluginContext,
   EnginePluginSpec,
-  MvsExtension,
+  MvsLoadingExtension,
   PluginRegistryEntry,
 } from './engine.js';
 import type { EventDeclaration } from './events.js';
@@ -84,7 +84,7 @@ export interface StructFeature {
 
 /** The registrar of `engineHook`: what it registers is undone when the extension is unloaded. */
 export interface EngineRegistrar {
-  mvsExtension(extension: MvsExtension): void;
+  mvsExtension(extension: MvsLoadingExtension): void;
   registryEntry(entry: PluginRegistryEntry): void;
   behavior(behavior: EngineBehavior): void;
   /** Anything else with its undo. */

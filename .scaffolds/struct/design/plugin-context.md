@@ -211,7 +211,7 @@ view "changes the data model a lot, and perhaps should wait till 7.0". So the AP
 ```ts
 interface StructView {
   readonly id: string;                         // 'main' for the first unless given
-  readonly camera: CameraModel;                // also plugin.models.camera.view(id)
+  readonly camera: ViewCamera;                 // also plugin.models.camera.view(id)
   readonly canvas: ReadonlyState<CanvasLook>;       // the view's look (in the session); device settings are models.settings ([canvas.md](canvas.md))
   readonly size: ReadonlyState<[w: number, h: number]>;
   pick(x: number, y: number): Target | undefined;
@@ -362,7 +362,7 @@ import {
   DefaultStructPluginSpec,
   domCanvasHost,
   MinimalStructPluginSpec,
-  type MvsExtension,
+  type MvsLoadingExtension,
   type PluginRegistryEntry,
   type StructCommand,
   type StructExtension,
@@ -371,7 +371,7 @@ import {
 declare const canvasElement: HTMLElement;
 declare const MyTransform: PluginRegistryEntry;
 declare const MyProperty: PluginRegistryEntry;
-declare const MyMvsExtension: MvsExtension;
+declare const MyMvsExtension: MvsLoadingExtension;
 
 export async function examplePluginInNode() {
   // A full plugin in Node: no canvas, everything through commands; the defaults are Node-safe.

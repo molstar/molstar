@@ -9,7 +9,7 @@
 
 import type { Observable } from '@molstar/core/reactive';
 import type { Loci } from './engine.js';
-import type { Surface } from './interaction.js';
+import type { InteractionSurface } from './interaction.js';
 import type { StructIssue, StructLogEntry, StructResult } from './reporting.js';
 import type { StructOrigin } from './security.js';
 import type { Ref, Target } from './target.js';
@@ -22,7 +22,7 @@ export interface ModifierKeys {
 }
 
 export interface HoverEvent {
-  surface: Surface;
+  surface: InteractionSurface;
   /** Serializable: the structure's ref and an address. */
   target: Target | undefined;
   /** The hover label's text (the label providers' lines, joined). */
@@ -42,7 +42,7 @@ export interface ClickEvent extends HoverEvent {
   /** 2: the second click of a double click. */
   count: 1 | 2;
   /** The command the binding ran, if any. */
-  effect: string | undefined;
+  command: string | undefined;
 }
 
 export interface DragEvent extends HoverEvent {
@@ -129,7 +129,7 @@ export type EventOf<K extends StructEventKind> = StructEvents[K] extends Observa
 
 /** `plugin.on`'s filter: a `filter` and a `listen` in one call. */
 export interface EventFilter {
-  surface?: Surface;
+  surface?: InteractionSurface;
   button?: number;
   modifiers?: Partial<ModifierKeys>;
 }

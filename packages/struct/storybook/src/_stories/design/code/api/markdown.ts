@@ -10,11 +10,11 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { StructCommandContext } from './commands.js';
 
-export type LinkEvent = 'click' | 'enter' | 'leave';
+export type LinkTrigger = 'click' | 'enter' | 'leave';
 
 /** What `readLink(href)` makes of a link: no DOM, the same for a custom UI and a test. */
-export type ReadLink =
-  | { kind: 'command'; events: Partial<Record<LinkEvent, readonly { id: string; args: object }[]>> }
+export type ParsedLink =
+  | { kind: 'command'; events: Partial<Record<LinkTrigger, readonly { id: string; args: object }[]>> }
   | { kind: 'snapshot'; key: string }
   | { kind: 'web'; url: string }
   /** A `cmd=` link to an unsafe command: muted text, the reason in its tooltip. */
@@ -22,12 +22,12 @@ export type ReadLink =
   | { kind: 'unknown'; key: string };
 
 /** `@molstar/struct-plugin`: parse the engine's `!key=value&…` dialect and match it against the link table. */
-export declare function readLink(href: string): ReadLink;
+export declare function readLink(href: string): ParsedLink;
 
 /** An extension's row of the link table (`StructExtension.links`): its link runs one of its commands. */
 export interface LinkContribution {
   key: string;
-  events: readonly LinkEvent[];
+  events: readonly LinkTrigger[];
   map(args: Readonly<Record<string, string>>, ctx: StructCommandContext): { id: string; args: object };
 }
 

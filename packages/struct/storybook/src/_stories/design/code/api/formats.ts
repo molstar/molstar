@@ -110,7 +110,7 @@ export interface LoadResult {
 }
 
 /** The files dispatcher's result: what each file became. */
-export interface FilesOpenResult extends LoadResult {
+export interface LoadFilesResult extends LoadResult {
   opened: readonly { name: string; as: 'session' | 'mvs' | 'svs' | 'script' | 'data' | 'unknown' }[];
 }
 
