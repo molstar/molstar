@@ -12,7 +12,7 @@
 - [x] **SECSTORE** (`a99989201`) (`briefs/secstore.md`, strong) the read policy, bounds, plain text, safe links; the stores and preferences
 - [ ] the spike branch `struct/spike` and its worktree deleted (Gate 0, 6)
 - [ ] GATE 1
-- [ ] **FIX** (`briefs/fix.md`, fast) `fixes.md`'s open items after stage A
+- [x] **FIX** (`f9ca7f69e`, `45e03868e`) (`briefs/fix.md`, fast) `fixes.md`'s open items after stage A
 
 <!-- Stage B: the areas (waves 3–6) -->
 - [ ] **SESS** (`briefs/sess.md`, strong) the session tree, save, open, the v5 translator, snapshots, the link table

@@ -2,6 +2,10 @@
 
 ## Open
 
+- None.
+
+## Fixed
+
 - **hover-label's scroll test fails by order** (GROUP's shuffled runs, 2026-11-25, `packages/ui`). `stage/_test/hover-label.test.tsx`
   "is invalidated by a scroll…" fails alone with `--sequence.shuffle --sequence.seed=1795628756335`; red at GROUP's
   base (`c13c7f48c`). A bug in the test's isolation (kind: bug). Done when: green under that seed and three more.
@@ -40,4 +44,6 @@
   `ease-out` and hard-coded durations; use the motion tokens where one fits, and say in a comment which long,
   decorative durations stay literal. Done when: the styles check green; the logo story unchanged by eye.
 
-## Fixed
+**Fixed** (FIX, `f9ca7f69e`; the orchestrator, `45e03868e`: the region axe flake's cause, five test files leaving a
+`[popover]` display style in the shared document, now `testing/popovers.ts`'s `showPopovers()`).
+
