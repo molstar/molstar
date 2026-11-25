@@ -12,5 +12,12 @@
 - **serial-map-cache fails shuffled** (ENGINE's shuffled run, 2026-11-25, `packages/graphics`).
   `packages/graphics/src/theme/_test/serial-map-cache.test.ts` fails under `--sequence.shuffle` on its own file, red at
   the base (graphics untouched by the lane): an order dependence between its tests. Done when: green under four seeds.
+- **A tooltip shown follows the pointer to the next item** (the author, 2026-11-25, every surface with tips: "once a
+  tooltip is shown and user moves to the next item, it should show immediately ... not "disappear and wait again"").
+  `@molstar/ui`'s `installTooltips` (`components/tooltip/tooltip.ts`, `show`) waits `ShowDelayMs` for every new anchor;
+  while a tip is shown, or within a short grace after it hides (about 300 ms, a constant beside `ShowDelayMs`), the next
+  anchor's tip shows at once (kind: look). The rule: ux-principles.md, section 6. Done when: tests with fake timers, "a
+  tip shown moves to the next item at once", "after the grace the first tip waits again", "focus from the keyboard keeps
+  its own rule"; the tooltip stories checked in a visible pane.
 
 ## Fixed

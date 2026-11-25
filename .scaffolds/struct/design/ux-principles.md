@@ -153,6 +153,10 @@ without inheriting the look.
   (visual-language.md B9).
 - **Long and many are normal**: long names fade at the row's end with the full name in the tooltip; lists past a screen
   are virtual; groups past a handful show the first few and "Show all (N)".
+- **A tooltip, once shown, follows the pointer**: moving to the next item with a tip shows its tip at once, never
+  hiding and waiting out the delay again; only the first tip waits, and the wait returns after a short pause off every
+  item. Why: a person scanning a toolbar or a list reads tip after tip, and a delay on each makes the scan slow (the
+  author, 2026-11-25).
 
 ### 7. Custom UI inside commands and rows
 
