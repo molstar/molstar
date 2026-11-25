@@ -12,11 +12,11 @@
 // `@molstar/ui` only, setting no padding, gap or type of its own.
 
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
-import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
-import { type Child, defineElements, domView, onCleanup } from '@molstar/ui/dom';
+import { type Child, defineElements, domView } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewFrame } from '@molstar/ui/shell/view-frame';
+import { Docked as SharedDocked } from '../support/docked.js';
 
 class PatternRoot extends UiElement<() => Child> {
   static readonly tag = 'struct-pattern-root';
@@ -40,21 +40,12 @@ export function pattern(content: () => Child): HTMLElement {
 export const NarrowWidth = 180;
 export const DefaultWidth = 280;
 
-/**
- * A docked group's place (the shell's, stood in for): its width and height, the panel's surface, the hairline on the
- * main area's side; the side tooltip's edge (`data-tip-edge`), so a cut row's card shows beside it. Its content is one
- * view frame (`View`).
- */
+/** A docked group's place at the pattern's width and a fixed height: the mocks' `Docked` (`../support/docked.tsx`). */
 export function Docked(props: { width?: number; height: number; children: Child }) {
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-pattern-docked=""
-      data-tip-edge="right"
-      style={`position: relative; display: flex; flex-direction: column; flex: none; width: ${props.width ?? DefaultWidth}px; height: ${props.height}px; background: var(--msui-surface); box-shadow: -1px 0 0 var(--msui-line);`}
-    >
+    <SharedDocked width={props.width ?? DefaultWidth} height={props.height} data={{ 'pattern-docked': '' }}>
       {props.children}
-    </div>
+    </SharedDocked>
   );
 }
 

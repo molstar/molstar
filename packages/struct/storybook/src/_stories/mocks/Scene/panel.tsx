@@ -6,25 +6,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
-import { onCleanup } from '@molstar/ui/dom';
 import type { FakeStructPlugin } from '../../support/fake-plugin.js';
 import { MockFrame } from '../../support/mock-frame.js';
 import { SceneCtx, type SceneMockOptions, scenePlugin } from './context.js';
 import { Frame, Inspector } from './inspector.js';
 import { SceneToolbar } from './toolbar.js';
 import { SceneTree } from './tree.js';
+import { Docked } from '../../support/docked.js';
 
 /** The Scene view: a view frame with a search and the tree, then the inspector of the picked row at a fixed height. */
 export function ScenePanel(props: { ctx: SceneCtx; width: number; inspectorHeight?: number }) {
   const { ctx } = props;
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="left"
-      data-scene-panel=""
-      style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; position: relative;`}
-    >
+    <Docked width={props.width} data={{ 'scene-panel': '' }}>
       <Frame
         title="Scene"
         fill
@@ -48,7 +42,7 @@ export function ScenePanel(props: { ctx: SceneCtx; width: number; inspectorHeigh
           </>
         )}
       />
-    </div>
+    </Docked>
   );
 }
 

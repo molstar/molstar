@@ -34,7 +34,7 @@ story's iframe (`/iframe.html?id=…`), with transitions off where it says so
 
 1. **The sweep**: the alignment sweep script (the design work's tools: an agent is given its path) pasted into a
    Storybook tab's console, then `await sweep('<the mock's story id prefix>', { wait: 1200 })`: an empty list. It checks
-   steps 2 and 3 for text, strips, row icons and plots; the rest are measured by script.
+   steps 2, 3 and 4 for text, strips, row icons and plots; the rest are measured by script.
 2. **The text column**: for each frame with a header, the column is the header's left plus its start padding (14 from
    the frame's edge). On it: the title, the toolbar's first icon (or a search field's text), every level-0 row's slot (a
    row at level _n_: 14 + 12 _n_), a plain row's text, captions, section titles, top-level form labels, every
@@ -42,19 +42,21 @@ story's iframe (`/iframe.html?id=…`), with transitions off where it says so
 3. **The trailing column**: the header's last button's icon ends 18 from the frame's right edge. So do the rows' last
    action icons, the toolbar's last icon, sections' chevrons, the selects' chevrons (a select with a params button: the
    button's icon), an `ActionFooter`'s action text. Field boxes, units and a trailing mark's box end at 14.
-4. **The scrollbar**: every scroll viewport (`.msui-scroll-area-viewport`) of a frame ends on the frame's right edge (0
+4. **The rhythm**: a view's toolbar and the block under it (a list, a stack) are two units apart (8, styles §8.3), so a
+   hovered or picked row never touches the control above it; the sweep checks it.
+5. **The scrollbar**: every scroll viewport (`.msui-scroll-area-viewport`) of a frame ends on the frame's right edge (0
    px), its bar in the side padding; never a scroll inside a scroll.
-5. **Nothing moves**: press every control in the body (strips, swatches, switches, selects, folds, params buttons, an
+6. **Nothing moves**: press every control in the body (strips, swatches, switches, selects, folds, params buttons, an
    empty state's or an error's action) and compare the rects of everything above it before and after: none moved. A fold
    pushes only what is below it.
-6. **Actions on hover, states always**: with the pointer away and nothing focused, every row button without
+7. **Actions on hover, states always**: with the pointer away and nothing focused, every row button without
    `data-row-state` has opacity 0, and so does every grip (`data-grip`) in a `.msui-reorder` list; every
    `data-row-state` button and every mark 1; with the focus in the row (or the pointer over it), all 1. Their place is
    kept (nothing moves when they show).
-7. **Picked and hovered**: a picked row has the selected fill (`--msui-control-active`) and nothing else: no accent
+8. **Picked and hovered**: a picked row has the selected fill (`--msui-control-active`) and nothing else: no accent
    edge, no box; a hovered item row the hover step; a row of facts neither.
-8. **Cut text**: a name cut off fades (no ellipsis); hovering it shows the side tooltip beside the panel, at the row's
+9. **Cut text**: a name cut off fades (no ellipsis); hovering it shows the side tooltip beside the panel, at the row's
    top and height. The UI's own labels are never cut (a strip whose words do not fit wraps: `Choices`).
-9. **The lint-able subset** (styles §5, §8.5: what a view never sets itself): no raw `<input|select|textarea|button>`,
-   no inline border, radius, background, shadow, outline, padding, margin, font or color on a control or row, no
-   `--msui-accent`, no hex or rgb but data colors.
+10. **The lint-able subset** (styles §5, §8.5: what a view never sets itself): no raw `<input|select|textarea|button>`,
+    no inline border, radius, background, shadow, outline, padding, margin, font or color on a control or row, no
+    `--msui-accent`, no hex or rgb but data colors.

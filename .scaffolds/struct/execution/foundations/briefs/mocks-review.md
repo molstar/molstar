@@ -13,7 +13,7 @@ difference from the patterns and fixes it, without being shown it.
 
 ## Read first
 
-1. `packages/struct/storybook/src/_stories/patterns/README.md`: the patterns, and **the checklist** (9 steps). It is
+1. `packages/struct/storybook/src/_stories/patterns/README.md`: the patterns, and **the checklist** (10 steps). It is
    your proof.
 2. The patterns' code for the ones your mocks use (`panel.tsx`, `inspector.tsx`, `scene.tsx`, the stories): a mock
    composes these the same way; where a mock sets its own padding, gap, type, hover or selected style, or draws a

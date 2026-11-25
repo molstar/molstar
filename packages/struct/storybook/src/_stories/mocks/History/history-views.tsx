@@ -14,7 +14,6 @@
 import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { domView, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { HistoryView, type HistoryViewLabels } from '@molstar/ui/history/history-view';
 import { LogView } from '@molstar/ui/log/log-view';
@@ -24,6 +23,7 @@ import { inkForColor } from '@molstar/ui/stage/canvas-ink';
 import { StatusLine, StatusPill } from '@molstar/ui/status/status-line';
 import type { Child } from '@molstar/ui/dom';
 import { type Doc, type HistoryMock } from './history-mock.js';
+import { Docked } from '../../support/docked.js';
 
 /** One view frame in its own shell: the view's header (its title, its action) and a body the view fills. */
 function Frame(props: {
@@ -113,16 +113,11 @@ export function LogPanel(props: { mock: HistoryMock }) {
 export function Panel(props: { mock: HistoryMock; width: number }) {
   const { mock } = props;
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="left"
-      data-history-panel=""
-      style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--msui-surface); box-shadow: -1px 0 0 var(--msui-line);`}
-    >
+    <Docked width={props.width} data={{ 'history-panel': '' }}>
       <Show when={derive(mock.view, (v) => v === 'history')} fallback={() => <LogPanel mock={mock} />}>
         {() => <HistoryPanel mock={mock} />}
       </Show>
-    </div>
+    </Docked>
   );
 }
 

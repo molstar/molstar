@@ -21,7 +21,6 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Markdown, type MarkdownHost } from '@molstar/ui/components/markdown/markdown';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { type Child, domView, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
@@ -30,6 +29,7 @@ import { StatusLine } from '@molstar/ui/status/status-line';
 import { StatusModel } from '@molstar/ui/status/status-model';
 import { FakeStructPlugin } from '../../support/fake-plugin.js';
 import { MockFrame } from '../../support/mock-frame.js';
+import { Docked } from '../../support/docked.js';
 
 type Ctx = object;
 
@@ -363,13 +363,9 @@ function HelpPanel(props: { mock: HelpMock }) {
   };
   shell.registerViews([def]);
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="left"
-      style={`width: ${props.mock.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--msui-surface); box-shadow: -1px 0 0 var(--msui-line);`}
-    >
+    <Docked width={props.mock.width}>
       <ViewFrame shell={shell} ref="help-mock" def={def} placement="docked" onClose={() => {}} />
-    </div>
+    </Docked>
   );
 }
 

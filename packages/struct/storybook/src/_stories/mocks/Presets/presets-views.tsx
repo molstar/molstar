@@ -15,15 +15,15 @@ import { Button } from '@molstar/ui/components/button/button';
 import { CommandMenu } from '@molstar/ui/components/command-menu/command-menu';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
-import { type Child, domView, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, domView, Show } from '@molstar/ui/dom';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewFrame, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { PresetCanvas, Thumb } from './presets-art.js';
 import { type Comp, lookIcon, lookTitle, type PresetDef, type PresetsMock } from './presets-model.js';
+import { Docked } from '../../support/docked.js';
 
 /**
  * One view frame in its own shell (styles §8.5): its header, a body that scrolls or fills; `head: 'none'` for a frame
@@ -241,11 +241,7 @@ function PresetCard(props: { mock: PresetsMock }) {
 /** The panel's place: a docked view (its ✕), the tree's frame (toolbar, tree) over the preset card's. */
 export function PresetsPanel(props: { mock: PresetsMock; width: number; cardHeight?: number }) {
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="left"
-      style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; position: relative; background: var(--msui-surface); box-shadow: -1px 0 0 var(--msui-line);`}
-    >
+    <Docked width={props.width}>
       <Frame
         title="Scene"
         fill
@@ -271,7 +267,7 @@ export function PresetsPanel(props: { mock: PresetsMock; width: number; cardHeig
           </>
         )}
       />
-    </div>
+    </Docked>
   );
 }
 

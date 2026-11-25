@@ -19,13 +19,13 @@ import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/ex
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsForm, searchParams } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
-import { type Child, domView, For, onCleanup, Show, watch } from '@molstar/ui/dom';
+import { type Child, domView, For, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewFrame, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { type Area, changedKeys, deviceCardKeys, lookSections, pick, prefAreas } from './settings-params.js';
 import { ageText, bytesText, type SettingsMock, type StoreItem } from './settings-model.js';
+import { Docked } from '../../support/docked.js';
 
 type Scope = 'prefs' | 'look';
 
@@ -303,13 +303,8 @@ export function Panel(props: {
   };
   shell.registerViews([def]);
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-mock={props.id}
-      data-tip-edge="left"
-      style={`display: flex; flex-direction: column; flex: none; width: ${props.width}; max-width: 100%; min-height: 0; background: var(--msui-surface); color: var(--msui-text); box-shadow: -1px 0 0 var(--msui-line);`}
-    >
+    <Docked width={props.width} data={{ mock: props.id }}>
       <ViewFrame shell={shell} ref={props.id} def={def} placement="docked" onClose={props.onClose} />
-    </div>
+    </Docked>
   );
 }

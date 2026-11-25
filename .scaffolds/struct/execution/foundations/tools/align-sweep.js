@@ -105,6 +105,16 @@ async function sweep(prefix, { wait = 1500 } = {}) {
         if (Math.abs(x - col) > 1.5) out.push({ story: id, container: 'toolbar', what: 'toolbar icon off the column', text: (b.textContent || '').trim(), off: Math.round(col - x) });
       }
     }
+    // Rhythm (styles §8.3): a view's toolbar and the block under it are two units apart (8), so a hovered or picked
+    // row never touches the control above it.
+    for (const tb of doc.querySelectorAll('[data-view-body] [role=toolbar]')) {
+      const next = tb.nextElementSibling;
+      if (!visible(tb) || !next || !visible(next) || tb.closest('[role=menu], [role=dialog]')) continue;
+      // A floating part (a popover, a select's list) is not the block under it.
+      if (/absolute|fixed/.test(frame.contentWindow.getComputedStyle(next).position)) continue;
+      const gap = next.getBoundingClientRect().top - tb.getBoundingClientRect().bottom;
+      if (gap >= 0 && Math.abs(gap - 8) > 1.5) out.push({ story: id, container: 'toolbar', what: 'toolbar gap not 8', text: tb.getAttribute('aria-label') || '', off: Math.round(8 - gap) });
+    }
     for (const v of doc.querySelectorAll('[data-view-body]')) {
       if (!visible(v)) continue;
       const frameEl = v.parentElement;

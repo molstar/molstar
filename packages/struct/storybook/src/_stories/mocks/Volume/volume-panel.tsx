@@ -27,9 +27,8 @@ import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Skeleton } from '@molstar/ui/components/skeleton/skeleton';
 import { ColorTile } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { TransferFunction, type TransferPalette } from '@molstar/ui/components/transfer-function/transfer-function';
-import { For, onCleanup, Show, watch } from '@molstar/ui/dom';
+import { For, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ViewEmpty, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { SceneCtx } from '../Scene/context.js';
@@ -50,6 +49,7 @@ import {
   typeParams,
 } from './volume-params.js';
 import { volumeFacts, VolumeTree } from './volume-tree.js';
+import { Docked } from '../../support/docked.js';
 
 // --- A level's row: its color tile (opens the picker: the quick color change), name, the other unit, the value ---
 
@@ -533,13 +533,7 @@ export function VolumePanel(props: VolumePanelProps) {
   // The title follows the picked node's type: a type change re-makes the inspector's header.
   const key = derive([m.picked, m.reprs], (p, rs) => (p ? [`${p}:${rs.find((r) => r.id === p)?.type ?? ''}`] : []));
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-mock="volume-panel"
-      data-scene-panel=""
-      data-tip-edge="left"
-      style={`display: flex; flex-direction: column; flex: none; width: ${props.width}px; max-width: 100%; min-height: 0; position: relative;`}
-    >
+    <Docked width={props.width} data={{ mock: 'volume-panel', 'scene-panel': '' }}>
       <Frame
         title="Scene"
         fill
@@ -576,6 +570,6 @@ export function VolumePanel(props: VolumePanelProps) {
           </>
         )}
       />
-    </div>
+    </Docked>
   );
 }

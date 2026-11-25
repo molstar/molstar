@@ -63,6 +63,7 @@ import {
   themes,
   withTarget,
 } from './selection-mock.js';
+import { Docked } from '../../support/docked.js';
 
 const mod = isMac() ? '⌘' : 'Ctrl';
 
@@ -565,13 +566,9 @@ export function PanelFrame(props: {
   };
   shell.registerViews([def]);
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="left"
-      style={`display: flex; flex-direction: column; flex: none; width: ${props.width ?? 340}px; min-height: 0; background: var(--msui-surface); box-shadow: -1px 0 0 var(--msui-line);`}
-    >
+    <Docked width={props.width ?? 340}>
       <ViewFrame shell={shell} ref={id} def={def} placement="docked" />
-    </div>
+    </Docked>
   );
 }
 

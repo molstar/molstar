@@ -17,7 +17,7 @@ uses in its `check:` lines.
 1. [mocks-rules.md](mocks-rules.md) (binding): a mock is a **reference, not the source of truth**; `@molstar/ui`'s
    components only; never invent a field, setting or control the drafts or the extension do not name (write the
    `question:` and draw the least).
-2. The patterns, `packages/struct/storybook/src/_stories/patterns/README.md` and its **checklist** (9 steps), and the
+2. The patterns, `packages/struct/storybook/src/_stories/patterns/README.md` and its **checklist** (10 steps), and the
    patterns' code: a mock composes these and never sets its own padding, gap, type, hover or selected style. B3: the
    most used custom controls first, the full form below. B6: actions on hover, states always. B9: a command failure is
    a toast in the stage's status line (`StatusModel.post` with Retry/Show); a field's validation stays in place.

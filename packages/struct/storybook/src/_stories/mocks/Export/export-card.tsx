@@ -18,8 +18,7 @@ import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
-import { domView, onCleanup, Show, watch } from '@molstar/ui/dom';
+import { domView, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewError, ViewFrame, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
@@ -37,6 +36,7 @@ import {
   presets,
   sizeText,
 } from './export-model.js';
+import { Docked } from '../../support/docked.js';
 
 // --- The forms: the model's params, as PD forms (units on the numbers, one control per param) ---
 
@@ -470,13 +470,8 @@ export function ExportCard(props: ExportCardProps) {
   };
   shell.registerViews([def]);
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-mock="export-card"
-      data-tip-edge="left"
-      style={`display: flex; flex-direction: column; flex: none; width: ${narrow ? '100%' : '380px'}; max-width: 100%; min-height: 0; background: var(--msui-surface); color: var(--msui-text); box-shadow: -1px 0 0 var(--msui-line);`}
-    >
+    <Docked width={narrow ? '100%' : 380} data={{ mock: 'export-card' }}>
       <ViewFrame shell={shell} ref={id} def={def} placement="docked" onClose={() => props.onClose?.()} />
-    </div>
+    </Docked>
   );
 }

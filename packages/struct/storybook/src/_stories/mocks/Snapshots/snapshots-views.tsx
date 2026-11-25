@@ -26,7 +26,6 @@ import { Popover } from '@molstar/ui/components/popover/popover';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
-import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { Toolbar, type ToolbarGroup } from '@molstar/ui/components/toolbar/toolbar';
 import { type Child, domView, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -45,6 +44,7 @@ import { FakeCanvas, Thumb } from './snapshots-canvas.js';
 import { defaultShowFor, type Look, type Snapshot, views } from './snapshots-data.js';
 import { includeOptions, type ListView, restoreMs, type SnapshotsMock } from './snapshots-model.js';
 import { textifyLinks } from './snapshots-links.js';
+import { Docked } from '../../support/docked.js';
 
 const root = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
 
@@ -695,12 +695,7 @@ export function Stage(props: { mock: SnapshotsMock }) {
 export function Panel(props: { mock: SnapshotsMock; width: number }) {
   const m = props.mock;
   return (
-    <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="left"
-      data-snap-panel=""
-      style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; position: relative; background: var(--msui-surface); box-shadow: -1px 0 0 var(--msui-line);`}
-    >
+    <Docked width={props.width} data={{ 'snap-panel': '' }}>
       <Show
         when={derive(m.panel, (p) => p === 'story')}
         fallback={() => (
@@ -730,6 +725,6 @@ export function Panel(props: { mock: SnapshotsMock; width: number }) {
           </div>
         )}
       </Show>
-    </div>
+    </Docked>
   );
 }
