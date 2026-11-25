@@ -13,7 +13,8 @@ import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { engineLook } from '../../canvas/look.js';
 import type { ExportPlan } from '../index.js';
 import { encodePng } from '../png.js';
-import { contentBox } from '../render.js';
+import { contentBox, cropRegion } from '../render.js';
+import type { ImageRequest } from '../plan.js';
 import { fakeImagePass, pixelAt, withImagePass } from './fake-pass.js';
 
 let p: SceneTestPlugin;
@@ -26,15 +27,20 @@ beforeEach(async () => {
   await p.run('canvas.set', { look: engineLook() });
 });
 
-const dry = async (args: object) => {
-  const r = await p.plugin.commands.run('export.image', args as never, { dryRun: true });
-  return r;
+/** A dry run with no view: the export model's path (`export.image`'s `when` blocks it headless), as a run's outcome. */
+const resolved = (m: SceneTestPlugin, args: object) => {
+  const r = m.models.export.resolve(args as ImageRequest);
+  return 'refused' in r
+    ? { ok: false as const, code: 'invalid', detail: { code: r.code, data: r.data } }
+    : { ok: true as const, value: r };
 };
+const dry = async (args: object) => resolved(p, args);
 
 describe('the export model: resolving a request (a dry run)', () => {
   it("resolves the canvas design's print size without rendering: 180 × 120 mm at 600 DPI", async () => {
     const r = await dry({ size: { width: 180, height: 120, unit: 'mm', dpi: 600 } });
-    expect(r).toMatchObject({ ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 48_217_680 } });
+    // the peak: the frame (48,217,680), the PNG's filtered rows (48,220,515) and the deflate's buffer (53,042,616)
+    expect(r).toMatchObject({ ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 149_480_811 } });
   });
 
   it('sizes by name; the viewport headless is `config.camera.headlessSize`; inches at the default DPI', async () => {
@@ -49,7 +55,7 @@ describe('the export model: resolving a request (a dry run)', () => {
 
   it('past `config.export.image.maxPixels` is refused with the bound and, for a print size, the largest DPI (EC-361)', async () => {
     const r = await dry({ size: { width: 500, height: 500, unit: 'mm', dpi: 600 } });
-    expect(r).toMatchObject({ ok: false, code: 'invalid', field: 'size' });
+    expect(r).toMatchObject({ ok: false, code: 'invalid' });
     expect(!r.ok && r.detail).toMatchObject({
       code: 'struct.export.too-large',
       data: { maxPixels: 8192 * 8192, maxDpi: 416 },
@@ -91,11 +97,15 @@ describe('tiles: past the render target, known before any render', () => {
   afterAll(() => t.dispose());
 
   it('8,192² on targets capped at 4,096 is a grid of 9; bloom (luminosity) is turned off, `refuse` refuses', async () => {
-    const r = await t.plugin.commands.run('export.image', { size: { width: 8192, height: 8192 } }, { dryRun: true });
-    expect(r).toMatchObject({ ok: true, value: { tiles: 9, off: [], bytes: 8192 * 8192 * 4 } });
+    // the engine's occlusion (on by default) reaches past a 4,096 tile's overlap at this zoom: off here, see below
+    await t.run('canvas.set', { look: { occlusion: { on: false } } });
+    const r = resolved(t, { size: { width: 8192, height: 8192 }, format: 'rgba' });
+    // the frame and one tile's read-back
+    expect(r).toMatchObject({ ok: true, value: { tiles: 9, off: [], bytes: (8192 * 8192 + 4096 * 4096) * 4 } });
     await t.run('canvas.set', { look: { bloom: { on: true, params: { mode: 'luminosity' } } } });
-    const off = await t.plugin.commands.run('export.image', { size: { width: 8192, height: 8192 } }, { dryRun: true });
+    const off = resolved(t, { size: { width: 8192, height: 8192 } });
     expect(off.ok && (off.value as ExportPlan).off).toEqual(['bloom']);
+    await t.run('canvas.set', { look: { bloom: { on: false } } });
   });
 
   it('with `config.export.tile.untileable: refuse` such a request is invalid', async () => {
@@ -104,7 +114,7 @@ describe('tiles: past the render target, known before any render', () => {
     });
     try {
       await q.run('canvas.set', { look: { depthOfField: { on: true } } });
-      const r = await q.plugin.commands.run('export.image', { size: { width: 8192, height: 8192 } }, { dryRun: true });
+      const r = resolved(q, { size: { width: 8192, height: 8192 } });
       expect(r).toMatchObject({ ok: false, code: 'invalid', detail: { code: 'struct.export.untileable' } });
     } finally {
       await q.dispose();
@@ -113,8 +123,38 @@ describe('tiles: past the render target, known before any render', () => {
 });
 
 describe('one image path: export.image and StructView.image', () => {
-  it('needs a view to render (a dry run does not)', async () => {
-    await expect(p.run('export.image', { size: 'hd' })).rejects.toMatchObject({ code: 'struct.view.none' });
+  it('with no view a run is blocked, and so the dry run through the command; the export model resolves it', async () => {
+    await expect(p.run('export.image', { size: 'hd' })).rejects.toMatchObject({
+      code: 'struct.view.none',
+      run: 'blocked',
+    });
+    const d = await p.plugin.commands.run('export.image', { size: 'hd' }, { dryRun: true });
+    expect(d).toMatchObject({ ok: false, code: 'blocked', detail: { code: 'struct.view.none' } });
+    expect(p.models.export.resolve({ size: 'hd' })).toMatchObject({ width: 1280, height: 720 });
+    // with a view, the command's dry run answers
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
+    expect(await p.plugin.commands.run('export.image', { size: 'hd' }, { dryRun: true })).toMatchObject({
+      ok: true,
+      value: { width: 1280, height: 720 },
+    });
+  });
+
+  it('a crop box is clamped to the frame: 1001 px wide, from the middle, half of it', async () => {
+    expect(cropRegion({ x: 0.5, y: 0, width: 0.5, height: 1 }, 1001, 40)).toEqual({
+      x: 501,
+      y: 0,
+      width: 500,
+      height: 40,
+    });
+    const fake = fakeImagePass();
+    const view = await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const px = (await view.image({
+      size: { width: 1001, height: 40 },
+      crop: { x: 0.5, y: 0, width: 0.5, height: 1 },
+      format: 'rgba',
+    })) as Uint8Array;
+    expect(px.length).toBe(500 * 40 * 4);
+    expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 501, y: 0, width: 500, height: 40 });
   });
 
   it('a PNG of the frame, the same bytes through the view; the canvas untouched; no undo step', async () => {
@@ -213,5 +253,76 @@ describe('the encoder and the content box', () => {
     px.set([0, 0, 0, 255], (2 * 4 + 1) * 4);
     expect(contentBox(px, 4, 4, 0xffffff, false)).toEqual({ x: 1, y: 2, width: 1, height: 1 });
     expect(contentBox(new Uint8Array(16 * 4), 4, 4, 0xffffff, true)).toEqual({ x: 0, y: 0, width: 4, height: 4 });
+  });
+});
+
+describe("the overlap follows the effects' reach at the camera", () => {
+  let t: SceneTestPlugin;
+  beforeAll(async () => {
+    t = await sceneTestPlugin({ config: { export: { tile: { maxTargetPx: 4096 } } } });
+  });
+  afterAll(() => t.dispose());
+
+  it("occlusion's sample radius and shadow's march count; past what a tile can overlap the effect is off", async () => {
+    const frame = { size: { width: 8192, height: 8192 } };
+    await t.run('canvas.set', { look: { occlusion: { on: true }, shadow: { on: true } } });
+    // far away: occlusion's 2^5 world units are a few pixels, the floor's overlap is enough
+    await t.run('camera.set', { camera: { position: [0, 0, 5000], target: [0, 0, 0], radius: 20 } });
+    expect(resolved(t, frame)).toMatchObject({ ok: true, value: { tiles: 9, off: [] } });
+    // close in: 2^5 world units span more than a tile can overlap: occlusion off at this zoom
+    await t.run('camera.set', { camera: { position: [0, 0, 60], target: [0, 0, 0], radius: 20 } });
+    const near = resolved(t, frame);
+    expect(near.ok && (near.value as ExportPlan).off).toContain('occlusion');
+    await t.run('canvas.set', { look: { occlusion: { on: false }, shadow: { on: false } } });
+  });
+
+  it("the model's plan follows the look: re-resolved when it changes", async () => {
+    t.models.export.edit({ size: { width: 8192, height: 8192 } });
+    expect(t.models.export.plan.value).toMatchObject({ off: [] });
+    await t.run('canvas.set', { look: { depthOfField: { on: true } } });
+    expect(t.models.export.plan.value).toMatchObject({ off: ['dof'] });
+    await t.run('canvas.set', { look: { depthOfField: { on: false } } });
+  });
+});
+
+describe('the queue', () => {
+  it('a second export waits, listed in `waiting`; it starts when the first ends', async () => {
+    const q = await sceneTestPlugin();
+    try {
+      let release!: () => void;
+      const hold = new Promise<void>((r) => (release = r));
+      await q.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass({ hold })).host);
+      const first = q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' });
+      const second = q.plugin.commands.run('export.image', { size: 'full-hd', format: 'rgba' });
+      const waiting = () => q.models.export.queue.value.waiting;
+      for (let i = 0; i < 200 && !waiting().length; i++) await Promise.resolve();
+      const seen = [...waiting()];
+      release();
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatch(/^Export image \d+$/);
+      expect((await first).ok && (await second).ok).toBe(true);
+      expect(q.models.export.queue.value.waiting).toEqual([]);
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it('`refuse`: two dispatches at once never both run', async () => {
+    const q = await sceneTestPlugin({ config: { export: { queue: 'refuse' } } });
+    try {
+      let release!: () => void;
+      const hold = new Promise<void>((r) => (release = r));
+      await q.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass({ hold })).host);
+      const both = [
+        q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' }),
+        q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' }),
+      ];
+      release();
+      const outcomes = await Promise.all(both);
+      expect(outcomes.filter((o) => o.ok)).toHaveLength(1);
+      expect(outcomes.find((o) => !o.ok)).toMatchObject({ detail: { code: 'struct.export.busy' } });
+    } finally {
+      await q.dispose();
+    }
   });
 });

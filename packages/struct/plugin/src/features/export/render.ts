@@ -37,6 +37,8 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
   const postprocessing = { ...p.postprocessing };
   if (off.includes('bloom')) postprocessing.bloom = { name: 'off', params: {} };
   if (off.includes('dof')) postprocessing.dof = { name: 'off', params: {} };
+  if (off.includes('occlusion')) postprocessing.occlusion = { name: 'off', params: {} };
+  if (off.includes('shadow')) postprocessing.shadow = { name: 'off', params: {} };
   const iterations = Math.ceil(Math.log2(Math.max(1, env.config.illumination.exportIterations)));
   return {
     transparentBackground: req.transparent ?? env.look.background.transparent,
@@ -98,6 +100,19 @@ function cropPixels(px: Uint8Array, w: number, r: ImageRect): Uint8Array {
   return out;
 }
 
+/** A crop box (fractions) in the frame's pixels: its edges rounded, clamped to the frame (never past it). */
+export function cropRegion(
+  box: { x: number; y: number; width: number; height: number },
+  w: number,
+  h: number,
+): ImageRect {
+  const x0 = Math.max(0, Math.min(w - 1, Math.round(box.x * w)));
+  const y0 = Math.max(0, Math.min(h - 1, Math.round(box.y * h)));
+  const x1 = Math.max(x0 + 1, Math.min(w, Math.round((box.x + box.width) * w)));
+  const y1 = Math.max(y0 + 1, Math.min(h, Math.round((box.y + box.height) * h)));
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
 /** At least `minPx` a side, grown about its center inside the frame. */
 function atLeast(r: ImageRect, w: number, h: number, minPx: number): ImageRect {
   const grow = (start: number, size: number, max: number) => {
@@ -136,7 +151,8 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
   if (!pass) Passes.set(c, (pass = c.getImagePass({})));
   // what a tiled render cannot draw, judged with the scene now (bloom's emissive mode)
   pass.setProps(passProps(c, req, env, []));
-  const off = grid.tiles > 1 ? pass.untileableEffects() : [];
+  // what cannot tile: the look's (judged with the scene now: bloom's emissive mode) and what reaches past the overlap
+  const off = grid.tiles > 1 ? [...new Set([...pass.untileableEffects(), ...grid.off])] : [];
   if (off.length) {
     if (env.config.export.tile.untileable === 'refuse')
       throw codedError('struct.export.untileable', `A tiled image cannot draw ${off.join(', ')}`);
@@ -144,14 +160,7 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
     env.warn?.(off);
   }
   const box = typeof req.crop === 'object' ? req.crop : undefined;
-  const region = box
-    ? {
-        x: Math.round(box.x * w),
-        y: Math.round(box.y * h),
-        width: Math.round(box.width * w),
-        height: Math.round(box.height * h),
-      }
-    : undefined;
+  const region = box ? cropRegion(box, w, h) : undefined;
   c.commit(true);
   await pass.updateBackground();
   const pixels = await pass.getPixels(SyncRuntimeContext, w, h, {

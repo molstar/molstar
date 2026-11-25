@@ -25,7 +25,8 @@ try {
   gl = undefined;
 }
 
-const Fixture4v6x = new URL('../../../../../../../data/examples/4v6x.cif', import.meta.url);
+// a large fixture, fetched once (`node scripts/fetch-large-fixtures.mjs`), never committed
+const Fixture4v6x = new URL('../../../../../../../data/large/4v6x.bcif', import.meta.url);
 
 /** The largest difference of one channel between two RGBA images of one size. */
 function maxChannelDiff(a: Uint8Array, b: Uint8Array) {
@@ -115,39 +116,43 @@ describe.skipIf(!gl)('the image path, native GL', () => {
   });
 });
 
-describe.skipIf(!gl || !existsSync(Fixture4v6x))('export cost (heavy, native GL)', { tags: ['heavy'] }, () => {
-  let p: SceneTestPlugin;
-  beforeAll(async () => {
-    p = await sceneTestPlugin({ config: { export: { tile: { maxTargetPx: 4096 } } } });
-    await load1cbs(p.engine, '4v6x', readFileSync(Fixture4v6x, 'utf8'));
-    await p.plugin.attachCanvas(headlessCanvasHost({ width: 512, height: 512, modules: { gl } }));
-    await p.plugin.settle({ frames: true });
-  }, 600_000);
-  afterAll(() => p?.dispose());
+describe.skipIf(!gl || !existsSync(Fixture4v6x))(
+  'export cost (heavy, native GL; 4V6X by `node scripts/fetch-large-fixtures.mjs`)',
+  { tags: ['heavy'] },
+  () => {
+    let p: SceneTestPlugin;
+    beforeAll(async () => {
+      p = await sceneTestPlugin({ config: { export: { tile: { maxTargetPx: 4096 } } } });
+      await load1cbs(p.engine, '4v6x', new Uint8Array(readFileSync(Fixture4v6x)) as never);
+      await p.plugin.attachCanvas(headlessCanvasHost({ width: 512, height: 512, modules: { gl } }));
+      await p.plugin.settle({ frames: true });
+    }, 600_000);
+    afterAll(() => p?.dispose());
 
-  itWithin(
-    'an 8K PNG of 4V6X',
-    async (within) => {
-      const png = await within(60_000, () => p.plugin.views.value[0].image({ size: '8k' }));
-      expect((png as Uint8Array).length).toBeGreaterThan(0);
-    },
-    600_000,
-  );
+    itWithin(
+      'an 8K PNG of 4V6X',
+      async (within) => {
+        const png = await within(60_000, () => p.plugin.views.value[0].image({ size: '8k' }));
+        expect((png as Uint8Array).length).toBeGreaterThan(0);
+      },
+      600_000,
+    );
 
-  it('a tiled 8,192² (targets capped at 4,096) peaks under `config.export.image.maxPixels`’ estimate', {
-    timeout: 600_000,
-  }, async () => {
-    const before = process.memoryUsage().arrayBuffers;
-    let peak = before;
-    const timer = setInterval(() => (peak = Math.max(peak, process.memoryUsage().arrayBuffers)), 20);
-    try {
-      const r = await p.plugin.commands.run('export.image', { size: { width: 8192, height: 8192 }, format: 'rgba' });
-      expect(r.ok).toBe(true);
-    } finally {
-      clearInterval(timer);
-    }
-    // the frame as RGBA, once more for the stitched copy the encoder reads, and a tile's read-back
-    const estimate = p.plugin.config.export.image.maxPixels * 4;
-    expect(peak - before).toBeLessThanOrEqual(2 * estimate + 4096 * 4096 * 4);
-  });
-});
+    it('a tiled 8,192² (targets capped at 4,096) peaks under `config.export.image.maxPixels`’ estimate', {
+      timeout: 600_000,
+    }, async () => {
+      const before = process.memoryUsage().arrayBuffers;
+      let peak = before;
+      const timer = setInterval(() => (peak = Math.max(peak, process.memoryUsage().arrayBuffers)), 20);
+      try {
+        const r = await p.plugin.commands.run('export.image', { size: { width: 8192, height: 8192 }, format: 'rgba' });
+        expect(r.ok).toBe(true);
+      } finally {
+        clearInterval(timer);
+      }
+      // the frame as RGBA, once more for the stitched copy the encoder reads, and a tile's read-back
+      const estimate = p.plugin.config.export.image.maxPixels * 4;
+      expect(peak - before).toBeLessThanOrEqual(2 * estimate + 4096 * 4096 * 4);
+    });
+  },
+);

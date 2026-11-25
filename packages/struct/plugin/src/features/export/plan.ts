@@ -9,7 +9,7 @@
 // memory estimate; or the refusal with the bound. Pure and synchronous: `export.image`'s `check` and its dry run.
 
 import type { CommandRefusal } from '@molstar/ui/commands/types';
-import { ImageTiles } from '@molstar/graphics/canvas3d/passes/image-tiles';
+import { ImageTiles, type TileEffects, type TileView } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import type { CanvasConfig } from '../canvas/config.js';
 import type { CanvasLook } from '../canvas/look.js';
 
@@ -45,7 +45,7 @@ export interface ExportPlan {
   tiles: number;
   /** The effects a tiled render turns off. */
   off: readonly string[];
-  /** The memory estimate: the frame as RGBA. */
+  /** The memory estimate: the export's peak (`peakBytes`). */
   bytes: number;
 }
 
@@ -57,6 +57,8 @@ export interface PlanEnv {
   readonly viewSize?: readonly [number, number];
   /** The device's render target side; none headless before a view (no tiles counted). */
   readonly maxTarget?: number;
+  /** The view's camera (`fov` in radians): what effects in world units reach on screen. */
+  readonly camera?: Omit<TileView, 'frameHeight'>;
 }
 
 const MmPerIn = 25.4;
@@ -86,14 +88,6 @@ const refusal = (code: string, message: string, field: string, data: object): Co
   data,
 });
 
-/** The overlap tiles need for the look's effects (occlusion's blur, outline's scale), at least the configured floor. */
-function overlapOf(look: CanvasLook, floor: number) {
-  let px = floor;
-  if (look.occlusion.on) px = Math.max(px, 2 * ((look.occlusion.params?.blurKernelSize as number) ?? 15));
-  if (look.outline.on) px = Math.max(px, 4 * Math.ceil((look.outline.params?.scale as number) ?? 1));
-  return px;
-}
-
 /** The effects of the look a tiled render cannot draw (bloom's emissive mode needs the scene: judged at render). */
 export function untileableOf(look: CanvasLook): string[] {
   const off: string[] = [];
@@ -103,15 +97,51 @@ export function untileableOf(look: CanvasLook): string[] {
   return off;
 }
 
-/** The frame's tile grid: one tile within the device's render target (capped by `config.export.tile.maxTargetPx`). */
+/** The look's screen-space effects on, by what decides their reach (the engine's params). */
+function effectsOf(look: CanvasLook): TileEffects {
+  const p = (e: { on: boolean; params?: object }) => (e.on ? (e.params as never) : undefined);
+  const occlusion = p(look.occlusion);
+  const shadow = p(look.shadow);
+  const outline = p(look.outline);
+  return { ...(occlusion ? { occlusion } : {}), ...(shadow ? { shadow } : {}), ...(outline ? { outline } : {}) };
+}
+
+/**
+ * The frame's tile grid: one tile within the device's render target (capped by `config.export.tile.maxTargetPx`); past
+ * it, tiles overlapping by each effect's reach at the camera (`config.export.tile.overlapPx` the floor). An effect that
+ * reaches past what a tile can overlap (a quarter of it stays its own) cannot tile at this zoom: it is `off`.
+ */
 export function gridOf(w: number, h: number, env: PlanEnv) {
   const cap = env.config.export.tile.maxTargetPx;
   const device = env.maxTarget ?? Number.POSITIVE_INFINITY;
   const maxSide = cap > 0 ? Math.min(cap, device) : device;
-  if (!Number.isFinite(maxSide) || (w <= maxSide && h <= maxSide)) return { tiles: 1, maxSide, overlap: 0 };
-  // a tile keeps at least half its side its own
-  const overlap = Math.min(overlapOf(env.look, env.config.export.tile.overlapPx), Math.floor(maxSide / 4));
-  return { tiles: ImageTiles.grid(w, h, maxSide, overlap).tiles.length, maxSide, overlap };
+  if (!Number.isFinite(maxSide) || (w <= maxSide && h <= maxSide))
+    return { tiles: 1, maxSide, overlap: 0, off: [] as string[] };
+  const c = env.camera;
+  const ppu = c ? ImageTiles.pixelsPerUnit({ ...c, frameHeight: h }) : 0;
+  const most = ImageTiles.maxOverlap(maxSide);
+  const off: string[] = [];
+  let overlap = Math.min(env.config.export.tile.overlapPx, most);
+  for (const [effect, px] of Object.entries(ImageTiles.reach(effectsOf(env.look), ppu))) {
+    if (px > most) off.push(effect);
+    else overlap = Math.max(overlap, px);
+  }
+  return { tiles: ImageTiles.grid(w, h, maxSide, overlap).tiles.length, maxSide, overlap, off };
+}
+
+/**
+ * The memory the export holds at its peak, in bytes (plugin › Canvas › Image, Memory): the frame as RGBA; a tile's
+ * read-back beside it when tiled; an auto crop's copy; for PNG the filtered rows and the deflate's buffer. Streaming
+ * the crop and the rows would bring it to about the frame (TODO).
+ */
+export function peakBytes(w: number, h: number, req: ImageRequest, grid: { tiles: number; maxSide: number }) {
+  const frame = w * h * 4;
+  const tile = grid.tiles > 1 ? Math.min(grid.maxSide, w) * Math.min(grid.maxSide, h) * 4 : 0;
+  const crop = req.crop === 'auto' ? frame : 0;
+  const format = req.format ?? 'png';
+  const rows = (w * 4 + 1) * h;
+  const png = format === 'png' ? rows + 50 + Math.floor(rows * 1.1) : format === 'rgba' ? 0 : frame;
+  return frame + tile + crop + png;
 }
 
 /** The request resolved, or why not (an `invalid` run's refusal with the bound). */
@@ -155,10 +185,10 @@ export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | Comma
       );
   }
   const grid = gridOf(w, h, env);
-  const off = grid.tiles > 1 ? untileableOf(env.look) : [];
+  const off = grid.tiles > 1 ? [...untileableOf(env.look), ...grid.off] : [];
   if (off.length && env.config.export.tile.untileable === 'refuse')
     return refusal('struct.export.untileable', `A tiled image cannot draw ${off.join(', ')}`, 'size', { off });
-  return { width: w, height: h, tiles: grid.tiles, off, bytes: w * h * 4 };
+  return { width: w, height: h, tiles: grid.tiles, off, bytes: peakBytes(w, h, req, grid) };
 }
 
 export function isRefusal(v: ExportPlan | CommandRefusal): v is CommandRefusal {

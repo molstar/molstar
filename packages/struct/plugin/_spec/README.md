@@ -1073,41 +1073,49 @@ _HOVER writes this section._
 
 - **One path for every picture** (`export.image`, `StructView.image(request)`): a screenshot, the export card's preview,
   a video frame (`format: 'rgba'`), a headless render. `StructView.image` runs `export.image` for its view (a request's
-  `signal` is the run's) and rejects with the run's code.
-- **Resolve** (`resolvePlan`, synchronous: the command's `check` and its dry run): the size (`viewport`: the view's,
-  else `config.camera.headlessSize`; a name of `config.export.image.sizes`; custom pixels; a print size in mm or in at a
-  DPI, default `config.export.image.dpi`), `config.export.image.maxPixels` the one bound (`struct.export.too-large`, a
-  print size with the largest DPI that fits), at least `config.export.crop.minPx` a side (`struct.export.bad-size`), a
-  crop box inside the frame (`struct.export.bad-crop`). All `invalid`, before any render.
+  `signal` is the run's) and rejects with the run's code. With no view the run is `blocked` (`struct.view.none`,
+  `when`).
+- **Resolve** (`resolvePlan`, synchronous: the command's `check`, its dry run and `models.export.resolve`): the size
+  (`viewport`: the view's, else `config.camera.headlessSize`; a name of `config.export.image.sizes`; custom pixels; a
+  print size in mm or in at a DPI, default `config.export.image.dpi`), `config.export.image.maxPixels` the one bound
+  (`struct.export.too-large`, a print size with the largest DPI that fits), at least `config.export.crop.minPx` a side
+  (`struct.export.bad-size`), a crop box inside the frame (`struct.export.bad-crop`). All `invalid`, before any render.
+  A run resolves again when it starts (the look or the view may have changed while it waited).
 - **Tiles**: past the device's render target (its smaller of renderbuffer and texture size;
   `config.export.tile.maxTargetPx` caps it, 0: the device's), the engine's image pass renders the frame as tiles
   (`ImagePass.getPixels`: sub-frusta of the one camera by `Camera.Crop`, each rendering an overlap past its part,
-  stitched). The overlap is `config.export.tile.overlapPx` (64) or each effect's own kernel when wider (occlusion's
-  blur, outline's scale), at most a quarter of the target. Bloom (when it draws), depth of field and illumination cannot
-  tile: `untileable: 'off'` turns them off for that render with one warning (`struct.export.effects-off`); `refuse`
-  fails the request (`struct.export.untileable`). The grid is known when the frame resolves.
+  stitched; a gradient or image background spans the frame). The overlap is each effect's screen reach at the view's
+  camera (`ImageTiles.reach`: occlusion's sample radius projected at the nearest depth drawn plus its blur, shadow's ray
+  march, outline's scale), at least `config.export.tile.overlapPx` (64), at most three eighths of the target. An effect
+  that reaches farther cannot tile at that zoom, nor can bloom (when it draws), depth of field and illumination:
+  `untileable: 'off'` turns them off for that render with one warning (`struct.export.effects-off`); `refuse` fails the
+  request (`struct.export.untileable`). The grid is known when the frame resolves.
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background (never the shown one), the request's
   transparency and overlays (axes, scale drawn into the pixels), illumination at `config.illumination.exportIterations`.
   The canvas, its props, the scene and the camera are untouched; the export is never a step (`output`).
-- **Crop, then encode**: a box reads only its part of the frame (tiles outside it are not rendered); `auto` is the
-  render's content box (pixels not the background's, or not transparent), at least `minPx` a side. PNG by core's deflate
-  (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's encoder (`OffscreenCanvas`),
-  else `struct.export.format-unsupported`.
-- **One at a time**: a second export waits for the first (`config.export.queue: 'wait'`) or is blocked while one runs
-  (`refuse`, `struct.export.busy`). Cancelled only by its signal, between tiles (`aborted`); there is no
-  `export.cancel`. Progress: the run's `onProgress` ("Rendering 4 of 9 tiles") and `models.export.queue`.
+- **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
+  rendered); `auto` is the render's content box (pixels not the background's, or not transparent), at least `minPx` a
+  side. PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's
+  encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`.
+- **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
+  crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames). Streaming the crop and the rows is
+  a TODO.
+- **One at a time**: an export takes the lane (`output`): a second waits behind it (`config.export.queue: 'wait'`,
+  listed in `models.export.queue.waiting`) or is blocked while one is in flight (`refuse`, `struct.export.busy`).
+  Cancelled only by its signal, between tiles (`aborted`); there is no `export.cancel`. Progress: the run's `onProgress`
+  ("Rendering 4 of 9 tiles") and `models.export.queue`.
 
 ### Export
 
-- **`export.image` with `dryRun`** returns the `ExportPlan` (`{ width, height, tiles, off, bytes }`: the frame, the tile
-  count, the effects a tiled render turns off, the frame's RGBA bytes), or the refusal as an `invalid` run with the
-  bound in `detail.data`; it needs no view (the device's target is counted when a view is attached).
+- **A dry run** returns the `ExportPlan` (`{ width, height, tiles, off, bytes }`), or the refusal as an `invalid` run
+  with the bound in `detail.data`: `export.image` with `dryRun` where a view is attached (the manager asks `when` of a
+  dry run too), `models.export.resolve(request)` with or without one (`{ refused, code, data }` for a refusal).
   `StructDryRunTable['export.image']` types it.
 - **`plugin.models.export`** (view state, never saved): `request` (an `ImageRequest` and the output, image or
-  animation), `plan` (its dry run, or `{ refused, code }`), `preview` (`idle`, `rendering`, `settled`, `stale` after an
-  edit), `queue` (the running export's tiles done of N, the waiting ones). `edit(patch)` is the export card's write; the
-  preview's state is the viewer's (its preview is the same path).
+  animation), `plan` (its resolution, re-resolved when the look or the view's size changes), `preview` (`idle`,
+  `rendering`, `settled`, `stale` after an edit), `queue` (the running export's tiles done of N, the waiting ones).
+  `edit(patch)` is the export card's write; the preview's state is the viewer's (its preview is the same path).
 
 ### Headless
 
