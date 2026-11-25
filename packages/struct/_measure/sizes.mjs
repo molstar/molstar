@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Struct*'s bundle sizes (plugin-context.md, Performance: the bundle budget; slice-0's measurements.md), in the shape of
-// Seq*'s `packages/seq/_measure/sizes.mjs` and ported from the slice-0 spike's `measure-bundle.mjs`: each entry of this
+// Struct*'s bundle sizes (the plugin's budget: at most +120 kB minimal and +350 kB default gzipped over the engine), in
+// the shape of Seq*'s `packages/seq/_measure/sizes.mjs` and ported from the slice-0 spike's `measure-bundle.mjs`: each entry of this
 // folder bundled for the browser, minified, ESM, split, production, from the sources (the `molstar-src` condition);
 // what loads before any dynamic import is measured, minified and gzipped (level 9), with the largest contributors by
 // folder.
