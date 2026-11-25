@@ -35,16 +35,14 @@ import type { LoadResult, RegisteredFormat } from '../../load/types.js';
 import {
   Changed,
   cellOf,
-  decoratorOf,
   nodeOf,
-  ownChain,
   removeCell,
   sameValue,
   setCellVisible,
-  tipOf,
   Unchanged,
   updateCellParams,
 } from '../../models/scene-edit.js';
+import { decoratorOf, ownChain, tipOf } from '../../models/scene-cells.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';

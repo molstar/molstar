@@ -46,7 +46,7 @@ describe('createStructPlugin and dispose', () => {
       const plugin = await createStructPlugin(spec, { assets: fixtureAssets() });
       expect(plugin.commands.get('history.undo')).toBeDefined();
       expect(await plugin.settle()).toEqual({ settled: true, pending: [] });
-      plugin.dispose();
+      await plugin.dispose();
     }
   });
 
