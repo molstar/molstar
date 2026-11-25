@@ -16,6 +16,7 @@ import { derive } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
+import { Legend } from '@molstar/ui/components/legend/legend';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches, type SwatchOption } from '@molstar/ui/components/swatches/swatches';
@@ -26,8 +27,8 @@ import { ViewEmpty, ViewFrame, ViewRow, ViewStack } from '@molstar/ui/shell/view
 import type { SceneNode } from '../../support/fake-plugin.js';
 import { themeLabel, typeLabel } from '../../support/fake-plugin.js';
 import type { SceneCtx } from './context.js';
+import { PlddtBands } from '../../extensions/model-archive/ma-data.js';
 import { reprTypes, themeOf, type ThemeProvider, typeParams } from './data.js';
-import { PaeEditor, PaeThumb } from './plots.js';
 
 /** A self-describing block (a strip under its caption) on the text column: `@molstar/ui`'s `.msui-block`. */
 function FullRow(props: { children: Child }) {
@@ -77,8 +78,6 @@ function nodeForm(
 }
 
 const pick = (params: PD.Params, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, params[k]]));
-const omit = (params: PD.Params, keys: readonly string[]) =>
-  Object.fromEntries(Object.entries(params).filter(([k]) => !keys.includes(k)));
 
 const themeValues = (n: SceneNode) => (n.repr?.params.theme as Record<string, unknown> | undefined) ?? {};
 const writeTheme = (n: SceneNode, next: Record<string, unknown>, changed: string) => ({
@@ -87,11 +86,17 @@ const writeTheme = (n: SceneNode, next: Record<string, unknown>, changed: string
 
 const themeName = (t: ThemeProvider) => (t.ext ? `${t.label} (${t.ext})` : t.label);
 
-/** The theme's quick view: its key params (and its plot), or its name and a generic summary when it has none. */
+/** The theme's quick view: its key params, the bands as a legend (an extension's Confidence), or its name and a summary. */
 function ThemeQuick(props: { ctx: SceneCtx; id: string; theme: ThemeProvider }) {
   const { ctx, theme } = props;
-  const node = ctx.node(props.id);
-  if (!theme.quick.length && !theme.own) {
+  if (theme.bands) {
+    return (
+      <FullRow>
+        <Legend items={PlddtBands.map((b) => ({ label: `${b.label} ${b.range}`, color: b.color }))} />
+      </FullRow>
+    );
+  }
+  if (!theme.quick.length) {
     // No quick view: its name and the generic summary (EC-250).
     const count = Object.keys(theme.params).length;
     return (
@@ -101,35 +106,8 @@ function ThemeQuick(props: { ctx: SceneCtx; id: string; theme: ThemeProvider }) 
       />
     );
   }
-  const { view } = nodeForm(ctx, props.id, pick(theme.params, theme.quick), themeValues, writeTheme, { cutoff: 'Å' });
-  const cutoff = derive(node, (n) => Number(themeValues(n!).cutoff ?? 5));
-  // The plot is a block of its own under the form: beside it, the form's slider column would start left of the other rows'.
-  return (
-    <>
-      {view}
-      {theme.own === 'pae' ? (
-        <FullRow>
-          <PaeThumb cutoff={cutoff} />
-        </FullRow>
-      ) : null}
-    </>
-  );
-}
-
-/** The theme's own editor, where it has one (the PAE histogram); the rest of its params are in the form. */
-function ThemeEditor(props: { ctx: SceneCtx; id: string; theme: ThemeProvider }) {
-  const { ctx, theme, id } = props;
-  const node = ctx.node(id);
-  if (theme.own !== 'pae') return <span />;
-  const cutoff = derive(node, (n) => Number(themeValues(n!).cutoff ?? 5));
-  return (
-    <PaeEditor
-      cutoff={cutoff}
-      onCommit={(v) =>
-        ctx.run('representation.update', { node: id, params: { theme: { ...themeValues(node.value!), cutoff: v } } })
-      }
-    />
-  );
+  const { view } = nodeForm(ctx, props.id, pick(theme.params, theme.quick), themeValues, writeTheme, {});
+  return view;
 }
 
 /** A choice's mapped param: one case per option, each case its own params (its params button opens them in place). */
@@ -159,11 +137,7 @@ function ChoiceForm(props: { ctx: SceneCtx; id: string }) {
   const typeList = reprTypes.map((t): [string, string] => [t.value, t.label]);
   const themeList = ctx.themes.map((t): [string, string] => [t.id, themeName(t)]);
   const typeCase = (type: string): PD.Params => typeParams[type] ?? {};
-  // A theme's own editor owns its cut-off (the quick view and the plot): the form has the rest.
-  const themeCase = (id: string): PD.Params => {
-    const t = themeOf(id);
-    return !t ? {} : t.own ? omit(t.params, ['cutoff']) : t.params;
-  };
+  const themeCase = (id: string): PD.Params => themeOf(id)?.params ?? {};
   const params = {
     type: mapped(typeList, typeCase, { label: 'Type' }),
     colorTheme: mapped(themeList, themeCase, { label: 'Color theme' }),
@@ -273,12 +247,6 @@ function ReprInspector(props: { ctx: SceneCtx; id: string; narrow?: boolean }) {
       </ViewStack>
       {/* A type or theme change makes new rows here, in place; the strips above keep the focus (EC-38). */}
       <ChoiceForm ctx={ctx} id={id} />
-      <For each={derive(theme, (t) => [t])} by={(t) => t}>
-        {(t) => {
-          const provider = themeOf(t);
-          return provider ? <ThemeEditor ctx={ctx} id={id} theme={provider} /> : <span />;
-        }}
-      </For>
       {/* A param no editor claims: its value, read-only, and where it is edited (EC-248). */}
       <ViewRow
         label="Label source"

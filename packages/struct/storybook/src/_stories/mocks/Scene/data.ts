@@ -9,6 +9,7 @@
 // `ParamDefinition`s, so the one form draws them.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { PlddtBands } from '../../extensions/model-archive/ma-data.js';
 import type { SceneNode } from '../../support/fake-plugin.js';
 import { mesoscaleScene, oneStructureScene, sameNamesScene } from '../../support/fake-plugin.js';
 
@@ -141,8 +142,8 @@ export interface ThemeProvider {
   params: PD.Params;
   /** The params its quick view shows (the first two or three). */
   quick: readonly string[];
-  /** A quick view of its own (a plot) and an editor of its own (the plot, dragged), by name. */
-  own?: 'pae';
+  /** Its quick view is the fixed bands as a legend (an extension's Confidence). */
+  bands?: boolean;
 }
 
 export const themes: ThemeProvider[] = [
@@ -198,34 +199,13 @@ export const themes: ThemeProvider[] = [
     quick: ['value'],
   },
   {
-    id: 'ext:pae',
-    label: 'PAE',
-    ext: 'Model Archive',
-    swatch: ['#0053d6', '#65cbf3', '#ffdb13', '#ff7d45'],
-    params: {
-      cutoff: PD.Numeric(5, { min: 1, max: 30, step: 0.5 }, { description: 'Å' } as never),
-      invert: PD.Boolean(false),
-      palette: PD.Select('af', [
-        ['af', 'AlphaFold'],
-        ['grey', 'Grey'],
-      ]),
-    },
-    quick: ['cutoff'],
-    own: 'pae',
-  },
-  {
     id: 'ext:plddt-confidence',
     label: 'Confidence',
     ext: 'Model Archive',
-    swatch: ['#ff7d45', '#ffdb13', '#65cbf3', '#0053d6'],
-    params: {
-      palette: PD.Select('af', [
-        ['af', 'AlphaFold'],
-        ['grey', 'Grey'],
-      ]),
-      showLowConfidence: PD.Boolean(true),
-    },
+    swatch: PlddtBands.map((b) => b.color),
+    params: {},
     quick: [],
+    bands: true,
   },
 ];
 
@@ -289,12 +269,8 @@ export function extensionScene(paeLoaded = false): SceneNode[] {
       x.id === 's1-polymer-cartoon'
         ? {
             ...x,
-            facts: 'Cartoon · PAE',
-            repr: {
-              type: 'cartoon',
-              theme: 'ext:pae',
-              params: { opacity: 1, theme: { cutoff: 5, invert: false, palette: 'af' } },
-            },
+            facts: 'Cartoon · Confidence',
+            repr: { type: 'cartoon', theme: 'ext:plddt-confidence', params: { opacity: 1 } },
           }
         : x.id === 's1'
           ? { ...x, label: 'AF-P29373-F1', facts: '1,205 atoms · 1 chain · AlphaFold DB' }
