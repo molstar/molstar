@@ -317,3 +317,5 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
   amends the designs and the code mocks before wave 4; wave 3 keeps its reactions behind one function each.
 - 2026-11-25, the author: "you can run the behaviors design now": BEHAVIORS runs beside wave 3 (a fourth lane, design
   files only).
+- 2026-11-25, the behaviors sheet answered (the author: "As recommended", [behaviors-sheet.md](behaviors-sheet.md)):
+  B-1..B-8 as recommended; into composition.md's Tensions by BEHAVIORS' fix round.
