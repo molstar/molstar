@@ -25,7 +25,11 @@
   while hidden applied by the viewer; animations as providers on the clock port (the animation slice); streaming the
   crop and the PNG rows (the export's peak is about 3.1 frames, `peakBytes`); the PNG encoder (`features/export/png.ts`)
   is generic: a candidate for `@molstar/core` with a test; the 4V6X fixture for the heavy export bounds
-  (`data/large/4v6x.bcif`, `node scripts/fetch-large-fixtures.mjs`).
+  (`data/large/4v6x.bcif`, `node scripts/fetch-large-fixtures.mjs`); the image cases
+  (`features/export/_test/ image-cases.ts`) run on Dawn, not yet on native GL (`gl` not installed here); a tile edge off
+  the occlusion's 4×4 dither and quarter-depth lattice (8 px at its default half resolution) may differ where occlusion
+  tiles: the grid could keep its edges on that lattice (the image pass; untested, as the cases' sizes are on it
+  already).
 - **Hover and events followups (HOVER)**: `plugin.events.session` and `.snapshot` emitted by their areas; `models.drag`
   and `models.input` (the drag in progress, the modifiers held); a particle's hover (`HoverState.particle`,
   `particleLine`); the engine's input observer takes a click slop option, so `config.interaction.clickSlopPx` reaches
