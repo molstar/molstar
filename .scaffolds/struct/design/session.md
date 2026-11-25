@@ -126,8 +126,9 @@ would be a second truth read back on every change. So:
   trees in the plugin's models; a commit on them is a repr patch, and their checkpoint is a revision (cheap, shared
   structure).
 - **Undo** holds, per checkpoint, the engine's state-tree snapshot for `data` and the revisions of the plugin's levels
-  (plugin-context.md, Undo). A checkpoint's cost grows with the scene; `config.history.limit` and
-  `config.history.maxCheckpointBytes` bound it.
+  (plugin-context.md, Undo). A checkpoint's cost grows with the scene; `config.history.limit` (10 steps) and
+  `config.history.maxCheckpointBytes` (200 MB, counted as retained heap) bound it, the step limit first: a
+  10,000-cell checkpoint retains 0.86 MB (slice 0's measurement, confirmed at GATE 1).
 - **Later**: the session tree as the truth (commits as patches, the engine as its runtime) is a row of the replacement
   list, with its trigger (plugin-context.md, Guardrail 5).
 
@@ -346,8 +347,9 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 - `@molstar/core/repr` may need: a language generated at run time from a registry (its kinds not known at build time),
   and a check for ids unique across a level (or the plugin's own check). Each is the author's call (packages draft).
 - The MVS runtime builds cells through the new context's builder (its port is `plugin-context.md`'s).
-- Performance representatives (budgets in plugin-context.md, Performance): open, save and translate a session of 2,000
-  cells and 20 steps; a checkpoint at 10,000 cells (time and bytes); undo of a one-cell change.
+- Performance representatives (budgets and their fallback triggers in plugin-context.md, Performance): open, save and
+  translate a session of 2,000 cells and 20 steps (≤ 2 s, Node); a checkpoint at 10,000 cells (≤ 50 ms, ≤ 20 MB
+  retained; 3.1–3.2 ms and 0.86 MB at GATE 1); undo of a one-cell change.
 - Slice 0's spike: save then open round-trips every built-in transformer's params; the non-JSON ones listed.
 - Edge cases: a session needing a missing extension; a held file missing in the tree form; a v5 file with unknown
   transformer ids; a bundle whose structure differs; a step whose patch no longer applies to its base (the step is said

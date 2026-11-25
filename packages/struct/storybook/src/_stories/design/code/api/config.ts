@@ -46,9 +46,9 @@ export interface StructPluginConfig {
     behaviors: 'features' | 'engine-defaults';
   };
   history: {
-    /** 10 steps (confirmed by slice 0's measurement). */
+    /** 10 steps (confirmed by slice 0's measurement): binds before the bytes do. */
     limit: number;
-    /** 200 MB in all. */
+    /** 200 MB in all, counted as retained heap (not JSON). */
     maxCheckpointBytes: number;
     /** 500: a step that takes longer is said, undo stays on. */
     applyBudgetMs: number;
