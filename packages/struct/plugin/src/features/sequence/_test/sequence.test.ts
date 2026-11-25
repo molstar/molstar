@@ -36,6 +36,7 @@ import { Selection } from '../../selection/index.js';
 import { Trajectory } from '../../trajectory/index.js';
 import { DescribedComplex, LinkTableCounts } from '../describe.js';
 import { Sequence } from '../index.js';
+import { RuntimeCounts } from '../runtime.js';
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 const bytesOf = (name: string) => new Uint8Array(readFileSync(new URL(name, Examples)));
@@ -68,6 +69,9 @@ async function load1tup(q: StructPlugin) {
 }
 
 const reader = (q: StructPlugin) => q.targets as StructTargetReader;
+/** The complexes a viewer's spec declares. */
+const complexesIn = (v: SeqViewer) =>
+  (v.spec.root.value.children ?? []).flatMap((d) => (d.children ?? []).filter((c) => c.kind === 'complex'));
 const viewerOf = (q: StructPlugin) => q.models.sequence.current as SeqViewer;
 const factsOf = (v: SeqViewer, complex = DescribedComplex) => {
   const model = v.spec.model.value;
@@ -254,6 +258,94 @@ describe('the sequence feature', () => {
     const l = reader(q).resolveLoci(q.models.hover.on('sequence').value!.target!).loci.get(ref)!;
     // the whole chain's modeled residues, not one
     expect(StructureElement.Loci.size(l)).toBeGreaterThan(1000);
+  });
+
+  it('an undo keeps the band on the structure shown now (show A, a scene commit, show B, undo: B)', async () => {
+    const q = await make();
+    const a = await load1tup(q);
+    const b = (await ok<LoadResult>(q.commands.run('data.load-files', { files: [file('1crn.cif')] }))).structures[0];
+    await q.settle();
+    await ok(q.commands.run('sequence.show', { structure: a }));
+    await ok(q.commands.run('scene.set-visibility', { node: a, visible: false }));
+    await ok(q.commands.run('sequence.show', { structure: b }));
+    await ok(q.commands.run('history.undo', {}));
+    await q.settle();
+    expect(q.models.sequence.structure.value).toBe(b);
+    expect(factsOf(viewerOf(q)).units.map((u) => u.chain)).toEqual(['A']);
+  });
+
+  it('a structure removed clears the band; showing it is refused; undo shows it again, redo clears it', async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    await ok(q.commands.run('structure.remove', { structure: ref }));
+    await q.settle();
+    expect(q.models.sequence.structure.value).toBeUndefined();
+    expect(complexesIn(viewerOf(q))).toEqual([]);
+    const gone = await q.commands.run('sequence.show', { structure: ref });
+    expect(gone.ok).toBe(false);
+    expect((gone as { detail?: { code?: string } }).detail?.code).toBe('struct.scene.not-found');
+    await ok(q.commands.run('history.undo', {}));
+    await q.settle();
+    expect(q.models.sequence.structure.value).toBe(ref);
+    expect(factsOf(viewerOf(q)).units).toHaveLength(5);
+    await ok(q.commands.run('history.redo', {}));
+    await q.settle();
+    expect(q.models.sequence.structure.value).toBeUndefined();
+  });
+
+  it('a linked SeqViewSpec’s structure removed: no structure, its complex unlinked', async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    await ok(q.commands.run('data.load-svs', { data: svsOf1tup() }));
+    await q.settle();
+    expect(q.models.sequence.structure.value).toBe(ref);
+    await ok(q.commands.run('structure.remove', { structure: ref }));
+    await q.settle();
+    expect(q.models.sequence.structure.value).toBeUndefined();
+    expect(q.models.sequence.unlinked.value).toEqual(['1TUP']);
+  });
+
+  it('an unlinked SeqViewSpec matches again on a scene change, never on a trajectory frame', async () => {
+    const q = await make({ trajectory: true });
+    await ok(q.commands.run('data.load-svs', { data: svsOf1tup() }));
+    const r = await ok<LoadResult>(
+      q.commands.run('data.load-trajectory', {
+        model: { file: file('trajectory/protein.pdb') },
+        coordinates: { file: file('trajectory/protein.dcd') },
+      }),
+    );
+    await q.settle();
+    const matched = RuntimeCounts.matched;
+    for (const frame of [1, 2, 3]) {
+      await ok(q.commands.run('trajectory.set-frame', { structure: r.structures[0], frame }));
+      await q.settle();
+    }
+    expect(RuntimeCounts.matched).toBe(matched);
+    expect(q.models.sequence.unlinked.value).toEqual(['1TUP']);
+  });
+
+  it('select a residue in the band, clear it in 3D, select it in 3D: the band lights it (no stale echo filter)', async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    const v = viewerOf(q);
+    const [a] = proteins(v);
+    const at = a.observed[0] + 10;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const band = location({ parts: [{ system: a.address, ranges: [at, at + 1] }] });
+    v.selection.set({ ...v.selection.value.value, location: band, shown: band });
+    vi.advanceTimersByTime(20);
+    vi.useRealTimers();
+    await q.settle();
+    expect(q.models.selection.lociOf(ref)).toBeDefined();
+    await ok(q.commands.run('selection.clear', {}));
+    await q.settle();
+    expect(v.selection.value.value.shown.parts).toEqual([]);
+    const address = `${a.chain}:${at + 1}`;
+    await ok(q.commands.run('selection.set', { target: { select: { address, numbering: 'label' } } }));
+    await q.settle();
+    expect(v.selection.value.value.shown.parts.map((p) => [p.system, [...p.ranges]])).toEqual([
+      [a.address, [at, at + 1]],
+    ]);
   });
 
   it('config.sequence.syncLimits defaults are Seq*’s', () => {

@@ -13,7 +13,8 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { SeqViewer, SpecCommit } from '@molstar/seqx-viewer/headless';
+import type { Archive, SeqViewer, SpecCommit } from '@molstar/seqx-viewer/headless';
+import type { RunScope } from '../../commands/types.js';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -143,10 +144,24 @@ export const FollowBehavior: StructBehavior<BehaviorParams<'sequence.behavior.fo
 
 const NoCheckpoint = 'none';
 
-/** What the `sequences` level holds: the spec's commit and what it shows, or none before the viewer exists. */
+/**
+ * Where a document's sources are read (plugin › Sequence, Loading): its archive's entries only, else through the read
+ * policy in the scope of the file it came from (`file`, with the hosts its open allowed).
+ */
+export interface SequenceDocument {
+  readonly archive?: Archive;
+  readonly scope: RunScope;
+}
+
+/** What the `sequences` level holds: the spec's commit, what it shows and its reads, or none before the viewer exists. */
 export type SequenceSaved =
   | typeof NoCheckpoint
-  | { readonly commit: SpecCommit; readonly structure?: Ref; readonly source?: 'structure' | 'svs' };
+  | {
+      readonly commit: SpecCommit;
+      readonly structure?: Ref;
+      readonly source?: 'structure' | 'svs';
+      readonly document: SequenceDocument;
+    };
 
 /** The model with what the feature's commands and `init` reach: its runtime, made at the first use from its chunk. */
 class SequenceModel implements StructSequenceModel {
@@ -168,6 +183,7 @@ class SequenceModel implements StructSequenceModel {
   #making: Promise<SequenceRuntime> | undefined;
   readonly #chunk = lazyChunk(() => import('./runtime.js'));
   readonly #ctx: StructFeatureContext;
+  #disposed = false;
 
   constructor(ctx: StructFeatureContext) {
     this.#ctx = ctx;
@@ -182,11 +198,14 @@ class SequenceModel implements StructSequenceModel {
   }
 
   make(): Promise<SequenceRuntime> {
+    if (this.#disposed) return Promise.reject(new Error('The plugin is disposed'));
     if (this.runtime) return Promise.resolve(this.runtime);
     if (!this.#making) {
       this.pending.set(this.pending.value + 1);
       const making = this.#chunk()
         .then((m) => {
+          // disposed while its chunk loaded: no runtime
+          if (this.#disposed) throw new Error('The plugin is disposed');
           this.runtime = new m.SequenceRuntime(this.#ctx, this.state, () => this.revision++);
           return this.runtime;
         })
@@ -201,6 +220,7 @@ class SequenceModel implements StructSequenceModel {
 
   /** Synchronous unless a runtime is being made (a plugin that never used the feature disposes in the same tick). */
   dispose(): void | Promise<void> {
+    this.#disposed = true;
     if (this.#making && !this.runtime)
       return this.#making.then(
         (r) => r.dispose(),
@@ -250,10 +270,11 @@ function sequenceCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args) {
       const m = modelOf(ctx);
       const ref = args.structure ?? undefined;
-      if (ref === m.structure.value && m.source.value === (ref ? 'structure' : undefined))
-        return Unchanged('Shown already');
+      // a structure gone is refused first: never "shown already" for what is no longer there
       if (ref !== undefined && !ctx.models.scene.structureData(ref))
         throw codedError('struct.scene.not-found', `No structure '${ref}'`);
+      if (ref === m.structure.value && m.source.value === (ref ? 'structure' : undefined))
+        return Unchanged('Shown already');
       await (await m.make()).show(ref);
       return {
         changed: true,
@@ -267,6 +288,8 @@ function sequenceCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Sequence',
     effect: 'commit',
     params: () => ({ label: PD.Text(''), edit: PD.Numeric(0) }),
+    // an agent's turn or a gesture (the run's `gesture`) is one step
+    coalesce: 'sequence',
     async run(args) {
       // an edit waits only in a made runtime: none made, nothing waits (and nothing is made by asking)
       const r = modelOf(ctx).runtime;

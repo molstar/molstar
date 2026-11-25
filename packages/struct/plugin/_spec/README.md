@@ -1533,15 +1533,16 @@ sequence loads none of Seq\*; a UI mounts this viewer. Why headless and in the p
 and SeqViewSpec loading work with no UI (a host, a test).
 
 - **Viewer**: the plugin imports `@molstar/seqx-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
-  target, the spec model, the ports' types, the structure link, the core's entries a headless spec lists), never its
-  views or its default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime and the
-  core's layer types; the hover, navigate, select, addressing and editing behaviors; no story (a jump is a cut); its
-  assets read an opened `.seqx` archive's entries, else the plugin's assets (the read policy).
+  target, the ports' types, the structure link, the core's entries a headless spec lists), never its views or its
+  default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime and the core's layer
+  types; the hover, navigate, select, addressing and editing behaviors; no story (a jump is a cut); its assets read as
+  Loading says.
 - **The band's structure** (F-SEQ-2): `sequence.show { structure | null }` (`view`, safe) describes a structure to
   Seq\*: each polymer entity a sequence (position `p` is `label_seq_id` `p + 1`; an id the entity lacks an `X`), each
   polymer chain a unit of the complex `/data/structure` (its `label_asym_id`, author chain, operator when the chain has
   copies, observed runs), a view of its letters. `sequence.behavior.follow` (on) runs it for the focused structure and a
-  load's first structure. A description is the view's: no step.
+  load's first structure. A description is the view's: no step. A structure removed clears the band (`structure` none,
+  the description gone); `sequence.show` of a structure not there is refused (`struct.scene.not-found`).
 - **Link** (`describe.ts`): a `StructureSide` per linked structure over Seq\*'s `linkStructure`. A table from Seq\*'s
   units and positions to the engine's units and elements is joined once per structure (by `label_asym_id`, and the
   operator when the unit names one; a unit's position `i` is `label_seq_id` `start + i + 1`) and looked up per message;
@@ -1549,9 +1550,10 @@ and SeqViewSpec loading work with no UI (a host, a test).
   rebuilds the table or the document (F-SEQ-7). Out of Seq\*: its hover as `hover.set` from the `sequence` surface, its
   selection as `selection.set` (`selection.clear` when it clears), its jumps to a Location as `focus.set`, each run as
   `person`; into Seq\*: the hover model's current hover (not the `sequence` surface's), the selection's atoms of the
-  structure, the focus in it. What the side sent is not sent back (the link's echoes are Seq\*'s; a selection equal to
-  the one it sent is dropped). Measured at 50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a
-  hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
+  structure, the focus in it. Echoes are the link's to drop (by value, Seq\*'s `linkStructure`); the side filters none,
+  so a selection cleared and made again in 3D lights the band. A frame rebinds; only a scene change (a structure added
+  or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described
+  in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
 - **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`); a structure of more
   than `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
   (`plugin.models.sequence.wholeChains`, the band's "whole chains" line).
@@ -1562,13 +1564,22 @@ and SeqViewSpec loading work with no UI (a host, a test).
   every polymer chain it names and, when it has a name, that entry id; one matching nothing loads anyway, is said
   (`struct.sequence.unlinked`, `plugin.models.sequence.unlinked`) and links when the structure arrives (EC-59). The
   model's issues are the load's (`struct.svs.issue`); a text that is no SeqViewSpec is `struct.svs.invalid`.
+- **Reads** (plugin › Security › Files): a document's sources are read as its file's, never as the person who dropped it
+  or another run's origin. A JSON spec's locations (its sources' `uri`, `index`) are asked once for the whole file
+  before anything changes (`fileScope`), then read through the read policy as `file` with the hosts that allowed
+  (`policyReader`); an archive's reads stay in it: a name that is no entry fails, never read elsewhere. Where a document
+  reads (its archive, its scope) is part of the `sequences` checkpoint: an undo, and a load failing after it set them,
+  bring the previous one back.
 - **History** (F-HIST-2): one stack. Seq\*'s history port is the plugin's: an edit runs as `sequence.edit` (a `commit`
   run: one step labelled by the edit, logged, refused while the history is busy, `struct.sequence.edit-refused`), its
   commits counted by the `sequences` checkpoint level (the spec's commit and what the band shows); a refused patch fails
   the run, which restores the checkpoint. A whole root the plugin sets (a description, a load, a restore) is never a
   change outside the history; one Seq\* makes outside any run invalidates the earlier steps (`invalidate`). A restore
-  brings back a loaded SeqViewSpec or an edited description; a description whose structure is gone shows the structure
-  the band showed, else the first loaded, else nothing.
+  brings back a loaded SeqViewSpec, or the description of the structure the band shows now (its edits); otherwise the
+  band keeps the structure it shows, else the one saved, else the first loaded, else nothing (an undo never moves the
+  band). An edit during a lane run (a slow load) joins that run's step (plugin › History, the runner's rule): undone
+  with it. An agent's turn or a gesture is the run's `gesture` (`sequence.edit` coalesces): one step; the plugin has no
+  `agent` origin, so an agent's edit runs as the person's.
 - **Not built**: the chains' checklist, tracks, colors, legend and style commands (`sequence.set-chains`, `follow`,
   `set-legend`, `set-style`, `add-track`, `remove-track`, `set-colors`), ensembles (`config.sequence.ensemble`),
   `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in

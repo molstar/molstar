@@ -113,6 +113,8 @@ export interface LinkedUnit {
   unit: Unit.Atomic;
   readonly from: Int32Array;
   readonly to: Int32Array;
+  /** A position's later residues apart from its first run (`[from, to, …]`): never the atoms between them. */
+  readonly more: ReadonlyMap<number, readonly number[]>;
 }
 
 /** One structure's table: built once per structure, its units rebound (never rebuilt) by a frame (F-SEQ-7). */
@@ -153,16 +155,25 @@ export function buildLinkTable(structure: Structure, facts: StructureFacts): Lin
 function joinUnit(u: Unit.Atomic, address: string, start: number, length: number): LinkedUnit {
   const from = new Int32Array(length).fill(-1);
   const to = new Int32Array(length).fill(-1);
+  const more = new Map<number, number[]>();
   const seqIds = u.model.atomicHierarchy.residues.label_seq_id;
   const it = Segmentation.transientSegments(u.model.atomicHierarchy.residueAtomSegments, u.elements);
   while (it.hasNext) {
     const seg = it.move();
     const p = seqIds.value(seg.index) - 1 - start;
     if (p < 0 || p >= length) continue;
-    if (from[p] < 0) from[p] = seg.start;
-    to[p] = seg.end;
+    if (from[p] < 0) {
+      from[p] = seg.start;
+      to[p] = seg.end;
+    } else if (seg.start === to[p]) to[p] = seg.end;
+    else {
+      // the same position again, not next to its first run (out-of-order ids, insertion codes): its own run
+      const list = more.get(p);
+      if (list) list.push(seg.start, seg.end);
+      else more.set(p, [seg.start, seg.end]);
+    }
   }
-  return { address, start, unit: u, from, to };
+  return { address, start, unit: u, from, to, more };
 }
 
 /**
@@ -204,6 +215,8 @@ export function lociOfTarget(table: LinkTable, target: Location): StructureEleme
           if (l.from[p] < 0) continue;
           out ??= [];
           for (let k = l.from[p]; k < l.to[p]; k++) out.push(k);
+          const more = l.more.get(p);
+          if (more) for (let m = 0; m < more.length; m += 2) for (let k = more[m]; k < more[m + 1]; k++) out.push(k);
         }
       }
       if (out) byUnit.set(l.unit.id, out);
@@ -236,9 +249,10 @@ export function targetOfLoci(table: LinkTable, loci: StructureElement.Loci): Loc
       lastResidue = r;
       const p = seqIds.value(r) - 1 - l.start;
       if (p < 0 || p >= l.from.length) continue;
+      // in order, a run grows; out of order (ids not ascending), its own range: the Location sorts and merges them
       const last = ranges.length - 1;
       if (last > 0 && ranges[last] === p) ranges[last] = p + 1;
-      else if (last < 0 || p >= ranges[last]) ranges.push(p, p + 1);
+      else if (last < 0 || p < ranges[last - 1] || p > ranges[last]) ranges.push(p, p + 1);
     }
     if (ranges.length) parts.push({ system: l.address, ranges });
   }

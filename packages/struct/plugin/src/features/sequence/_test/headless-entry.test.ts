@@ -23,7 +23,6 @@ describe('@molstar/seqx-viewer/headless', () => {
       'SelectProvider',
       'SeqRuntime',
       'SeqViewer',
-      'SpecModel',
       'archiveReader',
       'checkSeqSpec',
       'createSeqSpec',

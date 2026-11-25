@@ -29,7 +29,6 @@ import {
   HoverProvider,
   type Location,
   linkStructure,
-  locationsEqual,
   NavigateProvider,
   readArchive,
   type SeqHistory,
@@ -40,7 +39,8 @@ import {
   type StructureSide,
   structureFacts,
 } from '@molstar/seqx-viewer/headless';
-import type { StructOrigin, StructRunOptions } from '../../commands/types.js';
+import type { RunScope, StructOrigin, StructRunOptions } from '../../commands/types.js';
+import type { EngineDataChange } from '../../engine/bridge.js';
 import type { PendingWork } from '../../engine/settle.js';
 import { checkFileSize, fileBytes } from '../../load/pipeline.js';
 import { asStep } from '../../load/runs.js';
@@ -49,10 +49,12 @@ import { Changed } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
+import { policyReader } from '../../security/assets.js';
 import { bundleTarget } from '../../selection/pick.js';
 import type { StructFeatureContext } from '../../spec.js';
 import type { HoverModel } from '../../models/hover.js';
 import { formatsOf } from '../data-loads/index.js';
+import { readScopeOf, securityPartOf } from '../security/index.js';
 import {
   buildLinkTable,
   DescribedComplex,
@@ -62,7 +64,7 @@ import {
   rebindLinkTable,
   targetOfLoci,
 } from './describe.js';
-import type { LoadSvsArgs, SequenceSaved, SequenceState } from './index.js';
+import type { LoadSvsArgs, SequenceDocument, SequenceSaved, SequenceState } from './index.js';
 
 const decoder = new TextDecoder();
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
@@ -83,9 +85,31 @@ interface Linked {
   readonly dispose: () => void;
 }
 
-/** Who made a Seq* edit, as the plugin's origins say it (an agent's turn is the person's session). */
+/**
+ * Who made a Seq* edit, as the plugin's origins say it. The plugin has no `agent` origin: an agent's edit runs as the
+ * person's, its turn the run's `gesture`, so a turn's edits are one step.
+ */
 const originOf = (kind: string): StructOrigin =>
   kind === 'script' || kind === 'link' || kind === 'host' ? kind : 'person';
+
+/** A document read as nothing allowed yet: the file's scope, no host granted. */
+const NoDocument: SequenceDocument = { scope: { origin: 'file' } };
+
+const HasScheme = /^[a-z][a-z0-9+.-]*:/i;
+
+/** The locations a spec's sources read (`uri`, `index`), each once: what its open asks the hosts of. */
+function sourceLocations(node: Node, out = new Set<string>()): Set<string> {
+  if (node.kind === 'source')
+    for (const k of ['uri', 'index'] as const) {
+      const v = node.params?.[k];
+      if (typeof v === 'string') out.add(v);
+    }
+  for (const c of node.children ?? []) sourceLocations(c, out);
+  return out;
+}
+
+/** What Seq*'s match of complexes to structures did (a guard: a frame never re-walks them). */
+export const RuntimeCounts = { matched: 0 };
 
 /** A SeqViewSpec's complexes, by address (`/data/<id>`), with their names. */
 function complexesOf(root: Node): { address: string; name?: string }[] {
@@ -112,7 +136,11 @@ export class SequenceRuntime {
   readonly #active = new Set<number>();
   readonly #edits = new Map<number, WaitingEdit>();
   #link: Linked | undefined;
-  #archive: Archive | undefined;
+  /** Where the document's sources are read; its reader made at the first read. */
+  #doc: SequenceDocument = NoDocument;
+  #docReader: AssetReader | undefined;
+  /** The scene's structures: a relink while unlinked waits for one added or removed, never a frame. */
+  readonly #known = new Set<Ref>();
   /** Loads into the viewer in flight: a settle source. */
   #loading = 0;
   readonly #offs: (() => void)[] = [];
@@ -148,7 +176,8 @@ export class SequenceRuntime {
       history: () => history,
     });
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
-    this.#offs.push(ctx.engineData.listen(() => this.#follow()));
+    for (const ref of this.#structures()) this.#known.add(ref);
+    this.#offs.push(ctx.engineData.listen((change) => this.#follow(change)));
   }
 
   // ---- the history (plugin › Sequence, History) ----
@@ -163,7 +192,7 @@ export class SequenceRuntime {
       const r = await this.#ctx.commands.run(
         'sequence.edit',
         { label: step.label, edit: id },
-        { origin: originOf(step.origin.kind) },
+        { origin: originOf(step.origin.kind), ...(step.origin.turn ? { gesture: step.origin.turn } : {}) },
       );
       if (waiting.done) return waiting.value as T;
       throw codedError(
@@ -207,7 +236,18 @@ export class SequenceRuntime {
       commit: this.viewer.spec.checkpoint(),
       ...(s.structure.value ? { structure: s.structure.value } : {}),
       ...(s.source.value ? { source: s.source.value } : {}),
+      document: this.#doc,
     };
+  }
+
+  /** The document's reads now (tests). */
+  get document(): SequenceDocument {
+    return this.#doc;
+  }
+
+  #setDocument(doc: SequenceDocument) {
+    this.#doc = doc;
+    this.#docReader = undefined;
   }
 
   /**
@@ -219,21 +259,26 @@ export class SequenceRuntime {
   async restore(saved: SequenceSaved) {
     const loaded = this.#structures();
     const still = (ref: Ref | undefined) => (ref && loaded.includes(ref) ? ref : undefined);
-    if (saved !== 'none' && (saved.source === 'svs' || still(saved.structure))) {
+    const shown = this.#state.source.value === 'structure' ? this.#state.structure.value : undefined;
+    // the document comes back: a SeqViewSpec, or the description of the structure shown now (its edits)
+    if (saved !== 'none' && (saved.source === 'svs' || (saved.structure && saved.structure === still(shown)))) {
+      this.#setDocument(saved.document);
       await this.viewer.spec.restore(saved.commit);
       this.#state.structure.set(saved.structure);
       this.#state.source.set(saved.source);
       this.#relink();
       return;
     }
-    const ref = still(this.#state.source.value === 'structure' ? this.#state.structure.value : undefined) ?? loaded[0];
-    if (ref === this.#state.structure.value && this.#state.source.value === 'structure') return this.#relink();
+    // a description is the view's: the band keeps the structure it shows, else the one saved, else the first loaded
+    const ref = still(shown) ?? (saved !== 'none' ? still(saved.structure) : undefined) ?? loaded[0];
+    if (ref && ref === shown) return this.#relink();
     await this.show(ref);
   }
 
   /** Nothing shown (a restore to before the viewer showed anything). */
   async clear() {
     this.#unlink();
+    this.#setDocument(NoDocument);
     await this.#quietly(() => this.viewer.load(createSeqSpec().build()));
     this.#state.structure.set(undefined);
     this.#state.source.set(undefined);
@@ -266,6 +311,7 @@ export class SequenceRuntime {
     if (!structure) return;
     const name = this.#ctx.models.scene.get(ref)?.label ?? ref;
     this.#unlink();
+    this.#setDocument(NoDocument);
     await this.#quietly(() => this.viewer.load(describeStructure(structure, name)));
     this.#state.source.set('structure');
     this.#state.structure.set(ref);
@@ -312,7 +358,22 @@ export class SequenceRuntime {
           throw invalid(parsed.issues[0]?.message ?? 'the root is not a SeqViewSpec');
         root = parsed.node;
       }
-      this.#archive = archive;
+      // its reads are the file's (plugin › Security › Files): an archive's stay in it; a JSON spec's locations asked
+      // once for the whole file, before anything changes, then read in the scope that returns
+      let reads: RunScope = { origin: 'file' };
+      const security = securityPartOf(ctx.config);
+      const locations = archive ? [] : [...sourceLocations(root)].filter((l) => HasScheme.test(l));
+      if (security && locations.length) {
+        const asked = await security.fileScope(
+          locations.map((location) => ({ location, what: 'SeqViewSpec' })),
+          { file: label, signal: run.signal },
+        );
+        if ('cancelled' in asked)
+          throw codedError('struct.security.host-unconfirmed', 'Nothing opened: its hosts were not allowed');
+        reads = asked;
+      }
+      // set before the root, whose sources open with it; a failure after restores the checkpoint's (the level's)
+      this.#setDocument(archive ? { archive, scope: reads } : { scope: reads });
       this.#unlink();
       // in the load's run: the root a commit of this step, never a change outside the history
       await this.#quietly(() => this.viewer.load(root));
@@ -349,20 +410,25 @@ export class SequenceRuntime {
     return typeof data === 'string' ? new TextEncoder().encode(data) : data;
   }
 
-  /** A source's location: an entry of the archive loaded, else read through the plugin's assets (its read policy). */
+  /**
+   * A source's location (plugin › Sequence, Loading): an archive's reads stay in it (a name that is no entry fails,
+   * never read elsewhere); a JSON spec's go through the read policy as its file's (`file`, its open's hosts), never as
+   * the person's or another run's.
+   */
   async #read(uri: string, signal: AbortSignal): Promise<Uint8Array> {
-    if (this.#archive) {
-      try {
-        return await archiveReader(this.#archive).readBytes(uri, signal);
-      } catch {
-        // not an entry: read as any location
-      }
-    }
-    const engine = this.#ctx.engine;
-    const w = await engine.runTask(engine.managers.asset.resolve(Asset.Url(uri), 'binary'));
-    const bytes = w.data;
-    w.dispose();
-    return bytes;
+    const doc = this.#doc;
+    if (doc.archive) return archiveReader(doc.archive).readBytes(uri, signal);
+    this.#docReader ??= this.#readerFor(doc.scope);
+    return this.#docReader.readBytes(uri, signal);
+  }
+
+  #readerFor(scope: RunScope): AssetReader {
+    const assets = securityPartOf(this.#ctx.config)?.assets;
+    if (assets) return policyReader(assets, readScopeOf(scope)!);
+    const refuse = async (uri: string): Promise<never> => {
+      throw new Error(`No read policy to read ${uri}`);
+    };
+    return { readBytes: refuse, readText: refuse };
   }
 
   // ---- the link (plugin › Sequence, Link) ----
@@ -410,11 +476,12 @@ export class SequenceRuntime {
         });
       }
     }
-    if (this.#link) this.#state.structure.set(this.#link.ref);
+    this.#state.structure.set(this.#link?.ref);
   }
 
   /** A loaded structure with every polymer chain the complex names, and its entry id when the complex has a name. */
   #match(name: string | undefined, facts: StructureFacts): Ref | undefined {
+    RuntimeCounts.matched++;
     const chains = facts.units.filter((u) => u.kind === 'polymer' && u.chain).map((u) => u.chain!);
     for (const ref of this.#structures()) {
       const s = this.#ctx.models.scene.structureData(ref);
@@ -451,19 +518,42 @@ export class SequenceRuntime {
     this.#state.wholeChains.set(false);
   }
 
-  /** After an engine update: a frame rebinds the table, another structure version links again, a gone one unlinks. */
-  #follow() {
+  /**
+   * After an engine update: a frame rebinds the table, another version of the structure links again; a structure gone
+   * unlinks (a description of it is cleared, a SeqViewSpec says its complex unlinked); a structure added links an
+   * unlinked SeqViewSpec. Only a scene change (a structure added or removed) walks the structures.
+   */
+  #follow(change: EngineDataChange) {
     if (this.#disposed) return;
+    const scene = this.#ctx.models.scene;
+    let sceneChanged = false;
+    for (const ref of change.removed) if (this.#known.delete(ref)) sceneChanged = true;
+    for (const ref of change.changed)
+      if (!this.#known.has(ref) && scene.structureData(ref)) {
+        this.#known.add(ref);
+        sceneChanged = true;
+      }
+    for (const ref of this.#known)
+      if (!scene.structureData(ref)) {
+        this.#known.delete(ref);
+        sceneChanged = true;
+      }
+    const source = this.#state.source.value;
     const l = this.#link;
     if (l) {
-      const now = this.#ctx.models.scene.structureData(l.ref);
+      const now = scene.structureData(l.ref);
       if (now === l.table.structure) return;
       if (now && rebindLinkTable(l.table, now)) return;
+      if (!now && source === 'structure') {
+        void this.clear();
+        return;
+      }
       this.#relink();
       return;
     }
-    if (this.#state.source.value === 'svs' && this.#state.unlinked.value.length) this.#relink();
-    else if (this.#state.source.value === 'structure' && this.#state.structure.value) this.#relink();
+    if (source === 'svs' && sceneChanged && this.#state.unlinked.value.length) this.#relink();
+    else if (source === 'structure' && this.#state.structure.value && !scene.structureData(this.#state.structure.value))
+      void this.clear();
   }
 
   /**
@@ -476,7 +566,6 @@ export class SequenceRuntime {
     const run: typeof ctx.commands.run = (...a) => ctx.commands.run(...a);
     const hasHover = 'hover' in ctx.models;
     const loci = (t: Location) => lociOfTarget(table, t);
-    let sentSelection: Location | null = null;
     const person = { origin: 'person' as const };
     return {
       highlight: (t) => {
@@ -486,7 +575,6 @@ export class SequenceRuntime {
         else void run('hover.clear', { surface: 'sequence' }, person);
       },
       select: (t) => {
-        sentSelection = t;
         const l = t && loci(t);
         if (l) void run('selection.set', { target: bundleTarget(ref, l) }, person);
         else if (ctx.models.selection.lociOf(ref)) void run('selection.clear', {}, person);
@@ -509,10 +597,8 @@ export class SequenceRuntime {
       onSelect: (fn) => {
         const off = ctx.models.selection.parts.listen((parts) => {
           const l = (parts as ReadonlyMap<Ref, StructureElement.Loci>).get(ref);
-          const t = l ? targetOfLoci(table, l) : null;
-          // what Seq* selected, back from the plugin: not sent again
-          if (t === sentSelection || (t && sentSelection && locationsEqual(t, sentSelection))) return;
-          fn(t);
+          // what Seq* sent, back from the plugin, is the link's to drop (its echoes by value)
+          fn(l ? targetOfLoci(table, l) : null);
         });
         return off;
       },
