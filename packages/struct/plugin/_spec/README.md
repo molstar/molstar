@@ -102,7 +102,13 @@ switches and replaces every reaction the same way; nothing the plugin does on it
 The occurrences an `event` trigger hears (`StructEventTable`, extended by the areas that emit theirs): `command` (every
 run the runner ran: id, args, origin, outcome, duration; a run refused before it starts is none) and `history`
 (`committed` for a step a lane run or a group recorded, a gesture's coalesced runs once when the gesture ends; `undone`,
-`redone`). An event object is made only when something hears it.
+`redone`), and `loaded` (a load that made something: its origin, whether the scene was empty, whether it set the camera
+itself, what it made, skipped and its issues; plugin › Loading). An event object is made only when something hears it.
+
+- **A feature's occurrence** (`StructFeatureContext.events.emit`, after `wants`): one emitted in a group's run is held
+  with the group's; one emitted in any other lane run goes out once that run's step is recorded, heard through its
+  `command` occurrence, and never when it failed; outside a run at once. Why: a behavior never acts on a load that was
+  rolled back, and its runs queue behind the load's step, not inside it.
 
 - **Delivery** is synchronous, after the plugin's own reaction: the behaviors in registration order, then the host's
   listeners (`registry.listen`, what `plugin.events` builds on); a listener that throws is
@@ -176,14 +182,15 @@ behaving differently.
 
 ### Default behaviors
 
-| Id                                  | Trigger                                                                                                                                        | Effect                                                                                              | Params (default)   | On  |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------ | --- |
-| `core.behavior.keep-light`          | event `history`; steps while a keep runs kept once after it, when it read an older history                                                     | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none               | off |
-| `scene.behavior.properties-on-load` | state `scene`: a structure never seen before, not brought back by a history replay (`history.restoring`); to the `loaded` event with the loads | `structure.compute-properties` (a commit)                                                           | `properties`: none | off |
-| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                | `focus.set` of `focus.lost`                                                                         | none               | off |
+| Id                                  | Trigger                                                                                                                 | Effect                                                                                              | Params (default)                                         | On  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --- |
+| `core.behavior.keep-light`          | event `history`; steps while a keep runs kept once after it, when it read an older history                              | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none                                                     | off |
+| `scene.behavior.properties-on-load` | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped   | `structure.compute-properties` (a commit)                                                           | `properties`: none                                       | off |
+| `camera.behavior.frame-on-load`     | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own) | `camera.frame` (everything)                                                                         | `when`: `first-load` (into an empty scene), `every-load` | on  |
+| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus         | `focus.set` of `focus.lost`                                                                         | none                                                     | off |
 
-The rest (frame on load, pointer bindings, keys, tiles, the background following the UI, audio, annotations) register
-with their features.
+The rest (pointer bindings, keys, tiles, the background following the UI, audio, annotations) register with their
+features.
 
 ## Lifecycle
 
@@ -630,21 +637,21 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.behavior.conflict`              | issue     | Behaviors {ids} all took {what}                                         | two gesture behaviors took one gesture: both ran, said once (EC-383)                                                           |
 | `struct.behavior.shadowed`              | issue     | "{id}" does not get {key}: "{by}" takes it first                        | a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)                                                |
 | `struct.behavior.listener-threw`        | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
-| `struct.data.source` | invalid | One source: {problem} | a load with no source or two (EC-244): the field names the one at fault |
-| `struct.data.unknown-format` | failed | No reader for {what}: the known formats are {formats} | a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55) |
-| `struct.data.lazy-format` | failed | {format} is read by "{owner}", which is not loaded yet | a file of a lazy part's format before the extension host loads it (EC-54) |
-| `struct.data.unknown-source` | invalid | No database "{source}": {known} | `data.load-entry` with a source `config.data.entries` lacks (`field: source`) |
-| `struct.data.no-hierarchy` | failed | No hierarchy preset "{id}": {ids} | a structure load naming a hierarchy preset the loads do not build |
-| `struct.data.not-a-model` | failed | {format} is not a model or a topology | `data.load-trajectory` whose model's format reads neither |
-| `struct.data.not-coordinates` | failed | {format} is not coordinates | `data.load-trajectory` whose coordinates' format is not a coordinates format |
-| `struct.data.load-failed` | failed | The load failed: {message} | a command a load composes failed without a specific code |
-| `struct.data.unknown-action` | failed | No load action "{action}": {known} | `data.run-action` naming no engine action of the tree's root |
-| `struct.data.unsupported-file` | issue | {name}: {format} files do not open here yet | `data.load-files` with a SeqViewSpec, a script, or a format whose command is not composed; the rest load |
-| `struct.data.sessions-dropped` | issue | Opened {name} only: a session replaces what is loaded | `data.load-files` with several sessions: the first opens (EC-56) |
-| `struct.data.mvs-dropped` | issue | Opened {name} only: {count} more MolViewSpec files not opened | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first` |
-| `struct.trajectory.no-frame` | failed | {label} has no frame {frame} | `trajectory.set-frame` past the frames |
-| `struct.trajectory.no-frames` | failed | {label} has no frames to play | `trajectory.play` of a structure with one frame (EC-110) |
-| `struct.trajectory.no-box` | failed | {label} has no periodic box | `trajectory.set-periodic` of a structure whose frames have no box |
+| `struct.data.source`                    | invalid   | One source: {problem}                                                   | a load with no source or two (EC-244): the field names the one at fault                                                        |
+| `struct.data.unknown-format`            | failed    | No reader for {what}: the known formats are {formats}                   | a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55)                       |
+| `struct.data.lazy-format`               | failed    | {format} is read by "{owner}", which is not loaded yet                  | a file of a lazy part's format before the extension host loads it (EC-54)                                                      |
+| `struct.data.unknown-source`            | invalid   | No database "{source}": {known}                                         | `data.load-entry` with a source `config.data.entries` lacks (`field: source`)                                                  |
+| `struct.data.no-hierarchy`              | failed    | No hierarchy preset "{id}": {ids}                                       | a structure load naming a hierarchy preset the loads do not build                                                              |
+| `struct.data.not-a-model`               | failed    | {format} is not a model or a topology                                   | `data.load-trajectory` whose model's format reads neither                                                                      |
+| `struct.data.not-coordinates`           | failed    | {format} is not coordinates                                             | `data.load-trajectory` whose coordinates' format is not a coordinates format                                                   |
+| `struct.data.load-failed`               | failed    | The load failed: {message}                                              | a command a load composes failed without a specific code                                                                       |
+| `struct.data.unknown-action`            | failed    | No load action "{action}": {known}                                      | `data.run-action` naming no engine action of the tree's root                                                                   |
+| `struct.data.unsupported-file`          | issue     | {name}: {format} files do not open here yet                             | `data.load-files` with a SeqViewSpec, a script, or a format whose command is not composed; the rest load                       |
+| `struct.data.sessions-dropped`          | issue     | Opened {name} only: a session replaces what is loaded                   | `data.load-files` with several sessions: the first opens (EC-56)                                                               |
+| `struct.data.mvs-dropped`               | issue     | Opened {name} only: {count} more MolViewSpec files not opened           | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`                                         |
+| `struct.trajectory.no-frame`            | failed    | {label} has no frame {frame}                                            | `trajectory.set-frame` past the frames                                                                                         |
+| `struct.trajectory.no-frames`           | failed    | {label} has no frames to play                                           | `trajectory.play` of a structure with one frame (EC-110)                                                                       |
+| `struct.trajectory.no-box`              | failed    | {label} has no periodic box                                             | `trajectory.set-periodic` of a structure whose frames have no box                                                              |
 
 ## Errors
 
@@ -758,6 +765,10 @@ whole).
 | `config.themes.preview.maxElements`, `budgetMs`, `cacheSize` | 512; 4; 256                                                                                                                 |
 | `config.themes.layers.maxPerStructure`, `samePlace`          | 64 (a warning); `'replace'`                                                                                                 |
 | `config.themes.someApplicable`, `annotations`                | `'listed'`; uncertainty, secondary structure, sequence, residue name                                                        |
+| `config.data.providers.pdb`, `entries`, `minIdLength`        | `'pdbe'`; PDB (PDBe, RCSB), PDB-IHM, AlphaFold DB, Model Archive as URL templates; 4 (EC-53)                                |
+| `config.files.mvsMultiple`                                   | `'merge'` (the later files' steps appended)                                                                                 |
+| `config.mvs.extensions`                                      | on (read by the MolViewSpec feature)                                                                                        |
+| `config.trajectory.mode`, `secondsPerPass`                   | `'loop'`; 5                                                                                                                 |
 
 `config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
 `config.component.reresolveOnFrame` by trajectory playback; the scene model reads the rest. A behavior's on/off and
@@ -1040,19 +1051,70 @@ _CANVAS writes this section._
 
 ## Loading
 
-_DATA writes this section._
+Every load is a command of the `data-loads` feature (`src/load/`, `src/features/data-loads/`): `data.load-entry`,
+`load-url`, `load-data`, `load-files`, `load-trajectory`, `run-action` (an engine action of the tree's root, by id or
+name). Why: the UI, a host and a link load by one path, with one undo step and one result.
+
+- **One step**: a load is a `commit` run whose work is a group joined by its own signal, so what it composes (a
+  representation preset, a session, a MolViewSpec) is the same step; a failure restores the checkpoint, nothing
+  half-built (EC-51). What a load runs (`load/runs.ts`, `pipeline.ts`, `files.ts`) is loaded at the first load.
+- **Exactly one source** (EC-244): `ids`, `url`, `data`, `files`, a trajectory part's `url` or `file`; none or two is
+  `invalid`, `struct.data.source`, naming the field. The typed args say so too (a `TrajectorySource` is a URL or a
+  file).
+- **Every read through the read policy with the run's origin**: a URL is judged by the run's origin before it is read (a
+  refusal is the load's result with its code), then read by the engine's manager in the lane run's scope. Redirects fail
+  closed (the policy's `error`) until the network port judges each hop.
+- **The result** (`LoadResult`): `made` (the new scene nodes by kind), `structures`, `skipped` (an entry or URL loaded
+  already, EC-50: said, nothing loads, no step, unless `copy: true`), `issues` (a partial success says the count and the
+  first). `data.load-files` adds `opened` (what each file became).
+- **Structures**: the hierarchy the loads build (`default`: the first assembly, else the model; `model`; `all-models`,
+  or `models: 'structures'`, a structure per model, F-TRAJ-5); another is `struct.data.no-hierarchy`. Then
+  `structure.apply-preset` (when the look is composed) with `preset`, else `config.presets.defaultRepresentation`. A
+  load's engine updates reach the scene at its transaction's end, so the load derives its structures first
+  (`StructSceneModel.deriveNow`).
+- **Entries**: ids in one text or a list, commas or white space, shorter than `config.data.minIdLength` dropped unless
+  numeric (EC-53); each read by its source's URL template (`config.data.entries`; `{id}`, `{ID}`, `{id_lower}`) and
+  provider (`config.data.providers.pdb`).
+- **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD
+  `.xsc`), one step. Its readers (PDB, GRO, PSF, PRMTOP, TOP, DCD, XTC, TRR, NetCDF, LAMMPS, XSC) come from a chunk of
+  their own, registered with the engine by `init`, so the minimal composition carries none. `trajectory.set-frame`
+  (viewing that rebuilds the frame's data: `replacesData`), `play`, `stop`, `set-options` (`loop`, `palindrome`, `once`;
+  seconds per pass), `get` (read), `set-periodic` (a commit: whole, box, no jumps, off; no box:
+  `struct.trajectory.no-box`). Playback steps on the clock port, outside a command; one frame update in flight, the
+  latest asked wins (EC-111); one frame has nothing to play (EC-110). `plugin.models.trajectory` says what plays.
+- **`loaded`** (plugin › Behaviors › Events) after a load that made something.
+- **Load actions** (`plugin.models.loadActions`, Home's wells): the built-ins whose command is composed (Download
+  structure, Open files, Download density, Download file, Load trajectory, Download), then the features' `loadActions`
+  in composition order.
 
 ### Formats
 
-_DATA writes this section._
+`plugin.models.formats` (`FormatRegistry`, `load/registry.ts`) lists what the plugin reads now: the engine's readers
+(its registry is the truth for them, mirrored), then the composed features' `formats` (the session's `.molsj`, `.molsx`,
+`.molj`, `.molx`), then a lazy part's `stub.formats` (`lazy` until the extension host marks them `loaded`, EC-57). A
+feature's format of an id the engine also reads is the feature's. The list is read again when the engine's readers
+change (a feature's `init`, a runtime).
+
+- **Detection**, in order: the format given (not `auto`); the name's extension (`.gz`, `.zip` looked through; several
+  formats on one extension sniffed among themselves); the first bytes (each format's `sniff`, the engine's text CIF,
+  BinaryCIF, PDB, SDF and MOL2 told by theirs); else `struct.data.unknown-format`, listing the known formats (EC-52).
+- **A format another command opens** (`StructFormat.command`: `session.open`, `data.load-mvs`) goes to that command with
+  its source, in the load's group.
+- **A lazy owner's format** fails `struct.data.lazy-format` naming the owner until the extension host loads it (EC-54).
 
 ### MolViewSpec
 
-_DATA writes this section._
+Not here yet: `data.load-mvs` needs `@molstar/mvs` as the plugin's dependency. Its format and command are what the files
+dispatcher already routes `mvs` files to (merged, `config.files.mvsMultiple`).
 
 ### Opening files
 
-_DATA writes this section._
+`data.load-files` is the one dispatcher (`load/files.ts`): each file detected by its name, else its first bytes, before
+anything loads; then in one step the first session (the others said, `struct.data.sessions-dropped`, EC-56), then the
+MolViewSpec files (one load: the later files' steps appended, or only the first, `struct.data.mvs-dropped`), then the
+data files. A SeqViewSpec, a script or a format whose command is not composed is `struct.data.unsupported-file`; an
+unknown file is an issue and the rest still load (EC-55); nothing loadable fails as the first unknown did. A session
+sets the camera itself (`LoadEvent.camera`).
 
 ## Session
 
@@ -1149,7 +1211,8 @@ features only for now; extensions' parts join with the extension host.
 
 ### MolViewSpec
 
-Not here yet: its loader fills the engine's list, which the story follows.
+Not here yet (plugin › Loading › MolViewSpec): its loader will fill the engine's list, which the story follows; a
+MolViewSpec held in a session is read as the session's (its test comes with the loader).
 
 ### v5
 

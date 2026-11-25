@@ -13,9 +13,12 @@
   resolution with a task) and EC-272 (naming the extension); the focus surroundings drawn; a dev-mode assertion that the
   engine's selection matches the model; faster slow keywords (ligand, backbone, sidechain: precomputed per-residue flags
   need an engine change); ambiguity's `allowed` at the outcome's top level (a `CommandRefusal` field in ui).
-- **Behaviors followups (BEHAVIORS-CODE)**: `scene.behavior.properties-on-load` moves to the `loaded` event when DATA
-  emits it (a state trigger on `scene` until then); EC-390 (a binding or a key naming a command the composition lacks)
-  with the bindings and keys behaviors (HOVER); a lazy part's behavior overrides are checked against its stub but not
-  applied (no lazy load yet: applied when the extension host loads it); the code mocks' `config.scene.switch.focus`,
+- **Behaviors followups (BEHAVIORS-CODE)**: EC-390 (a binding or a key naming a command the composition lacks) with the
+  bindings and keys behaviors (HOVER); a lazy part's behavior overrides are checked against its stub but not applied (no
+  lazy load yet: applied when the extension host loads it); the code mocks' `config.scene.switch.focus`,
   `properties.autoAttach` and `config.persist.restore.enabled` removed, `plugin.behaviors`'s `reset` worded as the
   person's layer forgotten, `@molstar/ui`'s group `scope` (the mock lane).
+- **Loading followups (DATA)**: `data.load-mvs` and its session test wait for `@molstar/mvs` as the plugin's dependency
+  (a hot file); the engine's other hierarchy presets (unit cell, supercell, crystal contacts) at load; a load's `label`
+  names the data cell, not the structure; AlphaFold DB by its API (the file template reads one version); a lazy part's
+  formats marked `loaded` by the extension host (`FormatRegistry.markLoaded`).
