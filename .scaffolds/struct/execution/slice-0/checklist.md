@@ -9,7 +9,7 @@
 - [ ] **NAMES** (`briefs/names.md`, strong, review) the sheet of invented names with a recommendation each, the author's answer, applied to the designs, the code mocks and the Design pages
 
 <!-- Stage 2: what slice-1 imports (wave 2) -->
-- [ ] **CORE-POLICY** (`briefs/core-policy.md`, fast) `policyAssets`, `AssetPolicy`, `ArchiveLimits` and the zip bounds into `@molstar/core`; Seq\* imports them
+- [x] **CORE-POLICY** (`briefs/core-policy.md`, fast) `policyAssets`, `AssetPolicy`, `ArchiveLimits` and the zip bounds into `@molstar/core`; Seq\* imports them (90f9ef153)
 - [x] **QUERIES** (`briefs/queries.md`, fast) Seq\*'s `queries` module into the shared principles package; both manifests (5aeebb554)
 
 <!-- The measurements and the gate -->

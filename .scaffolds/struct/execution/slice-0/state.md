@@ -10,10 +10,9 @@ briefs in `briefs/`. Nothing started; nothing merged.
 ## In progress
 
 - UI-NOW (`struct/ui-now`, strong): building; told the author's names (`CommandRunOptions`, `group` and `describe`).
-- CORE-POLICY (`struct/core-policy`, fast): its review's fix round (`utf8ByteCount` reused, nits).
 
 Done: SPIKE (report in `measurements.md`, timings to re-run alone before GATE 1; `struct/spike` kept), NAMES round 1
-(`names.md`, answered as recommended), QUERIES (merged `5aeebb554`).
+(`names.md`, answered as recommended), QUERIES (merged `5aeebb554`), CORE-POLICY (merged `90f9ef153`).
 
 ## Next
 
