@@ -6,7 +6,7 @@
 <!-- Stage 1: the spike and the now rows (wave 1) -->
 - [ ] **SPIKE** (`briefs/spike.md`, strong) the engine wrapped headless and measured; the params, settle sources, bypassing reads and unused managers listed; nothing kept but the report
 - [x] **UI-NOW** (`5f5d2a01c`) (`briefs/ui-now.md`, strong) `@molstar/ui`'s **now** rows: `run` with concurrency by effect, the field error, Back, a reactive view title, `ActionFooter`'s disabled reason, the safe inline-HTML parser
-- [ ] **NAMES** (`briefs/names.md`, strong, review) the sheet of invented names with a recommendation each, the author's answer, applied to the designs, the code mocks and the Design pages
+- [x] **NAMES** (`0afc514a6`, `4e4c614e9`) (`briefs/names.md`, strong, review) the sheet of invented names with a recommendation each, the author's answer, applied to the designs, the code mocks and the Design pages
 
 <!-- Stage 2: what slice-1 imports (wave 2) -->
 - [x] **CORE-POLICY** (`briefs/core-policy.md`, fast) `policyAssets`, `AssetPolicy`, `ArchiveLimits` and the zip bounds into `@molstar/core`; Seq\* imports them (90f9ef153)

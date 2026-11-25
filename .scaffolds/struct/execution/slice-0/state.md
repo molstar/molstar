@@ -1,23 +1,21 @@
 # State: slice-0   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `6b22a77ec`
+Branch: `struct-viewer`   Head: `4e4c614e9`
 
 ## Where it stands
 
 Gate 0 answered (the API's high-level shape frozen at GATE 1; small amendments as needs arise). Merged: QUERIES
-(`5aeebb554`), NAMES round 1 (`0afc514a6`), CORE-POLICY (`90f9ef153`), UI-NOW (`5f5d2a01c`, closed in `6b22a77ec`).
+(`5aeebb554`), NAMES round 1 (`0afc514a6`), CORE-POLICY (`90f9ef153`), UI-NOW (`5f5d2a01c`, closed in `6b22a77ec`), UI-FLAKE (`e03b20339`), NAMES round 2
+(`4e4c614e9`).
 SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` kept, never merged.
 
 ## In progress
 
-- NAMES round 2 (`struct/names-2`, strong): the author's "As recommended" applied to the designs, the code mocks and
-  `code.mdx`; drift note 1 (`group`) left for GATE 1.
-- NAMES round 2's fix round: the strong review's blocking item (the typed `run` never picked) and six should-fix.
-  UI-FLAKE merged (`e03b20339`).
+- Nothing running.
 
 ## Next
 
-1. Merge NAMES round 2 after its fix round. GATE 1 gains the review's questions: `run`'s result (ui's `RunOutcome` or
+1. GATE 1 gains NAMES round 2's review questions: `run`'s result (ui's `RunOutcome` or
    `StructResult`, and how origin, gesture, confirm and progress reach a run); the pairs `toolbar`/`canvas-toolbar`,
    `cards`/`card`, `tabs`/`rail-tab`; `scene-row`/`scene-row-part`; the places the lane added.
 2. SPIKE's timings re-run alone on a quiet machine (load under 2); [measurements.md](measurements.md) updated.
@@ -28,7 +26,7 @@ SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` k
 
 ## Blockers and open questions
 
-- GATE 1's sheet (after NAMES round 2 and the quiet re-run).
+- GATE 1's sheet (after the quiet re-run).
 
 ## Followups
 
