@@ -2,6 +2,12 @@
 
 ## Open
 
+- **A MolViewSpec story's steps change the markdown, not the scene** (the orchestrator's look at ADAPTER's merge,
+  2026-11-25, `Struct*/Viewer/MolViewSpec stories/Kinase`). Next goes 1/11 → 2/11 and the step's markdown shows, but
+  the 3D view is step 1's (its "ABL Kinase" label still drawn): `snapshot.next` on a `data.load-mvs` load does not
+  apply the step's state (SESS's snapshots, DATA's loader), or applies it without a redraw. Kind: bug. Done when: a
+  headless test that a step's state replaces the previous one (the label gone on step 2), and Kinase stepped in the
+  pane shows each step's scene.
 - **The built plugin and the design disagree on the session's place** (MOCK-B, 2026-11-25, `packages/struct/plugin`
   against composition.md, session.md). Built: `Session` is its own feature (the mock: `Core` holds it, no `Session`
   export); `StructFeature.session.transformers` (the design: top-level `transformers`); `models.session` is
