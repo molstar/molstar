@@ -119,6 +119,12 @@ Things that belong together visually share a column; each column is a token, so 
 - **Numbers by place** (`.msui-num`): tabular, right-aligned; units in their own column. A params form writes a number's
   unit (`ParamsForm`'s `units`, by the param's name: "%", "×", "Å") after its field, muted; a slider reads it with its
   value (`aria-valuetext`).
+- **A field error** (`ParamsFormModel.setError(path, message)`, `errors`, `error(path)`; a path is `name`, a group's
+  `group/name`): a check on what is being typed, before anything runs (an id in the wrong shape, a key already used).
+  The controls the field's label names are `aria-invalid` and `aria-describedby` one line under the row, on the value
+  column at the control inset, `--msui-danger`, the type's xs; the control is ringed in the same color. The line is made
+  at a field's first error, so a form with none adds nothing to its rows. Why: what a person typed is corrected where it
+  was typed; a command's failure after it ran goes to the status line instead, never under a field (visual-language B9).
 - **Long text** (a multiline text param: a description, a script) is a block at any width: its label over it, the field
   the whole row, six lines tall by default and resizable. Why: a paragraph in the value column is a few words a line
   (the author: "the description for the snapshot should be full width and taller by default").

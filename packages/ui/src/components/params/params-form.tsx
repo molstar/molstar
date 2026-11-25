@@ -436,7 +436,7 @@ function ParamRow(props: {
   // row. The label's text has an id: the row's control is labelled by it (every field has a name).
   const labelId = uniqueId('msui-field');
   const { head, block } = withHelp(label, helpOf(param, binding.value), labelId, place.labels.about);
-  const wrap = (row: Child) => wrapper(row, block);
+  const wrap = (row: Child) => withError(wrapper(row, block), place, labelId);
   switch (param.type) {
     case 'mapped':
       return wrap(
@@ -514,6 +514,36 @@ function ParamRow(props: {
     default:
       return wrap(<Row head={head}>{control(param, binding, labelId, label, place.labels, place.units?.[name])}</Row>);
   }
+}
+
+/**
+ * A field's error (visual-language B9; `ParamsFormModel.setError`, by the row's path): one line under its row, and its
+ * control (what the label names) `aria-invalid` and described by that line. The line is made at the first error.
+ */
+function withError(el: HTMLElement, place: Place, labelId: string): HTMLElement {
+  const error = place.form.error(place.path.slice(1));
+  let line: HTMLElement | undefined;
+  let text: Text | undefined;
+  watch([error], () => {
+    const message = error.value;
+    if (message && !line) {
+      text = document.createTextNode('');
+      line = (
+        <div class={classes.fieldError} id={`${labelId}-error`}>
+          {text}
+        </div>
+      ) as HTMLElement;
+      el.firstElementChild?.after(line);
+    }
+    if (!line || !text) return;
+    setText(text, message ?? '');
+    setAttr(line, 'hidden', !message);
+    for (const c of el.querySelectorAll(`[aria-labelledby~="${labelId}"]`)) {
+      setAttr(c, 'aria-invalid', message ? 'true' : undefined);
+      setAttr(c, 'aria-describedby', message ? line.id : undefined);
+    }
+  });
+  return el;
 }
 
 /** A color: the swatch and its channels (decimal) in a field; the picker in a panel under it. */

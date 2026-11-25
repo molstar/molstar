@@ -26,6 +26,8 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #fields = new Map<string, ReadonlyState<unknown>>();
   readonly #visible = new Map<string, ReadonlyState<boolean>>();
   readonly #folds = new Map<string, State<boolean>>();
+  readonly #errors = new State<Readonly<Record<string, string>>>({});
+  readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
 
   constructor(
     readonly params: P,
@@ -85,6 +87,34 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
         this.options.onChange?.(next, name as keyof P & string);
       }
     }
+  }
+
+  /**
+   * The fields' errors by path (`name`; a group's `group/name`): a check on what is being typed, before anything runs
+   * (visual-language B9). The form marks the field's control `aria-invalid` and writes the message on one line under it.
+   */
+  get errors(): ReadonlyState<Readonly<Record<string, string>>> {
+    return this.#errors.asReadonly;
+  }
+
+  /** A field's error, told when it changes. Cached per path. */
+  error(path: string): ReadonlyState<string | undefined> {
+    let error = this.#fieldErrors.get(path);
+    if (!error) {
+      error = derive(this.#errors, (e) => e[path]);
+      this.#fieldErrors.set(path, error);
+    }
+    return error;
+  }
+
+  /** Sets a field's error (a message), or clears it (`undefined` or empty). */
+  setError(path: string, message: string | undefined): void {
+    const current = this.#errors.value;
+    if ((current[path] ?? '') === (message ?? '')) return;
+    const next = { ...current };
+    if (message) next[path] = message;
+    else delete next[path];
+    this.#errors.set(next);
   }
 
   /**
