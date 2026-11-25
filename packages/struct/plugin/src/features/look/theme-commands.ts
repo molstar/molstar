@@ -43,7 +43,7 @@ export function themeCommands(
 
   /** Colors the target's representations by `theme` where it applies; the count of structures it skipped. */
   const colorBy = async (target: TargetInput, theme: string, params?: object) => {
-    const provider = themes.provider(theme);
+    const provider = await themes.ensure(theme);
     if (!provider) throw codedError('struct.theme.unknown', `No color theme '${theme}'`);
     const byStructure = representationsOf(ctx, target);
     const applies = themes.appliesNow([...byStructure.keys()], theme);
@@ -139,15 +139,17 @@ export function themeCommands(
     },
   };
 
-  const annotations = (structure: Ref) => {
+  const annotations = async (structure: Ref) => {
     const data = ctx.models.scene.structureData(structure);
     if (!data || ctx.models.scene.get(structure)?.kind !== 'structure') {
       throw codedError('struct.scene.not-found', `No structure '${structure}'`);
     }
-    return ctx.config.themes.annotations.flatMap((name) => {
-      const provider = themes.provider(name);
-      return provider?.isApplicable({ structure: data }) ? [{ id: name, title: provider.label }] : [];
-    });
+    const out: { id: string; title: string }[] = [];
+    for (const name of ctx.config.themes.annotations) {
+      const provider = await themes.ensure(name);
+      if (provider?.isApplicable({ structure: data })) out.push({ id: name, title: provider.label });
+    }
+    return out;
   };
 
   const annotationList: StructCommand<{ structure: Ref }, readonly { id: string; title: string }[]> = {
@@ -158,7 +160,7 @@ export function themeCommands(
     safe: true,
     params: () => ({ structure: PD.Text('') }),
     async run(args) {
-      const data = annotations(args.structure);
+      const data = await annotations(args.structure);
       return { data, message: `${data.length} annotation${data.length === 1 ? '' : 's'}` };
     },
   };
@@ -170,7 +172,7 @@ export function themeCommands(
     effect: 'commit',
     params: () => ({ structure: PD.Text(''), id: PD.Text('') }),
     async run(args) {
-      if (!annotations(args.structure).some((a) => a.id === args.id)) {
+      if (!(await annotations(args.structure)).some((a) => a.id === args.id)) {
         throw codedError(
           'struct.theme.not-applicable',
           `No annotation '${args.id}' on this structure`,

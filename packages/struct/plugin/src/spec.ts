@@ -21,9 +21,7 @@ import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
-import type { StructGroupScope } from './commands/table.js';
-import type { CommandGroupHooks } from '@molstar/ui/commands/types';
-import type { StructOrigin, StructResult } from './commands/types.js';
+import type { StructCommandManager } from './commands/table.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type { AssetReadSeam, StructStorage } from './engine/ports.js';
 import type { EnginePartEngine } from './engine/spec.js';
@@ -74,6 +72,12 @@ export interface StructFeatureContext extends StructExtensionContext {
     scope(): RunScope | undefined;
     /** The assets each run reads through, bound to its scope (the security feature's `forScope`). */
     scopeAssets(provider: (scope: RunScope) => AssetManager): () => void;
+    /**
+     * Work every lane run (a commit or a group) does after its own, inside its transaction and step (plugin ›
+     * Commands › Runner): what a feature keeps derived in the document (style layers' compiled cells). The returned
+     * function removes it.
+     */
+    finish(work: (signal: AbortSignal) => Promise<void>): () => void;
   };
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
@@ -84,17 +88,7 @@ export interface StructFeatureContext extends StructExtensionContext {
   /** The composed built-in features, in order: what the settings part reads the areas from (their `settings`). */
   readonly composed: readonly StructFeature[];
   /** The plugin's commands: a lane command composes others in a `group` joined by its signal (plugin › Commands). */
-  readonly commands: StructFeatureCommands;
-}
-
-/** What a feature's commands compose others with: `plugin.commands.group` (an interface: the table is augmented late). */
-export interface StructFeatureCommands {
-  group<R>(
-    label: string,
-    fn: (scope: StructGroupScope) => Promise<R>,
-    hooks?: CommandGroupHooks,
-    options?: { signal?: AbortSignal; origin?: StructOrigin },
-  ): Promise<StructResult<R>>;
+  readonly commands: Pick<StructCommandManager, 'group'>;
 }
 
 /**

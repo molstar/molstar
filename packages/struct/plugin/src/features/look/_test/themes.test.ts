@@ -60,7 +60,8 @@ describe('themes as providers (F-REPR-9)', () => {
   it('a theme that applies to none of the structures fails on its field (EC-310)', async () => {
     // a uniform color for nothing: the uncertainty theme needs B-factors 1CBS has, so use a model without: none here;
     // the registry's isApplicable is asked per structure, so a theme refusing every one is `not-applicable`
-    const provider = p.models.themes.provider('uncertainty')!;
+    // a lazy theme: loaded and registered on first use
+    const provider = (await p.models.themes.ensure('uncertainty'))!;
     const isApplicable = provider.isApplicable;
     (provider as { isApplicable: typeof isApplicable }).isApplicable = () => false;
     try {

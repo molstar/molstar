@@ -11,16 +11,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ChainIdColorThemeProvider } from '@molstar/graphics/theme/color/chain-id';
 import { ElementSymbolColorThemeProvider } from '@molstar/graphics/theme/color/element-symbol';
 import { EntityIdColorThemeProvider } from '@molstar/graphics/theme/color/entity-id';
-import { ResidueNameColorThemeProvider } from '@molstar/graphics/theme/color/residue-name';
-import { SecondaryStructureColorThemeProvider } from '@molstar/graphics/theme/color/secondary-structure';
-import { SequenceIdColorThemeProvider } from '@molstar/graphics/theme/color/sequence-id';
-import { UncertaintyColorThemeProvider } from '@molstar/graphics/theme/color/uncertainty';
 import { UniformColorThemeProvider } from '@molstar/graphics/theme/color/uniform';
-import { mergeRegistryEntries } from '@molstar/plugin/registry/merge';
-import { Carbohydrate } from '@molstar/plugin/registry/structure/carbohydrate';
-import { Line } from '@molstar/plugin/registry/structure/line';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import type { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
 import { optional } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
@@ -33,6 +25,7 @@ import { StructPresetsModel } from './presets-model.js';
 import { themeCommands } from './theme-commands.js';
 import { PaletteLevel, StructThemesModel } from './themes.js';
 import { EngineWrappedPresets, type WrappedPreset } from './wrapped.js';
+import { LookRegistry } from './lazy.js';
 
 export {
   CommonPresetParams,
@@ -65,7 +58,7 @@ declare module '../../commands/types.js' {
   }
 }
 
-/** The color themes the look offers beside those the representations bring. */
+/** The color themes the look registers beside those the representations bring; the rest load on first use (`lazy.ts`). */
 export const LookThemes: PluginRegistryEntry = {
   structure: {
     themes: {
@@ -73,10 +66,6 @@ export const LookThemes: PluginRegistryEntry = {
         ChainIdColorThemeProvider,
         EntityIdColorThemeProvider,
         ElementSymbolColorThemeProvider,
-        ResidueNameColorThemeProvider,
-        SequenceIdColorThemeProvider,
-        SecondaryStructureColorThemeProvider,
-        UncertaintyColorThemeProvider,
         UniformColorThemeProvider,
       ],
     },
@@ -96,19 +85,18 @@ interface LookParts {
   readonly palette: PaletteLevel;
   readonly look: LookLevel;
   readonly themes: StructThemesModel;
+  readonly registry: LookRegistry;
 }
 const Parts = new WeakMap<object, LookParts>();
 
 export function lookFeature(options: LookOptions = {}): StructFeature {
   const wrapped: WrappedPreset[] = options.wrapped === false ? [] : EngineWrappedPresets();
-  const providers = new Map<string, StructureRepresentationPresetProvider>(
-    wrapped.map((w) => [w.preset.id, w.provider]),
-  );
+  const byId = new Map<string, WrappedPreset>(wrapped.map((w) => [w.preset.id, w]));
   return {
     id: 'look',
     title: 'Looks',
     depends: ['scene', 'component', 'representation'],
-    engine: { registry: [mergeRegistryEntries(LookThemes, Carbohydrate, Line, ...wrapped.map((w) => w.entry))] },
+    engine: { registry: [LookThemes] },
     models(ctx: StructFeatureContext) {
       const scene = ctx.models.scene;
       const fromFeatures = ctx.composed.flatMap((f) => f.presets ?? []);
@@ -124,15 +112,17 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
       );
       const palette = new PaletteLevel(ctx.config.themes.palette.default);
       const look = new LookLevel(ctx.engine);
-      const themes = new StructThemesModel(ctx.engine, scene, ctx.config, palette.palette);
+      const registry = new LookRegistry(ctx.engine);
+      const themes = new StructThemesModel(ctx.engine, scene, ctx.config, palette.palette, registry);
       const layers = new StructLayersModel(ctx.engine, scene);
       const deps: ApplyDeps = {
         presets,
-        wrapped: providers,
+        wrapped: byId,
+        registry,
         palette: () => palette.palette.value,
         stores: () => storesOf(ctx.config),
       };
-      Parts.set(ctx.config, { deps, palette, look, themes });
+      Parts.set(ctx.config, { deps, palette, look, themes, registry });
       const looks: StructLooksModel = {
         palette: palette.palette,
         layers: (s) => layers.layers(s),
@@ -153,16 +143,16 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
       const parts = Parts.get(ctx.config)!;
       const offPalette = ctx.checkpoint.add(parts.palette);
       const offLook = ctx.checkpoint.add(parts.look);
-      // a reaction, a behavior once the plugin has them: layers follow what their structure shows
-      const reresolution = layerReresolution(ctx);
-      const offSettle = ctx.settle.add(reresolution.settle);
+      // a reaction, a behavior once the plugin has them: layers follow what their structure shows, in the run that
+      // moved it
+      const offReresolution = ctx.runs.finish(layerReresolution(ctx));
       await loadSaved(parts.deps);
       return () => {
-        offSettle();
-        reresolution.dispose();
+        offReresolution();
         offLook();
         offPalette();
         parts.look.dispose();
+        parts.registry.dispose();
         Parts.delete(ctx.config);
       };
     },

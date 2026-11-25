@@ -5,7 +5,8 @@
  */
 
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { StateTree } from '@molstar/core/state';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkConformance } from '../../../commands/conformance.js';
 import {
   clearScene,
@@ -35,18 +36,30 @@ const Failing: StructPreset = {
     throw new Error('the preset broke');
   },
 };
+/** Fails after its components are written: its second component's query is not one. */
+const FailingLate: StructPreset = {
+  id: 'ext:failing-late',
+  kind: 'representation',
+  title: 'Failing late',
+  params: () => ({}),
+  build: () => ({
+    nodes: [component('polymer', 'Polymer', [repr('cartoon')]), component('not a query', 'Broken', [])],
+  }),
+};
 const Unknown: StructPreset = {
   id: 'ext:unknown-type',
   kind: 'representation',
   title: 'Unknown type',
   params: () => ({}),
-  build: () => ({ nodes: [component('polymer', 'Polymer', [repr('no-such-type'), repr('cartoon')])] }),
+  build: () => ({
+    nodes: [component('polymer', 'Polymer', [repr('no-such-type'), repr('cartoon', { color: 'no-such-theme' })])],
+  }),
 };
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
-  const look = Look.with({ wrapped: false, presets: [Refusing, Failing, Unknown] });
+  const look = Look.with({ wrapped: false, presets: [Refusing, Failing, FailingLate, Unknown] });
   p = await sceneTestPlugin({ features: [...sceneFeatures().filter((f) => f.id !== 'look'), look] });
 });
 afterAll(() => p.dispose());
@@ -71,9 +84,40 @@ describe("a host's presets", () => {
     expect(p.models.scene.children(one.structure, 'components').value.map((c) => c.id)).toEqual(before);
   });
 
-  it('a representation type not composed is skipped and said', async () => {
+  it('a failure after the removal, or partway through the write, rolls the whole preset back', async () => {
+    const tree = () => JSON.stringify(StateTree.toJSON(p.engine.state.data.tree));
+    const before = tree();
+    const steps = p.models.history.steps.value.length;
+    // after `component.remove` ran: the second component's query does not read
+    await expect(
+      p.run('structure.apply-preset', { preset: 'ext:failing-late', mode: 'replace' }),
+    ).rejects.toMatchObject({
+      code: 'struct.target.unreadable',
+    });
+    expect(tree()).toBe(before);
+    expect(p.models.history.steps.value.length).toBe(steps);
+    // after the components were committed: the representations' themes throw
+    const themes = p.engine.representation.structure.themes.colorThemeRegistry;
+    const spy = vi.spyOn(themes, 'get').mockImplementation(() => {
+      throw new Error('a theme broke');
+    });
+    try {
+      await expect(
+        p.run('structure.apply-preset', { preset: 'polymer-cartoon', mode: 'replace' }),
+      ).rejects.toMatchObject({
+        code: 'struct.preset.failed',
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(tree()).toBe(before);
+    expect(p.models.history.steps.value.length).toBe(steps);
+  });
+
+  it('a representation type or a theme not composed is skipped and said', async () => {
     await p.run('structure.apply-preset', { preset: 'ext:unknown-type', mode: 'replace' });
     expect(p.plugin.issues.value.map((i) => i.code)).toContain('struct.preset.missing-type');
+    expect(p.plugin.issues.value.map((i) => i.code)).toContain('struct.preset.missing-theme');
     const polymer = p.models.scene.children(one.structure, 'components').value[0];
     expect(p.models.scene.children(polymer.id).value.length).toBe(1);
   });

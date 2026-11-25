@@ -215,6 +215,7 @@ export async function createStructPlugin(
       ...(options.persistKey !== undefined ? { persistKey: options.persistKey } : {}),
       runs: { scope: () => runner.scope() },
     };
+    const commands = manager as unknown as StructCommandManager;
     // The features' own settle sources (plugin › Settle): the runner's first.
     const settleSources: SettleSource[] = [runner.settleSource];
     const featureContext: StructFeatureContext = {
@@ -224,10 +225,11 @@ export async function createStructPlugin(
         guard: (g) => runner.addGuard(g),
         scope: () => runner.scope(),
         scopeAssets: (p) => runner.scopeAssets(p),
+        finish: (work) => runner.addFinish(work),
       },
       checkpoint: { add: (level) => runner.levels.add(level) },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
-      commands: manager as unknown as StructCommandManager,
+      commands,
       engineData: host.bridge.data,
       settle: {
         add(source) {
@@ -329,7 +331,6 @@ export async function createStructPlugin(
     );
     undo.push(() => viewsSub.unsubscribe());
 
-    const commands = manager as unknown as StructCommandManager;
     let disposed = false;
     let disposing: Promise<void> = Promise.resolve();
     const plugin: StructPluginInternals = {

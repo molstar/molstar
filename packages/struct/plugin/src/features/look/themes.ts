@@ -16,15 +16,16 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ColorTheme } from '@molstar/graphics/theme/color';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { CheckpointLevel } from '../../commands/checkpoint.js';
-import type { LookConfig, PaletteValue } from '../../models/look-config.js';
+import type { PaletteValue } from '../../models/look-config.js';
+import type { StructPluginConfig } from '../../config.js';
 import type { StructSceneModel } from '../../models/scene.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { Target } from '../component/target.js';
-import { readColor } from './targets.js';
+import { LazyThemes, type LookRegistry } from './lazy.js';
+import { readColor, structuresOf } from './targets.js';
 
 /** What a theme is asked about: the structures a target touches. */
 export interface ThemeTarget {
@@ -118,7 +119,7 @@ function legendOf(theme: ColorTheme<PD.Params>): Legend | undefined {
 
 /** The scene's palette level: committed, restored with the checkpoint, saved with the session's scene. */
 export class PaletteLevel implements CheckpointLevel {
-  readonly id = 'looks';
+  readonly id = 'palette';
   readonly #palette: State<PaletteValue>;
   #revision = 0;
   readonly palette: ReadonlyState<PaletteValue>;
@@ -149,6 +150,7 @@ export class PaletteLevel implements CheckpointLevel {
 
 /** `plugin.models.themes`: the composed color themes, what applies where, painted previews. */
 export class StructThemesModel {
+  readonly #catalog: State<readonly ThemeInfo[]>;
   readonly catalog: ReadonlyState<readonly ThemeInfo[]>;
   readonly #cache = new Map<string, ThemePreview>();
   /** Previews computed (a cached one counts none): what a test reads. */
@@ -157,34 +159,56 @@ export class StructThemesModel {
   constructor(
     private readonly engine: PluginContext,
     private readonly scene: StructSceneModel,
-    private readonly config: LookConfig,
+    private readonly config: StructPluginConfig,
     private readonly palette: ReadonlyState<PaletteValue>,
+    private readonly lazy: LookRegistry,
+    /** Yields to the host between slices of a preview (`config.themes.preview.budgetMs`); a macrotask by default. */
+    private readonly yieldNow: () => Promise<void> = () => new Promise((r) => setTimeout(r, 0)),
   ) {
-    this.catalog = new State<readonly ThemeInfo[]>(this.list()).asReadonly;
+    this.#catalog = new State<readonly ThemeInfo[]>(this.list());
+    this.catalog = this.#catalog.asReadonly;
   }
 
   get registry() {
     return this.engine.representation.structure.themes.colorThemeRegistry;
   }
 
-  /** The provider of `name`, or none (the registry's empty one is not a theme). */
+  /** The provider of `name`, or none (the registry's empty one is not a theme; a lazy one is none until loaded). */
   provider(name: string): Provider | undefined {
     return this.registry.has(name) ? (this.registry.get(name) as Provider) : undefined;
   }
 
+  /** The provider of `name`, a lazy theme loaded and registered first. */
+  async ensure(name: string): Promise<Provider | undefined> {
+    if (!this.registry.has(name) && LazyThemes[name]) {
+      await this.lazy.theme(name);
+      this.#catalog.set(this.list());
+    }
+    return this.provider(name);
+  }
+
   private list(): ThemeInfo[] {
-    return this.registry.list.map(({ name, provider }) => this.info(name, provider as Provider));
+    const registered = this.registry.list.map(({ name, provider }) => this.info(name, provider as Provider));
+    const stubs = Object.entries(LazyThemes)
+      .filter(([name]) => !this.registry.has(name))
+      .map(([name, t]) => this.stub(name, t.label, t.category));
+    return [...registered, ...stubs];
+  }
+
+  /** A lazy theme before it loads: listed by name, label and category; its params, legend and `applies` after. */
+  private stub(name: string, label: string, category: string): ThemeInfo {
+    return { kind: 'color', name, label, category, params: () => ({}), applies: () => true, legend: () => undefined };
   }
 
   private info(name: string, provider: Provider): ThemeInfo {
-    const data = (t: ThemeTarget) => ({ structure: this.scene.structureData(t.structures[0]) });
+    const data = (t: ThemeTarget) => ({ structure: this.scene.structureData(this.structuresOf(t)[0]) });
     return {
       kind: 'color',
       name,
       label: provider.label,
       category: provider.category,
       params: (t) => provider.getParams(data(t)),
-      applies: (t) => this.appliesNow(t.structures, name) === 'all',
+      applies: (t) => this.appliesNow(this.structuresOf(t), name) === 'all',
       legend: (t, values) => {
         const d = data(t);
         if (!d.structure) return undefined;
@@ -194,10 +218,18 @@ export class StructThemesModel {
     };
   }
 
-  /** Whether `name` applies to each structure: all, some (counted), none (EC-310). */
+  /** The structures a theme target touches: its target's when it names one, else its list. */
+  private structuresOf(t: ThemeTarget): readonly Ref[] {
+    return t.target ? structuresOf(this.scene, t.target) : t.structures;
+  }
+
+  /**
+   * Whether `name` applies to each structure: all, some (counted), none (EC-310). A lazy theme not loaded yet answers
+   * `all` (its `isApplicable` is unknown until then; a run loads it and asks again).
+   */
   appliesNow(structures: readonly Ref[], name: string): ThemeApplies {
     const provider = this.provider(name);
-    if (!provider) return 'none';
+    if (!provider) return LazyThemes[name] ? 'all' : 'none';
     let n = 0;
     for (const s of structures) {
       const structure = this.scene.structureData(s);
@@ -208,17 +240,19 @@ export class StructThemesModel {
 
   /** `appliesNow`, following the scene's structures. */
   applies(target: ThemeTarget, name: string): ReadonlyState<ThemeApplies> {
-    return derive(this.scene.roots, () => this.appliesNow(target.structures, name));
+    return derive(this.scene.roots, () => this.appliesNow(this.structuresOf(target), name));
   }
 
   /**
-   * The theme choices a form offers for a target (a choice's own `when`): those that apply to every structure, then
-   * those that apply to some (marked, unless `config.themes.someApplicable` hides them); none that apply nowhere.
+   * The theme choices a form offers for a target (a choice's own `when`): those that apply to every structure the
+   * target touches, then those that apply to some (marked, unless `config.themes.someApplicable` hides them); none that
+   * apply nowhere.
    */
   choices(target: ThemeTarget): readonly { name: string; label: string; category: string; applies: ThemeApplies }[] {
+    const structures = this.structuresOf(target);
     const out = [];
     for (const t of this.catalog.value) {
-      const applies = this.appliesNow(target.structures, t.name);
+      const applies = this.appliesNow(structures, t.name);
       if (applies === 'none') continue;
       if (applies !== 'all' && this.config.themes.someApplicable === 'hidden') continue;
       out.push({ name: t.name, label: t.label, category: t.category, applies });
@@ -227,17 +261,19 @@ export class StructThemesModel {
   }
 
   /**
-   * The colors `theme` gives a sample of `structure` (at most `config.themes.preview.maxElements` residues, in sequence
-   * order), computed headless, cached by the structure's version, the theme, its params and the palette. A theme that
-   * needs data shows a placeholder, never fetching for a preview (EC-312).
+   * The colors `theme` gives a sample of `structure` (at most `config.themes.preview.maxElements` elements by stride, in
+   * order), computed headless off the frame (yielding past `config.themes.preview.budgetMs`), cached by the structure's
+   * version, the theme, its params and the palette. A theme that needs data, or a structure past
+   * `config.preview.maxAtoms`, shows a placeholder, never fetching for a preview (EC-312).
    */
   async preview(structure: Ref, theme: { kind: 'color'; name: string; params?: object }): Promise<ThemePreview> {
     const node = this.scene.get(structure);
     const data = this.scene.structureData(structure);
-    const provider = this.provider(theme.name);
     if (!node || !data) throw codedError('struct.scene.not-found', `No structure '${structure}'`);
+    const provider = await this.ensure(theme.name);
     if (!provider) throw codedError('struct.theme.unknown', `No color theme '${theme.name}'`);
     if (provider.ensureCustomProperties) return { colors: [], state: 'placeholder', needs: provider.label };
+    if (data.elementCount > this.config.preview.maxAtoms) return { colors: [], state: 'placeholder' };
     const palette = this.palette.value;
     const key = `${structure}:${node.version}:${theme.name}:${hashMurmur32o(theme.params ?? {})}:${JSON.stringify(palette)}`;
     const hit = this.#cache.get(key);
@@ -250,7 +286,8 @@ export class StructThemesModel {
     const ctx = { structure: data };
     const props = withPalette(provider.getParams(ctx), { ...(theme.params ?? {}) }, palette);
     const t = this.registry.create(theme.name, ctx, props) as ColorTheme<PD.Params>;
-    const colors = sampleColors(data, t, this.config.themes.preview.maxElements);
+    const { maxElements, budgetMs } = this.config.themes.preview;
+    const colors = await sampleColors(data, t, maxElements, budgetMs, this.yieldNow);
     const preview: ThemePreview = { colors, state: 'ready' };
     this.computed++;
     this.#cache.set(key, preview);
@@ -261,31 +298,36 @@ export class StructThemesModel {
   }
 }
 
-/** A theme's colors over at most `max` residues of a structure's units (a residue's first element), evenly sampled. */
-function sampleColors(structure: Structure, theme: ColorTheme<PD.Params>, max: number): number[] {
-  const firsts: { unit: Unit; element: number }[] = [];
-  for (const unit of structure.units) {
-    if (Unit.isAtomic(unit)) {
-      const { index } = unit.model.atomicHierarchy.residueAtomSegments;
-      const elements = unit.elements;
-      let last = -1;
-      for (let i = 0; i < elements.length; i++) {
-        const r = index[elements[i]];
-        if (r === last) continue;
-        last = r;
-        firsts.push({ unit, element: elements[i] });
-      }
-    } else {
-      for (let i = 0; i < unit.elements.length; i++) firsts.push({ unit, element: unit.elements[i] });
-    }
-  }
-  const step = Math.max(1, Math.ceil(firsts.length / max));
+/**
+ * A theme's colors over at most `max` elements of a structure, one every `elementCount / max` in unit order (no index of
+ * the elements is built); past `budgetMs` it yields before going on.
+ */
+async function sampleColors(
+  structure: Structure,
+  theme: ColorTheme<PD.Params>,
+  max: number,
+  budgetMs: number,
+  yieldNow: () => Promise<void>,
+): Promise<number[]> {
+  const step = Math.max(1, Math.ceil(structure.elementCount / max));
   const location = StructureElement.Location.create(structure);
   const out: number[] = [];
-  for (let i = 0; i < firsts.length && out.length < max; i += step) {
-    location.unit = firsts[i].unit;
-    location.element = firsts[i].element as StructureElement.Location['element'];
-    out.push(theme.color(location, false));
+  let t0 = performance.now();
+  // the next sample's offset within the current unit, carried across units
+  let next = 0;
+  for (const unit of structure.units) {
+    const elements = unit.elements;
+    location.unit = unit;
+    for (; next < elements.length && out.length < max; next += step) {
+      location.element = elements[next] as StructureElement.Location['element'];
+      out.push(theme.color(location, false));
+      if (performance.now() - t0 > budgetMs) {
+        await yieldNow();
+        t0 = performance.now();
+      }
+    }
+    if (out.length >= max) break;
+    next -= elements.length;
   }
   return out;
 }

@@ -87,14 +87,19 @@ describe('style layers (F-REPR-5)', () => {
     });
   });
 
-  it('a representation added later gets the layers compiled onto it (re-resolution)', async () => {
+  it('a representation added later gets the layers compiled onto it, in the same step (re-resolution)', async () => {
     await p.run('representation.color', { target: 'all', color: 0x123456 });
+    const before = tree();
+    const steps = p.models.history.steps.value.length;
     await p.run('representation.set', { target: `@${one.polymer}`, type: 'spacefill' });
-    await p.settle();
     const spacefill = p.models.scene.children(one.polymer).value.find((n) => n.id !== one.cartoon)!;
     expect(compiled(spacefill.id)).toEqual([
       { kind: 'overpaint-structure-representation-3d-from-bundle', values: [0x123456] },
     ]);
+    // the compile was the run's own: one step, and one undo takes both back
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    await p.run('history.undo');
+    expect(tree()).toBe(before);
   });
 
   it('a structure switch re-resolves its layers onto the new structure', async () => {

@@ -64,9 +64,11 @@ export function isLayersTag(tag: string) {
   return tag.startsWith(LayersTag);
 }
 
+/** What was applied: the preset and its params as passed; a rule's (`auto`) choice beside. */
 export interface AppliedPreset {
   readonly id: string;
   readonly params: unknown;
+  readonly chosen?: string;
 }
 
 export function appliedFromTags(tags: readonly string[] | undefined): AppliedPreset | undefined {

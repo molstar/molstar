@@ -5,78 +5,104 @@
  */
 
 // The engine's presets, wrapped (plugin › Presets › Wrapped): until each is ported, an engine preset is a `StructPreset`
-// with `wrapped: true` and no `build`. It applies for real inside the command's run (the run's checkpoint is its undo):
-// the cells it made under the structure are tagged as the preset's afterwards. No preview, no dry run.
+// with `wrapped: true` and no `build`. It is a static stub (id, title, group, description): the engine's provider and
+// its registry entry load on first apply (`import()`), registered then. It applies for real inside the command's run
+// (the run's checkpoint is its undo); the cells it made under the structure are tagged as the preset's afterwards. No
+// preview, no dry run.
 
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import {
-  AutoLodPreset,
-  AutoLodPresetEntry,
-} from '@molstar/plugin/state/builder/structure/representation-presets/auto-lod';
-import {
-  CoarseSurfacePreset,
-  CoarseSurfacePresetEntry,
-} from '@molstar/plugin/state/builder/structure/representation-presets/coarse-surface';
-import {
-  IllustrativePreset,
-  IllustrativePresetEntry,
-} from '@molstar/plugin/state/builder/structure/representation-presets/illustrative';
-import {
-  MesoscalePreset,
-  MesoscalePresetEntry,
-} from '@molstar/plugin/state/builder/structure/representation-presets/mesoscale';
-import {
-  MolecularSurfacePreset,
-  MolecularSurfacePresetEntry,
-} from '@molstar/plugin/state/builder/structure/representation-presets/molecular-surface';
-import {
-  ProteinAndNucleicPreset,
-  ProteinAndNucleicPresetEntry,
-} from '@molstar/plugin/state/builder/structure/representation-presets/protein-and-nucleic';
 import type { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
 import type { StructPreset } from './presets.js';
 
-/** An engine preset as the plugin wraps it: the preset, the engine's provider and the entry that registers it. */
-export interface WrappedPreset {
-  readonly preset: StructPreset;
+/** What a wrapped preset loads on first apply: the engine's provider and the entry that registers it. */
+export interface WrappedLoaded {
   readonly provider: StructureRepresentationPresetProvider;
   readonly entry: PluginRegistryEntry;
 }
 
-/**
- * A wrapped preset over an engine provider: its id the provider's alias, its params the provider's (read without a
- * structure: the common ones), `applies` the provider's `isApplicable` on the structure where it has one.
- */
-export function wrapEnginePreset(
-  provider: StructureRepresentationPresetProvider,
-  entry: PluginRegistryEntry,
-  info: { id?: string; group?: string } = {},
+/** An engine preset as the plugin wraps it: the preset (a stub) and how to load what it applies with. */
+export interface WrappedPreset {
+  readonly preset: StructPreset;
+  load(): Promise<WrappedLoaded>;
+}
+
+function wrapped(
+  id: string,
+  title: string,
+  group: string,
+  description: string,
+  load: () => Promise<WrappedLoaded>,
 ): WrappedPreset {
   return {
-    provider,
-    entry,
-    preset: {
-      id: info.id ?? provider.alias ?? provider.id,
-      kind: 'representation',
-      title: provider.display.name,
-      ...(provider.display.description ? { description: provider.display.description } : {}),
-      group: info.group ?? provider.display.group ?? 'Miscellaneous',
-      // the engine's params need the structure and the engine: a wrapped preset's form is its common params
-      params: () => ({}) as PD.Params,
-      wrapped: true,
-    },
+    // the engine's params need the structure and the engine: a wrapped preset's form is its common params
+    preset: { id, kind: 'representation', title, group, description, params: () => ({}) as PD.Params, wrapped: true },
+    load,
   };
 }
 
-/** The catalog's presets not ported yet, in the catalog's order. */
+/** The catalog's presets not ported yet, in the catalog's order (titles and descriptions as the engine's). */
 export function EngineWrappedPresets(): WrappedPreset[] {
   return [
-    wrapEnginePreset(ProteinAndNucleicPreset, ProteinAndNucleicPresetEntry, { group: 'Basic' }),
-    wrapEnginePreset(CoarseSurfacePreset, CoarseSurfacePresetEntry, { group: 'Surfaces' }),
-    wrapEnginePreset(MolecularSurfacePreset, MolecularSurfacePresetEntry, { group: 'Surfaces' }),
-    wrapEnginePreset(IllustrativePreset, IllustrativePresetEntry, { group: 'Illustrative' }),
-    wrapEnginePreset(AutoLodPreset, AutoLodPresetEntry, { group: 'Large systems' }),
-    wrapEnginePreset(MesoscalePreset, MesoscalePresetEntry, { group: 'Large systems' }),
+    wrapped(
+      'protein-and-nucleic',
+      'Protein & Nucleic',
+      'Basic',
+      'Shows proteins as Cartoon and RNA/DNA as Gaussian Surface.',
+      async () => {
+        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/protein-and-nucleic');
+        return { provider: m.ProteinAndNucleicPreset, entry: m.ProteinAndNucleicPresetEntry };
+      },
+    ),
+    wrapped(
+      'coarse-surface',
+      'Coarse Surface',
+      'Surfaces',
+      'Shows polymers and lipids as coarse Gaussian Surface.',
+      async () => {
+        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/coarse-surface');
+        return { provider: m.CoarseSurfacePreset, entry: m.CoarseSurfacePresetEntry };
+      },
+    ),
+    wrapped(
+      'molecular-surface',
+      'Molecular Surface',
+      'Surfaces',
+      'Show everything in molecular surface representation with illustrative colors.',
+      async () => {
+        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/molecular-surface');
+        return { provider: m.MolecularSurfacePreset, entry: m.MolecularSurfacePresetEntry };
+      },
+    ),
+    wrapped(
+      'illustrative',
+      'Illustrative',
+      'Illustrative',
+      'Show everything in spacefill representation with illustrative colors and ignore light.',
+      async () => {
+        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/illustrative');
+        return { provider: m.IllustrativePreset, entry: m.IllustrativePresetEntry };
+      },
+    ),
+    wrapped(
+      'auto-lod',
+      'Automatic Detail',
+      'Large systems',
+      'Shows more (or less) detailed representations automatically based on camera distance.',
+      async () => {
+        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/auto-lod');
+        return { provider: m.AutoLodPreset, entry: m.AutoLodPresetEntry };
+      },
+    ),
+    wrapped(
+      'mesoscale',
+      'Mesoscale',
+      'Large systems',
+      'Show everything in spacefill representation with instance-granularity and level-of-detail tuned for large particle scenes.',
+      async () => {
+        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/mesoscale');
+        return { provider: m.MesoscalePreset, entry: m.MesoscalePresetEntry };
+      },
+    ),
   ];
 }

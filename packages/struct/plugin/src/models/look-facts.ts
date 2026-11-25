@@ -20,11 +20,20 @@ const Sizes: readonly StructureSize[] = ['small', 'medium', 'large', 'huge', 'gi
 /** Entities in at least this many copies, of at least this many kinds: a mesoscale model (the engine's notion). */
 const MesoscaleEntities = 50;
 
-/** Whether a model carries a per-residue confidence score (ModelCIF's local QA metric), read from its source data. */
-function hasLocalQualityScore(structure: Structure): boolean {
+type Category = { _rowCount?: number; mode?: { value(i: number): string } } | undefined;
+
+/**
+ * Whether a model carries a per-residue confidence score (a predicted model's, F-LOAD-1), read from its source data:
+ * ModelCIF's local QA metric values (Model Archive, AlphaFold DB's mmCIF), a ModelCIF metric declared local (its values
+ * elsewhere), or an AlphaFold DB entry (`AF-…`: the pLDDT in the B-factor column, its PDB files carrying no metric).
+ */
+export function hasConfidenceScore(structure: Structure): boolean {
   for (const m of structure.models) {
-    const db = (m.sourceData as { data?: { db?: Record<string, { _rowCount?: number } | undefined> } }).data?.db;
+    const db = (m.sourceData as { data?: { db?: Record<string, Category> } }).data?.db;
     if ((db?.ma_qa_metric_local?._rowCount ?? 0) > 0) return true;
+    const metric = db?.ma_qa_metric;
+    for (let i = 0; i < (metric?._rowCount ?? 0); i++) if (metric?.mode?.value(i) === 'local') return true;
+    if (/^AF-/i.test(m.entryId)) return true;
   }
   return false;
 }
@@ -47,7 +56,7 @@ export function structureFacts(structure: Structure, thresholds: SizeThresholds 
     polymerGaps: structure.polymerGapCount,
     entityKinds: [...kinds],
     hasCarbohydrates: kinds.has('branched'),
-    hasConfidence: hasLocalQualityScore(structure),
+    hasConfidence: hasConfidenceScore(structure),
     ...(cell && !SpacegroupCell.isZero(cell) ? { spaceGroup: symmetry.spacegroup.name } : {}),
     models: structure.models.length,
     mesoscale: entities >= MesoscaleEntities && structure.units.length >= MesoscaleEntities,

@@ -4,38 +4,63 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { SymmetryOperator } from '@molstar/core/math/geometry/symmetry-operator';
+import { Mat4 } from '@molstar/core/math/linear-algebra';
+import { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { Unit } from '@molstar/model/model/structure/structure/unit';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
-import { describe, expect } from 'vitest';
-import { autoPreset, PurePresets, presetValues, type StructureFacts } from '../presets.js';
+import { afterAll, beforeAll, describe, expect } from 'vitest';
+import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { structureFacts } from '../../../models/look-facts.js';
+import { autoPreset, PurePresets, presetValues } from '../presets.js';
 
-// A pure preset's build (plugin › Presets, Performance): the catalog on a structure's facts, 10,000 atoms in the quick
-// lane, 1,000,000 within one frame (16 ms) in the heavy lane. A build reads facts only: its cost is the nodes it writes.
-function facts(atoms: number): StructureFacts {
-  return {
-    atoms,
-    residues: atoms / 8,
-    polymerResidues: atoms / 8,
-    polymerGaps: atoms / 4000,
-    entityKinds: ['polymer', 'non-polymer', 'branched', 'water'],
-    hasCarbohydrates: true,
-    hasConfidence: false,
-    models: 1,
-    mesoscale: false,
-    coarse: false,
-    size: atoms > 100_000 ? 'gigantic' : 'medium',
-  };
+// A preset's work at scale (plugin › Presets, Performance): the facts, the O(n) part, of a real structure of 1,000,000
+// atoms (1CBS's units repeated by translations) off the frame, and the catalog's pure builds on them within one frame;
+// the quick lane runs 10,000 atoms, unbounded.
+
+/** One frame (ms): the catalog's builds on a structure's facts. */
+const Frame = 16;
+/** The facts of 1,000,000 atoms, computed off the frame once per structure version (ms; the scene's facts' bound). */
+const FactsMs = 250;
+
+let p: SceneTestPlugin;
+let base: Structure;
+beforeAll(async () => {
+  p = await sceneTestPlugin();
+  const one = await load1cbs(p.engine);
+  base = p.engine.state.data.cells.get(one.structure)!.obj!.data as Structure;
+});
+afterAll(() => p.dispose());
+
+/** `base`'s units repeated `copies` times, each copy moved. */
+function repeated(copies: number) {
+  const units: Unit[] = [];
+  let id = 0;
+  for (let i = 0; i < copies; i++) {
+    const op = SymmetryOperator.create(`c${i}`, Mat4.fromTranslation(Mat4(), [i * 50, 0, 0]));
+    for (const u of base.units) units.push(u.applyOperator(id++, op));
+  }
+  return Structure.create(units);
 }
 
-describe("a pure preset's build", () => {
-  itWithin('the catalog builds on the facts of 10,000 atoms (quick) and 1,000,000 within a frame (heavy)', (within) => {
-    const f = facts(isBounded(within) ? 1_000_000 : 10_000);
-    const auto = autoPreset(() => ({ gapRatio: 3, qualityTheme: undefined }));
-    const nodes = within(16, () => {
-      let n = 0;
-      for (const preset of PurePresets) n += preset.build!(f, presetValues(preset, f) as never).nodes.length;
-      n += auto.choose!(f, presetValues(auto, f) as never).id.length > 0 ? 1 : 0;
-      return n;
-    });
-    expect(nodes).toBeGreaterThan(5);
-  });
+describe("a preset's work at scale", () => {
+  itWithin(
+    'facts of 1,000,000 atoms off the frame, the catalog built on them within one (10,000 atoms in the quick lane)',
+    (within) => {
+      const atoms = isBounded(within) ? 1_000_000 : 10_000;
+      const large = repeated(Math.ceil(atoms / base.elementCount));
+      expect(large.elementCount).toBeGreaterThanOrEqual(atoms);
+      const facts = within(FactsMs, () => structureFacts(large, 'engine'));
+      expect(facts.atoms).toBe(large.elementCount);
+      expect(facts.size).toBe(isBounded(within) ? 'huge' : 'medium');
+      const auto = autoPreset(() => ({ gapRatio: 3, qualityTheme: undefined }));
+      const nodes = within(Frame, () => {
+        let n = 0;
+        for (const preset of PurePresets) n += preset.build!(facts, presetValues(preset, facts) as never).nodes.length;
+        return n + (auto.choose!(facts, presetValues(auto, facts) as never).id ? 1 : 0);
+      });
+      expect(nodes).toBeGreaterThan(5);
+    },
+    120_000,
+  );
 });

@@ -8,6 +8,7 @@ import { StateTree } from '@molstar/core/state';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   clearScene,
+  exampleCif,
   load1cbs,
   type SceneTestPlugin,
   sceneFeatures,
@@ -42,7 +43,7 @@ describe('structure.apply-preset (F-STRUCT-5)', () => {
     });
     expect(r.changed).toBe(true);
     expect(p.models.history.steps.value.length).toBe(steps + 1);
-    expect(p.models.history.steps.value.at(-1)!.label).toBe('Apply preset');
+    expect(p.models.history.steps.value.at(-1)!.label).toBe('Preset: Polymer and ligand');
     // 1CBS has a polymer, a ligand (REA) and water; the empty components were dropped
     expect(labels()).toEqual(['Polymer', 'Ligand', 'Water']);
     for (const c of components()) expect(c.tags).toContain('preset:polymer-and-ligand');
@@ -54,15 +55,41 @@ describe('structure.apply-preset (F-STRUCT-5)', () => {
     expect(tree()).toBe(before);
   });
 
-  it("keep-mine (the default) keeps the person's components and replaces the preset's", async () => {
+  it("keep-mine (the default) keeps the person's components and replaces the preset's, the load's look too", async () => {
     await p.run('component.add', { target: 'water', label: 'Mine' });
     await p.run('structure.apply-preset', { preset: 'polymer-cartoon' });
-    expect(labels()).toEqual(['Polymer', 'Mine', 'Polymer']);
+    // the load's polymer was its representation preset's (the engine's mark): replaced, not drawn twice
+    expect(labels()).toEqual(['Mine', 'Polymer']);
     await p.run('structure.apply-preset', { preset: 'polymer-and-ligand' });
-    // the first preset's polymer went; the load's polymer (no preset made it) and the person's stayed
     expect(labels().filter((l) => l === 'Mine')).toEqual(['Mine']);
     expect(components().filter((c) => c.tags.includes('preset:polymer-cartoon'))).toEqual([]);
     expect(components().filter((c) => c.tags.includes('preset:polymer-and-ligand')).length).toBe(3);
+  });
+
+  it("keep-mine keeps the person's representations under a preset's component (EC-252)", async () => {
+    await p.run('structure.apply-preset', { preset: 'polymer-cartoon', mode: 'replace' });
+    const polymer = components()[0];
+    await p.run('representation.set', { target: `@${polymer.id}`, type: 'spacefill' });
+    await p.run('structure.apply-preset', { preset: 'polymer-and-ligand' });
+    // the component stays with the person's spacefill; the preset's cartoon is the new preset's
+    expect(labels().filter((l) => l === 'Polymer')).toEqual(['Polymer']);
+    const reprs = p.models.scene.children(polymer.id).value;
+    expect(reprs.length).toBe(2);
+    expect(reprs.filter((r) => r.tags.includes('preset:polymer-and-ligand')).length).toBe(1);
+    expect(reprs.filter((r) => !r.tags.some((t) => t.startsWith('preset:'))).length).toBe(1);
+  });
+
+  it('a model with a confidence score is said to have one: local metric values, an AlphaFold entry', async () => {
+    expect(p.models.presets.facts(one.structure).hasConfidence).toBe(false);
+    const crn = exampleCif('1crn.cif');
+    const local = await load1cbs(
+      p.engine,
+      'local',
+      `${crn}loop_\n_ma_qa_metric_local.ordinal_id\n_ma_qa_metric_local.metric_value\n1 90.5\n#\n`,
+    );
+    expect(p.models.presets.facts(local.structure).hasConfidence).toBe(true);
+    const af = await load1cbs(p.engine, 'af', crn.replace('_entry.id   1CRN', '_entry.id   AF-P01542-F1'));
+    expect(p.models.presets.facts(af.structure).hasConfidence).toBe(true);
   });
 
   it('add mode adds beside, a same-named component gets "(2)"', async () => {
@@ -108,7 +135,7 @@ describe('structure.apply-preset (F-STRUCT-5)', () => {
       { dryRun: true },
     );
     expect(dry.ok).toBe(true);
-    if (dry.ok) expect(dry.value).toMatchObject({ removed: [one.polymer], changed: [one.structure] });
+    if (dry.ok) expect(dry.value).toMatchObject({ removed: [`${one.structure}/Polymer`], changed: [one.structure] });
     expect(tree()).toBe(before);
   });
 

@@ -409,6 +409,11 @@ export const LookCodes = {
     message: 'No representation type "{type}": skipped',
     when: 'a preset naming a representation type not composed (a warning)',
   },
+  'struct.preset.missing-theme': {
+    class: 'issue',
+    message: 'No color theme "{name}": the representation\'s default is used',
+    when: "a preset naming a color theme not composed (auto's quality theme without its extension; a warning)",
+  },
   'struct.preset.no-title': {
     class: 'invalid',
     message: 'A saved preset needs a title',

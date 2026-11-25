@@ -137,6 +137,8 @@ export class StructPresetsModel {
     if (!node || node.kind !== 'structure' || !data) {
       throw codedError('struct.scene.not-found', `No structure '${structure}'`);
     }
+    // structures no longer in the scene drop their facts
+    this.#facts.retain(new Set(this.scene.roots.value.map((n) => n.id)));
     return this.#facts.get(structure, node.version, () =>
       structureFacts(data, this.config.presets.auto.sizeThresholds),
     );

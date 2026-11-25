@@ -15,7 +15,6 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { PluginContext } from '@molstar/plugin/context';
 import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
-import type { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
 import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
 import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
 import type { Cmd, StructGroupScope } from '../../commands/table.js';
@@ -23,13 +22,15 @@ import type { SceneDiff, StructCommand } from '../../commands/types.js';
 import type { SavedComponent, SavedPresetData } from '../../models/look-config.js';
 import { appliedTag, isAppliedTag, PresetParamsTagPrefix, PresetTagPrefix, presetOf } from '../../models/looks.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
-import { Changed, optional, Unchanged } from '../../models/scene-edit.js';
+import { Changed, optional } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructStores } from '../../persistence/stores.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { compileTarget, componentParent, componentTarget } from '../component/index.js';
-import { readTarget, type Target, type TargetInput, targetTag } from '../component/target.js';
+import { componentKey, readTarget, type Target, type TargetInput, targetTag } from '../component/target.js';
+import type { LookRegistry } from './lazy.js';
+import type { WrappedPreset } from './wrapped.js';
 import type { StructPresetsModel } from './presets-model.js';
 import type { PresetResult, StructPreset } from './presets.js';
 import { structuresOf, targetOf } from './targets.js';
@@ -53,16 +54,53 @@ declare module '../../commands/table.js' {
 /** What the apply needs beside the context. */
 export interface ApplyDeps {
   readonly presets: StructPresetsModel;
-  readonly wrapped: ReadonlyMap<string, StructureRepresentationPresetProvider>;
+  readonly wrapped: ReadonlyMap<string, WrappedPreset>;
+  readonly registry: LookRegistry;
   readonly palette: () => PaletteValue;
   readonly stores: () => StructStores | undefined;
 }
 
-/** The components the mode replaces: all (`replace`), the presets' (`keep-mine`), none (`add`). */
-function replaced(ctx: StructFeatureContext, structure: Ref, mode: PresetApplyMode): Ref[] {
-  if (mode === 'add') return [];
-  const components = ctx.models.scene.children(structure, 'components').value;
-  return components.filter((c) => mode === 'replace' || presetOf(c.tags) !== undefined).map((c) => c.id);
+/** The engine's mark on a component its presets made (`structure-component-<key>`): a load's look is a preset's. */
+const EnginePresetComponentTag = 'structure-component-';
+
+/** Whether a preset made the component: its `preset:` tag, or the engine's preset key (a load's representation preset). */
+function presetMade(tags: readonly string[]): 'plugin' | 'engine' | undefined {
+  if (presetOf(tags) !== undefined) return 'plugin';
+  return tags.some((t) => t.startsWith(EnginePresetComponentTag)) ? 'engine' : undefined;
+}
+
+/**
+ * What the mode replaces (plugin › Presets › Apply): all components (`replace`), the presets' (`keep-mine`), none
+ * (`add`). Under keep-mine a preset's component that holds the person's own representations (EC-252) stays: only its
+ * preset's representations go, and a result's component of the same target is written into it (`reuse`).
+ */
+function replaced(
+  ctx: StructFeatureContext,
+  structure: Ref,
+  mode: PresetApplyMode,
+): { components: Ref[]; representations: Ref[]; reuse: Map<string, Ref> } {
+  const out = { components: [] as Ref[], representations: [] as Ref[], reuse: new Map<string, Ref>() };
+  if (mode === 'add') return out;
+  const scene = ctx.models.scene;
+  for (const c of scene.children(structure, 'components').value) {
+    const made = presetMade(c.tags);
+    if (mode === 'replace') {
+      out.components.push(c.id);
+      continue;
+    }
+    if (!made) continue;
+    const reprs = scene.children(c.id).value.filter((n) => n.kind === 'representation');
+    // under the engine's preset component every representation is the preset's; under ours, the untagged are the person's
+    const mine = made === 'plugin' ? reprs.filter((r) => presetOf(r.tags) === undefined) : [];
+    if (mine.length === 0) {
+      out.components.push(c.id);
+      continue;
+    }
+    out.representations.push(...reprs.filter((r) => !mine.includes(r)).map((r) => r.id));
+    const target = componentTarget(ctx.engine, c.id);
+    if (target) out.reuse.set(componentKey(compileTarget(ctx.engine, target.select)), c.id);
+  }
+  return out;
 }
 
 /** Every cell under `ref` (itself excluded). */
@@ -87,7 +125,10 @@ function uniqueLabel(label: string, taken: Set<string>): string {
   return out;
 }
 
-/** A pure result written under a structure: its components (empty ones dropped), then their representations. */
+/**
+ * A pure result written under a structure: its components (empty ones dropped; one kept by keep-mine reused), then
+ * their representations, a lazy representation type or theme registered first.
+ */
 async function writeResult(
   ctx: StructFeatureContext,
   deps: ApplyDeps,
@@ -95,48 +136,52 @@ async function writeResult(
   result: PresetResult,
   tags: readonly string[],
   mode: PresetApplyMode,
+  reuse: ReadonlyMap<string, Ref>,
 ): Promise<Ref[]> {
   const { engine } = ctx;
   const parent = componentParent(engine, structure);
   const taken = new Set(ctx.models.scene.children(structure, 'components').value.map((c) => c.label));
   const b = engine.build();
-  const made: { ref: Ref; node: Node }[] = [];
+  const made: { ref: Ref; node: Node; reused: boolean }[] = [];
   for (const node of result.nodes) {
     if (node.kind !== 'component') continue;
     const query = String(node.params?.query ?? '');
     const target = readTarget(query);
+    const type = compileTarget(engine, target.select);
+    const kept = reuse.get(componentKey(type));
+    if (kept) {
+      made.push({ ref: kept, node, reused: true });
+      continue;
+    }
     const label = String(node.params?.label ?? query);
-    const params = {
-      type: compileTarget(engine, target.select),
-      nullIfEmpty: true,
-      label: mode === 'add' ? uniqueLabel(label, taken) : label,
-    };
+    const params = { type, nullIfEmpty: true, label: mode === 'add' ? uniqueLabel(label, taken) : label };
     const tag = targetTag(target);
     const ref = b.to(parent).apply(StructureComponent, params as never, { tags: [...tags, ...(tag ? [tag] : [])] }).ref;
-    made.push({ ref, node });
+    made.push({ ref, node, reused: false });
   }
   if (made.length === 0) return [];
   await b.commit();
 
   const state = engine.state.data;
-  const registry = engine.representation.structure.registry;
   const themes = engine.representation.structure.themes.colorThemeRegistry;
   const clean = engine.build();
   const reprs = engine.build();
   const out: Ref[] = [];
   let removed = false;
-  for (const { ref, node } of made) {
+  for (const { ref, node, reused } of made) {
     const data = state.cells.get(ref)?.obj?.data as Structure | undefined;
     // nothing to show: the component goes, as the engine's presets drop theirs
     if (!data || data.elementCount === 0) {
-      clean.delete(ref);
-      removed = true;
+      if (!reused) {
+        clean.delete(ref);
+        removed = true;
+      }
       continue;
     }
-    out.push(ref);
+    if (!reused) out.push(ref);
     for (const r of node.children ?? []) {
       const p = (r.params ?? {}) as { type?: string; color?: string; colorParams?: object; typeParams?: object };
-      if (!p.type || !registry.has(p.type)) {
+      if (!p.type || !(await deps.registry.representation(p.type))) {
         ctx.report({
           code: 'struct.preset.missing-type',
           severity: 'warning',
@@ -144,7 +189,16 @@ async function writeResult(
         });
         continue;
       }
-      const color = p.color && themes.has(p.color) ? p.color : undefined;
+      let color = p.color;
+      if (color && !(await deps.registry.theme(color))) {
+        // auto's quality theme, a host's theme: not composed, so the representation's own default
+        ctx.report({
+          code: 'struct.preset.missing-theme',
+          severity: 'warning',
+          message: `No color theme '${color}': the representation's default is used`,
+        });
+        color = undefined;
+      }
       const params = createStructureRepresentationParams(engine, data, {
         type: p.type as never,
         typeParams: p.typeParams as never,
@@ -164,15 +218,21 @@ async function writeResult(
   return out;
 }
 
-/** A wrapped engine preset applied for real; what it made under the structure is tagged as the preset's. */
+/**
+ * A wrapped engine preset applied for real, its provider and entry loaded and registered on first use; what it made
+ * under the structure is tagged as the preset's.
+ */
 async function applyWrapped(
   ctx: StructFeatureContext,
+  deps: ApplyDeps,
   structure: Ref,
-  provider: StructureRepresentationPresetProvider,
+  wrapped: WrappedPreset,
   params: object | undefined,
   tags: readonly string[],
 ): Promise<Ref[]> {
   const { engine } = ctx;
+  const { provider, entry } = await wrapped.load();
+  await deps.registry.ensure(`preset:${wrapped.preset.id}`, async () => entry);
   const before = subtree(engine, structure);
   await engine.builders.structure.representation.applyPreset(structure, provider, params);
   const b = engine.build();
@@ -228,21 +288,26 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
     params: object | undefined,
     mode: PresetApplyMode,
   ) => {
-    const { preset, values, result } = deps.presets.resolve(structure, id, params);
+    const { preset, result, chosen } = deps.presets.resolve(structure, id, params);
     const effective: PresetApplyMode = preset.adds ? 'add' : mode;
-    for (const ref of replaced(ctx, structure, effective)) {
+    const gone = replaced(ctx, structure, effective);
+    for (const ref of gone.representations) {
+      const r = await scope.run('representation.remove', { ref });
+      if (!r.ok) throw codedError(r.detail?.code ?? 'struct.preset.failed', r.message);
+    }
+    for (const ref of gone.components) {
       const r = await scope.run('component.remove', { ref });
       if (!r.ok) throw codedError(r.detail?.code ?? 'struct.preset.failed', r.message);
     }
     const tags = presetTags(id, params);
     let made: Ref[];
     if (result) {
-      made = await writeResult(ctx, deps, structure, result, tags, effective);
+      made = await writeResult(ctx, deps, structure, result, tags, effective, gone.reuse);
       for (const issue of result.issues ?? []) ctx.report(issue);
     } else {
-      const provider = deps.wrapped.get(preset.id);
-      if (!provider) throw codedError('struct.preset.wrapped', `'${preset.id}' has nothing to apply`);
-      made = await applyWrapped(ctx, structure, provider, preset.id === id ? params : undefined, tags);
+      // a wrapped preset is in the registry only with what loads it
+      const wrapped = deps.wrapped.get(preset.id)!;
+      made = await applyWrapped(ctx, deps, structure, wrapped, preset.id === id ? params : undefined, tags);
     }
     // the structure records what was applied: "Apply again" and "Reset to preset" after a reload
     const cell = engine.state.data.cells.get(structure)!;
@@ -250,7 +315,7 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
     const to = b.to(structure);
     const old = (cell.transform.tags ?? []).filter(isAppliedTag);
     if (old.length) to.untag(old);
-    to.tag(appliedTag({ id, params: values }));
+    to.tag(appliedTag({ id, params: params ?? {}, ...(chosen ? { chosen } : {}) }));
     await b.commit();
     return made;
   };
@@ -292,7 +357,8 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
         const code = (r as { detail?: { code?: string } }).detail?.code ?? 'struct.preset.failed';
         throw codedError(code, r.message);
       }
-      return { ...Changed(`Preset: ${preset.title}`), data: { nodes: r.value ?? [] } };
+      const label = `Preset: ${preset.title}`;
+      return { ...Changed(label), label, data: { nodes: r.value ?? [] } };
     },
     async dryRun(args) {
       const structures = structuresFor(ctx, args.target);
@@ -302,7 +368,9 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
       for (const s of structures) {
         const { preset, result } = deps.presets.resolve(s, args.preset, args.params);
         if (!result) throw codedError('struct.preset.wrapped', `'${preset.id}' is an engine preset: no dry run`);
-        diff.removed.push(...replaced(ctx, s, preset.adds ? 'add' : mode));
+        // one form of id: `<structure>/<component label>`, for what goes and what comes
+        const gone = replaced(ctx, s, preset.adds ? 'add' : mode).components;
+        for (const ref of gone) diff.removed.push(`${s}/${scene().get(ref)?.label ?? ref}`);
         for (const n of result.nodes) if (n.kind === 'component') diff.added.push(`${s}/${String(n.params?.label)}`);
         diff.changed.push(s);
       }
@@ -379,7 +447,7 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
       const stores = deps.stores()!;
       await stores.forget('presets', args.id);
       await loadSaved(deps);
-      return args.id ? { message: `Removed '${saved.title}'`, changed: true } : Unchanged('Nothing removed');
+      return { message: `Removed '${saved.title}'`, changed: true };
     },
   };
 

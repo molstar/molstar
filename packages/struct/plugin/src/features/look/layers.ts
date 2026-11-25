@@ -22,7 +22,6 @@ import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/st
 import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
-import type { PendingWork, SettleSource } from '../../engine/settle.js';
 import {
   isLayersTag,
   layerRef,
@@ -41,7 +40,8 @@ import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { compileTarget, componentTarget } from '../component/index.js';
 import { type ComponentType, componentKey, lociOf, type Target, type TargetInput } from '../component/target.js';
-import { readColor, representationsUnder, structuresOf, targetOf } from './targets.js';
+import { readColor, structuresOf, targetOf } from './targets.js';
+import { EngineTransformers } from '../../models/scene-kinds.js';
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
@@ -119,6 +119,26 @@ function entryOf(kind: StyleLayerKind, value: unknown, bundle: StructureElement.
   }
 }
 
+/**
+ * The representation cells under a structure, each with its component, read from the engine's tree (the scene model
+ * derives after the update: a run's own representations are there before it).
+ */
+export function representationCells(engine: PluginContext, structure: Ref): { ref: Ref; component?: Ref }[] {
+  const state = engine.state.data;
+  const out: { ref: Ref; component?: Ref }[] = [];
+  const walk = (ref: Ref, component: Ref | undefined) => {
+    for (const c of state.tree.children.get(ref)?.values() ?? []) {
+      const t = state.cells.get(c)?.transform.transformer.id;
+      if (t === EngineTransformers.structureRepresentation) out.push({ ref: c, ...(component ? { component } : {}) });
+      else if (t === EngineTransformers.structureFromModel || t === EngineTransformers.structureFromTrajectory)
+        continue;
+      else walk(c, t === EngineTransformers.component ? c : component);
+    }
+  };
+  walk(structure, undefined);
+  return out;
+}
+
 /** A layer's place: its normalized target, scope and kind (the same place again replaces, plugin › Themes › Layers). */
 function placeOf(engine: PluginContext, layer: Pick<StoredLayer, 'kind' | 'target' | 'scope'>): string {
   return `${layer.kind}|${layer.scope ?? ''}|${componentKey(compileTarget(engine, layer.target.select))}`;
@@ -140,11 +160,10 @@ export function compileLayers(
   const types = new Map<string, ComponentType>();
   const bundles = new Map<string, StructureElement.Bundle>();
   let wrote = false;
-  for (const repr of representationsUnder(scene, structure)) {
+  for (const { ref: repr, component } of representationCells(engine, structure)) {
     const cell = state.cells.get(repr);
     const source = (cell?.obj?.data as { sourceData?: Structure } | undefined)?.sourceData;
     if (!cell || !source) continue;
-    const component = scene.get(repr)?.parent;
     const existing = new Map<StyleLayerKind, StateObjectCell>();
     for (const c of state.tree.children.get(repr)?.values() ?? []) {
       const child = state.cells.get(c);
@@ -224,70 +243,47 @@ export class StructLayersModel {
 }
 
 /**
- * A reaction (a behavior once the plugin has them): when a cell under a structure with layers changes (a switch, a
- * representation added or rebuilt), its layers are compiled again onto what is there now. Trigger: `changed` refs of
- * an engine update; effect: `compileLayers`. Compiling what is already compiled writes nothing, so an undo's restore
- * settles without a change. Returns its disposal and its settle source.
+ * A reaction (a behavior once the plugin has them): what a structure with layers shows changed (a switch, a
+ * representation added or rebuilt), so its layers are compiled again onto what is there now. Trigger: the end of a lane
+ * run (a commit or a group), inside its transaction and step, so the compile is part of the run that caused it; effect:
+ * `compileLayers`, for the structures whose objects, representations or layers moved since their last compile.
+ * Compiling what is compiled writes nothing. Returns the work the runner calls (`runs.finish`).
  */
-export function layerReresolution(ctx: StructFeatureContext): { dispose(): void; settle: SettleSource } {
+export function layerReresolution(ctx: StructFeatureContext): (signal: AbortSignal) => Promise<void> {
   const { engine } = ctx;
   const scene = () => ctx.models.scene;
-  const pending = new Set<Ref>();
-  const listeners = new Set<() => void>();
-  let running = false;
-  const notify = () => {
-    for (const l of [...listeners]) l();
-  };
-
-  const trigger = (changed: readonly string[]) => {
+  /** Per structure, what its last compile saw: a compile again only when any of it moved. */
+  const seen = new Map<Ref, readonly unknown[]>();
+  const signature = (structure: Ref): readonly unknown[] => {
     const state = engine.state.data;
-    for (const ref of changed) {
-      const cell = state.cells.get(ref);
-      if (!cell || cell.transform.tags?.includes(LayerCellTag)) continue;
-      const node = scene().get(ref);
-      const structure = node?.kind === 'structure' ? node.id : scene().structureOf(ref);
-      if (!structure || layersFromTags(state.cells.get(structure)?.transform.tags).length === 0) continue;
-      pending.add(structure);
-    }
-    if (pending.size && !running) {
-      running = true;
-      void effect();
-    }
+    const cell = state.cells.get(structure);
+    const out: unknown[] = [cell?.obj, (cell?.transform.tags ?? []).find(isLayersTag)];
+    for (const r of representationCells(engine, structure)) out.push(r.ref, state.cells.get(r.ref)?.obj);
+    return out;
   };
+  const same = (a: readonly unknown[] | undefined, b: readonly unknown[]) =>
+    !!a && a.length === b.length && a.every((x, i) => x === b[i]);
 
-  const effect = async () => {
-    try {
-      while (pending.size) {
-        const structures = [...pending];
-        pending.clear();
-        const b = engine.build();
-        let wrote = false;
-        for (const s of structures) {
-          if (!engine.state.data.cells.has(s)) continue;
-          wrote =
-            compileLayers(engine, scene(), s, layersFromTags(engine.state.data.cells.get(s)?.transform.tags), b) ||
-            wrote;
-        }
-        if (wrote) await b.commit();
-      }
-    } finally {
-      running = false;
-      notify();
+  return async () => {
+    const state = engine.state.data;
+    const b = engine.build();
+    let wrote = false;
+    for (const root of scene().roots.value) {
+      if (root.kind !== 'structure') continue;
+      const layers = layersFromTags(state.cells.get(root.id)?.transform.tags);
+      if (layers.length === 0 && !seen.has(root.id)) continue;
+      const sig = signature(root.id);
+      if (same(seen.get(root.id), sig)) continue;
+      wrote = compileLayers(engine, scene(), root.id, layers, b) || wrote;
+      if (layers.length === 0) seen.delete(root.id);
+      else seen.set(root.id, sig);
     }
-  };
-
-  const unlisten = ctx.engineData.listen((change) => trigger(change.changed));
-  return {
-    dispose: unlisten,
-    settle: {
-      collect(out: PendingWork[]) {
-        if (running || pending.size) out.push({ kind: 'derived', label: 'looks: layers' });
-      },
-      onChange(fn) {
-        listeners.add(fn);
-        return () => listeners.delete(fn);
-      },
-    },
+    for (const ref of seen.keys()) if (!state.cells.has(ref)) seen.delete(ref);
+    if (wrote) {
+      await b.commit();
+      // what the compile wrote moved the objects: seen as they are now
+      for (const ref of seen.keys()) seen.set(ref, signature(ref));
+    }
   };
 }
 

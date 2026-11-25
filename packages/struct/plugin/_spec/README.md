@@ -212,6 +212,12 @@ build): a change of the engine's data tree or of a checkpoint level's revision i
 - **`scope()`** is the scope of the lane run in flight (its origin and what the read policy added), `undefined` between
   runs: the policy-checking asset manager judges every read by it. Why: one lane run at a time, so the lane's scope is
   the scope of every read it causes; a page has no async context.
+- **`runs.finish(work)`**: work every lane run (a commit or a group) does after its own, inside its transaction and
+  step, before the step is recorded: what a feature keeps derived in the document (style layers' compiled cells). Why: a
+  derived write outside a run would have no checkpoint and could land inside the next run.
+- **A step's label** is the command's title unless its run names it (`StructCommandReturn.label`: "Preset: <title>").
+- **`StructFeatureContext.commands`** is `Pick<StructCommandManager, 'group'>`: a lane command composes others in a
+  `group` joined by its run's own signal (the manager's `options.signal`).
 
 ### Typed
 
@@ -396,6 +402,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.preset.wrapped`                | failed    | "{id}" is an engine preset: it applies for real, with no preview        | a build or a dry run of a wrapped preset                                                                                       |
 | `struct.preset.failed`                 | failed    | The preset failed: {message}                                            | a preset whose build or apply threw (nothing is left changed)                                                                  |
 | `struct.preset.missing-type`           | issue     | No representation type "{type}": skipped                                | a preset naming a representation type not composed (a warning)                                                                 |
+| `struct.preset.missing-theme`          | issue     | No color theme "{name}": the representation's default is used           | a preset naming a color theme not composed (auto's quality theme without its extension; a warning)                             |
 | `struct.preset.no-title`               | invalid   | A saved preset needs a title                                            | `preset.save-current` with an empty title                                                                                      |
 | `struct.preset.not-kept`               | issue     | Not kept (no query to write them as): {labels}                          | `preset.save-current` of components whose targets do not generalize (info)                                                     |
 | `struct.preset.not-saved`              | not-found | No saved preset "{id}" of yours                                         | `preset.remove-saved` of an app preset or an unknown one                                                                       |
@@ -456,7 +463,7 @@ quiescence signal, so each source is listed:
 | heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                  | heavy (same file)                                                              | bare 13.8 MB, plugin 14.1 MB                                                   |
 | checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained | heavy, quick at 900 cells (`_test/checkpoint.test.ts`)                         | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                         |
 | bundle over the engine, gzipped                                                                            | ≤ +120 kB minimal, ≤ +350 kB default                         | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet) |
-| a pure preset's build, the catalog                                                                         | ≤ 16 ms at 1,000,000 atoms' facts                            | heavy, quick at 10,000 (`features/look/_test/build.test.ts`)                   | within the bound (heavy lane green)                                            |
+| a preset's facts of a real structure; the catalog's builds on them                                         | ≤ 250 ms (off the frame) at 1,000,000 atoms; ≤ 16 ms         | heavy, quick at 10,000 (`features/look/_test/build.test.ts`)                   | within both bounds (heavy lane green)                                          |
 
 The startup and heap are each a fresh process of a production bundle (esbuild, Node), the bare engine's made from the
 same composed engine spec, taken in turn, the best of five (startup) or three (heap); bundles and processes are heavy by
@@ -759,29 +766,37 @@ _SESS writes this section._
 The `look` feature (`src/features/look/`): `plugin.models.presets`, the registry. A preset is data out: a pure
 `build(facts, values)` returns `repr` nodes (components written as queries, with their representations), so it previews,
 diffs and tests in Node with no engine. `StructureFacts` (`src/models/look-facts.ts`): counts, polymer gaps, entity
-kinds, carbohydrates, a confidence score, the space group, the size class by the configured thresholds; computed once
-per version of the structure's node. The catalog: `auto`, then the ported presets (`empty`, `atomic-detail`,
-`polymer-cartoon`, `polymer-and-ligand`), then the engine's wrapped ones, then a `Look.with({ presets })` host's and the
-composed features' `presets`; `config.presets.omit` leaves ids out. The minimal spec composes
-`Look.with({ wrapped: false })` (the pure catalog only). The hierarchy presets (`default`, `all-models`, `unit-cell`,
-`supercell`, `crystal-contacts`, `crystal-symmetry`) are a load's: a hierarchy id on a loaded structure is
-`struct.preset.not-applicable`.
+kinds, carbohydrates, a confidence score (ModelCIF's local metric values, a metric declared local, an AlphaFold DB `AF-`
+entry), the space group, the size class by the configured thresholds; computed once per version of the structure's node.
+The catalog: `auto`, then the ported presets (`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`), then
+the engine's wrapped ones, then a `Look.with({ presets })` host's and the composed features' `presets`;
+`config.presets.omit` leaves ids out. The minimal spec composes `Look.with({ wrapped: false })` (the pure catalog only).
+The hierarchy presets (`default`, `all-models`, `unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a
+load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
 
 ### Apply
 
 - `structure.apply-preset({ target?, preset, params?, mode? })` is one undo step: a `group` joined by the run's own
   signal (the manager's, `options.signal`), composing `component.remove` for what the mode replaces, then writing the
   result. Why a group: a preset is a lane command composing others (plugin › Commands, Running from a host).
-- Modes: `keep-mine` (`config.presets.applyMode`) replaces only the components a preset made; `replace` all of them;
-  `add` adds beside, a same-named component labelled "(2)". A preset with `adds` always adds.
+- Modes: `keep-mine` (`config.presets.applyMode`) replaces only the components a preset made: those tagged `preset:`,
+  and those carrying the engine's preset mark (`structure-component-<key>`: a load's representation preset), so a load's
+  look is replaced, never drawn twice. A preset's component holding the person's own representations (untagged) stays
+  with them (EC-252): only its preset's representations go, and the new result's component of the same target is written
+  into it. `replace` replaces all components; `add` adds beside, a same-named component labelled "(2)". A preset with
+  `adds` always adds.
 - Every node a preset makes carries `preset:<id>` and `preset-params:<hash>`; the structure carries `appliedPreset`
-  (`struct:applied-preset:` tag, read by `presets.applied(structure)`): kept in the tree, so undo and a session keep it.
-- A component that resolves to nothing is dropped, as the engine's presets drop theirs; a representation type not
-  composed is skipped with `struct.preset.missing-type`. A preset whose `applies` refuses is
-  `struct.preset.not-applicable` with its reason; a failure leaves nothing changed (`struct.preset.failed`).
-- A dry run (pure presets) answers a `SceneDiff`: the components replaced, those added (`<structure>/<label>`), the
-  structures changed.
-- The history step's label is the command's title ("Apply preset"), not "Preset: <title>": ui's results carry no label.
+  (`struct:applied-preset:` tag: the id, the params as passed, a rule's `chosen`; read by `presets.applied(structure)`):
+  kept in the tree, so undo and a session keep it.
+- A component that resolves to nothing is dropped, as the engine's presets drop theirs; a representation type or a color
+  theme not composed is skipped with `struct.preset.missing-type` or `struct.preset.missing-theme` (auto's quality theme
+  without its extension). A preset whose `applies` refuses is `struct.preset.not-applicable` with its reason; a failure
+  at any point (after the removal, partway through the write) leaves nothing changed (`struct.preset.failed`, or the
+  failing code).
+- A dry run (pure presets) answers a `SceneDiff` in one form of id: `<structure>/<component label>` for what goes and
+  what comes, and the structures changed.
+- The step is labelled "Preset: <title>": a run may name its step (`StructCommandReturn.label`; plugin › Commands ›
+  Runner), else the command's title.
 
 ### Auto
 
@@ -802,17 +817,20 @@ person's. Both are storage, not the document: effect `view`, never undone.
 
 ### Wrapped
 
-Until ported, an engine preset (protein and nucleic, coarse surface, molecular surface, illustrative, level of detail,
-mesoscale) is a `StructPreset` with `wrapped: true` and no `build`, its engine entry registered by the feature. It
-applies for real inside the run (the run's checkpoint is its undo); the components and representations it made under the
-structure are tagged as the preset's afterwards. It has no preview and no dry run (`struct.preset.wrapped`); its params
-are the engine's.
+Until ported, an engine preset (protein and nucleic, coarse surface, molecular surface, illustrative, automatic detail,
+mesoscale) is a `StructPreset` with `wrapped: true` and no `build`: a static stub (id, title, group, description) with
+no engine import. Its provider and registry entry load on first apply (`import()`) and are registered then (the engine's
+`register`, taken out at disposal); why: the minimal bundle carries none of them. It applies for real inside the run
+(the run's checkpoint is its undo); the components and representations it made under the structure are tagged as the
+preset's afterwards. It has no preview and no dry run (`struct.preset.wrapped`); its params are the engine's. The ported
+presets' extra representation types (line, carbohydrate) load the same way on first use.
 
 ## Themes
 
 `plugin.models.themes` (`src/features/look/themes.ts`): the engine's color theme registry through one shape
-(`ThemeInfo`: name, label, category, params, applies, legend, needs). The look registers chain, entity, element, residue
-name, sequence, secondary structure, uncertainty and uniform beside what the representations bring.
+(`ThemeInfo`: name, label, category, params, applies, legend, needs). The look registers chain, entity, element and
+uniform beside what the representations bring; residue name, sequence, secondary structure and uncertainty load on first
+use (`lazy.ts`), listed before by name, label and category (applying, previewing or listing annotations loads them).
 
 - **Applies** per structure, by the provider's `isApplicable`: `all`, `{ some: n }` or `none`. `choices(target)` is a
   form's list (a choice's own `when`): every-structure themes first, then some-structure ones (hidden when
@@ -846,14 +864,15 @@ creation; `look.get` reads them.
   `clear-layers`: one step each.
 - Compiled into the engine's layer cells from bundles, one per representation and kind (tagged `struct:layer-cell`;
   another writer's cells are left alone), each target resolved on the structure's root; only what differs is written.
-- **Re-resolution** (`layerReresolution`, a reaction a behavior will own): when a cell under a structure with layers
-  changes (a switch, a representation added), its layers are compiled again; compiling what is compiled writes nothing,
-  so an undo's restore settles unchanged. Settle waits for it (`derived`).
+- **Re-resolution** (`layerReresolution`, a reaction a behavior will own): at the end of every lane run (a commit or a
+  group), inside its transaction and step (the runner's `runs.finish`), the structures whose object, representations or
+  layers moved since their last compile are compiled again; so a switch or a representation added gets its layers in the
+  same undo step. Compiling what is compiled writes nothing; nothing compiles outside a run.
 - Past `config.themes.layers.maxPerStructure` layers: `struct.layer.many`, a warning, never a refusal.
 
 ### Palette
 
-The scene's palette is a checkpoint level (`looks`), the session's `scene.palette`: `default` (the `many-distinct`
+The scene's palette is a checkpoint level (`palette`), the session's `scene.palette`: `default` (the `many-distinct`
 list), `standard` (each theme's own, the earlier Mol\* one), `colorblind` (Okabe-Ito), or a list of colors.
 `representation.set-palette` is one commit re-coloring every categorical theme (a theme whose params have the engine's
 `palette` choice); a preset's and `color-by`'s categorical themes draw from it. A new scene starts with
@@ -861,11 +880,12 @@ list), `standard` (each theme's own, the earlier Mol\* one), `colorblind` (Okabe
 
 ### Previews
 
-`themes.preview(structure, theme)`: the colors a theme gives at most `config.themes.preview.maxElements` residues of the
-structure (a residue's first element, evenly sampled, in order), computed headless, cached by the node's version, the
-theme, its params' hash and the palette (`config.themes.preview.cacheSize`, least recent dropped). A theme that attaches
-custom properties gives a placeholder with what it needs, never fetching for a preview (EC-312).
-`config.themes.preview.budgetMs` is the view's painting budget.
+`themes.preview(structure, theme)`: the colors a theme gives at most `config.themes.preview.maxElements` elements of the
+structure, one every `elementCount / maxElements` in unit order (no index of the elements built), computed headless off
+the frame: past `config.themes.preview.budgetMs` it yields before going on. Cached by the node's version, the theme, its
+params' hash and the palette (`config.themes.preview.cacheSize`, least recent dropped). A theme that attaches custom
+properties, or a structure past `config.preview.maxAtoms`, gives a placeholder, never fetching for a preview (EC-312).
+`choices(target)` and `applies` take the structures a `ThemeTarget`'s own `target` touches when it names one.
 
 ## Sequence
 
