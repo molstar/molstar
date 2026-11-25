@@ -9,6 +9,7 @@ import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '
 import { Selection } from '../../features/selection/index.js';
 import { QueryLanguages } from '../languages.js';
 import { errorOffset } from '../languages.js';
+import { parseAddress } from '../address.js';
 import type { StructTargetReader } from '../reader.js';
 import type { Target } from '../types.js';
 
@@ -81,6 +82,43 @@ describe('reading text into targets', () => {
   });
 });
 
+describe('words a query language owns are never chains', () => {
+  it('PyMOL and VMD words before a number read as queries; HOH, REA, CA, 1CBS are never chains', () => {
+    const neverAddress = (text: string, language?: string) => {
+      expect(parseAddress(text)).toBeUndefined();
+      try {
+        const t = targets.read(text, language ? { language } : undefined);
+        expect('address' in t.select).toBe(false);
+      } catch (e) {
+        expect((e as { code?: string }).code).toBe('struct.target.invalid-query');
+      }
+    };
+    for (const t of ['resi 12', 'resi 12-40', 'id 5', 'index 10', 'b 50', 'q 1', 'HOH', 'REA', 'CA', '1CBS']) {
+      neverAddress(t);
+    }
+    neverAddress('resid 12', 'vmd');
+    expect(targets.read('resi 12').select).toEqual({ query: 'resi 12', language: 'pymol' });
+    expect(targets.read('resid 12', { language: 'vmd' }).select).toMatchObject({ language: 'vmd' });
+    expect(atoms('resi 12-40')).toBe(atoms('A:12-40'));
+    // capitals and a separator are an address
+    expect(targets.read('B 50').select).toEqual({ address: 'B 50' });
+    expect(targets.read('A').select).toEqual({ address: 'A' });
+  });
+
+  it('a named selection whose name is also a keyword or an address is ambiguous with both readings', async () => {
+    await p.run('selection.set', { target: 'ligand' });
+    await p.run('selection.save-named', { name: 'water' });
+    try {
+      expect(() => targets.read('water')).toThrow(
+        expect.objectContaining({ code: 'struct.target.ambiguous', data: { readings: expect.any(Array) } }),
+      );
+    } finally {
+      await p.run('selection.remove-named', { name: 'water' });
+      await p.run('selection.clear');
+    }
+  });
+});
+
 describe('the normal form and printing back', () => {
   it('equal targets have one key; unions flattened and sorted', () => {
     const k = (t: Target) => targets.key(t);
@@ -135,10 +173,55 @@ describe('resolution', () => {
     expect(targets.cached).toBeLessThanOrEqual(before + 1);
   });
 
-  it('EC-270: a number two residues share selects both unless the insertion code is given', () => {
-    // 1CBS has no insertion codes: the code form selects nothing, the plain number its residue
-    expect(atoms('A:12A')).toBe(0);
-    expect(atoms('A:12')).toBe(atoms('A:12-12'));
+  it('EC-270: a number two residues share selects both unless the insertion code is given', async () => {
+    // three CA atoms, author numbers 12, 12A and 13
+    const row = (id: number, comp: string, seq: number, ins: string, auth: number) =>
+      `ATOM ${id} C CA . ${comp} A 1 ${seq} ${ins} ${id * 3.8} 0 0 1 0 ${auth} ${comp} A CA 1`;
+    const cif = [
+      'data_INS',
+      'loop_',
+      ...[
+        'group_PDB',
+        'id',
+        'type_symbol',
+        'label_atom_id',
+        'label_alt_id',
+        'label_comp_id',
+        'label_asym_id',
+        'label_entity_id',
+        'label_seq_id',
+        'pdbx_PDB_ins_code',
+        'Cartn_x',
+        'Cartn_y',
+        'Cartn_z',
+        'occupancy',
+        'B_iso_or_equiv',
+        'auth_seq_id',
+        'auth_comp_id',
+        'auth_asym_id',
+        'auth_atom_id',
+        'pdbx_PDB_model_num',
+      ].map((c) => `_atom_site.${c}`),
+      row(1, 'ALA', 1, '?', 12),
+      row(2, 'GLY', 2, 'A', 12),
+      row(3, 'SER', 3, '?', 13),
+      '',
+    ].join('\n');
+    const data = await p.engine.builders.data.rawData({ data: cif, label: 'ins' });
+    const trajectory = await p.engine.builders.structure.parseTrajectory(data, 'mmcif');
+    const model = await p.engine.builders.structure.createModel(trajectory);
+    const structure = await p.engine.builders.structure.createStructure(model);
+    await p.settle();
+    try {
+      const n = (address: string) => atoms({ structures: [structure.ref], select: { address } });
+      expect(n('A:12')).toBe(2);
+      expect(n('A:12A')).toBe(1);
+      expect(n('A:12-13')).toBe(3);
+      expect(n('A:12A-13')).toBe(2);
+      expect(n('label:A:2')).toBe(1);
+    } finally {
+      await p.run('structure.remove', { structure: structure.ref });
+    }
   });
 
   it('a bundle of another structure version selects nothing; exact atoms of this one resolve', () => {

@@ -58,24 +58,28 @@ type Parts = ReadonlyMap<Ref, StructureElement.Loci>;
  */
 export class Sel {
   #loci?: StructureElement.Loci;
+  /** Residues and chains per unit, computed when read and kept for the units an edit did not touch. */
+  readonly #unitCounts: Map<number, { residues: number; chains: number }>;
   private constructor(
     readonly structure: Structure,
     readonly units: ReadonlyMap<number, OrderedSet<UnitIndex>>,
     readonly atoms: number,
-  ) {}
+    unitCounts?: Map<number, { residues: number; chains: number }>,
+  ) {
+    this.#unitCounts = unitCounts ?? new Map();
+  }
 
   static of(loci: StructureElement.Loci): Sel {
     const units = new Map<number, OrderedSet<UnitIndex>>();
     let atoms = 0;
     for (const e of loci.elements) {
-      const n = OrderedSet.size(e.indices);
-      if (n === 0) continue;
+      if (OrderedSet.size(e.indices) === 0) continue;
       const cur = units.get(e.unit.id);
-      units.set(e.unit.id, cur ? OrderedSet.union(cur, e.indices) : e.indices);
-      atoms += n - (cur ? OrderedSet.size(cur) : 0);
+      const next = cur ? OrderedSet.union(cur, e.indices) : e.indices;
+      units.set(e.unit.id, next);
+      atoms += OrderedSet.size(next) - (cur ? OrderedSet.size(cur) : 0);
     }
-    const sel = new Sel(loci.structure, units, atoms);
-    return sel;
+    return new Sel(loci.structure, units, atoms);
   }
 
   get loci(): StructureElement.Loci {
@@ -86,6 +90,24 @@ export class Sel {
       s,
       ids.map((id) => ({ unit: s.unitMap.get(id), indices: this.units.get(id)! })),
     ));
+  }
+
+  /** Atoms, residues and chains: each unit counted once and kept (a toggle counts only the units it touched). */
+  get counts(): Counts {
+    let residues = 0;
+    let chains = 0;
+    for (const [id, indices] of this.units) {
+      let c = this.#unitCounts.get(id);
+      if (!c) {
+        const unit = this.structure.unitMap.get(id);
+        const counted = countsOf(StructureElement.Loci(this.structure, [{ unit, indices }]));
+        c = { residues: counted.residues, chains: counted.chains };
+        this.#unitCounts.set(id, c);
+      }
+      residues += c.residues;
+      chains += c.chains;
+    }
+    return { atoms: this.atoms, residues, chains };
   }
 
   get isEmpty() {
@@ -100,6 +122,11 @@ export class Sel {
       if (!cur || !OrderedSet.isSubset(cur, e.indices)) return false;
     }
     return true;
+  }
+
+  /** Exactly the atoms of `loci`. */
+  equals(loci: StructureElement.Loci): boolean {
+    return loci.structure === this.structure && StructureElement.Loci.size(loci) === this.atoms && this.contains(loci);
   }
 
   union(loci: StructureElement.Loci): Sel {
@@ -123,26 +150,32 @@ export class Sel {
         atoms += n;
       }
     }
-    return new Sel(this.structure, units, atoms);
+    return atoms === this.atoms ? this : new Sel(this.structure, units, atoms);
   }
 
+  /** Only the units `loci` names change (`new Map` copies natively); nothing changed: this one. */
   #edit(
     loci: StructureElement.Loci,
     f: (cur: OrderedSet<UnitIndex> | undefined, x: OrderedSet<UnitIndex>) => OrderedSet<UnitIndex> | undefined,
   ): Sel {
-    // `new Map` copies natively; what changes is only the units `loci` names
-    const units = new Map(this.units);
+    let units: Map<number, OrderedSet<UnitIndex>> | undefined;
+    let counts: Map<number, { residues: number; chains: number }> | undefined;
     let atoms = this.atoms;
     for (const e of loci.elements) {
-      const cur = units.get(e.unit.id);
+      const cur = (units ?? this.units).get(e.unit.id);
       const next = f(cur, e.indices);
       const before = cur ? OrderedSet.size(cur) : 0;
       const after = next ? OrderedSet.size(next) : 0;
+      // union only grows and subtraction only shrinks: the same size is the same set
+      if (after === before) continue;
+      units ??= new Map(this.units);
+      counts ??= new Map(this.#unitCounts);
       if (after) units.set(e.unit.id, next!);
       else units.delete(e.unit.id);
+      counts.delete(e.unit.id);
       atoms += after - before;
     }
-    return new Sel(this.structure, units, atoms);
+    return units ? new Sel(this.structure, units, atoms, counts) : this;
   }
 }
 
@@ -156,7 +189,7 @@ class Part implements SelectedPart {
     return (this.#bundle ??= StructureElement.Bundle.fromLoci(this.sel.loci));
   }
   get count() {
-    return (this.#count ??= countsOf(this.sel.loci));
+    return (this.#count ??= this.sel.counts);
   }
 }
 
@@ -245,8 +278,8 @@ export class StructSelectionModel {
 
   constructor(options: SelectionModelOptions) {
     this.#options = options;
-    this.#granularity = new State<Granularity>(options.config.selection.granularity);
-    this.#mode = new State<SelectionMode>(options.config.selection.mode);
+    this.#granularity = new State<Granularity>(options.config.interaction.granularity.select);
+    this.#mode = new State<SelectionMode>(options.config.interaction.clickMode);
     this.parts = derive(this.#sels, (sels) => lociOf(sels));
     this.byStructure = derive(this.#sels, (sels) => {
       const out = new Map<Ref, SelectedPart>();
@@ -326,7 +359,7 @@ export class StructSelectionModel {
   // --- operations: each one model write ------------------------------------------------------------------------------
 
   /** Applies a resolved target by `op` at `granularity` (the model's when not given); the atoms selected now. */
-  apply(op: SelectionOp, r: LociResolution, granularity?: Granularity): number {
+  apply(op: SelectionOp, r: LociResolution, granularity?: Granularity): { atoms: number; changed: boolean } {
     const g = granularity ?? this.#granularity.value;
     const before = this.#sels.value;
     const sels = new Map(before);
@@ -343,7 +376,7 @@ export class StructSelectionModel {
       let next: Sel | undefined;
       switch (op) {
         case 'set':
-          next = Sel.of(loci);
+          next = current?.equals(loci) ? current : Sel.of(loci);
           added.push({ ref, loci });
           break;
         case 'add':
@@ -376,14 +409,25 @@ export class StructSelectionModel {
       if (!next || next.isEmpty) sels.delete(ref);
       else sels.set(ref, next);
     }
+    // compared by identity: an operation that changed nothing returns the same parts
+    let changed = sels.size !== before.size;
+    if (!changed) for (const [ref, sel] of sels) if (before.get(ref) !== sel) changed = true;
+    const deselected = op === 'remove' || op === 'intersect' || op === 'toggle';
     batch(() => {
-      if (op === 'set') this.#remember();
-      this.#sels.set(sels);
-      if (op === 'set') this.#additions.set([]);
-      if (added.length) this.#addAdditions(added);
+      if (changed) {
+        if (op === 'set') this.#remember();
+        this.#sels.set(sels);
+        if (op === 'set') this.#additions.set([]);
+        // additions no longer selected leave them (a measurement never reads a deselected atom)
+        if (deselected) {
+          const kept = this.#additions.value.filter((a) => sels.get(a.ref)?.contains(a.loci));
+          if (kept.length !== this.#additions.value.length) this.#additions.set(kept);
+        }
+      }
+      if (added.length && (changed || op !== 'set')) this.#addAdditions(added);
       if (picked && op !== 'remove' && op !== 'intersect') this.#last.set({ ...picked, target: r.target });
     });
-    return this.atoms;
+    return { atoms: this.atoms, changed };
   }
 
   /** Everything gone; the selection before kept in the history, the last pick unset. */
@@ -448,13 +492,28 @@ export class StructSelectionModel {
 
   /**
    * Follows the structures' versions (one model write): a structure gone leaves the selection, its additions and its
-   * history entries (EC-273); a new version of one remaps its atoms by unit.
+   * history entries (EC-273); a new version keeps its atoms by unit where every unit is there again (the same model
+   * and invariant id: a property, a representation), else re-resolves from the address the atoms printed as before
+   * (an assembly or symmetry switch: units are new).
    */
   sync(): boolean {
     const remap = (ref: Ref, loci: StructureElement.Loci): StructureElement.Loci | undefined | 'same' => {
       const s = this.#options.structure(ref);
       if (s === loci.structure) return 'same';
-      const next = s ? StructureElement.Loci.remap(loci, s) : undefined;
+      if (!s) return undefined;
+      let next: StructureElement.Loci | undefined;
+      if (sameUnits(loci, s)) next = StructureElement.Loci.remap(loci, s);
+      else {
+        const text = printAddress(loci, this.#options.maxRanges());
+        if (text === undefined) return undefined;
+        try {
+          next = this.#options.targets
+            .resolveLoci({ structures: [ref], select: { address: text, numbering: 'auth' } })
+            .loci.get(ref);
+        } catch {
+          next = undefined;
+        }
+      }
       return next && !StructureElement.Loci.isEmpty(next) ? next : undefined;
     };
     const fix = (parts: Parts): Map<Ref, StructureElement.Loci> | undefined => {
@@ -522,6 +581,15 @@ export class StructSelectionModel {
   additionLoci(): readonly { ref: Ref; loci: StructureElement.Loci }[] {
     return this.#additions.value;
   }
+}
+
+/** Every unit of `loci` is in `s` with the same model and invariant id (a new version of the same units). */
+function sameUnits(loci: StructureElement.Loci, s: Structure): boolean {
+  for (const e of loci.elements) {
+    const u = s.unitMap.has(e.unit.id) ? s.unitMap.get(e.unit.id) : undefined;
+    if (!u || u.model !== e.unit.model || u.invariantId !== e.unit.invariantId) return false;
+  }
+  return true;
 }
 
 function lociOf(sels: Sels): Parts {

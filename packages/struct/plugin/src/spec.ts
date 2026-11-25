@@ -33,6 +33,10 @@ import { Data } from './features/data/index.js';
 import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
 import { Structure } from './features/structure/index.js';
+import { Focus } from './features/focus/index.js';
+import { Measurement } from './features/measurement/index.js';
+import { Selection } from './features/selection/index.js';
+import { QueryLanguages } from './selection/languages.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
@@ -197,7 +201,21 @@ export function featureWithOptions<O extends object>(
 /** Everything built in. The areas' features join this list at their merges. */
 export function DefaultStructPluginSpec(): StructPluginSpec {
   return {
-    features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera],
+    features: [
+      Core,
+      Security,
+      Settings,
+      Data,
+      Scene,
+      Structure,
+      Component,
+      Representation,
+      Camera,
+      QueryLanguages,
+      Selection,
+      Focus,
+      Measurement,
+    ],
     extensions: [],
   };
 }
@@ -208,4 +226,4 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
   return { features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera] };
 }
 
-export { Core, Security, Settings };
+export { Core, Focus, Measurement, QueryLanguages, Security, Selection, Settings };

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import {
   clearScene,
@@ -15,6 +15,7 @@ import {
 } from '../../models/_test/scene-fixture.js';
 import { Selection } from '../../features/selection/index.js';
 import { QueryLanguages } from '../languages.js';
+import type { StructTargetReader } from '../reader.js';
 
 // The live selection (plugin › Selection): view state, one model write per operation, its history and additions.
 let p: SceneTestPlugin;
@@ -139,8 +140,12 @@ describe('the history and asTarget', () => {
     expect(atoms()).toBe(22);
     for (const t of ['A:1', 'A:2', 'A:3', 'A:4']) await p.run('selection.set', { target: t });
     expect(sel().previous.value).toHaveLength(3);
-    await expect(p.run('selection.restore', { index: 7 })).rejects.toMatchObject({
-      code: 'struct.selection.no-history',
+    const none = await p.plugin.commands.run('selection.restore', { index: 7 });
+    expect(none).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      field: 'index',
+      detail: { code: 'struct.selection.no-history' },
     });
   });
 
@@ -189,6 +194,45 @@ describe('the history and asTarget', () => {
     expect(StructureElement.Loci.size(manager.getLoci(structure) as StructureElement.Loci)).toBe(atoms());
     await p.run('selection.clear');
     expect(StructureElement.Loci.isEmpty(manager.getLoci(structure) as StructureElement.Loci)).toBe(true);
+    // three operations in one frame: one write of the one structure
+    const selects = vi.spyOn(p.engine.managers.interactivity.lociSelects, 'selectOnly');
+    const targets = p.plugin.targets as StructTargetReader;
+    sel().apply('set', targets.resolveLoci('A:1'));
+    sel().apply('add', targets.resolveLoci('A:2'));
+    sel().apply('toggle', targets.resolveLoci('A:3'));
+    await p.settle();
+    expect(selects).toHaveBeenCalledTimes(1);
+    selects.mockRestore();
+  });
+
+  it('a set that selects the same again keeps one history entry; deselected atoms leave the additions', async () => {
+    await p.run('selection.set', { target: 'ligand' });
+    await p.run('selection.set', { target: 'water' });
+    expect((await p.run('selection.set', { target: 'water' })).changed).toBe(false);
+    expect(sel().previous.value.filter((e) => e.count.atoms === 22)).toHaveLength(1);
+    expect(sel().previous.value[0].count.atoms).toBe(22);
+    await p.run('selection.set', { target: 'A:1.CA', granularity: 'element' });
+    await p.run('selection.add', { target: 'A:2.CA', granularity: 'element' });
+    await p.run('selection.toggle', { target: 'A:1.CA', granularity: 'element' });
+    expect(sel().additions.value).toHaveLength(1);
+    await p.run('selection.remove', { target: 'A:2' });
+    expect(sel().additions.value).toHaveLength(0);
+  });
+
+  it('a structure switched keeps the selection on its new version: by unit, else from its address', async () => {
+    await p.run('selection.set', { target: 'A:1-10' });
+    const before = sel().summary.value.count.residues;
+    await p.run('structure.set-symmetry', {
+      structure: one.structure,
+      symmetry: 'symmetry-mates',
+      params: { radius: 2 },
+    });
+    const data = p.models.scene.structureData(one.structure)!;
+    expect(sel().lociOf(one.structure)?.structure).toBe(data);
+    expect(sel().summary.value.count.residues).toBeGreaterThanOrEqual(before);
+    await p.run('structure.set-assembly', { structure: one.structure, assembly: 'model' });
+    expect(sel().lociOf(one.structure)?.structure).toBe(p.models.scene.structureData(one.structure));
+    expect(sel().summary.value.count.residues).toBeGreaterThanOrEqual(before);
   });
 });
 
@@ -196,23 +240,23 @@ describe('named selections (plugin › Selection › Named)', () => {
   it('saves the selection as a query, applies it again, an undo step; an existing name is replaced', async () => {
     await p.run('selection.set', { target: 'ligand' });
     const steps = p.models.history.steps.value.length;
-    await p.run('selection.save-named', { name: 'Ligands' });
+    await p.run('selection.save-named', { name: 'Retinoic' });
     expect(p.models.history.steps.value.length).toBe(steps + 1);
-    expect(sel().named.value.filter((n) => n.name === 'Ligands')).toEqual([
-      { name: 'Ligands', target: sel().asTarget() },
+    expect(sel().named.value.filter((n) => n.name === 'Retinoic')).toEqual([
+      { name: 'Retinoic', target: sel().asTarget() },
     ]);
     await p.run('selection.clear');
-    expect((await p.run<Picked>('selection.apply-named', { name: 'Ligands' })).data!.count).toBe(22);
+    expect((await p.run<Picked>('selection.apply-named', { name: 'Retinoic' })).data!.count).toBe(22);
     // read by name in a target field, and inside PyMOL text
-    expect(p.plugin.targets.resolve('Ligands').count.atoms).toBe(22);
-    expect(p.plugin.targets.resolve('Ligands or resi 1').count.residues).toBe(2);
-    await p.run('selection.save-named', { name: 'Ligands', target: 'water' });
-    expect(sel().named.value.filter((n) => n.name === 'Ligands')).toHaveLength(1);
+    expect(p.plugin.targets.resolve('Retinoic').count.atoms).toBe(22);
+    expect(p.plugin.targets.resolve('Retinoic or resi 1').count.residues).toBe(2);
+    await p.run('selection.save-named', { name: 'Retinoic', target: 'water' });
+    expect(sel().named.value.filter((n) => n.name === 'Retinoic')).toHaveLength(1);
     await p.run('history.undo');
-    expect(p.plugin.targets.resolve('Ligands').count.atoms).toBe(22);
-    await p.run('selection.remove-named', { name: 'Ligands' });
-    expect(sel().named.value.some((n) => n.name === 'Ligands')).toBe(false);
-    await expect(p.run('selection.apply-named', { name: 'Ligands' })).rejects.toMatchObject({
+    expect(p.plugin.targets.resolve('Retinoic').count.atoms).toBe(22);
+    await p.run('selection.remove-named', { name: 'Retinoic' });
+    expect(sel().named.value.some((n) => n.name === 'Retinoic')).toBe(false);
+    await expect(p.run('selection.apply-named', { name: 'Retinoic' })).rejects.toMatchObject({
       code: 'struct.selection.no-named',
     });
     await p.run('history.undo');

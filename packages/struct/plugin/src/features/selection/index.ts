@@ -149,11 +149,10 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
   const pick = (kind: SelectionOp, input: TargetInput, g?: Granularity): StructCommandReturn<Picked> => {
     const r = targets.resolveLoci(input);
     if (isEmptyResolution(r)) notFound(targets, r);
-    const before = model().parts.value;
-    const count = model().apply(kind, r, g);
-    const changed = model().parts.value !== before && !sameParts(before, model().parts.value);
-    const data = { count, target: r.target };
-    return { changed, message: `${countLabel(model().summary.value.count)} selected`, data };
+    // the model's own count and identity: a toggle costs its residue's units, never the selection's atoms
+    const { atoms, changed } = model().apply(kind, r, g);
+    const data = { count: atoms, target: r.target };
+    return { changed, message: `${atoms} atom${atoms === 1 ? '' : 's'} selected`, data };
   };
 
   const set: StructCommand<
@@ -189,9 +188,8 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'view',
     safe: true,
     async run() {
-      const before = model().parts.value;
-      const count = model().apply('set', targets.resolveLoci({ select: { all: true } }), 'element');
-      return counted(count, !sameParts(before, model().parts.value), 'Selected everything');
+      const { atoms, changed } = model().apply('set', targets.resolveLoci({ select: { all: true } }), 'element');
+      return counted(atoms, changed, 'Selected everything');
     },
   };
 
@@ -235,6 +233,11 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'view',
     safe: true,
     params: () => ({ index: PD.Numeric(0, { min: 0, step: 1 }) }),
+    // nothing at the index: `invalid` on it, before the run
+    check: (args) =>
+      model().previous.value[args.index as number]
+        ? undefined
+        : { message: 'No earlier selection', code: 'struct.selection.no-history', field: 'index' },
     async run(args) {
       return restoreRun(args.index);
     },
@@ -393,9 +396,8 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
           target: t,
         });
       }
-      const before = model().parts.value;
-      const count = model().apply('set', r, 'element');
-      return counted(count, !sameParts(before, model().parts.value), `Selected '${args.name}'`);
+      const { atoms, changed } = model().apply('set', r, 'element');
+      return counted(atoms, changed, `Selected '${args.name}'`);
     },
   };
 

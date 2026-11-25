@@ -37,9 +37,64 @@ export interface ParsedAddress {
 const Entity = /^\d+$/;
 // a chain, then residues after `:`, `/` or a space, then an atom after `.`
 const Item =
-  /^([A-Za-z0-9_]+)(?:\s*[:/ ]\s*(-?\d+)([A-Za-z]?)(?:\s*-\s*(-?\d+)([A-Za-z]?))?)?(?:\.([A-Za-z0-9_'"*]+))?$/;
-/** A chain alone reads as an address only in capitals (`A`, `AA`): a lowercase word is a query's. */
+  /^([A-Za-z0-9_]+)(?:(\s*[:/]\s*|\s+)(-?\d+)([A-Za-z]?)(?:\s*-\s*(-?\d+)([A-Za-z]?))?)?(?:\.([A-Za-z0-9_'"*]+))?$/;
+/** A chain before a space or an atom: capitals and digits (`A`, `AA`, `B1`); a lowercase word is a query's. */
 const BareChain = /^[A-Z0-9]{1,4}$/;
+/** A chain alone: one capital (`HOH`, `REA`, `CA`, `1CBS` are names a query reads, never chains). */
+const LoneChain = /^[A-Z]$/;
+/** The query languages' words before a number (PyMOL, VMD, Jmol): `resi 12` is a query, never chain `resi`. */
+const Reserved = new Set([
+  'resi',
+  'resid',
+  'resn',
+  'resname',
+  'residue',
+  'id',
+  'index',
+  'serial',
+  'b',
+  'q',
+  'name',
+  'elem',
+  'element',
+  'chain',
+  'segi',
+  'segid',
+  'segname',
+  'alt',
+  'altloc',
+  'ss',
+  'model',
+  'state',
+  'within',
+  'around',
+  'expand',
+  'byres',
+  'not',
+  'and',
+  'or',
+  'all',
+  'none',
+  'protein',
+  'nucleic',
+  'water',
+  'x',
+  'y',
+  'z',
+  'beta',
+  'occupancy',
+  'mass',
+  'charge',
+  'radius',
+  'fragment',
+  'pdbtwo',
+  'within',
+  'same',
+  'atomno',
+  'resno',
+  'group',
+  'formal_charge',
+]);
 
 /** The address text parsed, or undefined when it does not read as an address (a query's text). */
 export function parseAddress(text: string, numbering: Numbering = 'auth'): ParsedAddress | undefined {
@@ -59,8 +114,11 @@ export function parseAddress(text: string, numbering: Numbering = 'auth'): Parse
     }
     const m = Item.exec(part);
     if (!m) return undefined;
-    const [, chain, fromSeq, fromIns, toSeq, toIns, atom] = m;
-    if (fromSeq === undefined && atom === undefined && !BareChain.test(chain)) return undefined;
+    const [, chain, separator, fromSeq, fromIns, toSeq, toIns, atom] = m;
+    if (Reserved.has(chain.toLowerCase()) && !BareChain.test(chain)) return undefined;
+    if (fromSeq === undefined && atom === undefined && !LoneChain.test(chain)) return undefined;
+    // a space or an atom only after a chain-shaped word: `resi 12`, `b 50`, `index 10` are queries
+    if ((fromSeq === undefined || !/[:/]/.test(separator ?? '')) && !BareChain.test(chain)) return undefined;
     const from = fromSeq === undefined ? undefined : { seq: +fromSeq, ins: fromIns ?? '' };
     const to = toSeq === undefined ? from : { seq: +toSeq, ins: toIns ?? '' };
     items.push({ chain, ...(from ? { from, to } : {}), ...(atom ? { atom } : {}) });

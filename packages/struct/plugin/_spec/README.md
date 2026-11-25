@@ -293,12 +293,17 @@ is an address form: `all`, `selection` (the live selection, read at run time), `
 (union, intersect, subtract), `around` (a radius, whole residues by default), `live` (`selection`, `focus`).
 
 - **The target reader** (`plugin.targets`, `src/selection/reader.ts`) is the core's: every composition has it. Text is
-  read in order: `selection`, `focus`, `all`; `@<node>`; a keyword (any case and number, `Ligands`); a named selection's
-  name; `(`… MolScript; an address; else a query in the default language. Why that order: words people type first, a
-  query last, so a keyword never needs quoting.
+  read in order: `selection`, `focus`, `all`; `@<node>`; a keyword (any case and number, `Ligands`) or an address; a
+  named selection's name; `(`… MolScript; else a query in the default language. Why that order: words people type first,
+  a query last, so a keyword never needs quoting. A name that also reads as a keyword or an address is
+  `struct.target.ambiguous` with both readings (`data.readings`), never silently shadowed.
+- **An address is never a query's word**: a chain before a space or an atom is capitals and digits (`B 50`, `A.CA`), a
+  chain alone one capital (`A`); the query languages' words (`resi`, `resid`, `id`, `index`, `b`, `q`, `name`, …) and
+  names like `HOH`, `REA`, `CA`, `1CBS` read as queries.
 - **Parse once**: a query is compiled when read, never run; a broken one is `struct.target.invalid-query` with its
   offset (EC-5). A command's `check` reads and resolves its target (`targetRefusal`), so a broken query or an ambiguous
-  target is `invalid` on its field before the run.
+  target is `invalid` on its field before the run. Compiled queries are kept by (language, text), but for text naming a
+  named selection.
 - **The normal form** (`normalize`): keywords, addresses and queries compiled to an expression; unions and intersections
   flattened and sorted; live forms, nodes and bundles kept. `key` is its JSON: equal targets resolve once. `print` gives
   the text back where one exists (a query only in the default language).
@@ -323,7 +328,9 @@ is an address form: `all`, `selection` (the live selection, read at run time), `
   `lipid`, `branched`, `coarse`, `non-standard`, `backbone`, `sidechain`, `hydrogens`, the engine's queries) and
   `StructFeature.targets.keywords`. One no composed feature has is `struct.target.unknown-keyword`.
 - **Languages** are composed (`StructFeature.targets.languages`): MolScript is built in; `QueryLanguages` brings PyMOL,
-  VMD and Jmol from `@molstar/query-language`'s transpilers, so a minimal plugin carries none. The default language
+  VMD and Jmol from `@molstar/query-language`'s transpilers, a chunk of their own its `init` loads (at creation, not at
+  the first query: reading a target is synchronous, a command's `check` reads it), so a minimal plugin carries none and
+  MolScript (`src/selection/molscript.ts`) imports no transpiler. The default language
   (`config.targets.defaultLanguage`, `pymol`) falls back to MolScript where it is not composed. PyMOL text may name a
   named selection.
 - **Ambiguity**: a target meant for one structure (a focus, a measurement's point) that selects atoms in several is
@@ -481,14 +488,14 @@ quiescence signal, so each source is listed:
 
 ## Performance
 
-| Representative                                                                                             | Budget                                                       | Lane                                                                           | Now (Apple M4, Node, slice 1)                                                  |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| startup, the cold process (the bundle's module evaluation and `createStructPlugin` resolved, default spec) | ≤ 1.5× the bare engine's and ≤ 400 ms                        | heavy (`_test/startup.test.ts`; quick: `lifecycle.test.ts` creates both specs) | bare 75.7 ms, plugin 78.0 ms (1.03×); creation 4.6 and 5.9 ms                  |
-| heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                  | heavy (same file)                                                              | bare 13.8 MB, plugin 14.1 MB                                                   |
-| checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained | heavy, quick at 900 cells (`_test/checkpoint.test.ts`)                         | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                         |
-| bundle over the engine, gzipped                                                                            | ≤ +120 kB minimal, ≤ +350 kB default                         | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet) |
-| a keyword resolved on 1,000,000 atoms (1CBS repeated), once compiled; again a lookup                       | under a frame (16 ms); 0.5 ms                                | heavy, quick at 10,000 (`selection/_test/scale.test.ts`)                       | 1.8 ms                                                                         |
-| two toggles of a residue with 1,000,000 atoms selected                                                     | ≤ 3× with a thousandth of the atoms in as many units; ≤ 1 ms | heavy, quick at 10,000 (same file)                                             | 0.20 ms                                                                        |
+| Representative                                                                                             | Budget                                                                                                                                             | Lane                                                                           | Now (Apple M4, Node, slice 1)                                                       |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| startup, the cold process (the bundle's module evaluation and `createStructPlugin` resolved, default spec) | ≤ 1.5× the bare engine's and ≤ 400 ms                                                                                                              | heavy (`_test/startup.test.ts`; quick: `lifecycle.test.ts` creates both specs) | bare 75.7 ms, plugin 78.0 ms (1.03×); creation 4.6 and 5.9 ms                       |
+| heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                                                                                                        | heavy (same file)                                                              | bare 13.8 MB, plugin 14.1 MB                                                        |
+| checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained                                                                                       | heavy, quick at 900 cells (`_test/checkpoint.test.ts`)                         | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                              |
+| bundle over the engine, gzipped                                                                            | ≤ +120 kB minimal, ≤ +350 kB default                                                                                                               | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet)      |
+| every built-in keyword on 1,000,000 atoms (1CBS repeated), once compiled; again a lookup                   | under a frame (16 ms); hydrogens, non-standard 50 ms; ligand 160 ms; backbone 250 ms; sidechain 300 ms (atom-by-atom engine queries); 0.5 ms again | heavy, quick at 10,000 (`selection/_test/scale.test.ts`)                       | protein 1.2, ligand 63, non-standard 20, hydrogens 21, backbone 85, sidechain 96 ms |
+| two `selection.toggle` runs of a residue with 1,000,000 atoms selected                                     | ≤ 3× with one atom per unit (as many units); ≤ 2 ms                                                                                                | heavy, quick at 10,000 (same file)                                             | 0.45 ms (0.77 ms with one atom per unit)                                            |
 
 The startup and heap are each a fresh process of a production bundle (esbuild, Node), the bare engine's made from the
 same composed engine spec, taken in turn, the best of five (startup) or three (heap); bundles and processes are heavy by
@@ -533,7 +540,8 @@ whole).
 | `config.targets.ambiguous`, `cache.size`                 | `'ask'`; 256 resolved targets                                                           |
 | `config.selection.historySize`, `additions.limit`        | 10; 64                                                                                  |
 | `config.selection.saveNamed.onExisting`, `measureFrom`   | `'replace'`; `'additions'`                                                              |
-| `config.selection.granularity`, `mode`, `aroundRadius`   | `'residue'`; `'interact'`; 5 Å                                                          |
+| `config.selection.aroundRadius`                          | 5 Å                                                                                     |
+| `config.interaction.clickMode`, `granularity.select`     | `'interact'`; `'residue'` (the interaction feature owns the rest of `interaction`)      |
 | `config.focus.history.limit`, `radius`, `frame`          | 10; 5 Å; on                                                                             |
 
 `config.scene.switch.focus` and `config.component.fromSelection.maxRanges` are read by the selection model (focus on a
@@ -682,13 +690,16 @@ selections are the saved form.
   of what it applies, so a toggle costs the residue's units and a native copy of the unit map, never the selection's
   atoms; the `Loci`, bundles and counts are made when read.
 - **Operations** (`selection.set` with `op`, `.add`, `.remove`, `.toggle`, `.extend`, `.all`, `.invert`, `.expand`,
-  `.around`, `.clear`), each one model write, at the granularity given or the model's (`config.selection.granularity`,
-  `residue`); an empty result is `not-found` and changes nothing (F-SEL-4). `selection.set-granularity` turns Select
-  mode on (F-SEL-2); `selection.set-mode` is the canvas's click mode (`config.selection.mode`, `interact`).
+  `.around`, `.clear`), each one model write, at the granularity given or the model's
+  (`config.interaction.granularity.select`, `residue`); an empty result is `not-found` and changes nothing (F-SEL-4). An
+  operation that changes nothing keeps the same parts (compared by identity): `changed: false`, no history entry. A
+  command returns the model's kept atom count, never a count of the selection. `selection.set-granularity` turns Select
+  mode on (F-SEL-2); `selection.set-mode` is the canvas's click mode (`config.interaction.clickMode`, `interact`).
 - **Extend** goes from the last pick to the target along the structure's order in one unit, at the granularity; across
   units, or with no pick, it is a plain add. Every pick sets `lastPicked`; a clear unsets it.
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
-  bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them.
+  bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
+  toggle off or an intersect drops those no longer selected.
 - **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
   newest first (`config.selection.historySize`, 10; 0 off); `selection.previous` restores the newest,
   `.restore { index }` any, the current one taking its place.
@@ -696,7 +707,9 @@ selections are the saved form.
   reads back to exactly these atoms in each structure; else exact atoms with the structure hash (past
   `config.component.fromSelection.maxRanges`, a chain id in two units, coarse units; EC-274).
 - **Structures change** (one model write): a structure gone leaves the selection, its additions and its history entries
-  (EC-273); a new version remaps the atoms by unit.
+  (EC-273). A new version keeps the atoms by unit when every unit is there again with the same model and invariant id (a
+  property, a representation); else (an assembly or a symmetry switch: new units) it re-resolves from the address the
+  atoms printed as before the switch, and drops them past the range limit.
 - **Reactions** (`src/selection/reactions.ts`, each one named trigger and effect): the selection follows its structures;
   its atoms are written to the engine's selection manager and marks once per frame, only the structures that changed (a
   settle source while pending); the scene's current structures follow the selection's and the focus's.

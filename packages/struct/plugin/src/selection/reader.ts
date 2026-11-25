@@ -24,7 +24,7 @@ import type { StructFeature } from '../spec.js';
 import { componentTargetOf } from '../features/component/target.js';
 import { compileParsedAddress, parseAddress } from './address.js';
 import { BuiltInKeywords, keywordName } from './keywords.js';
-import { MolScriptLanguage } from './languages.js';
+import { MolScriptLanguage } from './molscript.js';
 import type {
   Address,
   Counts,
@@ -142,6 +142,8 @@ export class StructTargetReader implements TargetReader {
   readonly #languages = new Map<string, QueryLanguageEntry>();
   /** Resolved atoms by `<key>@<structure version>`, least recently used first. */
   readonly #cache = new Map<string, StructureElement.Loci>();
+  /** Compiled queries by language and text. */
+  readonly #compiled = new Map<string, ScriptExpression>();
   readonly #options: TargetReaderOptions;
   #live: LiveSources = {};
 
@@ -191,11 +193,26 @@ export class StructTargetReader implements TargetReader {
     if (lower === 'all' || lower === 'everything') return { select: { all: true } };
     if (t.startsWith('@')) return { select: { node: t.slice(1) } };
     const keyword = keywordName(t, (n) => this.#keywords.has(n));
-    if (keyword) return { select: { keyword } };
+    const address = !keyword && parseAddress(t, this.#config.numbering);
+    const plain: Target | undefined = keyword
+      ? { select: { keyword } }
+      : address
+        ? { select: { address: t } }
+        : undefined;
     const named = this.#live.named?.(t);
+    // a name that also reads as a keyword or an address is never silently shadowed: both readings are offered
+    if (named && plain) {
+      throw codedError(
+        'struct.target.ambiguous',
+        `'${t}' is a named selection and a ${keyword ? 'keyword' : 'address'}`,
+        undefined,
+        undefined,
+        { readings: [named, plain] },
+      );
+    }
     if (named) return named;
+    if (plain) return plain;
     if (t.startsWith('(')) return this.#query(t, 'molscript');
-    if (parseAddress(t, this.#config.numbering)) return { select: { address: t } };
     return this.#query(t, this.defaultLanguage);
   }
 
@@ -225,8 +242,24 @@ export class StructTargetReader implements TargetReader {
         },
       );
     }
-    const r = entry.compile(text, { resolveName: (name) => this.#namedExpression(name) });
-    if ('expression' in r) return r.expression;
+    // memoized by (language, text), unless the text named a named selection (those change)
+    const memo = `${id}\u0000${text}`;
+    const hit = this.#compiled.get(memo);
+    if (hit) return hit;
+    let named = false;
+    const r = entry.compile(text, {
+      resolveName: (name) => {
+        named = true;
+        return this.#namedExpression(name);
+      },
+    });
+    if ('expression' in r) {
+      if (!named) {
+        this.#compiled.set(memo, r.expression);
+        if (this.#compiled.size > this.#config.cache.size) this.#compiled.delete(this.#compiled.keys().next().value!);
+      }
+      return r.expression;
+    }
     const at = r.offset === undefined ? '' : ` at ${r.offset + 1}`;
     throw codedError('struct.target.invalid-query', `${entry.title} query${at}: ${r.error}`, r.error, undefined, {
       language: id,
@@ -306,7 +339,8 @@ export class StructTargetReader implements TargetReader {
     const select = fix(target.select);
     if (select === target.select) return target;
     // the selection's own structures, unless the target named them
-    const own = 'selection' in target.select ? live.selectionTarget?.().structures : undefined;
+    const isLive = 'selection' in target.select || ('live' in target.select && target.select.live === 'selection');
+    const own = isLive ? live.selectionTarget?.().structures : undefined;
     const structures = target.structures ?? own;
     return { ...(structures ? { structures } : {}), select };
   }
