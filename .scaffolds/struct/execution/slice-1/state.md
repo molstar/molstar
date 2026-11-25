@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `8afff9a82`
+Branch: `struct-viewer`   Head: `7c0987e0a`
 
 ## Where it stands
 
@@ -17,6 +17,7 @@ plan), not closed.
 Running (started 2026-11-25):
 - ADAPTER (`struct/adapter`, fast): the real plugin in the Storybook; the MolViewSpec stories (item 4).
 - CMD (`struct/cmd`, strong): started after DATA's merge.
+- SEQ (`struct/seq`, strong): started after CANVAS's merge (`@molstar/seqx-viewer` added to the plugin first).
 
 Test runs: only the touched folders, particle and Prism tests excluded (the author, 2026-11-25). Dawn is in
 `.cache/native` (WebGPU on Metal); native GL is left to CI.
