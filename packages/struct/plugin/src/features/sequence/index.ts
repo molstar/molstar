@@ -199,8 +199,13 @@ class SequenceModel implements StructSequenceModel {
     return this.#making;
   }
 
-  async dispose() {
-    await this.#making?.catch(() => undefined);
+  /** Synchronous unless a runtime is being made (a plugin that never used the feature disposes in the same tick). */
+  dispose(): void | Promise<void> {
+    if (this.#making && !this.runtime)
+      return this.#making.then(
+        (r) => r.dispose(),
+        () => undefined,
+      );
     this.runtime?.dispose();
   }
 }
@@ -307,9 +312,9 @@ export const Sequence: StructFeature = {
         onChange: (fn) => model.pending.listen(fn),
       }),
     ];
-    return async () => {
+    return () => {
       for (const off of offs.reverse()) off();
-      await model.dispose();
+      return model.dispose();
     };
   },
 };
