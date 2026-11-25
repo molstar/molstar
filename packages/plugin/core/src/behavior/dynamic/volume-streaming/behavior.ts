@@ -298,6 +298,25 @@ export namespace VolumeStreaming {
     private ref: string = '';
     public infoMap: Map<string, VolumeServerInfo.EntryData>;
     private updateQueue: SingleAsyncQueue;
+    /** The last job queued and the pending work it holds until the queue runs dry (`PluginContext.pendingWork`). */
+    private lastJob = 0;
+    private streamingDone: (() => void) | undefined = undefined;
+
+    /** Queues `job`, replacing a queued one; counted as `streaming` until the last job queued has run. */
+    private enqueue(job: () => Promise<void>) {
+      const id = ++this.lastJob;
+      this.streamingDone ??= this.plugin.pendingWork.begin('streaming', 'volume streaming');
+      this.updateQueue.enqueue(async () => {
+        try {
+          await job();
+        } finally {
+          if (id === this.lastJob) {
+            this.streamingDone?.();
+            this.streamingDone = undefined;
+          }
+        }
+      });
+    }
     private cameraTargetObservable = this.plugin.canvas3d!.didDraw!.pipe(
       throttleTime(500, undefined, { leading: true, trailing: true }),
       map(() => this.plugin.canvas3d?.camera.getSnapshot()),
@@ -477,7 +496,7 @@ export namespace VolumeStreaming {
     }
 
     private updateAuto(loci: StructureElement.Loci | EmptyLoci) {
-      this.updateQueue.enqueue(async () => {
+      this.enqueue(async () => {
         this.lastLoci = loci;
         if (isEmptyLoci(loci)) {
           await this.updateParams(this.info.kind === 'x-ray' ? this.data.structure.boundary.box : void 0, false);
@@ -488,7 +507,7 @@ export namespace VolumeStreaming {
     }
 
     private updateSelectionBox(loci: StructureElement.Loci | EmptyLoci) {
-      this.updateQueue.enqueue(async () => {
+      this.enqueue(async () => {
         if (Loci.areEqual(this.lastLoci, loci)) {
           this.lastLoci = EmptyLoci;
         } else {
@@ -500,7 +519,7 @@ export namespace VolumeStreaming {
     }
 
     private updateCameraTarget(snapshot: Camera.Snapshot) {
-      this.updateQueue.enqueue(async () => {
+      this.enqueue(async () => {
         const origManualReset = this.plugin.canvas3d?.props.camera.manualReset;
         try {
           if (!origManualReset) this.plugin.canvas3d?.setProps({ camera: { manualReset: true } });

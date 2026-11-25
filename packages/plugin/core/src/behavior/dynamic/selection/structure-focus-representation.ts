@@ -289,8 +289,9 @@ class StructureFocusRepresentationBehavior extends PluginBehavior.WithSubscriber
 
   register(ref: string): void {
     this.subscribeObservable(this.plugin.managers.structure.focus.behaviors.current, (entry) => {
-      if (entry) this.focus(entry.loci);
-      else this.clear(StateTransform.RootRef);
+      // the update runs after the focus is set: counted until it is done (`PluginContext.pendingWork`)
+      const update = entry ? this.focus(entry.loci) : this.clear(StateTransform.RootRef);
+      if (update) this.plugin.pendingWork.track('focus', 'focus representation', update).catch(() => {});
     });
   }
 

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -9,6 +9,7 @@ import { RxEventHelper } from '@molstar/core/util/rx-event-helper';
 import { now } from '@molstar/core/util/now';
 import { CreateObservableCtx, ExecuteInContext } from '@molstar/core/task/execution/observable';
 import { arrayRemoveInPlace } from '@molstar/core/util/array';
+import type { PluginPendingWork } from '@molstar/plugin/util/pending-work';
 
 export { TaskManager };
 
@@ -19,6 +20,12 @@ class TaskManager {
   private abortRequests = new Map<number, string | undefined>();
   private options = new Map<number, { useOverlay: boolean }>();
   private currentContext: { ctx: RuntimeContext; refCount: number }[] = [];
+  private running = 0;
+
+  /** The runs in flight (`run` called and not finished), nested ones included. */
+  get runningCount() {
+    return this.running;
+  }
 
   readonly events = {
     progress: this.ev<TaskManager.ProgressEvent>(),
@@ -62,12 +69,16 @@ class TaskManager {
       ctx.refCount++;
     }
 
+    this.running++;
+    const done = this.pendingWork?.begin('task', task.name);
     try {
       this.options.set(task.id, { useOverlay: !!params?.useOverlay });
       this.runningTasks.add(task.id);
       const ret = await ExecuteInContext(ctx.ctx, task);
       return ret;
     } finally {
+      this.running--;
+      done?.();
       this.options.delete(task.id);
       this.runningTasks.delete(task.id);
       this.events.finished.next({ id });
@@ -89,6 +100,9 @@ class TaskManager {
   dispose() {
     this.ev.dispose();
   }
+
+  /** `pendingWork`: where each run is counted as `task` while in flight. */
+  constructor(private readonly pendingWork?: PluginPendingWork) {}
 }
 
 namespace TaskManager {

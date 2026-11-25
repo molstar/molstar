@@ -351,9 +351,10 @@ class PluginState extends PluginComponent {
     }
   }
 
-  private settingsUpdatedTimer: ReturnType<typeof setTimeout> | undefined = undefined;
+  /** Cancels the scheduled `settingsUpdated` (counted as pending work until it fires). */
+  private cancelSettingsUpdated: (() => void) | undefined = undefined;
   private emitSettingsUpdated = () => {
-    this.settingsUpdatedTimer = undefined;
+    this.cancelSettingsUpdated = undefined;
     this.plugin.events.canvas3d.settingsUpdated.next(void 0);
   };
 
@@ -371,8 +372,12 @@ class PluginState extends PluginComponent {
       // frame would wake every settings reader at the scrub's rate.
       const settings = PD.normalizeParams(Canvas3DParams, frame.canvas3d.props, 'children');
       this.plugin.canvas3d.setProps(settings);
-      clearTimeout(this.settingsUpdatedTimer);
-      this.settingsUpdatedTimer = setTimeout(this.emitSettingsUpdated, SettingsUpdatedDebounceMs);
+      this.cancelSettingsUpdated?.();
+      this.cancelSettingsUpdated = this.plugin.pendingWork.schedule(
+        'canvas settings update',
+        this.emitSettingsUpdated,
+        SettingsUpdatedDebounceMs,
+      );
     }
     if (frame.camera?.current) {
       PluginCommands.Camera.Reset(this.plugin, {
@@ -429,7 +434,7 @@ class PluginState extends PluginComponent {
   }
 
   dispose() {
-    clearTimeout(this.settingsUpdatedTimer);
+    this.cancelSettingsUpdated?.();
     this.behaviors.cells.forEach((cell) => {
       if (PluginBehavior.Behavior.is(cell.obj)) {
         cell.obj.data.unregister?.();
