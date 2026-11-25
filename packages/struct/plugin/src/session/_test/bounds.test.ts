@@ -10,7 +10,7 @@ import { visitTree } from '@molstar/core/repr/tree';
 import { describe, expect, it } from 'vitest';
 import { DefaultStructPluginConfig } from '../../config.js';
 import { checkJsonText, checkRawSize, checkTree, DefaultSecurityBounds } from '../../security/bounds.js';
-import { readSession } from '../index.js';
+import { readSession } from '../io.js';
 import { builtInTransformers } from '../transformers.js';
 
 // The security bounds on the largest real sessions and MolViewSpec files in the repository (plugin › Security ›

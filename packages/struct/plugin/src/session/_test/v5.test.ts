@@ -9,7 +9,8 @@ import type { Node } from '@molstar/core/repr/tree';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DefaultStructPluginConfig } from '../../config.js';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../models/_test/scene-fixture.js';
-import { readSession, type SessionOpenReport, sessionCodecs, translateV5 } from '../index.js';
+import type { SessionOpenReport } from '../index.js';
+import { readSession, sessionCodecs, translateV5 } from '../io.js';
 import { builtInTransformers } from '../transformers.js';
 import { sessionTestPlugin } from './fixture.js';
 

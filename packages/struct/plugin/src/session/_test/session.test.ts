@@ -8,7 +8,8 @@ import { hashNode } from '@molstar/core/repr/tree';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import { DefaultStructPluginSpec, MinimalStructPluginSpec, type StructFeature } from '../../spec.js';
-import { sessionCodecs, type SavedFile, type SessionOpenReport } from '../index.js';
+import type { SavedFile, SessionOpenReport } from '../index.js';
+import { sessionCodecs } from '../io.js';
 import { sessionFeatures, sessionTestPlugin, treeOf } from './fixture.js';
 
 // Save, open, clear (plugin › Session): a session round-trips by value; open is one undo step.

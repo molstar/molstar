@@ -12,10 +12,12 @@ import { Snapshots } from '../../features/snapshots/index.js';
 import { type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import type { StructFeature } from '../../spec.js';
 import { DefaultStructPluginConfig } from '../../config.js';
-import { readSession, Session } from '../index.js';
+import { Session } from '../index.js';
+import { readSession } from '../io.js';
 
 export function sessionFeatures(base: readonly StructFeature[] = sceneFeatures()): StructFeature[] {
-  return [...base, Session, Snapshots];
+  // once the specs list them, they are there already
+  return [...base, ...[Session, Snapshots].filter((f) => !base.some((b) => b.id === f.id))];
 }
 
 export function sessionTestPlugin(

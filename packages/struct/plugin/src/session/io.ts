@@ -1,0 +1,239 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The session's reading and writing (plugin › Session): what `session.save` and `session.open` load when they run
+// (the language, the codecs, patches and the archive), apart from the feature so a plugin that never saves carries
+// none of it. `@molstar/struct-plugin/session/io`: `readSession`, `saveSession`, `openSession`, `sessionCodecs`,
+// `translateV5`.
+
+import { fromJson } from '@molstar/core/repr/codecs/json';
+import { MsgPackCodec } from '@molstar/core/repr/codecs/msgpack';
+import type { Node } from '@molstar/core/repr/tree';
+import { Task } from '@molstar/core/task';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import type { PluginContext } from '@molstar/plugin/context';
+import type { StructPluginConfig } from '../config.js';
+import { securityPartOf } from '../features/security/index.js';
+import { codedError } from '../reporting/errors.js';
+import type { StructIssue } from '../reporting/log.js';
+import { checkJsonText, checkRawSize, checkSnapshots, checkTree } from '../security/bounds.js';
+import type { SecurityRefusal } from '../security/codes.js';
+import { hasLargeColumn, readArchive, SessionEntry, sessionCodecs, sniff, writeArchive } from './codecs.js';
+import { applySession, writeSession } from './document.js';
+import type { SessionPart } from './index.js';
+import { buildSessionLanguage, checkSession, type SessionLanguage, SessionVersion } from './language.js';
+import { SessionReader } from './read.js';
+import type { SavedFile, SessionOpenReport, SessionSaveArgs } from './types.js';
+import { isV5, translateV5 } from './v5.js';
+import { SessionWriter } from './write.js';
+
+export { sessionCodecs, translateV5 };
+
+const Languages = new WeakMap<SessionPart, SessionLanguage>();
+
+/** The composition's language, built at its first use. */
+export function languageOf(part: SessionPart): SessionLanguage {
+  let lang = Languages.get(part);
+  if (!lang) {
+    lang = buildSessionLanguage(part.transformers, part.kinds, part.context);
+    Languages.set(part, lang);
+  }
+  return lang;
+}
+
+const decoder = new TextDecoder();
+
+/** A session read from bytes: its tree and its held files, or why it is not one (nothing changes). */
+export type ReadSession = { root: Node; held: Map<string, Uint8Array>; issues: StructIssue[] } | { refused: Error };
+
+const refusal = (r: SecurityRefusal) => codedError(r.code, r.message, r.detail);
+const notASession = (why: string) => codedError('struct.session.not-a-session', `Not a session: ${why}`);
+
+/**
+ * Bytes as a session tree (plugin › Session › Opening, Read): sniffed (a zip, MessagePack, text), bounded before they
+ * are decoded (security's bounds), a v5 file translated. Nothing here changes the plugin.
+ */
+export async function readSession(
+  bytes: Uint8Array,
+  config: StructPluginConfig,
+  options: { transformers?: ReadonlySet<string>; runtime?: Parameters<typeof readArchive>[0] } = {},
+): Promise<ReadSession> {
+  const bounds = config.security.bounds;
+  const raw = checkRawSize(bytes, bounds);
+  if (raw) return { refused: refusal(raw) };
+  const runtime = options.runtime ?? SyncRuntimeContext;
+  const fromV5 = (file: unknown, files?: ReadonlyMap<string, Uint8Array>): ReadSession => {
+    const t = translateV5(file, {
+      ...(files ? { files } : {}),
+      ...(options.transformers ? { transformers: options.transformers } : {}),
+      config: config.session,
+    });
+    return { root: t.session, held: new Map(t.held), issues: [...t.issues] };
+  };
+  const fromText = (text: string, files?: ReadonlyMap<string, Uint8Array>): ReadSession => {
+    const big = checkJsonText(text, bounds, { maxBytes: Math.max(bounds.sessionBytes, bounds.v5JsonBytes) });
+    if (big) return { refused: refusal(big) };
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      return { refused: notASession('the text is not JSON') };
+    }
+    if (isV5(value)) return fromV5(value, files);
+    if ((value as { kind?: unknown })?.kind !== 'session') return { refused: notASession('no session at its root') };
+    const decoded = fromJson(value);
+    if (!decoded.node) return { refused: notASession(decoded.issues[0]?.message ?? 'unreadable') };
+    return { root: decoded.node, held: new Map(files), issues: [] };
+  };
+  const kind = sniff(bytes);
+  if (kind === 'zip') {
+    const archive = await readArchive(runtime, bytes, bounds, config.session.maxHeldBytes);
+    if ('refused' in archive) return { refused: refusal(archive.refused) };
+    const held = new Map<string, Uint8Array>();
+    for (const [name, b] of Object.entries(archive.entries)) if (name.startsWith('assets/')) held.set(name.slice(7), b);
+    const e = archive.entries;
+    if (e[SessionEntry.msgpack]) {
+      const decoded = MsgPackCodec.decode(e[SessionEntry.msgpack]);
+      if (!decoded.node) return { refused: notASession(decoded.issues[0]?.message ?? 'unreadable') };
+      return { root: decoded.node, held, issues: [] };
+    }
+    if (e[SessionEntry.json]) return fromText(decoder.decode(e[SessionEntry.json]), held);
+    // a v5 archive: `state.json`, its assets by v5 id
+    if (e['state.json']) return fromText(decoder.decode(e['state.json']), held);
+    return { refused: notASession('the archive holds no session') };
+  }
+  if (kind === 'msgpack') {
+    const decoded = MsgPackCodec.decode(bytes);
+    if (!decoded.node || decoded.node.kind !== 'session') return { refused: notASession('no session at its root') };
+    return { root: decoded.node, held: new Map(), issues: [] };
+  }
+  return fromText(decoder.decode(bytes));
+}
+
+const encoder = new TextEncoder();
+
+function fileName(title: string | undefined, ext: string) {
+  const base = (title ?? 'session').replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^-+|-+$/g, '') || 'session';
+  return `${base}${ext}`;
+}
+
+export async function saveSession(
+  engine: PluginContext,
+  config: StructPluginConfig,
+  part: SessionPart,
+  args: SessionSaveArgs,
+): Promise<SavedFile> {
+  const w = new SessionWriter(config.session);
+  const root = writeSession(engine, w, {
+    include: args.include ?? config.session.include,
+    ...(args.title ? { title: args.title } : {}),
+    placeholders: part.placeholders.value,
+    config: config.session,
+  });
+  await w.done();
+  const issues = [...w.issues];
+  const held = w.heldBytes;
+  const form = args.form ?? (config.session.form === 'auto' ? (held > 0 ? 'archive' : 'tree') : config.session.form);
+  const encoding =
+    config.session.encoding === 'auto'
+      ? hasLargeColumn(root, config.session.inlineMaxBytes)
+        ? 'msgpack'
+        : 'json'
+      : config.session.encoding;
+  const tree =
+    encoding === 'msgpack' ? sessionCodecs.msgpack.encode(root) : encoder.encode(sessionCodecs.json.encode(root));
+  if (form === 'tree') {
+    if (held > 0)
+      issues.push({
+        code: 'struct.session.not-held',
+        severity: 'warning',
+        message: 'Held files are not in a tree: it reloads what it reads from URLs only; save an archive to keep them',
+        source: 'session',
+      });
+    return { name: fileName(args.title, '.molsj'), bytes: tree, issues };
+  }
+  if (held > config.session.maxHeldBytes) {
+    const largest = [...w.assets.values()]
+      .filter((a) => a.bytes)
+      .sort((a, b) => b.bytes!.byteLength - a.bytes!.byteLength)
+      .slice(0, 3)
+      .map((a) => `${String(a.params.name ?? a.id)} (${a.bytes!.byteLength} bytes)`);
+    throw codedError(
+      'struct.session.too-large',
+      `The held files are ${held} bytes, more than ${config.session.maxHeldBytes}: ${largest.join(', ')}; save a tree instead`,
+    );
+  }
+  const bytes = await engine.runTask(
+    Task.create('Save session', (runtime) => writeArchive(runtime, tree, encoding, w.assets.values())),
+  );
+  return { name: fileName(args.title, '.molsx'), bytes, issues };
+}
+
+/** Reads, checks and applies a session: everything is checked before anything changes. */
+export async function openSession(
+  engine: PluginContext,
+  config: StructPluginConfig,
+  part: SessionPart,
+  bytes: Uint8Array,
+  options: { signal?: AbortSignal; file?: string } = {},
+): Promise<SessionOpenReport> {
+  const lang = languageOf(part);
+  const read = await readSession(bytes, config, {
+    transformers: new Set([...lang.transformers.values()].map((t) => t.id)),
+  });
+  if ('refused' in read) throw read.refused;
+  const { root, held } = read;
+  const bounds = config.security.bounds;
+  const deep = checkTree(root, bounds, { children: 'children' });
+  if (deep) throw refusal(deep);
+  const steps = root.children?.find((c) => c.kind === 'snapshots')?.children?.length ?? 0;
+  const many = checkSnapshots(steps, bounds);
+  if (many) throw refusal(many);
+  const version = String(root.params?.version ?? '');
+  if (Number.parseInt(version, 10) > Number.parseInt(SessionVersion, 10) || !/^\d+\./.test(version))
+    throw codedError(
+      'struct.session.newer',
+      `A session of version ${version || 'none'}: this viewer reads ${SessionVersion}`,
+    );
+  // every unknown kind is found before anything changes; any other error refuses the open
+  const problems = checkSession(lang, root).filter(
+    (i) => i.severity === 'error' && i.code !== 'repr.schema.kind.unknown' && i.code !== 'repr.schema.parent.invalid',
+  );
+  if (problems.length) {
+    const first = problems[0];
+    throw codedError('struct.session.invalid', `The session is not valid: ${first.message}`, first.address, undefined, {
+      issues: problems.slice(0, 10),
+    });
+  }
+  const reader = new SessionReader(
+    root.children?.find((c) => c.kind === 'assets'),
+    held,
+  );
+  // its hosts asked once for the whole file, before anything changes (plugin › Security › Files)
+  const security = securityPartOf(config);
+  if (security && reader.urls.length) {
+    const scope = await security.fileScope(
+      reader.urls.map((u) => ({ location: u.url, what: 'file' })),
+      { ...(options.file ? { file: options.file } : {}), ...(options.signal ? { signal: options.signal } : {}) },
+    );
+    if ('cancelled' in scope)
+      throw codedError('struct.security.host-unconfirmed', 'Nothing opened: its hosts were not allowed');
+  }
+  const issues: StructIssue[] = [...read.issues];
+  const applied = await applySession(engine, root, lang, reader, (i) => issues.push(i));
+  issues.push(...reader.issues);
+  part.setPlaceholders(applied.placeholders);
+  const placeholders = applied.placeholders.length;
+  if (applied.cells === 0 && placeholders > 0)
+    throw codedError(
+      'struct.session.nothing-made',
+      'Nothing in the session could be made: held files live only in the archive form',
+      undefined,
+      undefined,
+      { issues },
+    );
+  return { opened: true, cells: applied.cells, placeholders, issues };
+}

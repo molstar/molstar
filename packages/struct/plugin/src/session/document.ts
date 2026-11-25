@@ -16,7 +16,10 @@ import type { SessionLanguage } from './language.js';
 import { SessionVersion } from './language.js';
 import { type Placeholder, readCells, type SessionReader } from './read.js';
 import { refToId } from './ref-id.js';
+import { stepKeys } from './meta.js';
 import { stepEntry, stepNode } from './steps.js';
+
+export { stepKeys } from './meta.js';
 import type { SessionConfig, SessionLevel } from './types.js';
 import { decodeValue, encodeValue } from './values.js';
 import { dataLevel, liveCells, type SessionWriter } from './write.js';
@@ -108,20 +111,6 @@ export function writeSession(engine: PluginContext, w: SessionWriter, o: WriteOp
     params: { version: SessionVersion, ...(o.title ? { title: o.title } : {}) },
     children,
   };
-}
-
-/** Each entry's key: its own, else `step-<n>`, unique. */
-export function stepKeys(entries: readonly { key?: string }[]): string[] {
-  const used = new Set(entries.map((e) => e.key).filter((k): k is string => !!k));
-  let n = 0;
-  return entries.map((e) => {
-    if (e.key) return e.key;
-    let k: string;
-    do k = `step-${++n}`;
-    while (used.has(k));
-    used.add(k);
-    return k;
-  });
 }
 
 export interface ApplyResult {

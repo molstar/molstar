@@ -8,7 +8,8 @@ import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { describe, expect } from 'vitest';
 import type { SceneTestPlugin } from '../../models/_test/scene-fixture.js';
-import { readSession, type SavedFile, type SessionOpenReport, translateV5 } from '../index.js';
+import type { SavedFile, SessionOpenReport } from '../index.js';
+import { readSession, translateV5 } from '../io.js';
 import { builtInTransformers } from '../transformers.js';
 import { sessionTestPlugin } from './fixture.js';
 

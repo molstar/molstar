@@ -22,24 +22,9 @@ import { refToId } from './ref-id.js';
 import type { SessionConfig, SessionLevel } from './types.js';
 import { decodeValue, encodeValue } from './values.js';
 import { type CellIn, dataLevel, type SessionWriter } from './write.js';
+import { stepMeta } from './meta.js';
 
-/** What the plugin keeps beside an engine entry (its `_transientData`): the levels it includes and its form. */
-export interface StepMeta {
-  readonly include: readonly SessionLevel[];
-  readonly form?: 'patch' | 'full';
-}
-
-export function stepMeta(e: PluginStateSnapshotManager.Entry): StepMeta {
-  const meta = (e._transientData as { step?: StepMeta } | undefined)?.step;
-  if (meta) return meta;
-  const s = e.snapshot;
-  const include: SessionLevel[] = [];
-  if (s.data) include.push('data');
-  if (s.canvas3d || s.structureComponentManager || s.interactivity) include.push('scene');
-  if (s.behaviour) include.push('behaviors');
-  if (s.camera) include.push('camera');
-  return { include };
-}
+export { type StepMeta, stepMeta } from './meta.js';
 
 /** The engine snapshot's fields a step keeps in its `engine` record (focus and selection are not saved: transient). */
 const EngineFields = [

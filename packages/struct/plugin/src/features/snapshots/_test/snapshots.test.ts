@@ -8,7 +8,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { checkConformance } from '../../../commands/conformance.js';
 import type { ManualClock } from '../../../engine/ports.js';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
-import { type SavedFile, sessionCodecs } from '../../../session/index.js';
+import type { SavedFile } from '../../../session/index.js';
+import { sessionCodecs } from '../../../session/io.js';
 import { sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
 
 // The story (plugin › Session › Snapshots): its list edits are saved, not undone; applying and playing are viewing,
