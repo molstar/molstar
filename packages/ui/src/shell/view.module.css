@@ -160,10 +160,13 @@
   }
 }
 
+/* Its parts (a toolbar, the list that scrolls) two units apart, as a stack's blocks: a hovered or picked row never
+   touches the control above it (styles §8.3). */
 .fillHost {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  gap: var(--msui-space-2);
   min-height: 0;
 }
 

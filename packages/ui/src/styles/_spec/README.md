@@ -280,7 +280,8 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   (what the title names: "Representation" under "Polymer") follows it, sm, regular, muted, whole; a header under 240 px
   drops it before the title fades (the title is what the view is for).
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
-  the body's gap and `ViewStack`'s default); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the
+  the body's gap, `ViewStack`'s default and a `fill` view's parts: its toolbar and the list under it, so a hovered or
+  picked row never touches the control above it); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the
   outermost `ViewStack` fills the body; a stack inside it takes its content's height, so nothing below a fold moves when
   the fold opens. An open section has a unit under its header and two at its bottom (`Expandable`).
 - **A section's action is in its well** (`Expandable`'s `footer`, an `ActionFooter`): its last row, two units under the

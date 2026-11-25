@@ -168,6 +168,7 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 }
 
 .msui-shell-view-fillHost {
+  gap: var(--msui-space-2);
   flex-direction: column;
   flex: auto;
   min-height: 0;

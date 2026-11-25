@@ -53,3 +53,4 @@
 - `Swatches` takes `color`: the `dot` option's tile (Uniform) is painted with that color, and a press on it opens `ColorPicker` in a `Popover` from the tile, so the color is set in place.
 - The icon set gains Lucide's `layout-list` (a list with pictures: an expanded list view's switch).
 - The glass wordmark can be made where there are no canvas paths (Node, jsdom): nothing is cut or drawn there.
+- A `fill` view's parts (its toolbar, the list under it) are two units apart, as a `ViewStack`'s blocks; so are `HistoryView`'s and `LogView`'s toolbar and their list: a hovered or picked row no longer touches the control above it.

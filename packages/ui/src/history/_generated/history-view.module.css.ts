@@ -20,7 +20,7 @@ export const classes = {
 
 defineStyles('history/history-view.module.css', `@layer msui.components {
 .msui-history-history-view-history {
-  gap: var(--msui-space-1);
+  gap: var(--msui-space-2);
   flex-direction: column;
   flex: 1 1 0;
   min-width: 0;

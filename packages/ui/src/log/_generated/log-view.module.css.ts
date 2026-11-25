@@ -20,7 +20,7 @@ export const classes = {
 
 defineStyles('log/log-view.module.css', `@layer msui.components {
 .msui-log-log-view-log {
-  gap: var(--msui-space-1);
+  gap: var(--msui-space-2);
   flex-direction: column;
   flex: 1 1 0;
   min-width: 0;
