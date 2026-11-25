@@ -36,7 +36,7 @@ function mount(setup: (s: ShellModel) => void, model: CardsModel = { name: new S
   };
   const card = () => container.querySelector<HTMLElement>('[data-card]');
   const title = () => card()?.querySelector('h2')?.textContent;
-  const back = () => card()?.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Alt+ArrowLeft"]') ?? null;
+  const back = () => card()?.querySelector<HTMLButtonElement>('button[aria-label^="Back to"]') ?? null;
   return { shell, container, card, title, back, model };
 }
 
@@ -81,7 +81,7 @@ describe('Back in a card', () => {
     expect(m.shell.back()).toBe(false);
   });
 
-  it('Alt+← anywhere in the card goes back; Escape closes the cards', async () => {
+  it('an Alt+← in a text input never goes back; the key the host bound to view.back does, outside a field', async () => {
     const m = mount((s) => {
       s.show('snapshots');
       s.show('step');
@@ -89,20 +89,59 @@ describe('Back in a card', () => {
     await microtasks();
     const input = m.card()?.querySelector('input') as HTMLInputElement;
     input.focus();
-    // Plain ← in a field stays the field's.
+    // ← and ⌥← (a word move on macOS) in a field stay the field's.
     expect(key(input, 'ArrowLeft').defaultPrevented).toBe(false);
+    expect(key(input, 'ArrowLeft', { altKey: true }).defaultPrevented).toBe(false);
+    expect(key(input, 'ArrowLeft', { altKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+    await microtasks();
     expect(m.card()?.dataset.card).toBe('step');
-    expect(key(input, 'ArrowLeft', { altKey: true }).defaultPrevented).toBe(true);
+    // The story's binding (its keymap: the shell binds none), outside a field: back.
+    const backButton = m.back()!;
+    backButton.focus();
+    expect(key(backButton, 'ArrowLeft', { altKey: true }).defaultPrevented).toBe(true);
     await microtasks();
     expect(m.card()?.dataset.card).toBe('snapshots');
-    // Without a card to go back to, Alt+← is not taken.
-    expect(key(m.card()!, 'ArrowLeft', { altKey: true }).defaultPrevented).toBe(false);
+    // Nowhere to go back to: the command is refused (its reason), the card stays.
+    key(m.card()!, 'ArrowLeft', { altKey: true });
+    await microtasks();
+    expect(m.card()?.dataset.card).toBe('snapshots');
     m.shell.show('step');
     await microtasks();
     key(m.card()!, 'Escape');
     await microtasks();
     expect(m.card()).toBeNull();
     expect(m.shell.card.value).toBeUndefined();
+  });
+
+  it('a card already in the chain cuts it there; Back hides when no target remains', async () => {
+    const m = mount((s) => {
+      s.show('snapshots', { anchor: document.body });
+      s.show('step');
+      s.show('canvas');
+      s.show('snapshots');
+    });
+    // Snapshots again: the chain cut at it (nothing before it), no anchors kept in it.
+    expect(m.shell.card.value?.ref).toBe('snapshots');
+    expect(m.shell.card.value?.back).toBeUndefined();
+    m.shell.show('step');
+    m.shell.show('canvas');
+    m.shell.show('step');
+    const chain: string[] = [];
+    for (let b = m.shell.card.value?.back; b; b = b.back) chain.push(b.ref);
+    expect(chain).toEqual(['snapshots']);
+    expect(m.shell.card.value?.back?.anchor).toBeUndefined();
+    // A target registered again (its old registration gone) is skipped; none left, Back hides.
+    m.shell.show('canvas');
+    await microtasks();
+    expect(m.back()?.getAttribute('aria-label')).toBe('Back to Step');
+    m.shell.registerViews([{ ...m.shell.view('step')! }]);
+    await microtasks();
+    expect(m.back()?.getAttribute('aria-label')).toBe('Back to Snapshots');
+    m.shell.registerViews([{ ...m.shell.view('snapshots')! }]);
+    await microtasks();
+    expect(m.back()).toBeNull();
+    expect(m.shell.back()).toBe(false);
+    expect(m.shell.card.value?.ref).toBe('canvas');
   });
 
   it('showing the same card again keeps where it came from; a docked show closes the cards', () => {

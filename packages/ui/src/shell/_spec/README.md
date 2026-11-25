@@ -336,13 +336,16 @@ keeps its state (a canvas is not rebuilt).
   340 px at the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a
   `persistent` one), opening a page, or showing a docked view. The groups it covers are inert and paused while it is
   open. Opened from the keyboard, its first control gets the focus; else the card itself (§4).
-- **Back in a card** (`OpenLayer.back`, `back()`): a card opened while another is open remembers it (shown again, a card
-  keeps the one it came from), and its title bar shows Back (‹) before the title, named `labels.back(title)` by the card
-  it returns to (that view's title while it is not shown); a press on it, or Alt+← anywhere in the card (not taken by
-  what has the focus), opens that card again in its place, with the one it came from, a step at a time. ✕, Escape, a
-  press outside and a docked `show` close the cards, the chain with them. A registration gone since is skipped. Why: a
-  short task opened from another (Export's canvas settings) returns to it, not to the panel; the shell owns it so every
-  card's Back looks and keys the same (views.md, Cards).
+- **Back in a card** (`OpenLayer.back`, `backTarget`, `back()`, the `view.back` command): a card opened while another is
+  open remembers it, its anchor dropped (it may leave the page); a card already in the chain cuts the chain there (it
+  never grows past the cards a person went through; shown again, a card keeps the one it came from). Its title bar shows
+  Back (‹) before the title while a target remains (the first card in the chain still registered), named
+  `labels.back(title)` by it (that view's title while it is not shown); a press opens it again in its place, a step at a
+  time. ✕, Escape, a press outside and a docked `show` close the cards, the chain with them. **No key of the shell's**:
+  Back is `view.back` in `shellCommands` (effect `view`; refused with `labels.noBack` without a target), so a host binds
+  a key through its keymap (the Cards story: Alt+←), and a text field keeps its Alt chords (word moves; `keymap` §6.1);
+  the designs give Alt+← to `camera.back` and the crop box too. Why: a short task opened from another (Export's canvas
+  settings) returns to it, not to the panel; every card's Back looks the same, and its key is the host's.
 - **Page** (`home: 'page'`): opaque over the main area (`role="region"`), its own header; Escape or ✕ close it; opening
   it closes the card. What it covers (the app's main view, the windows) is inert, the windows paused.
 - **Modal** (`home: 'modal'`): centered over the whole shell on a scrim, at most 480 px wide, `role="dialog"`,
@@ -423,8 +426,7 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
 - **Escape** goes through `dismissable` (`components/popover/dismiss.ts`): one layer per press, the innermost (last
   opened) first: a menu or list, then a window's keyboard adjust, the window (only from inside it), the card, the page,
   the modal.
-- **Back** in a card: Alt+← (`aria-keyshortcuts` on its button), handled on the card, after the focused control (a
-  prevented key is not taken), §3.6.
+- **Back** in a card: no key of the shell's; the host binds `view.back` (§3.6).
 - **Menus from the keyboard**: a rail button's menu by Shift+F10 or the menu key; a view's layout menu by its ⋯ button
   (`aria-haspopup="menu"`).
 - **Focus return**: closing a card, page or modal returns the focus to where it was (`rememberFocus`, else the anchor it

@@ -17,6 +17,7 @@ import {
   type MaybeReactive,
   onCleanup,
   requireScope,
+  Show,
   type ViewRenderer,
 } from '../dom/index.js';
 import { classes } from './_generated/view.module.css.js';
@@ -102,8 +103,11 @@ export interface ViewFrameProps {
   readonly menuButton?: boolean;
   /** Its ✕: what the host does (a layer, a window, a pane close it; a docked group folds or closes its split). */
   readonly onClose?: () => void;
-  /** Its Back, before the title: a card opened from another returns there (shell §3.6), named by where it goes. */
-  readonly back?: { readonly title: ReadonlyState<string>; readonly go: () => void };
+  /**
+   * Its Back, before the title, while `target` (the view it returns to) is set: a card opened from another returns
+   * there (shell §3.6), named by where it goes.
+   */
+  readonly back?: { readonly target: ReadonlyState<ViewRef | undefined>; readonly go: () => void };
   /** The header's element, for a window to drag by. */
   readonly headerRef?: (el: HTMLElement) => void;
   /** The body, made elsewhere (the shell keeps a view's body while it moves); default: made here (`viewBody`). */
@@ -170,15 +174,18 @@ export function ViewFrame(props: ViewFrameProps) {
           }}
         >
           {props.back ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Icon name="chevron-left" />}
-              title={derive(props.back.title, (t) => shell.labels.back(t))}
-              class={classes.headerButton}
-              aria-keyshortcuts="Alt+ArrowLeft"
-              onClick={() => props.back?.go()}
-            />
+            <Show when={props.back.target}>
+              {(target) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon name="chevron-left" />}
+                  title={derive(shell.paneTitle(target), (t) => shell.labels.back(t))}
+                  class={classes.headerButton}
+                  onClick={() => props.back?.go()}
+                />
+              )}
+            </Show>
           ) : null}
           {props.tabs ?? (
             // A heading that is a view (a wordmark) is drawn as it is: not clipped, not faded (its own size).

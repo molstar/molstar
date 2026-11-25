@@ -1830,20 +1830,12 @@ function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElem
             ownsKey: (e) => !(eventTarget(e) as Element | null)?.closest?.('[data-window], [role="dialog"]'),
             refocus: () => open.anchor as HTMLElement | undefined,
           });
-          // Back (shell §3.6): to the card it was opened from, by its button or Alt+← anywhere in the card.
-          const back = open.back && { title: shell.paneTitle(open.back.ref), go: () => shell.back() };
+          // Back (shell §3.6): to the card it was opened from, by its button; a key is the host's (`view.back`).
+          // Its target follows the registrations: none left, Back hides.
+          const target = derive(shell.views, () => shell.backTarget(open)?.ref);
+          const back = open.back && { target, go: () => shell.back() };
           el = (
-            <div
-              class={classes.card}
-              data-card={open.ref}
-              data-tip-edge=""
-              data-msui-region=""
-              onKeyDown={(e: KeyboardEvent) => {
-                if (!back || e.defaultPrevented || !e.altKey || e.key !== 'ArrowLeft') return;
-                e.preventDefault();
-                back.go();
-              }}
-            >
+            <div class={classes.card} data-card={open.ref} data-tip-edge="" data-msui-region="">
               <KeptFrame
                 shell={shell}
                 bodies={props.bodies}

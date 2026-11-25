@@ -13,6 +13,8 @@ import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../components/button/button.js';
 import { TextInput } from '../../components/text-input/text-input.js';
 import { domView, onCleanup } from '../../dom/index.js';
+import { CommandManager } from '../../commands/manager.js';
+import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
 import { ViewEmpty, ViewStack } from '../view-frame.js';
@@ -83,14 +85,20 @@ export function cardViews(model: CardsModel): ShellViewDef[] {
       home: 'card',
       render: domView(() => (
         <ViewStack>
-          <ViewEmpty>Back (or Alt+←) returns to the step; ✕ or Escape closes the cards.</ViewEmpty>
+          <ViewEmpty>
+            Back (or Alt+←, the story's key for it) returns to the step; ✕ or Escape closes the cards.
+          </ViewEmpty>
         </ViewStack>
       )),
     },
   ];
 }
 
-/** A shell with the cards, the step named `name`; `setup` puts it in a state. */
+/**
+ * A shell with the cards, the step named `name`; `setup` puts it in a state. As a host does, it registers the shell's
+ * commands with a command manager and binds Back's key through its keymap (Alt+←: the shell binds none), forwarding
+ * the shell's keydowns to it (a text field keeps Alt chords: `keymap.ts`).
+ */
 export function CardsShell(props: {
   model?: CardsModel;
   options?: ShellOptions;
@@ -105,8 +113,20 @@ export function CardsShell(props: {
   shell.show('home');
   props.setup?.(shell);
   props.shellRef?.(shell);
+  const commands = new CommandManager<unknown>({
+    context: new State<unknown>({}).asReadonly,
+    formats: { get: () => undefined },
+    keymap: { app: { 'view.back': { key: 'ArrowLeft', alt: true } } },
+  });
+  onCleanup(commands.register(shellCommands(shell)));
+  onCleanup(() => commands.retire());
   return (
-    <div style={`position: relative; height: ${props.height ?? '480px'};`}>
+    <div
+      style={`position: relative; height: ${props.height ?? '480px'};`}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (commands.handleKey(e)) e.preventDefault();
+      }}
+    >
       <ShellView shell={shell} main={() => <div data-app-main="">scene</div>} />
     </div>
   );

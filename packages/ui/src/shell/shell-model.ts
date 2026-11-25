@@ -312,6 +312,9 @@ export interface ShellLabels {
   readonly layoutMenu: (title: string) => string;
   /** A card's Back, named by the card it returns to (shell §3.6). */
   readonly back: (title: string) => string;
+  /** The `view.back` command, and why it cannot run. */
+  readonly backTitle: string;
+  readonly noBack: string;
   /** Why fullscreen cannot be asked for (`fullscreenAvailable`): headless, no API, not allowed by the page. */
   readonly fullscreenUnavailable: string;
   readonly fullscreenNoApi: string;
@@ -384,6 +387,8 @@ export const DefaultShellLabels: ShellLabels = {
   close: (title) => `Close ${title}`,
   layoutMenu: (title) => `${title}: layout`,
   back: (title) => `Back to ${title}`,
+  backTitle: 'Back to the card it came from',
+  noBack: 'This card was not opened from another',
   fullscreenUnavailable: 'Fullscreen is not available here',
   fullscreenNoApi: 'This browser has no fullscreen',
   fullscreenNotAllowed: 'Fullscreen is not allowed here (the page embedding this does not allow it)',
@@ -918,9 +923,15 @@ export class ShellModel {
       if (!options.target && isLayerHome(def.home)) {
         const open: OpenLayer = { ref, def, anchor: options.anchor };
         if (def.home === 'card') {
-          // A card opened from another remembers it (its Back); shown again, a card keeps the one it came from.
-          const prev = this.#card.value;
-          const back = prev?.ref === ref ? prev.back : prev;
+          // A card opened from another remembers it (its Back), its anchor dropped (it may leave the page). A card
+          // already in the chain cuts it there (the chain never grows past the cards a person went through).
+          let back: OpenLayer | undefined = this.#card.value && { ...this.#card.value, anchor: undefined };
+          for (let at: OpenLayer | undefined = back; at; at = at.back) {
+            if (at.ref === ref) {
+              back = at.back;
+              break;
+            }
+          }
           this.#page.set(undefined);
           this.#card.set(back ? { ...open, back } : open);
         } else if (def.home === 'page') {
@@ -951,13 +962,19 @@ export class ShellModel {
     });
   }
 
+  /** Where a card's Back goes: the first card in its chain still registered; none hides Back (shell §3.6). */
+  backTarget(open: OpenLayer | undefined): OpenLayer | undefined {
+    let back = open?.back;
+    while (back && this.view(viewIdOf(back.ref)) !== back.def) back = back.back;
+    return back;
+  }
+
   /**
    * The card's Back (shell §3.6): the card it was opened from opens again in its place (with the one that card came
    * from). False when the card came from no other (a registration gone since is skipped).
    */
   back(): boolean {
-    let back = this.#card.value?.back;
-    while (back && this.view(viewIdOf(back.ref)) !== back.def) back = back.back;
+    const back = this.backTarget(this.#card.value);
     if (!back) return false;
     this.#card.set(back);
     return true;
