@@ -40,10 +40,10 @@ import apiEngine from './code/api/engine.ts?raw';
 
 # Code
 
-> **Provisional, for review.** The public API of `@molstar/struct-plugin` and `@molstar/struct-viewer`, written once
-> as TypeScript declarations, and every code example of the designs compiled against it. Nothing here runs and no
-> package imports it; it is type-checked with the storybook package, so two designs that disagree (a command's args, a
-> model's shape, an event's payload, a `Target`) fail the check now, not in the first slice.
+> **Provisional, for review.** The public API of `@molstar/struct-plugin` and `@molstar/struct-viewer`, written once as
+> TypeScript declarations, and every code example of the designs compiled against it. Nothing here runs and no package
+> imports it; it is type-checked with the storybook package, so two designs that disagree (a command's args, a model's
+> shape, an event's payload, a `Target`) fail the check now, not in the first slice.
 
 The declarations are in `src/_stories/design/code/api/`, one file per area; the examples in `code/examples/`, one per
 design. An example imports `../api/index.js` where a host would import `@molstar/struct-plugin` or
@@ -80,15 +80,15 @@ Text and data as one `Target`, a named selection, an event's target passed strai
 
 ### The scene model
 
-A host's structure list over the derived scene, a component from a query, an assembly switch, an extension's scene
-kind, a custom property on demand.
+A host's structure list over the derived scene, a component from a query, an assembly switch, an extension's scene kind,
+a custom property on demand.
 
 <Source code={sceneModel} language="ts" />
 
 ### Interaction
 
-An extension's label line, hover from a host's own list through the same pipeline as a pointer, the picking level for
-a measuring tool.
+An extension's label line, hover from a host's own list through the same pipeline as a pointer, the picking level for a
+measuring tool.
 
 <Source code={interaction} language="ts" />
 
@@ -113,8 +113,8 @@ Save and open, a headless v5 translation, an extension's translator with its kin
 
 ### Canvas, camera and images
 
-The look (committed) and the device (a preference), the camera, one image path, the export card's dry run, an
-animation stepped by the clock port.
+The look (committed) and the device (a preference), the camera, one image path, the export card's dry run, an animation
+stepped by the clock port.
 
 <Source code={canvas} language="ts" />
 
