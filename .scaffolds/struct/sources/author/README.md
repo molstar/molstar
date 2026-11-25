@@ -198,3 +198,8 @@ more submodules will follow. Its first is the viewer, a new implementation built
     at 16 px the thumbnails are too small to read: "maybe we have two views of the snapshots? "compact" and "expanded"
     that show bigger thumbnail where available?"
   - On the file-size notes for two mock files over 800 lines: "we don't need to split mocks."
+  - On the panels docked on the left in many mocks: "they should be on the right as prescribed by the packages/ui
+    shell"; on the Scene and Volume panels drawing no edge: "this is because these panels would be nested in the shell,
+    no?"
+  - "i suggest we add mocks for two extensions... say modelarchive and alphafolddb's PAE plots and the command-language
+    one to get the basic pattern, and then we can promote the designs and write the slice plans?"
