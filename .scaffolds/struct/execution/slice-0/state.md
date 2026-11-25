@@ -9,7 +9,11 @@ briefs in `briefs/`. Nothing started; nothing merged.
 
 ## In progress
 
-- None.
+Wave 1, started 2026-11-25 (three lanes, each in its own worktree on `struct/<lane>`):
+
+- SPIKE (`briefs/spike.md`, strong): the engine wrapped headless and measured; never merged.
+- UI-NOW (`briefs/ui-now.md`, strong): `@molstar/ui`'s now rows.
+- NAMES (`briefs/names.md`, strong, review): round 1, the sheet of invented names.
 
 ## Next
 

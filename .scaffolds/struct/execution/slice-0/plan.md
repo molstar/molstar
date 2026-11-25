@@ -216,3 +216,12 @@ row's (`visual-language.stories.tsx`'s size, the dark stage canvas in the mocks:
 ## Briefs to write
 
 SPIKE, UI-NOW, NAMES, CORE-POLICY, QUERIES (written with this plan); FIX at the gate if needed.
+
+## Re-plan
+
+- 2026-11-25, Gate 0 answered. Question 1, the API freeze (the author: "about freezing the API .. the high level shape
+  yes, small amendments are ok as needs arise. if we made a mistake in the composition, will have to revisit that."):
+  at GATE 1 the API's shape is frozen (the plugin object, the models' and commands' structure, the spec composition,
+  the extension entries and places); a small amendment (a field, an argument, a name) lands with its need, its design
+  and the code mocks in the same change, no drift note; a mistake in the composition is revisited with a drift note
+  and the author's word. Questions 2–7: "rest ok as recommended, start the loop."

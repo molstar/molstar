@@ -1,7 +1,7 @@
 # Checklist: slice-0
 
 <!-- Stage 0: the plan -->
-- [ ] GATE 0: the plan agreed, its seven questions answered (the author's words in the tick's commit)
+- [x] GATE 0: the plan agreed, its seven questions answered (the author's words in the tick's commit) (this commit)
 
 <!-- Stage 1: the spike and the now rows (wave 1) -->
 - [ ] **SPIKE** (`briefs/spike.md`, strong) the engine wrapped headless and measured; the params, settle sources, bypassing reads and unused managers listed; nothing kept but the report
