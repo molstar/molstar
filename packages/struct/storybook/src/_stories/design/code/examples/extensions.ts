@@ -18,7 +18,7 @@ import {
   type StructExtension,
   type StructFeatureContext,
   type StructViewerExtension,
-  sceneRow,
+  sceneOtherRow,
   type V5Translator,
 } from '../api/index.js';
 import type { ViewRenderer } from '@molstar/ui/dom';
@@ -54,7 +54,7 @@ export const Anvil: StructExtension = {
 export const AnvilViews: StructViewerExtension = {
   id: 'anvil',
   places: [
-    sceneRow<{ membrane: MembraneModel }>({
+    sceneOtherRow<{ membrane: MembraneModel }>({
       id: 'anvil.row.membrane',
       label: 'Membrane',
       when: (s) => s.models.membrane.applies(s.structure),

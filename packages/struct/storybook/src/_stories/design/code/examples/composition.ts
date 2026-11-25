@@ -98,14 +98,16 @@ export async function exampleCustomUi() {
   });
   await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] });
 
-  // Or keep the default viewer and replace one part.
+  // Or keep the default viewer: two parts removed, a host tab added to the one list and shown after Scene.
+  const defaults = DefaultStructViewerSpec();
   await createStructViewer(plugin, el, {
-    ...DefaultStructViewerSpec(),
+    ...defaults,
     overrides: { 'core.tab.snapshots': null, 'core.toolbar.xr': null },
-    tabs: [
-      ...DefaultStructViewerSpec().tabs,
-      { id: 'host.tab.notes', title: 'Notes', icon: 'pencil', view: domView(NotesView) },
+    places: [
+      ...defaults.places,
+      { place: 'rail-tab', id: 'host.tab.notes', label: 'Notes', icon: 'pencil', view: domView(NotesView) },
     ],
+    tabs: ['core.tab.home', 'core.tab.scene', 'host.tab.notes', '...'], // which show, in what order; '...' the rest
   });
 }
 

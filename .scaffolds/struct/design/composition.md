@@ -291,13 +291,14 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
 
 ```ts
 interface StructViewerSpec {
-  layout?: { mode?: 'auto' | 'desktop' | 'compact' | 'embedded'; start?: string; tabs?: Record<string, { dock?: string; order?: number }> };
+  layout?: { mode?: 'auto' | 'desktop' | 'compact' | 'embedded'; start?: string; tabs?: Record<string, { dock?: string }> };
   theme?: 'light' | 'dark' | 'auto';
   splash?: boolean;                   // the glass empty mark (the only splash); the URL's `splash=off` its only value
-  tabs: ViewerTab[];                  // Home, Scene, Selection, Snapshots, History, Settings, Help, …
-  cards: ViewerCard[];                // Export, Canvas, Story, Animation, …
-  toolbar: ToolbarItem[];             // command ids, grouped, with a face or a menu
-  places: PlaceContribution[];        // the built-ins' parts, in the one list of places an extension uses too (below)
+  places: PlaceContribution[];        // the one list of contributions: the built-ins' parts and extensions' (below)
+  tabs?: PlaceOrder;                  // which `rail-tab` entries show, in order: Home, Scene, Selection, Snapshots, '...'; History, Settings, Help
+  cards?: PlaceOrder;                 // which `card` entries: Export, Canvas, Story, Animation, '...'
+  toolbar?: PlaceOrder;               // which `canvas-toolbar` entries: the pill's items, '...'
+  // PlaceOrder = readonly string[]: ids; '...' every entry not named, in the places' order; omitted, ['...']
   editors: EditorContribution[];      // the one editor registry: by command, provider, field format, param type (commands.md)
   extensions?: (StructViewerExtension | LazyStructViewerExtension)[];
   overrides?: Record<string, null | object>;       // by part id
@@ -306,8 +307,14 @@ interface StructViewerSpec {
 
 - **Closed places**: one list, the places of [extensions.md](extensions.md) (The places), each a contract with an
   `id`, spelled once (`place: 'home-import'`). The viewer spec's `places` holds the built-ins' parts, an extension's viewer
-  part its own, in the same entries: the default UI has no place a custom one lacks. **Tabs and cards** may be added by
-  an extension (a console tab, a conditional tab shown only while its data is loaded, EC-209, a plot card). Why closed:
+  part its own, in the same entries: the default UI has no place a custom one lacks. **Tabs, cards and toolbar items**
+  are entries too (`rail-tab`, `card`, `canvas-toolbar`), added by an extension like any other (a console tab, a
+  conditional tab shown only while its data is loaded, EC-209, a plot card).
+- **One list of contributions, three lists of ids** (GATE 1, the author, 2026-11-25): `tabs`, `cards` and `toolbar`
+  say which entries of their place show and in what order, by id; `'...'` stands for every entry not named, in the
+  places' order, so an extension's tab shows without the host naming it; omitted, `['...']`. Every other place takes
+  the built-ins, then extensions' by order. Why: the rail, the cards and the pill are laid out by order and a host
+  rearranges them; a row or a section follows its context. An id no entry has fails creation (EC-221). Why closed:
   the default UI stays laid out by us; an extension never places a button where nothing expects one.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.selection`, `anvil.row.membrane`); `overrides` removes
   (`null`) or patches any by id; an override of an id nobody registers fails creation naming it (EC-221), except a
@@ -344,14 +351,16 @@ export async function exampleCustomUi() {
   });
   await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] });
 
-  // Or keep the default viewer and replace one part.
+  // Or keep the default viewer: two parts removed, a host tab added to the one list and shown after Scene.
+  const defaults = DefaultStructViewerSpec();
   await createStructViewer(plugin, el, {
-    ...DefaultStructViewerSpec(),
+    ...defaults,
     overrides: { 'core.tab.snapshots': null, 'core.toolbar.xr': null },
-    tabs: [
-      ...DefaultStructViewerSpec().tabs,
-      { id: 'host.tab.notes', title: 'Notes', icon: 'pencil', view: domView(NotesView) },
+    places: [
+      ...defaults.places,
+      { place: 'rail-tab', id: 'host.tab.notes', label: 'Notes', icon: 'pencil', view: domView(NotesView) },
     ],
+    tabs: ['core.tab.home', 'core.tab.scene', 'host.tab.notes', '...'], // which show, in what order; '...' the rest
   });
 }
 ```

@@ -20,9 +20,9 @@ export interface PlaceContext {
   readonly plugin: StructPlugin;
 }
 
-/** A structure's "Other" group row; `opens` names the view it has elsewhere (an async command allowed). */
-export interface SceneRowPlace<M = Readonly<Record<string, unknown>>> {
-  place: 'scene-row';
+/** A row of a structure's "Other" group; `opens` names the view it has elsewhere (an async command allowed). */
+export interface SceneOtherRowPlace<M = Readonly<Record<string, unknown>>> {
+  place: 'scene-other-row';
   id: string;
   when(ctx: PlaceContext & { structure: Ref; models: M }): boolean;
   label: string;
@@ -125,12 +125,17 @@ export interface LoadOptionPlace {
   fields?: Readonly<Record<string, ViewRenderer<PlaceContext>>>;
 }
 
-/** On the rail while `when` holds; always without one. Its own label is the tab's tooltip. */
+/**
+ * On the rail while `when` holds; always without one. Its own label is the tab's tooltip. Id `<owner>.tab.<name>`;
+ * `viewerSpec.tabs` orders it.
+ */
 export interface RailTabPlace {
   place: 'rail-tab';
   id: string;
   icon: IconName;
   label: string;
+  /** The rail's part: 'strip' (default) or the foot (History, Settings, Help); 'head' above the strip. */
+  rail?: 'head' | 'strip' | 'foot';
   when?(plugin: StructPlugin): boolean;
   openOnAppearance?: boolean;
   view: ViewRenderer<PlaceContext>;
@@ -196,12 +201,21 @@ export interface NodeMenuPlace {
   rows: readonly { label: string; when(node: Ref): boolean; command: string; args?(node: Ref): object }[];
 }
 
-/** An item of the canvas toolbar, in the pill or under More. */
+/**
+ * An item of the canvas toolbar, in the pill or under More: a command with a face, a menu of commands, or its own
+ * view. `viewerSpec.toolbar` orders it.
+ */
 export interface CanvasToolbarPlace {
   place: 'canvas-toolbar';
   id: string;
   title?: string;
-  view: ViewRenderer<PlaceContext>;
+  command?: string;
+  menu?: readonly string[];
+  /** Groups are told apart by hairlines in the pill. */
+  group?: string;
+  /** 'pill' (default), or under More. */
+  where?: 'pill' | 'more';
+  view?: ViewRenderer<PlaceContext>;
 }
 
 /**
@@ -209,7 +223,7 @@ export interface CanvasToolbarPlace {
  * entries).
  */
 export type PlaceContribution =
-  | SceneRowPlace
+  | SceneOtherRowPlace
   | InspectorSectionPlace
   | StagePanePlace
   | CardPlace
@@ -231,10 +245,10 @@ export type PlaceContribution =
   | NodeMenuPlace
   | CanvasToolbarPlace;
 
-/** A scene row with its extension's models typed. */
-export declare function sceneRow<M = Readonly<Record<string, unknown>>>(
-  row: Omit<SceneRowPlace<M>, 'place' | 'label'> & { label?: string },
-): SceneRowPlace;
+/** A scene "Other" row with its extension's models typed. */
+export declare function sceneOtherRow<M = Readonly<Record<string, unknown>>>(
+  row: Omit<SceneOtherRowPlace<M>, 'place' | 'label'> & { label?: string },
+): SceneOtherRowPlace;
 
 /**
  * The one editor registry, looked up in order: by command (its own form), by provider (a quick view and/or an editor:

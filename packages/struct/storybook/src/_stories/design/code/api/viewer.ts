@@ -11,13 +11,10 @@
 // the extensions design, the interaction design and the formats design (theirs).
 
 import type { MarkdownHost } from '@molstar/ui/components/markdown/markdown';
-import type { IconName } from '@molstar/ui/components/icon/icon';
-import type { ViewRenderer } from '@molstar/ui/dom';
 import type { ImageSizePreset } from './canvas.js';
 import type {
   EditorContribution,
   LazyStructViewerExtension,
-  PlaceContext,
   PlaceContribution,
   StructViewerExtension,
 } from './extensions.js';
@@ -26,31 +23,12 @@ import type { CanvasHost, StructPlugin, StructPluginOptions } from './plugin.js'
 import type { StructOrigin } from './security.js';
 import type { Ref, TargetInput } from './target.js';
 
-/** A rail tab: Home, Scene, Selection, Snapshots, History, Settings, Help, or a host's. Id `<owner>.tab.<name>`. */
-export interface ViewerTab {
-  id: string;
-  title: string;
-  icon: IconName;
-  view: ViewRenderer<PlaceContext>;
-  place?: 'head' | 'strip' | 'foot';
-}
-
-/** A card in the panel's place: Export, Canvas, Story, Animation, … */
-export interface ViewerCard {
-  id: string;
-  title: string;
-  view: ViewRenderer<PlaceContext>;
-}
-
-/** A toolbar item: a command id with a face, or a menu of them. */
-export interface ToolbarItem {
-  id: string;
-  command?: string;
-  menu?: readonly string[];
-  group?: string;
-  /** In the pill, or under More. */
-  where?: 'pill' | 'more';
-}
+/**
+ * Which entries of one place show and in what order, by id: `'...'` stands for every entry not named, in the places'
+ * order (the built-ins, then extensions'); without it only the named ones show. An id no entry has fails creation,
+ * a lazy extension's checked against its stub.
+ */
+export type PlaceOrder = readonly string[];
 
 export interface StructViewerSpec {
   layout?: {
@@ -58,7 +36,8 @@ export interface StructViewerSpec {
     mode?: 'auto' | 'desktop' | 'compact' | 'embedded';
     /** The tab open at start. */
     start?: string;
-    tabs?: Readonly<Record<string, { dock?: string; order?: number }>>;
+    /** A tab's dock (a shell group) by id; the order is `tabs`'s. */
+    tabs?: Readonly<Record<string, { dock?: string }>>;
     /** 720 (of the viewer's own width). */
     compactBelowPx?: number;
     /** 480 (of the viewer's height): a landscape phone is compact too. */
@@ -72,12 +51,22 @@ export interface StructViewerSpec {
   theme?: 'light' | 'dark' | 'auto';
   /** On: the glass empty mark (the only splash); the URL's `splash=off` its only value. */
   splash?: boolean;
-  /** Home, Scene, Selection, Snapshots; History, Settings, Help in the foot. */
-  tabs: ViewerTab[];
-  cards: ViewerCard[];
-  /** One pill: spin, mode · camera, expand · illumination, canvas settings · more. */
-  toolbar: ToolbarItem[];
-  /** The built-ins' parts in the one list of places an extension uses too; the built-ins, then extensions' by order. */
+  /**
+   * The rail's `rail-tab` entries: Home, Scene, Selection, Snapshots, `'...'`; History, Settings, Help in the foot.
+   * Omitted: `['...']`.
+   */
+  tabs?: PlaceOrder;
+  /** The `card` entries: Export, Canvas, Story, Animation, `'...'`. Omitted: `['...']`. */
+  cards?: PlaceOrder;
+  /**
+   * The `canvas-toolbar` entries, one pill: spin, mode · camera, expand · illumination, canvas settings · more (export,
+   * Measure, XR, `'...'`). Omitted: `['...']`.
+   */
+  toolbar?: PlaceOrder;
+  /**
+   * The one list of contributions, the built-ins' parts and an extension's alike; `tabs`, `cards` and `toolbar` say
+   * which of theirs show and in what order, every other place takes the built-ins, then extensions' by order.
+   */
   places: PlaceContribution[];
   /** The one editor registry. */
   editors: EditorContribution[];
