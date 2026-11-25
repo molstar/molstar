@@ -4,7 +4,7 @@
 - [x] GATE 0: the plan agreed, its seven questions answered (the author's words in the tick's commit) (this commit)
 
 <!-- Stage 1: the spike and the now rows (wave 1) -->
-- [ ] **SPIKE** (`briefs/spike.md`, strong) the engine wrapped headless and measured; the params, settle sources, bypassing reads and unused managers listed; nothing kept but the report
+- [x] **SPIKE** (report; timings re-run `9ffc3f139`) (`briefs/spike.md`, strong) the engine wrapped headless and measured; the params, settle sources, bypassing reads and unused managers listed; nothing kept but the report
 - [x] **UI-NOW** (`5f5d2a01c`) (`briefs/ui-now.md`, strong) `@molstar/ui`'s **now** rows: `run` with concurrency by effect, the field error, Back, a reactive view title, `ActionFooter`'s disabled reason, the safe inline-HTML parser
 - [x] **NAMES** (`0afc514a6`, `4e4c614e9`) (`briefs/names.md`, strong, review) the sheet of invented names with a recommendation each, the author's answer, applied to the designs, the code mocks and the Design pages
 
