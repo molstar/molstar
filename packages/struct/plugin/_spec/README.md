@@ -1056,7 +1056,9 @@ _HOVER writes this section._
 - **`plugin.models.camera`**: `view(id)` (`StructView.camera`, `CameraState`: position, target, up, field of view in
   degrees, projection, near, far, radius) and `history(id)`, per view. Commands write the engine's camera through its
   camera manager and the model follows; during gestures and Canvas3D's own transitions the model mirrors the camera on
-  each drawn frame (the engine has no hook to route a gesture through a model), written only when it moved.
+  each drawn frame (the engine has no hook to route a gesture through a model), compared in place with the engine
+  camera's state and written only when it moved: a still frame (TAA, illumination) allocates nothing in the plugin (the
+  bridge's events are made once). The guard: `npx vitest run -c packages/struct/plugin/vitest.perf.config.ts`.
 - **Every move a command makes** (`frame`, `reset`, `orient`, `back`, `set`) passes `config.camera.transition.easing`
   (`cubic-in-out`) with `config.camera.transition.durationMs` (250; a command's `durationMs` wins); never the engine's
   own default (linear). Under the device's reduced motion a move is a cut.

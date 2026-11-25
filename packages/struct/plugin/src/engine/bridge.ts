@@ -38,6 +38,11 @@ export interface EngineLogEntry {
 
 export type EngineCanvasEvent = { readonly kind: 'wake' } | { readonly kind: 'drew' } | { readonly kind: 'backend' };
 
+/** The events, made once: a frame's `drew` allocates nothing (plugin › Canvas › Performance). */
+const Wake: EngineCanvasEvent = { kind: 'wake' };
+const Drew: EngineCanvasEvent = { kind: 'drew' };
+const Backend: EngineCanvasEvent = { kind: 'backend' };
+
 const NoChange: EngineDataChange = { revision: 0, changed: [], removed: [] };
 
 export class EngineBridge {
@@ -153,19 +158,17 @@ export class EngineBridge {
     if (!canvas3d || this.disposed) return;
     this.canvasSubs.push(
       canvas3d.wake.subscribe(() => {
-        this._canvas.next({ kind: 'wake' });
+        this._canvas.next(Wake);
         this.notify();
       }),
     );
     this.canvasSubs.push(
       canvas3d.didDraw.subscribe(() => {
-        this._canvas.next({ kind: 'drew' });
+        this._canvas.next(Drew);
         this.notify();
       }),
     );
-    this.canvasSubs.push(
-      this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next({ kind: 'backend' })),
-    );
+    this.canvasSubs.push(this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next(Backend)));
   }
 
   unfollowCanvas() {

@@ -33,9 +33,9 @@ interface ViewCamera {
   pending?: Partial<Camera.Snapshot>;
 }
 
-/** What the model mirrors: the engine camera's snapshot and its clipping planes. */
+/** What the model mirrors: the engine camera's state (read in place) and its clipping planes. */
 export interface CameraSource {
-  getSnapshot(): Camera.Snapshot;
+  readonly state: Readonly<Camera.Snapshot>;
   readonly near: number;
   readonly far: number;
 }
@@ -68,10 +68,13 @@ export class CameraModel {
     return this.of(id).history.asReadonly;
   }
 
-  /** Mirrors the engine's camera; written only when it moved. */
+  /**
+   * Mirrors the engine's camera, compared in place: a still frame allocates nothing (plugin › Canvas › Performance);
+   * a new state only when it moved.
+   */
   sync(id: string | undefined, source: CameraSource) {
     const v = this.of(id);
-    const s = source.getSnapshot();
+    const s = source.state;
     if (sameState(v.state.value, s, source.near, source.far)) return;
     v.state.set(toCameraState(s, source.near, source.far));
   }
@@ -111,8 +114,8 @@ export class CameraModel {
   }
 }
 
-export function toCameraState(s: Camera.Snapshot, near: number, far: number): CameraState {
-  const v = (x: Vec3) => [x[0], x[1], x[2]] as const;
+export function toCameraState(s: Readonly<Camera.Snapshot>, near: number, far: number): CameraState {
+  const v = (x: Readonly<Vec3>) => [x[0], x[1], x[2]] as const;
   return {
     position: v(s.position),
     target: v(s.target),
@@ -136,10 +139,10 @@ export function fromCameraState(c: Partial<CameraState>): Partial<Camera.Snapsho
   return s;
 }
 
-const same3 = (a: readonly number[], b: Vec3) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+const same3 = (a: readonly number[], b: Readonly<Vec3>) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 /** Whether the model's state already says what the engine's camera does (read without allocating). */
-function sameState(c: CameraState, s: Camera.Snapshot, near: number, far: number) {
+function sameState(c: CameraState, s: Readonly<Camera.Snapshot>, near: number, far: number) {
   return (
     same3(c.position, s.position) &&
     same3(c.target, s.target) &&
