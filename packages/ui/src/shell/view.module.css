@@ -205,7 +205,7 @@
 
   /* A field at an end (a search) pads its own text: its box sits at the block edge, lined up with the sections'
      wells, and its text lands on the text column (styles §8.2). */
-  &:has(> input:first-child) {
+  &:has(> :is(input, textarea):first-child) {
     padding-inline-start: 0;
   }
 
@@ -215,14 +215,20 @@
     padding-inline-start: 0;
   }
 
-  &:has(> input:last-child) {
+  &:has(> :is(input, textarea):last-child) {
     padding-inline-end: 0;
   }
 
   /* A field takes the room the tools leave, as given: no wrapper (a wrapper would hide it from the rules above). */
-  & > input {
+  & > :is(input, textarea) {
     flex: 1;
     min-width: 0;
+  }
+
+  /* A field of several lines (a console's composer) grows the toolbar; its tools stay at its last line, where the
+     caret usually is, on the trailing column (styles §8.2). */
+  &:has(> textarea) {
+    align-items: end;
   }
 }
 

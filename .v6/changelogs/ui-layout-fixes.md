@@ -54,3 +54,4 @@
 - The icon set gains Lucide's `layout-list` (a list with pictures: an expanded list view's switch).
 - The glass wordmark can be made where there are no canvas paths (Node, jsdom): nothing is cut or drawn there.
 - A `fill` view's parts (its toolbar, the list under it) are two units apart, as a `ViewStack`'s blocks; so are `HistoryView`'s and `LogView`'s toolbar and their list: a hovered or picked row no longer touches the control above it.
+- A `ViewToolbar` takes a multi-line field as it takes an `input`: at its start its text is on the text column, it fills the room the tools leave, and the tools stay at its last line on the trailing column.

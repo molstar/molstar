@@ -202,17 +202,21 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   padding-inline: var(--msui-inner);
   display: flex;
 
-  &:has( > input:first-child), &:has( > button:first-child:not([data-icon-only])) {
+  &:has( > :is(input, textarea):first-child), &:has( > button:first-child:not([data-icon-only])) {
     padding-inline-start: 0;
   }
 
-  &:has( > input:last-child) {
+  &:has( > :is(input, textarea):last-child) {
     padding-inline-end: 0;
   }
 
-  & > input {
+  & > :is(input, textarea) {
     flex: 1;
     min-width: 0;
+  }
+
+  &:has( > textarea) {
+    align-items: end;
   }
 }
 
