@@ -135,8 +135,9 @@ export class SnapshotsModel {
       data: include.includes('data'),
       behavior: include.includes('behaviors'),
       componentManager: scene,
-      canvas3d: scene && !!this.engine.canvas3d,
-      canvas3dContext: scene && !!this.engine.canvas3d,
+      // the look travels as the canvas feature's custom state (through the look model); the device never
+      canvas3d: false,
+      canvas3dContext: false,
       interactivity: scene,
       // a camera only where a view is attached (headless, a step has none)
       camera: include.includes('camera') && !!this.engine.canvas3d,

@@ -34,7 +34,7 @@ export async function exampleCanvas(plugin: StructPlugin) {
     { size: { width: 180, height: 120, unit: 'mm', dpi: 600 } },
     { dryRun: true },
   );
-  // → { ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 48_217_680 } }
+  // → { ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 149_480_811 } } (the peak: the frame, the PNG rows, the deflate)
   if (plan.ok && plan.value) console.log(plan.value.tiles);
 
   return png;

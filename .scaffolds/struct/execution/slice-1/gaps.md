@@ -1,0 +1,15 @@
+# Gaps: slice-1
+
+Decisions made without the author (Running while the author is away) and questions for the next gate, each with
+its recommendation. The author answers "as recommended, except …".
+
+- **G-1 Tiled vs untiled compared by a tolerance** (CANVAS, 2026-11-25). On real hardware (Dawn, Metal) each tile's
+  own projection draws object edges a pixel apart: 0–10 pixels differ on most cases, 163–178 on the gradients, never
+  in a seam line. The test's "within one level a channel" became at most 0.1 % of pixels and 16 on any row or column.
+  **Recommended**: accept (an edge, not a seam); the tolerance stays in the test's comment.
+- **G-2 A tiled image drops an effect it cannot overlap** (CANVAS). At default zoom with targets capped at 4,096 the
+  default occlusion (32 Å) reaches past a tile's overlap, so a tiled 8,192² export turns occlusion off with a warning;
+  untiled images keep it. **Recommended**: accept for slice-1; slice-2 lifts it (a larger overlap or occlusion
+  computed once over the frame), in `packages/struct/TODO.md`.
+- **G-3 The minimal bound raised to +140 kB** (wave 4: HOVER's events and bindings in core, MolViewSpec's shared code,
+  Export in the minimal spec), the sizes rule. **Recommended**: noted; measured +137.4 kB.

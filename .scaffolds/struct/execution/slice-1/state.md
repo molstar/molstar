@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `599c9ef03`
+Branch: `struct-viewer`   Head: `7c0987e0a`
 
 ## Where it stands
 
@@ -9,13 +9,22 @@ Re-plan line.
 
 ## In progress
 
-- Wave 4: HOVER and DATA merged; CANVAS merging `struct-viewer` in, then a WebGPU variant of its image tests on Dawn (installed, the author: GL left to CI). Then ADAPTER with the MolViewSpec stories.
-- Test runs: only the touched folders, particle and Prism tests excluded (the author, 2026-11-25).
-- Merged: stage A; BEHAVIORS (design, `8293ae605`; the sheet answered "As recommended"); SEL (`145653331`); SESS (`74973beb8`); LOOK (`28e6504c9`); MOCK-B (`1d5f8204e`); BEHAVIORS-CODE (`649e1c0b3`): minimal +113.0 kB (≤ +120: 7 kB left).
+The author (2026-11-25, evening): "run the loop to the finalize step as overnight run, i will review the storybook,
+foldback, and slice 2 plan in the morning." The loop runs as Running while the author is away says: GATE 2 decided as
+recommended (listed in `gaps.md`), GATE 3 deferred, FINALIZE prepared for the author (foldback, record draft, slice-2's
+plan), not closed.
+
+Running (started 2026-11-25):
+- ADAPTER (`struct/adapter`, fast): the real plugin in the Storybook; the MolViewSpec stories (item 4).
+- CMD (`struct/cmd`, strong): started after DATA's merge.
+- SEQ (`struct/seq`, strong): started after CANVAS's merge (`@molstar/seqx-viewer` added to the plugin first).
+
+Test runs: only the touched folders, particle and Prism tests excluded (the author, 2026-11-25). Dawn is in
+`.cache/native` (WebGPU on Metal); native GL is left to CI.
 
 ## Next
 
-1. Wave 4: HOVER (bindings as a behavior), DATA (frame-on-load), CANVAS (the camera's `cubic-in-out`).
+1. CANVAS's merge; wave 5 (SEQ, VOLPART after CANVAS: both touch the engine's side) and wave 6 (TOOLS, EXTHOST), three at once; GATE 2 as recommended; FIX; MOCKS1, MOCKS2, EXAMPLES; NOVICE; MEASURE; FINALIZE prepared.
 
 ## Followups
 

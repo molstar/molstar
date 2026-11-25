@@ -18,6 +18,7 @@ import { type Placeholder, readCells, type SessionReader } from './read.js';
 import { refToId } from './ref-id.js';
 import { stepKeys } from './meta.js';
 import { stepEntry, stepNode } from './steps.js';
+import { looksOf } from './looks.js';
 
 export { stepKeys } from './meta.js';
 import type { SessionConfig, SessionLevel } from './types.js';
@@ -61,8 +62,11 @@ function sceneLevel(engine: PluginContext, w: SessionWriter): Node {
   const interactivity = encodeValue(engine.managers.interactivity.props, ctx);
   if (interactivity !== undefined) params.interactivity = interactivity;
   const looks: Node[] = [];
-  const props = engine.canvas3d ? encodeValue(engine.canvas3d.props, ctx) : undefined;
-  if (props !== undefined) looks.push({ kind: 'look', id: MainView, params: { props } });
+  // the look per view, never the device's settings
+  for (const [id, look] of Object.entries(looksOf(engine)?.read() ?? {})) {
+    const props = encodeValue(look, ctx);
+    if (props !== undefined) looks.push({ kind: 'look', id, params: { props } });
+  }
   return { kind: 'scene', params, ...(looks.length ? { children: looks } : {}) };
 }
 
@@ -138,8 +142,11 @@ export async function applySession(
   }
   if (scene?.params?.interactivity)
     engine.managers.interactivity.setProps(decodeValue(scene.params.interactivity, ctx) as never);
-  const look = scene?.children?.find((c) => c.kind === 'look' && c.id === MainView);
-  if (look?.params?.props && engine.canvas3d) engine.canvas3d.setProps(decodeValue(look.params.props, ctx) as never);
+  const looks = looksOf(engine);
+  for (const look of scene?.children ?? []) {
+    if (look.kind !== 'look' || !look.params?.props) continue;
+    await looks?.apply(look.id ?? MainView, decodeValue(look.params.props, ctx));
+  }
 
   const behaviors = child(root, 'behaviors');
   if (behaviors?.children?.length) {

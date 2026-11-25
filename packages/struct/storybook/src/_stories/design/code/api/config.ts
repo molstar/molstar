@@ -309,8 +309,8 @@ export interface StructPluginConfig {
     transition: {
       /** 250 ms; 0 is a cut; per command (`durationMs`). */
       durationMs: number;
-      /** 'ease-in-out'. */
-      easing: 'ease-in-out' | 'linear';
+      /** 'cubic-in-out'; any easing of `@molstar/core/math/easing` (the engine's linear default is never used). */
+      easing: 'cubic-in-out' | 'linear' | (string & {});
     };
     /** 20 moves. */
     historySize: number;
@@ -347,6 +347,8 @@ export interface StructPluginConfig {
       overlapPx: number;
       /** 'off': the effect off for this render, one warning. */
       untileable: 'off' | 'refuse';
+      /** 0: the device's render target; a cap below it. */
+      maxTargetPx: number;
     };
     crop: {
       /** 32 px a side. */

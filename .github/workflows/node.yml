@@ -136,7 +136,7 @@ jobs:
         # 16 GB at about 2 min; two workers
         run: |
           (while sleep 5; do echo "memory: $(free -m | awk 'NR==2 {print $3 " of " $2 " MB used"}')"; done) &
-          xvfb-run --auto-servernum pnpm native:run -- pnpm test:unit packages/plugin/headless packages/graphics \
+          xvfb-run --auto-servernum pnpm native:run -- pnpm test:unit packages/plugin/headless packages/graphics packages/struct/plugin/src/features/export \
             --testTimeout=180000 --hookTimeout=180000 --maxWorkers=2 --reporter=verbose
 
   types:

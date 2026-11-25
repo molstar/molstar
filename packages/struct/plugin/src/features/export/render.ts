@@ -1,0 +1,190 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The one image path (plugin › Canvas › Image, steps 2–5), loaded with the first image: render offscreen with the
+// engine's image pass at the frame's size (tiled past the render target's limit), the overlays drawn into the pixels,
+// crop, encode. The canvas, its props, the scene and the camera are untouched: the image pass is the export's own.
+
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import type { Canvas3D } from '@molstar/graphics/canvas3d/canvas3d';
+import { ImagePass, type ImageProps } from '@molstar/graphics/canvas3d/passes/image';
+import type { ImageRect } from '@molstar/graphics/canvas3d/passes/image-tiles';
+import { codedError } from '../../reporting/errors.js';
+import type { CanvasConfig } from '../canvas/config.js';
+import type { CanvasLook } from '../canvas/look.js';
+import type { ExportPlan, ImageRequest, ImageResult } from './plan.js';
+import { gridOf, type PlanEnv } from './plan.js';
+
+/** The image pass of each canvas, made once and kept (its targets are released after each render). */
+const Passes = new WeakMap<Canvas3D, ImagePass>();
+
+export interface RenderEnv extends PlanEnv {
+  readonly canvas3d: Canvas3D;
+  readonly config: CanvasConfig;
+  readonly look: CanvasLook;
+  /** Before each tile (`done` of `of`). */
+  onTile?(done: number, of: number): void;
+  /** An effect turned off for a tiled render: one warning. */
+  warn?(off: readonly string[]): void;
+}
+
+/** The image pass's props: the canvas's (the image as the canvas draws it), the look's background, the request's. */
+function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
+  const p = c.props;
+  const postprocessing = { ...p.postprocessing };
+  if (off.includes('bloom')) postprocessing.bloom = { name: 'off', params: {} };
+  if (off.includes('dof')) postprocessing.dof = { name: 'off', params: {} };
+  if (off.includes('occlusion')) postprocessing.occlusion = { name: 'off', params: {} };
+  if (off.includes('shadow')) postprocessing.shadow = { name: 'off', params: {} };
+  const iterations = Math.ceil(Math.log2(Math.max(1, env.config.illumination.exportIterations)));
+  return {
+    transparentBackground: req.transparent ?? env.look.background.transparent,
+    cameraHelper: {
+      ...p.camera.helper,
+      axes: req.overlays?.axes ? p.camera.helper.axes : { name: 'off', params: {} },
+      scale: req.overlays?.scale ? p.camera.helper.scale : { name: 'off', params: {} },
+    } as ImageProps['cameraHelper'],
+    multiSample: { ...p.multiSample, mode: 'on', reuseOcclusion: false },
+    postprocessing,
+    marking: { ...p.marking },
+    clipGhost: p.clipGhost,
+    dpoitIterations: p.dpoitIterations,
+    volumeResolutionScale: p.volumeResolutionScale,
+    illumination: {
+      ...p.illumination,
+      enabled: p.illumination.enabled && !off.includes('illumination'),
+      maxIterations: iterations,
+    },
+    // the look's background, never the one shown over it
+    renderer: {
+      ...p.renderer,
+      backgroundColor: env.look.background.color as ImageProps['renderer']['backgroundColor'],
+    },
+  };
+}
+
+/** The box of what is drawn: pixels not transparent, or not the background's color; the whole frame when empty. */
+export function contentBox(px: Uint8Array, w: number, h: number, background: number, transparent: boolean): ImageRect {
+  const br = (background >> 16) & 255;
+  const bg = (background >> 8) & 255;
+  const bb = background & 255;
+  let x0 = w;
+  let y0 = h;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < h; ++y)
+    for (let x = 0; x < w; ++x) {
+      const o = (y * w + x) * 4;
+      const drawn = transparent
+        ? px[o + 3] > 0
+        : Math.abs(px[o] - br) > 1 || Math.abs(px[o + 1] - bg) > 1 || Math.abs(px[o + 2] - bb) > 1;
+      if (!drawn) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  if (x1 < 0) return { x: 0, y: 0, width: w, height: h };
+  return { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+}
+
+function cropPixels(px: Uint8Array, w: number, r: ImageRect): Uint8Array {
+  const out = new Uint8Array(r.width * r.height * 4);
+  for (let j = 0; j < r.height; ++j) {
+    const src = ((r.y + j) * w + r.x) * 4;
+    out.set(px.subarray(src, src + r.width * 4), j * r.width * 4);
+  }
+  return out;
+}
+
+/** A crop box (fractions) in the frame's pixels: its edges rounded, clamped to the frame (never past it). */
+export function cropRegion(
+  box: { x: number; y: number; width: number; height: number },
+  w: number,
+  h: number,
+): ImageRect {
+  const x0 = Math.max(0, Math.min(w - 1, Math.round(box.x * w)));
+  const y0 = Math.max(0, Math.min(h - 1, Math.round(box.y * h)));
+  const x1 = Math.max(x0 + 1, Math.min(w, Math.round((box.x + box.width) * w)));
+  const y1 = Math.max(y0 + 1, Math.min(h, Math.round((box.y + box.height) * h)));
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/** At least `minPx` a side, grown about its center inside the frame. */
+function atLeast(r: ImageRect, w: number, h: number, minPx: number): ImageRect {
+  const grow = (start: number, size: number, max: number) => {
+    if (size >= minPx) return [start, size] as const;
+    const s = Math.min(Math.max(0, Math.round(start - (minPx - size) / 2)), max - minPx);
+    return [s, minPx] as const;
+  };
+  const [x, width] = grow(r.x, r.width, w);
+  const [y, height] = grow(r.y, r.height, h);
+  return { x, y, width, height };
+}
+
+async function encode(px: Uint8Array, w: number, h: number, req: ImageRequest): Promise<ImageResult> {
+  const format = req.format ?? 'png';
+  if (format === 'rgba') return px;
+  if (format === 'png') return (await import('./png.js')).encodePng(px, w, h);
+  // JPEG and WebP: the browser's encoder
+  const Offscreen = (globalThis as { OffscreenCanvas?: typeof OffscreenCanvas }).OffscreenCanvas;
+  if (!Offscreen)
+    throw codedError('struct.export.format-unsupported', `No ${format.toUpperCase()} encoder here: use png or rgba`);
+  const canvas = new Offscreen(w, h);
+  const c2d = canvas.getContext('2d')!;
+  c2d.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
+  return canvas.convertToBlob({
+    type: `image/${format}`,
+    ...(req.quality !== undefined ? { quality: req.quality } : {}),
+  });
+}
+
+/** Renders `plan` of `req`; aborted between tiles by the request's or the run's signal. */
+export async function renderImage(req: ImageRequest, plan: ExportPlan, env: RenderEnv, signal: AbortSignal) {
+  const c = env.canvas3d;
+  const { width: w, height: h } = plan;
+  const grid = gridOf(w, h, { ...env, maxTarget: ImagePass.maxTargetSize(c.graphics) });
+  let pass = Passes.get(c);
+  if (!pass) Passes.set(c, (pass = c.getImagePass({})));
+  // what a tiled render cannot draw, judged with the scene now (bloom's emissive mode)
+  pass.setProps(passProps(c, req, env, []));
+  // what cannot tile: the look's (judged with the scene now: bloom's emissive mode) and what reaches past the overlap
+  const off = grid.tiles > 1 ? [...new Set([...pass.untileableEffects(), ...grid.off])] : [];
+  if (off.length) {
+    if (env.config.export.tile.untileable === 'refuse')
+      throw codedError('struct.export.untileable', `A tiled image cannot draw ${off.join(', ')}`);
+    pass.setProps(passProps(c, req, env, off));
+    env.warn?.(off);
+  }
+  const box = typeof req.crop === 'object' ? req.crop : undefined;
+  const region = box ? cropRegion(box, w, h) : undefined;
+  c.commit(true);
+  await pass.updateBackground();
+  const pixels = await pass.getPixels(SyncRuntimeContext, w, h, {
+    ...(region ? { region } : {}),
+    maxTargetSize: grid.maxSide,
+    overlap: grid.overlap,
+    onTile: (done, of) => {
+      // the run ends `aborted` (its signal), between tiles
+      if (signal.aborted) throw new Error('Aborted');
+      env.onTile?.(done, of);
+    },
+  });
+  let { data, width, height } = pixels;
+  if (req.crop === 'auto') {
+    const transparent = req.transparent ?? env.look.background.transparent;
+    const r = atLeast(
+      contentBox(data, width, height, env.look.background.color, transparent),
+      width,
+      height,
+      env.config.export.crop.minPx,
+    );
+    data = cropPixels(data, width, r);
+    width = r.width;
+    height = r.height;
+  }
+  return { image: await encode(data, width, height, req), width, height, tiles: pixels.grid.tiles.length, off };
+}

@@ -24,7 +24,9 @@ const probeOf = (p: StructPlugin, id = 'probe') => (p.models as unknown as Recor
 const probeState = (m: StructModels) => (m as unknown as { probe: Probe }).probe.value as ReadonlyState<number>;
 const info = (p: StructPlugin, id: string) => p.behaviors.list().find((b) => b.id === id);
 /** The behaviors a test composed or registered (the built features' left out). */
-const listed = (p: StructPlugin) => p.behaviors.list().filter((b) => !['core', 'scene', 'camera'].includes(b.owner));
+// the built features' own behaviors are not what these tests register
+const listed = (p: StructPlugin) =>
+  p.behaviors.list().filter((b) => !['core', 'scene', 'canvas', 'camera'].includes(b.owner));
 const issues = (p: StructPlugin, code: string) => p.issues.value.filter((i) => i.code === code);
 
 let plugins: StructPlugin[] = [];
@@ -611,6 +613,7 @@ describe('the built reactions as behaviors', () => {
       ['core.behavior.keep-light', 'core', false],
       ['core.behavior.pointer-bindings', 'core', true],
       ['scene.behavior.properties-on-load', 'scene', false],
+      ['look.behavior.background-follows-ui', 'canvas', false],
       ['camera.behavior.frame-on-load', 'camera', true],
     ]);
   });

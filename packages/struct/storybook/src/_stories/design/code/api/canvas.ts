@@ -42,7 +42,8 @@ export interface CanvasLook {
     params?: object;
   };
   /** `fov` in degrees. */
-  camera: { projection: 'perspective' | 'orthographic'; fov: number; stereo: boolean };
+  /** Stereo is the device's (`DeviceSettings.stereo`). */
+  camera: { projection: 'perspective' | 'orthographic'; fov: number };
   clipping: { radius: number; far: number; minNear: number; radiusFactor: number };
 }
 
@@ -60,6 +61,7 @@ export interface DeviceSettings {
   renderWhileHidden: boolean;
   xr: 'auto' | 'always' | 'never';
   controls: { rotateSpeed: number; zoomSpeed: number; invert: boolean };
+  stereo: boolean;
 }
 
 /** `plugin.models.camera.view(id)` and `StructView.camera`: commands write it, it writes Canvas3D. */

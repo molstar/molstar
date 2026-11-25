@@ -8,9 +8,10 @@ for how. Every section a design names has its heading here; a section its area h
 
 - **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`,
   `behaviors` (plugin › Behaviors), `models`, `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`;
-  the areas add theirs (`events`, `targets`, `on`, `runTask`). Nothing public returns or accepts the engine, a cell, an
-  rxjs observable or an immutable.js value; the implementation's internals (`host`, `runner`, `log`) are the plugin's
-  own modules' and its tests'.
+  the areas add theirs (`events`, `targets`, `on`, `runTask`). A `StructView` is its `id`, `size`, `camera` (plugin ›
+  Canvas › Camera), `canvas` (its look) and `image()` (plugin › Canvas › Image). Nothing public returns or accepts the
+  engine, a cell, an rxjs observable or an immutable.js value; the implementation's internals (`host`, `runner`, `log`)
+  are the plugin's own modules' and its tests'.
 - **Entries**: `@molstar/struct-plugin` (the public surface, `src/index.ts`), `@molstar/struct-plugin/testing` (Node:
   `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/engine/canvas-host`
   (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules).
@@ -61,7 +62,10 @@ built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAsset
 run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
 context lists the composed built-ins (`composed`): the settings areas are their `settings` params, and every composed
 part's label lines (`labels`), and the pointer input's one hover registration (`input.registerHover`). `hover` (plugin ›
-Interaction) is in the default spec only: the minimal one has no hover.
+Interaction) is in the default spec only: the minimal one has no hover. The settings area of a feature is its id, or its
+`settingsArea` (the canvas feature's are `device`); two features giving one area fail creation,
+`struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export` (the export's rendering and
+encoders load with the first image).
 
 ### Parts
 
@@ -502,169 +506,178 @@ Every specific code the plugin raises (`StructCodeCatalog`, `src/reporting/codes
 raise only these, that a test raises each, and that this table lists each. Class `issue` is a log entry, `error` what
 creation, `attachCanvas` or `settle` reject with.
 
-| Code                                    | Class     | Message                                                                 | When                                                                                                                           |
-| --------------------------------------- | --------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `struct.compose.core-missing`           | error     | A spec needs the core feature first                                     | creation: `core` is not the first feature                                                                                      |
-| `struct.compose.duplicate-id`           | error     | Two parts have the id "{id}"                                            | creation: a feature or extension id twice (EC-12)                                                                              |
-| `struct.compose.missing-dependency`     | error     | "{id}" needs "{dependency}", which is not composed                      | creation: a dependency absent (EC-12)                                                                                          |
-| `struct.compose.cycle`                  | error     | Features depend on each other in a cycle: {ids}                         | creation: a dependency cycle (EC-12)                                                                                           |
-| `struct.compose.dependency-order`       | issue     | "{dependency}" was moved before "{id}", which needs it                  | creation: a dependency later in the list (a warning)                                                                           |
-| `struct.compose.unknown-override`       | error     | No part "{id}" to override                                              | creation: an override of an id nothing registers (EC-221)                                                                      |
-| `struct.compose.override-conflict`      | error     | The command "{id}" is overridden through "{a}" and "{b}"                | creation: two overrides name one command under two parts                                                                       |
-| `struct.compose.invalid-options`        | error     | "{id}" options: {problem}                                               | `Feature.with(options)`: options its params refuse; a behavior's override with params its params refuse                        |
-| `struct.compose.duplicate-model`        | error     | Two features give the model "{name}"                                    | creation: a model name twice                                                                                                   |
-| `struct.compose.duplicate-command`      | error     | The command "{id}" is registered by "{a}" and "{b}"                     | creation: a command id twice, naming both owners (EC-12)                                                                       |
-| `struct.compose.feature-failed`         | error     | "{id}" could not be created: {message}                                  | creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)                                       |
-| `struct.compose.engine-conflict`        | error     | Parts '{a}' and '{b}' set the engine's {what} differently               | creation: two parts list one behavior or config item with other values                                                         |
-| `struct.engine.init-failed`             | error     | The engine could not be created                                         | creation: the engine’s `init()` threw (its message as detail)                                                                  |
-| `struct.engine.error`                   | issue     | The engine reported an error                                            | an engine error log line (its message as detail)                                                                               |
-| `struct.engine.cell-failed`             | issue     | A step of the data failed                                               | an engine cell that failed (its error as detail)                                                                               |
-| `struct.view.unsupported`               | error     | At most {max} views can be attached                                     | `attachCanvas` past `config.views.max`, or an id attached already                                                              |
-| `struct.view.create-failed`             | error     | The canvas could not be made                                            | `attachCanvas`: the host’s canvas threw                                                                                        |
-| `struct.view.attach-failed`             | error     | The canvas could not be attached                                        | `attachCanvas`: the engine refused the canvas                                                                                  |
-| `struct.plugin.disposed`                | failed    | The plugin is disposed                                                  | a run after `dispose`                                                                                                          |
-| `struct.plugin.settle-timeout`          | error     | Not settled after {ms} ms: {pending}                                    | `settle` past its timeout, naming what is pending                                                                              |
-| `struct.command.effect`                 | issue     | "{id}" is a {effect} command but changed the document                   | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes                                |
-| `struct.command.needs-missing`          | blocked   | "{id}" needs {needs}                                                    | a need of the command is not composed (`data`: the needs)                                                                      |
-| `struct.history.nothing-to-undo`        | blocked   | Nothing to undo                                                         | `history.undo` with no step                                                                                                    |
-| `struct.history.nothing-to-redo`        | blocked   | Nothing to redo                                                         | `history.redo` with nothing undone                                                                                             |
-| `struct.history.not-in-history`         | not-found | That step is not in the history                                         | `history.go` to an unknown step                                                                                                |
-| `struct.history.latest`                 | blocked   | That is the latest step                                                 | `history.go` to the step already latest                                                                                        |
-| `struct.history.too-old`                | blocked   | Too old to undo                                                         | a step past the kept checkpoints (`config.history.limit`, EC-131)                                                              |
-| `struct.history.unsafe`                 | blocked   | Changed outside the history: cannot undo                                | a step before a change outside commands (EC-133)                                                                               |
-| `struct.history.checkpoints-dropped`    | issue     | Undo keeps the last {kept} steps: the scene is large                    | the checkpoints past `config.history.maxCheckpointBytes`, said once (EC-132)                                                   |
-| `struct.history.slow-step`              | issue     | Undoing "{label}" took {ms} ms                                          | a restore past `config.history.applyBudgetMs`                                                                                  |
-| `struct.scene.not-found`                | not-found | No {what} "{ref}"                                                       | a scene command names a node that is not there, or not of its kind                                                             |
-| `struct.target.unreadable`              | invalid   | "{text}" is not a keyword, a node or a MolScript query                  | a component reads text it cannot read without the target reader                                                                |
-| `struct.target.unknown-keyword`         | invalid   | No keyword "{keyword}"                                                  | a target names a keyword no component type has                                                                                 |
-| `struct.target.cannot-combine`          | invalid   | "{keyword}" cannot be combined                                          | a combination of a keyword with no query                                                                                       |
-| `struct.target.no-structure`            | failed    | No structure to apply it to                                             | a target with no current structure (F-STRUCT-8)                                                                                |
-| `struct.target.not-found`               | not-found | The target selects nothing                                              | a target that selects nothing where atoms are needed: a selection, a focus, a camera move (F-SEL-4)                            |
-| `struct.component.no-target`            | invalid   | Nothing to modify by                                                    | `component.modify` without a target                                                                                            |
-| `struct.target.invalid-query`           | invalid   | {language} query at {offset}: {error}                                   | query text that does not compile, explained with its position and never run (EC-5)                                             |
-| `struct.target.unknown-language`        | invalid   | No query language "{language}" is composed                              | a query in a language no composed feature brings                                                                               |
-| `struct.target.ambiguous`               | invalid   | It selects atoms in {count} structures: name one                        | a target meant for one structure resolving in several, on its field                                                            |
-| `struct.selection.empty`                | invalid   | Select something first                                                  | the live selection read where it is empty: named, made a component, measured (EC-70)                                           |
-| `struct.selection.no-history`           | invalid   | No earlier selection                                                    | `selection.previous` or `.restore` past the history                                                                            |
-| `struct.selection.no-named`             | not-found | No named selection "{name}"                                             | `selection.apply-named` or `.remove-named` of a name not saved                                                                 |
-| `struct.focus.none`                     | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
-| `struct.measurement.needs-atoms`        | invalid   | A {kind} needs {n} atoms                                                | points that are not single atoms, or too few added to the selection (F-MEAS-1)                                                 |
-| `struct.measurement.failed`             | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
-| `struct.structure.no-assembly`          | invalid   | "{label}" has no assembly "{id}"                                        | `structure.set-assembly` of an id the model lacks (`data.assemblies`)                                                          |
-| `struct.structure.no-model`             | invalid   | "{label}" has no model {index}                                          | `structure.set-model` past the trajectory                                                                                      |
-| `struct.structure.no-models`            | failed    | "{label}" has one model                                                 | `structure.set-model` of a structure with no trajectory of models                                                              |
-| `struct.structure.no-symmetry`          | invalid   | "{label}" has no "{symmetry}"                                           | `structure.set-symmetry` of a kind its model does not offer                                                                    |
-| `struct.structure.no-bonds`             | invalid   | No bonds "{provider}" for "{label}"                                     | `structure.set-bonds` of a provider not composed or not applicable (`data.providers`)                                          |
-| `struct.structure.no-unit-cell`         | failed    | "{label}" has no unit cell                                              | `structure.show-unit-cell` of a model without a cell                                                                           |
-| `struct.representation.unknown-type`    | invalid   | No representation type "{type}"                                         | `representation.set` of a type not composed                                                                                    |
-| `struct.representation.no-path`         | invalid   | No param "{path}"                                                       | `representation.update` of a path its params lack                                                                              |
-| `struct.view.none`                      | blocked   | No view is attached                                                     | a camera command headless                                                                                                      |
-| `struct.view.not-found`                 | not-found | No view "{view}"                                                        | a camera command naming a view other than the one there is                                                                     |
-| `struct.properties.failed`              | issue     | "{label}" failed: {message}                                             | a custom property that failed to compute or fetch (EC-262)                                                                     |
-| `struct.properties.unknown`             | issue     | No property "{id}"                                                      | a property no provider registers                                                                                               |
-| `struct.properties.not-applicable`      | issue     | "{label}" does not apply to "{structure}"                               | a property its provider refuses for that structure                                                                             |
-| `struct.properties.no-structure`        | issue     | No structure "{ref}"                                                    | a property asked of a structure that is not there                                                                              |
-| `struct.compose.assets-outside-policy`  | error     | "{id}" gives a read seam after the read policy: it would read around it | creation: a built-in's `assets` listed after the security feature's                                                            |
-| `struct.compose.policy-not-built-in`    | error     | The read policy "{id}" must be a built-in feature                       | creation: the security feature as an extension or a lazy part (it would read unjudged)                                         |
-| `struct.security.location-refused`      | issue     | {location}: {reason}                                                    | a read the policy refuses (scheme, host, private network, a body from a file)                                                  |
-| `struct.security.host-unconfirmed`      | issue     | The host {host} is not confirmed                                        | a file's host outside the list before Allow once, or after Cancel (EC-282)                                                     |
-| `struct.security.bound-exceeded`        | issue     | {what}: {size}, more than {bound}                                       | a size a file sets past its bound; a read past its time or size (EC-280, EC-287)                                               |
-| `struct.security.link-refused`          | failed    | runs `{id}`: not allowed from a description                             | a `link` run of a command not flagged safe, or past `linkCommands` (EC-284)                                                    |
-| `struct.security.redirect-refused`      | issue     | A redirect to a refused location: {reason}                              | a redirect hop judged as a new read and refused (EC-283)                                                                       |
-| `struct.security.credentials-refused`   | issue     | A location with credentials in it is not read                           | a location with a user or a password (EC-288)                                                                                  |
-| `struct.storage.unavailable`            | failed    | This browser does not keep data now                                     | a save when nothing can be kept; a storage that throws (said once, EC-243)                                                     |
-| `struct.storage.full`                   | failed    | Not kept: {store} holds {taken}                                         | a save past its store budget or a full storage (EC-291); a preference past its budget                                          |
-| `struct.storage.dropped`                | issue     | The kept {store} are not read; the defaults are used                    | a kept value of a newer or unknown version, or a migration that threw (EC-290)                                                 |
-| `struct.storage.confirm-required`       | invalid   | Forget everything asks first: run it with confirm                       | `storage.clear` run without `confirm` (its check refuses, `field: confirm`)                                                    |
-| `struct.storage.no-items`               | invalid   | {store} keeps no items to forget by id                                  | `storage.forget` of a preference store with an `id` (its check refuses, `field: id`)                                           |
-| `struct.settings.invalid`               | invalid   | Unknown settings area or value: {problem}                               | `settings.set` with an unknown area, name or a value out of range (EC-246)                                                     |
-| `struct.settings.dropped`               | issue     | The kept {area} settings no longer fit; the defaults are used           | a kept area its params refuse, at load                                                                                         |
-| --------------------------------------- | --------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------            |
-| `struct.session.source`                 | invalid   | One source, not {sources}                                               | `session.open` with no source or two (EC-246 style: the field names one)                                                       |
-| `struct.session.unsupported`            | invalid   | {what} is not here yet                                                  | `session.save` to storage, `session.open` from storage or a server (slice-2)                                                   |
-| `struct.session.unknown-level`          | invalid   | No level "{level}"                                                      | a save or a step naming a level the session has not                                                                            |
-| `struct.session.not-a-session`          | failed    | Not a session: {why}                                                    | open: the bytes are no session, v5 session or archive of one; nothing changes                                                  |
-| `struct.session.newer`                  | failed    | A session of version {version}: this viewer reads {ours}                | open: a newer major version; nothing changes                                                                                   |
-| `struct.session.invalid`                | failed    | The session is not valid: {first}                                       | open: an error other than an unknown kind (a duplicate id across the data level, a bad cell value); nothing changes            |
-| `struct.session.nothing-made`           | failed    | Nothing in the session could be made                                    | open: every cell a placeholder (held files live only in the archive form)                                                      |
-| `struct.session.too-large`              | failed    | The held files are {bytes} bytes, more than {max}                       | save: an archive past `config.session.maxHeldBytes`, naming the largest files                                                  |
-| `struct.session.confirm-required`       | invalid   | Clearing removes everything loaded: run it with confirm                 | `session.clear` without `confirm` while something is loaded                                                                    |
-| `struct.session.unknown-kind`           | issue     | "{kind}" is not in this composition: kept as a placeholder              | open: a kind the composition lacks (its subtree kept, saved back unchanged); save: a transformer id that is no kind            |
-| `struct.session.missing-asset`          | issue     | A file this session reads is not in it                                  | open: a held file missing (a tree form, an input not saved): the cell a placeholder                                            |
-| `struct.session.cell-failed`            | issue     | '{label}' could not be made                                             | open: a cell failed to build; the open goes on                                                                                 |
-| `struct.session.unknown-behavior`       | issue     | A behavior this session sets is not in this composition                 | open: a behavior setting for a behavior not composed                                                                           |
-| `struct.session.stale-step`             | issue     | The step "{key}" no longer applies to its base: retake it               | open: a step whose patch does not apply to its base                                                                            |
-| `struct.session.not-held`               | issue     | Held files are not in a tree                                            | save: the tree form with held files (they reopen only from an archive)                                                         |
-| `struct.session.unsaved-input`          | issue     | {n} inputs not saved: re-supplied on open                               | save: inputs saved "not saved" (`config.session.unsavedInputs`)                                                                |
-| `struct.session.param-dropped`          | issue     | A param of "{kind}" is not a value                                      | save: a param that is a function (an engine bug where it is a default)                                                         |
-| `struct.session.v5.unknown-transformer` | issue     | Cells of transformers this composition lacks were dropped: {list}       | v5: transformer ids no translator claims, with counts                                                                          |
-| `struct.session.v5.missing-asset`       | issue     | The file "{name}" is not in this session                                | v5: a file asset of a `.molj`, or one an archive lacks                                                                         |
-| `struct.session.v5.partial-camera`      | issue     | The camera lacks {fields}: the defaults used                            | v5: a camera with missing fields                                                                                               |
-| `struct.session.v5.dropped`             | issue     | {what} is not kept                                                      | v5: focus, selection bundles, host state no translator reads                                                                   |
-| `struct.snapshot.not-found`             | failed    | No step "{key}"                                                         | a snapshot command naming a key not in the story                                                                               |
-| `struct.snapshot.none`                  | blocked   | No steps in the story                                                   | a snapshot command that needs a step, with none                                                                                |
-| `struct.snapshot.nothing-removed`       | blocked   | Nothing to restore                                                      | `snapshot.restore-removed` with no removal                                                                                     |
-| `struct.snapshot.invalid-key`           | failed    | "{key}" is not a key                                                    | `snapshot.set-key` to a word that is no id                                                                                     |
-| `struct.snapshot.key-taken`             | failed    | A step "{key}" is there already                                         | `snapshot.set-key` to a key another step has                                                                                   |
-| `struct.snapshot.invalid-duration`      | invalid   | A duration is a number of milliseconds, or null                         | `snapshot.set-duration` with a negative or non-number `ms`                                                                     |
-| `struct.snapshot.confirm-required`      | invalid   | Clearing the story removes every step: run it with confirm              | `snapshot.clear` without `confirm` while steps exist                                                                           |
-| `struct.session.request-dropped`        | issue     | A URL's request headers or body are not saved                           | save: a URL asset with headers or a body, `config.session.keepRequestHeaders` off                                              |
-| `struct.session.v5.unknown-behavior`    | issue     | Settings of behaviors this viewer lacks were dropped: {ids}             | v5: behavior cells of transformers this process does not know                                                                  |
-| `struct.session.v5.unknown-link`        | issue     | Links and on-load commands this viewer cannot run stay text: {ids}      | v5: a description link or on-load command whose command is not registered                                                      |
-| `struct.snapshot.on-load-failed`        | issue     | The step "{key}" runs `{id}` on load: {message}                         | a step shown whose on-load command (run as `link`) failed or was refused                                                       |
-| `struct.snapshot.apply-failed`          | issue     | The step "{key}" could not be shown: {message}                          | playback: a step failed to show; playback stops                                                                                |
-| `struct.command.scope-widened`          | failed    | A run reading as "{from}" cannot read as "{to}"                         | `runs.narrow` to a scope that reads more than the lane run's, or outside a lane run                                            |
-| `struct.preset.unknown`                 | invalid   | No preset "{id}"                                                        | `structure.apply-preset` of an id the registry lacks                                                                           |
-| `struct.preset.not-applicable`          | invalid   | {reason}                                                                | a preset whose `applies` refuses a structure (its reason), a hierarchy preset on a loaded structure                            |
-| `struct.preset.wrapped`                 | failed    | "{id}" is an engine preset: it applies for real, with no preview        | a build or a dry run of a wrapped preset                                                                                       |
-| `struct.preset.failed`                  | failed    | The preset failed: {message}                                            | a preset whose build or apply threw (nothing is left changed)                                                                  |
-| `struct.preset.missing-type`            | issue     | No representation type "{type}": skipped                                | a preset naming a representation type not composed (a warning)                                                                 |
-| `struct.preset.missing-theme`           | issue     | No color theme "{name}": the representation's default is used           | a preset naming a color theme not composed (auto's quality theme without its extension; a warning)                             |
-| `struct.preset.no-title`                | invalid   | A saved preset needs a title                                            | `preset.save-current` with an empty title                                                                                      |
-| `struct.preset.not-kept`                | issue     | Not kept (no query to write them as): {labels}                          | `preset.save-current` of components whose targets do not generalize (info)                                                     |
-| `struct.preset.not-saved`               | not-found | No saved preset "{id}" of yours                                         | `preset.remove-saved` of an app preset or an unknown one                                                                       |
-| `struct.theme.unknown`                  | invalid   | No color theme "{name}"                                                 | `color-by` or a preview of a theme not composed                                                                                |
-| `struct.theme.not-applicable`           | invalid   | "{label}" does not apply here                                           | `color-by` of a theme that applies to none of the target structures (`data.field`), an annotation the structure lacks (EC-310) |
-| `struct.theme.no-representation`        | failed    | Nothing shown there to color                                            | `color-by` of a target with no representation                                                                                  |
-| `struct.theme.bad-palette`              | invalid   | No palette "{palette}"                                                  | `set-palette` of an unknown name or a list with a non-color                                                                    |
-| `struct.layer.bad-value`                | invalid   | A {kind} layer value is {what}                                          | a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)                                        |
-| `struct.layer.bad-target`               | invalid   | A layer holds a query, never atoms                                      | a layer over a bundle (a layer re-resolves on a structure change)                                                              |
-| `struct.layer.not-found`                | not-found | No style layer "{ref}"                                                  | a layer command naming a layer that is not there                                                                               |
-| `struct.layer.many`                     | issue     | {count} style layers on "{label}": many layers slow updates             | past `config.themes.layers.maxPerStructure` (a warning, never a refusal)                                                       |
-| `struct.look.bad-value`                 | invalid   | {problem}                                                               | `look.set` with an unknown key or a value its param refuses (`data.field`)                                                     |
-| `struct.behavior.threw`                 | issue     | "{id}" stopped: {message}                                               | a behavior threw in `register`, `update` or a handler: unregistered, listed `failed` (EC-382)                                  |
-| `struct.behavior.undeclared-trigger`    | issue     | "{id}" opened {trigger}, which it does not declare                      | a behavior opened a trigger it did not declare: listed `failed` (EC-389)                                                       |
-| `struct.behavior.duplicate-id`          | invalid   | A behavior "{id}" is registered already (by {owner})                    | `behavior.register` of an id registered (EC-388)                                                                               |
-| `struct.behavior.unknown`               | invalid   | No behavior "{id}"                                                      | `behavior.update`, `.set-enabled`, `.unregister` or `.reset` of an id not registered (`field: id`)                             |
-| `struct.behavior.invalid`               | invalid   | The params of "{id}": {problem}                                         | `behavior.update` or `.register` with params its params refuse, naming the field (EC-388)                                      |
-| `struct.behavior.depth`                 | issue     | Behaviors stopped {depth} runs deep from one occurrence: {ids}          | a chain of behaviors past `config.behaviors.maxDepth` (EC-387)                                                                 |
-| `struct.behavior.conflict`              | issue     | Behaviors {ids} all took {what}                                         | two gesture behaviors took one gesture: both ran, said once (EC-383)                                                           |
-| `struct.behavior.shadowed`              | issue     | "{id}" does not get {key}: "{by}" takes it first                        | a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)                                                |
-| `struct.behavior.listener-threw`        | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
-| `struct.data.source`                    | invalid   | One source: {problem}                                                   | a load with no source or two (EC-244): the field names the one at fault                                                        |
-| `struct.data.unknown-format`            | failed    | No reader for {what}: the known formats are {formats}                   | a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55)                       |
-| `struct.data.lazy-format`               | failed    | {format} is read by "{owner}", which is not loaded yet                  | a file of a lazy part's format before the extension host loads it (EC-54)                                                      |
-| `struct.data.unknown-source`            | invalid   | No database "{source}": {known}                                         | `data.load-entry` with a source `config.data.entries` lacks (`field: source`)                                                  |
-| `struct.data.no-hierarchy`              | failed    | No hierarchy preset "{id}": {ids}                                       | a structure load naming a hierarchy preset the loads do not build                                                              |
-| `struct.data.not-a-model`               | failed    | {format} is not a model or a topology                                   | `data.load-trajectory` whose model's format reads neither                                                                      |
-| `struct.data.not-coordinates`           | failed    | {format} is not coordinates                                             | `data.load-trajectory` whose coordinates' format is not a coordinates format                                                   |
-| `struct.data.load-failed`               | failed    | The load failed: {message}                                              | a command a load composes failed without a specific code                                                                       |
-| `struct.data.unknown-action`            | failed    | No load action "{action}": {known}                                      | `data.run-action` naming no engine action of the tree's root                                                                   |
-| `struct.data.unknown-provider`          | invalid   | No provider "{provider}": {known}                                       | `data.load-entry` with a provider its source's templates lack (`field: provider`)                                              |
-| `struct.data.bad-id`                    | invalid   | Not an entry id: "{id}" (letters, digits, \_ . - only)                  | `data.load-entry` with an id that would change the template's path, query or host (`field: ids`)                               |
-| `struct.data.origin-refused`            | failed    | An engine load action is not offered to a {origin} run                  | `data.run-action` from a `url`, `file` or `link` origin: an engine action may read around the read policy                      |
-| `struct.data.chunk-failed`              | failed    | The loader could not be fetched: {message}                              | the loads' lazy chunk failed to load; the next load fetches it again                                                           |
-| `struct.data.unsupported-file`          | issue     | {name}: {format} files do not open here yet                             | `data.load-files` with a SeqViewSpec, a script, or a format whose command is not composed; the rest load                       |
-| `struct.data.sessions-dropped`          | issue     | Opened {name} only: a session replaces what is loaded                   | `data.load-files` with several sessions: the first opens (EC-56)                                                               |
-| `struct.data.mvs-dropped`               | issue     | Opened {name} only: {count} more MolViewSpec files not opened           | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`                                         |
-| `struct.mvs.invalid`                    | failed    | Not a MolViewSpec: {message}                                            | `data.load-mvs` of a text or file that does not parse as a MolViewSpec (EC-58)                                                 |
-| `struct.trajectory.no-frame`            | failed    | {label} has no frame {frame}                                            | `trajectory.set-frame` past the frames                                                                                         |
-| `struct.trajectory.no-frames`           | failed    | {label} has no frames to play                                           | `trajectory.play` of a structure with one frame (EC-110)                                                                       |
-| `struct.trajectory.no-box`              | failed    | {label} has no periodic box                                             | `trajectory.set-periodic` of a structure whose frames have no box                                                              |
-| `struct.binding.missing-command`        | issue     | Pointer bindings skipped, their commands not composed: {bindings}       | a host's or a person's pointer bindings naming commands the composition lacks: one issue, again when the set changes (EC-390)  |
-| `struct.label.slow`                     | issue     | Label line "{id}" over {budget} ms {times} times: off for this session  | a label provider past `config.interaction.labels.budgetMs` three hovers in a row                                               |
-| `struct.pointer.hover-taken`            | issue     | "{owner}" cannot take the hover: "{by}" has it                          | a second hover sink registered with the pointer input: refused, the first keeps it                                             |
-| `struct.label.threw`                    | issue     | The label line "{id}" failed: {message}                                 | a label provider threw: its line is left out of that hover, said once per provider                                             |
+| Code                                     | Class     | Message                                                                 | When                                                                                                                           |
+| ---------------------------------------- | --------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `struct.compose.core-missing`            | error     | A spec needs the core feature first                                     | creation: `core` is not the first feature                                                                                      |
+| `struct.compose.duplicate-id`            | error     | Two parts have the id "{id}"                                            | creation: a feature or extension id twice (EC-12)                                                                              |
+| `struct.compose.missing-dependency`      | error     | "{id}" needs "{dependency}", which is not composed                      | creation: a dependency absent (EC-12)                                                                                          |
+| `struct.compose.cycle`                   | error     | Features depend on each other in a cycle: {ids}                         | creation: a dependency cycle (EC-12)                                                                                           |
+| `struct.compose.dependency-order`        | issue     | "{dependency}" was moved before "{id}", which needs it                  | creation: a dependency later in the list (a warning)                                                                           |
+| `struct.compose.unknown-override`        | error     | No part "{id}" to override                                              | creation: an override of an id nothing registers (EC-221)                                                                      |
+| `struct.compose.override-conflict`       | error     | The command "{id}" is overridden through "{a}" and "{b}"                | creation: two overrides name one command under two parts                                                                       |
+| `struct.compose.invalid-options`         | error     | "{id}" options: {problem}                                               | `Feature.with(options)`: options its params refuse; a behavior's override with params its params refuse                        |
+| `struct.compose.duplicate-settings-area` | error     | Two features give the settings area "{area}"                            | creation: two features with one `settingsArea` (or id)                                                                         |
+| `struct.compose.duplicate-model`         | error     | Two features give the model "{name}"                                    | creation: a model name twice                                                                                                   |
+| `struct.compose.duplicate-command`       | error     | The command "{id}" is registered by "{a}" and "{b}"                     | creation: a command id twice, naming both owners (EC-12)                                                                       |
+| `struct.compose.feature-failed`          | error     | "{id}" could not be created: {message}                                  | creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)                                       |
+| `struct.compose.engine-conflict`         | error     | Parts '{a}' and '{b}' set the engine's {what} differently               | creation: two parts list one behavior or config item with other values                                                         |
+| `struct.engine.init-failed`              | error     | The engine could not be created                                         | creation: the engine’s `init()` threw (its message as detail)                                                                  |
+| `struct.engine.error`                    | issue     | The engine reported an error                                            | an engine error log line (its message as detail)                                                                               |
+| `struct.engine.cell-failed`              | issue     | A step of the data failed                                               | an engine cell that failed (its error as detail)                                                                               |
+| `struct.view.unsupported`                | error     | At most {max} views can be attached                                     | `attachCanvas` past `config.views.max`, or an id attached already                                                              |
+| `struct.view.create-failed`              | error     | The canvas could not be made                                            | `attachCanvas`: the host’s canvas threw                                                                                        |
+| `struct.view.attach-failed`              | error     | The canvas could not be attached                                        | `attachCanvas`: the engine refused the canvas                                                                                  |
+| `struct.plugin.disposed`                 | failed    | The plugin is disposed                                                  | a run after `dispose`                                                                                                          |
+| `struct.plugin.settle-timeout`           | error     | Not settled after {ms} ms: {pending}                                    | `settle` past its timeout, naming what is pending                                                                              |
+| `struct.command.effect`                  | issue     | "{id}" is a {effect} command but changed the document                   | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes                                |
+| `struct.command.needs-missing`           | blocked   | "{id}" needs {needs}                                                    | a need of the command is not composed (`data`: the needs)                                                                      |
+| `struct.history.nothing-to-undo`         | blocked   | Nothing to undo                                                         | `history.undo` with no step                                                                                                    |
+| `struct.history.nothing-to-redo`         | blocked   | Nothing to redo                                                         | `history.redo` with nothing undone                                                                                             |
+| `struct.history.not-in-history`          | not-found | That step is not in the history                                         | `history.go` to an unknown step                                                                                                |
+| `struct.history.latest`                  | blocked   | That is the latest step                                                 | `history.go` to the step already latest                                                                                        |
+| `struct.history.too-old`                 | blocked   | Too old to undo                                                         | a step past the kept checkpoints (`config.history.limit`, EC-131)                                                              |
+| `struct.history.unsafe`                  | blocked   | Changed outside the history: cannot undo                                | a step before a change outside commands (EC-133)                                                                               |
+| `struct.history.checkpoints-dropped`     | issue     | Undo keeps the last {kept} steps: the scene is large                    | the checkpoints past `config.history.maxCheckpointBytes`, said once (EC-132)                                                   |
+| `struct.history.slow-step`               | issue     | Undoing "{label}" took {ms} ms                                          | a restore past `config.history.applyBudgetMs`                                                                                  |
+| `struct.scene.not-found`                 | not-found | No {what} "{ref}"                                                       | a scene command names a node that is not there, or not of its kind                                                             |
+| `struct.target.unreadable`               | invalid   | "{text}" is not a keyword, a node or a MolScript query                  | a component reads text it cannot read without the target reader                                                                |
+| `struct.target.unknown-keyword`          | invalid   | No keyword "{keyword}"                                                  | a target names a keyword no component type has                                                                                 |
+| `struct.target.cannot-combine`           | invalid   | "{keyword}" cannot be combined                                          | a combination of a keyword with no query                                                                                       |
+| `struct.target.no-structure`             | failed    | No structure to apply it to                                             | a target with no current structure (F-STRUCT-8)                                                                                |
+| `struct.target.not-found`                | not-found | The target selects nothing                                              | a target that selects nothing where atoms are needed: a selection, a focus, a camera move (F-SEL-4)                            |
+| `struct.component.no-target`             | invalid   | Nothing to modify by                                                    | `component.modify` without a target                                                                                            |
+| `struct.target.invalid-query`            | invalid   | {language} query at {offset}: {error}                                   | query text that does not compile, explained with its position and never run (EC-5)                                             |
+| `struct.target.unknown-language`         | invalid   | No query language "{language}" is composed                              | a query in a language no composed feature brings                                                                               |
+| `struct.target.ambiguous`                | invalid   | It selects atoms in {count} structures: name one                        | a target meant for one structure resolving in several, on its field                                                            |
+| `struct.selection.empty`                 | invalid   | Select something first                                                  | the live selection read where it is empty: named, made a component, measured (EC-70)                                           |
+| `struct.selection.no-history`            | invalid   | No earlier selection                                                    | `selection.previous` or `.restore` past the history                                                                            |
+| `struct.selection.no-named`              | not-found | No named selection "{name}"                                             | `selection.apply-named` or `.remove-named` of a name not saved                                                                 |
+| `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
+| `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | points that are not single atoms, or too few added to the selection (F-MEAS-1)                                                 |
+| `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
+| `struct.structure.no-assembly`           | invalid   | "{label}" has no assembly "{id}"                                        | `structure.set-assembly` of an id the model lacks (`data.assemblies`)                                                          |
+| `struct.structure.no-model`              | invalid   | "{label}" has no model {index}                                          | `structure.set-model` past the trajectory                                                                                      |
+| `struct.structure.no-models`             | failed    | "{label}" has one model                                                 | `structure.set-model` of a structure with no trajectory of models                                                              |
+| `struct.structure.no-symmetry`           | invalid   | "{label}" has no "{symmetry}"                                           | `structure.set-symmetry` of a kind its model does not offer                                                                    |
+| `struct.structure.no-bonds`              | invalid   | No bonds "{provider}" for "{label}"                                     | `structure.set-bonds` of a provider not composed or not applicable (`data.providers`)                                          |
+| `struct.structure.no-unit-cell`          | failed    | "{label}" has no unit cell                                              | `structure.show-unit-cell` of a model without a cell                                                                           |
+| `struct.representation.unknown-type`     | invalid   | No representation type "{type}"                                         | `representation.set` of a type not composed                                                                                    |
+| `struct.representation.no-path`          | invalid   | No param "{path}"                                                       | `representation.update` of a path its params lack                                                                              |
+| `struct.view.none`                       | blocked   | No view is attached                                                     | a camera command headless                                                                                                      |
+| `struct.view.not-found`                  | not-found | No view "{view}"                                                        | a camera command naming a view other than the one there is                                                                     |
+| `struct.properties.failed`               | issue     | "{label}" failed: {message}                                             | a custom property that failed to compute or fetch (EC-262)                                                                     |
+| `struct.properties.unknown`              | issue     | No property "{id}"                                                      | a property no provider registers                                                                                               |
+| `struct.properties.not-applicable`       | issue     | "{label}" does not apply to "{structure}"                               | a property its provider refuses for that structure                                                                             |
+| `struct.properties.no-structure`         | issue     | No structure "{ref}"                                                    | a property asked of a structure that is not there                                                                              |
+| `struct.compose.assets-outside-policy`   | error     | "{id}" gives a read seam after the read policy: it would read around it | creation: a built-in's `assets` listed after the security feature's                                                            |
+| `struct.compose.policy-not-built-in`     | error     | The read policy "{id}" must be a built-in feature                       | creation: the security feature as an extension or a lazy part (it would read unjudged)                                         |
+| `struct.security.location-refused`       | issue     | {location}: {reason}                                                    | a read the policy refuses (scheme, host, private network, a body from a file)                                                  |
+| `struct.security.host-unconfirmed`       | issue     | The host {host} is not confirmed                                        | a file's host outside the list before Allow once, or after Cancel (EC-282)                                                     |
+| `struct.security.bound-exceeded`         | issue     | {what}: {size}, more than {bound}                                       | a size a file sets past its bound; a read past its time or size (EC-280, EC-287)                                               |
+| `struct.security.link-refused`           | failed    | runs `{id}`: not allowed from a description                             | a `link` run of a command not flagged safe, or past `linkCommands` (EC-284)                                                    |
+| `struct.security.redirect-refused`       | issue     | A redirect to a refused location: {reason}                              | a redirect hop judged as a new read and refused (EC-283)                                                                       |
+| `struct.security.credentials-refused`    | issue     | A location with credentials in it is not read                           | a location with a user or a password (EC-288)                                                                                  |
+| `struct.storage.unavailable`             | failed    | This browser does not keep data now                                     | a save when nothing can be kept; a storage that throws (said once, EC-243)                                                     |
+| `struct.storage.full`                    | failed    | Not kept: {store} holds {taken}                                         | a save past its store budget or a full storage (EC-291); a preference past its budget                                          |
+| `struct.storage.dropped`                 | issue     | The kept {store} are not read; the defaults are used                    | a kept value of a newer or unknown version, or a migration that threw (EC-290)                                                 |
+| `struct.storage.confirm-required`        | invalid   | Forget everything asks first: run it with confirm                       | `storage.clear` run without `confirm` (its check refuses, `field: confirm`)                                                    |
+| `struct.storage.no-items`                | invalid   | {store} keeps no items to forget by id                                  | `storage.forget` of a preference store with an `id` (its check refuses, `field: id`)                                           |
+| `struct.settings.invalid`                | invalid   | Unknown settings area or value: {problem}                               | `settings.set` with an unknown area, name or a value out of range (EC-246)                                                     |
+| `struct.settings.dropped`                | issue     | The kept {area} settings no longer fit; the defaults are used           | a kept area its params refuse, at load                                                                                         |
+| ---------------------------------------  | --------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------            |
+| `struct.session.source`                  | invalid   | One source, not {sources}                                               | `session.open` with no source or two (EC-246 style: the field names one)                                                       |
+| `struct.session.unsupported`             | invalid   | {what} is not here yet                                                  | `session.save` to storage, `session.open` from storage or a server (slice-2)                                                   |
+| `struct.session.unknown-level`           | invalid   | No level "{level}"                                                      | a save or a step naming a level the session has not                                                                            |
+| `struct.session.not-a-session`           | failed    | Not a session: {why}                                                    | open: the bytes are no session, v5 session or archive of one; nothing changes                                                  |
+| `struct.session.newer`                   | failed    | A session of version {version}: this viewer reads {ours}                | open: a newer major version; nothing changes                                                                                   |
+| `struct.session.invalid`                 | failed    | The session is not valid: {first}                                       | open: an error other than an unknown kind (a duplicate id across the data level, a bad cell value); nothing changes            |
+| `struct.session.nothing-made`            | failed    | Nothing in the session could be made                                    | open: every cell a placeholder (held files live only in the archive form)                                                      |
+| `struct.session.too-large`               | failed    | The held files are {bytes} bytes, more than {max}                       | save: an archive past `config.session.maxHeldBytes`, naming the largest files                                                  |
+| `struct.session.confirm-required`        | invalid   | Clearing removes everything loaded: run it with confirm                 | `session.clear` without `confirm` while something is loaded                                                                    |
+| `struct.session.unknown-kind`            | issue     | "{kind}" is not in this composition: kept as a placeholder              | open: a kind the composition lacks (its subtree kept, saved back unchanged); save: a transformer id that is no kind            |
+| `struct.session.missing-asset`           | issue     | A file this session reads is not in it                                  | open: a held file missing (a tree form, an input not saved): the cell a placeholder                                            |
+| `struct.session.cell-failed`             | issue     | '{label}' could not be made                                             | open: a cell failed to build; the open goes on                                                                                 |
+| `struct.session.unknown-behavior`        | issue     | A behavior this session sets is not in this composition                 | open: a behavior setting for a behavior not composed                                                                           |
+| `struct.session.stale-step`              | issue     | The step "{key}" no longer applies to its base: retake it               | open: a step whose patch does not apply to its base                                                                            |
+| `struct.session.not-held`                | issue     | Held files are not in a tree                                            | save: the tree form with held files (they reopen only from an archive)                                                         |
+| `struct.session.unsaved-input`           | issue     | {n} inputs not saved: re-supplied on open                               | save: inputs saved "not saved" (`config.session.unsavedInputs`)                                                                |
+| `struct.session.param-dropped`           | issue     | A param of "{kind}" is not a value                                      | save: a param that is a function (an engine bug where it is a default)                                                         |
+| `struct.session.v5.unknown-transformer`  | issue     | Cells of transformers this composition lacks were dropped: {list}       | v5: transformer ids no translator claims, with counts                                                                          |
+| `struct.session.v5.missing-asset`        | issue     | The file "{name}" is not in this session                                | v5: a file asset of a `.molj`, or one an archive lacks                                                                         |
+| `struct.session.v5.partial-camera`       | issue     | The camera lacks {fields}: the defaults used                            | v5: a camera with missing fields                                                                                               |
+| `struct.session.v5.dropped`              | issue     | {what} is not kept                                                      | v5: focus, selection bundles, host state no translator reads                                                                   |
+| `struct.snapshot.not-found`              | failed    | No step "{key}"                                                         | a snapshot command naming a key not in the story                                                                               |
+| `struct.snapshot.none`                   | blocked   | No steps in the story                                                   | a snapshot command that needs a step, with none                                                                                |
+| `struct.snapshot.nothing-removed`        | blocked   | Nothing to restore                                                      | `snapshot.restore-removed` with no removal                                                                                     |
+| `struct.snapshot.invalid-key`            | failed    | "{key}" is not a key                                                    | `snapshot.set-key` to a word that is no id                                                                                     |
+| `struct.snapshot.key-taken`              | failed    | A step "{key}" is there already                                         | `snapshot.set-key` to a key another step has                                                                                   |
+| `struct.snapshot.invalid-duration`       | invalid   | A duration is a number of milliseconds, or null                         | `snapshot.set-duration` with a negative or non-number `ms`                                                                     |
+| `struct.snapshot.confirm-required`       | invalid   | Clearing the story removes every step: run it with confirm              | `snapshot.clear` without `confirm` while steps exist                                                                           |
+| `struct.session.request-dropped`         | issue     | A URL's request headers or body are not saved                           | save: a URL asset with headers or a body, `config.session.keepRequestHeaders` off                                              |
+| `struct.session.v5.unknown-behavior`     | issue     | Settings of behaviors this viewer lacks were dropped: {ids}             | v5: behavior cells of transformers this process does not know                                                                  |
+| `struct.session.v5.unknown-link`         | issue     | Links and on-load commands this viewer cannot run stay text: {ids}      | v5: a description link or on-load command whose command is not registered                                                      |
+| `struct.snapshot.on-load-failed`         | issue     | The step "{key}" runs `{id}` on load: {message}                         | a step shown whose on-load command (run as `link`) failed or was refused                                                       |
+| `struct.snapshot.apply-failed`           | issue     | The step "{key}" could not be shown: {message}                          | playback: a step failed to show; playback stops                                                                                |
+| `struct.command.scope-widened`           | failed    | A run reading as "{from}" cannot read as "{to}"                         | `runs.narrow` to a scope that reads more than the lane run's, or outside a lane run                                            |
+| `struct.preset.unknown`                  | invalid   | No preset "{id}"                                                        | `structure.apply-preset` of an id the registry lacks                                                                           |
+| `struct.preset.not-applicable`           | invalid   | {reason}                                                                | a preset whose `applies` refuses a structure (its reason), a hierarchy preset on a loaded structure                            |
+| `struct.preset.wrapped`                  | failed    | "{id}" is an engine preset: it applies for real, with no preview        | a build or a dry run of a wrapped preset                                                                                       |
+| `struct.preset.failed`                   | failed    | The preset failed: {message}                                            | a preset whose build or apply threw (nothing is left changed)                                                                  |
+| `struct.preset.missing-type`             | issue     | No representation type "{type}": skipped                                | a preset naming a representation type not composed (a warning)                                                                 |
+| `struct.preset.missing-theme`            | issue     | No color theme "{name}": the representation's default is used           | a preset naming a color theme not composed (auto's quality theme without its extension; a warning)                             |
+| `struct.preset.no-title`                 | invalid   | A saved preset needs a title                                            | `preset.save-current` with an empty title                                                                                      |
+| `struct.preset.not-kept`                 | issue     | Not kept (no query to write them as): {labels}                          | `preset.save-current` of components whose targets do not generalize (info)                                                     |
+| `struct.preset.not-saved`                | not-found | No saved preset "{id}" of yours                                         | `preset.remove-saved` of an app preset or an unknown one                                                                       |
+| `struct.theme.unknown`                   | invalid   | No color theme "{name}"                                                 | `color-by` or a preview of a theme not composed                                                                                |
+| `struct.theme.not-applicable`            | invalid   | "{label}" does not apply here                                           | `color-by` of a theme that applies to none of the target structures (`data.field`), an annotation the structure lacks (EC-310) |
+| `struct.theme.no-representation`         | failed    | Nothing shown there to color                                            | `color-by` of a target with no representation                                                                                  |
+| `struct.theme.bad-palette`               | invalid   | No palette "{palette}"                                                  | `set-palette` of an unknown name or a list with a non-color                                                                    |
+| `struct.layer.bad-value`                 | invalid   | A {kind} layer value is {what}                                          | a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)                                        |
+| `struct.layer.bad-target`                | invalid   | A layer holds a query, never atoms                                      | a layer over a bundle (a layer re-resolves on a structure change)                                                              |
+| `struct.layer.not-found`                 | not-found | No style layer "{ref}"                                                  | a layer command naming a layer that is not there                                                                               |
+| `struct.layer.many`                      | issue     | {count} style layers on "{label}": many layers slow updates             | past `config.themes.layers.maxPerStructure` (a warning, never a refusal)                                                       |
+| `struct.look.bad-value`                  | invalid   | {problem}                                                               | `look.set` with an unknown key or a value its param refuses (`data.field`)                                                     |
+| `struct.behavior.threw`                  | issue     | "{id}" stopped: {message}                                               | a behavior threw in `register`, `update` or a handler: unregistered, listed `failed` (EC-382)                                  |
+| `struct.behavior.undeclared-trigger`     | issue     | "{id}" opened {trigger}, which it does not declare                      | a behavior opened a trigger it did not declare: listed `failed` (EC-389)                                                       |
+| `struct.behavior.duplicate-id`           | invalid   | A behavior "{id}" is registered already (by {owner})                    | `behavior.register` of an id registered (EC-388)                                                                               |
+| `struct.behavior.unknown`                | invalid   | No behavior "{id}"                                                      | `behavior.update`, `.set-enabled`, `.unregister` or `.reset` of an id not registered (`field: id`)                             |
+| `struct.behavior.invalid`                | invalid   | The params of "{id}": {problem}                                         | `behavior.update` or `.register` with params its params refuse, naming the field (EC-388)                                      |
+| `struct.behavior.depth`                  | issue     | Behaviors stopped {depth} runs deep from one occurrence: {ids}          | a chain of behaviors past `config.behaviors.maxDepth` (EC-387)                                                                 |
+| `struct.behavior.conflict`               | issue     | Behaviors {ids} all took {what}                                         | two gesture behaviors took one gesture: both ran, said once (EC-383)                                                           |
+| `struct.behavior.shadowed`               | issue     | "{id}" does not get {key}: "{by}" takes it first                        | a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)                                                |
+| `struct.behavior.listener-threw`         | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
+| `struct.data.source`                     | invalid   | One source: {problem}                                                   | a load with no source or two (EC-244): the field names the one at fault                                                        |
+| `struct.data.unknown-format`             | failed    | No reader for {what}: the known formats are {formats}                   | a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55)                       |
+| `struct.data.lazy-format`                | failed    | {format} is read by "{owner}", which is not loaded yet                  | a file of a lazy part's format before the extension host loads it (EC-54)                                                      |
+| `struct.data.unknown-source`             | invalid   | No database "{source}": {known}                                         | `data.load-entry` with a source `config.data.entries` lacks (`field: source`)                                                  |
+| `struct.data.no-hierarchy`               | failed    | No hierarchy preset "{id}": {ids}                                       | a structure load naming a hierarchy preset the loads do not build                                                              |
+| `struct.data.not-a-model`                | failed    | {format} is not a model or a topology                                   | `data.load-trajectory` whose model's format reads neither                                                                      |
+| `struct.data.not-coordinates`            | failed    | {format} is not coordinates                                             | `data.load-trajectory` whose coordinates' format is not a coordinates format                                                   |
+| `struct.data.load-failed`                | failed    | The load failed: {message}                                              | a command a load composes failed without a specific code                                                                       |
+| `struct.data.unknown-action`             | failed    | No load action "{action}": {known}                                      | `data.run-action` naming no engine action of the tree's root                                                                   |
+| `struct.data.unknown-provider`           | invalid   | No provider "{provider}": {known}                                       | `data.load-entry` with a provider its source's templates lack (`field: provider`)                                              |
+| `struct.data.bad-id`                     | invalid   | Not an entry id: "{id}" (letters, digits, \_ . - only)                  | `data.load-entry` with an id that would change the template's path, query or host (`field: ids`)                               |
+| `struct.data.origin-refused`             | failed    | An engine load action is not offered to a {origin} run                  | `data.run-action` from a `url`, `file` or `link` origin: an engine action may read around the read policy                      |
+| `struct.data.chunk-failed`               | failed    | The loader could not be fetched: {message}                              | the loads' lazy chunk failed to load; the next load fetches it again                                                           |
+| `struct.data.unsupported-file`           | issue     | {name}: {format} files do not open here yet                             | `data.load-files` with a SeqViewSpec, a script, or a format whose command is not composed; the rest load                       |
+| `struct.data.sessions-dropped`           | issue     | Opened {name} only: a session replaces what is loaded                   | `data.load-files` with several sessions: the first opens (EC-56)                                                               |
+| `struct.data.mvs-dropped`                | issue     | Opened {name} only: {count} more MolViewSpec files not opened           | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`                                         |
+| `struct.mvs.invalid`                     | failed    | Not a MolViewSpec: {message}                                            | `data.load-mvs` of a text or file that does not parse as a MolViewSpec (EC-58)                                                 |
+| `struct.trajectory.no-frame`             | failed    | {label} has no frame {frame}                                            | `trajectory.set-frame` past the frames                                                                                         |
+| `struct.trajectory.no-frames`            | failed    | {label} has no frames to play                                           | `trajectory.play` of a structure with one frame (EC-110)                                                                       |
+| `struct.trajectory.no-box`               | failed    | {label} has no periodic box                                             | `trajectory.set-periodic` of a structure whose frames have no box                                                              |
+| `struct.canvas.unknown-item`             | invalid   | No look item "{item}"                                                   | `canvas.set` naming a section or item the look lacks (`data.allowed`)                                                          |
+| `struct.export.bad-size`                 | invalid   | No image size "{size}"                                                  | `export.image` with a size not offered, or under `config.export.crop.minPx` a side                                             |
+| `struct.export.too-large`                | invalid   | {width} × {height} is past the bound of {maxPixels} pixels              | `export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)                     |
+| `struct.export.bad-crop`                 | invalid   | A crop is a box inside the frame, at least {minPx} px a side            | `export.image` with a crop outside the frame or under `config.export.crop.minPx`                                               |
+| `struct.export.untileable`               | invalid   | A tiled image cannot draw {off}                                         | `export.image` tiled with bloom, depth of field or illumination on and `config.export.tile.untileable`: `refuse`               |
+| `struct.export.busy`                     | blocked   | An image is being exported                                              | `export.image` while one runs and `config.export.queue`: `refuse`                                                              |
+| `struct.export.effects-off`              | issue     | Turned off for a tiled image: {off}                                     | a tiled `export.image` with effects that cannot tile (`config.export.tile.untileable`: `off`), once                            |
+| `struct.export.format-unsupported`       | failed    | No {format} encoder here: use png or rgba                               | `export.image` as JPEG or WebP where the platform has no encoder (Node)                                                        |
+| `struct.binding.missing-command`         | issue     | Pointer bindings skipped, their commands not composed: {bindings}       | a host's or a person's pointer bindings naming commands the composition lacks: one issue, again when the set changes (EC-390)  |
+| `struct.label.slow`                      | issue     | Label line "{id}" over {budget} ms {times} times: off for this session  | a label provider past `config.interaction.labels.budgetMs` three hovers in a row                                               |
+| `struct.pointer.hover-taken`             | issue     | "{owner}" cannot take the hover: "{by}" has it                          | a second hover sink registered with the pointer input: refused, the first keeps it                                             |
+| `struct.label.threw`                     | issue     | The label line "{id}" failed: {message}                                 | a label provider threw: its line is left out of that hover, said once per provider                                             |
 
 ## Errors
 
@@ -729,69 +742,74 @@ The core's `config.<area>.<item>` (`CoreConfig`, `src/config.ts`); each area's t
 defaults `DefaultStructPluginConfig()` at its merge. A spec's patch is applied by item at any depth (lists and functions
 whole).
 
-| Item                                                         | Default                                                                                                                     |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`     | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                                                                |
-| `config.views.max`, `defaultId`                              | 1; `'main'`                                                                                                                 |
-| `config.engine.behaviors`                                    | `'features'`                                                                                                                |
-| `config.history.limit`                                       | 10 steps keep their checkpoint                                                                                              |
-| `config.history.maxCheckpointBytes`                          | 200 MB, estimated retained heap                                                                                             |
-| `config.history.applyBudgetMs`                               | 500                                                                                                                         |
-| `config.preview.maxAtoms`                                    | 500,000                                                                                                                     |
-| `config.keybindings`                                         | none                                                                                                                        |
-| `config.commands.checkEffects`                               | on, unless a production build                                                                                               |
-| `config.behaviors.maxDepth`                                  | 8 runs deep from one occurrence (plugin › Behaviors › Origin)                                                               |
-| `config.reporting.tasks.showAfterMs`                         | 500                                                                                                                         |
-| `config.reporting.log.max`, `debug`, `mergeRepeats`          | 1,000; off; `'per-run'`                                                                                                     |
-| `config.reporting.toast.minSeverity`, `holdMs`               | `'warning'`; 4,000                                                                                                          |
-| `config.scene.current.rule`                                  | `named`, `focused`, `selection`, `visible`                                                                                  |
-| `config.scene.facts.lazy`                                    | true                                                                                                                        |
-| `config.scene.visibilityUndoable`                            | true                                                                                                                        |
-| `config.scene.switch.emptyComponents`                        | `keep`                                                                                                                      |
-| `config.component.fromSelection.maxRanges`                   | 1,000                                                                                                                       |
-| `config.component.reresolveOnFrame`                          | false                                                                                                                       |
-| `config.camera.historySize`                                  | 20                                                                                                                          |
-| `config.camera.durationMs`                                   | 250                                                                                                                         |
-| `config.security.host`                                       | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                    |
-| `config.security.app`, `embedded`, `node`, `test`            | plugin › Security › Defaults                                                                                                |
-| `config.security.base`, `root`, `dataUrlMaxBytes`            | none; none; 16 MB                                                                                                           |
-| `config.security.bounds.*`, `linkCommands`                   | plugin › Security › Bounds; `'safe'`                                                                                        |
-| `config.persist.*`                                           | plugin › Persistence › Stores (sessions off, the restore's switch `core.behavior.keep-light`, `crossTab: 'reread'`, 500 ms) |
-| `config.targets.numbering`, `defaultLanguage`                | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                                                                 |
-| `config.targets.ambiguous`, `cache.size`                     | `'ask'`; 256 resolved targets                                                                                               |
-| `config.selection.historySize`, `additions.limit`            | 10; 64                                                                                                                      |
-| `config.selection.saveNamed.onExisting`, `measureFrom`       | `'replace'`; `'additions'`                                                                                                  |
-| `config.selection.aroundRadius`                              | 5 Å                                                                                                                         |
-| `config.interaction.clickMode`, `granularity.select`         | `'interact'`; `'residue'` (the selection's; the rest of `interaction` is the interaction's, `src/events/config.ts`)         |
-| `config.interaction.granularity.hover`, `focus`              | `'residue'`; `'residue'` (plugin › Interaction › Granularity)                                                               |
-| `config.interaction.granularity.measure`, `lasso`            | `'element'`; `'residue'`                                                                                                    |
-| `config.interaction.clickSlopPx`                             | 4 px; 10 on touch (`pointer`, `touch`)                                                                                      |
-| `config.interaction.labels.maxLines`, `formats`, `budgetMs`  | 6; `text`, `html`, `markdown`; 2 ms                                                                                         |
-| `config.interaction.labels.delayMs`, `priority`              | the core's 0, the extensions' 120 ms; each provider's own                                                                   |
-| `config.interaction.channels.<name>.priority`, `.color`      | hover 50, link 45, preview 40, measurement 35, search 30, marks 10; the theme's                                             |
-| `config.interaction.marks.tones`                             | the theme's two                                                                                                             |
-| `config.interaction.touch.holdMs`, `hover`, `plot.click`     | 400; `'hold'`; `'select'` (the viewer's)                                                                                    |
-| `config.events.doubleClick`, `doubleClickMs`                 | `'immediate'`; 300                                                                                                          |
-| `config.focus.history.limit`, `radius`, `frame`              | 10; 5 Å; on                                                                                                                 |
-| `config.session.form`, `maxHeldBytes`, `include`             | `'auto'` (an archive when a file is held); 1 GiB; every level                                                               |
-| `config.session.stepForm`, `fullRatio`                       | `'patch'`; 0.5 of the base's nodes                                                                                          |
-| `config.session.encoding`, `inlineMaxBytes`                  | `'auto'` (MessagePack past it); 64 kB                                                                                       |
-| `config.session.unsavedInputs`, `keepRequestHeaders`         | `'asset'` (`'placeholder'`: saved "not saved"); false                                                                       |
-| `config.snapshot.include`, `playDelayMs`, `restoreMs`        | data, scene, camera; 1,500; 5,000                                                                                           |
-| `config.presets.defaultRepresentation`, `defaultHierarchy`   | `'auto'`; `'default'` (a load's)                                                                                            |
-| `config.presets.auto.sizeThresholds`, `gapRatio`             | `'engine'`; 3 residues per gap                                                                                              |
-| `config.presets.auto.qualityTheme`, `qualityThemeName`       | on; `'plddt-confidence'`                                                                                                    |
-| `config.presets.applyMode`, `preview`                        | `'keep-mine'`; on                                                                                                           |
-| `config.presets.saved`, `omit`                               | none; none                                                                                                                  |
-| `config.themes.palette.default`, `legacy`                    | `'default'`; `'standard'`                                                                                                   |
-| `config.themes.swatches.extra`                               | white, light grey, grey, dark grey, black                                                                                   |
-| `config.themes.preview.maxElements`, `budgetMs`, `cacheSize` | 512; 4; 256                                                                                                                 |
-| `config.themes.layers.maxPerStructure`, `samePlace`          | 64 (a warning); `'replace'`                                                                                                 |
-| `config.themes.someApplicable`, `annotations`                | `'listed'`; uncertainty, secondary structure, sequence, residue name                                                        |
-| `config.data.providers.pdb`, `entries`, `minIdLength`        | `'pdbe'`; PDB (PDBe, RCSB), PDB-IHM, AlphaFold DB, Model Archive as URL templates; 4 (EC-53)                                |
-| `config.files.mvsMultiple`                                   | `'merge'` (the later files' steps appended)                                                                                 |
-| `config.mvs.extensions`                                      | on (read by the MolViewSpec feature)                                                                                        |
-| `config.trajectory.mode`, `secondsPerPass`                   | `'loop'`; 5                                                                                                                 |
+| Item                                                                     | Default                                                                                                                     |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`                 | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                                                                |
+| `config.views.max`, `defaultId`                                          | 1; `'main'`                                                                                                                 |
+| `config.engine.behaviors`                                                | `'features'`                                                                                                                |
+| `config.history.limit`                                                   | 10 steps keep their checkpoint                                                                                              |
+| `config.history.maxCheckpointBytes`                                      | 200 MB, estimated retained heap                                                                                             |
+| `config.history.applyBudgetMs`                                           | 500                                                                                                                         |
+| `config.preview.maxAtoms`                                                | 500,000                                                                                                                     |
+| `config.keybindings`                                                     | none                                                                                                                        |
+| `config.commands.checkEffects`                                           | on, unless a production build                                                                                               |
+| `config.behaviors.maxDepth`                                              | 8 runs deep from one occurrence (plugin › Behaviors › Origin)                                                               |
+| `config.reporting.tasks.showAfterMs`                                     | 500                                                                                                                         |
+| `config.reporting.log.max`, `debug`, `mergeRepeats`                      | 1,000; off; `'per-run'`                                                                                                     |
+| `config.reporting.toast.minSeverity`, `holdMs`                           | `'warning'`; 4,000                                                                                                          |
+| `config.scene.current.rule`                                              | `named`, `focused`, `selection`, `visible`                                                                                  |
+| `config.scene.facts.lazy`                                                | true                                                                                                                        |
+| `config.scene.visibilityUndoable`                                        | true                                                                                                                        |
+| `config.scene.switch.emptyComponents`                                    | `keep`                                                                                                                      |
+| `config.component.fromSelection.maxRanges`                               | 1,000                                                                                                                       |
+| `config.component.reresolveOnFrame`                                      | false                                                                                                                       |
+| `config.camera.historySize`, `framePadding`, `headlessSize`              | 20; 0.1 of the radius; 1024 × 768                                                                                           |
+| `config.camera.transition.durationMs`, `easing`                          | 250; `'cubic-in-out'` (never the engine's linear)                                                                           |
+| `config.canvas.lookDefaults`, `contextRestoreTimeoutMs`, `frameBudgetMs` | `'engine'` (or a look patch); 5,000; 16.7                                                                                   |
+| `config.illumination.exportIterations`                                   | 128                                                                                                                         |
+| `config.export.image.sizes`, `maxPixels`, `dpi`                          | HD, Full HD, UHD, 8K; 67,108,864 (8,192²); 300                                                                              |
+| `config.export.tile.overlapPx`, `untileable`, `maxTargetPx`              | 64 (a floor); `'off'`; 0 (the device's)                                                                                     |
+| `config.export.crop.minPx`, `config.export.queue`                        | 32; `'wait'`                                                                                                                |
+| `config.security.host`                                                   | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                    |
+| `config.security.app`, `embedded`, `node`, `test`                        | plugin › Security › Defaults                                                                                                |
+| `config.security.base`, `root`, `dataUrlMaxBytes`                        | none; none; 16 MB                                                                                                           |
+| `config.security.bounds.*`, `linkCommands`                               | plugin › Security › Bounds; `'safe'`                                                                                        |
+| `config.persist.*`                                                       | plugin › Persistence › Stores (sessions off, the restore's switch `core.behavior.keep-light`, `crossTab: 'reread'`, 500 ms) |
+| `config.targets.numbering`, `defaultLanguage`                            | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                                                                 |
+| `config.targets.ambiguous`, `cache.size`                                 | `'ask'`; 256 resolved targets                                                                                               |
+| `config.selection.historySize`, `additions.limit`                        | 10; 64                                                                                                                      |
+| `config.selection.saveNamed.onExisting`, `measureFrom`                   | `'replace'`; `'additions'`                                                                                                  |
+| `config.selection.aroundRadius`                                          | 5 Å                                                                                                                         |
+| `config.interaction.clickMode`, `granularity.select`                     | `'interact'`; `'residue'` (the selection's; the rest of `interaction` is the interaction's, `src/events/config.ts`)         |
+| `config.interaction.granularity.hover`, `focus`                          | `'residue'`; `'residue'` (plugin › Interaction › Granularity)                                                               |
+| `config.interaction.granularity.measure`, `lasso`                        | `'element'`; `'residue'`                                                                                                    |
+| `config.interaction.clickSlopPx`                                         | 4 px; 10 on touch (`pointer`, `touch`)                                                                                      |
+| `config.interaction.labels.maxLines`, `formats`, `budgetMs`              | 6; `text`, `html`, `markdown`; 2 ms                                                                                         |
+| `config.interaction.labels.delayMs`, `priority`                          | the core's 0, the extensions' 120 ms; each provider's own                                                                   |
+| `config.interaction.channels.<name>.priority`, `.color`                  | hover 50, link 45, preview 40, measurement 35, search 30, marks 10; the theme's                                             |
+| `config.interaction.marks.tones`                                         | the theme's two                                                                                                             |
+| `config.interaction.touch.holdMs`, `hover`, `plot.click`                 | 400; `'hold'`; `'select'` (the viewer's)                                                                                    |
+| `config.events.doubleClick`, `doubleClickMs`                             | `'immediate'`; 300                                                                                                          |
+| `config.focus.history.limit`, `radius`, `frame`                          | 10; 5 Å; on                                                                                                                 |
+| `config.session.form`, `maxHeldBytes`, `include`                         | `'auto'` (an archive when a file is held); 1 GiB; every level                                                               |
+| `config.session.stepForm`, `fullRatio`                                   | `'patch'`; 0.5 of the base's nodes                                                                                          |
+| `config.session.encoding`, `inlineMaxBytes`                              | `'auto'` (MessagePack past it); 64 kB                                                                                       |
+| `config.session.unsavedInputs`, `keepRequestHeaders`                     | `'asset'` (`'placeholder'`: saved "not saved"); false                                                                       |
+| `config.snapshot.include`, `playDelayMs`, `restoreMs`                    | data, scene, camera; 1,500; 5,000                                                                                           |
+| `config.presets.defaultRepresentation`, `defaultHierarchy`               | `'auto'`; `'default'` (a load's)                                                                                            |
+| `config.presets.auto.sizeThresholds`, `gapRatio`                         | `'engine'`; 3 residues per gap                                                                                              |
+| `config.presets.auto.qualityTheme`, `qualityThemeName`                   | on; `'plddt-confidence'`                                                                                                    |
+| `config.presets.applyMode`, `preview`                                    | `'keep-mine'`; on                                                                                                           |
+| `config.presets.saved`, `omit`                                           | none; none                                                                                                                  |
+| `config.themes.palette.default`, `legacy`                                | `'default'`; `'standard'`                                                                                                   |
+| `config.themes.swatches.extra`                                           | white, light grey, grey, dark grey, black                                                                                   |
+| `config.themes.preview.maxElements`, `budgetMs`, `cacheSize`             | 512; 4; 256                                                                                                                 |
+| `config.themes.layers.maxPerStructure`, `samePlace`                      | 64 (a warning); `'replace'`                                                                                                 |
+| `config.themes.someApplicable`, `annotations`                            | `'listed'`; uncertainty, secondary structure, sequence, residue name                                                        |
+| `config.data.providers.pdb`, `entries`, `minIdLength`                    | `'pdbe'`; PDB (PDBe, RCSB), PDB-IHM, AlphaFold DB, Model Archive as URL templates; 4 (EC-53)                                |
+| `config.files.mvsMultiple`                                               | `'merge'` (the later files' steps appended)                                                                                 |
+| `config.mvs.extensions`                                                  | on (read by the MolViewSpec feature)                                                                                        |
+| `config.trajectory.mode`, `secondsPerPass`                               | `'loop'`; 5                                                                                                                 |
 
 `config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
 `config.component.reresolveOnFrame` by trajectory playback; the scene model reads the rest. A behavior's on/off and
@@ -903,8 +921,12 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 | `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                      | commit / read |
 | `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                             | commit        |
 | `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                          | view / read   |
+| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                       | commit / view |
+| `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output        |
 
-- Camera commands need a view (`when`); a `view` other than `main` is `struct.view.not-found`.
+- Camera moves need a view (`when`); `camera.set` and `camera.snapshot` work on the pending camera headless (plugin ›
+  Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone: projection and
+  field of view are the look's); a `view` other than `main` is `struct.view.not-found`.
 - **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
   `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
   shown: the eye hid what was there, and what is added is what the person wants to see.
@@ -1166,27 +1188,115 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 
 ### Look and device
 
-_CANVAS writes this section._
+- **Every Canvas3D prop is the look or the device** (`CanvasPropSides`, `features/canvas/look.ts`; a group holding both
+  by its items): the look changes the picture another person sees, the device what this machine does. The table test
+  lists every engine prop: a new one fails until classified. Why: a session opened elsewhere looks the same (the look
+  travels) and runs as well as that machine allows (the device stays).
+- **The look** (`plugin.models.canvas.look(view)`, `StructView.canvas`) is by section, each item the engine's param of
+  the same meaning: background (color, transparent, style), lighting (lights, ambient, exposure), occlusion, shadow,
+  outline, depth of field, bloom (each `{ on, params }`, the params kept while off), fog, illumination (its look; its
+  iteration budget is the device's), marking (the 3D marks' colors and strengths, dimming, edges), camera (projection,
+  field of view in degrees; stereo is the device's: the viewer's hardware), clipping (radius, far, minimum near, the
+  scene's radius factor, the clip ghost).
+- **`canvas.set { view, look }`** is a commit (one undo step; a slider's gesture one step, `coalesce`), a patch by
+  section and item, colors as numbers or `#rrggbb`; an unknown section or item is refused (`struct.canvas.unknown-item`,
+  the allowed names in `data`); "already so" changes nothing. The look is a checkpoint level (`canvas`): undo restores
+  it. A second view starts with a copy of the first's.
+- **The session keeps the look per view, never the device**: the `scene` level's `look` nodes (`params.props`: the look
+  by section). The canvas feature gives them (`provideLooks`, `session/looks.ts`, apart from the session's lazy code);
+  an engine props object (a v5 session's) is read as its look items, the device's dropped. A snapshot step keeps the
+  look as the engine's custom state (`struct:canvas-look`), never Canvas3D's props or its context; showing a step
+  restores its look through the model. Without the canvas feature nothing of the canvas is saved.
+- **The shown background** (`canvas.set-shown-background { color | null }`, a view effect): drawn over the look's, never
+  saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
+  `light` (white) or `dark` (black) by `models.settings.uiTheme`; switched off, the look's shows again. An image is
+  always of the look's background.
+- **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
+  `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
+  and on each change: pixel scale, resolution mode, pick scale (the canvas context), antialiasing and sample count,
+  illumination's budget, the controls' speeds, stereo; reduced motion makes camera moves cuts. The backend, power
+  preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes the canvas and runs
+  the loop).
+- **The model writes the view**: the look over what the canvas has (so the device's props stay), on attach and on each
+  change. What writes Canvas3D (`features/canvas/view-props.ts`) loads with the first view; `settle` waits for it
+  (`lazy`). Why: a plugin with no view never loads it (the bundle budget).
 
 ### Camera
 
-_CANVAS writes this section._
+- **`plugin.models.camera`**: `view(id)` (`StructView.camera`, `CameraState`: position, target, up, field of view in
+  degrees, projection, near, far, radius) and `history(id)`, per view. Commands write the engine's camera through its
+  camera manager and the model follows; during gestures and Canvas3D's own transitions the model mirrors the camera on
+  each drawn frame (the engine has no hook to route a gesture through a model), compared in place with the engine
+  camera's state and written only when it moved: a still frame (TAA, illumination) allocates nothing in the plugin (the
+  bridge's events are made once). The guard: `npx vitest run -c packages/struct/plugin/vitest.perf.config.ts`.
+- **Every move a command makes** (`frame`, `reset`, `orient`, `back`, `set`) passes `config.camera.transition.easing`
+  (`cubic-in-out`) with `config.camera.transition.durationMs` (250; a command's `durationMs` wins); never the engine's
+  own default (linear). Under the device's reduced motion a move is a cut.
+- **History**: every finished move keeps the camera it left, `config.camera.historySize` (20) deep, per view;
+  `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step.
+- **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
+  the view attached next applies it. Moves that need geometry (`frame`, `reset`, `orient`, `back`) need a view
+  (`struct.view.none`).
 
 ### Image
 
-_CANVAS writes this section._
+- **One path for every picture** (`export.image`, `StructView.image(request)`): a screenshot, the export card's preview,
+  a video frame (`format: 'rgba'`), a headless render. `StructView.image` runs `export.image` for its view (a request's
+  `signal` is the run's) and rejects with the run's code. With no view the run is `blocked` (`struct.view.none`,
+  `when`).
+- **Resolve** (`resolvePlan`, synchronous: the command's `check`, its dry run and `models.export.resolve`): the size
+  (`viewport`: the view's, else `config.camera.headlessSize`; a name of `config.export.image.sizes`; custom pixels; a
+  print size in mm or in at a DPI, default `config.export.image.dpi`), `config.export.image.maxPixels` the one bound
+  (`struct.export.too-large`, a print size with the largest DPI that fits), at least `config.export.crop.minPx` a side
+  (`struct.export.bad-size`), a crop box inside the frame (`struct.export.bad-crop`). All `invalid`, before any render.
+  A run resolves again when it starts (the look or the view may have changed while it waited).
+- **Tiles**: past the device's render target (its smaller of renderbuffer and texture size;
+  `config.export.tile.maxTargetPx` caps it, 0: the device's), the engine's image pass renders the frame as tiles
+  (`ImagePass.getPixels`: sub-frusta of the one camera by `Camera.Crop`, each rendering an overlap past its part,
+  stitched; a gradient or image background spans the frame). The overlap is each effect's screen reach at the view's
+  camera (`ImageTiles.reach`: occlusion's sample radius projected at the nearest depth drawn plus its blur, shadow's ray
+  march, outline's scale), at least `config.export.tile.overlapPx` (64), at most three eighths of the target. An effect
+  that reaches farther cannot tile at that zoom, nor can bloom (when it draws), depth of field and illumination:
+  `untileable: 'off'` turns them off for that render with one warning (`struct.export.effects-off`); `refuse` fails the
+  request (`struct.export.untileable`). The grid is known when the frame resolves.
+- **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
+  canvas's props (the image as the canvas draws it), the look's background (never the shown one), the request's
+  transparency and overlays (axes, scale drawn into the pixels), illumination at `config.illumination.exportIterations`.
+  The canvas, its props, the scene and the camera are untouched; the export is never a step (`output`).
+- **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
+  rendered); `auto` is the render's content box (pixels not the background's, or not transparent), at least `minPx` a
+  side. PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's
+  encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`.
+- **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
+  crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames). Streaming the crop and the rows is
+  a TODO.
+- **One at a time**: an export takes the lane (`output`): a second waits behind it (`config.export.queue: 'wait'`,
+  listed in `models.export.queue.waiting`) or is blocked while one is in flight (`refuse`, `struct.export.busy`).
+  Cancelled only by its signal, between tiles (`aborted`); there is no `export.cancel`. Progress: the run's `onProgress`
+  ("Rendering 4 of 9 tiles") and `models.export.queue`.
 
 ### Export
 
-_CANVAS writes this section._
+- **A dry run** returns the `ExportPlan` (`{ width, height, tiles, off, bytes }`), or the refusal as an `invalid` run
+  with the bound in `detail.data`: `export.image` with `dryRun` where a view is attached (the manager asks `when` of a
+  dry run too), `models.export.resolve(request)` with or without one (`{ refused, code, data }` for a refusal).
+  `StructDryRunTable['export.image']` types it.
+- **`plugin.models.export`** (view state, never saved): `request` (an `ImageRequest` and the output, image or
+  animation), `plan` (its resolution, re-resolved when the look or the view's size changes), `preview` (`idle`,
+  `rendering`, `settled`, `stale` after an edit), `queue` (the running export's tiles done of N, the waiting ones).
+  `edit(patch)` is the export card's write; the preview's state is the viewer's (its preview is the same path).
 
 ### Headless
 
-_CANVAS writes this section._
+- A view in Node is `attachCanvas(headlessCanvasHost({ width, height }))` (plugin › Lifetime): the same commands and
+  models; the image is the same path, its PNG the same encoder.
+- Not built yet: waiting for a lost context's restore before an image (`config.canvas.contextRestoreTimeoutMs`, 5,000);
+  an image while the context is lost fails as the engine's read does (TODO).
 
 ### Animation
 
-_CANVAS writes this section._
+Not built yet (TODO): animations as providers stepped by the clock port, with the engine's clock for its loop and
+Canvas3D.
 
 ## Loading
 
