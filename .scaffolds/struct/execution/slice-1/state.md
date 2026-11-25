@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `d0e4d5df8`
+Branch: `struct-viewer`   Head: `0aa247c54`
 
 ## Where it stands
 
@@ -9,15 +9,17 @@ Re-plan line.
 
 ## In progress
 
-- SECSTORE (`struct/secstore`): fix rounds done (`cc5dfa06b`); merging `struct-viewer` in (SCENE's shared files), then
-  its merge.
-- Merged: SIZES (`b9ac59285`), GROUP (`2b94aef06`), ENGINE (`b9168361d`), CORE (`99fb43995`), MOCK-CORE
-  (`f45348d96`), SCENE (`86434f48a`).
+- FIX (`struct/fix-a`, fast): `fixes.md`'s seven open items (four order failures, tooltip groups, the refusal's
+  `field`, the scoped properties read's test).
+- MOCK-A (`struct/mock-a`, fast): SCENE's and SECSTORE's code-mock amendments.
+- Stage A merged: SIZES, GROUP, ENGINE, CORE (+ MOCK-CORE), SCENE, SECSTORE (`a99989201`).
 
 ## Next
 
-1. SECSTORE's merge; a code-mock lane for SCENE's and SECSTORE's amendments.
-2. Stage A's fix point (`fixes.md`: four tests red by order, the tooltip hand-off, the refusal's `field`); GATE 1.
+1. FIX's and MOCK-A's merges; the tooltip stories looked at in a visible pane, light and dark.
+2. GATE 1: the sheet (the minimal plugin's headless run by its tests' names; ui's growth; startup, heap, checkpoint
+   heavy and alone; the quick lane's times).
+3. Wave 3: SESS, LOOK, SEL.
 
 ## Followups
 
