@@ -15,7 +15,7 @@
 <!-- The measurements and the gate -->
 - [x] **the measurements** (`measurements.md`, `gate-1.md`): the bare engine's startup, heap and bundle recorded in `measurements.md`; `run`'s quick tests; `@molstar/ui`'s, core's and Seq\*'s sizes against the plan
 - [x] GATE 1 ("As recommended", `gate-1.md`): the budgets fixed with their fallback triggers; the history bounds; the non-JSON params; skipping managers; the API frozen (`code/api/` and its examples compile)
-- [ ] **GATE1-APPLY** (`briefs/gate1-apply.md`, strong) G1-3 to G1-9 into the designs and the code mocks
+- [x] **GATE1-APPLY** (`6bfd20bee`) (`briefs/gate1-apply.md`, strong) G1-3 to G1-9 into the designs and the code mocks
 - [x] **FIX** (`09beec547`) (`briefs/fix.md`, fast) G1-10: the engine's expression default, ui's stale dismiss layer, region-view's axe flake
 
 <!-- Finalize -->

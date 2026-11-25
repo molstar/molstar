@@ -11,7 +11,7 @@ SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` k
 
 ## In progress
 
-- GATE1-APPLY (`struct/gate1-apply`, strong): GATE 1's answers into the designs and the code mocks. FIX merged (`09beec547`).
+- Nothing running. GATE1-APPLY merged (`6bfd20bee`), FIX merged (`09beec547`).
 
 ## Next
 
