@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `06eb07c91`
+Branch: `struct-viewer`   Head: `403328f9e`
 
 ## Where it stands
 
@@ -9,21 +9,22 @@ Re-plan line.
 
 ## In progress
 
-- CORE (`struct/core`, strong), launched naming `ddc5dff60`.
-- ENGINE (`struct/engine`): under strong review.
-- SECSTORE (`struct/secstore`): its fix round (a control character or tab bypassed the read policy: blocking); merges
-  after CORE.
-- Merged: SIZES (`b9ac59285`), GROUP (`2b94aef06`).
+- CORE (`struct/core`, strong), launched naming `ddc5dff60`; told to merge `struct-viewer` in (ENGINE's package files).
+- SCENE (`struct/scene`, strong), launched naming `403328f9e`; merges after CORE.
+- SECSTORE (`struct/secstore`): fix round done (`65db02df2`); merges after CORE, with its core changes
+  (`checkLocation`'s `relative`, exported helpers) and changelog line.
+- Merged: SIZES (`b9ac59285`), GROUP (`2b94aef06`), ENGINE (`b9168361d`, hot files `403328f9e`).
 
 ## Next
 
-1. ENGINE's fix round and merge, with its hot-file lines (inventory, root tsconfig, lockfile, biome's rxjs rule) and
-   changelog; then SCENE.
-2. CORE's review and merge; then SECSTORE's merge.
-3. Stage A's fix point: `fixes.md` (three tests red by order at the base); GATE 1.
-4. After SIZES and CORE merge: `struct/spike` and its worktree deleted (Gate 0, 6).
+1. CORE's review and merge; then SECSTORE's and SCENE's merges.
+2. Stage A's fix point: `fixes.md` (three tests red by order at the base); GATE 1.
+3. After CORE merges: `struct/spike` and its worktree deleted (Gate 0, 6).
 
 ## Followups
+
+- `@molstar/ui`: a `check` refusal cannot name a `field` (`CommandRefusal` has none), so `storage.clear` without
+  `confirm` is `invalid` without `field: 'confirm'` (SECSTORE): a small ui addition, slice-1's fix point.
 
 `packages/struct/TODO.md` does not exist until CORE; carried from slice-0 with their owners:
 
