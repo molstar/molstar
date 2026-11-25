@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `67b8f5376`
+Branch: `struct-viewer`   Head: `06eb07c91`
 
 ## Where it stands
 
@@ -9,15 +9,19 @@ Re-plan line.
 
 ## In progress
 
-- GROUP (`struct/group`, strong) and ENGINE (`struct/engine`, strong), launched naming `c13c7f48c`.
-- SECSTORE (`struct/secstore`, strong), launched naming `67b8f5376`; merges after CORE.
-- SIZES merged (`b9ac59285`).
+- CORE (`struct/core`, strong), launched naming `ddc5dff60`.
+- ENGINE (`struct/engine`): under strong review.
+- SECSTORE (`struct/secstore`): its fix round (a control character or tab bypassed the read policy: blocking); merges
+  after CORE.
+- Merged: SIZES (`b9ac59285`), GROUP (`2b94aef06`).
 
 ## Next
 
-1. GROUP's and ENGINE's reviews and merges.
-2. CORE after GROUP's merge; SCENE after ENGINE's.
-3. After SIZES and CORE merge: `struct/spike` and its worktree deleted (Gate 0, 6).
+1. ENGINE's fix round and merge, with its hot-file lines (inventory, root tsconfig, lockfile, biome's rxjs rule) and
+   changelog; then SCENE.
+2. CORE's review and merge; then SECSTORE's merge.
+3. Stage A's fix point: `fixes.md` (three tests red by order at the base); GATE 1.
+4. After SIZES and CORE merge: `struct/spike` and its worktree deleted (Gate 0, 6).
 
 ## Followups
 
