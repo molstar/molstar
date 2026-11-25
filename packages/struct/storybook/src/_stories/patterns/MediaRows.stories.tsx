@@ -28,11 +28,11 @@ type Story = StoryObj;
 
 const rules = [
   'styles §8.5: a list may offer a compact and an expanded view; expanded rows are lg (ViewRow size): a picture and two lines.',
-  'styles §8.5: compact is the default: one line a thing, the slot kept empty (a list of things keeps it), so every name starts on one column.',
+  'styles §8.5: compact is the default: one line a thing, the slot holding the grip (shown on hover, as an action), so every name starts on one column.',
   'styles §8.5: lg is two rows high (48): a 64 × 44 media slot (the picture’s aspect, the small radius), kept when a thing has no picture, so the names stay on one column; the label over the muted description, each one line, fading where cut.',
   'styles §8.5: in lg the actions are centred on the trailing column and show on hover, as in compact; the picked row is the selected fill.',
   'styles §4.1: the view switch is an icon-only Segmented (sm: a row high, the toolbar’s height) at the toolbar’s end, its label the tooltip; switching moves neither the toolbar nor what is under the list.',
-  'styles §5 (reordering): reorderRows on the whole row (no grip: a picture is the handle) in both views; Alt+↑/↓ on a focused row.',
+  'styles §5 (reordering): reorderRows on the whole row in both views; the grip shows on hover where the slot has no picture (a picture is the handle itself); Alt+↑/↓ on a focused row.',
 ];
 
 type ListView = 'compact' | 'expanded';
@@ -45,6 +45,15 @@ function Picture(props: { hue: number }) {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 44"><rect width="64" height="44" fill="hsl(${props.hue} 40% 92%)"/><path d="M6 34 C 16 6, 30 6, 34 24 S 52 40, 58 12" stroke="hsl(${props.hue} 55% 42%)" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="34" cy="24" r="4" fill="hsl(${(props.hue + 120) % 360} 55% 42%)"/></svg>`,
   )}`;
   return <img alt="" src={src} />;
+}
+
+/** The grip in an empty slot (compact, or a thing without a picture): an action, shown on the row's hover. */
+function Grip() {
+  return (
+    <span data-grip="" data-tip="Drag to reorder">
+      <Icon name="grip-vertical" />
+    </span>
+  );
 }
 
 function MediaList(props: { view: State<ListView> }) {
@@ -95,7 +104,7 @@ function MediaList(props: { view: State<ListView> }) {
                 }}
                 icon={
                   derive(props.view, (v) =>
-                    v === 'expanded' && hue !== undefined ? <Picture hue={hue} /> : null,
+                    v === 'expanded' && hue !== undefined ? <Picture hue={hue} /> : <Grip />,
                   ) as never
                 }
                 label={derive(order, (o) => `${o.indexOf(id) + 1}. ${s.title}`)}

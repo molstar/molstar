@@ -145,14 +145,18 @@ function SnapshotRow(props: { mock: SnapshotsMock; snapshot: Snapshot; number: n
       tabIndex={0}
       data-id={id}
       aria-selected={derive(m.currentId, (c) => String(c === id))}
-      // Compact: one line, no picture (the slot kept empty, so the names start on one column); expanded: an lg row, the
-      // picture in its media slot, the space kept for a step without one (styles §8.5).
+      // Compact: one line, the grip in the slot (on hover, an action), so the names start on one column; expanded: an lg
+      // row, the picture in its media slot (itself the handle), the grip for a step without one (styles §8.5).
       size={derive(m.listView, (v) => (v === 'expanded' ? 'lg' : 'md'))}
       icon={
         derive(
           [m.listView, now],
           (v, s) =>
-            (v !== 'expanded' || s.picture === false ? null : (
+            (v !== 'expanded' || s.picture === false ? (
+              <span data-grip="" data-tip="Drag to reorder">
+                <Icon name="grip-vertical" />
+              </span>
+            ) : (
               <Thumb look={s.look} view={views[s.look.zoom]} />
             )) as Child,
         ) as never
