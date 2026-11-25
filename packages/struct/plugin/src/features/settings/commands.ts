@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `settings.*` and `storage.*` commands (`_spec/README.md`, Persistence › Privacy; Settings): preferences only,
+// The `settings.*` and `storage.*` commands (`_spec/README.md`, Persistence › Privacy): preferences only,
 // never an undo step and never safe for a link; all through the storage port, all headless. Forget everything is the
 // only one that asks: run without `confirm` it is `invalid` on that field.
 
