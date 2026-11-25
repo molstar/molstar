@@ -151,8 +151,8 @@ interface StructFeature {
 interface StructCommand<P extends object = object, R = unknown>
   extends Omit<CommandDefinition<StructCommandContext>, 'run' | 'view'> {
   run(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<StructResult<R>>;
-  effect: 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';   // decides undo and concurrency
-                                                                             // (plugin-context.md, Commands and undo)
+  effect: CommandEffect;               // @molstar/ui's ('commit' | 'view' | 'transient' | 'read' | 'output' | 'history'):
+                                      // decides undo and concurrency (plugin-context.md, Commands and undo)
   safe?: boolean;                     // may run from a link in a description (security.md); view and read only
   cancellable?: boolean;              // default true; false says the run cannot stop (reporting.md)
   reshapesScene?: boolean;            // its result changes the scene's shape (the scene panel re-derives groups)
@@ -168,7 +168,7 @@ interface StructEngineContext {
   readonly engine: EnginePluginContext;
   readonly models: StructModels;
   readonly registrar: {
-    mvsExtension(extension: MvsExtension): void;
+    mvsExtension(extension: MvsLoadingExtension): void;
     registryEntry(entry: PluginRegistryEntry): void;
     behavior(behavior: EngineBehavior): void;
     add(dispose: () => void): void;   // anything else, with its undo
@@ -297,23 +297,18 @@ interface StructViewerSpec {
   tabs: ViewerTab[];                  // Home, Scene, Selection, Snapshots, History, Settings, Help, …
   cards: ViewerCard[];                // Export, Canvas, Story, Animation, …
   toolbar: ToolbarItem[];             // command ids, grouped, with a face or a menu
-  sections: SlotContribution[];       // into the closed slots below
-  rows: RowContribution[];            // parts of scene-tree rows, by node kind
+  places: PlaceContribution[];        // the built-ins' parts, in the one list of places an extension uses too (below)
   editors: EditorContribution[];      // the one editor registry: by command, provider, field format, param type (commands.md)
   extensions?: (StructViewerExtension | LazyStructViewerExtension)[];
   overrides?: Record<string, null | object>;       // by part id
 }
 ```
 
-- **Closed slots** an extension's viewer part adds to: `home.import` (a load action in Home's one list of wells),
-  `export` (a section of the Export
-  card), `export.image` (a picture exporter), `selection` (a section of the Selection tab: measurements,
-  superposition, clipping, move), `canvas` (a section of the Canvas card), `animation`, `settings`, `inspector:<kind>`
-  (a section of the inspector for a node kind), `scene.row:<kind>` (a part of a scene-tree row: an eye, a badge, a
-  value), `scene.other` (a row under a structure's "Other" group), `selection-bar` (an action), `node-menu:<kind>`,
-  `toolbar.canvas`. **Tabs and cards** may be added by an extension (a console tab, a conditional tab shown only while
-  its data is loaded, EC-209, a plot card). Why closed slots: the default UI stays laid out by us; an extension never
-  places a button where nothing expects one.
+- **Closed places**: one list, the places of [extensions.md](extensions.md) (The places), each a contract with an
+  `id`, spelled once (`place: 'home-import'`). The viewer spec's `places` holds the built-ins' parts, an extension's viewer
+  part its own, in the same entries: the default UI has no place a custom one lacks. **Tabs and cards** may be added by
+  an extension (a console tab, a conditional tab shown only while its data is loaded, EC-209, a plot card). Why closed:
+  the default UI stays laid out by us; an extension never places a button where nothing expects one.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.selection`, `anvil.row.membrane`); `overrides` removes
   (`null`) or patches any by id; an override of an id nobody registers fails creation naming it (EC-221), except a
   part of a lazy extension, checked against its stub.
@@ -541,7 +536,7 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
   type, per format) is done by `Feature.with(options)`, not by more features.
 - **Extensions that have no UI today** need only a plugin part; every planned extension is in the first version, those
   with no UI today in a late slice of their own ([extensions.md](extensions.md)).
-- **Closed slots vs an extension's need**: a new slot is a change of the viewer's spec, asked for by an extension's
+- **Closed places vs an extension's need**: a new place is a change of the viewer's spec, asked for by an extension's
   design, not added by the extension.
 
 ## Self-check
@@ -559,6 +554,6 @@ check. Built: nothing yet; planned for the first slice (the minimal composition 
 | Dependencies, ids, overrides of plugin parts | plugin › Composition › Parts |
 | Creation and disposal order | plugin › Lifecycle |
 | Several plugins on a page, persistence keys | plugin › Lifecycle › Several plugins |
-| The viewer spec, closed slots, viewer parts | viewer › Composition |
+| The viewer spec, the closed places, viewer parts | viewer › Composition |
 | The custom element | viewer › Element |
 | The app as the composition root | design-only: the app has no spec; its README says what it composes |

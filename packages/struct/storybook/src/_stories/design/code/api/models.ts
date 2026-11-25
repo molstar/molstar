@@ -10,13 +10,14 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { HistoryModel } from '@molstar/ui/history/history-model';
-import type { AnimationModel, CamerasModel, DeviceSettings, ExportModel } from './canvas.js';
+import type { LogModel } from '@molstar/ui/log/log-model';
+import type { AnimationModel, CameraModel, DeviceSettings, ExportModel } from './canvas.js';
 import type { DragEvent, InputState } from './events.js';
 import type { AnnotationsModel, FormatsModel, LoadActionsModel, SessionSummaryModel } from './formats.js';
 import type { HighlightModel, HoverModel } from './interaction.js';
 import type { AudioModel } from './markdown.js';
 import type { PresetsModel } from './presets.js';
-import type { StructLog, TasksModel } from './reporting.js';
+import type { TasksModel } from './reporting.js';
 import type { CellsModel, ParticlesModel, PropertiesModel, SceneModel, VolumesModel } from './scene.js';
 import type { SnapshotsModel } from './session.js';
 import type { FocusModel, Ref, SelectionModel } from './target.js';
@@ -56,7 +57,7 @@ export interface StructModels {
   /** The modifiers and buttons held now. */
   readonly input: ReadonlyState<InputState>;
   readonly highlight: HighlightModel;
-  readonly camera: CamerasModel;
+  readonly camera: CameraModel;
   readonly looks: LooksModel;
   readonly themes: ThemesModel;
   readonly registries: RegistriesModel;
@@ -71,7 +72,8 @@ export interface StructModels {
   /** Undo and redo: `@molstar/ui`'s `HistoryModel`. */
   readonly history: HistoryModel;
   readonly tasks: TasksModel;
-  readonly log: StructLog;
+  /** `@molstar/ui`'s `LogModel`, bounded by `config.reporting.log.max`. */
+  readonly log: LogModel;
   readonly settings: SettingsModel;
   readonly measurements: MeasurementsModel;
   readonly trajectory: TrajectoryModel;

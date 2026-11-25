@@ -85,7 +85,7 @@ interface HoverEvent {
 }
 interface ClickEvent extends HoverEvent {
   count: 1 | 2;                        // 2: the second click of a double click
-  effect: string | undefined;          // the command the binding ran, if any
+  command: string | undefined;         // the command the binding ran, if any
 }
 ```
 
@@ -110,7 +110,7 @@ subscriber, equal values not told); the event is each occurrence.
 | hover | `hover`: the current target per surface and view, or none (`{ surface, viewId, target, label }`) | `hover`: each move onto a new target, and each leave |
 | drag | `drag`: the drag in progress or none (start, current, its view) | `drag`: start, move, end |
 | modifiers and buttons | `input`: the modifiers held and buttons pressed now | (none: read with the pointer events) |
-| click | none: a click has no "now" | `click`, with `effect` (the command its binding ran) |
+| click | none: a click has no "now" | `click`, with `command` (the command its binding ran) |
 | key | none | `key` (unbound keys in the plugin's scope) |
 | selection, focus, highlight | `selection`, `focus`, `highlight` (selection.md) | none of their own: subscribe to the state; the command that changed them is a `command` event |
 | loading, busy | `tasks`, `busy` | `loaded`, `command` |

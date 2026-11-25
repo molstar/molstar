@@ -12,7 +12,7 @@ import {
   DefaultStructPluginSpec,
   domCanvasHost,
   MinimalStructPluginSpec,
-  type MvsExtension,
+  type MvsLoadingExtension,
   type PluginRegistryEntry,
   type StructCommand,
   type StructExtension,
@@ -21,7 +21,7 @@ import {
 declare const canvasElement: HTMLElement;
 declare const MyTransform: PluginRegistryEntry;
 declare const MyProperty: PluginRegistryEntry;
-declare const MyMvsExtension: MvsExtension;
+declare const MyMvsExtension: MvsLoadingExtension;
 
 export async function examplePluginInNode() {
   // A full plugin in Node: no canvas, everything through commands; the defaults are Node-safe.
@@ -29,6 +29,12 @@ export async function examplePluginInNode() {
   await plugin.commands.run('data.load-entry', { ids: ['1cbs'], source: 'pdb' });
   await plugin.settle();
   plugin.models.scene.roots.value.filter((n) => n.kind === 'structure').length; // 1
+
+  // `run` is typed by the command table: a missing required arg is a compile error, the result the command's own.
+  // @ts-expect-error `data.load-entry` needs its args.
+  await plugin.commands.run('data.load-entry');
+  const loaded = await plugin.commands.run('data.load-entry', { ids: ['1ema'] });
+  if (loaded.ok) loaded.value?.structures; // a `LoadResult`, not `unknown`
 
   // The same through the typed API.
   await plugin.api.data.loadEntry({ ids: ['1cbs'] });

@@ -38,7 +38,7 @@ interface StructTask {
 
 - `plugin.models.tasks` holds the running tasks (a `KeyedState` by id), fed by command runs and the engine's task
   manager (through the bridge). A command run is one task; its work inside (the engine's tasks) are its children.
-- **Every run takes a signal**: `plugin.commands.run(id, params, { signal })`, and `CommandManager.run` passes it to the
+- **Every run takes a signal**: `plugin.commands.run(id, args, { signal })`, and `CommandManager.run` passes it to the
   command; the engine's runtime context is aborted by it. A run cancelled before its effect lands returns `aborted`
   and restores its checkpoint (all or nothing). A command that cannot be cancelled once started says so
   (`cancellable: false` on its definition); its task shows no Cancel.

@@ -9,7 +9,7 @@
 
 import type { AssetManager } from '@molstar/core/util/assets';
 
-/** Who asked for a read (or a command run): the commands design's `RunOptions.origin`. */
+/** Who asked for a read (or a command run): the commands design's `StructRunOptions.origin`. */
 export type StructOrigin = 'person' | 'host' | 'url' | 'file' | 'link' | 'script';
 
 /** The origins a read is judged by; `script` reads as `person` (the person typed it). */

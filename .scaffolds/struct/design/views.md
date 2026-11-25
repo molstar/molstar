@@ -7,7 +7,7 @@ With [ux-principles.md](ux-principles.md) and the mocks named below (a mock is a
 The default UI of the Struct\* viewer (`@molstar/struct-viewer`): the shell's layout and every view in it, what each
 shows, which models and commands it binds, and what it looks like empty, crowded, narrow and dark. Every view is thin:
 it reads `plugin.models.*` and runs `plugin.commands`; nothing a view holds is state a host would miss if it replaced
-the view. A host composes the views it wants through `StructViewerSpec` (panels, tabs, toolbar slots) or writes its own
+the view. A host composes the views it wants through `StructViewerSpec` (panels, tabs, the toolbar, the places) or writes its own
 UI over the same plugin ([composition.md](composition.md)); the default one should be very good on its own.
 
 `createStructViewer(plugin, element, viewerSpec?)` mounts the shell into `element` over a `StructPlugin` already made;
@@ -87,7 +87,7 @@ desktop, something loaded                                         rail (the righ
   (F-SHELL-12).
 
 **Views are entries.** `StructViewerSpec` lists the panels (by id, with their dock and order), the toolbar's items and
-each slot's sections; the default composition lists every view below. A view marked _optional_ may be left out and
+each place's parts; the default composition lists every view below. A view marked _optional_ may be left out and
 nothing else breaks (its commands stay; the palette opens them where they live, or runs them inline); _core_ views are
 the stage and its chrome, the scene panel and the command menu.
 
@@ -291,7 +291,7 @@ everywhere); it draws no control of its own. From the top:
   editor if it has one, else the generic form); no fold of its own, no "N changed". Nested groups fold inline two levels
   deep; past two levels a group opens as a page within the fold with a back row (EC-251). A param no editor claims shows
   its value read-only with "Edit in …" naming where it is edited (EC-248).
-- **Contributed sections** (`inspector` slot, [extensions.md](extensions.md)).
+- **Contributed sections** (the Inspector section place, [extensions.md](extensions.md)).
 
 Every change runs the node kind's update command with the changed path: a slider coalesces to one undo step at release,
 a mapped switch (type, theme) keeps what carries over and re-renders in place with the focus on the switch (EC-38,
@@ -815,7 +815,7 @@ stories for the layout.
 |---|---|---|---|
 | `viewerSpec.tabs` | Home, Scene, Selection, Snapshots; History, Settings, Help in the foot | the work at the top, the app at the bottom; a stable rail (they stay with nothing loaded) | any subset, order, dock |
 | `viewerSpec.toolbar` | one pill: spin, mode (with the picking level) · camera, expand · illumination, canvas settings · more (export, Measure, XR (auto), features' items) | the tools a person reaches for over the canvas, compact | per item off, added, or moved between the pill and More |
-| `viewerSpec.sections` | the built-ins, then extensions' by order | one place per kind of task | any subset |
+| `viewerSpec.places` | the built-ins, then extensions' by order | one place per kind of task | any subset |
 | `viewerSpec.home.atStart` | when nothing is loaded and the host loads nothing | an empty viewer says what to do | never, always |
 | `viewerSpec.layout.mode` | `auto`: desktop, or compact under the widths below | size gives compact; embedded is a host's choice, never a size's | `desktop`, `compact`, `embedded` |
 | `viewerSpec.layout.compactBelowPx` | 720 (of the viewer's own width) | the shell's rule for the sheet; cards and panes follow it | any |

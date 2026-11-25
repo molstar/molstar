@@ -10,12 +10,12 @@
 // feature), the plugin-context design (Commands and undo), the interaction design and the markdown design (their commands' shapes).
 
 import type { Mat4 } from '@molstar/core/math/linear-algebra/3d';
-import type { CommandDefinition } from '@molstar/ui/commands/types';
+import type { CommandDefinition, CommandEffect, CommandRunOptions } from '@molstar/ui/commands/types';
 import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CanvasLook, ExportPlan, ImageRequest, ImageResult } from './canvas.js';
-import type { SessionLevelName } from './config.js';
+import type { SessionLevel } from './config.js';
 import type {
-  FilesOpenResult,
+  LoadFilesResult,
   LoadDataArgs,
   LoadEntryArgs,
   LoadFilesArgs,
@@ -32,9 +32,6 @@ import type { StructResult } from './reporting.js';
 import type { StructOrigin } from './security.js';
 import type { SavedFile, SessionOpenArgs, SessionOpenReport, SessionSaveArgs } from './session.js';
 import type { FocusOptions, Granularity, Ref, Target, TargetInput, TargetReader } from './target.js';
-
-/** What a run may change: decides undo and concurrency (the plugin-context design, Commands and undo). */
-export type CommandEffect = 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';
 
 /** What a command's `run`, `when` and params see. */
 export interface StructCommandContext {
@@ -60,6 +57,7 @@ export interface SceneDiff {
  */
 export interface StructCommand<P extends object = object, R = unknown>
   extends Omit<CommandDefinition<StructCommandContext>, 'run' | 'view'> {
+  /** What a run may change (`@molstar/ui`'s): decides undo and concurrency (the plugin-context design, Commands and undo). */
   effect: CommandEffect;
   /** May run from a link in a description (the security design); view and read only. */
   safe?: boolean;
@@ -82,12 +80,12 @@ export interface StructCommand<P extends object = object, R = unknown>
 /** A command's typed record (the commands design, Consequences: `defineCommands` returning a typed record). */
 export declare function defineCommands<const T extends Record<string, StructCommand>>(commands: T): T;
 
-export interface RunOptions {
+/**
+ * A Struct* run's options: `@molstar/ui`'s `CommandRunOptions` (`signal`: the caller's cancellation, the result
+ * `aborted`, the checkpoint restored; `dryRun`: what would change, changing nothing) and what the plugin adds.
+ */
+export interface StructRunOptions extends CommandRunOptions {
   origin?: StructOrigin;
-  /** The caller's cancellation: the result is `aborted`, the checkpoint restored. */
-  signal?: AbortSignal;
-  /** What would change, changing nothing (commands with `dryRun`). */
-  dryRun?: boolean;
   /** A destructive run asked first (`confirm`) runs again with this. */
   confirm?: boolean;
   /** Runs with the same gesture id and `coalesce` key are one undo step. */
@@ -116,13 +114,13 @@ export type ParticleTargetSource = { file: string } | { pdb: string } | { url: s
  * Every built-in command id with its args and result. Extensions' commands are declared by their extensions (`<id>.*`)
  * and run through the untyped form of `run`.
  */
-export interface StructCommands {
+export interface StructCommandTable {
   // data: each load takes exactly one source; `copy` loads what is already loaded again.
   'data.load-entry': Cmd<LoadEntryArgs & Copy, LoadResult>;
   'data.load-url': Cmd<LoadUrlArgs & Copy, LoadResult>;
   'data.load-data': Cmd<LoadDataArgs & Copy, LoadResult>;
   /** The one files dispatcher (sessions, MolViewSpec, SeqViewSpec, scripts, data). */
-  'data.load-files': Cmd<LoadFilesArgs & Copy, FilesOpenResult>;
+  'data.load-files': Cmd<LoadFilesArgs & Copy, LoadFilesResult>;
   'data.load-trajectory': Cmd<LoadTrajectoryArgs & Copy, LoadResult>;
   'data.load-volume': Cmd<LoadVolumeArgs & Copy, LoadResult>;
   'data.load-mvs': Cmd<LoadMvsArgs & Copy, LoadResult>;
@@ -143,7 +141,7 @@ export interface StructCommands {
   'session.remove-remote': Cmd<{ server?: string; id: string }>;
 
   // snapshot: list edits are saved, not undone; apply, play, seek are viewing.
-  'snapshot.add': Cmd<{ title?: string; description?: string; include?: readonly SessionLevelName[] }, { key: string }>;
+  'snapshot.add': Cmd<{ title?: string; description?: string; include?: readonly SessionLevel[] }, { key: string }>;
   'snapshot.retake': Cmd<{ key: string }>;
   'snapshot.remove': Cmd<{ key: string }>;
   'snapshot.restore-removed': Cmd<NoArgs>;
@@ -495,53 +493,52 @@ export interface CameraState {
 /** A patch of the look, by section. */
 export type CanvasLookPatch = { [S in keyof CanvasLook]?: Partial<CanvasLook[S]> };
 
-export type CommandId = keyof StructCommands;
-export type ArgsOf<K extends CommandId> = StructCommands[K]['args'];
-export type ResultOf<K extends CommandId> = StructCommands[K]['result'];
+export type StructCommandId = keyof StructCommandTable;
+export type ArgsOf<K extends StructCommandId> = StructCommandTable[K]['args'];
+export type ResultOf<K extends StructCommandId> = StructCommandTable[K]['result'];
 /** A dry run's value: the export's plan, else what the scene would gain, lose and change. */
-export type DryRunOf<K extends CommandId> = K extends 'export.image' ? ExportPlan : SceneDiff;
+export type DryRunOf<K extends StructCommandId> = K extends 'export.image' ? ExportPlan : SceneDiff;
 
 /** `run`'s args and options: required args when a command has a required field; untyped for extensions' ids. */
-export type RunRest<K extends string, O extends RunOptions> = K extends CommandId
+export type RunRest<K extends string, O extends StructRunOptions> = K extends StructCommandId
   ? NoArgs extends ArgsOf<K>
     ? [args?: ArgsOf<K>, options?: O]
     : [args: ArgsOf<K>, options?: O]
   : [args?: object, options?: O];
 
-export type RunResult<K extends string, O extends RunOptions> = K extends CommandId
+export type RunResult<K extends string, O extends StructRunOptions> = K extends StructCommandId
   ? O extends { dryRun: true }
     ? DryRunOf<K>
     : ResultOf<K>
   : unknown;
 
-/** What Struct* adds to `@molstar/ui`'s `CommandManager` (the packages design, the `@molstar/ui` additions). */
-export interface CommandManagerRun {
+/**
+ * `plugin.commands`: `@molstar/ui`'s `CommandManager` itself (its `describe` as it is), its `run` typed by the command
+ * table, with `group` (the packages design, the `@molstar/ui` additions).
+ */
+export type StructCommandManager = Omit<CommandManager<StructCommandContext>, 'run'> & {
   /** Run with given args, no invocation: the menu's checks (params, `when`, `needs`, formats, `check`), then the run. */
-  run<K extends string, O extends RunOptions = RunOptions>(
+  run<K extends string, O extends StructRunOptions = StructRunOptions>(
     id: K,
     ...rest: RunRest<K, O>
   ): Promise<StructResult<RunResult<K, O>>>;
   /** Several commands as one history step, all or nothing. */
   group<R>(label: string, fn: () => Promise<R>): Promise<StructResult<R>>;
-  describe(id: string): { available: true } | { available: false; reason: string } | undefined;
-}
-
-/** `plugin.commands`: `@molstar/ui`'s `CommandManager` itself, with `run`. */
-export type StructCommandManager = CommandManager<StructCommandContext> & CommandManagerRun;
+};
 
 // --- plugin.api: generated from the table ---------------------------------------------------------------------------
 
 type Camel<S extends string> = S extends `${infer H}-${infer T}` ? `${H}${Capitalize<Camel<T>>}` : S;
 type AreaOf<K> = K extends `${infer A}.${string}` ? A : never;
 
-export type ApiFn<K extends CommandId> =
+export type ApiFn<K extends StructCommandId> =
   NoArgs extends ArgsOf<K>
-    ? (args?: ArgsOf<K>, options?: RunOptions) => Promise<StructResult<ResultOf<K>>>
-    : (args: ArgsOf<K>, options?: RunOptions) => Promise<StructResult<ResultOf<K>>>;
+    ? (args?: ArgsOf<K>, options?: StructRunOptions) => Promise<StructResult<ResultOf<K>>>
+    : (args: ArgsOf<K>, options?: StructRunOptions) => Promise<StructResult<ResultOf<K>>>;
 
 /** `plugin.api.<area>.<fn>`: `plugin.api.data.loadEntry(args)` is `run('data.load-entry', args)`. */
 export type StructApi = {
-  readonly [A in AreaOf<CommandId>]: {
-    readonly [K in CommandId as K extends `${A}.${infer V}` ? Camel<V> : never]: ApiFn<K>;
+  readonly [A in AreaOf<StructCommandId>]: {
+    readonly [K in StructCommandId as K extends `${A}.${infer V}` ? Camel<V> : never]: ApiFn<K>;
   };
 };

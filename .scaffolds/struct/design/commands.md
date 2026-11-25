@@ -135,13 +135,13 @@ reason, and a key or override naming them does not fail creation headless (EC-24
 ```ts
 type Cmd<A, R = void> = { args: A; result: R };   // NoArgs: no args; Copy: `{ copy?: boolean }`; TargetInput: a `Target` or its text
 
-interface StructCommands {
+interface StructCommandTable {
   // data: each load takes exactly one source; `copy` loads what is already loaded again.
   'data.load-entry': Cmd<LoadEntryArgs & Copy, LoadResult>;
   'data.load-url': Cmd<LoadUrlArgs & Copy, LoadResult>;
   'data.load-data': Cmd<LoadDataArgs & Copy, LoadResult>;
   /** The one files dispatcher (sessions, MolViewSpec, SeqViewSpec, scripts, data). */
-  'data.load-files': Cmd<LoadFilesArgs & Copy, FilesOpenResult>;
+  'data.load-files': Cmd<LoadFilesArgs & Copy, LoadFilesResult>;
   'data.load-trajectory': Cmd<LoadTrajectoryArgs & Copy, LoadResult>;
   'data.load-volume': Cmd<LoadVolumeArgs & Copy, LoadResult>;
   'data.load-mvs': Cmd<LoadMvsArgs & Copy, LoadResult>;
@@ -162,7 +162,7 @@ interface StructCommands {
   'session.remove-remote': Cmd<{ server?: string; id: string }>;
 
   // snapshot: list edits are saved, not undone; apply, play, seek are viewing.
-  'snapshot.add': Cmd<{ title?: string; description?: string; include?: readonly SessionLevelName[] }, { key: string }>;
+  'snapshot.add': Cmd<{ title?: string; description?: string; include?: readonly SessionLevel[] }, { key: string }>;
   'snapshot.retake': Cmd<{ key: string }>;
   'snapshot.remove': Cmd<{ key: string }>;
   'snapshot.restore-removed': Cmd<NoArgs>;
@@ -561,19 +561,18 @@ type StructErrorCode = 'invalid' | 'blocked' | 'unavailable' | 'not-found' | 'am
 
 ### Running from a host or a test
 
-`plugin.commands` is `@molstar/ui`'s `CommandManager` itself (plugin-context.md), with the `run` this design adds
-to it (packages.md):
+`plugin.commands` is `@molstar/ui`'s `CommandManager` itself (plugin-context.md; its `describe` as it is), its `run`
+typed by the command table, with `group` (packages.md):
 
 ```ts
 // Typed by the command table: required args where the command has a required field, the result by id, a dry run's
 // value (`SceneDiff`, or `ExportPlan` for `export.image`) when `{ dryRun: true }`; an extension's id is untyped.
-plugin.commands.run<K extends string, O extends RunOptions = RunOptions>(id: K, ...rest: RunRest<K, O>): Promise<StructResult<RunResult<K, O>>>;
+plugin.commands.run<K extends string, O extends StructRunOptions = StructRunOptions>(id: K, ...rest: RunRest<K, O>): Promise<StructResult<RunResult<K, O>>>;
 plugin.commands.group<R>(label: string, fn: () => Promise<R>): Promise<StructResult<R>>;   // one history step
-plugin.commands.describe(id: string): { available: true } | { available: false; reason: string } | undefined;
-interface RunOptions {
+// @molstar/ui's CommandRunOptions: `signal` (the caller's cancellation, reporting.md) and `dryRun` (what would change,
+// changing nothing: commands with `dryRun`).
+interface StructRunOptions extends CommandRunOptions {
   origin?: 'person' | 'host' | 'url' | 'file' | 'link' | 'script';   // security.md's origins
-  signal?: AbortSignal;              // the caller's cancellation (reporting.md)
-  dryRun?: boolean;                  // what would change, changing nothing (commands with `dryRun`)
   confirm?: boolean; gesture?: string;
   onProgress?(p: { current: number; max: number; label?: string }): void;   // a long run's progress
 }
@@ -767,7 +766,7 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
 
 - The viewer registers command forms and field editors from its spec; an extension's viewer part adds its own.
 - **`@molstar/ui` additions** (decided per row in [packages.md](packages.md)):
-  1. `CommandManager.run(id, args, { signal, dryRun })`: run a command with given args without an invocation, with
+  1. `CommandManager.run(id, args, options: CommandRunOptions)` (`signal`, `dryRun`): run a command with given args without an invocation, with
      the same checks (`when`, the formats, `check`), returning its outcome; today a command with params only runs
      through `open` and an invocation. Before slice 1.
   2. Concurrency by effect: `view`, `transient` and `read` runs beside a running commit (today one run at a time
@@ -776,7 +775,7 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
      no editor claims; slice 1. The form already draws every type, nested.
   4. Several keys per command, the menu's group minimum and placement, a failed run's hint and `field`, per-choice
      `when`: with the slices that draw them (packages.md's table).
-- The generated typed helpers come from the typed command map (`StructCommands`, above; a feature's own by
+- The generated typed helpers come from the typed command map (`StructCommandTable`, above; a feature's own by
   `defineCommands` returning a typed record): `plugin.api.<area>.<camelCase verb>` is a mapped type, no build step.
 - Every feature's commands are tested headless: params validated, `when`, results, the effect checked against what
   changed, undo of each `commit` command (a conformance suite over the registry).

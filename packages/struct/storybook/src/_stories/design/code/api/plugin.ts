@@ -10,7 +10,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Task } from '@molstar/core/task';
 import type { AssetManager } from '@molstar/core/util/assets';
-import type { CameraModel, CanvasLook, ImageRequest, ImageResult } from './canvas.js';
+import type { CanvasLook, ImageRequest, ImageResult, ViewCamera } from './canvas.js';
 import type { StructApi, StructCommandManager } from './commands.js';
 import type { EventFilter, EventOf, StructEventKind, StructEvents } from './events.js';
 import type { StructModels } from './models.js';
@@ -74,7 +74,7 @@ export interface StructView {
   /** 'main' for the first unless given. */
   readonly id: string;
   /** Also `plugin.models.camera.view(id)`. */
-  readonly camera: CameraModel;
+  readonly camera: ViewCamera;
   /** The view's look (in the session); device settings are `models.settings`. */
   readonly canvas: ReadonlyState<CanvasLook>;
   readonly size: ReadonlyState<readonly [w: number, h: number]>;

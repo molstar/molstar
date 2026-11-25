@@ -239,7 +239,7 @@ export interface StructPluginConfig {
     /** 1 GiB. */
     maxHeldBytes: number;
     /** data, scene, behaviors, sequences, selections (the named ones), camera. */
-    include: readonly SessionLevelName[];
+    include: readonly SessionLevel[];
     /** 'patch', a full state past half the base's size. */
     stepForm: 'patch' | 'full';
     /** 'json'; MessagePack when a column exceeds 64 kB. */
@@ -249,7 +249,7 @@ export interface StructPluginConfig {
   };
   snapshot: {
     /** data, scene, camera; changed beside Add. */
-    include: readonly SessionLevelName[];
+    include: readonly SessionLevel[];
     /** 1,500 ms; per list or per snapshot; per call (`snapshot.play`). */
     playDelayMs: number;
   };
@@ -447,7 +447,7 @@ export interface StructPluginConfig {
 export type PaletteName = 'default' | 'standard' | 'colorblind' | (string & {});
 
 /** The session's levels (the session design), by name; `camera` is the `view` level's cameras. */
-export type SessionLevelName = 'data' | 'scene' | 'behaviors' | 'sequences' | 'selections' | 'camera';
+export type SessionLevel = 'data' | 'scene' | 'behaviors' | 'sequences' | 'selections' | 'camera';
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;

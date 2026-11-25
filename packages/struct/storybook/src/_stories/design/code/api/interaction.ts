@@ -11,7 +11,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Ref, ResolvedTarget, Target } from './target.js';
 
 /** A surface: 'canvas', 'scene', 'sequence', 'selection', 'command', or an extension's by its id ('pae'). */
-export type Surface = 'canvas' | 'scene' | 'sequence' | 'selection' | 'command' | (string & {});
+export type InteractionSurface = 'canvas' | 'scene' | 'sequence' | 'selection' | 'command' | (string & {});
 
 /** A particle under the pointer: not a `Target`, a particle is no atoms of a structure (the scene-model design). */
 export interface ParticleHover {
@@ -23,7 +23,7 @@ export interface ParticleHover {
 }
 
 export interface HoverState {
-  surface: Surface;
+  surface: InteractionSurface;
   viewId?: string;
   /** Atoms of structures; absent when a particle is hovered. */
   target?: Target;
@@ -34,7 +34,7 @@ export interface HoverState {
 /** `plugin.models.hover`: the current hover per surface and view, and the merged `current`. */
 export interface HoverModel {
   readonly current: ReadonlyState<HoverState | undefined>;
-  on(surface: Surface, viewId?: string): ReadonlyState<HoverState | undefined>;
+  on(surface: InteractionSurface, viewId?: string): ReadonlyState<HoverState | undefined>;
 }
 
 /** 'hover', 'link', 'preview', 'search', 'measurement', or `marks.<owner>`. */
@@ -72,7 +72,7 @@ export interface LabelContext {
   /** The numbering a person reads (`config.targets.numbering`). */
   numbering: 'auth' | 'label';
   /** The surface the hover came from. */
-  surface: Surface;
+  surface: InteractionSurface;
 }
 
 /** A hover label line (`StructFeature.labels`): the 3D label and Seq*'s card read the same registry. */

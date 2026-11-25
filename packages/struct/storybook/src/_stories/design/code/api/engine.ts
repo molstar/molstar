@@ -36,7 +36,7 @@ export interface EnginePluginContext {
 }
 
 /** A MolViewSpec runtime extension, registered through `engineHook`'s registrar. */
-export interface MvsExtension {
+export interface MvsLoadingExtension {
   readonly __engine: 'mvs-extension';
 }
 
