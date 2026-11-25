@@ -610,6 +610,7 @@ describe('the built reactions as behaviors', () => {
     expect(p.behaviors.list().map((b) => [b.id, b.owner, b.enabled])).toEqual([
       ['core.behavior.keep-light', 'core', false],
       ['core.behavior.pointer-bindings', 'core', true],
+      ['core.behavior.keys', 'core', true],
       ['scene.behavior.properties-on-load', 'scene', false],
       ['camera.behavior.frame-on-load', 'camera', true],
     ]);

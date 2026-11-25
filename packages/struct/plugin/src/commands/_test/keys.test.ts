@@ -1,0 +1,269 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { StructBehavior } from '../../behaviors/types.js';
+import { buildKeymap, candidates, keyId } from '../../features/keys/keymap.js';
+import { MemoryStorageArea, memoryStorage } from '../../persistence/storage.js';
+import type { StructPluginInternals } from '../../plugin.js';
+import type { StructFeature } from '../../spec.js';
+import { type TestStructPluginOptions, testStructPlugin } from '../../testing.js';
+import type { StructCommand } from '../types.js';
+
+// The keys (plugin › Keys): `core.behavior.keys` over the commands' own keys and the defaults; scopes, nearest first;
+// the table's layers; EC-390 for keys; the keymap model and its conflicts. One plugin for the file, its table reset
+// before each test.
+
+const ran: string[] = [];
+const command = (id: string, extra: Partial<StructCommand> = {}): StructCommand => ({
+  id,
+  title: id,
+  category: 'Test',
+  effect: 'view',
+  run: async () => {
+    ran.push(id);
+    return { changed: false };
+  },
+  ...extra,
+});
+
+let made = false;
+let generated: { stale(): void } | undefined;
+const KeysTest: StructFeature = {
+  id: 'keys-test',
+  title: 'Keys test',
+  commands: () => [
+    command('keys-test.global', { shortcut: { key: 'g' } }),
+    command('keys-test.canvas', { shortcut: { key: 'g' }, scope: 'canvas' }),
+    command('keys-test.refused', { shortcut: { key: 'h' }, scope: 'canvas', when: () => 'Not now' }),
+    command('keys-test.h', { shortcut: { key: 'h' } }),
+    command('keys-test.mod-refused', { shortcut: { key: 'j', mod: true }, when: () => 'Not now' }),
+    command('keys-test.plain-refused', { shortcut: { key: 'u' }, when: () => 'Not now' }),
+    command('keys-test.other', { shortcut: { key: 'q' } }),
+    command('keys-test.same', { shortcut: { key: 'q' } }),
+  ],
+  init(ctx) {
+    const lazy = ctx.generated.register({
+      prefixes: ['keys-test.gen'],
+      make: () => (made ? [command('keys-test.gen.one')] : []),
+    });
+    generated = lazy;
+    return () => lazy.dispose();
+  },
+};
+
+const None = { shift: false, alt: false, control: false, meta: false };
+const options = (more: TestStructPluginOptions = {}): TestStructPluginOptions => ({ features: [KeysTest], ...more });
+
+let plugin: StructPluginInternals;
+const press = async (key: string, scope = 'global') => {
+  const command = plugin.input.keyInput(key, None, scope);
+  await plugin.settle({ frames: false });
+  return command;
+};
+const issues = (code: string) => plugin.issues.value.filter((i) => i.code === code);
+
+beforeAll(async () => {
+  plugin = (await testStructPlugin(options())) as StructPluginInternals;
+});
+afterAll(() => plugin.dispose());
+// Each test starts from the commands' own keys: the person's layer forgotten, the host's entries a test made cleared (an
+// entry merged as `undefined` stands for none).
+const TableIds = ['keys-test.global', 'keys-test.h', 'keys-test.same', 'keys-test.gen.one', 'host.absent'];
+beforeEach(async () => {
+  ran.length = 0;
+  made = false;
+  generated?.stale();
+  await plugin.behaviors.reset('core.behavior.keys');
+  const cleared = Object.fromEntries(TableIds.map((id) => [id, undefined]));
+  await plugin.behaviors.update('core.behavior.keys', { table: cleared as never });
+});
+
+describe('keys', () => {
+  it('chords are read once, written with `mod`: modifiers and names in one order, a symbol’s Shift its own', () => {
+    expect(keyId('shift+mod+P')).toBe('mod+shift+p');
+    expect(keyId('ctrl+z')).toBe('mod+z');
+    expect(keyId('alt+←')).toBe('alt+arrowleft');
+    expect(keyId('shift+?')).toBe('?');
+    expect(keyId('mod++')).toBe('mod++');
+    expect(keyId('hyper+x')).toBeUndefined();
+    expect(keyId('')).toBeUndefined();
+  });
+
+  it('F-CMD-12: a command’s own key runs it; the history’s are mod+z and shift+mod+z', async () => {
+    expect(await press('g')).toBe('keys-test.global');
+    expect(ran).toEqual(['keys-test.global']);
+    const keymap = plugin.models.keys.keymap.value;
+    expect(keymap.bindings.find((b) => b.command === 'history.undo')).toMatchObject({
+      keys: ['mod+z'],
+      layer: 'command',
+    });
+    expect(keymap.bindings.find((b) => b.command === 'history.redo')?.keys).toEqual(['mod+shift+z']);
+  });
+
+  it('the nearest scope wins: in the canvas its own command, elsewhere the global one', async () => {
+    expect(await press('g', 'canvas')).toBe('keys-test.canvas');
+    expect(await press('g', 'panel:scene')).toBe('keys-test.global');
+    expect(ran).toEqual(['keys-test.canvas', 'keys-test.global']);
+  });
+
+  it('EC-20: a scoped command that cannot run never swallows the global one', async () => {
+    expect(await press('h', 'canvas')).toBe('keys-test.h');
+    expect(ran).toEqual(['keys-test.h']);
+  });
+
+  it('a refused command takes a key that never types (refused with its reason), never a plain one', async () => {
+    expect(await press('mod+j')).toBe('keys-test.mod-refused');
+    expect(info()?.last).toMatchObject({ command: 'keys-test.mod-refused', outcome: { ok: false, code: 'blocked' } });
+    expect(await press('u')).toBeUndefined();
+    expect(ran).toEqual([]);
+  });
+
+  it('a key nobody takes goes on as a `key` event', async () => {
+    const heard: string[] = [];
+    const off = plugin.on('key', (e) => heard.push(e.key));
+    expect(await press('x')).toBeUndefined();
+    off();
+    expect(heard).toEqual(['x']);
+  });
+
+  it('F-CMD-13: a host’s table replaces a command’s keys by entry; `null` takes them away', async () => {
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'keys-test.global': ['shift+g', 'mod+g'] } });
+    expect(await press('g', 'panel:scene')).toBeUndefined();
+    expect(await press('shift+g')).toBe('keys-test.global');
+    expect(await press('mod+g')).toBe('keys-test.global');
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'keys-test.h': null } });
+    expect(await press('h')).toBeUndefined();
+    // merged by entry: the first entry stays
+    expect(await press('shift+g')).toBe('keys-test.global');
+  });
+
+  it('a conflict names the command that runs: the table’s over a command’s own, then the order', async () => {
+    expect(plugin.models.keys.keymap.value.conflicts).toContainEqual({
+      key: 'q',
+      scope: 'global',
+      runs: 'keys-test.other',
+      shadowed: ['keys-test.same'],
+    });
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'keys-test.same': 'q' } });
+    expect(plugin.models.keys.keymap.value.conflicts).toContainEqual({
+      key: 'q',
+      scope: 'global',
+      runs: 'keys-test.same',
+      shadowed: ['keys-test.other'],
+    });
+    expect(await press('q')).toBe('keys-test.same');
+  });
+
+  it('EC-390: a default key to a missing command is skipped silently; a host’s is said once', async () => {
+    // the minimal composition has no `selection.all`, `help.show`: their default keys say nothing
+    expect(issues('struct.keys.missing-command')).toEqual([]);
+    expect(await press('mod+a', 'canvas')).toBeUndefined();
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'host.absent': 'mod+k' } });
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'keys-test.h': 'k' } });
+    const said = issues('struct.keys.missing-command');
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatchObject({ code: 'struct.keys.missing-command', severity: 'info' });
+    expect(said[0].message).toContain('mod+k → host.absent');
+    expect(await press('mod+k')).toBeUndefined();
+  });
+
+  it('a key that reads as no key is said, and skipped', async () => {
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'keys-test.h': ['hyper+h', 'k'] } });
+    expect(issues('struct.keys.invalid')[0]).toMatchObject({ code: 'struct.keys.invalid', severity: 'warning' });
+    expect(issues('struct.keys.invalid')[0]?.message).toContain('keys-test.h → hyper+h');
+    expect(await press('k')).toBe('keys-test.h');
+  });
+
+  it('EC-10: a key naming a generated command is accepted before it is made, and runs it once made', async () => {
+    const before = issues('struct.keys.missing-command').length;
+    await plugin.behaviors.update('core.behavior.keys', { table: { 'keys-test.gen.one': 'y' } });
+    expect(issues('struct.keys.missing-command')).toHaveLength(before);
+    expect(plugin.models.keys.keymap.value.bindings.find((b) => b.command === 'keys-test.gen.one')).toMatchObject({
+      keys: ['y'],
+      layer: 'table',
+    });
+    // not made yet: nothing runs, the key goes on
+    expect(await press('y')).toBeUndefined();
+    made = true;
+    generated?.stale();
+    expect(await press('y')).toBe('keys-test.gen.one');
+    expect(ran).toEqual(['keys-test.gen.one']);
+  });
+
+  it('B-5: a host’s key behavior in the nearest scope takes the key first; the keys’ shadowed one is said', async () => {
+    const mine: StructBehavior = {
+      id: 'host.behavior.canvas-g',
+      label: 'G on the canvas',
+      params: {},
+      triggers: [{ key: 'canvas' }],
+      register(ctx) {
+        ctx.key('canvas', (k) => (k.key === 'g' ? 'host.thing' : undefined));
+        return { update: () => {}, unregister: () => {} };
+      },
+    };
+    await plugin.behaviors.register(mine);
+    try {
+      expect(await press('g', 'canvas')).toBe('host.thing');
+      expect(ran).toEqual([]);
+      expect(plugin.issues.value.map((i) => i.code)).toContain('struct.behavior.shadowed');
+    } finally {
+      await plugin.behaviors.unregister('host.behavior.canvas-g' as never);
+    }
+  });
+});
+
+describe('the keys’ layers', () => {
+  it('`config.keybindings` is the composition’s layer, under a host’s update; reset comes back to it', async () => {
+    const p = (await testStructPlugin(
+      options({ config: { keybindings: { 'keys-test.global': 'k' } } }),
+    )) as StructPluginInternals;
+    try {
+      expect(p.input.keyInput('k', None, 'global')).toBe('keys-test.global');
+      await p.behaviors.update('core.behavior.keys', { table: { 'keys-test.global': 'l' } });
+      expect(p.input.keyInput('k', None, 'global')).toBeUndefined();
+      expect(p.behaviors.list().find((b) => b.id === 'core.behavior.keys')?.defaults.params).toEqual({
+        table: { 'keys-test.global': 'k' },
+      });
+    } finally {
+      await p.dispose();
+    }
+  });
+
+  it('F-CMD-13: a person’s remap is kept in `settings` and read at the next start; reset forgets it', async () => {
+    const area = new MemoryStorageArea();
+    const a = (await testStructPlugin(options({ storage: memoryStorage({ area }) }))) as StructPluginInternals;
+    await a.commands.run('behavior.update', { id: 'core.behavior.keys', params: { table: { 'keys-test.h': 'n' } } });
+    expect(a.models.settings.get('behaviors')).toEqual({
+      'core.behavior.keys': { params: { table: { 'keys-test.h': 'n' } } },
+    });
+    await a.dispose();
+    const b = (await testStructPlugin(options({ storage: memoryStorage({ area }) }))) as StructPluginInternals;
+    try {
+      expect(b.input.keyInput('n', None, 'global')).toBe('keys-test.h');
+      await b.behaviors.reset('core.behavior.keys');
+      expect(b.input.keyInput('n', None, 'global')).toBeUndefined();
+    } finally {
+      await b.dispose();
+    }
+  });
+
+  it('the keymap alone: candidates nearest first, a table entry for an id not registered binds only when accepted', () => {
+    const commands = [
+      { id: 'a', shortcut: { key: 'x' } },
+      { id: 'b', shortcut: { key: 'x' }, scope: 'canvas' },
+    ];
+    const keymap = buildKeymap(commands, { 'gen.one': 'z', 'other.one': 'w' }, (id) => id.startsWith('gen.'));
+    expect(candidates(keymap, 'x', 'canvas')).toEqual(['b', 'a']);
+    expect(candidates(keymap, 'x', 'global')).toEqual(['a']);
+    expect(candidates(keymap, 'z', 'global')).toEqual(['gen.one']);
+    expect(candidates(keymap, 'w', 'global')).toEqual([]);
+  });
+});
+
+function info() {
+  return plugin.behaviors.list().find((b) => b.id === 'core.behavior.keys');
+}

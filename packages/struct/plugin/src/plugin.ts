@@ -22,6 +22,7 @@ import { createApi } from './commands/api.js';
 import { menuFormats } from './commands/menu-formats.js';
 import { Generated, type GeneratedCommands } from './commands/menu-generated.js';
 import { MenuGroups } from './commands/menu-groups.js';
+import { KeysBehaviorId, withKeybindings } from './features/keys/index.js';
 import { CommandRunner, type RunFrame, type RunObserver } from './commands/runner.js';
 import type { StructApi, StructCommandManager } from './commands/table.js';
 import type { RunScope, StructCommand, StructCommandContext, StructModels } from './commands/types.js';
@@ -413,7 +414,7 @@ export async function createStructPlugin(
         },
       },
       // each part's own, in `contextOf`
-      generated: { register: (source) => generated.register(source, 'host') },
+      generated: { register: (source) => generated.register(source, 'host'), accepts: (id) => generated.accepts(id) },
     };
     // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition); each
     // part registers its own behaviors through its own.
@@ -422,7 +423,10 @@ export async function createStructPlugin(
       let c = contexts.get(part.id);
       if (!c) {
         const base = composition.extensions.has(part.id) ? extensionContext : featureContext;
-        const own = { register: (source: GeneratedCommands) => generated.register(source, part.id) };
+        const own = {
+          register: (source: GeneratedCommands) => generated.register(source, part.id),
+          accepts: (id: string) => generated.accepts(id),
+        };
         contexts.set(
           part.id,
           (c = { ...base, behaviors: behaviorsOf(part.id), generated: own } as StructFeatureContext),
@@ -533,7 +537,11 @@ export async function createStructPlugin(
         },
         listen: (fn) => kept.group(BehaviorsArea.id).listen(fn),
       });
-    for (const { behavior, owner, patch } of composition.behaviors) {
+    for (const composed of composition.behaviors) {
+      const { behavior, owner } = composed;
+      // `config.keybindings`: the host's keys under the keys behavior's composed table (plugin › Keys)
+      const patch =
+        behavior.id === KeysBehaviorId ? withKeybindings(composed.patch, config.keybindings) : composed.patch;
       const problem = patch.params ? paramsProblem(behavior, patch.params) : undefined;
       if (problem) {
         const code = 'struct.compose.invalid-options';

@@ -893,6 +893,16 @@ export const CommandSurfaceCodes = {
     message: 'The menu prefixes of "{owner}" failed: {message}',
     when: "a part's `menu.prefixes` threw while the menu model was made: its prefixes are left out",
   },
+  'struct.keys.missing-command': {
+    class: 'issue',
+    message: 'Keys skipped, their commands not composed: {keys}',
+    when: "a host's or a person's keys naming commands the composition lacks (not a generated id): one issue, again when the set changes (EC-390)",
+  },
+  'struct.keys.invalid': {
+    class: 'issue',
+    message: 'Keys skipped, not keys: {keys}',
+    when: 'a key in the keys table that reads as no key (`mod+`, an unknown modifier)',
+  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** Every code: the areas' tables (each lane adds its own at its merge). */

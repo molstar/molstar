@@ -28,6 +28,8 @@ export interface GeneratedCommands {
 /** What the plugin gives a part (`ctx.generated`): `register` returns the lazy registration (`stale()` it on change). */
 export interface GeneratedRegistry {
   register(source: GeneratedCommands): LazyRegistration;
+  /** Whether `id` is under a prefix any part declared (made or not). */
+  accepts(id: string): boolean;
 }
 
 /** Whether `id` is `<prefix>.<key>` for a declared prefix, with a key. */

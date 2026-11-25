@@ -286,4 +286,15 @@ export async function eventProbes(plugin: StructPlugin) {
   createStructMenu<{ render(): void }>(plugin, { forms: { 'selection.set': 'a view' } });
   // @ts-expect-error: `groupMin` is a number
   createStructMenu(plugin, { groupMin: 'three' });
+
+  // The keys (plugin › Keys): the table by command id, a key, a list or null.
+  await plugin.behaviors.update('core.behavior.keys', {
+    table: { 'camera.reset': ['r', 'shift+r'], 'help.show': null },
+  });
+  // @ts-expect-error: a key is text, a list of texts or null
+  await plugin.behaviors.update('core.behavior.keys', { table: { 'camera.reset': 1 } });
+  const runs: string | undefined = plugin.models.keys.commandFor('mod+z', 'global');
+  void runs;
+  // @ts-expect-error: the keymap is read-only
+  plugin.models.keys.keymap.value.bindings.push({ command: 'x', keys: [], scope: 'global', layer: 'table' });
 }
