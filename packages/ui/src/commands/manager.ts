@@ -675,7 +675,12 @@ export class CommandManager<Ctx> extends ReactiveModel {
         this.#progress(entry, p);
         given.onProgress?.(p);
       };
-      const runOptions: CommandRunOptions = { ...given, signal: abort.signal, onProgress };
+      const runOptions: CommandRunOptions = {
+        ...given,
+        signal: abort.signal,
+        onProgress,
+        ...(signal ? { callerSignal: signal } : {}),
+      };
       const result = (await command.run(args, this.#options.context.value, abort.signal, runOptions)) ?? {};
       this.#queue.remove(entry);
       report({ kind: 'done', command, result });

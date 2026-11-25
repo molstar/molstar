@@ -151,14 +151,15 @@ export function nodeSecurityDefaults(
 }
 
 /**
- * Tests': the fixture adapter serves what a test names and never reaches the network, so its locations read as the
- * app's do (any public host, the private network refused from untrusted origins) plus `fixture:`; nothing redirects,
- * nothing is asked.
+ * Tests': the fixture adapter serves what a test names and never reaches the network. `fixture:` locations (no host)
+ * read; a public host only when a test lists it (`hosts`); the private network refused from untrusted origins; nothing
+ * redirects, nothing is asked.
  */
-export function testSecurityDefaults(): HostSecurityDefaults {
+export function testSecurityDefaults(options: { hosts?: readonly string[] } = {}): HostSecurityDefaults {
   return byOrigin((o) =>
     policy({
       schemes: ['https:', 'fixture:', 'blob:', 'data:'],
+      hosts: options.hosts ?? [],
       privateNetwork: trusted(o) ? 'allow' : 'refuse',
       redirect: 'error',
       unknownHosts: 'refuse',

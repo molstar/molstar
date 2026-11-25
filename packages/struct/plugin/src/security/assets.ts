@@ -28,8 +28,6 @@ export interface PolicyAssetManager extends AssetManager {
   check(location: string, origin: ReadOrigin): { allowed: true } | ReadRefusal;
   /** The same manager with every read judged as `scope` (a load that knows who asked). */
   forScope(scope: ReadScope): AssetManager;
-  /** The manager it wraps. */
-  readonly inner: AssetManager;
 }
 
 export interface PolicyAssetManagerOptions {
@@ -203,7 +201,6 @@ export function policyAssetManager(
 
   const fromRunner = () => options.scope?.() ?? FileScope;
   return Object.assign(view(fromRunner), {
-    inner,
     check: (location: string, origin: ReadOrigin) => policy.check(location, origin),
     forScope: (scope: ReadScope) => view(() => scope),
   });

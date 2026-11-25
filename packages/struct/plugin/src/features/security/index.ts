@@ -13,6 +13,8 @@ import type { AssetManager } from '@molstar/core/util/assets';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import type { RunScope, StructCommand, StructRunOptions } from '../../commands/types.js';
 import type { StructPluginConfig } from '../../config.js';
+import { codeMessage } from '../../reporting/codes.js';
+import { codedError } from '../../reporting/errors.js';
 import type { StructIssue } from '../../reporting/log.js';
 import { type PolicyAssetManager, policyAssetManager } from '../../security/assets.js';
 import { readOriginOf, type SecurityRefusal } from '../../security/codes.js';
@@ -108,17 +110,15 @@ export function createSecurity(options: {
 }
 
 /**
- * The guard every run passes (plugin › Commands › Links): a `link` run runs only a safe command; a run nested in a
- * link's lane run keeps `link`, whatever origin it gives.
+ * The guard every run passes (plugin › Commands › Links): a `link` run runs only a safe command. It judges the run's
+ * own origin: a nested run inherits it from the run it is part of (a group's bound `run`, a run given the lane run's
+ * signal), never from whatever holds the lane.
  */
 export function linkGuard(
   linkCommands: () => LinkCommands,
-  scope: () => RunScope | undefined,
 ): (command: StructCommand, options: StructRunOptions) => CommandRefusal | undefined {
   return (command, options) => {
-    const own = options.scope?.origin ?? options.origin;
-    const origin = scope()?.origin === 'link' ? 'link' : own;
-    const j = checkRunOrigin(command, origin, linkCommands());
+    const j = checkRunOrigin(command, options.scope?.origin ?? options.origin, linkCommands());
     return j.allowed ? undefined : { message: j.reason, code: j.code };
   };
 }
@@ -134,33 +134,31 @@ export function securityPartOf(config: StructPluginConfig): SecurityPart | undef
 export const Security: StructFeature = {
   id: 'security',
   title: 'Security',
+  readPolicy: true,
   assets(ctx) {
     const part = createSecurity({ config: ctx.config.security, scope: () => ctx.runs.scope(), report: ctx.report });
     Parts.set(ctx.config, part);
     return (manager) => part.wrap(manager);
   },
   models(ctx) {
-    let part = Parts.get(ctx.config);
-    if (!part) {
-      part = createSecurity({
-        config: ctx.config.security,
-        scope: () => ctx.runs.scope(),
-        report: (i) => ctx.report(i),
-      });
-      Parts.set(ctx.config, part);
+    // never a part that reads unjudged: the policy is made with the engine's read seam, or not at all
+    const part = Parts.get(ctx.config);
+    if (!part?.assets) {
+      const code = 'struct.compose.policy-not-built-in';
+      throw codedError(code, codeMessage(code, { id: 'security' }), undefined, undefined, { id: 'security' });
     }
     return { hostsPrompt: part.hostsPrompt };
   },
   init(ctx) {
-    const off = ctx.runs.guard(
-      linkGuard(
-        () => ctx.config.security.linkCommands,
-        () => ctx.runs.scope(),
-      ),
-    );
+    const part = Parts.get(ctx.config)!;
+    const offGuard = ctx.runs.guard(linkGuard(() => ctx.config.security.linkCommands));
+    // each run reads through the policy as its own scope: a view run beside a lane is judged as itself
+    const assets = part.assets!;
+    const offAssets = ctx.runs.scopeAssets((scope) => assets.forScope(readScopeOf(scope)!));
     return () => {
-      off();
-      Parts.get(ctx.config)?.dispose();
+      offGuard();
+      offAssets();
+      part.dispose();
       Parts.delete(ctx.config);
     };
   },

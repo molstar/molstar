@@ -13,6 +13,7 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import type { PluginSpec } from '@molstar/plugin/spec';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import type { AssetManager } from '@molstar/core/util/assets';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
@@ -57,6 +58,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly runs: {
     guard(guard: RunGuard): () => void;
     scope(): RunScope | undefined;
+    /** The assets each run reads through, bound to its scope (the security feature's `forScope`). */
+    scopeAssets(provider: (scope: RunScope) => AssetManager): () => void;
   };
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
@@ -90,6 +93,8 @@ export interface StructFeature {
    * policy-checking manager). Seams compose in the spec's order, the host's `readSeam` innermost.
    */
   assets?(ctx: StructAssetsContext): AssetReadSeam;
+  /** Its `assets` is the read policy: composed outermost, built-in only (the security feature). */
+  readonly readPolicy?: boolean;
   /** Joins `plugin.models` (an extension's under `plugin.models.ext[id]`). */
   models?(ctx: StructFeatureContext): Readonly<Record<string, object>>;
   /** Joins `plugin.commands`. */

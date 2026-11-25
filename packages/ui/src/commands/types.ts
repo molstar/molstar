@@ -75,6 +75,11 @@ export interface CommandRunOptions {
   gesture?: string;
   /** A long run's progress, from the command: the manager writes it to the run's `progress` in `runs`, then calls this. */
   onProgress?(p: { current: number; max: number; label?: string }): void;
+  /**
+   * Set by the manager, never by a caller: the signal the caller gave, when the command runs under the manager's own
+   * (`signal`). A run made inside another passes that run's signal: a host finds the run it is part of by it.
+   */
+  callerSignal?: AbortSignal;
 }
 
 /**
@@ -82,7 +87,8 @@ export interface CommandRunOptions {
  * `commit` when it resolved and every inner run succeeded (one step), `rollback` otherwise (restore).
  */
 export interface CommandGroupHooks {
-  begin(label: string): void | Promise<void>;
+  /** `options.origin`: the group's own origin, else its caller's (who asked for the group, for the host's checkpoint). */
+  begin(label: string, options?: { origin?: string }): void | Promise<void>;
   commit(): void | Promise<void>;
   rollback(): void | Promise<void>;
 }

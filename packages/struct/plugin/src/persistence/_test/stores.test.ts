@@ -80,9 +80,11 @@ describe('keys and nothing kept by default', () => {
 
   it('two plugins with one persist key are refused; the key is free again after disposal', async () => {
     const a = new StructStores({ persistKey: 'k-one' });
-    expect(() => new StructStores({ persistKey: 'k-one' })).toThrow(StorageError);
+    a.claim();
+    expect(() => new StructStores({ persistKey: 'k-one' }).claim()).toThrow(StorageError);
     await a.dispose();
     const b = new StructStores({ persistKey: 'k-one' });
+    b.claim();
     await b.dispose();
   });
 });

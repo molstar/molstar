@@ -53,7 +53,16 @@ export function createSettings(options: {
     stores,
     settings,
     commands: settingsCommands(settings, stores),
-    load: () => settings.load(),
+    load: async () => {
+      stores.claim();
+      try {
+        await settings.load();
+      } catch (e) {
+        // a load that throws lets go of the key (and the watcher) before creation fails
+        await stores.dispose();
+        throw e;
+      }
+    },
     dispose() {
       settings.dispose();
       return stores.dispose();
@@ -104,10 +113,17 @@ export const Settings: StructFeature = {
   async init(ctx) {
     const part = Parts.get(ctx.config);
     if (!part) return undefined;
-    await part.load();
-    return async () => {
+    const dispose = async () => {
       await part.dispose();
       Parts.delete(ctx.config);
     };
+    // the key is claimed in `load`, released by it when it throws; after it, by this disposal
+    try {
+      await part.load();
+    } catch (e) {
+      Parts.delete(ctx.config);
+      throw e;
+    }
+    return dispose;
   },
 };

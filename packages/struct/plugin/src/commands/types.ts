@@ -7,6 +7,7 @@
 // A Struct* command (plugin › Commands): `@molstar/ui`'s `CommandDefinition` over the plugin's context, with what the
 // plugin needs beside it. One definition per operation; `plugin.api` is generated from them (`table.ts`).
 
+import type { AssetManager } from '@molstar/core/util/assets';
 import type { HistoryModel } from '@molstar/ui/history/history-model';
 import type { LogModel } from '@molstar/ui/log/log-model';
 import type {
@@ -43,6 +44,11 @@ export interface StructModels {
 /** What a command's `run`, `when` and params see: the plugin's, the same for every run (a run's own is its options). */
 export interface StructCommandContext {
   readonly models: StructModels;
+  /**
+   * The assets this run reads through, judged by its own scope (its origin; plugin › Commands › Runner): set per run
+   * when the security feature is composed. A `view` or `read` run beside the lane reads through it, never as the lane.
+   */
+  readonly assets?: AssetManager;
 }
 
 /**

@@ -57,6 +57,16 @@ export const ComposeCodes = {
     message: 'The command "{id}" is overridden through "{a}" and "{b}"',
     when: 'creation: two overrides name one command under two parts',
   },
+  'struct.compose.assets-outside-policy': {
+    class: 'error',
+    message: '"{id}" gives a read seam after the read policy: it would read around it',
+    when: "creation: a built-in's `assets` listed after the security feature's",
+  },
+  'struct.compose.policy-not-built-in': {
+    class: 'error',
+    message: 'The read policy "{id}" must be a built-in feature',
+    when: 'creation: the security feature as an extension or a lazy part (it would read unjudged)',
+  },
   'struct.compose.invalid-options': {
     class: 'error',
     message: '"{id}" options: {problem}',

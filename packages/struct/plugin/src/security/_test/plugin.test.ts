@@ -6,7 +6,6 @@
 
 import { Asset } from '@molstar/core/util/assets';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { linkGuard } from '../../features/security/index.js';
 import { MemoryStorageArea, memoryStorage } from '../../persistence/storage.js';
 import { createStructPlugin, type StructPluginInternals } from '../../plugin.js';
 import { MinimalStructPluginSpec } from '../../spec.js';
@@ -49,16 +48,6 @@ describe('the features in the minimal composition', () => {
     );
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.security.link-refused' } });
     expect(plugin.models.settings.get('keys')).toEqual({});
-  });
-
-  it('F-SEC-4: a run nested in a link run keeps link, whatever origin it gives', () => {
-    const guard = linkGuard(
-      () => 'safe',
-      () => ({ origin: 'link' }),
-    );
-    expect(
-      guard({ id: 'data.load', title: '', category: '', effect: 'commit', run: async () => ({}) }, { origin: 'host' }),
-    ).toMatchObject({ code: 'struct.security.link-refused' });
   });
 
   it('F-SET-2, EC-246: settings.set through the runner: invalid, with the specific code', async () => {

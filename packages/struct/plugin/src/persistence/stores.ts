@@ -158,7 +158,17 @@ export class StructStores {
     this.now = options.now ?? Date.now;
     this.schedule = options.schedule ?? defaultSchedule;
     this.migrations = options.migrations ?? {};
-    const key = options.persistKey;
+    this.persistKey = options.persistKey;
+    this.prefix = this.persistKey === undefined ? '' : `${this.persistKey}/`;
+  }
+
+  /**
+   * Takes the persist key (one plugin per key on a page) and watches another tab's writes: at creation's wiring
+   * (`init`), so a creation that fails before it holds nothing, and one that fails after it releases it on disposal.
+   */
+  claim(): void {
+    if (this.claimed || this.disposed) return;
+    const key = this.persistKey;
     if (key !== undefined) {
       if (Claimed.has(key))
         throw new StorageError(
@@ -168,11 +178,12 @@ export class StructStores {
         );
       Claimed.add(key);
     }
-    this.persistKey = key;
-    this.prefix = key === undefined ? '' : `${key}/`;
-    if (this.config.crossTab === 'reread' && this.storage.watch)
+    this.claimed = true;
+    if (this.config.crossTab === 'reread' && this.storage.watch && !this.inMemory)
       this.unwatch = this.storage.watch(this.prefix, (k) => this.external(k));
   }
+
+  private claimed = false;
 
   /** Whether the stores fell back to memory for the rest of the visit (the storage threw). */
   get memoryOnly(): boolean {
@@ -381,7 +392,7 @@ export class StructStores {
     this.unwatch?.();
     this.listeners.clear();
     // the key is free once what is pending is written: a plugin made again at once does not race the last writes
-    const key = this.persistKey;
+    const key = this.claimed ? this.persistKey : undefined;
     this.released = this.flush().finally(() => {
       if (key !== undefined) Claimed.delete(key);
     });
