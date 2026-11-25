@@ -753,7 +753,7 @@ export const InteractionCodes = {
   'struct.binding.missing-command': {
     class: 'issue',
     message: 'Pointer bindings skipped, their commands not composed: {bindings}',
-    when: 'pointer bindings naming commands the composition lacks: one issue at register, again when an update changes the set (EC-390)',
+    when: "a host's or a person's pointer bindings naming commands the composition lacks: one issue, again when the set changes (EC-390)",
   },
   'struct.label.slow': {
     class: 'issue',

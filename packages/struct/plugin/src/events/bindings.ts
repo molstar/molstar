@@ -102,8 +102,14 @@ export const PointerBindings: StructBehavior<BehaviorParams<'core.behavior.point
       const skipped: string[] = [];
       for (const [key, command] of Object.entries(bindings)) {
         const k = canonicalBinding(key) ?? key;
-        if (command !== null && !ctx.hasCommand(command)) skipped.push(`${k} → ${command}`);
-        else next.set(k, command);
+        if (command === null || ctx.hasCommand(command)) {
+          next.set(k, command);
+          continue;
+        }
+        // kept as nothing, so a less specific key never takes the gesture; a default one is the composition's
+        // choice (the minimal spec has no selection), said only when a host or a person named it
+        next.set(k, null);
+        if (DefaultBindings[key] !== command) skipped.push(`${k} → ${command}`);
       }
       table = next;
       // one issue for the skipped set, said again only when it changes

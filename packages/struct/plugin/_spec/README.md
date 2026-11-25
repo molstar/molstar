@@ -633,7 +633,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.behavior.conflict`              | issue     | Behaviors {ids} all took {what}                                         | two gesture behaviors took one gesture: both ran, said once (EC-383)                                                           |
 | `struct.behavior.shadowed`              | issue     | "{id}" does not get {key}: "{by}" takes it first                        | a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)                                                |
 | `struct.behavior.listener-threw`        | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
-| `struct.binding.missing-command`        | issue     | Pointer bindings skipped, their commands not composed: {bindings}       | pointer bindings naming commands the composition lacks: one issue at register, again when an update changes the set (EC-390)   |
+| `struct.binding.missing-command`        | issue     | Pointer bindings skipped, their commands not composed: {bindings}       | a host's or a person's pointer bindings naming commands the composition lacks: one issue, again when the set changes (EC-390)  |
 | `struct.label.slow`                     | issue     | Label line "{id}" over {budget} ms {times} times: off for this session  | a label provider past `config.interaction.labels.budgetMs` three hovers in a row                                               |
 | `struct.label.threw`                    | issue     | The label line "{id}" failed: {message}                                 | a label provider threw: its line is left out of that hover, said once per provider                                             |
 
@@ -1087,8 +1087,9 @@ is the interaction matrix:
 | `pae.click`                 | `selection.set`    |
 | `pae.drag`                  | `highlight.mark`   |
 
-- **A binding to a command the composition lacks is skipped**, one info issue naming them at register, again when an
-  update changes the set (`struct.binding.missing-command`, EC-390): the minimal spec's.
+- **A binding to a command the composition lacks runs nothing** (kept as `null`: a less specific key never takes the
+  gesture). A default one is skipped silently (the minimal spec's); a host's or a person's is said in one info issue,
+  again when the set changes (`struct.binding.missing-command`, EC-390).
 - **A host changes what a gesture does** by `plugin.behaviors.update('core.behavior.pointer-bindings', { table })`
   (merged by entry), a patch in `overrides`, switching it off, or a behavior of its own under the id; then listens to
   `click`. Events are observe-only.

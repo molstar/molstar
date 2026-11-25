@@ -152,7 +152,9 @@ ux-principles' interaction matrix, with the two click modes (`config.interaction
 ```
 
 A binding names the gesture's command only; a surface without a mode has no `@mode` key. A binding to a command the
-composition lacks (the minimal plugin has no selection feature) is skipped, one info issue at register (EC-390). The
+composition lacks (the minimal plugin has no selection feature) runs nothing (a less specific key never takes over); a
+default binding is skipped silently, a host's or a person's said in one info issue at register (EC-390; the
+coordinator, 2026-11-25). The
 mode is read when the gesture comes (`models.selection.mode`), not a trigger. Keys are the same kind of behavior,
 `core.behavior.keys` ([commands.md](commands.md), Keys).
 

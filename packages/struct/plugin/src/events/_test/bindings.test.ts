@@ -180,16 +180,27 @@ describe('pointer bindings', () => {
     }
   });
 
-  it('EC-390: a binding naming a command the composition lacks is skipped, one info issue', async () => {
+  it('EC-390: a default binding whose command is not composed is skipped silently; a host’s is said once', async () => {
     const q = await testStructPlugin();
     try {
+      expect(q.issues.value.filter((i) => i.code === 'struct.binding.missing-command')).toEqual([]);
+      await q.behaviors.update('core.behavior.pointer-bindings', { table: { 'scene.click': 'host.absent' } });
       const issues = q.issues.value.filter((i) => i.code === 'struct.binding.missing-command');
       expect(issues).toHaveLength(1);
       expect(issues[0]).toMatchObject({ severity: 'info', code: 'struct.binding.missing-command' });
-      expect(issues[0].message).toContain('canvas.click@interact → focus.set');
+      expect(issues[0].message).toContain('scene.click → host.absent');
+      expect(issues[0].message).not.toContain('focus.set');
     } finally {
       await q.dispose();
     }
+  });
+
+  it('a binding to a missing command runs nothing: a less specific key never takes over', async () => {
+    await p.plugin.behaviors.update('core.behavior.pointer-bindings', { table: { 'canvas.click+mod': 'host.absent' } });
+    click(p.engine, atomLoci(p.structure, 700), { control: true });
+    await p.settle();
+    expect(clicks.at(-1)).toMatchObject({ surface: 'canvas', command: undefined });
+    expect(selectedAtoms()).toBe(0);
   });
 
   it('keys are canonical: modifiers in one order, ctrl and cmd as mod; the surface’s over `*`, the mode’s over none', () => {
