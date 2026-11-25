@@ -1,0 +1,400 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A host's run and concurrency by effect (commands §4.6–4.7).
+
+import { describe, expect, it } from 'vitest';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { State } from '@molstar/core/reactive';
+import { CommandManager } from '../manager.js';
+import type { CommandDefinition, CommandEffect, CommandFormats, CommandOutcome, CommandResult } from '../types.js';
+
+interface Ctx {
+  log: string[];
+  ready: boolean;
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+const formats: CommandFormats<Ctx> = {
+  get: (name) =>
+    name === 'entry'
+      ? {
+          check: (v) => (/^\d\w{3}$/.test(v) ? { ok: true, value: v } : { ok: false, message: `"${v}" is not an id.` }),
+          complete: () => [],
+        }
+      : undefined,
+};
+
+function make(commands: CommandDefinition<Ctx>[]) {
+  const context = new State<Ctx>({ log: [], ready: true });
+  const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats });
+  manager.register(commands);
+  const outcomes: CommandOutcome<Ctx>[] = [];
+  manager.outcomes.subscribe((o) => outcomes.push(o));
+  const log = () => context.value.log;
+  const write = (line: string) => context.set({ ...context.value, log: [...context.value.log, line] });
+  return { manager, context, outcomes, log, write };
+}
+
+/** A command that waits for `finish()`; it honors its signal (rejects on abort) unless told not to. */
+function gated(id: string, effect: CommandEffect | undefined, write: (line: string) => void, honor = true) {
+  const finishes: (() => void)[] = [];
+  const command: CommandDefinition<Ctx> = {
+    id,
+    title: id,
+    category: 'Test',
+    ...(effect ? { effect } : {}),
+    run: (_args, _ctx, signal) =>
+      new Promise<CommandResult>((resolve, reject) => {
+        write(`start ${id}`);
+        finishes.push(() => {
+          write(`end ${id}`);
+          resolve({ message: id });
+        });
+        if (honor) signal.addEventListener('abort', () => reject(new Error('aborted')));
+      }),
+  };
+  return { command, finish: () => finishes.shift()?.() };
+}
+
+const load: CommandDefinition<Ctx> = {
+  id: 'data.load',
+  title: 'Load…',
+  category: 'Data',
+  fields: { entry: { format: 'entry' } },
+  params: () => ({
+    entry: PD.Text('1cbs'),
+    source: PD.Select('pdb', [
+      ['pdb', 'PDB'],
+      ['afdb', 'AlphaFold DB'],
+    ]),
+    count: PD.Numeric(1, { min: 1, max: 10 }),
+  }),
+  when: (ctx) => (ctx.ready ? true : 'Not ready.'),
+  check: (args) => (args.source === 'afdb' && args.count !== 1 ? 'AlphaFold DB loads one at a time.' : undefined),
+  dryRun: (_ctx, args) => ({ added: [(args as { entry: string }).entry] }),
+  run: (args, ctx) => {
+    ctx.log.push(`loaded ${args.entry} from ${args.source}`);
+    return { message: `Loaded ${args.entry}`, undoable: true };
+  },
+};
+
+describe('run(id, args, options)', () => {
+  it('runs a command with given args, without an invocation, completing them with the defaults', async () => {
+    const { manager, outcomes } = make([load]);
+    const r = await manager.run('data.load', { entry: '4hhb' });
+    expect(r).toEqual({ ok: true, message: 'Loaded 4hhb', result: { message: 'Loaded 4hhb', undoable: true } });
+    expect(manager.context.value.log).toEqual(['loaded 4hhb from pdb']);
+    expect(manager.active.value).toBeUndefined();
+    expect(outcomes).toMatchObject([{ kind: 'done', result: { message: 'Loaded 4hhb' } }]);
+    // A host's run is not the person's pick: the recents stay.
+    expect(manager.recents.value).toEqual([]);
+  });
+
+  it("a result's data is the value; a throw is failed, with the code it carried", async () => {
+    const coded = Object.assign(new Error('No entry 9xyz.'), { code: 'app.load.not-found', data: { id: '9xyz' } });
+    const { manager } = make([
+      { id: 't.data', title: 'Data', category: 'T', run: () => ({ data: { count: 3 } }) },
+      {
+        id: 't.throw',
+        title: 'Throw',
+        category: 'T',
+        run: () => {
+          throw coded;
+        },
+      },
+    ]);
+    const r = await manager.run<{ count: number }>('t.data');
+    expect(r.ok && r.value?.count).toBe(3);
+    expect(await manager.run('t.throw')).toEqual({
+      ok: false,
+      code: 'failed',
+      message: 'No entry 9xyz.',
+      detail: { code: 'app.load.not-found', data: { id: '9xyz' } },
+    });
+  });
+
+  it('an unknown command is not-found', async () => {
+    const { manager } = make([load]);
+    expect(await manager.run('data.nope')).toMatchObject({ ok: false, code: 'not-found' });
+  });
+
+  it('an unknown key is invalid, naming the allowed keys (EC-246)', async () => {
+    const { manager, log } = make([load]);
+    const r = await manager.run('data.load', { entry: '1cbs', colour: 'red' });
+    expect(r).toMatchObject({ ok: false, code: 'invalid', field: 'colour', allowed: ['entry', 'source', 'count'] });
+    expect(r.ok ? '' : r.message).toContain('entry, source, count');
+    expect(log()).toEqual([]);
+  });
+
+  it('a value out of range is invalid, naming the range or the options (EC-246)', async () => {
+    const { manager, log } = make([load]);
+    expect(await manager.run('data.load', { count: 11 })).toMatchObject({
+      code: 'invalid',
+      field: 'count',
+      allowed: ['1–10'],
+    });
+    expect(await manager.run('data.load', { source: 'rcsb' })).toMatchObject({
+      code: 'invalid',
+      field: 'source',
+      allowed: ['pdb', 'afdb'],
+    });
+    expect(await manager.run('data.load', { count: '2' })).toMatchObject({ code: 'invalid', field: 'count' });
+    expect(log()).toEqual([]);
+  });
+
+  it('asks what the menu asks: when, the formats, check', async () => {
+    const { manager, context, log } = make([load]);
+    expect(await manager.run('data.load', { entry: 'nope' })).toMatchObject({
+      code: 'invalid',
+      field: 'entry',
+      message: '"nope" is not an id.',
+    });
+    expect(await manager.run('data.load', { source: 'afdb', count: 2 })).toMatchObject({
+      code: 'invalid',
+      message: 'AlphaFold DB loads one at a time.',
+    });
+    context.set({ ...context.value, ready: false });
+    expect(await manager.run('data.load')).toEqual({ ok: false, code: 'blocked', message: 'Not ready.' });
+    expect(log()).toEqual([]);
+  });
+
+  it('a dry run returns what would change and changes nothing', async () => {
+    const { manager, outcomes, log } = make([load]);
+    const r = await manager.run('data.load', { entry: '4hhb' }, { dryRun: true });
+    expect(r).toEqual({ ok: true, value: { added: ['4hhb'] }, result: {} });
+    expect(log()).toEqual([]);
+    expect(outcomes).toEqual([]);
+    const plain: CommandDefinition<Ctx> = { id: 't.plain', title: 'Plain', category: 'T', run: () => ({}) };
+    manager.register([plain]);
+    expect(await manager.run('t.plain', {}, { dryRun: true })).toMatchObject({ code: 'invalid' });
+  });
+
+  it('aborting the signal before the effect lands returns aborted', async () => {
+    const { manager, write, log, outcomes } = make([]);
+    const slow = gated('t.slow', 'commit', write);
+    manager.register([slow.command]);
+    const before = new AbortController();
+    before.abort();
+    expect(await manager.run('t.slow', {}, { signal: before.signal })).toMatchObject({ code: 'aborted' });
+    expect(log()).toEqual([]);
+    const during = new AbortController();
+    const r = manager.run('t.slow', {}, { signal: during.signal });
+    await tick();
+    during.abort();
+    expect(await r).toMatchObject({ ok: false, code: 'aborted' });
+    expect(outcomes.map((o) => o.kind)).toEqual(['cancelled']);
+    expect(manager.runs.value).toEqual([]);
+  });
+
+  it('an abort after the effect landed is done: the effect is there', async () => {
+    const { manager, write } = make([]);
+    const stubborn = gated('t.stubborn', 'commit', write, false);
+    manager.register([stubborn.command]);
+    const abort = new AbortController();
+    const r = manager.run('t.stubborn', {}, { signal: abort.signal });
+    await tick();
+    abort.abort();
+    stubborn.finish();
+    expect(await r).toMatchObject({ ok: true, result: { message: 't.stubborn' } });
+  });
+
+  it('a lazy command source is made and awaited before its run', async () => {
+    const { manager } = make([]);
+    manager.registerLazy({ make: () => ({ commands: [load], groups: [] }) });
+    expect(await manager.run('data.load', { entry: '2abc' })).toMatchObject({ ok: true });
+    expect(manager.context.value.log).toEqual(['loaded 2abc from pdb']);
+  });
+});
+
+describe('concurrency by effect', () => {
+  it('a view run beside a commit', async () => {
+    const { manager, write, log } = make([]);
+    const commit = gated('t.commit', undefined, write);
+    const view = gated('t.view', 'view', write);
+    const read = gated('t.read', 'read', write);
+    manager.register([commit.command, view.command, read.command]);
+    const c = manager.run('t.commit');
+    const v = manager.run('t.view');
+    const rd = manager.run('t.read');
+    await tick();
+    expect(log()).toEqual(['start t.commit', 'start t.view', 'start t.read']);
+    expect(manager.running.value?.command.id).toBe('t.commit');
+    expect(manager.runs.value.map((r) => [r.command.id, r.effect, r.status])).toEqual([
+      ['t.commit', 'commit', 'running'],
+      ['t.view', 'view', 'running'],
+      ['t.read', 'read', 'running'],
+    ]);
+    view.finish();
+    read.finish();
+    expect(await v).toMatchObject({ ok: true });
+    expect(await rd).toMatchObject({ ok: true });
+    commit.finish();
+    expect(await c).toMatchObject({ ok: true });
+    expect(manager.runs.value).toEqual([]);
+    expect(manager.running.value).toBeUndefined();
+  });
+
+  it('a commit queued behind a commit', async () => {
+    const { manager, write, log } = make([]);
+    const a = gated('t.a', 'commit', write);
+    const b = gated('t.b', 'commit', write);
+    manager.register([a.command, b.command]);
+    const ra = manager.run('t.a');
+    const rb = manager.run('t.b');
+    await tick();
+    expect(log()).toEqual(['start t.a']);
+    expect(manager.runs.value.map((r) => r.status)).toEqual(['running', 'queued']);
+    a.finish();
+    await ra;
+    await tick();
+    expect(log()).toEqual(['start t.a', 'end t.a', 'start t.b']);
+    expect(manager.running.value?.command.id).toBe('t.b');
+    b.finish();
+    expect(await rb).toMatchObject({ ok: true });
+  });
+
+  it('an output waits for the commit', async () => {
+    const { manager, write, log } = make([]);
+    const commit = gated('t.commit', 'commit', write);
+    const output = gated('t.export', 'output', write);
+    manager.register([commit.command, output.command]);
+    const c = manager.run('t.commit');
+    const o = manager.run('t.export');
+    await tick();
+    expect(log()).toEqual(['start t.commit']);
+    commit.finish();
+    await c;
+    await tick();
+    expect(log()).toEqual(['start t.commit', 'end t.commit', 'start t.export']);
+    output.finish();
+    expect(await o).toMatchObject({ ok: true });
+  });
+
+  it('history refused while a commit runs (EC-130)', async () => {
+    const { manager, write, log } = make([]);
+    const commit = gated('t.commit', 'commit', write);
+    const undo = gated('history.undo', 'history', write);
+    manager.register([commit.command, undo.command]);
+    const c = manager.run('t.commit');
+    await tick();
+    expect(await manager.run('history.undo')).toEqual({
+      ok: false,
+      code: 'blocked',
+      message: 't.commit is still running.',
+    });
+    expect(manager.open('history.undo')).toEqual({ kind: 'blocked', reason: 't.commit is still running.' });
+    commit.finish();
+    await c;
+    const u = manager.run('history.undo');
+    await tick();
+    expect(log()).toEqual(['start t.commit', 'end t.commit', 'start history.undo']);
+    undo.finish();
+    expect(await u).toMatchObject({ ok: true });
+  });
+
+  it('abort of a queued commit', async () => {
+    const { manager, write, log, outcomes } = make([]);
+    const a = gated('t.a', 'commit', write);
+    const b = gated('t.b', 'commit', write);
+    const c = gated('t.c', 'commit', write);
+    manager.register([a.command, b.command, c.command]);
+    const abort = new AbortController();
+    const ra = manager.run('t.a');
+    const rb = manager.run('t.b', {}, { signal: abort.signal });
+    const rc = manager.run('t.c');
+    await tick();
+    abort.abort();
+    // It leaves the queue without running; the one behind it keeps its place.
+    expect(await rb).toMatchObject({ ok: false, code: 'aborted' });
+    expect(manager.runs.value.map((r) => [r.command.id, r.status])).toEqual([
+      ['t.a', 'running'],
+      ['t.c', 'queued'],
+    ]);
+    a.finish();
+    await ra;
+    await tick();
+    c.finish();
+    await rc;
+    expect(log()).toEqual(['start t.a', 'end t.a', 'start t.c', 'end t.c']);
+    expect(outcomes.map((o) => o.kind)).toEqual(['done', 'done']);
+  });
+
+  it('a menu run and a host run share the lane: the menu refuses, its form waits, the host queues', async () => {
+    const { manager, write, log, outcomes } = make([]);
+    const host = gated('t.host', 'commit', write);
+    const menu: CommandDefinition<Ctx> = {
+      id: 't.menu',
+      title: 'Menu…',
+      category: 'Test',
+      params: () => ({ name: PD.Text('x') }),
+      defaults: () => ({ name: 'x' }),
+      run: (args) => {
+        write(`menu ${args.name}`);
+        return { message: 'menu' };
+      },
+    };
+    const view = gated('t.view', 'view', write);
+    manager.register([host.command, menu, view.command]);
+    // A form opened while the lane is free; then a host's commit takes the lane.
+    const opened = manager.open('t.menu');
+    if (opened.kind !== 'form') throw new Error('expected a form');
+    const h = manager.run('t.host');
+    await tick();
+    // The menu's open of a lane command says it is running; a view runs beside.
+    expect(manager.open('t.menu')).toMatchObject({ kind: 'blocked', reason: 't.host is still running.' });
+    const v = manager.run('t.view');
+    // The person confirms the open form: its run waits in the lane behind the host's.
+    const confirmed = opened.invocation.confirm();
+    await tick();
+    expect(manager.runs.value.map((r) => [r.command.id, r.status])).toEqual([
+      ['t.host', 'running'],
+      ['t.view', 'running'],
+      ['t.menu', 'queued'],
+    ]);
+    expect(log()).toEqual(['start t.host', 'start t.view']);
+    host.finish();
+    await h;
+    expect((await confirmed)?.message).toBe('menu');
+    expect(log()).toEqual(['start t.host', 'start t.view', 'end t.host', 'menu x']);
+    view.finish();
+    await v;
+    expect(outcomes.map((o) => [o.kind, o.command.id])).toEqual([
+      ['done', 't.host'],
+      ['done', 't.menu'],
+      ['done', 't.view'],
+    ]);
+    expect(manager.recents.value).toEqual(['t.menu']);
+  });
+
+  it('cancel of a queued form ends it cancelled; cancel by id stops a host run', async () => {
+    const { manager, write, outcomes } = make([]);
+    const host = gated('t.host', 'commit', write);
+    const menu: CommandDefinition<Ctx> = {
+      id: 't.menu',
+      title: 'Menu…',
+      category: 'Test',
+      params: () => ({ name: PD.Text('x') }),
+      defaults: () => ({ name: 'x' }),
+      run: () => ({}),
+    };
+    manager.register([host.command, menu]);
+    const opened = manager.open('t.menu');
+    if (opened.kind !== 'form') throw new Error('expected a form');
+    const h = manager.run('t.host');
+    const confirmed = opened.invocation.confirm();
+    await tick();
+    expect(manager.close()).toBe(false);
+    expect(manager.cancel()).toBe(true);
+    expect(await confirmed).toBeUndefined();
+    expect(outcomes.map((o) => o.kind)).toEqual(['cancelled']);
+    const id = manager.runs.value[0].id;
+    expect(manager.cancel(id)).toBe(true);
+    expect(await h).toMatchObject({ code: 'aborted' });
+    expect(manager.runs.value).toEqual([]);
+  });
+});
