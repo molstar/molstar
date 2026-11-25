@@ -49,6 +49,8 @@ export interface RunEntry<Ctx> {
   readonly cancel: () => void;
   /** The invocation running it, for the menu's path. */
   readonly invocation?: unknown;
+  /** The signal its `run` gets: a run asked for with it comes from inside this one (commands §4.7, nested runs). */
+  readonly signal?: AbortSignal;
   status: 'queued' | 'running';
   cancelling: boolean;
   /** Resolves when the lane reaches it (now, for a run beside the lane). */

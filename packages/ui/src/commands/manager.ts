@@ -18,7 +18,7 @@ import { type CommandMatch, type CommandQuery, queryCommands } from './query.js'
 import { CommandRegistry, type LazyCommands, type LazyRegistration } from './registry.js';
 import { checkFormat } from './format.js';
 import { type CommandRun, inLane, type RunEntry, RunQueue, waitTurn } from './run-queue.js';
-import { checkArgs } from './validate.js';
+import { checkArgs, mergeArgs } from './validate.js';
 import type {
   CommandArgs,
   CommandAssistant,
@@ -334,16 +334,23 @@ export class CommandManager<Ctx> extends ReactiveModel {
         ...(tail ? { tail } : {}),
         ...(start ? { preset: start } : {}),
         onRun: (signal) => {
+          // The menu's path follows the lane's rules too (§4.7): history refused while the lane is busy; a queued
+          // run asks `when` again at its turn. A refusal fails the run and the form shows why.
+          const refused = this.#laneRefusal(command, undefined);
+          if (refused) return Promise.reject(new Error(refused));
           const entry = this.#queue.add({
             command,
             effect: effectOf(command),
             owner: this.#registry.ownerOf(command),
             invocation,
+            signal,
             cancel: () => invocation.cancel(),
           });
           if (entry.status === 'running') return undefined;
           return waitTurn(entry.turn, signal).then((ok) => {
             if (!ok) throw new Error('Aborted.');
+            const blocked = this.blocked(command);
+            if (blocked) throw new Error(blocked);
           });
         },
         onSettled: (outcome) => this.#settled(invocation, outcome),
@@ -416,16 +423,30 @@ export class CommandManager<Ctx> extends ReactiveModel {
     if (dryRun) {
       if (!command.dryRun) return { ok: false, code: 'invalid', message: `${titleOf(command)} has no dry run.` };
       try {
-        const value = (await command.dryRun(ctx, prepared.args, signal ?? new AbortController().signal)) as T;
+        const value = (await command.dryRun(prepared.args, ctx, signal ?? new AbortController().signal)) as T;
         return signal?.aborted ? aborted : { ok: true, value, result: {} };
       } catch (e) {
         return signal?.aborted ? aborted : failure(e);
       }
     }
-    const head = this.#queue.laneHead;
-    if (effectOf(command) === 'history' && head)
-      return { ok: false, code: 'blocked', message: `${titleOf(head.command)} is still running.` };
+    const refused = this.#laneRefusal(command, signal);
+    if (refused) return { ok: false, code: 'blocked', message: refused };
     return (await this.#execute(command, prepared.args, signal, false)) as RunOutcome<T>;
+  }
+
+  /**
+   * Why the lane refuses a run now (§4.7): a `history` run while the lane is busy (never queued, EC-130); a lane run
+   * asked for from inside the lane's running run (it passes that run's signal), which would wait for itself.
+   */
+  #laneRefusal(command: CommandDefinition<Ctx>, signal: AbortSignal | undefined): string | undefined {
+    const effect = effectOf(command);
+    if (!inLane(effect)) return undefined;
+    const head = this.#queue.laneHead;
+    if (!head) return undefined;
+    if (effect === 'history') return `${titleOf(head.command)} is still running.`;
+    if (signal && head.signal === signal)
+      return `${titleOf(command)} cannot run inside ${titleOf(head.command)}: a lane run never waits for another (commands §4.7).`;
+    return undefined;
   }
 
   /**
@@ -437,10 +458,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
     if (!command) return undefined;
     const blocked = this.blocked(command);
     if (blocked) return { available: false, reason: blocked };
-    const head = this.#queue.laneHead;
-    if (effectOf(command) === 'history' && head)
-      return { available: false, reason: `${titleOf(head.command)} is still running.` };
-    return { available: true };
+    const refused = this.#laneRefusal(command, undefined);
+    return refused ? { available: false, reason: refused } : { available: true };
   }
 
   /** A host's args checked and completed (defaults, shared values) the way the menu does, or why not. */
@@ -452,7 +471,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
         const problem = checkArgs(params, given);
         if (problem) return { ok: false, code: 'invalid', ...problem };
         const shared = Object.entries(this.#sharedFor(command)).filter(([k]) => k in params);
-        args = { ...argsFor(params, {}), ...Object.fromEntries(shared), ...given };
+        args = mergeArgs(params, { ...argsFor(params, {}), ...Object.fromEntries(shared) }, given);
       } else {
         args = { ...this.#argsFor(command, ctx), ...given };
       }
@@ -559,18 +578,21 @@ export class CommandManager<Ctx> extends ReactiveModel {
       command,
       effect: effectOf(command),
       owner: this.#registry.ownerOf(command),
+      signal: abort.signal,
       cancel: () => abort.abort(),
     });
     try {
       if (entry.status === 'queued') {
         if (!(await waitTurn(entry.turn, abort.signal))) {
           this.#queue.remove(entry);
+          this.#report(entry, { kind: 'cancelled', command }, remember);
           return aborted;
         }
         // The runs ahead changed the context: `when` is asked again at its turn.
         const blocked = this.blocked(command);
         if (blocked) {
           this.#queue.remove(entry);
+          this.#report(entry, { kind: 'blocked', command, message: blocked }, remember);
           return { ok: false, code: 'blocked', message: blocked };
         }
       }

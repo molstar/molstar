@@ -76,7 +76,7 @@ const load: CommandDefinition<Ctx> = {
   }),
   when: (ctx) => (ctx.ready ? true : 'Not ready.'),
   check: (args) => (args.source === 'afdb' && args.count !== 1 ? 'AlphaFold DB loads one at a time.' : undefined),
-  dryRun: (_ctx, args) => ({ added: [(args as { entry: string }).entry] }),
+  dryRun: (args) => ({ added: [(args as { entry: string }).entry] }),
   run: (args, ctx) => {
     ctx.log.push(`loaded ${args.entry} from ${args.source}`);
     return { message: `Loaded ${args.entry}`, undoable: true };
@@ -339,7 +339,8 @@ describe('concurrency by effect', () => {
     c.finish();
     await rc;
     expect(log()).toEqual(['start t.a', 'end t.a', 'start t.c', 'end t.c']);
-    expect(outcomes.map((o) => o.kind)).toEqual(['done', 'done']);
+    // The aborted one reported too, as any run (cancelled), when it left the queue.
+    expect(outcomes.map((o) => o.kind)).toEqual(['cancelled', 'done', 'done']);
   });
 
   it('a menu run and a host run share the lane: the menu refuses, its form waits, the host queues', async () => {
@@ -414,5 +415,146 @@ describe('concurrency by effect', () => {
     expect(manager.cancel(id)).toBe(true);
     expect(await h).toMatchObject({ code: 'aborted' });
     expect(manager.runs.value).toEqual([]);
+  });
+
+  it('a transient run beside a commit', async () => {
+    const { manager, write, log } = make([]);
+    const commit = gated('t.commit', 'commit', write);
+    const hover = gated('t.hover', 'transient', write);
+    manager.register([commit.command, hover.command]);
+    const c = manager.run('t.commit');
+    const h = manager.run('t.hover');
+    await tick();
+    expect(log()).toEqual(['start t.commit', 'start t.hover']);
+    hover.finish();
+    expect(await h).toMatchObject({ ok: true });
+    commit.finish();
+    await c;
+  });
+
+  it('a history form confirmed while a commit runs is refused', async () => {
+    const { manager, write, log, outcomes } = make([]);
+    const commit = gated('t.commit', 'commit', write);
+    const go: CommandDefinition<Ctx> = {
+      id: 'history.go',
+      title: 'Go to step…',
+      category: 'History',
+      effect: 'history',
+      params: () => ({ step: PD.Numeric(0) }),
+      defaults: () => ({ step: 1 }),
+      run: () => {
+        write('went');
+        return {};
+      },
+    };
+    manager.register([commit.command, go]);
+    // Opened while the lane is free; a host's commit takes it; then the person confirms.
+    const opened = manager.open('history.go');
+    if (opened.kind !== 'form') throw new Error('expected a form');
+    const c = manager.run('t.commit');
+    await tick();
+    await opened.invocation.confirm();
+    expect(opened.invocation.state.value.error?.message).toBe('t.commit is still running.');
+    expect(outcomes.at(-1)).toMatchObject({ kind: 'failed', message: 't.commit is still running.' });
+    // Never queued: nothing waits behind the commit.
+    expect(manager.runs.value.map((r) => r.command.id)).toEqual(['t.commit']);
+    commit.finish();
+    await c;
+    expect(log()).toEqual(['start t.commit', 'end t.commit']);
+  });
+
+  it('a lane run asked for inside the running lane run is blocked, never a deadlock', async () => {
+    const { manager, write } = make([]);
+    const inner = gated('t.inner', 'commit', write);
+    const view = gated('t.view', 'view', write);
+    let nested: unknown;
+    let besides: Promise<unknown> | undefined;
+    const outer: CommandDefinition<Ctx> = {
+      id: 't.outer',
+      title: 'Outer',
+      category: 'T',
+      run: async (_a, _c, signal) => {
+        // A lane run from inside: refused at once. A view run from inside runs beside.
+        nested = await manager.run('t.inner', {}, { signal });
+        besides = manager.run('t.view', {}, { signal });
+        return { message: 'outer' };
+      },
+    };
+    manager.register([outer, inner.command, view.command]);
+    expect(await manager.run('t.outer')).toMatchObject({ ok: true });
+    expect(nested).toMatchObject({ ok: false, code: 'blocked' });
+    expect((nested as { message: string }).message).toContain('t.inner cannot run inside Outer');
+    view.finish();
+    expect(await besides).toMatchObject({ ok: true });
+  });
+
+  it('a queued form asks when again at its turn', async () => {
+    const { manager, write, context, log } = make([]);
+    const host = gated('t.host', 'commit', write);
+    const menu: CommandDefinition<Ctx> = {
+      id: 't.menu',
+      title: 'Menu…',
+      category: 'Test',
+      when: (ctx) => (ctx.ready ? true : 'Not ready.'),
+      params: () => ({ name: PD.Text('x') }),
+      defaults: () => ({ name: 'x' }),
+      run: () => {
+        write('menu');
+        return {};
+      },
+    };
+    manager.register([host.command, menu]);
+    const opened = manager.open('t.menu');
+    if (opened.kind !== 'form') throw new Error('expected a form');
+    const h = manager.run('t.host');
+    const confirmed = opened.invocation.confirm();
+    await tick();
+    context.set({ ...context.value, ready: false });
+    host.finish();
+    await h;
+    await confirmed;
+    expect(opened.invocation.state.value.error?.message).toBe('Not ready.');
+    expect(log()).toEqual(['start t.host', 'end t.host']);
+  });
+
+  it('a queued host run blocked at its turn says so on outcomes', async () => {
+    const { manager, write, context, outcomes } = make([load]);
+    const host = gated('t.host', 'commit', write);
+    manager.register([host.command]);
+    const h = manager.run('t.host');
+    const queued = manager.run('data.load', { entry: '4hhb' });
+    await tick();
+    context.set({ ...context.value, ready: false });
+    host.finish();
+    await h;
+    expect(await queued).toEqual({ ok: false, code: 'blocked', message: 'Not ready.' });
+    expect(outcomes.map((o) => o.kind)).toEqual(['done', 'blocked']);
+  });
+});
+
+describe('args', () => {
+  it('merge into groups and skip undefined, so a default is never lost', async () => {
+    let got: unknown;
+    const { manager } = make([
+      {
+        id: 't.view',
+        title: 'View',
+        category: 'T',
+        params: () => ({
+          name: PD.Text('a'),
+          camera: PD.Group({ radius: PD.Numeric(5, { min: 0, max: 20 }), fov: PD.Numeric(45) }),
+        }),
+        run: (args) => {
+          got = args;
+          return {};
+        },
+      },
+    ]);
+    expect(await manager.run('t.view', { name: undefined, camera: { radius: 8 } })).toMatchObject({ ok: true });
+    expect(got).toEqual({ name: 'a', camera: { radius: 8, fov: 45 } });
+    expect(await manager.run('t.view', { camera: { radius: 30 } })).toMatchObject({
+      code: 'invalid',
+      field: 'camera.radius',
+    });
   });
 });

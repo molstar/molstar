@@ -32,7 +32,7 @@ export interface CommandResult {
 
 /**
  * What happened to a command: one event per settled run, never replayed. `blocked` is a keybinding the manager refused
- * (it has no caller to tell).
+ * (it has no caller to tell), or a host's queued run whose `when` refused it at its turn (commands §4.7).
  */
 export type CommandOutcome<Ctx> =
   | { kind: 'done'; command: CommandDefinition<Ctx>; result: CommandResult }
@@ -160,10 +160,10 @@ export interface CommandDefinition<Ctx> {
   effect?: CommandEffect;
   /**
    * What a run would change, changing nothing: answers `run(id, args, { dryRun: true })` (commands §4.6). The value is
-   * the command's own (a diff, an export's plan). `args` are a `CommandArgs`, typed `object` so a definition may name
-   * its own args type.
+   * the command's own (a diff, an export's plan). In `run`'s order; `args` are a `CommandArgs`, typed `object` so a
+   * definition may name its own args type.
    */
-  dryRun?(ctx: Ctx, args: object, signal: AbortSignal): unknown;
+  dryRun?(args: object, ctx: Ctx, signal: AbortSignal): unknown;
   /** Runs it. Once `signal` aborts (an explicit cancel), settle promptly: reject, or finish if the effect landed. */
   run(args: CommandArgs, ctx: Ctx, signal: AbortSignal): CommandResult | Promise<CommandResult>;
   /** An assistant may fill this command in from words; the instruction says what the values mean. */

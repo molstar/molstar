@@ -228,10 +228,12 @@ that types its commands by id narrows it.
   is `blocked`; then each field's format and `check` are `invalid`. A command without params takes its `defaults` and
   its groups' shared values under the given args, unchecked (it has no schema).
 - **Args are completed** as the menu's are: the params' defaults, the groups' shared values the params name, then the
-  given args.
-- **`dryRun: true`** calls the command's `dryRun(ctx, args, signal)` beside every run (it changes nothing, so it takes
-  no lane), reports no outcome, and returns its value as `value`; a command without one is `invalid`. `args` is typed
-  `object` in the definition so a host's definition may name its own args type.
+  given args, merged by the params (`mergeArgs`): a group's object into its default, a value left `undefined` skipped,
+  so a default is never lost. `checkArgs` checks selects, numbers, booleans, text and groups; `mapped`, `conditioned`,
+  colors, vectors and lists are not checked yet (a followup).
+- **`dryRun: true`** calls the command's `dryRun(args, ctx, signal)` (`run`'s order) beside every run (it changes
+  nothing, so it takes no lane), reports no outcome, and returns its value as `value`; a command without one is
+  `invalid`. `args` is typed `object` in the definition so a host's definition may name its own args type.
 - **`signal`**: aborted before the call, or while the run waits in the lane, is `aborted` and nothing ran; aborted while
   it runs, the run's own signal aborts, and the result is `aborted` if the run gave up, `done` if its effect landed.
 - **Outcomes**: a host's run reports `done`, `failed` and `cancelled` on `outcomes` as any run does (only while its
@@ -252,10 +254,15 @@ Every run (the menu's invocation, a command without params, a key, a host's `run
 - **Beside the lane**: `view`, `transient` and `read` runs start at once, beside anything (a click, a camera move during
   a load).
 - **The lane**: `commit` and `output` runs take it one at a time, in the order they came (an image never shows half a
-  commit); a run behind another is `queued` in `runs` until the one ahead settles. At its turn a host's run asks `when`
-  again (the runs ahead changed the context) and is `blocked` if it no longer fits.
-- **`history`** runs are refused while the lane is busy (`blocked`, "X is still running."; EC-130: never queued), and
-  take the lane when it is free.
+  commit); a run behind another is `queued` in `runs` until the one ahead settles. At its turn a queued run asks `when`
+  again (the runs ahead changed the context), on every path: a host's run is `blocked` (and says so on `outcomes`), a
+  form's run fails and the form shows why. A queued run aborted leaves the queue and reports `cancelled`.
+- **`history`** runs are refused while a commit or an output runs or waits (the lane busy: `blocked`, "X is still
+  running."; EC-130: never queued), on every path (a form confirmed then fails with it), and take the lane when free.
+- **A lane run never awaits another lane run**: one asked for from inside the lane's running run (it passes that run's
+  `signal`, as a nested call does) would wait for itself, so it is refused at once (`blocked`, "X cannot run inside Y");
+  a `view`, `transient` or `read` run from inside runs beside. Nested lane runs wait for `group`'s design (§4.6).
+  Without its signal a nested call is not seen, and waits: pass it.
 - `runs` lists every run in flight as `CommandRun` (`id`, `command`, `effect`, `status`: `queued` or `running`,
   `cancelling`); `running` is the lane's running one. Why both: `running` keeps the one-at-a-time meaning every existing
   reader has (all their commands are `commit` by default), `runs` is for a task list.

@@ -63,6 +63,25 @@ function checkValue(p: PD.Any, value: unknown, field: string): ArgsProblem | und
   }
 }
 
+/**
+ * `given` over `base` (the defaults, the shared values) by the params: a value left `undefined` keeps the default, and a
+ * group's object is merged into its default the same way, so a default is never lost (commands §4.6).
+ */
+export function mergeArgs(params: PD.Params, base: Record<string, unknown>, given: object): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(given)) {
+    if (value === undefined) continue;
+    const p = params[key];
+    const inner = out[key];
+    out[key] = p?.type === 'group' && isPlain(value) && isPlain(inner) ? mergeArgs(p.params, inner, value) : value;
+  }
+  return out;
+}
+
+function isPlain(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
 function notOne(field: string, value: unknown, allowed: readonly string[]): ArgsProblem {
   return {
     field,
