@@ -76,6 +76,11 @@ export class StructSceneModel implements SceneModel {
   private readonly groups = new KeyedState<string, SceneGroupState>(sameGroup);
   private readonly factStates = new KeyedState<Ref, SceneFacts>();
   private readonly surveys = new Map<Ref, Survey>();
+  /** Child indices per parent, for the tree they were read from (sibling order). */
+  private orderTree: unknown;
+  private readonly childIndices = new Map<Ref, Map<Ref, number>>();
+  /** Structures whose facts were read: kept computed for each new version. */
+  private readonly wanted = new Set<Ref>();
   private readonly registered: SceneKind[] = [];
   private readonly _kinds: State<readonly SceneKind[]>;
   private readonly sources: { focused: State<Ref | undefined>; selection: State<readonly Ref[]> };
@@ -146,6 +151,7 @@ export class StructSceneModel implements SceneModel {
   }
 
   facts(id: Ref): ReadonlyState<SceneFacts | 'pending'> {
+    this.wanted.add(id);
     this.ensureSurvey(id);
     return derive(this.factStates.key(id), (f) => f ?? 'pending');
   }
@@ -287,7 +293,7 @@ export class StructSceneModel implements SceneModel {
     if (prev && (prev.parent !== node.parent || prev.group !== node.group)) this.leave(prev, dirty);
     this.join(node, dirty);
     this.nodes.set(ref, node);
-    if (prev && prev.version !== node.version) this.invalidateLazy(ref);
+    if (prev ? prev.version !== node.version : this.wanted.has(ref)) this.invalidateLazy(ref);
     // `config.scene.facts.lazy` off: facts computed for every structure as it is made or changed
     if (node.kind === 'structure' && !this.config.scene.facts.lazy) this.ensureSurvey(ref);
   }
@@ -413,24 +419,78 @@ export class StructSceneModel implements SceneModel {
         const n = this.nodes.get(ref);
         if (n) list.push(n);
       }
+      if (list.length > 1) this.inTreeOrder(list);
       this.lists.set(key, list);
     }
   }
 
+  /**
+   * Siblings in the engine tree's order (plugin › Scene): a node made again (an undo, a session) sits where its cell
+   * is, not last. Each node's path of child indices from the root, compared; the indices cached per tree.
+   */
+  private inTreeOrder(list: SceneNode[]) {
+    const paths = new Map<Ref, number[]>();
+    for (const n of list) paths.set(n.id, this.treePath(n.id));
+    list.sort((a, b) => {
+      const pa = paths.get(a.id)!;
+      const pb = paths.get(b.id)!;
+      const n = Math.min(pa.length, pb.length);
+      for (let i = 0; i < n; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
+      return pa.length - pb.length;
+    });
+  }
+
+  private treePath(ref: Ref): number[] {
+    const cells = this.source.state.cells;
+    const path: number[] = [];
+    let t = cells.get(ref)?.transform;
+    while (t && t.parent !== t.ref) {
+      path.push(this.childIndex(t.parent, t.ref));
+      t = cells.get(t.parent)?.transform;
+    }
+    return path.reverse();
+  }
+
+  private childIndex(parent: Ref, child: Ref): number {
+    const tree = this.source.state.tree;
+    if (tree !== this.orderTree) {
+      this.orderTree = tree;
+      this.childIndices.clear();
+    }
+    let indices = this.childIndices.get(parent);
+    if (!indices) {
+      indices = new Map();
+      let i = 0;
+      for (const c of tree.children.get(parent)?.values() ?? []) indices.set(c, i++);
+      this.childIndices.set(parent, indices);
+    }
+    return indices.get(child) ?? -1;
+  }
+
   // --- lazy contents and facts --------------------------------------------------------------------------------------
 
+  /**
+   * A node's version moved or it went: its caches go; facts that were read and an expanded Entities group are computed
+   * again for the new version (a switch, the structure's object made after the read), never left pending.
+   */
   private invalidateLazy(ref: Ref) {
-    if (!this.surveys.has(ref) && !this.groups.has(`${ref}\0entities`)) return;
+    const key = `${ref}\0entities`;
+    const expanded = this.groups.has(key);
+    if (!this.surveys.has(ref) && !expanded && !this.wanted.has(ref)) return;
     this.surveys.delete(ref);
     this.factStates.delete(ref);
-    const key = `${ref}\0entities`;
-    const wasRead = this.groups.has(key);
-    const old = this.lists.get(key);
-    if (old) for (const e of old) this.lists.delete(e.id);
-    this.lists.delete(key);
-    this.groups.delete(key);
-    // an expanded group stays expanded: computed again for the new version
-    if (wasRead && this.nodes.get(ref)?.kind === 'structure') this.ensureEntities(ref);
+    if (expanded) {
+      const old = this.lists.get(key);
+      if (old) for (const e of old) this.lists.delete(e.id);
+      this.lists.delete(key);
+      this.groups.delete(key);
+    }
+    if (this.nodes.get(ref)?.kind !== 'structure') {
+      this.wanted.delete(ref);
+      return;
+    }
+    if (this.wanted.has(ref)) this.ensureSurvey(ref);
+    if (expanded) this.ensureEntities(ref);
   }
 
   private ensureSurvey(id: Ref, then?: (s: StructureSurvey, node: SceneNode) => void) {

@@ -31,6 +31,7 @@ import {
   nodeOf,
   optional,
   removeCell,
+  sameValue,
   setCellVisible,
   Unchanged,
   updateCellParams,
@@ -65,10 +66,15 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
   const structure = (ref: Ref) => nodeOf(ctx.models.scene, ref, ['structure'], 'structure');
 
   /** The structure cell's root definition replaced by `type` (other params kept). */
+  /**
+   * The structure cell's definition set to `name` with `params` (plugin › Scene › Switches): another kind keeps only the
+   * params every kind shares (the bonds), the same kind all of its own.
+   */
   const setType = async (ref: Ref, name: string, params: Record<string, unknown>) => {
     const cell = cellOf(engine, ref);
     const current = cell.transform.params as RootParams;
-    const next: RootParams = { ...current, type: { name, params: { ...current.type.params, ...params } } };
+    const kept = current.type.name === name ? { ...current.type.params } : sharedParams(current.type.params);
+    const next: RootParams = { ...current, type: { name, params: { ...kept, ...params } } };
     return updateCellParams(engine, ref, next);
   };
 
@@ -246,9 +252,11 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
       const defaults = chosen.type === 'group' ? PD.getDefaultValues((chosen as PD.Group<PD.Params>).params) : {};
       const bonds = { name: args.provider, params: { ...defaults, ...args.params } };
       const current = (cellOf(engine, args.structure).transform.params as RootParams).type;
-      const now = (current.params?.bonds as { name: string } | undefined) ?? { name: 'default', params: {} };
-      if (now.name === bonds.name && args.params === undefined)
+      const now = (current.params?.bonds as { name: string; params?: object } | undefined) ?? { name: 'default' };
+      // the same provider with the same params (stored, or its defaults when none are stored) changes nothing
+      if (now.name === bonds.name && sameValue({ ...defaults, ...now.params }, bonds.params)) {
         return Unchanged(`'${node.label}' already has these bonds`);
+      }
       if (!(await setType(args.structure, current.name, { bonds }))) {
         return Unchanged(`'${node.label}' already has these bonds`);
       }
@@ -299,6 +307,15 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     remove,
     computeProperties,
   ];
+}
+
+/** The params every kind of root structure shares (`RootStructureDefinition`'s common params). */
+const SharedParams = ['bonds', 'dynamicBonds'] as const;
+
+function sharedParams(params: Record<string, unknown> | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of SharedParams) if (params && params[k] !== undefined) out[k] = params[k];
+  return out;
 }
 
 /** The model a structure was built from. */

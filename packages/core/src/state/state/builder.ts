@@ -462,13 +462,14 @@ namespace StateBuilder {
   }
 }
 
-/** The values of `after` not in `before` */
+/** `tags` without `removed`; none left is no tags */
 function withoutTags(tags: readonly string[] | undefined, removed: readonly string[]): string[] | undefined {
   if (!tags) return tags;
   const left = tags.filter((t) => !removed.includes(t));
   return left.length ? left : undefined;
 }
 
+/** The values of `after` not in `before` */
 function addedTo(before: readonly string[] | undefined, after: readonly string[] | undefined): string[] {
   if (!after) return [];
   return before ? after.filter((x) => !before.includes(x)) : [...after];

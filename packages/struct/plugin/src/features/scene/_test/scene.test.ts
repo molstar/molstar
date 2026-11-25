@@ -102,3 +102,43 @@ describe("the Components group's eye (F-SCENE-2)", () => {
     expect(p.models.scene.get(one.structure)?.tags).toEqual([]);
   });
 });
+
+describe('undo and rollback re-derive the scene', () => {
+  const steps = () => p.models.history.steps.value.length;
+
+  it("a structure's eye, the Components group's eye and a switch each undo to the scene they left", async () => {
+    await p.run('scene.set-visibility', { node: one.structure, visible: false });
+    expect(p.models.scene.get(one.structure)?.visible).toBe(false);
+    await p.run('history.undo');
+    expect(p.models.scene.get(one.structure)?.visible).toBe(true);
+
+    await p.run('scene.set-visibility', { node: `${one.structure}/components`, visible: false });
+    expect(p.models.scene.get(one.polymer)?.visible).toBe(false);
+    await p.run('history.undo');
+    expect(p.models.scene.get(one.polymer)?.visible).toBe(true);
+    expect((await p.run('scene.set-visibility', { node: `${one.structure}/components`, visible: true })).changed).toBe(
+      false,
+    );
+
+    const version = p.models.scene.get(one.structure)!.version;
+    await p.run('structure.set-assembly', { structure: one.structure, assembly: 'model' });
+    expect(p.models.scene.get(one.structure)!.version).not.toBe(version);
+    await p.run('history.undo');
+    expect(p.models.scene.roots.value.map((n) => n.id)).toEqual([one.structure]);
+    expect(p.models.scene.children(one.structure, 'components').value.map((n) => n.id)).toEqual([one.polymer]);
+    expect(p.models.scene.children(one.polymer).value.map((n) => n.id)).toEqual([one.cartoon]);
+  });
+
+  it('a group that fails rolls back: what it added is gone from the scene, and no step', async () => {
+    const before = steps();
+    const r = await p.plugin.commands.group('Add and fail', async ({ run }) => {
+      await run('component.add', { target: 'water', label: 'Water' });
+      expect(p.models.scene.children(one.structure, 'components').value).toHaveLength(2);
+      throw new Error('no');
+    });
+    expect(r.ok).toBe(false);
+    await p.settle();
+    expect(p.models.scene.children(one.structure, 'components').value.map((n) => n.id)).toEqual([one.polymer]);
+    expect(steps()).toBe(before);
+  });
+});

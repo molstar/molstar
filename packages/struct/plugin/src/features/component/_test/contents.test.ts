@@ -90,3 +90,17 @@ describe('a target with no structure to apply it to', () => {
     expect((await p.run('component.add', { target: 'water', structures: [one.structure] })).changed).toBe(true);
   });
 });
+
+describe('hidden contents on a component made without its target tag', () => {
+  it("a builder's component keeps its target from the first rewrite: shown again, its atoms come back", async () => {
+    const before = atoms(one.polymer)!;
+    const tags = () =>
+      (p.engine.state.data.cells.get(one.polymer)!.transform.tags ?? []).filter((t) => t.startsWith('struct:target:'));
+    expect(tags()).toEqual([]);
+    await p.run('contents.set-visibility', { structure: one.structure, target: 'protein', visible: false });
+    expect(atoms(one.polymer) ?? 0).toBe(0);
+    await p.run('contents.set-visibility', { structure: one.structure, target: 'protein', visible: true });
+    expect(atoms(one.polymer)).toBe(before);
+    expect(tags()).toHaveLength(1);
+  });
+});

@@ -177,7 +177,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
 
 /** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
 export function MinimalStructPluginSpec(): StructPluginSpec {
-  return { features: [Core, Data, Scene, Structure, Component, Representation] };
+  return { features: [Core, Data, Scene, Structure, Component, Representation, Camera] };
 }
 
 export { Core };

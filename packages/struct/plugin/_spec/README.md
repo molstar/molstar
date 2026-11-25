@@ -433,10 +433,6 @@ whole).
 | `config.camera.historySize`                              | 20                                           |
 | `config.camera.durationMs`                               | 250                                          |
 
-`config.scene.switch.focus` | `clear` | | `config.scene.switch.emptyComponents` | `keep` | |
-`config.component.fromSelection.maxRanges` | 1,000 | | `config.component.reresolveOnFrame` | false | |
-`config.properties.autoAttach` | none | | `config.camera.historySize` | 20 | | `config.camera.durationMs` | 250 |
-
 `config.scene.switch.focus` and `config.component.fromSelection.maxRanges` are read by the selection model (focus on a
 switch, components from the selection), `config.component.reresolveOnFrame` by trajectory playback; the scene model
 reads the rest.
@@ -463,6 +459,8 @@ truth, the model holds caches only.
   moves when its derivation, its transform's version or its object changes; caches key on it.
 - **Who is told**: a node's state when it changes; its parent's children list (the list holds the nodes); nothing else.
   A one-cell change tells one node and one list.
+- **Siblings in the tree's order**: a children list follows the engine tree's child order (each node's path of child
+  indices), so a node made again (an undo, a session) sits where its cell is, not last.
 - **Plain labels**: `label` is the cell's label or the kind's (a root structure: its entry id); "1CBS (2)" is the view's
   (`sceneDisplayLabels`: the second and later of one label numbered, never a label a sibling has), never stored, never
   used to address.
@@ -502,6 +500,8 @@ the selection's structures (`connectCurrent`).
 - `facts(id)` is `'pending'` until computed; a read never computes: the pass (counts, chains, entities, ligands, one
   pass over the units) runs off the frame (`schedule`, a macrotask) and is cached by the node's version. 1,000,000
   atoms: the read under 1 ms, the pass about 20 ms (heavy).
+- Facts once read stay computed: a new version (a switch, the structure's object made after the read) computes them
+  again, never leaving them `pending`.
 - **Entities** is a lazy group: `children(id, 'entities')` starts it (a Loading row meanwhile, EC-36), entity rows
   (`<structure>/entities/<entity>`) with their chain rows under them; an expanded group is computed again for a new
   version. 2,000 chains list under a frame once computed (heavy).
@@ -516,6 +516,7 @@ the selection's structures (`connectCurrent`).
 - **No duplicates**: the same structure and compiled target return the existing component, `changed: false` (EC-9).
 - **Modify** combines targets (`union`, `subtract`, `intersect`) as one flat list per operation, never atoms; a target
   already included or subtracted changes nothing.
+- `@<node>` names a component (its target) or a structure (all of it); any other ref is `struct.scene.not-found`.
 - Text a component reads alone: a keyword, `all`, `@<node>`, a MolScript query; other text is the target reader's.
 - An empty component is kept (`config.scene.switch.emptyComponents`: `keep`) or removed (`nullIfEmpty`).
 
@@ -544,7 +545,8 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 
 - Camera commands need a view (`when`); a `view` other than `main` is `struct.view.not-found`.
 - **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
-  `struct:components-hidden:` tag, so in a session); on shows exactly those again.
+  `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
+  shown: the eye hid what was there, and what is added is what the person wants to see.
 - **Hidden contents** (F-COMP-5): `contents.set-visibility` hides an entity or chain (an Entities row,
   `@<structure>/entities/<entity>[/<chain>]`) or any target from every component of the structure, kept on the structure
   cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes back when

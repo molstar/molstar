@@ -28,3 +28,16 @@ describe('targets a component reads', () => {
     expect(toExpression({ name: 'static', params: 'ligand' })).toBeTypeOf('object');
   });
 });
+
+describe('a node a target names', () => {
+  it('a structure is all of it, a component its target, anything else not-found', () => {
+    expect(compileAddress({ node: 's' }, () => 'structure')).toEqual({ name: 'static', params: 'all' });
+    expect(compileAddress({ node: 'c' }, () => ({ select: { keyword: 'water' } }))).toEqual({
+      name: 'static',
+      params: 'water',
+    });
+    expect(() => compileAddress({ node: 'nope' }, () => undefined)).toThrow(
+      expect.objectContaining({ code: 'struct.scene.not-found' }),
+    );
+  });
+});

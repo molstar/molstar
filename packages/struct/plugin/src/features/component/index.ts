@@ -24,6 +24,7 @@ import {
   updateCellParams,
 } from '../../models/scene-edit.js';
 import { entityRows, surveyStructure } from '../../models/scene-facts.js';
+import { EngineTransformers } from '../../models/scene-kinds.js';
 import type { Ref, SceneFacts } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
@@ -92,14 +93,20 @@ export function targetStructures(scene: StructSceneModel, target: Target, named?
 }
 
 /** A node's target compiled, or the component type of `address`. */
-function compile(engine: PluginContext, address: Address): ComponentType {
-  return compileAddress(address, (ref) => componentTarget(engine, ref));
+export function compileTarget(engine: PluginContext, address: Address): ComponentType {
+  return compileAddress(address, (ref) => {
+    const t = engine.state.data.cells.get(ref)?.transform.transformer.id;
+    if (t === EngineTransformers.structureFromModel || t === EngineTransformers.structureFromTrajectory) {
+      return 'structure';
+    }
+    return componentTarget(engine, ref);
+  });
 }
 
 /** What a component selects: its target less the hidden contents (F-COMP-5). */
 function compileLess(engine: PluginContext, address: Address, hidden: readonly HiddenContent[]): ComponentType {
-  if (hidden.length === 0) return compile(engine, address);
-  return compile(engine, { combine: 'subtract', of: [address, ...hidden.map((h) => h.select as Address)] });
+  if (hidden.length === 0) return compileTarget(engine, address);
+  return compileTarget(engine, { combine: 'subtract', of: [address, ...hidden.map((h) => h.select as Address)] });
 }
 
 const hiddenIn = (engine: PluginContext, structure: Ref) =>
@@ -124,13 +131,13 @@ export async function ensureComponents(
       return ensureComponents(ctx, { select: { all: true } }, { ...options, structures: [node.id] });
     throw codedError('struct.scene.not-found', `No component or structure '${target.select.node}'`);
   }
-  const key = componentKey(compile(engine, target.select));
+  const key = componentKey(compileTarget(engine, target.select));
   const refs: Ref[] = [];
   const added: Ref[] = [];
   for (const structure of targetStructures(scene, target, options.structures)) {
     const existing = scene
       .children(structure, 'components')
-      .value.find((c) => componentKey(compile(engine, componentTarget(engine, c.id)!.select)) === key);
+      .value.find((c) => componentKey(compileTarget(engine, componentTarget(engine, c.id)!.select)) === key);
     if (existing) {
       refs.push(existing.id);
       continue;
@@ -337,8 +344,14 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
       if (next.length) to.tag(`${HiddenContentsTag}${JSON.stringify(next)}`);
       // each component again, less what is hidden now: an emptied one comes back when shown
       for (const c of scene().children(node.id, 'components').value) {
-        const params = cellOf(engine, c.id).transform.params as ComponentParams;
-        b.to(c.id).update({ ...params, type: compileLess(engine, componentTarget(engine, c.id)!.select, next) });
+        const cell = cellOf(engine, c.id);
+        const params = cell.transform.params as ComponentParams;
+        // read before the first rewrite: a component made without its tag (a builder's, a preset's) keeps its
+        // target on the cell from now on, so what is shown again is its target, not "its target less the hidden"
+        const target = componentTarget(engine, c.id)!;
+        b.to(c.id).update({ ...params, type: compileLess(engine, target.select, next) });
+        const tag = targetTag(target);
+        if (tag && !targetFromTags(cell.transform.tags)) b.to(c.id).tag(tag);
       }
       await b.commit();
       return Changed(`${args.visible ? 'Shown' : 'Hidden'} in '${node.label}'`);

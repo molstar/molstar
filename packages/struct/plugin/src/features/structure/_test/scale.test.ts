@@ -4,13 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @module-tag heavy
-
 // Facts and the Entities group at scale (plugin › Scene, Performance): a structure's facts of 1,000,000 atoms are
 // computed off the frame (a read never computes them), and the Entities of 2,000 chains list under a frame once
-// computed. The large structures are 1CBS's units repeated by translations.
+// computed. The large structures are 1CBS's units repeated by translations; the quick lane runs smaller ones, unbounded.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect } from 'vitest';
+import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { SymmetryOperator } from '@molstar/core/math/geometry/symmetry-operator';
 import { Structure } from '@molstar/model/model/structure/structure/structure';
@@ -44,63 +43,55 @@ function repeated(copies: number) {
   return Structure.create(units);
 }
 
-/** The structure node's data swapped for `data` (its version kept: nothing computed for it yet). */
-function swapIn(data: Structure) {
-  const cell = p.engine.state.data.cells.get(one.structure)!;
-  (cell.obj as { data: Structure }).data = data;
-}
-
-function best(n: number, f: () => void) {
-  let t = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < n; i++) {
-    const t0 = performance.now();
-    f();
-    t = Math.min(t, performance.now() - t0);
-  }
-  return t;
+/** A structure node made for one run, its data swapped for `data` (nothing computed for it yet). */
+async function loadedAs(data: Structure, label: string) {
+  const loaded = await load1cbs(p.engine, label);
+  (p.engine.state.data.cells.get(loaded.structure)!.obj as { data: Structure }).data = data;
+  return loaded;
 }
 
 describe('facts and Entities at scale', () => {
-  it('facts of 1,000,000 atoms: the read is pending at once, the pass runs off the frame', async () => {
-    const large = repeated(Math.ceil(1_000_000 / base.elementCount));
-    expect(large.elementCount).toBeGreaterThanOrEqual(1_000_000);
-    const survey = best(3, () => surveyStructure(large));
-    swapIn(large);
-    let read = 0;
-    const t0 = performance.now();
-    const facts = p.models.scene.facts(one.structure);
-    read = performance.now() - t0;
-    expect(facts.value).toBe('pending');
-    await p.settle();
-    const f = facts.value;
-    if (f === 'pending') throw new Error('still pending');
-    expect(f.atoms).toBe(large.elementCount);
-    expect(read).toBeLessThan(1);
-    expect(survey).toBeLessThan(FactsMs);
-    console.info(`facts of ${large.elementCount} atoms: read ${read.toFixed(3)} ms, pass ${survey.toFixed(1)} ms`);
-  });
+  itWithin(
+    'facts of 1,000,000 atoms (10,000 in the quick lane): the read is pending at once, the pass runs off the frame',
+    async (within) => {
+      const atoms = isBounded(within) ? 1_000_000 : 10_000;
+      const large = repeated(Math.ceil(atoms / base.elementCount));
+      expect(large.elementCount).toBeGreaterThanOrEqual(atoms);
+      within(FactsMs, () => surveyStructure(large));
+      const loaded = await loadedAs(large, 'facts');
+      const facts = within(1, () => p.models.scene.facts(loaded.structure));
+      expect(facts.value).toBe('pending');
+      await p.settle();
+      const f = facts.value;
+      if (f === 'pending') throw new Error('still pending');
+      expect(f.atoms).toBe(large.elementCount);
+      await p.run('structure.remove', { structure: loaded.structure });
+    },
+    120_000,
+  );
 
-  it('Entities of 2,000 chains list under a frame once computed', async () => {
-    const large = repeated(Math.ceil(2000 / base.units.length));
-    const survey = surveyStructure(large);
-    expect(survey.chains.length).toBeGreaterThanOrEqual(2000);
-    const node = p.models.scene.get(one.structure)!;
-    const build = best(5, () => entityRows(node, survey));
-    expect(build).toBeLessThan(Frame);
+  itWithin(
+    'Entities of 2,000 chains (200 in the quick lane) list under a frame once computed',
+    async (within) => {
+      const chains = isBounded(within) ? 2000 : 200;
+      const large = repeated(Math.ceil(chains / base.units.length));
+      const survey = surveyStructure(large);
+      expect(survey.chains.length).toBeGreaterThanOrEqual(chains);
+      within(Frame, () => entityRows(p.models.scene.get(one.structure)!, survey));
 
-    const two = await load1cbs(p.engine, 'chains');
-    (p.engine.state.data.cells.get(two.structure)!.obj as { data: Structure }).data = large;
-    p.models.scene.children(two.structure, 'entities');
-    await p.settle();
-    const list = best(5, () => {
-      const entities = p.models.scene.children(two.structure, 'entities').value;
-      for (const e of entities) p.models.scene.children(e.id).value;
-    });
-    const polymer = p.models.scene.children(two.structure, 'entities').value.find((e) => e.label.includes('RETINOIC'))!;
-    expect(p.models.scene.children(polymer.id).value.length).toBeGreaterThanOrEqual(Math.floor(2000 / 3));
-    expect(list).toBeLessThan(Frame);
-    console.info(
-      `Entities of ${survey.chains.length} chains: rows ${build.toFixed(2)} ms, listed ${list.toFixed(2)} ms`,
-    );
-  });
+      const loaded = await loadedAs(large, 'chains');
+      p.models.scene.children(loaded.structure, 'entities');
+      await p.settle();
+      within(Frame, () => {
+        for (const e of p.models.scene.children(loaded.structure, 'entities').value)
+          p.models.scene.children(e.id).value;
+      });
+      const polymer = p.models.scene
+        .children(loaded.structure, 'entities')
+        .value.find((e) => e.label.includes('RETINOIC'))!;
+      expect(p.models.scene.children(polymer.id).value.length).toBeGreaterThanOrEqual(Math.floor(chains / 3));
+      await p.run('structure.remove', { structure: loaded.structure });
+    },
+    120_000,
+  );
 });

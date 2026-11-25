@@ -7,15 +7,20 @@
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkConformance } from '../../../commands/conformance.js';
-import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { countingProperty } from '../../../models/_test/property-fixture.js';
+import { exampleCif, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 
 // The scene's commands through the conformance suite (plugin › Commands › Conformance) on a loaded 1CBS: each with
 // args that change something, so its effect, its step and its undo are checked (the core's run has no structure).
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
+let nmr: Awaited<ReturnType<typeof load1cbs>>;
+const property = countingProperty('conformance-property');
 beforeAll(async () => {
   p = await sceneTestPlugin();
+  p.engine.customStructureProperties.register(property.provider, false);
   one = await load1cbs(p.engine);
+  nmr = await load1cbs(p.engine, '1grm', exampleCif('1grm_updated.cif'));
 });
 afterAll(() => p.dispose());
 
@@ -25,14 +30,14 @@ describe('the scene conformance', () => {
       'scene.set-visibility': { node: one.cartoon, visible: false },
       'scene.describe': { hidden: true },
       'structure.set-assembly': { structure: one.structure, assembly: 'model' },
-      'structure.set-model': { structure: one.structure, model: 0 },
-      'structure.set-symmetry': { structure: one.structure, symmetry: 'model' },
+      'structure.set-model': { structure: nmr.structure, model: 1 },
+      'structure.set-symmetry': { structure: one.structure, symmetry: 'symmetry-mates', params: { radius: 2 } },
       'structure.set-bonds': { structure: one.structure, provider: 'per-unit' },
       'structure.show-unit-cell': { structure: one.structure, visible: true },
       'structure.transform': { structure: one.structure, matrix: Mat4.fromTranslation(Mat4(), [1, 0, 0]) },
       'structure.reset-transform': { structure: one.structure },
       'structure.remove': { structure: one.structure },
-      'structure.compute-properties': { structure: one.structure, properties: [] },
+      'structure.compute-properties': { structure: one.structure, properties: ['conformance-property'] },
       'component.add': { target: 'water', label: 'Water' },
       'component.modify': { ref: one.polymer, by: 'union', target: 'ligand' },
       'component.rename': { ref: one.polymer, label: 'Protein' },
@@ -51,6 +56,8 @@ describe('the scene conformance', () => {
     );
     const findings = await checkConformance(p.plugin, { cases, skip });
     expect(findings).toEqual([]);
+    // each of these changed something, so its undo was checked
+    expect(property.computed()).toBeGreaterThan(0);
     // every case named a registered command
     const ids = new Set(p.plugin.commands.commands.value.map((c) => c.id));
     expect(Object.keys(cases).filter((id) => !ids.has(id))).toEqual([]);

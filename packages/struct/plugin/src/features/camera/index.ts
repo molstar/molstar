@@ -17,10 +17,9 @@ import { cellOf, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { StructCommand, StructCommandReturn } from '../../commands/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { optional } from '../../models/scene-edit.js';
-import type { Ref } from '../../models/scene-types.js';
 import type { Cmd } from '../../commands/table.js';
-import { componentTarget, readTarget, type TargetInput, targetStructures } from '../component/index.js';
-import { compileAddress, lociOf } from '../component/target.js';
+import { compileTarget, readTarget, type TargetInput, targetStructures } from '../component/index.js';
+import { lociOf } from '../component/target.js';
 
 /** The camera as a host reads and writes it (the mock's `CameraState`); `fov` in degrees. */
 export interface CameraState {
@@ -217,7 +216,7 @@ function targetLoci(ctx: StructFeatureContext, input: TargetInput): Loci[] {
       throw codedError('struct.scene.not-found', `No structure or component '${target.select.node}'`);
     return [Structure.toStructureElementLoci(data)];
   }
-  const type = compileAddress(target.select, (ref: Ref) => componentTarget(engine, ref));
+  const type = compileTarget(engine, target.select);
   const loci = targetStructures(scene, target)
     .map((s) => lociOf(type, cellOf(engine, s).obj?.data as Structure))
     .filter((l) => l.elements.length > 0);

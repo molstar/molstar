@@ -7,6 +7,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { StructSceneModel } from '../../../models/scene.js';
 import { componentTarget, modifyTarget } from '../index.js';
 import { readTarget, type Target } from '../target.js';
 
@@ -128,5 +129,31 @@ describe('component.modify: combine by target (F-COMP-2)', () => {
       of: [{ keyword: 'ligand' }, { keyword: 'water' }, { keyword: 'ion' }],
     });
     expect(modifyTarget(v, 'union', { select: { keyword: 'ion' } })).toBeUndefined();
+  });
+});
+
+describe('component.modify by a node that is not there', () => {
+  it('is not-found, never all', async () => {
+    await expect(p.run('component.modify', { ref: one.polymer, by: 'union', target: '@nope' })).rejects.toMatchObject({
+      code: 'struct.scene.not-found',
+    });
+  });
+});
+
+describe('sibling order follows the engine tree', () => {
+  it('a component removed and undone sits where it was, in the model and after a full derivation', async () => {
+    const water = (await p.run<{ ref: string }>('component.add', { target: 'water', label: 'Water' })).data!.ref;
+    const order = () => p.models.scene.children(one.structure, 'components').value.map((n) => n.id);
+    expect(order()).toEqual([one.polymer, water]);
+    await p.run('component.remove', { ref: one.polymer });
+    expect(order()).toEqual([water]);
+    await p.run('history.undo');
+    expect(order()).toEqual([one.polymer, water]);
+    const fresh = new StructSceneModel(
+      { state: p.engine.state.data, data: p.plugin.host.bridge.data },
+      { schedule: (w) => w() },
+    );
+    expect(fresh.children(one.structure, 'components').value.map((n) => n.id)).toEqual([one.polymer, water]);
+    fresh.dispose();
   });
 });

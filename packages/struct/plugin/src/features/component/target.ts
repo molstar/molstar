@@ -100,8 +100,14 @@ export function readTarget(input: TargetInput, read?: (text: string) => Target):
   throw codedError('struct.target.unreadable', `'${text}' is not a keyword, a node or a MolScript query`);
 }
 
-/** Compiles an address into the engine's component type; `nodeTarget` gives a component node's own target. */
-export function compileAddress(address: Address, nodeTarget: (ref: Ref) => Target | undefined): ComponentType {
+/**
+ * Compiles an address into the engine's component type; `nodeTarget` gives a component node's own target, `structure`
+ * for a structure node, undefined for anything else (`struct.scene.not-found`).
+ */
+export function compileAddress(
+  address: Address,
+  nodeTarget: (ref: Ref) => Target | 'structure' | undefined,
+): ComponentType {
   if ('all' in address) return { name: 'static', params: 'all' };
   if ('keyword' in address) {
     const k = KeywordAliases[address.keyword] ?? address.keyword;
@@ -115,8 +121,10 @@ export function compileAddress(address: Address, nodeTarget: (ref: Ref) => Targe
   if ('expression' in address) return { name: 'expression', params: address.expression };
   if ('bundle' in address) return { name: 'bundle', params: address.bundle };
   if ('node' in address) {
+    // a structure node is all of it; a component node its target; anything else is not a node a target can name
     const t = nodeTarget(address.node);
-    if (!t) return { name: 'static', params: 'all' };
+    if (t === 'structure') return { name: 'static', params: 'all' };
+    if (!t) throw codedError('struct.scene.not-found', `No structure or component '${address.node}'`);
     return compileAddress(t.select, nodeTarget);
   }
   const parts = address.of.map((a) => toExpression(compileAddress(a, nodeTarget)));

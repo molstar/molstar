@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The scene's tests over `testStructPlugin()`: the minimal spec (the scene's features) and the camera, the engine
+// The scene's tests over `testStructPlugin()`: the minimal spec (the scene's features), the engine
 // reached through the plugin's internals, a run whose failure throws its code (to assert with `rejects`).
 
 import { readFileSync } from 'node:fs';
@@ -14,15 +14,14 @@ import { definitionOf } from '../../commands/adapter.js';
 import type { StructCommand, StructModels } from '../../commands/types.js';
 import type { StructPluginConfigPatch } from '../../config.js';
 import { cif1cbs } from '../../engine/_test/fixture.js';
-import { Camera } from '../../features/camera/index.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import type { StructFeature } from '../../spec.js';
 import { MinimalStructPluginSpec } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
 
-/** The features these tests compose: the minimal spec's and the camera. */
+/** The features these tests compose: the minimal spec's (the scene's). */
 export function sceneFeatures(): StructFeature[] {
-  return [...(MinimalStructPluginSpec().features as StructFeature[]), Camera];
+  return [...(MinimalStructPluginSpec().features as StructFeature[])];
 }
 
 export interface SceneTestPlugin {

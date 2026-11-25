@@ -7,7 +7,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
-import { itWithin } from '@molstar/test-harness/timing';
+import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import { StructSceneModel } from '../scene.js';
 import { DefaultSceneConfig } from '../scene-config.js';
@@ -268,24 +268,34 @@ describe('performance: scene derivation per change', () => {
     }
   });
 
-  it('scales with the change, not the scene: 100,000 cells, under 1 ms', {
-    tags: ['heavy'],
-    timeout: 120_000,
-  }, async () => {
-    const t = await generatedTree(1000, 100);
-    try {
-      expect(t.model.roots.value.length).toBe(1000);
-      let best = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < 20; i++) {
-        const t0 = performance.now();
-        t.change();
-        best = Math.min(best, performance.now() - t0);
+  itWithin(
+    'scales with the change, not the scene: one change at 100,000 cells under 1 ms (1,000 in the quick lane)',
+    async (within) => {
+      const groups = isBounded(within) ? 1000 : 10;
+      const t = await generatedTree(groups, 100);
+      try {
+        expect(t.model.roots.value.length).toBe(groups);
+        const before = t.model.derivations;
+        within(1, () => t.change());
+        expect(t.model.derivations - before).toBe(1);
+      } finally {
+        t.model.dispose();
+        await t.plugin.dispose();
       }
-      expect(best).toBeLessThan(1);
-      console.info(`scene derivation, one change at 100,000 cells: ${best.toFixed(3)} ms`);
-    } finally {
-      t.model.dispose();
-      t.plugin.dispose();
-    }
+    },
+    120_000,
+  );
+});
+
+describe('facts stay computed across versions', () => {
+  it('facts read, then an in-place switch: after settle they are ready for the new version', async () => {
+    const facts = scene().facts(one.structure);
+    await p.settle();
+    expect(facts.value).not.toBe('pending');
+    await p.run('structure.set-assembly', { structure: one.structure, assembly: 'model' });
+    await p.settle();
+    const after = scene().facts(one.structure).value;
+    expect(after).not.toBe('pending');
+    expect(after !== 'pending' && after.atoms).toBe(1213);
   });
 });
