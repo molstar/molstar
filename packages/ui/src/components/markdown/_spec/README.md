@@ -19,8 +19,10 @@ Its doc comment lists what it reads.
   no behavior.
 - **Never `innerHTML`**: nodes are made one by one (`createElement`, `createTextNode`). Why: the parser is the only
   door; a browser's HTML parser would bring the whole language.
-- **Structure**: tags nest; what is left open closes at the end; a close ends the closest open of its name, and what
-  opened inside it; a close with no open of its name is text.
+- **Structure**: tags nest, at most `InlineHtmlMaxDepth` (16) deep: past it a tag is text (a label is a line, not a
+  tree); what is left open closes at the end; a close ends the closest open of its name, and what opened inside it; a
+  close with no open of its name is text, decided by a count per name, so a line is read in one pass (no scan of the
+  stack per close). A malformed tag (`<b` without its `>`, `< b>`) is text.
 - **Text**: character references are the characters they name (`decodeHtmlEntities`), after the tags are read, so
   `&lt;b&gt;` is text, never a tag; bidi controls and other characters stay as they are (a provider escapes the data it
   puts into its markup: security, text from data is text).

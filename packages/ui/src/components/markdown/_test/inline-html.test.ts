@@ -73,4 +73,40 @@ describe('inlineHtml', () => {
     expect(span.className).toBe('label');
     expect(span.querySelector('b')?.textContent).toBe('x');
   });
+
+  it('<svg onload> is text', () => {
+    const div = document.createElement('div');
+    div.append(inlineHtml('<svg onload="alert(1)"><b>x</b></svg>'));
+    expect(div.querySelector('svg')).toBeNull();
+    expect(div.innerHTML).toBe('&lt;svg onload="alert(1)"&gt;<b>x</b>&lt;/svg&gt;');
+  });
+
+  it('<a href="javascript:"> is text, no link', () => {
+    const div = document.createElement('div');
+    div.append(inlineHtml('<a href="javascript:alert(1)">go</a>'));
+    expect(div.querySelector('a')).toBeNull();
+    expect(div.textContent).toBe('<a href="javascript:alert(1)">go</a>');
+  });
+
+  it('<style> is text, styling nothing', () => {
+    expect(html('<style>b{color:red}</style>')).toBe('&lt;style&gt;b{color:red}&lt;/style&gt;');
+  });
+
+  it('a malformed <b and < b> are text', () => {
+    expect(html('a <b bold')).toBe('a &lt;b bold');
+    expect(html('a < b> c')).toBe('a &lt; b&gt; c');
+    expect(html('<b<i>x</i>')).toBe('&lt;b<i>x</i>');
+  });
+
+  it('nesting past 16 is text; a deep line stays linear', () => {
+    const deep = `${'<b>'.repeat(20)}x${'</b>'.repeat(20)}`;
+    const div = document.createElement('div');
+    div.append(inlineHtml(deep));
+    expect(div.querySelectorAll('b').length).toBe(16);
+    expect(div.textContent).toBe(`${'<b>'.repeat(4)}x${'</b>'.repeat(4)}`);
+    // Many stray closes, then opens past the cap: each tag read once (no scan of the stack for a close with none open).
+    const box = document.createElement('div');
+    box.append(inlineHtml('</i>'.repeat(5000) + '<i>'.repeat(5000)));
+    expect(box.querySelectorAll('i').length).toBe(16);
+  });
 });
