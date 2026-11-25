@@ -304,11 +304,8 @@ interface StructViewerSpec {
 }
 ```
 
-- **Closed places**: one list, the places of [extensions.md](extensions.md) (The places), each a contract, spelled
-  once (`place: 'home-import'`, `'export-output'`, `'export-section'`, `'selection-section'`, `'canvas-section'`,
-  `'animation-section'`, `'settings-section'`, `'inspector-section'`, `'scene-row'` (a row under a structure's "Other"
-  group), `'scene-row-part'` (a part of a scene-tree row by node kind: an eye, a badge, a value), `'selection-bar'`,
-  `'node-menu'`, `'canvas-toolbar'`, …). The viewer spec's `places` holds the built-ins' parts, an extension's viewer
+- **Closed places**: one list, the places of [extensions.md](extensions.md) (The places), each a contract with an
+  `id`, spelled once (`place: 'home-import'`). The viewer spec's `places` holds the built-ins' parts, an extension's viewer
   part its own, in the same entries: the default UI has no place a custom one lacks. **Tabs and cards** may be added by
   an extension (a console tab, a conditional tab shown only while its data is loaded, EC-209, a plot card). Why closed:
   the default UI stays laid out by us; an extension never places a button where nothing expects one.

@@ -291,7 +291,7 @@ everywhere); it draws no control of its own. From the top:
   editor if it has one, else the generic form); no fold of its own, no "N changed". Nested groups fold inline two levels
   deep; past two levels a group opens as a page within the fold with a back row (EC-251). A param no editor claims shows
   its value read-only with "Edit in …" naming where it is edited (EC-248).
-- **Contributed sections** (`inspector` slot, [extensions.md](extensions.md)).
+- **Contributed sections** (the Inspector section place, [extensions.md](extensions.md)).
 
 Every change runs the node kind's update command with the changed path: a slider coalesces to one undo step at release,
 a mapped switch (type, theme) keeps what carries over and re-renders in place with the focus on the switch (EC-38,

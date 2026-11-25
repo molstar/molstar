@@ -3,10 +3,11 @@
 **Level**: code-vs-design. **Proposed outcome**: undecided (a design is needed before slice-1 binds `run`).
 
 **What**: commands.md (Running from a host; Consequences) says `plugin.commands` is `@molstar/ui`'s `CommandManager`
-itself, with `run`, `describe` and `group`, and NAMES's answer (the author, "As recommended") put `group` and
-`describe` on ui's manager. UI-NOW added `run` (concurrency by effect) and `describe`, not `group`: a group needs the
-host's checkpoint (one undo step for its runs) and a lane its own runs pass, and today a lane run that awaits another
-lane run would wait forever (UI-NOW's fix round turns that into `blocked` instead of a hang).
+itself, with its `run` typed and `group`, and NAMES's answer (the author, "As recommended") put `group` and
+`describe` on ui's manager. UI-NOW added `run` (concurrency by effect) and `describe`, not `group` (the sheet's drift
+note 1 said "only `run`": wrong; commands.md and the code mock now take ui's `describe` as it is and add only
+`group`): a group needs the host's checkpoint (one undo step for its runs) and a lane its own runs pass, and
+today a lane run that awaits another lane run would wait forever (UI-NOW's fix round turns that into `blocked` instead of a hang).
 
 **Where**: `packages/ui/src/commands/manager.ts`, `run-queue.ts`, `commands/_spec` sections 4.6 and 4.7;
 `.scaffolds/struct/design/commands.md` (Running from a host), plugin-context.md (Commands and undo).

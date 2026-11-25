@@ -30,6 +30,12 @@ export async function examplePluginInNode() {
   await plugin.settle();
   plugin.models.scene.roots.value.filter((n) => n.kind === 'structure').length; // 1
 
+  // `run` is typed by the command table: a missing required arg is a compile error, the result the command's own.
+  // @ts-expect-error `data.load-entry` needs its args.
+  await plugin.commands.run('data.load-entry');
+  const loaded = await plugin.commands.run('data.load-entry', { ids: ['1ema'] });
+  if (loaded.ok) loaded.value?.structures; // a `LoadResult`, not `unknown`
+
   // The same through the typed API.
   await plugin.api.data.loadEntry({ ids: ['1cbs'] });
   await plugin.api.selection.set({ target: 'ligand' });

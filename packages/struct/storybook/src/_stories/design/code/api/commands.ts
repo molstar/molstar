@@ -513,10 +513,10 @@ export type RunResult<K extends string, O extends StructRunOptions> = K extends 
   : unknown;
 
 /**
- * `plugin.commands`: `@molstar/ui`'s `CommandManager` itself, its `run` typed by the command table (the packages
- * design, the `@molstar/ui` additions).
+ * `plugin.commands`: `@molstar/ui`'s `CommandManager` itself (its `describe` as it is), its `run` typed by the command
+ * table, with `group` (the packages design, the `@molstar/ui` additions).
  */
-export type StructCommandManager = CommandManager<StructCommandContext> & {
+export type StructCommandManager = Omit<CommandManager<StructCommandContext>, 'run'> & {
   /** Run with given args, no invocation: the menu's checks (params, `when`, `needs`, formats, `check`), then the run. */
   run<K extends string, O extends StructRunOptions = StructRunOptions>(
     id: K,
@@ -524,7 +524,6 @@ export type StructCommandManager = CommandManager<StructCommandContext> & {
   ): Promise<StructResult<RunResult<K, O>>>;
   /** Several commands as one history step, all or nothing. */
   group<R>(label: string, fn: () => Promise<R>): Promise<StructResult<R>>;
-  describe(id: string): { available: true } | { available: false; reason: string } | undefined;
 };
 
 // --- plugin.api: generated from the table ---------------------------------------------------------------------------

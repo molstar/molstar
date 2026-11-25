@@ -73,6 +73,8 @@ export interface CanvasOverlayPlace {
 /** Claims canvas clicks from `tool.set` to `tool.clear`; a tool's clicks never change the selection. */
 export interface ToolModePlace {
   place: 'tool-mode';
+  id: string;
+  /** What `tool.set` names. */
   tool: string;
   cursor: string;
   hint: string;
@@ -83,6 +85,7 @@ export interface ToolModePlace {
 /** Rows of the atom menu, under its heading row (the target's label), after the built-in ones. */
 export interface AtomMenuPlace {
   place: 'atom-menu';
+  id: string;
   rows: readonly { label: string; when(target: Target): boolean; command: string; args?(target: Target): object }[];
 }
 
@@ -116,6 +119,7 @@ export interface HomeImportPlace {
 
 export interface LoadOptionPlace {
   place: 'load-option';
+  id: string;
   formats: readonly string[];
   /** A load form's extra fields, by command id. */
   fields?: Readonly<Record<string, ViewRenderer<PlaceContext>>>;
@@ -134,6 +138,7 @@ export interface RailTabPlace {
 
 export interface PalettePrefixPlace {
   place: 'palette-prefix';
+  id: string;
   prefix: string;
   rows(text: string, ctx: PlaceContext): readonly { title: string; command: string; args?: object }[];
 }
@@ -147,6 +152,7 @@ export interface SequenceTrackPlace {
   coloring?: string;
 }
 
+/** Keyed by its provider's `id` (`core.residue`, `ext:pdbe.validation`): an override names that. */
 export interface LabelLinePlace {
   place: 'label-line';
   provider: LabelProvider;
@@ -160,37 +166,34 @@ export interface SettingsSectionPlace {
   view: ViewRenderer<PlaceContext>;
 }
 
-/** A folded section of the Selection tab, the Canvas card or the Animation card. */
+/** A folded section of the Selection tab or the Canvas card. */
 export interface SectionPlace {
-  place: 'selection-section' | 'canvas-section' | 'animation-section';
+  place: 'selection-section' | 'canvas-section';
   id: string;
   title?: string;
   view: ViewRenderer<PlaceContext>;
 }
 
-/** A part of a scene-tree row, by node kind: an eye, a badge, a value. */
+/** A part of the scene-tree rows `when` holds for: an eye, a badge, a value. */
 export interface SceneRowPartPlace {
   place: 'scene-row-part';
-  kind: string;
   id: string;
+  when(node: Ref): boolean;
   view: ViewRenderer<PlaceContext & { node: Ref }>;
 }
 
-/** An action in the selection bar, after the built-in ones. */
-export interface SelectionBarPlace {
-  place: 'selection-bar';
+/** Rows of the selection summary's menu ("12 residues ▾"), before More in Selection. */
+export interface SummaryMenuPlace {
+  place: 'summary-menu';
   id: string;
-  title?: string;
-  view: ViewRenderer<PlaceContext>;
+  rows: readonly { label: string; when(target: Target): boolean; command: string; args?(target: Target): object }[];
 }
 
-/** Rows of a node kind's menu, after the built-in ones. */
+/** Rows of a node's menu, after the built-in ones. */
 export interface NodeMenuPlace {
   place: 'node-menu';
-  kind: string;
   id: string;
-  title?: string;
-  view: ViewRenderer<PlaceContext & { node: Ref }>;
+  rows: readonly { label: string; when(node: Ref): boolean; command: string; args?(node: Ref): object }[];
 }
 
 /** An item of the canvas toolbar, in the pill or under More. */
@@ -224,7 +227,7 @@ export type PlaceContribution =
   | SettingsSectionPlace
   | SectionPlace
   | SceneRowPartPlace
-  | SelectionBarPlace
+  | SummaryMenuPlace
   | NodeMenuPlace
   | CanvasToolbarPlace;
 

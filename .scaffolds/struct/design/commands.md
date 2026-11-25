@@ -561,15 +561,14 @@ type StructErrorCode = 'invalid' | 'blocked' | 'unavailable' | 'not-found' | 'am
 
 ### Running from a host or a test
 
-`plugin.commands` is `@molstar/ui`'s `CommandManager` itself (plugin-context.md), with the `run` this design adds
-to it (packages.md):
+`plugin.commands` is `@molstar/ui`'s `CommandManager` itself (plugin-context.md; its `describe` as it is), its `run`
+typed by the command table, with `group` (packages.md):
 
 ```ts
 // Typed by the command table: required args where the command has a required field, the result by id, a dry run's
 // value (`SceneDiff`, or `ExportPlan` for `export.image`) when `{ dryRun: true }`; an extension's id is untyped.
 plugin.commands.run<K extends string, O extends StructRunOptions = StructRunOptions>(id: K, ...rest: RunRest<K, O>): Promise<StructResult<RunResult<K, O>>>;
 plugin.commands.group<R>(label: string, fn: () => Promise<R>): Promise<StructResult<R>>;   // one history step
-plugin.commands.describe(id: string): { available: true } | { available: false; reason: string } | undefined;
 // @molstar/ui's CommandRunOptions: `signal` (the caller's cancellation, reporting.md) and `dryRun` (what would change,
 // changing nothing: commands with `dryRun`).
 interface StructRunOptions extends CommandRunOptions {
