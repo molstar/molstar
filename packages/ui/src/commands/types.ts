@@ -141,8 +141,11 @@ export interface CommandDefinition<Ctx> {
    * that an element around the focus names with `data-msui-scope`. Inside its scope it wins over a global command.
    */
   scope?: string;
-  /** Can it run now? A string says why not; the command stays listed, greyed. */
-  when?(ctx: Ctx): true | string;
+  /**
+   * Can it run now? A string says why not; the command stays listed, greyed. `{ message, code, data? }` says why for a
+   * program too: the menu shows `message`, a host's run is `blocked` with `detail` `{ code, data }` (commands §4.6).
+   */
+  when?(ctx: Ctx): true | string | { message: string; code: string; data?: unknown };
   /**
    * The arguments, as params. Without them, picking runs the command. Text, string selects, booleans and numbers read
    * inline as a sentence; the rest are its options (commands §3.4). They may follow the values: see `reshapes`.
@@ -168,8 +171,11 @@ export interface CommandDefinition<Ctx> {
    * `signal` aborts when the highlight moves (commands §4.5). Commands without params only.
    */
   count?(args: CommandArgs, ctx: Ctx, signal: AbortSignal): string | undefined | Promise<string | undefined>;
-  /** A last check across fields before running; a message blocks the run. */
-  check?(args: CommandArgs, ctx: Ctx): string | undefined;
+  /**
+   * A last check across fields before running; a message blocks the run. `{ message, code, data? }` as for `when`: a
+   * host's run is `invalid` with `detail` `{ code, data }` (commands §4.6).
+   */
+  check?(args: CommandArgs, ctx: Ctx): string | undefined | { message: string; code: string; data?: unknown };
   /** What a run may change, which decides what runs beside it (commands §2.4; default `commit`). */
   effect?: CommandEffect;
   /**

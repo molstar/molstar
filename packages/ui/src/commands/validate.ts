@@ -64,6 +64,19 @@ function checkValue(p: PD.Any, value: unknown, field: string): ArgsProblem | und
 }
 
 /**
+ * A `when` or `check` answer as a refusal (commands §4.6): a string is its message; `{ message, code, data? }` also
+ * carries `detail`. `true`, `undefined` and an empty string are no refusal.
+ */
+export function refusalOf(
+  answer: true | string | undefined | { message: string; code: string; data?: unknown },
+): { message: string; detail?: { code: string; data?: unknown } } | undefined {
+  if (answer === true || !answer) return undefined;
+  if (typeof answer === 'string') return { message: answer };
+  const { message, code, data } = answer;
+  return { message, detail: { code, ...(data !== undefined ? { data } : {}) } };
+}
+
+/**
  * `given` over `base` (the defaults, the shared values) by the params: a value left `undefined` keeps the default, and a
  * group's object is merged into its default the same way, so a default is never lost (commands §4.6).
  */

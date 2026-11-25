@@ -13,6 +13,7 @@ import { checkFormat } from './format.js';
 import { errorMessage, InvocationModel } from './invocation-model.js';
 import { isNumeric, isReadable, nextEmpty, readNumber } from './sentence.js';
 import type { CommandFormat, CommandResult } from './types.js';
+import { refusalOf } from './validate.js';
 
 export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
   /** Stops a running assist. */
@@ -287,8 +288,8 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       }
     }
     try {
-      const problem = this.command.check?.(this.args(), ctx);
-      return problem ? { message: problem } : undefined;
+      const problem = refusalOf(this.command.check?.(this.args(), ctx));
+      return problem ? { message: problem.message } : undefined;
     } catch (e) {
       return { message: errorMessage(e) };
     }

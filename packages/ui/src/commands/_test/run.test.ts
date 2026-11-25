@@ -240,6 +240,63 @@ describe('run(id, args, options)', () => {
     expect(log()).toEqual([]);
   });
 
+  it("when and check may say why for a program: the outcome's detail, the menu's message", async () => {
+    const needs = { message: 'Needs a canvas.', code: 'app.command.needs-missing', data: { needs: ['canvas'] } };
+    const confirm = { message: 'Clearing loses 3 steps.', code: 'app.command.confirm-required' };
+    const { manager } = make([
+      { id: 't.image', title: 'Image', category: 'T', when: () => needs, run: () => ({}) },
+      {
+        id: 't.clear',
+        title: 'Clear…',
+        category: 'T',
+        params: () => ({ confirm: PD.Boolean(false) }),
+        check: (args) => (args.confirm ? undefined : confirm),
+        run: () => ({ message: 'Cleared' }),
+      },
+    ]);
+    // run: `when`'s object is `blocked`, `check`'s is `invalid`, each with its detail.
+    expect(await manager.run('t.image')).toEqual({
+      ok: false,
+      code: 'blocked',
+      message: 'Needs a canvas.',
+      detail: { code: 'app.command.needs-missing', data: { needs: ['canvas'] } },
+    });
+    expect(await manager.run('t.clear')).toEqual({
+      ok: false,
+      code: 'invalid',
+      message: 'Clearing loses 3 steps.',
+      detail: { code: 'app.command.confirm-required' },
+    });
+    expect(await manager.run('t.clear', { confirm: true })).toMatchObject({ ok: true, message: 'Cleared' });
+    // describe: the message as the reason, the object as the detail.
+    expect(manager.describe('t.image')).toEqual({
+      available: false,
+      reason: 'Needs a canvas.',
+      detail: { code: 'app.command.needs-missing', data: { needs: ['canvas'] } },
+    });
+    // The menu greys and explains with the message.
+    expect(manager.blocked(manager.get('t.image')!)).toBe('Needs a canvas.');
+    expect(manager.query('image').matches[0]).toMatchObject({ blocked: 'Needs a canvas.' });
+    expect(manager.open('t.image')).toEqual({ kind: 'blocked', reason: 'Needs a canvas.' });
+    // The invocation shows check's message.
+    const opened = manager.open('t.clear', undefined, { confirm: false });
+    if (opened.kind !== 'form') throw new Error('expected a form');
+    await opened.invocation.confirm();
+    expect(opened.invocation.state.value.error?.message).toBe('Clearing loses 3 steps.');
+  });
+
+  it('when returning a bare object without a message does not compile', () => {
+    const bad: CommandDefinition<Ctx> = {
+      id: 't.bad',
+      title: 'Bad',
+      category: 'T',
+      // @ts-expect-error `when` answers true, a string or { message, code, data? }
+      when: () => ({ code: 'x' }),
+      run: () => ({}),
+    };
+    expect(bad.id).toBe('t.bad');
+  });
+
   it('a dry run returns what would change and changes nothing', async () => {
     const { manager, outcomes, log } = make([load]);
     const r = await manager.run('data.load', { entry: '4hhb' }, { dryRun: true });

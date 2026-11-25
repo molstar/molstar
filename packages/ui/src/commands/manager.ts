@@ -18,7 +18,7 @@ import { type CommandMatch, type CommandQuery, queryCommands } from './query.js'
 import { CommandRegistry, type LazyCommands, type LazyRegistration } from './registry.js';
 import { checkFormat } from './format.js';
 import { type CommandRun, inLane, type RunEntry, RunQueue, waitTurn } from './run-queue.js';
-import { checkArgs, mergeArgs } from './validate.js';
+import { checkArgs, mergeArgs, refusalOf } from './validate.js';
 import type {
   CommandArgs,
   CommandAssistant,
@@ -204,13 +204,17 @@ export class CommandManager<Ctx> extends ReactiveModel {
     return this.groupPath(command.group).some((g) => g.id === id);
   }
 
-  /** Why the command cannot run now (its `when`, or the error it threw), if it cannot. */
+  /** Why the command cannot run now (its `when`'s message, or the error it threw), if it cannot. */
   blocked(command: CommandDefinition<Ctx>): string | undefined {
+    return this.#refusal(command)?.message;
+  }
+
+  /** Its `when`'s refusal with its `detail` (commands §4.6), or the error it threw. */
+  #refusal(command: CommandDefinition<Ctx>): ReturnType<typeof refusalOf> {
     try {
-      const w = command.when?.(this.#options.context.value);
-      return typeof w === 'string' ? w : undefined;
+      return refusalOf(command.when?.(this.#options.context.value));
     } catch (e) {
-      return errorMessage(e);
+      return { message: errorMessage(e) };
     }
   }
 
@@ -454,11 +458,14 @@ export class CommandManager<Ctx> extends ReactiveModel {
    * Whether a host's `run` of the command would start now (commands §4.6): its `when`, and for a `history` command the
    * lane (§4.7); a lane command behind a busy lane is available (it queues). `undefined` for an unknown id.
    */
-  describe(id: string): { available: true } | { available: false; reason: string } | undefined {
+  describe(
+    id: string,
+  ): { available: true } | { available: false; reason: string; detail?: { code: string; data?: unknown } } | undefined {
     const command = this.get(id);
     if (!command) return undefined;
-    const blocked = this.blocked(command);
-    if (blocked) return { available: false, reason: blocked };
+    const blocked = this.#refusal(command);
+    if (blocked)
+      return { available: false, reason: blocked.message, ...(blocked.detail ? { detail: blocked.detail } : {}) };
     const refused = this.#laneRefusal(command, undefined);
     return refused ? { available: false, reason: refused } : { available: true };
   }
@@ -479,8 +486,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
     } catch (e) {
       return failure(e);
     }
-    const blocked = this.blocked(command);
-    if (blocked) return { ok: false, code: 'blocked', message: blocked };
+    const blocked = this.#refusal(command);
+    if (blocked) return { ok: false, code: 'blocked', ...blocked };
     for (const [field, hint] of Object.entries(command.fields ?? {})) {
       const format = hint.format ? this.#options.formats.get(hint.format) : undefined;
       const v = args[field];
@@ -489,8 +496,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
       if (!r.ok) return { ok: false, code: 'invalid', field, message: r.message, ...(r.hint ? { hint: r.hint } : {}) };
     }
     try {
-      const problem = command.check?.(args, ctx);
-      if (problem) return { ok: false, code: 'invalid', message: problem };
+      const problem = refusalOf(command.check?.(args, ctx));
+      if (problem) return { ok: false, code: 'invalid', ...problem };
     } catch (e) {
       return { ok: false, code: 'invalid', message: errorMessage(e) };
     }
@@ -549,7 +556,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
     let problem: string | undefined;
     try {
       args = this.#argsFor(command, ctx);
-      problem = command.check?.(args, ctx);
+      problem = refusalOf(command.check?.(args, ctx))?.message;
     } catch (e) {
       problem = errorMessage(e);
     }
@@ -591,11 +598,11 @@ export class CommandManager<Ctx> extends ReactiveModel {
           return aborted;
         }
         // The runs ahead changed the context: `when` is asked again at its turn.
-        const blocked = this.blocked(command);
+        const blocked = this.#refusal(command);
         if (blocked) {
           this.#queue.remove(entry);
-          this.#report(entry, { kind: 'blocked', command, message: blocked }, remember);
-          return { ok: false, code: 'blocked', message: blocked };
+          this.#report(entry, { kind: 'blocked', command, message: blocked.message }, remember);
+          return { ok: false, code: 'blocked', ...blocked };
         }
       }
       const onProgress = (p: { current: number; max: number; label?: string }) => {
