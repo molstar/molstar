@@ -10,7 +10,6 @@
 // hidden are the viewer's to apply (it makes the canvas and runs the loop).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 
 export const DeviceParams = {
   pixelScale: PD.Numeric(1, { min: 0.1, max: 2, step: 0.05 }),
@@ -34,14 +33,3 @@ export const DeviceParams = {
 };
 
 export type DeviceSettings = PD.Values<typeof DeviceParams>;
-
-/** What of the device's settings the engine takes, applied to a view's canvas and its context. */
-export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undefined, d: DeviceSettings) {
-  context?.setProps({ pixelScale: d.pixelScale, resolutionMode: d.resolutionMode, pickScale: d.pickScale });
-  const p = canvas3d.props;
-  canvas3d.setProps({
-    multiSample: { ...p.multiSample, mode: d.antialiasing, sampleLevel: d.sampleCount },
-    illumination: { ...p.illumination, maxIterations: d.illuminationBudget },
-    trackball: { ...p.trackball, rotateSpeed: d.rotateSpeed, zoomSpeed: d.zoomSpeed },
-  });
-}

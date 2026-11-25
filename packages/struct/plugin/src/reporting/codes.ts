@@ -755,6 +755,41 @@ export const CanvasCodes = {
     message: 'No look item "{item}"',
     when: '`canvas.set` naming a section or item the look lacks (`data.allowed`)',
   },
+  'struct.export.bad-size': {
+    class: 'invalid',
+    message: 'No image size "{size}"',
+    when: '`export.image` with a size not offered, or under `config.export.crop.minPx` a side',
+  },
+  'struct.export.too-large': {
+    class: 'invalid',
+    message: '{width} × {height} is past the bound of {maxPixels} pixels',
+    when: '`export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)',
+  },
+  'struct.export.bad-crop': {
+    class: 'invalid',
+    message: 'A crop is a box inside the frame, at least {minPx} px a side',
+    when: '`export.image` with a crop outside the frame or under `config.export.crop.minPx`',
+  },
+  'struct.export.untileable': {
+    class: 'invalid',
+    message: 'A tiled image cannot draw {off}',
+    when: '`export.image` tiled with bloom, depth of field or illumination on and `config.export.tile.untileable`: `refuse`',
+  },
+  'struct.export.busy': {
+    class: 'blocked',
+    message: 'An image is being exported',
+    when: '`export.image` while one runs and `config.export.queue`: `refuse`',
+  },
+  'struct.export.effects-off': {
+    class: 'issue',
+    message: 'Turned off for a tiled image: {off}',
+    when: 'a tiled `export.image` with effects that cannot tile (`config.export.tile.untileable`: `off`), once',
+  },
+  'struct.export.format-unsupported': {
+    class: 'failed',
+    message: 'No {format} encoder here: use png or rgba',
+    when: '`export.image` as JPEG or WebP where the platform has no encoder (Node)',
+  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** Every code: the areas' tables (each lane adds its own at its merge). */

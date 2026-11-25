@@ -36,6 +36,9 @@ import type { SettleOptions, SettleResult, SettleSource } from './engine/settle.
 import { codeMessage } from './reporting/codes.js';
 import type { StructSceneModel } from './models/scene.js';
 import type { SettingsModel } from './features/settings/settings-model.js';
+import type { CameraState } from './features/camera/model.js';
+import type { CanvasLook } from './features/canvas/look.js';
+import type { ImageRequest, ImageResult } from './features/export/plan.js';
 import { StructTargetReader } from './selection/reader.js';
 import type { TargetReader } from './selection/types.js';
 import { codedError, isCodedError } from './reporting/errors.js';
@@ -69,6 +72,12 @@ export interface StructPluginOptions {
 export interface StructView {
   readonly id: string;
   readonly size: ReadonlyState<readonly [w: number, h: number]>;
+  /** Also `plugin.models.camera.view(id)` (the camera feature's). */
+  readonly camera: ReadonlyState<CameraState>;
+  /** The look: `scene.canvas[id]` in the session, edited by `canvas.set` (the canvas feature's). */
+  readonly canvas: ReadonlyState<CanvasLook>;
+  /** The one image path (`export.image` for this view): PNG bytes by default; rejects with the run's failure. */
+  image(request?: Partial<ImageRequest>): Promise<ImageResult>;
   dispose(): void;
 }
 
@@ -422,10 +431,34 @@ export async function createStructPlugin(
     for (const go of early.splice(0)) go();
     early = undefined;
 
+    // a view's camera, look and images are the camera, canvas and export features' (each in the minimal spec)
+    const viewOf = (v: { id: string; size: StructView['size']; dispose(): void }): StructView => {
+      const m = models as unknown as StructModels;
+      return {
+        id: v.id,
+        size: v.size,
+        get camera() {
+          return m.camera.view(v.id);
+        },
+        get canvas() {
+          return m.canvas.look(v.id);
+        },
+        async image(request = {}) {
+          const { signal, ...args } = request;
+          const r = await commands.run(
+            'export.image',
+            { size: 'viewport', ...args, view: v.id },
+            signal ? { signal } : {},
+          );
+          // a failure rejects with its specific code, else the run's outcome as the error's code
+          if (!r.ok) throw Object.assign(new Error(r.message), { code: r.detail?.code ?? r.code, outcome: r.code });
+          return r.value as ImageResult;
+        },
+        dispose: v.dispose,
+      };
+    };
     const views = new State<readonly StructView[]>([]);
-    const viewsSub = host.views.views.subscribe((list) =>
-      views.set(list.map((v) => ({ id: v.id, size: v.size, dispose: v.dispose }))),
-    );
+    const viewsSub = host.views.views.subscribe((list) => views.set(list.map(viewOf)));
     undo.push(() => viewsSub.unsubscribe());
 
     let disposed = false;
@@ -443,7 +476,7 @@ export async function createStructPlugin(
       views: views.asReadonly,
       attachCanvas: async (canvas, o) => {
         const v = await host.views.attach(canvas, o);
-        return { id: v.id, size: v.size, dispose: v.dispose };
+        return views.value.find((s) => s.id === v.id) ?? viewOf(v);
       },
       detachCanvas: (view) => host.views.detach(typeof view === 'string' || view === undefined ? view : view.id),
       dispose() {

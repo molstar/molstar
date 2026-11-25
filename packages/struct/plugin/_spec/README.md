@@ -631,6 +631,13 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.behavior.shadowed`              | issue     | "{id}" does not get {key}: "{by}" takes it first                        | a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)                                                |
 | `struct.behavior.listener-threw`        | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
 | `struct.canvas.unknown-item`            | invalid   | No look item "{item}"                                                   | `canvas.set` naming a section or item the look lacks (`data.allowed`)                                                          |
+| `struct.export.bad-size`                | invalid   | No image size "{size}"                                                  | `export.image` with a size not offered, or under `config.export.crop.minPx` a side                                             |
+| `struct.export.too-large`               | invalid   | {width} × {height} is past the bound of {maxPixels} pixels              | `export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)                     |
+| `struct.export.bad-crop`                | invalid   | A crop is a box inside the frame, at least {minPx} px a side            | `export.image` with a crop outside the frame or under `config.export.crop.minPx`                                               |
+| `struct.export.untileable`              | invalid   | A tiled image cannot draw {off}                                         | `export.image` tiled with bloom, depth of field or illumination on and `config.export.tile.untileable`: `refuse`               |
+| `struct.export.busy`                    | blocked   | An image is being exported                                              | `export.image` while one runs and `config.export.queue`: `refuse`                                                              |
+| `struct.export.effects-off`             | issue     | Turned off for a tiled image: {off}                                     | a tiled `export.image` with effects that cannot tile (`config.export.tile.untileable`: `off`), once                            |
+| `struct.export.format-unsupported`      | failed    | No {format} encoder here: use png or rgba                               | `export.image` as JPEG or WebP where the platform has no encoder (Node)                                                        |
 
 ## Errors
 

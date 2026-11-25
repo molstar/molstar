@@ -199,3 +199,41 @@ export const wrongParam: StructOverrides = {
   // @ts-expect-error: a behavior's params are typed
   'scene.behavior.properties-on-load': { params: { properties: 'p' } },
 };
+
+// The canvas, the camera and the image path (plugin › Canvas).
+export async function canvasProbes(plugin: StructPlugin) {
+  await plugin.commands.run('canvas.set', { look: { background: { color: '#101418' }, outline: { on: true } } });
+  // @ts-expect-error: `canvas.set` needs its look
+  await plugin.commands.run('canvas.set', { view: 'main' });
+  // @ts-expect-error: a look's item is typed (a boolean)
+  await plugin.api.canvas.set({ look: { outline: { on: 'yes' } } });
+  // @ts-expect-error: no such section in the look
+  await plugin.api.canvas.set({ look: { backdrop: { color: 1 } } });
+  await plugin.api.canvas.setShownBackground({ color: null });
+
+  // A dry run of `export.image` answers its plan, not a `SceneDiff`.
+  const plan = await plugin.commands.run('export.image', { size: '8k' }, { dryRun: true });
+  if (plan.ok) {
+    const tiles: number | undefined = plan.value?.tiles;
+    void tiles;
+    // @ts-expect-error: an export's dry run is no `SceneDiff`
+    void plan.value?.added;
+  }
+  // @ts-expect-error: `export.image` needs its size
+  await plugin.commands.run('export.image', {});
+  // @ts-expect-error: no such size
+  await plugin.commands.run('export.image', { size: '16k' });
+  // @ts-expect-error: a print size's unit is px, mm or in
+  await plugin.api.export.image({ size: { width: 10, height: 10, unit: 'cm' } });
+
+  // A view's camera, look and images.
+  const view = plugin.views.value[0];
+  const png = await view?.image({ size: { width: 10000, height: 6000 }, crop: 'auto', transparent: true });
+  void png;
+  void view?.camera.value.fov;
+  void view?.canvas.value.background.color;
+  // @ts-expect-error: a format is png, jpeg, webp or rgba
+  await view?.image({ format: 'gif' });
+  // @ts-expect-error: the camera's easing is the config's, not an arg
+  await plugin.commands.run('camera.frame', { easing: 'linear' });
+}

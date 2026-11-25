@@ -29,6 +29,7 @@ import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import { Camera } from './features/camera/index.js';
 import { Canvas } from './features/canvas/index.js';
+import { Export } from './features/export/index.js';
 import { Component } from './features/component/index.js';
 import { Core } from './features/core/index.js';
 import { Security } from './features/security/index.js';
@@ -219,6 +220,7 @@ export type BuiltInFeatureId =
   | 'representation'
   | 'camera'
   | 'canvas'
+  | 'export'
   | 'query-languages'
   | 'selection'
   | 'focus'
@@ -288,6 +290,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Representation,
       Camera,
       Canvas,
+      Export,
       QueryLanguages,
       Selection,
       Focus,
@@ -315,6 +318,7 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Representation,
       Camera,
       Canvas,
+      Export,
       Session,
       Snapshots,
       Look.with({ wrapped: false }),

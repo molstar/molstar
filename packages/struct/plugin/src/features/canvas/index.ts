@@ -11,7 +11,6 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
-import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -19,18 +18,8 @@ import { optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import { provideLooks } from '../../session/looks.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { applyDevice, DeviceParams, type DeviceSettings } from './device.js';
-import {
-  applyProps,
-  type CanvasLook,
-  type CanvasLookPatch,
-  type ColorValue,
-  engineLook,
-  lookOf,
-  patchLook,
-  propsOfLook,
-  sameLook,
-} from './look.js';
+import { DeviceParams, type DeviceSettings } from './device.js';
+import { type CanvasLook, type CanvasLookPatch, type ColorValue, engineLook, patchLook, sameLook } from './look.js';
 import { CanvasModel } from './model.js';
 
 export { CanvasModel } from './model.js';
@@ -190,16 +179,44 @@ export const CanvasFeature: StructFeature = {
     const model = Models.get(ctx.config)!;
     const { engine } = ctx;
     const device = () => ({ ...PD.getDefaultValues(DeviceParams), ...ctx.settings[DeviceArea] }) as DeviceSettings;
-    // the model writes the view: its look (over what the canvas has, so the device's props stay) and the shown background
-    const draw = () => {
-      const c = engine.canvas3d;
-      if (!c) return;
-      const props = propsOfLook(model.look(DefaultView).value, c.props);
-      const shown = model.shownBackground(DefaultView).value;
-      if (shown !== undefined) props.renderer = { ...props.renderer, backgroundColor: Color(shown) };
-      c.setProps(props);
+    // what writes a view loads with the first view (a plugin with no view never needs it); settle waits for it
+    let props: Promise<typeof import('./view-props.js')> | undefined;
+    let pending = 0;
+    const changed = new Set<() => void>();
+    const viewProps = <T>(f: (m: typeof import('./view-props.js')) => T) => {
+      pending += 1;
+      return (props ??= import('./view-props.js')).then(f).finally(() => {
+        pending -= 1;
+        for (const fn of changed) fn();
+      });
     };
-    const offs: (() => void)[] = [];
+    // the model writes the view: its look (over what the canvas has, so the device's props stay), the shown background
+    const draw = () => {
+      if (!engine.canvas3d) return;
+      void viewProps(({ propsOfLook }) => {
+        const c = engine.canvas3d;
+        if (!c) return;
+        const p = propsOfLook(model.look(DefaultView).value, c.props);
+        const shown = model.shownBackground(DefaultView).value;
+        if (shown !== undefined) p.renderer = { ...p.renderer, backgroundColor: Color(shown) };
+        c.setProps(p);
+      });
+    };
+    const applyDeviceNow = () => {
+      const v = ctx.views.value[0];
+      if (v) void viewProps(({ applyDevice }) => applyDevice(v.canvas.canvas3d, v.canvas.context, device()));
+    };
+    const offs: (() => void)[] = [
+      ctx.settle.add({
+        collect: (out) => {
+          if (pending) out.push({ kind: 'lazy', label: 'canvas: the look written to the view' });
+        },
+        onChange: (fn) => {
+          changed.add(fn);
+          return () => changed.delete(fn);
+        },
+      }),
+    ];
     const sub = (s: { unsubscribe(): void }) => offs.push(() => s.unsubscribe());
     sub(model.look(DefaultView).subscribe(draw));
     sub(model.shownBackground(DefaultView).subscribe(draw));
@@ -207,8 +224,7 @@ export const CanvasFeature: StructFeature = {
     sub(
       ctx.views.subscribe((views) => {
         if (views.length > attached) {
-          const v = views[views.length - 1];
-          applyDevice(v.canvas.canvas3d, v.canvas.context, device());
+          applyDeviceNow();
           draw();
         }
         attached = views.length;
@@ -216,13 +232,7 @@ export const CanvasFeature: StructFeature = {
     );
     // without the settings feature the device keeps its defaults
     const settings = ctx.models.settings as typeof ctx.models.settings | undefined;
-    if (settings)
-      sub(
-        settings.group(DeviceArea).subscribe(() => {
-          const v = ctx.views.value[0];
-          if (v) applyDevice(v.canvas.canvas3d, v.canvas.context, device());
-        }),
-      );
+    if (settings) sub(settings.group(DeviceArea).subscribe(applyDeviceNow));
     offs.push(
       ctx.checkpoint.add({
         id: 'canvas',
@@ -235,11 +245,11 @@ export const CanvasFeature: StructFeature = {
     offs.push(
       provideLooks(engine, {
         read: () => model.all(),
-        apply: (id, saved) => {
+        apply: async (id, saved) => {
           // an engine props object (a translated session): its look items only, the device's dropped
           const look = isLook(saved)
             ? patchLook(lookDefaults(ctx), saved)
-            : lookOf(applyProps(PD.getDefaultValues(Canvas3DParams), saved as never));
+            : await viewProps(({ lookOfProps }) => lookOfProps(saved as never));
           model.setLook(id, look);
         },
       }),

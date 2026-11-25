@@ -15,7 +15,7 @@ import {
   type Canvas3DProps,
 } from '@molstar/graphics/canvas3d/canvas3d';
 import type { CanvasHost } from '../../../engine/canvas-host.js';
-import { applyProps } from '../look.js';
+import { applyProps } from '../view-props.js';
 
 /**
  * A canvas host whose canvas keeps its props and camera as Canvas3D would, with no GPU: what the look and the camera

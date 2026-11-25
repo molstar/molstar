@@ -11,7 +11,8 @@ import type { Node } from '@molstar/core/repr/tree';
 import { clearScene, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
 import type { SavedFile } from '../../../session/index.js';
-import { CanvasPropSides, engineLook, lookOf, patchLook, propsOfLook, applyProps } from '../look.js';
+import { CanvasPropSides, engineLook, IlluminationLook, lookOf, patchLook } from '../look.js';
+import { applyProps, propsOfLook } from '../view-props.js';
 import { DeviceParams } from '../device.js';
 import { standInCanvasHost } from './stand-in.js';
 
@@ -41,6 +42,12 @@ describe('the look and the device: every Canvas3D prop is one or the other', () 
       const items = Object.keys(PD.getDefaultValues((Canvas3DParams as Record<string, PD.Group<any>>)[key].params));
       expect([key, ...Object.keys(side as object).sort()]).toEqual([key, ...items.sort()]);
     }
+    const illumination = CanvasPropSides.illumination as Record<string, string>;
+    expect([...IlluminationLook].sort()).toEqual(
+      Object.keys(illumination)
+        .filter((k) => illumination[k] === 'look')
+        .sort(),
+    );
   });
 
   it("a look read from the engine's props and written back is the same look", () => {
@@ -84,6 +91,7 @@ describe('canvas.set: the look is the document', () => {
     const standIn = standInCanvasHost();
     standIn.canvas3d.setProps({ trackball: { ...standIn.props.trackball, rotateSpeed: 9 } });
     await p.plugin.attachCanvas(standIn.host);
+    await p.settle();
     expect(standIn.props.renderer.backgroundColor).toBe(0x202020);
     await p.run('canvas.set', { look: { camera: { projection: 'orthographic' }, outline: { on: true } } });
     expect(standIn.props.camera.mode).toBe('orthographic');

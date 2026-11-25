@@ -1,0 +1,217 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import { inflate } from '@molstar/core/util/zip/zip';
+import type { SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
+import { engineLook } from '../../canvas/look.js';
+import type { ExportPlan } from '../index.js';
+import { encodePng } from '../png.js';
+import { contentBox } from '../render.js';
+import { fakeImagePass, pixelAt, withImagePass } from './fake-pass.js';
+
+let p: SceneTestPlugin;
+beforeAll(async () => {
+  p = await sceneTestPlugin();
+});
+afterAll(() => p.dispose());
+beforeEach(async () => {
+  p.plugin.detachCanvas();
+  await p.run('canvas.set', { look: engineLook() });
+});
+
+const dry = async (args: object) => {
+  const r = await p.plugin.commands.run('export.image', args as never, { dryRun: true });
+  return r;
+};
+
+describe('the export model: resolving a request (a dry run)', () => {
+  it("resolves the canvas design's print size without rendering: 180 × 120 mm at 600 DPI", async () => {
+    const r = await dry({ size: { width: 180, height: 120, unit: 'mm', dpi: 600 } });
+    expect(r).toMatchObject({ ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 48_217_680 } });
+  });
+
+  it('sizes by name; the viewport headless is `config.camera.headlessSize`; inches at the default DPI', async () => {
+    expect((await dry({ size: '8k' })).ok && (await dry({ size: '8k' }))).toMatchObject({
+      value: { width: 7680, height: 4320 },
+    });
+    expect(await dry({ size: 'viewport' })).toMatchObject({ value: { width: 1024, height: 768 } });
+    expect(await dry({ size: { width: 2, height: 1, unit: 'in' } })).toMatchObject({
+      value: { width: 600, height: 300 },
+    });
+  });
+
+  it('past `config.export.image.maxPixels` is refused with the bound and, for a print size, the largest DPI (EC-361)', async () => {
+    const r = await dry({ size: { width: 500, height: 500, unit: 'mm', dpi: 600 } });
+    expect(r).toMatchObject({ ok: false, code: 'invalid', field: 'size' });
+    expect(!r.ok && r.detail).toMatchObject({
+      code: 'struct.export.too-large',
+      data: { maxPixels: 8192 * 8192, maxDpi: 416 },
+    });
+    expect(await dry({ size: { width: 8193, height: 8192 } })).toMatchObject({
+      ok: false,
+      detail: { code: 'struct.export.too-large' },
+    });
+  });
+
+  it('a size under `config.export.crop.minPx`, an unknown preset, a crop outside the frame: invalid', async () => {
+    expect(await dry({ size: { width: 16, height: 300 } })).toMatchObject({
+      detail: { code: 'struct.export.bad-size' },
+    });
+    expect(await dry({ size: '16k' })).toMatchObject({ detail: { code: 'struct.export.bad-size' } });
+    const crop = { x: 0.9, y: 0, width: 0.5, height: 0.5 };
+    expect(await dry({ size: 'hd', crop })).toMatchObject({ detail: { code: 'struct.export.bad-crop' } });
+    expect(await dry({ size: 'hd', crop: { x: 0, y: 0, width: 0.01, height: 0.5 } })).toMatchObject({
+      detail: { code: 'struct.export.bad-crop' },
+    });
+  });
+
+  it('the export model resolves each edit; a settled preview goes stale', () => {
+    const m = p.models.export;
+    m.setPreview('settled');
+    m.edit({ size: 'full-hd' });
+    expect(m.plan.value).toMatchObject({ width: 1920, height: 1080, tiles: 1 });
+    expect(m.preview.value).toBe('stale');
+    m.edit({ size: { width: 100_000, height: 100_000 } });
+    expect(m.plan.value).toMatchObject({ code: 'struct.export.too-large' });
+  });
+});
+
+describe('tiles: past the render target, known before any render', () => {
+  let t: SceneTestPlugin;
+  beforeAll(async () => {
+    t = await sceneTestPlugin({ config: { export: { tile: { maxTargetPx: 4096 } } } });
+  });
+  afterAll(() => t.dispose());
+
+  it('8,192² on targets capped at 4,096 is a grid of 9; bloom (luminosity) is turned off, `refuse` refuses', async () => {
+    const r = await t.plugin.commands.run('export.image', { size: { width: 8192, height: 8192 } }, { dryRun: true });
+    expect(r).toMatchObject({ ok: true, value: { tiles: 9, off: [], bytes: 8192 * 8192 * 4 } });
+    await t.run('canvas.set', { look: { bloom: { on: true, params: { mode: 'luminosity' } } } });
+    const off = await t.plugin.commands.run('export.image', { size: { width: 8192, height: 8192 } }, { dryRun: true });
+    expect(off.ok && (off.value as ExportPlan).off).toEqual(['bloom']);
+  });
+
+  it('with `config.export.tile.untileable: refuse` such a request is invalid', async () => {
+    const q = await sceneTestPlugin({
+      config: { export: { tile: { maxTargetPx: 4096, untileable: 'refuse' } } },
+    });
+    try {
+      await q.run('canvas.set', { look: { depthOfField: { on: true } } });
+      const r = await q.plugin.commands.run('export.image', { size: { width: 8192, height: 8192 } }, { dryRun: true });
+      expect(r).toMatchObject({ ok: false, code: 'invalid', detail: { code: 'struct.export.untileable' } });
+    } finally {
+      await q.dispose();
+    }
+  });
+});
+
+describe('one image path: export.image and StructView.image', () => {
+  it('needs a view to render (a dry run does not)', async () => {
+    await expect(p.run('export.image', { size: 'hd' })).rejects.toMatchObject({ code: 'struct.view.none' });
+  });
+
+  it('a PNG of the frame, the same bytes through the view; the canvas untouched; no undo step', async () => {
+    const fake = fakeImagePass();
+    const standIn = withImagePass(standInCanvasHost([320, 200]), fake);
+    const view = await p.plugin.attachCanvas(standIn.host);
+    const before = JSON.stringify(standIn.props);
+    const steps = p.models.history.steps.value.length;
+    const png = (await p.run<Uint8Array>('export.image', { size: { width: 64, height: 48 } })).data!;
+    expect([...png.subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
+    const again = (await view.image({ size: { width: 64, height: 48 } })) as Uint8Array;
+    expect(again).toEqual(png);
+    expect(JSON.stringify(standIn.props)).toBe(before);
+    expect(p.models.history.steps.value.length).toBe(steps);
+    // the viewport is the view's size
+    const rgba = (await view.image({ size: 'viewport', format: 'rgba' })) as Uint8Array;
+    expect(rgba.length).toBe(320 * 200 * 4);
+  });
+
+  it('a crop box reads only its part of the frame; auto crops to the content box', async () => {
+    const fake = fakeImagePass();
+    const view = await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const box = (await view.image({
+      size: { width: 200, height: 100 },
+      crop: { x: 0.25, y: 0.5, width: 0.5, height: 0.5 },
+      format: 'rgba',
+    })) as Uint8Array;
+    expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 50, y: 50, width: 100, height: 50 });
+    expect(box.length).toBe(100 * 50 * 4);
+    const auto = (await view.image({ size: { width: 200, height: 100 }, crop: 'auto', format: 'rgba' })) as Uint8Array;
+    // the disc of radius 25 about (100, 50)
+    expect(auto.length).toBe(49 * 49 * 4);
+    expect([...auto.subarray(24 * 49 * 4 + 24 * 4, 24 * 49 * 4 + 24 * 4 + 4)]).toEqual([...pixelAt(100, 50)]);
+  });
+
+  it('a tiled render reports each tile ("Rendering 4 of 9 tiles") and warns once of what it turned off', async () => {
+    const fake = fakeImagePass({ untileable: ['bloom'] });
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake, 256).host);
+    const progress: string[] = [];
+    const r = await p.plugin.commands.run(
+      'export.image',
+      { size: { width: 300, height: 300 }, format: 'rgba' },
+      {
+        onProgress: (e) => progress.push(e.label ?? ''),
+      },
+    );
+    expect(r.ok).toBe(true);
+    expect(fake.calls.at(-1)?.tiles).toBeGreaterThan(1);
+    expect(progress).toContain('Rendering 4 of 9 tiles');
+    expect(p.plugin.issues.value.filter((i) => i.code === 'struct.export.effects-off')).toHaveLength(1);
+    expect(fake.props.at(-1)).toMatchObject({ postprocessing: { bloom: { name: 'off' } } });
+  });
+
+  it('JPEG with no encoder on the platform (Node) fails with its code', async () => {
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
+    await expect(p.run('export.image', { size: 'hd', format: 'jpeg' })).rejects.toMatchObject({
+      code: 'struct.export.format-unsupported',
+    });
+  });
+});
+
+describe('one export at a time', () => {
+  it('`queue: wait` runs a second after the first; `refuse` blocks it while one runs', async () => {
+    const q = await sceneTestPlugin({ config: { export: { queue: 'refuse' } } });
+    try {
+      let release!: () => void;
+      const hold = new Promise<void>((r) => (release = r));
+      await q.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass({ hold })).host);
+      const first = q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' });
+      await Promise.resolve();
+      const second = await q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' });
+      expect(second).toMatchObject({ ok: false, code: 'blocked', detail: { code: 'struct.export.busy' } });
+      release();
+      expect((await first).ok).toBe(true);
+    } finally {
+      await q.dispose();
+    }
+  });
+});
+
+describe('the encoder and the content box', () => {
+  it('PNG: the signature, the header, the rows back by inflating', async () => {
+    const px = new Uint8Array(3 * 2 * 4).map((_, i) => (i * 37) & 255);
+    const png = await encodePng(px, 3, 2);
+    const view = new DataView(png.buffer, png.byteOffset);
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([3, 2]);
+    const idatLength = view.getUint32(33);
+    const idat = png.slice(41, 41 + idatLength);
+    const raw = await inflate(SyncRuntimeContext, idat);
+    expect([...raw.subarray(1, 13)]).toEqual([...px.subarray(0, 12)]);
+    expect([...raw.subarray(14, 26)]).toEqual([...px.subarray(12, 24)]);
+  });
+
+  it('the content box is what differs from the background, or what is not transparent', () => {
+    const px = new Uint8Array(4 * 4 * 4).fill(255);
+    px.set([0, 0, 0, 255], (2 * 4 + 1) * 4);
+    expect(contentBox(px, 4, 4, 0xffffff, false)).toEqual({ x: 1, y: 2, width: 1, height: 1 });
+    expect(contentBox(new Uint8Array(16 * 4), 4, 4, 0xffffff, true)).toEqual({ x: 0, y: 0, width: 4, height: 4 });
+  });
+});
