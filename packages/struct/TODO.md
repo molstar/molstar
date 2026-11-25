@@ -19,3 +19,10 @@
   applied (no lazy load yet: applied when the extension host loads it); the code mocks' `config.scene.switch.focus`,
   `properties.autoAttach` and `config.persist.restore.enabled` removed, `plugin.behaviors`'s `reset` worded as the
   person's layer forgotten, `@molstar/ui`'s group `scope` (the mock lane).
+- **Canvas followups (CANVAS)**: `config.camera.framePadding` declared, not applied (the engine's reset frames the
+  visible sphere; a padded frame needs the sphere first); the camera model allocates a state per moved frame (the 0 B
+  per-frame guard needs a mutable mirror); an image waits for a lost context's restore
+  (`config.canvas.contextRestoreTimeoutMs`); the device's backend, power preference, XR, frame-rate cap and drawing
+  while hidden applied by the viewer; animations as providers on the clock port (the animation slice); the PNG encoder
+  (`features/export/png.ts`) is generic: a candidate for `@molstar/core` with a test; the 4V6X fixture for the heavy
+  export bounds (`data/examples/4v6x.cif`, a recorded fixture: the author's word before the fetch).

@@ -8,9 +8,10 @@ for how. Every section a design names has its heading here; a section its area h
 
 - **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`,
   `behaviors` (plugin › Behaviors), `models`, `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`;
-  the areas add theirs (`events`, `targets`, `on`, `runTask`). Nothing public returns or accepts the engine, a cell, an
-  rxjs observable or an immutable.js value; the implementation's internals (`host`, `runner`, `log`) are the plugin's
-  own modules' and its tests'.
+  the areas add theirs (`events`, `targets`, `on`, `runTask`). A `StructView` is its `id`, `size`, `camera` (plugin ›
+  Canvas › Camera), `canvas` (its look) and `image()` (plugin › Canvas › Image). Nothing public returns or accepts the
+  engine, a cell, an rxjs observable or an immutable.js value; the implementation's internals (`host`, `runner`, `log`)
+  are the plugin's own modules' and its tests'.
 - **Entries**: `@molstar/struct-plugin` (the public surface, `src/index.ts`), `@molstar/struct-plugin/testing` (Node:
   `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/engine/canvas-host`
   (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules).
@@ -59,7 +60,9 @@ seam over the assets port, the link guard, `models.hostsPrompt`) and `settings` 
 `settings.*` and `storage.*`) follow `core` in both specs: the read policy and the preferences are always there. A
 built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
 run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
-context lists the composed built-ins (`composed`): the settings areas are their `settings` params.
+context lists the composed built-ins (`composed`): the settings areas are their `settings` params (an area of its own
+name with `settingsArea`: the canvas feature's are `device`). Both specs list `camera`, `canvas` and `export` (the
+export's rendering and encoders load with the first image).
 
 ### Parts
 
@@ -701,56 +704,61 @@ The core's `config.<area>.<item>` (`CoreConfig`, `src/config.ts`); each area's t
 defaults `DefaultStructPluginConfig()` at its merge. A spec's patch is applied by item at any depth (lists and functions
 whole).
 
-| Item                                                         | Default                                                                                                                     |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`     | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                                                                |
-| `config.views.max`, `defaultId`                              | 1; `'main'`                                                                                                                 |
-| `config.engine.behaviors`                                    | `'features'`                                                                                                                |
-| `config.history.limit`                                       | 10 steps keep their checkpoint                                                                                              |
-| `config.history.maxCheckpointBytes`                          | 200 MB, estimated retained heap                                                                                             |
-| `config.history.applyBudgetMs`                               | 500                                                                                                                         |
-| `config.preview.maxAtoms`                                    | 500,000                                                                                                                     |
-| `config.keybindings`                                         | none                                                                                                                        |
-| `config.commands.checkEffects`                               | on, unless a production build                                                                                               |
-| `config.behaviors.maxDepth`                                  | 8 runs deep from one occurrence (plugin › Behaviors › Origin)                                                               |
-| `config.reporting.tasks.showAfterMs`                         | 500                                                                                                                         |
-| `config.reporting.log.max`, `debug`, `mergeRepeats`          | 1,000; off; `'per-run'`                                                                                                     |
-| `config.reporting.toast.minSeverity`, `holdMs`               | `'warning'`; 4,000                                                                                                          |
-| `config.scene.current.rule`                                  | `named`, `focused`, `selection`, `visible`                                                                                  |
-| `config.scene.facts.lazy`                                    | true                                                                                                                        |
-| `config.scene.visibilityUndoable`                            | true                                                                                                                        |
-| `config.scene.switch.emptyComponents`                        | `keep`                                                                                                                      |
-| `config.component.fromSelection.maxRanges`                   | 1,000                                                                                                                       |
-| `config.component.reresolveOnFrame`                          | false                                                                                                                       |
-| `config.camera.historySize`                                  | 20                                                                                                                          |
-| `config.camera.durationMs`                                   | 250                                                                                                                         |
-| `config.security.host`                                       | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                    |
-| `config.security.app`, `embedded`, `node`, `test`            | plugin › Security › Defaults                                                                                                |
-| `config.security.base`, `root`, `dataUrlMaxBytes`            | none; none; 16 MB                                                                                                           |
-| `config.security.bounds.*`, `linkCommands`                   | plugin › Security › Bounds; `'safe'`                                                                                        |
-| `config.persist.*`                                           | plugin › Persistence › Stores (sessions off, the restore's switch `core.behavior.keep-light`, `crossTab: 'reread'`, 500 ms) |
-| `config.targets.numbering`, `defaultLanguage`                | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                                                                 |
-| `config.targets.ambiguous`, `cache.size`                     | `'ask'`; 256 resolved targets                                                                                               |
-| `config.selection.historySize`, `additions.limit`            | 10; 64                                                                                                                      |
-| `config.selection.saveNamed.onExisting`, `measureFrom`       | `'replace'`; `'additions'`                                                                                                  |
-| `config.selection.aroundRadius`                              | 5 Å                                                                                                                         |
-| `config.interaction.clickMode`, `granularity.select`         | `'interact'`; `'residue'` (the interaction feature owns the rest of `interaction`)                                          |
-| `config.focus.history.limit`, `radius`, `frame`              | 10; 5 Å; on                                                                                                                 |
-| `config.session.form`, `maxHeldBytes`, `include`             | `'auto'` (an archive when a file is held); 1 GiB; every level                                                               |
-| `config.session.stepForm`, `fullRatio`                       | `'patch'`; 0.5 of the base's nodes                                                                                          |
-| `config.session.encoding`, `inlineMaxBytes`                  | `'auto'` (MessagePack past it); 64 kB                                                                                       |
-| `config.session.unsavedInputs`, `keepRequestHeaders`         | `'asset'` (`'placeholder'`: saved "not saved"); false                                                                       |
-| `config.snapshot.include`, `playDelayMs`, `restoreMs`        | data, scene, camera; 1,500; 5,000                                                                                           |
-| `config.presets.defaultRepresentation`, `defaultHierarchy`   | `'auto'`; `'default'` (a load's)                                                                                            |
-| `config.presets.auto.sizeThresholds`, `gapRatio`             | `'engine'`; 3 residues per gap                                                                                              |
-| `config.presets.auto.qualityTheme`, `qualityThemeName`       | on; `'plddt-confidence'`                                                                                                    |
-| `config.presets.applyMode`, `preview`                        | `'keep-mine'`; on                                                                                                           |
-| `config.presets.saved`, `omit`                               | none; none                                                                                                                  |
-| `config.themes.palette.default`, `legacy`                    | `'default'`; `'standard'`                                                                                                   |
-| `config.themes.swatches.extra`                               | white, light grey, grey, dark grey, black                                                                                   |
-| `config.themes.preview.maxElements`, `budgetMs`, `cacheSize` | 512; 4; 256                                                                                                                 |
-| `config.themes.layers.maxPerStructure`, `samePlace`          | 64 (a warning); `'replace'`                                                                                                 |
-| `config.themes.someApplicable`, `annotations`                | `'listed'`; uncertainty, secondary structure, sequence, residue name                                                        |
+| Item                                                                     | Default                                                                                                                     |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`                 | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                                                                |
+| `config.views.max`, `defaultId`                                          | 1; `'main'`                                                                                                                 |
+| `config.engine.behaviors`                                                | `'features'`                                                                                                                |
+| `config.history.limit`                                                   | 10 steps keep their checkpoint                                                                                              |
+| `config.history.maxCheckpointBytes`                                      | 200 MB, estimated retained heap                                                                                             |
+| `config.history.applyBudgetMs`                                           | 500                                                                                                                         |
+| `config.preview.maxAtoms`                                                | 500,000                                                                                                                     |
+| `config.keybindings`                                                     | none                                                                                                                        |
+| `config.commands.checkEffects`                                           | on, unless a production build                                                                                               |
+| `config.behaviors.maxDepth`                                              | 8 runs deep from one occurrence (plugin › Behaviors › Origin)                                                               |
+| `config.reporting.tasks.showAfterMs`                                     | 500                                                                                                                         |
+| `config.reporting.log.max`, `debug`, `mergeRepeats`                      | 1,000; off; `'per-run'`                                                                                                     |
+| `config.reporting.toast.minSeverity`, `holdMs`                           | `'warning'`; 4,000                                                                                                          |
+| `config.scene.current.rule`                                              | `named`, `focused`, `selection`, `visible`                                                                                  |
+| `config.scene.facts.lazy`                                                | true                                                                                                                        |
+| `config.scene.visibilityUndoable`                                        | true                                                                                                                        |
+| `config.scene.switch.emptyComponents`                                    | `keep`                                                                                                                      |
+| `config.component.fromSelection.maxRanges`                               | 1,000                                                                                                                       |
+| `config.component.reresolveOnFrame`                                      | false                                                                                                                       |
+| `config.camera.historySize`, `framePadding`, `headlessSize`              | 20; 0.1 of the radius; 1024 × 768                                                                                           |
+| `config.camera.transition.durationMs`, `easing`                          | 250; `'cubic-in-out'` (never the engine's linear)                                                                           |
+| `config.canvas.lookDefaults`, `contextRestoreTimeoutMs`, `frameBudgetMs` | `'engine'` (or a look patch); 5,000; 16.7                                                                                   |
+| `config.illumination.exportIterations`                                   | 128                                                                                                                         |
+| `config.export.image.sizes`, `maxPixels`, `dpi`                          | HD, Full HD, UHD, 8K; 67,108,864 (8,192²); 300                                                                              |
+| `config.export.tile.overlapPx`, `untileable`, `maxTargetPx`              | 64 (a floor); `'off'`; 0 (the device's)                                                                                     |
+| `config.export.crop.minPx`, `config.export.queue`                        | 32; `'wait'`                                                                                                                |
+| `config.security.host`                                                   | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                    |
+| `config.security.app`, `embedded`, `node`, `test`                        | plugin › Security › Defaults                                                                                                |
+| `config.security.base`, `root`, `dataUrlMaxBytes`                        | none; none; 16 MB                                                                                                           |
+| `config.security.bounds.*`, `linkCommands`                               | plugin › Security › Bounds; `'safe'`                                                                                        |
+| `config.persist.*`                                                       | plugin › Persistence › Stores (sessions off, the restore's switch `core.behavior.keep-light`, `crossTab: 'reread'`, 500 ms) |
+| `config.targets.numbering`, `defaultLanguage`                            | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                                                                 |
+| `config.targets.ambiguous`, `cache.size`                                 | `'ask'`; 256 resolved targets                                                                                               |
+| `config.selection.historySize`, `additions.limit`                        | 10; 64                                                                                                                      |
+| `config.selection.saveNamed.onExisting`, `measureFrom`                   | `'replace'`; `'additions'`                                                                                                  |
+| `config.selection.aroundRadius`                                          | 5 Å                                                                                                                         |
+| `config.interaction.clickMode`, `granularity.select`                     | `'interact'`; `'residue'` (the interaction feature owns the rest of `interaction`)                                          |
+| `config.focus.history.limit`, `radius`, `frame`                          | 10; 5 Å; on                                                                                                                 |
+| `config.session.form`, `maxHeldBytes`, `include`                         | `'auto'` (an archive when a file is held); 1 GiB; every level                                                               |
+| `config.session.stepForm`, `fullRatio`                                   | `'patch'`; 0.5 of the base's nodes                                                                                          |
+| `config.session.encoding`, `inlineMaxBytes`                              | `'auto'` (MessagePack past it); 64 kB                                                                                       |
+| `config.session.unsavedInputs`, `keepRequestHeaders`                     | `'asset'` (`'placeholder'`: saved "not saved"); false                                                                       |
+| `config.snapshot.include`, `playDelayMs`, `restoreMs`                    | data, scene, camera; 1,500; 5,000                                                                                           |
+| `config.presets.defaultRepresentation`, `defaultHierarchy`               | `'auto'`; `'default'` (a load's)                                                                                            |
+| `config.presets.auto.sizeThresholds`, `gapRatio`                         | `'engine'`; 3 residues per gap                                                                                              |
+| `config.presets.auto.qualityTheme`, `qualityThemeName`                   | on; `'plddt-confidence'`                                                                                                    |
+| `config.presets.applyMode`, `preview`                                    | `'keep-mine'`; on                                                                                                           |
+| `config.presets.saved`, `omit`                                           | none; none                                                                                                                  |
+| `config.themes.palette.default`, `legacy`                                | `'default'`; `'standard'`                                                                                                   |
+| `config.themes.swatches.extra`                                           | white, light grey, grey, dark grey, black                                                                                   |
+| `config.themes.preview.maxElements`, `budgetMs`, `cacheSize`             | 512; 4; 256                                                                                                                 |
+| `config.themes.layers.maxPerStructure`, `samePlace`                      | 64 (a warning); `'replace'`                                                                                                 |
+| `config.themes.someApplicable`, `annotations`                            | `'listed'`; uncertainty, secondary structure, sequence, residue name                                                        |
 
 `config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
 `config.component.reresolveOnFrame` by trajectory playback; the scene model reads the rest. A behavior's on/off and
@@ -862,8 +870,11 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 | `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                      | commit / read |
 | `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                             | commit        |
 | `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                          | view / read   |
+| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                       | commit / view |
+| `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output        |
 
-- Camera commands need a view (`when`); a `view` other than `main` is `struct.view.not-found`.
+- Camera moves need a view (`when`); `camera.set` and `camera.snapshot` work on the pending camera headless (plugin ›
+  Canvas › Camera); a `view` other than `main` is `struct.view.not-found`.
 - **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
   `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
   shown: the eye hid what was there, and what is added is what the person wants to see.
@@ -1009,27 +1020,102 @@ _HOVER writes this section._
 
 ### Look and device
 
-_CANVAS writes this section._
+- **Every Canvas3D prop is the look or the device** (`CanvasPropSides`, `features/canvas/look.ts`; a group holding both
+  by its items): the look changes the picture another person sees, the device what this machine does. The table test
+  lists every engine prop: a new one fails until classified. Why: a session opened elsewhere looks the same (the look
+  travels) and runs as well as that machine allows (the device stays).
+- **The look** (`plugin.models.canvas.look(view)`, `StructView.canvas`) is by section, each item the engine's param of
+  the same meaning: background (color, transparent, style), lighting (lights, ambient, exposure), occlusion, shadow,
+  outline, depth of field, bloom (each `{ on, params }`, the params kept while off), fog, illumination (its look; its
+  iteration budget is the device's), marking (the 3D marks' colors and strengths, dimming, edges), camera (projection,
+  field of view in degrees, stereo), clipping (radius, far, minimum near, the scene's radius factor, the clip ghost).
+- **`canvas.set { view, look }`** is a commit (one undo step; a slider's gesture one step, `coalesce`), a patch by
+  section and item, colors as numbers or `#rrggbb`; an unknown section or item is refused (`struct.canvas.unknown-item`,
+  the allowed names in `data`); "already so" changes nothing. The look is a checkpoint level (`canvas`): undo restores
+  it. A second view starts with a copy of the first's.
+- **The session keeps the look per view, never the device**: the `scene` level's `look` nodes (`params.props`: the look
+  by section). The canvas feature gives them (`provideLooks`, `session/looks.ts`, apart from the session's lazy code);
+  an engine props object (a v5 session's) is read as its look items, the device's dropped. Without the canvas feature
+  nothing of the canvas is saved.
+- **The shown background** (`canvas.set-shown-background { color | null }`, a view effect): drawn over the look's, never
+  saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
+  `light` (white) or `dark` (black) by `models.settings.uiTheme`; switched off, the look's shows again. An image is
+  always of the look's background.
+- **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
+  `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
+  and on each change: pixel scale, resolution mode, pick scale (the canvas context), antialiasing and sample count,
+  illumination's budget, the controls' speeds; reduced motion makes camera moves cuts. The backend, power preference,
+  XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes the canvas and runs the loop).
+- **The model writes the view**: the look over what the canvas has (so the device's props stay), on attach and on each
+  change. What writes Canvas3D (`features/canvas/view-props.ts`) loads with the first view; `settle` waits for it
+  (`lazy`). Why: a plugin with no view never loads it (the bundle budget).
 
 ### Camera
 
-_CANVAS writes this section._
+- **`plugin.models.camera`**: `view(id)` (`StructView.camera`, `CameraState`: position, target, up, field of view in
+  degrees, projection, near, far, radius) and `history(id)`, per view. Commands write the engine's camera through its
+  camera manager and the model follows; during gestures and Canvas3D's own transitions the model mirrors the camera on
+  each drawn frame (the engine has no hook to route a gesture through a model), written only when it moved.
+- **Every move a command makes** (`frame`, `reset`, `orient`, `back`, `set`) passes `config.camera.transition.easing`
+  (`cubic-in-out`) with `config.camera.transition.durationMs` (250; a command's `durationMs` wins); never the engine's
+  own default (linear). Under the device's reduced motion a move is a cut.
+- **History**: every finished move keeps the camera it left, `config.camera.historySize` (20) deep, per view;
+  `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step.
+- **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
+  the view attached next applies it. Moves that need geometry (`frame`, `reset`, `orient`, `back`) need a view
+  (`struct.view.none`).
 
 ### Image
 
-_CANVAS writes this section._
+- **One path for every picture** (`export.image`, `StructView.image(request)`): a screenshot, the export card's preview,
+  a video frame (`format: 'rgba'`), a headless render. `StructView.image` runs `export.image` for its view (a request's
+  `signal` is the run's) and rejects with the run's code.
+- **Resolve** (`resolvePlan`, synchronous: the command's `check` and its dry run): the size (`viewport`: the view's,
+  else `config.camera.headlessSize`; a name of `config.export.image.sizes`; custom pixels; a print size in mm or in at a
+  DPI, default `config.export.image.dpi`), `config.export.image.maxPixels` the one bound (`struct.export.too-large`, a
+  print size with the largest DPI that fits), at least `config.export.crop.minPx` a side (`struct.export.bad-size`), a
+  crop box inside the frame (`struct.export.bad-crop`). All `invalid`, before any render.
+- **Tiles**: past the device's render target (its smaller of renderbuffer and texture size;
+  `config.export.tile.maxTargetPx` caps it, 0: the device's), the engine's image pass renders the frame as tiles
+  (`ImagePass.getPixels`: sub-frusta of the one camera by `Camera.Crop`, each rendering an overlap past its part,
+  stitched). The overlap is `config.export.tile.overlapPx` (64) or each effect's own kernel when wider (occlusion's
+  blur, outline's scale), at most a quarter of the target. Bloom (when it draws), depth of field and illumination cannot
+  tile: `untileable: 'off'` turns them off for that render with one warning (`struct.export.effects-off`); `refuse`
+  fails the request (`struct.export.untileable`). The grid is known when the frame resolves.
+- **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
+  canvas's props (the image as the canvas draws it), the look's background (never the shown one), the request's
+  transparency and overlays (axes, scale drawn into the pixels), illumination at `config.illumination.exportIterations`.
+  The canvas, its props, the scene and the camera are untouched; the export is never a step (`output`).
+- **Crop, then encode**: a box reads only its part of the frame (tiles outside it are not rendered); `auto` is the
+  render's content box (pixels not the background's, or not transparent), at least `minPx` a side. PNG by core's deflate
+  (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's encoder (`OffscreenCanvas`),
+  else `struct.export.format-unsupported`.
+- **One at a time**: a second export waits for the first (`config.export.queue: 'wait'`) or is blocked while one runs
+  (`refuse`, `struct.export.busy`). Cancelled only by its signal, between tiles (`aborted`); there is no
+  `export.cancel`. Progress: the run's `onProgress` ("Rendering 4 of 9 tiles") and `models.export.queue`.
 
 ### Export
 
-_CANVAS writes this section._
+- **`export.image` with `dryRun`** returns the `ExportPlan` (`{ width, height, tiles, off, bytes }`: the frame, the tile
+  count, the effects a tiled render turns off, the frame's RGBA bytes), or the refusal as an `invalid` run with the
+  bound in `detail.data`; it needs no view (the device's target is counted when a view is attached).
+  `StructDryRunTable['export.image']` types it.
+- **`plugin.models.export`** (view state, never saved): `request` (an `ImageRequest` and the output, image or
+  animation), `plan` (its dry run, or `{ refused, code }`), `preview` (`idle`, `rendering`, `settled`, `stale` after an
+  edit), `queue` (the running export's tiles done of N, the waiting ones). `edit(patch)` is the export card's write; the
+  preview's state is the viewer's (its preview is the same path).
 
 ### Headless
 
-_CANVAS writes this section._
+- A view in Node is `attachCanvas(headlessCanvasHost({ width, height }))` (plugin › Lifetime): the same commands and
+  models; the image is the same path, its PNG the same encoder.
+- Not built yet: waiting for a lost context's restore before an image (`config.canvas.contextRestoreTimeoutMs`, 5,000);
+  an image while the context is lost fails as the engine's read does (TODO).
 
 ### Animation
 
-_CANVAS writes this section._
+Not built yet (TODO): animations as providers stepped by the clock port, with the engine's clock for its loop and
+Canvas3D.
 
 ## Loading
 
