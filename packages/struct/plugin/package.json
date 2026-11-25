@@ -50,6 +50,7 @@
     "@molstar/model": "workspace:*",
     "@molstar/plugin": "workspace:*",
     "@molstar/plugin-headless": "workspace:*",
+    "@molstar/query-language": "workspace:*",
     "@molstar/ui": "workspace:*",
     "rxjs": "catalog:",
     "tslib": "catalog:"

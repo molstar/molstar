@@ -50,11 +50,29 @@ export { createStructPlugin, type StructPlugin, type StructPluginOptions, type S
 export { StructCodeCatalog } from './reporting/codes.js';
 export { type CodedError, codedError, isCodedError, type StructCode } from './reporting/errors.js';
 export type { LogAction, LogContext, StructIssue, StructLogEntry } from './reporting/log.js';
+export type { FocusOptions, StructFocusModel } from './features/focus/index.js';
+export type { NamedSelection, SelectionEntry, StructSelectionModel } from './selection/model.js';
+export type {
+  Address,
+  Counts,
+  Granularity,
+  QueryLanguage,
+  QueryLanguageEntry,
+  ResolvedTarget,
+  Target,
+  TargetInput,
+  TargetKeyword,
+  TargetReader,
+} from './selection/types.js';
 export {
   type BuiltInFeature,
   type FeatureDisposal,
   Core,
   DefaultStructPluginSpec,
+  Focus,
+  Measurement,
+  QueryLanguages,
+  Selection,
   featureWithOptions,
   type LazyStructExtension,
   lazy,

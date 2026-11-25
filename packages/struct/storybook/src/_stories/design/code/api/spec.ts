@@ -5,14 +5,16 @@
  */
 
 // The plugin spec: features and extensions (one shape), lazy stubs, the engine's two routes (`engine`, `engineHook`),
-// the default and the minimal spec, the built-in features. Follows the composition design (with the plugin-context design,
-// Guardrail 1, and the extensions design, Two entries).
+// the default and the minimal spec, the built-in features, the behaviors each registers and the overrides typed by id.
+// Follows the composition design (with the plugin-context design, Guardrail 1, the extensions design, Two entries, and
+// the composition design's Behaviors).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { StateTransformer } from '@molstar/core/state';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandGroup } from '@molstar/ui/commands/types';
+import type { BehaviorId, BehaviorParams, StructBehavior, StructBehaviors } from './behaviors.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type {
@@ -54,6 +56,8 @@ export interface StructExtensionContext extends StructCommandContext {
   readonly persistKey?: string;
   /** The read scope of the run in flight. */
   readonly runs: { scope(): RunScope | undefined };
+  /** Its own behaviors at run time (owner the extension, unregistered with it); the rest of `plugin.behaviors` to read. */
+  readonly behaviors: Pick<StructBehaviors, 'register' | 'list'>;
 }
 
 /**
@@ -163,7 +167,9 @@ export interface StructFeature {
   events?: Readonly<Record<string, EventDeclaration>>;
   /** Custom properties it attaches on demand. */
   properties?: readonly CustomPropertyEntry[];
-  /** Wiring, awaited before the plugin resolves; returns its disposal. */
+  /** What it does on its own, registered by default in this order (the composition design, Behaviors). */
+  behaviors?: readonly StructBehavior[];
+  /** Wiring (settle sources, run guards, checkpoint levels), never a reaction; awaited; returns its disposal. */
   init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
 }
 
@@ -212,6 +218,8 @@ export interface LazyStructExtension {
       sessionKinds?: readonly string[];
       transformers?: readonly string[];
     };
+    /** Registered when it loads; overrides naming them are checked against these. */
+    behaviors?: readonly Pick<StructBehavior, 'id' | 'label'>[];
   };
   load(): Promise<StructExtension>;
   /** Off: a chunk is loaded when used. */
@@ -228,11 +236,56 @@ export interface StructPluginSpec {
   extensions?: (StructExtension | LazyStructExtension)[];
   /** `config.<area>.<item>`: a patch over `DefaultStructPluginConfig()`. */
   config?: StructPluginConfigPatch;
-  /** By part id: null removes, an object patches. */
-  overrides?: Readonly<Record<string, null | object>>;
+  /** By part id: null removes, an object patches, a behavior with the same id replaces; an unknown id does not compile. */
+  overrides?: StructOverrides;
   /** The last word on the composed engine spec. */
   finalize?(engine: EnginePluginSpec): EnginePluginSpec;
 }
+
+/** The built-in features' ids: what `overrides` removes or patches by feature (a host's own is left out by not listing it). */
+export type BuiltInFeatureId =
+  | 'core'
+  | 'security'
+  | 'settings'
+  | 'data'
+  | 'scene'
+  | 'structure'
+  | 'component'
+  | 'representation'
+  | 'look'
+  | 'annotation'
+  | 'selection'
+  | 'focus'
+  | 'camera'
+  | 'measurement'
+  | 'superposition'
+  | 'trajectory'
+  | 'volume'
+  | 'particles'
+  | 'shape'
+  | 'state-tree'
+  | 'clipping'
+  | 'move'
+  | 'animation'
+  | 'snapshots'
+  | 'export'
+  | 'sequence'
+  | 'mvs'
+  | 'remote-states';
+
+/**
+ * A behavior's override: `null` removes it, a behavior with the same id replaces it (its params' type kept), a patch
+ * changes its defaults (the person's kept preference applies over them).
+ */
+export type BehaviorOverride<P extends object> =
+  | null
+  | StructBehavior<P>
+  | { readonly enabled?: boolean; readonly params?: Partial<P> };
+
+/** `overrides`, typed by the ids the composition can have: behaviors (the behavior table), built-in features, commands. */
+export type StructOverrides = { readonly [K in BehaviorId]?: BehaviorOverride<BehaviorParams<K>> } & {
+  readonly [K in BuiltInFeatureId]?: null | Partial<StructFeature>;
+} & { readonly [K in `${string}.command.${string}`]?: null | Partial<StructCommand> };
 
 /** A built-in feature, narrowed by its own options (its PD params, checked). */
 export interface BuiltInFeature<O extends object = object> extends StructFeature {

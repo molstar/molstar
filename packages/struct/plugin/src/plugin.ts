@@ -30,6 +30,9 @@ import {
 } from './engine/ports.js';
 import type { SettleOptions, SettleResult, SettleSource } from './engine/settle.js';
 import { codeMessage } from './reporting/codes.js';
+import type { StructSceneModel } from './models/scene.js';
+import { StructTargetReader } from './selection/reader.js';
+import type { TargetReader } from './selection/types.js';
 import { codedError, isCodedError } from './reporting/errors.js';
 import { type StructIssue, StructLog } from './reporting/log.js';
 import {
@@ -75,6 +78,8 @@ export interface StructPlugin {
   readonly api: StructApi;
   /** Reactive, read-only from outside. */
   readonly models: StructModels;
+  /** Read text into targets, resolve them, print them back (plugin › Targets). */
+  readonly targets: TargetReader;
   /** What composition and the current open reported. */
   readonly issues: ReadonlyState<readonly StructIssue[]>;
   settle(options?: SettleOptions): Promise<SettleResult>;
@@ -189,7 +194,14 @@ export async function createStructPlugin(
     scopeLate = () => runner.scope();
     const ext: Record<string, Readonly<Record<string, object>>> = {};
     const models: Record<string, unknown> = { history: runner.history, log: log.model, ext };
-    const context = new State<StructCommandContext>({ models: models as unknown as StructModels });
+    // The target reader (plugin › Targets): the core's, with the composed features' keywords and languages.
+    const targets = new StructTargetReader({
+      config,
+      parts: eager,
+      engine: host.engine,
+      scene: () => models.scene as StructSceneModel | undefined,
+    });
+    const context = new State<StructCommandContext>({ models: models as unknown as StructModels, targets });
     const manager = new CommandManager<StructCommandContext>({
       context,
       formats: { get: () => undefined },
@@ -208,6 +220,7 @@ export async function createStructPlugin(
     for (const part of eager) if (part.settings) settings[part.id] = PD.getDefaultValues(part.settings);
     const extensionContext: StructExtensionContext = {
       models: models as unknown as StructModels,
+      targets,
       settings,
       report,
       config,
@@ -340,6 +353,7 @@ export async function createStructPlugin(
       commands,
       api: createApi((id, args, o) => manager.run(id, args, o)),
       models: models as unknown as StructModels,
+      targets,
       issues: log.issues,
       settle: (o) => (disposed ? Promise.resolve({ settled: true, pending: [] }) : host.settle(o, settleSources)),
       views: views.asReadonly,

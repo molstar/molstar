@@ -18,8 +18,7 @@ import type { StructCommand, StructCommandReturn } from '../../commands/types.js
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
-import { compileTarget, readTarget, type TargetInput, targetStructures } from '../component/index.js';
-import { lociOf } from '../component/target.js';
+import { type TargetInput, targetStructures } from '../component/index.js';
 
 /** The camera as a host reads and writes it (the mock's `CameraState`); `fov` in degrees. */
 export interface CameraState {
@@ -124,7 +123,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
       const structures =
         args.target === undefined
           ? undefined
-          : targetStructures(ctx.models.scene, readTarget(args.target)).map(
+          : targetStructures(ctx.models.scene, ctx.targets.readInput(args.target)).map(
               (s) => cellOf(engine, s).obj?.data as Structure,
             );
       return move(args, () => engine.managers.camera.orientAxes(structures, duration(args)), 'Oriented');
@@ -207,7 +206,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
 /** The atoms a target selects in each of its structures. */
 function targetLoci(ctx: StructFeatureContext, input: TargetInput): Loci[] {
   const { engine } = ctx;
-  const target = readTarget(input);
+  const target = ctx.targets.readInput(input);
   const scene = ctx.models.scene;
   if ('node' in target.select) {
     const node = scene.get(target.select.node);
@@ -216,10 +215,8 @@ function targetLoci(ctx: StructFeatureContext, input: TargetInput): Loci[] {
       throw codedError('struct.scene.not-found', `No structure or component '${target.select.node}'`);
     return [Structure.toStructureElementLoci(data)];
   }
-  const type = compileTarget(engine, target.select);
-  const loci = targetStructures(scene, target)
-    .map((s) => lociOf(type, cellOf(engine, s).obj?.data as Structure))
-    .filter((l) => l.elements.length > 0);
+  // the target reader's atoms per current structure (plugin › Targets › Resolution)
+  const loci = [...ctx.targets.resolveLoci(target).loci.values()].filter((l) => l.elements.length > 0);
   if (loci.length === 0) throw codedError('struct.target.not-found', 'The target selects nothing');
   return loci;
 }

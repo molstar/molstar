@@ -12,6 +12,7 @@ import { isProductionMode } from '@molstar/core/util/debug';
 import { type PersistenceConfig, PersistenceConfigDefaults } from './persistence/stores.js';
 import { type SecurityConfig, SecurityConfigDefaults } from './security/config.js';
 import { DefaultSceneConfig, type SceneConfig } from './models/scene-config.js';
+import { DefaultSelectionConfig, type SelectionConfig } from './selection/config.js';
 import { type SessionConfig, SessionConfigDefaults } from './session/types.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
@@ -88,7 +89,12 @@ export interface CoreConfig {
 }
 
 /** Every `config.<area>.<item>`: the areas' parts (`CoreConfig & SecurityConfig & …`). */
-export type StructPluginConfig = CoreConfig & SecurityConfig & PersistenceConfig & SceneConfig & SessionConfig;
+export type StructPluginConfig = CoreConfig &
+  SecurityConfig &
+  PersistenceConfig &
+  SceneConfig &
+  SelectionConfig &
+  SessionConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -117,6 +123,7 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     ...SecurityConfigDefaults(),
     ...PersistenceConfigDefaults(),
     ...DefaultSceneConfig(),
+    ...DefaultSelectionConfig(),
     ...SessionConfigDefaults(),
   };
 }

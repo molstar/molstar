@@ -141,7 +141,7 @@ does not change, and what hangs from it is re-derived:
 
 | On a switch of | Components | Representations, looks | Selection | Focus | Measurements |
 |---|---|---|---|---|---|
-| assembly, symmetry, model index | re-resolved from their targets; one that resolves to nothing says "empty" (or is removed with `nullIfEmpty`) | kept: params, themes, style layers (queries, themes.md) | re-resolved from its target (selection.md) | cleared | re-mapped by atom identity, else dropped with an issue (EC-261) |
+| assembly, symmetry, model index | re-resolved from their targets; one that resolves to nothing says "empty" (or is removed with `nullIfEmpty`) | kept: params, themes, style layers (queries, themes.md) | re-resolved from its target (selection.md) | cleared (the model's: its atoms may be gone); `focus.behavior.on-switch`, off, focuses its target again after the step | re-mapped by atom identity, else dropped with an issue (EC-261) |
 | trajectory frame | unchanged (same topology) | unchanged; positions update | unchanged | kept, camera follows only if asked | unchanged |
 
 One switch is one commit and one undo step; re-resolution is part of it.
@@ -158,8 +158,10 @@ Computed properties (secondary structure, interactions, valence, accessible surf
 SIFTS, symmetry annotations) are the engine's providers; the plugin adds their **lifecycle**:
 
 - **Attached on demand** by whatever needs one (a theme, a representation, a label provider, a command) through
-  `plugin.models.properties.ensure(structureId, propertyId)`; nothing attaches on load unless listed in
-  `properties.autoAttach`.
+  `plugin.models.properties.ensure(structureId, propertyId)`; nothing attaches on load unless a host switches on
+  `scene.behavior.properties-on-load` ([composition.md](composition.md), Behaviors; off, its `properties` none). Keeping
+  properties true to their structure (dropped with it, attached again after a switch to those that were on) is the
+  model's, not a behavior.
 - **Status per structure** (`absent`, `computing` with progress, `ready`, `failed` with its issue) in
   `plugin.models.properties`, shown in the inspector's facts and on the consumer that waits (a theme's tile says
   "Computing…").
@@ -285,10 +287,10 @@ names; lazy expand; an extension row with a fetch). **Precedent**: a 3D editor's
 | `config.scene.current.rule` | named, focused, selection's, every visible | F-STRUCT-8's order | a host's order |
 | `config.component.fromSelection.maxRanges` | 1,000 ranges | an address list readable and re-resolvable; past it, the atoms | a host's number |
 | `config.component.reresolveOnFrame` | off | a position query per frame is costly and surprising | on |
-| `config.properties.autoAttach` | none | properties cost time; attach when something needs them | ids to attach on load |
+| `scene.behavior.properties-on-load` | off; `properties`: none | properties cost time; attach when something needs them | on, with ids to attach on load |
 | `config.scene.facts.lazy` | on | counts of a huge structure cost time nobody asked for | eager |
 | `config.scene.visibilityUndoable` | on (coalesced per gesture) | hiding is an edit of the picture | off: visibility as view state |
-| `config.scene.switch.focus` | `clear` | the focused atoms may not exist after an assembly or model switch | `reresolve` (from its target) |
+| `focus.behavior.on-switch` | off (the focus stays cleared) | the focused atoms may not exist after a switch; focusing again moves the camera unasked | on: the cleared focus's target focused again, re-resolved |
 | `config.scene.switch.emptyComponents` | `keep` (says "empty") | a component may fill again on the next switch | `remove` (as `nullIfEmpty`) |
 
 ## Rejected alternatives

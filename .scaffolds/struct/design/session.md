@@ -51,7 +51,7 @@ session                     version, title, description, requires (extensions an
 ├── data                    the scene: the engine state tree's cells, serialized at save     committed
 ├── scene                   canvas look by view id (background, lighting, effects, fog, clipping),
 │                           the data palette, look defaults, component options, interactivity committed
-├── behaviors               settings of the composition's behaviors that differ from defaults committed
+├── behaviors               settings of the engine's behaviors that differ from defaults    committed
 ├── sequences               the sequence view: a SeqViewSpec subtree in its own language     committed
 ├── selections              named selections, as queries                                     committed
 ├── view                    cameras by view id ('main'), the current snapshot                saved, not undone
@@ -235,7 +235,7 @@ settings of known behaviors, and extension transformer ids no translator claims.
 | a cell: `transformer`, `params`, `ref`, `parent`, `state`, `tags`, `dependsOn` | node: kind, params, `id`, position, `cell:*`, `cell:tags`, `ref` params | `version` ignored; a ref outside the id pattern (a leading `-`, `=`) gets a new id, remapped everywhere |
 | `ms-plugin.download` with a string `url` | its params with a URL asset | v5's `isBinary` kept, `asResponse` written explicitly so the cell reads as it did |
 | `ms-plugin.read-file` + `.molx` assets | a file asset, bytes into the archive | in a `.molj`: the asset is missing, said once; the cell is a placeholder |
-| `behaviour` tree | `behaviors`: settings of known behaviors that differ from defaults | unknown behaviors dropped with an issue; bindings translated where the command exists |
+| `behaviour` tree | `behaviors`: settings of known engine behaviors that differ from defaults | unknown behaviors dropped with an issue; bindings dropped with one issue (the pointer bindings are a plugin behavior, a preference, never set by a session) |
 | `camera.current` (possibly partial) | `view.cameras.main` | missing fields from the defaults; `camera.focus` targets → refs |
 | `canvas3d`, `canvas3dContext`, `interactivity`, `structureComponentManager` | `scene` (the look, by canvas.md's table); device props dropped with one info line | unknown props dropped with one issue per name |
 | `structureSelection` bundles, `structureFocus` | `selections` (queries); focus dropped | late: a bundle becomes a query against the structure once built; if the structure's hash differs, dropped with an issue |
@@ -357,6 +357,7 @@ Relink).
 | `config.history.applyBudgetMs` | 500 | a step that takes longer is said, undo stays on | off |
 | `config.session.encoding` | JSON; MessagePack when a column exceeds 64 kB | readable by default | always MessagePack |
 | `config.session.inlineMaxBytes` | 64 kB | past it, columns and bundles are assets (raw data always is) | a host's |
+| `config.session.keepRequestHeaders` | off | a URL asset's headers and body (a token) never travel in a shared file | on, for a host's private archive |
 | `config.session.unsavedInputs` | `'asset'`: a non-serializable input's bytes saved as an asset when at hand | a session that reopens is what Save promises | `'placeholder'`: saved as "not saved", re-supplied on open (a host that must not copy a person's files) |
 
 ## Rejected alternatives
@@ -370,7 +371,9 @@ Relink).
   engine writes the data tree outside commands, has no positional insert or reorder, and its refs are not repr ids, so
   the tree would be read back on every settle (a second truth and a whole-tree diff). Kept as a replacement-list row.
 - **Selections as index bundles.** Tied to one structure's hash and unit layout; a query survives a rebuild.
-- **The behavior tree in the file.** The composition decides which behaviors exist; a session sets only their settings.
+- **The behavior tree in the file.** The composition decides which behaviors exist; a session sets only the engine
+  behaviors' settings. The plugin's behaviors ([composition.md](composition.md), Behaviors) are not in a session at all:
+  their on/off and params are the person's preferences, and a file never changes what the plugin does on its own.
 
 ## Consequences
 

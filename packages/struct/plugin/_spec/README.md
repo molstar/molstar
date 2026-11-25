@@ -292,11 +292,57 @@ _CMD writes this section._
 
 ## Targets
 
-_SEL writes this section._
+`Target` (`src/selection/types.ts`): plain JSON, what a command takes, a component holds, a session stores. Its `select`
+is an address form: `all`, `selection` (the live selection, read at run time), `keyword`, `address`, `query` (with its
+`language`), `expression` (compiled MolScript), `bundle` (exact atoms, with a `structureHash`), `node`, `combine`
+(union, intersect, subtract), `around` (a radius, whole residues by default), `live` (`selection`, `focus`).
+
+- **The target reader** (`plugin.targets`, `src/selection/reader.ts`) is the core's: every composition has it. Text is
+  read in order: `selection`, `focus`, `all`; `@<node>`; a keyword (any case and number, `Ligands`) or an address; a
+  named selection's name; `(`… MolScript; else a query in the default language. Why that order: words people type first,
+  a query last, so a keyword never needs quoting. A name that also reads as a keyword or an address is
+  `struct.target.ambiguous` with both readings (`data.readings`), never silently shadowed.
+- **An address is never a query's word**: a chain before a space or an atom is capitals and digits (`B 50`, `A.CA`), a
+  chain alone one capital (`A`); the query languages' words (`resi`, `resid`, `id`, `index`, `b`, `q`, `name`, …) and
+  names like `HOH`, `REA`, `CA`, `1CBS` read as queries.
+- **Parse once**: a query is compiled when read, never run; a broken one is `struct.target.invalid-query` with its
+  offset (EC-5). A command's `check` reads and resolves its target (`targetRefusal`), so a broken query or an ambiguous
+  target is `invalid` on its field before the run. Compiled queries are kept by (language, text), but for text naming a
+  named selection.
+- **The normal form** (`normalize`): keywords, addresses and queries compiled to an expression; unions and intersections
+  flattened and sorted; live forms, nodes and bundles kept. `key` is its JSON: equal targets resolve once. `print` gives
+  the text back where one exists (a query only in the default language).
+- **Live parts are read when stored** (`snapshot`, EC-279): a component, a named selection, a focus hold what the
+  selection or focus selects then, never a live reference; an empty selection read so is `struct.selection.empty`.
+- Components compile what the engine reads itself (static keywords, MolScript) to its own types and the rest through the
+  reader (`compile`): addresses, other languages, extensions' keywords, `around`.
+- `Loci` never appears on the main entry's types; the plugin's features use the engine's atoms internally.
 
 ### Resolution
 
-_SEL writes this section._
+- **Per structure**: in the structures a target names, a node's own, else the current ones (plugin › Scene › Current
+  structures). Each compiled form's atoms are cached by (key, structure version), least recently used past
+  `config.targets.cache.size` (256): a repeated target (a layer, a hover label) costs a lookup. Live forms, nodes,
+  bundles and combinations holding them resolve each time.
+- **Numbering**: addresses read author numbering (`config.targets.numbering`: chain, number and insertion code as papers
+  print them); `label:` or `numbering: 'label'` reads label numbering. A number two residues share selects both unless
+  the code is given (EC-270). Forms: `A`, `A:12-40`, `A:12-40.CA`, `A:12A`, `2` (an entity), a list, read permissively
+  (`A/120`, `A 120-130`, a trailing comma); a chain alone reads as an address only in capitals, so a lowercase word
+  stays a query.
+- **Keywords** are a registry: the built-in set (`all`, `polymer`, `protein`, `nucleic`, `ligand`, `water`, `ion`,
+  `lipid`, `branched`, `coarse`, `non-standard`, `backbone`, `sidechain`, `hydrogens`, the engine's queries) and
+  `StructFeature.targets.keywords`. One no composed feature has is `struct.target.unknown-keyword`.
+- **Languages** are composed (`StructFeature.targets.languages`): MolScript is built in; `QueryLanguages` brings PyMOL,
+  VMD and Jmol from `@molstar/query-language`'s transpilers, a chunk of their own its `init` loads (at creation, not at
+  the first query: reading a target is synchronous, a command's `check` reads it), so a minimal plugin carries none and
+  MolScript (`src/selection/molscript.ts`) imports no transpiler. The default language
+  (`config.targets.defaultLanguage`, `pymol`) falls back to MolScript where it is not composed. PyMOL text may name a
+  named selection.
+- **Ambiguity**: a target meant for one structure (a focus, a measurement's point) that selects atoms in several is
+  `struct.target.ambiguous` on its field, `data.structures` and `data.allowed` naming them (`config.targets.ambiguous`:
+  `ask`; `all` takes the first). A target that names its structures is never ambiguous.
+- Nothing selected is `struct.target.not-found` where a command needs atoms (a selection operation, a focus, a camera
+  move), with what was searched.
 
 ## Reporting
 
@@ -365,8 +411,17 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.target.unknown-keyword`         | invalid   | No keyword "{keyword}"                                                  | a target names a keyword no component type has                                                                      |
 | `struct.target.cannot-combine`          | invalid   | "{keyword}" cannot be combined                                          | a combination of a keyword with no query                                                                            |
 | `struct.target.no-structure`            | failed    | No structure to apply it to                                             | a target with no current structure (F-STRUCT-8)                                                                     |
-| `struct.target.not-found`               | not-found | The target selects nothing                                              | a camera move to a target with no atoms                                                                             |
+| `struct.target.not-found`               | not-found | The target selects nothing                                              | a target that selects nothing where atoms are needed: a selection, a focus, a camera move (F-SEL-4)                 |
 | `struct.component.no-target`            | invalid   | Nothing to modify by                                                    | `component.modify` without a target                                                                                 |
+| `struct.target.invalid-query`           | invalid   | {language} query at {offset}: {error}                                   | query text that does not compile, explained with its position and never run (EC-5)                                  |
+| `struct.target.unknown-language`        | invalid   | No query language "{language}" is composed                              | a query in a language no composed feature brings                                                                    |
+| `struct.target.ambiguous`               | invalid   | It selects atoms in {count} structures: name one                        | a target meant for one structure resolving in several, on its field                                                 |
+| `struct.selection.empty`                | invalid   | Select something first                                                  | the live selection read where it is empty: named, made a component, measured (EC-70)                                |
+| `struct.selection.no-history`           | invalid   | No earlier selection                                                    | `selection.previous` or `.restore` past the history                                                                 |
+| `struct.selection.no-named`             | not-found | No named selection "{name}"                                             | `selection.apply-named` or `.remove-named` of a name not saved                                                      |
+| `struct.focus.none`                     | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                               |
+| `struct.measurement.needs-atoms`        | invalid   | A {kind} needs {n} atoms                                                | points that are not single atoms, or too few added to the selection (F-MEAS-1)                                      |
+| `struct.measurement.failed`             | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                               |
 | `struct.structure.no-assembly`          | invalid   | "{label}" has no assembly "{id}"                                        | `structure.set-assembly` of an id the model lacks (`data.assemblies`)                                               |
 | `struct.structure.no-model`             | invalid   | "{label}" has no model {index}                                          | `structure.set-model` past the trajectory                                                                           |
 | `struct.structure.no-models`            | failed    | "{label}" has one model                                                 | `structure.set-model` of a structure with no trajectory of models                                                   |
@@ -396,6 +451,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.storage.no-items`               | invalid   | {store} keeps no items to forget by id                                  | `storage.forget` of a preference store with an `id` (its check refuses, `field: id`)                                |
 | `struct.settings.invalid`               | invalid   | Unknown settings area or value: {problem}                               | `settings.set` with an unknown area, name or a value out of range (EC-246)                                          |
 | `struct.settings.dropped`               | issue     | The kept {area} settings no longer fit; the defaults are used           | a kept area its params refuse, at load                                                                              |
+| --------------------------------------- | --------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `struct.session.source`                 | invalid   | One source, not {sources}                                               | `session.open` with no source or two (EC-246 style: the field names one)                                            |
 | `struct.session.unsupported`            | invalid   | {what} is not here yet                                                  | `session.save` to storage, `session.open` from storage or a server (slice-2)                                        |
 | `struct.session.unknown-level`          | invalid   | No level "{level}"                                                      | a save or a step naming a level the session has not                                                                 |
@@ -472,13 +528,15 @@ quiescence signal, so each source is listed:
 
 ## Performance
 
-| Representative                                                                                             | Budget                                                       | Lane                                                                           | Now (Apple M4, Node, slice 1)                                                  |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| startup, the cold process (the bundle's module evaluation and `createStructPlugin` resolved, default spec) | ≤ 1.5× the bare engine's and ≤ 400 ms                        | heavy (`_test/startup.test.ts`; quick: `lifecycle.test.ts` creates both specs) | bare 75.7 ms, plugin 78.0 ms (1.03×); creation 4.6 and 5.9 ms                  |
-| heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                  | heavy (same file)                                                              | bare 13.8 MB, plugin 14.1 MB                                                   |
-| checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained | heavy, quick at 900 cells (`_test/checkpoint.test.ts`)                         | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                         |
-| bundle over the engine, gzipped                                                                            | ≤ +120 kB minimal, ≤ +350 kB default                         | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet) |
-| a session of 2,000 cells and 20 steps: save, open, translate a v5 one                                      | ≤ 2 s each (Node)                                            | heavy, quick at 200 cells and 3 steps (`session/_test/scale.test.ts`)          | save 88–163 ms, open 54–79 ms, translate 74–113 ms; 225 kB                     |
+| Representative                                                                                             | Budget                                                                                                                                             | Lane                                                                           | Now (Apple M4, Node, slice 1)                                                       |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| startup, the cold process (the bundle's module evaluation and `createStructPlugin` resolved, default spec) | ≤ 1.5× the bare engine's and ≤ 400 ms                                                                                                              | heavy (`_test/startup.test.ts`; quick: `lifecycle.test.ts` creates both specs) | bare 75.7 ms, plugin 78.0 ms (1.03×); creation 4.6 and 5.9 ms                       |
+| heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                                                                                                        | heavy (same file)                                                              | bare 13.8 MB, plugin 14.1 MB                                                        |
+| checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained                                                                                       | heavy, quick at 900 cells (`_test/checkpoint.test.ts`)                         | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                              |
+| bundle over the engine, gzipped                                                                            | ≤ +120 kB minimal, ≤ +350 kB default                                                                                                               | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet)      |
+| every built-in keyword on 1,000,000 atoms (1CBS repeated), once compiled; again a lookup                   | under a frame (16 ms); hydrogens, non-standard 50 ms; ligand 160 ms; backbone 250 ms; sidechain 300 ms (atom-by-atom engine queries); 0.5 ms again | heavy, quick at 10,000 (`selection/_test/scale.test.ts`)                       | protein 1.2, ligand 63, non-standard 20, hydrogens 21, backbone 85, sidechain 96 ms |
+| two `selection.toggle` runs of a residue with 1,000,000 atoms selected                                     | ≤ 3× with one atom per unit (as many units); ≤ 2 ms                                                                                                | heavy, quick at 10,000 (same file)                                             | 0.45 ms (0.77 ms with one atom per unit)                                            |
+| a session of 2,000 cells and 20 steps: save, open, translate a v5 one                                      | ≤ 2 s each (Node)                                                                                                                                  | heavy, quick at 200 cells and 3 steps (`session/_test/scale.test.ts`)          | save 88–163 ms, open 54–79 ms, translate 74–113 ms; 225 kB                          |
 
 The startup and heap are each a fresh process of a production bundle (esbuild, Node), the bare engine's made from the
 same composed engine spec, taken in turn, the best of five (startup) or three (heap); bundles and processes are heavy by
@@ -519,6 +577,13 @@ whole).
 | `config.security.base`, `root`, `dataUrlMaxBytes`        | none; none; 16 MB                                                                       |
 | `config.security.bounds.*`, `linkCommands`               | plugin › Security › Bounds; `'safe'`                                                    |
 | `config.persist.*`                                       | plugin › Persistence › Stores (sessions off, restore off, `crossTab: 'reread'`, 500 ms) |
+| `config.targets.numbering`, `defaultLanguage`            | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                             |
+| `config.targets.ambiguous`, `cache.size`                 | `'ask'`; 256 resolved targets                                                           |
+| `config.selection.historySize`, `additions.limit`        | 10; 64                                                                                  |
+| `config.selection.saveNamed.onExisting`, `measureFrom`   | `'replace'`; `'additions'`                                                              |
+| `config.selection.aroundRadius`                          | 5 Å                                                                                     |
+| `config.interaction.clickMode`, `granularity.select`     | `'interact'`; `'residue'` (the interaction feature owns the rest of `interaction`)      |
+| `config.focus.history.limit`, `radius`, `frame`          | 10; 5 Å; on                                                                             |
 | `config.session.form`, `maxHeldBytes`, `include`         | `'auto'` (an archive when a file is held); 1 GiB; every level                           |
 | `config.session.stepForm`, `fullRatio`                   | `'patch'`; 0.5 of the base's nodes                                                      |
 | `config.session.encoding`, `inlineMaxBytes`              | `'auto'` (MessagePack past it); 64 kB                                                   |
@@ -663,23 +728,90 @@ the lifecycle.
 
 ## Selection
 
-_SEL writes this section._
+`plugin.models.selection` (`src/selection/model.ts`, the `selection` feature): what is selected now, **view state**:
+never saved, never an undo step (its commands are `view`, `safe`). Why: looking around must not cost undo steps; named
+selections are the saved form.
+
+- **The truth is the engine's atoms per structure, by unit, copy on write** (`Sel`): an operation touches only the units
+  of what it applies, so a toggle costs the residue's units and a native copy of the unit map, never the selection's
+  atoms; the `Loci`, bundles and counts are made when read.
+- **Operations** (`selection.set` with `op`, `.add`, `.remove`, `.toggle`, `.extend`, `.all`, `.invert`, `.expand`,
+  `.around`, `.clear`), each one model write, at the granularity given or the model's
+  (`config.interaction.granularity.select`, `residue`); an empty result is `not-found` and changes nothing (F-SEL-4). An
+  operation that changes nothing keeps the same parts (compared by identity): `changed: false`, no history entry. A
+  command returns the model's kept atom count, never a count of the selection. `selection.set-granularity` turns Select
+  mode on (F-SEL-2); `selection.set-mode` is the canvas's click mode (`config.interaction.clickMode`, `interact`).
+- **Extend** goes from the last pick to the target along the structure's order in one unit, at the granularity; across
+  units, or with no pick, it is a plain add. Every pick sets `lastPicked`; a clear unsets it.
+- **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
+  bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
+  toggle off or an intersect drops those no longer selected.
+- **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
+  newest first (`config.selection.historySize`, 10; 0 off); `selection.previous` restores the newest,
+  `.restore { index }` any, the current one taking its place.
+- **`asTarget()`**: an address list in author numbering (whole residues as ranges, partial ones by atom name) when it
+  reads back to exactly these atoms in each structure; else exact atoms with the structure hash (past
+  `config.component.fromSelection.maxRanges`, a chain id in two units, coarse units; EC-274).
+- **Structures change** (one model write): a structure gone leaves the selection, its additions and its history entries
+  (EC-273). A new version keeps the atoms by unit when every unit is there again with the same model and invariant id (a
+  property, a representation); else (an assembly or a symmetry switch: new units) it re-resolves from the address the
+  atoms printed as before the switch, and drops them past the range limit.
+- **Reactions** (`src/selection/reactions.ts`, each one named trigger and effect): the selection follows its structures;
+  its atoms are written to the engine's selection manager and marks once per frame, only the structures that changed (a
+  settle source while pending); the scene's current structures follow the selection's and the focus's.
 
 ### Channels
 
-_SEL writes this section._
+| Channel   | Owner                        | Set by                                 | Saved, undone        |
+| --------- | ---------------------------- | -------------------------------------- | -------------------- |
+| selection | `models.selection`           | `selection.*`                          | no (named: yes, yes) |
+| focus     | `models.focus`               | `focus.set`, `.again`; a switch clears | no                   |
+| hover     | `models.hover` (interaction) | the canvas, `hover.set`                | no                   |
+
+Each surface binds the same models; a host reads and sets them through the same commands.
 
 ### Named
 
-_SEL writes this section._
+A **named selection** is a committed target: `selection.save-named { name, target? }` stores the selection's
+`asTarget()` (or the target given, its live parts read now) in the `selections` checkpoint level, a `commit` (undone by
+Undo); `selection.apply-named` selects it again (`view`); `selection.remove-named` removes it (`commit`). Saving under a
+name in use replaces it (`config.selection.saveNamed.onExisting`: `replace`; `suffix` names it "Ligands (2)"). A named
+selection that selects nothing here is `not-found` by its name and kept (EC-271). Its name reads as a target, and inside
+PyMOL text. There are no "groups": a named selection is the group.
 
 ## Focus
 
-_SEL writes this section._
+`plugin.models.focus` (the `focus` feature): what is looked at closely, **transient**: never saved, never undone (a
+story step keeps the camera and a component instead).
+
+- `focus.set { target, surroundings | radius, frame, dimRest, showInteractions }` resolves the target in one structure
+  (the live selection's first, said in the message, EC-72; any other target in several is ambiguous), writes the
+  engine's focus and frames the camera when `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). The same
+  again changes nothing (F-FOCUS-1). What is stored is what it selects, never the live selection.
+- The focused structure is the current rule's `focused` (plugin › Scene › Current structures).
+- **History**: recent foci newest first, deduplicated, bounded (`config.focus.history.limit`, 10);
+  `focus.again { index }`, `focus.history`.
+- **On a structure change** (EC-276): gone, the focus clears; switched, it clears (`config.scene.switch.focus`: `clear`)
+  or re-resolves (`reresolve`), clearing when it selects nothing; its history entry stays.
+- `focus.keep` makes the focus a component (its surroundings as an `around` target), a `commit`.
+- The surroundings' drawing is the view's: the engine's focus representation behavior writes into the data tree, so it
+  is not composed by the plugin.
 
 ## Measurements
 
-_SEL writes this section._
+The `measurement` feature: a measurement addresses its atoms **by bundle and structure** (exact atoms, never a query),
+made by the engine's measurement manager as scene nodes (`measurement`) in their own group.
+
+- `measurement.add-distance`, `.add-angle`, `.add-dihedral` take their points (`a`…`d`), each one atom in one structure;
+  without points they measure from the selection's additions, the last 2, 3 or 4, each one atom
+  (`config.selection.measureFrom`: `additions`; `additions-or-range` lets a distance take a single range's first and
+  last atoms). Else `struct.measurement.needs-atoms` ("A distance needs 2 atoms"). Why: a range has no order the person
+  chose.
+- `.add-label`, `.add-orientation`, `.add-plane` take a target, the selection by default.
+- The same kind over the same atoms returns the existing one, `changed: false` (F-MEAS-2).
+- `.set-visibility`, `.remove` (with its atoms' selection cell), `.list` (`ref`, `label`, `kind`), `.set-options`
+  (`distanceUnitLabel`, `textColor`), all `commit` but `list` (`read`).
+- An update the engine fails (a label with no font in Node) is `struct.measurement.failed`, never reported as made.
 
 ## Interaction
 

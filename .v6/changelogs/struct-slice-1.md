@@ -5,3 +5,4 @@
 - `@molstar/core` state: `StateBuilder.To.untag(tags)` removes tags from a node, replayed on a rebase.
 - Struct\* plugin: the read policy by origin over the assets port (bounds, plain text, redaction, safe links, the unknown-hosts prompt's model) and the settings and storage stores with `settings.*` and `storage.*`, in the default and minimal specs.
 - `@molstar/core`: `checkLocation` returns whether a location was relative, decided on what the parser reads; `normalHost`, `isSizeLimit`, `isRefusedRedirect` and `bounded` are exported for policies built on core's.
+- Struct\* plugin: one `Target` type with a reader (keywords, addresses, `@node`, named selections, MolScript; PyMOL, VMD and Jmol loaded with the query-languages feature), the live selection, named selections, focus and measurements.

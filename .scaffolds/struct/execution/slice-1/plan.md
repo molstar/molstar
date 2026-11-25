@@ -218,7 +218,7 @@ Budgets from [plugin-context.md](../../design/plugin-context.md) (Performance) u
 | scene derivation | `pnpm test:unit packages/struct/plugin/src/models`; `pnpm test:heavy packages/struct/plugin/src/models` | ≤ 1 ms at 10,000 cells; scaling to 100,000 | A (SCENE) |
 | facts of 1,000,000 atoms; Entities of 2,000 chains | `pnpm test:heavy packages/struct/plugin/src/features/structure` | off the frame; under a frame (scene-model.md) | A (SCENE) |
 | session open, 2,000 cells and 20 steps; save; translate | `pnpm test:heavy packages/struct/plugin/src/session` | ≤ 2 s (session.md) | B (SESS) |
-| security bounds on the largest sessions | `pnpm test:medium packages/struct/plugin/src/security` | within bounds (security.md) | B (SESS) |
+| security bounds on the largest sessions | `pnpm test:medium packages/struct/plugin/src/session` | within bounds (security.md) | B (SESS) |
 | a pure preset's build | `pnpm test:unit packages/struct/plugin/src/features/look`; heavy the same path | ≤ 16 ms at 1,000,000 atoms' facts; 10,000 quick (presets.md) | B (LOOK) |
 | keyword resolution; toggles; marks | `pnpm test:heavy packages/struct/plugin/src/selection` | 1,000,000 atoms under a frame; independent of size; coalesced (selection.md) | B (SEL) |
 | hover, the plugin's part; label providers | `pnpm -C packages/struct/plugin test:perf` (HOVER writes it) | 0 B with no listener, one object with one; < 0.1 ms (interaction.md) | B (HOVER) |
@@ -309,3 +309,13 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
 - 2026-11-25, GATE 1 answered (the author: "As recommended", [gate-1.md](gate-1.md)): stage A's amendments to the frozen
   API accepted; redirects fail closed until slice-2; a lighter `param-definition` import path in core is a slice-2
   lane; wave 3 (SESS, LOOK, SEL) starts.
+- 2026-11-25, the author asked whether "focus on click" stays configurable: the designs say so (`config.bindings`,
+  `config.interaction.clickMode`, `config.focus.*`), but no brief built the pointer bindings; HOVER's brief gains them
+  (item 6), with the engine's own click behaviors left out so a click acts once.
+- 2026-11-25, the author: first-class behaviors with register/update/unregister, "not hardcoded features"; features
+  "an abstraction over the behaviors" (the behaviors drift note (resolved: composition.md, Behaviors)). A design lane (BEHAVIORS, strong)
+  amends the designs and the code mocks before wave 4; wave 3 keeps its reactions behind one function each.
+- 2026-11-25, the author: "you can run the behaviors design now": BEHAVIORS runs beside wave 3 (a fourth lane, design
+  files only).
+- 2026-11-25, the behaviors sheet answered (the author: "As recommended", [behaviors-sheet.md](behaviors-sheet.md)):
+  B-1..B-8 as recommended; into composition.md's Tensions by BEHAVIORS' fix round.
