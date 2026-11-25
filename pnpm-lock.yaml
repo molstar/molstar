@@ -3798,6 +3798,9 @@ importers:
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
+      '@molstar/seqx-viewer':
+        specifier: workspace:*
+        version: link:../../seq/viewer
       '@molstar/ui':
         specifier: workspace:*
         version: link:../../ui

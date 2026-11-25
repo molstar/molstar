@@ -65,6 +65,7 @@
     "@molstar/plugin": "workspace:*",
     "@molstar/plugin-headless": "workspace:*",
     "@molstar/query-language": "workspace:*",
+    "@molstar/seqx-viewer": "workspace:*",
     "@molstar/ui": "workspace:*",
     "rxjs": "catalog:",
     "tslib": "catalog:"
