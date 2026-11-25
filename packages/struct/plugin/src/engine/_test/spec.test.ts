@@ -63,7 +63,7 @@ describe('the engine spec', () => {
   it('makes an engine with only the listed dynamic behaviors, the static built-ins always on', async () => {
     const { spec } = composeEngineSpec([...MinimalParts, { id: 'focus', engine: { behaviors: [FocusLoci] } }]);
     const engine = await createEngine(spec);
-    const transformers = new Set([...engine.state.behaviors.transforms.values()].map((t) => t.transformer.id));
+    const transformers = new Set([...engine.state.behaviors.cells.values()].map((c) => c.transform.transformer.id));
     expect(transformers.has(FocusLoci.transformer.id)).toBe(true);
     expect(transformers.has(HighlightLoci.transformer.id)).toBe(false);
     // the static ones are made by init(): the interactivity and label managers, the representation sync

@@ -61,17 +61,19 @@ describe('settle: a counter per source', () => {
     const sub = host.engine.state.data.behaviors.isUpdating.subscribe((u) => {
       if (u) during = collectPending(engineSources(), false);
     });
-    const update = host.engine.build().toRoot().apply(CreateGroup, { label: 'g' }).commit();
+    const group = host.engine.build().toRoot().apply(CreateGroup, { label: 'g' });
+    const update = group.commit();
     // before the update starts (it is queued), its task covers the gap
     expect((await pendingNow()).pending).toContainEqual({ kind: 'task', label: 'Update Tree' });
     sub.unsubscribe();
     expect(during).toContainEqual({ kind: 'engine-update', label: 'engine state update' });
+    let done = false;
+    update.then(() => (done = true));
     const result = await host.settle();
     expect(result).toEqual({ settled: true, pending: [] });
-    await update;
-    expect(
-      host.engine.state.data.select(StateSelection.Generators.root.subtree().withTransformer(CreateGroup)).length,
-    ).toBe(1);
+    // settled means the update's work is done, not only that the update returned
+    expect(done).toBe(true);
+    expect(host.engine.state.data.cells.get(group.ref)?.status).toBe('ok');
   });
 
   it("the engine's task manager: a public count of tasks running", async () => {

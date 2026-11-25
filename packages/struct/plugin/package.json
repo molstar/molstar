@@ -1,6 +1,7 @@
 {
   "name": "@molstar/struct-plugin",
   "version": "6.0.0-dev.0",
+  "private": true,
   "type": "module",
   "description": "Struct*: the headless plugin over the Mol* plugin engine.",
   "license": "MIT",
