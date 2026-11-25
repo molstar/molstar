@@ -41,8 +41,8 @@ function story(setup: Setup) {
     else if (setup.menu) m.openMenu('preset');
     return (
       <MockFrame plugin={m.plugin} height="720px" notes={[...setup.notes, ...common]}>
-        <PresetsPanel mock={m} width={setup.width ?? 340} />
         <PresetsStage mock={m} initial={typeof setup.menu === 'string' ? setup.menu : undefined} />
+        <PresetsPanel mock={m} width={setup.width ?? 340} />
       </MockFrame>
     );
   });

@@ -36,8 +36,8 @@ function story(options: ConstructorParameters<typeof SnapshotsMock>[0], notes: r
     onCleanup(() => m.dispose());
     return (
       <MockFrame plugin={m.plugin} height="820px" notes={notes}>
-        <PanelView mock={m} width={width} />
         <Stage mock={m} />
+        <PanelView mock={m} width={width} />
       </MockFrame>
     );
   });

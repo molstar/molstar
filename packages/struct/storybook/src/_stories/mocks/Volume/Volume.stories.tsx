@@ -60,8 +60,8 @@ function story(options: VolumeMockOptions, notes: readonly string[], narrow = fa
     onCleanup(() => m.dispose());
     return (
       <MockFrame plugin={m.plugin} height="860px" width={narrow ? '200px' : '100%'} notes={notes}>
-        <VolumePanel mock={m} width={narrow ? 200 : 360} inspectorHeight={narrow ? 520 : 460} />
         {narrow ? null : <Stage mock={m} />}
+        <VolumePanel mock={m} width={narrow ? 200 : 360} inspectorHeight={narrow ? 520 : 460} />
       </MockFrame>
     );
   });

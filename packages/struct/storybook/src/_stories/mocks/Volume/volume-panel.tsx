@@ -537,7 +537,7 @@ export function VolumePanel(props: VolumePanelProps) {
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
       data-mock="volume-panel"
       data-scene-panel=""
-      data-tip-edge="right"
+      data-tip-edge="left"
       style={`display: flex; flex-direction: column; flex: none; width: ${props.width}px; max-width: 100%; min-height: 0; position: relative;`}
     >
       <Frame

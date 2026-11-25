@@ -473,7 +473,7 @@ export function ExportCard(props: ExportCardProps) {
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
       data-mock="export-card"
-      data-tip-edge="right"
+      data-tip-edge="left"
       style={`display: flex; flex-direction: column; flex: none; width: ${narrow ? '100%' : '380px'}; max-width: 100%; min-height: 0; background: var(--msui-surface); color: var(--msui-text); box-shadow: -1px 0 0 var(--msui-line);`}
     >
       <ViewFrame shell={shell} ref={id} def={def} placement="docked" onClose={() => props.onClose?.()} />

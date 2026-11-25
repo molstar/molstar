@@ -697,7 +697,7 @@ export function Panel(props: { mock: SnapshotsMock; width: number }) {
   return (
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="right"
+      data-tip-edge="left"
       data-snap-panel=""
       style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; position: relative; background: var(--msui-surface); box-shadow: -1px 0 0 var(--msui-line);`}
     >

@@ -243,7 +243,7 @@ export function PresetsPanel(props: { mock: PresetsMock; width: number; cardHeig
   return (
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="right"
+      data-tip-edge="left"
       style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; position: relative; background: var(--msui-surface); box-shadow: -1px 0 0 var(--msui-line);`}
     >
       <Frame

@@ -365,7 +365,7 @@ function HelpPanel(props: { mock: HelpMock }) {
   return (
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="right"
+      data-tip-edge="left"
       style={`width: ${props.mock.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--msui-surface); box-shadow: -1px 0 0 var(--msui-line);`}
     >
       <ViewFrame shell={shell} ref="help-mock" def={def} placement="docked" onClose={() => {}} />
@@ -407,8 +407,8 @@ export function HelpMockView(props: HelpMockOptions & { notes: readonly string[]
           if (mock.manager.handleKey(e)) e.preventDefault();
         }}
       >
-        <HelpPanel mock={mock} />
         <Stage mock={mock} />
+        <HelpPanel mock={mock} />
       </div>
     </MockFrame>
   );

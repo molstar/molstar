@@ -92,7 +92,7 @@ function AreaWell(props: {
 const storeIcon: Record<StoreItem['id'], IconName> = {
   settings: 'settings',
   keymap: 'keyboard',
-  layout: 'panel-left',
+  layout: 'panel-right',
   recents: 'history',
   presets: 'sliders-horizontal',
   sessions: 'save',
@@ -306,7 +306,7 @@ export function Panel(props: {
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
       data-mock={props.id}
-      data-tip-edge="right"
+      data-tip-edge="left"
       style={`display: flex; flex-direction: column; flex: none; width: ${props.width}; max-width: 100%; min-height: 0; background: var(--msui-surface); color: var(--msui-text); box-shadow: -1px 0 0 var(--msui-line);`}
     >
       <ViewFrame shell={shell} ref={props.id} def={def} placement="docked" onClose={props.onClose} />

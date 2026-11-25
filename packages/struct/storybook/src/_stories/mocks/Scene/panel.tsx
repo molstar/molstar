@@ -21,7 +21,7 @@ export function ScenePanel(props: { ctx: SceneCtx; width: number; inspectorHeigh
   return (
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
-      data-tip-edge="right"
+      data-tip-edge="left"
       data-scene-panel=""
       style={`width: ${props.width}px; flex: none; display: flex; flex-direction: column; min-height: 0; position: relative;`}
     >
@@ -68,8 +68,8 @@ export function SceneMock(props: SceneMockOptions & { notes: readonly string[]; 
   if (props.picked) plugin.commands.run('scene.pick', { node: props.picked });
   return (
     <MockFrame plugin={plugin} notes={props.notes} height={props.height ?? '760px'}>
-      <ScenePanel ctx={ctx} width={props.width ?? 340} />
       <Stage />
+      <ScenePanel ctx={ctx} width={props.width ?? 340} />
     </MockFrame>
   );
 }
