@@ -10,9 +10,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openContextMenu, openMenuBeside } from '../context-menu.js';
 
 afterEach(() => {
-  // A menu left open keeps its listeners on the document past its DOM (the files share a worker): closed first.
-  for (const menu of document.querySelectorAll('[role="menu"]')) {
+  // A menu left open keeps its dismiss layer, and its listeners on the document, past its DOM (the files share a
+  // worker, and a layer left claims the Escape of the next file's views): closed first. One Escape closes the
+  // innermost layer that claims it, which is not always the menu it was dispatched on (a root outside any UI root
+  // claims every key), so it repeats until no menu is left.
+  for (let menu = document.querySelector('[role="menu"]'), n = 0; menu && n < 50; n++) {
     menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    menu = document.querySelector('[role="menu"]');
   }
   document.body.innerHTML = '';
 });
