@@ -514,8 +514,8 @@ export interface StructCommandTable {
 
   // settings (preferences; no undo step)
   'settings.get': Cmd<{ area?: string }, object>;
-  /** An area per group of the Settings page: `device`, `layout`, `keys`, a feature's group. */
-  'settings.set': Cmd<{ area: 'device' | 'layout' | 'keys' | (string & {}); values: object }>;
+  /** An area per group of the Settings page: `device`, `layout`, a feature's group (keys: `behavior.update`). */
+  'settings.set': Cmd<{ area: 'device' | 'layout' | (string & {}); values: object }>;
 
   // storage
   'storage.list': Cmd<NoArgs, readonly { store: string; id?: string; bytes: number; time: number }[]>;

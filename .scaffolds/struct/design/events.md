@@ -43,9 +43,9 @@ is an `Observable`, reactive section 1). An event is for an occurrence: it has n
 interface StructEvents {
   // Pointer and keys, from every surface: the canvas, the scene panel, the sequence band, a host calling a command.
   readonly hover: Observable<HoverEvent>;        // also plugin.models.hover (the current target) for what is hovered now
-  readonly click: Observable<ClickEvent>;
+  readonly click: Observable<ClickEvent>;        // after the gesture behaviors ran: `command` says what ran
   readonly drag: Observable<DragEvent>;          // start, move, end of a drag the canvas did not claim; plugin.models.drag holds the one in progress
-  readonly key: Observable<KeyEvent>;            // keys the plugin's scope received and no binding took
+  readonly key: Observable<KeyEvent>;            // keys the plugin's scope received and no key behavior took
 
   // The document and the work.
   readonly command: Observable<CommandRunEvent>; // every run: id, args, origin, result (ok or code), duration
@@ -87,7 +87,7 @@ interface HoverEvent {
 }
 interface ClickEvent extends HoverEvent {
   count: 1 | 2;                        // 2: the second click of a double click
-  command: string | undefined;         // the command the binding ran, if any
+  command: string | undefined;         // the command a gesture behavior started, if any (the first, if several)
 }
 ```
 
@@ -124,13 +124,16 @@ subscriber, equal values not told); the event is each occurrence.
 - **Cost**: the states exist always (one value each, updated in place when unobserved: no allocation); the events
   allocate only when observed (below).
 
-### Changing behavior: bindings and commands, not interception
+### Changing behavior: bindings are a behavior, not interception
 
-Events are **observe-only**: a listener cannot stop the plugin's own reaction. To change what a click does, a host
-changes the **binding** (`config.bindings`: gesture × surface × modifiers → a command, or none; ux-principles'
-interaction matrix is its default) and listens to `click` to run its own command or code. Why: every effect stays a
-command (recorded, undoable, the same in Node), the order of listeners never matters, and the default UI and a custom
-UI see the same behavior. The binding table is configuration (§parametrized): a key is
+Events are **observe-only**: a listener cannot stop the plugin's own reaction. What a gesture does is a **behavior**
+([composition.md](composition.md), Behaviors): `core.behavior.pointer-bindings`, triggered by every pointer gesture on
+every surface before its event, its params the **binding table** (gesture × surface × modifiers → a command, or none;
+ux-principles' interaction matrix is its default). A host changes a binding by an `update` of that table at run time
+or a patch of its params in the spec's `overrides`, switches the behavior off, or replaces it by id with its own (a
+host's tool that decides per click), and listens to `click` for anything else. Why: every effect stays a command
+(recorded, undoable, the same in Node), the order of listeners never matters, the default UI and a custom UI see the
+same behavior, and a host's change is one `update`, not a re-creation. The table (§parametrized): a key is
 `<surface>.<gesture>[+<modifiers>][@<mode>]`, its value a command id, `null` to do nothing. Its default is
 ux-principles' interaction matrix, with the two click modes (`config.interaction.clickMode`, `interact` at start):
 
@@ -148,7 +151,10 @@ ux-principles' interaction matrix, with the two click modes (`config.interaction
 }
 ```
 
-A binding names the gesture's command only; a surface without a mode has no `@mode` key.
+A binding names the gesture's command only; a surface without a mode has no `@mode` key. A binding to a command the
+composition lacks (the minimal plugin has no selection feature) is skipped, one info issue at register (EC-390). The
+mode is read when the gesture comes (`models.selection.mode`), not a trigger. Keys are the same kind of behavior,
+`core.behavior.keys` ([commands.md](commands.md), Keys).
 
 ### Cost: nothing when nobody listens
 
@@ -210,11 +216,15 @@ export async function exampleEvents(plugin: StructPlugin) {
     .pipe(filter((e) => e.surface === 'canvas' && !!e.target))
     .subscribe((e) => e.target && myPanel.open(e.target));
 
-  // Replacing what a click does: bindings, then listen.
+  // Replacing what a click does: the bindings behavior's table patched in the spec, then listen.
   const plugin2 = await createStructPlugin({
     ...DefaultStructPluginSpec(),
-    config: {
-      bindings: { 'canvas.click@interact': null, 'canvas.click@select': null, 'canvas.dblclick': 'focus.set' },
+    overrides: {
+      'core.behavior.pointer-bindings': {
+        params: {
+          table: { 'canvas.click@interact': null, 'canvas.click@select': null, 'canvas.dblclick': 'focus.set' },
+        },
+      },
     },
   });
   plugin2.on('click', (e) => e.target && plugin2.commands.run('my-ext.inspect', { target: e.target }));
@@ -248,7 +258,7 @@ reacts to them). **Precedent**: a desktop toolkit's signals, which draw nothing 
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `config.bindings` | the interaction matrix (ux-principles.md), keyed by surface, gesture, modifiers and click mode | behavior changes through commands, not interception | a host's table; `null` per gesture |
+| `core.behavior.pointer-bindings` | on; `table`: the interaction matrix (ux-principles.md), keyed by surface, gesture, modifiers and click mode | behavior changes through commands, not interception; one `update` changes it | a host's table (`update`, or a patch in `overrides`); `null` per gesture; off; a host's behavior in its place |
 | `config.events.doubleClick` | `immediate` (each click runs at once, then the double) | a click answers at once; the double click's focus only adds to it | `wait` (a click waits the double-click time and runs only if no second follows) |
 | `config.events.delivery` | `sync` (after the plugin's own reaction) | a listener reads consistent models | — (shape) |
 | `config.events.hoverPerFrame` | on (one hover event per frame from the canvas) | the pointer moves faster than frames | every pointer move |
@@ -268,8 +278,9 @@ reacts to them). **Precedent**: a desktop toolkit's signals, which draw nothing 
 
 - plugin-context.md: `StructPlugin` has `events` and `on`; guardrail 4 (one bridge file is the only rxjs); the hover
   guard runs with and without a listener; the bridge is a replacement-list row until the move.
-- composition.md: `StructFeature.events` (an extension's declared events); `config.bindings`.
-- ux-principles.md: the interaction matrix is the default of `config.bindings`.
+- composition.md: `StructFeature.events` (an extension's declared events); the bindings behavior among the default
+  behaviors (Behaviors).
+- ux-principles.md: the interaction matrix is the default table of `core.behavior.pointer-bindings`.
 - [selection.md](selection.md): `Target`, the type events carry.
 - [interaction.md](interaction.md): the pipeline, the label providers the `label` field reads, granularity per
   gesture, highlight channels.
@@ -297,6 +308,6 @@ that decides, plus `when` on commands, cover it without interception; carried if
 |---|---|
 | States for what is, events for what happened | plugin › Events |
 | `plugin.events`, `plugin.on`, payloads with `Target` and `loci()` | plugin › Events › Pointer |
-| Observe-only; bindings change behavior | plugin › Events › Bindings |
+| Observe-only; bindings are a behavior and change what a gesture does | plugin › Events › Bindings |
 | Nothing allocated when unobserved | plugin › Performance |
 | One bridge file until the engine moves; the move later | plugin › Engine bridge; the move itself design-only (a migration recorded in `.v6/plans/breaking-v6-changes.md`) |

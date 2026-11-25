@@ -401,9 +401,12 @@ config item now its params. Each has a Configuration row in that design.
 | `snapshots.behavior.stop-audio-on-step` | event `snapshot`, `applied` | `audio.stop` | none | off | markdown.md |
 | `annotation.behavior.offer-on-load` | event `loaded`, origin `person` | `annotation.offer` | none | on | formats.md |
 | `core.behavior.keep-light` | event `history` (committed, undone, redone) | `session.save { to: 'restore' }` (output; the store debounces) | none | off; the app's `?restore` on | persistence.md |
+| `core.behavior.pointer-bindings` | gestures `*`: every surface, before the event | the table's command for the gesture, surface, modifiers and click mode | `table`: the interaction matrix | on | events.md |
+| `core.behavior.keys` | keys `*`: every scope | the keymap's command for the key in the nearest scope | `table`: none over the commands' `shortcut`s | on | commands.md |
 
 Why these defaults: each keeps what the designs agreed before behaviors (the old config item's default), so nothing a
-person sees changes; only who can change it, and how, does.
+person sees changes; only who can change it, and how, does. One behavior per table (bindings, keys), its params the
+table, so a host's change is one `update`.
 
 ### Lazy features and extensions
 

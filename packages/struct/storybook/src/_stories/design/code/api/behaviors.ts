@@ -131,7 +131,17 @@ export interface StructBehaviorTable {
   'annotation.behavior.offer-on-load': Record<never, never>;
   /** Off (the app's `?restore` on): each history step runs `session.save { to: 'restore' }`. */
   'core.behavior.keep-light': Record<never, never>;
+  /** On: each pointer gesture, on every surface, runs the table's command. */
+  'core.behavior.pointer-bindings': { table: Bindings };
+  /** On: each key, in the nearest scope, runs the keymap's command. */
+  'core.behavior.keys': { table: KeyTable };
 }
+
+/** The gesture bindings: `<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id, `null` to do nothing. */
+export type Bindings = Readonly<Record<string, string | null>>;
+
+/** The keys over the commands' `shortcut`s: a command id → a key, a list of keys, `null` for none. */
+export type KeyTable = Readonly<Record<string, string | readonly string[] | null>>;
 
 export type BehaviorId = keyof StructBehaviorTable & string;
 export type BehaviorParams<K extends BehaviorId> = StructBehaviorTable[K];
@@ -145,6 +155,8 @@ export declare const BackgroundFollowsUi: StructBehavior<BehaviorParams<'look.be
 export declare const StopAudioOnStep: StructBehavior<BehaviorParams<'snapshots.behavior.stop-audio-on-step'>>;
 export declare const OfferAnnotationsOnLoad: StructBehavior<BehaviorParams<'annotation.behavior.offer-on-load'>>;
 export declare const KeepLightRestore: StructBehavior<BehaviorParams<'core.behavior.keep-light'>>;
+export declare const PointerBindings: StructBehavior<BehaviorParams<'core.behavior.pointer-bindings'>>;
+export declare const Keys: StructBehavior<BehaviorParams<'core.behavior.keys'>>;
 
 /** `plugin.behaviors`: typed helpers over the `behavior.*` commands (each a `view` run, never undone). */
 export interface StructBehaviors {

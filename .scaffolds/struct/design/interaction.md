@@ -44,8 +44,10 @@ scene row / band / summary / command ──► Target ────────�
 - **Picking** is the engine's (one pick per frame per view, `config.interaction.pickPerFrame`), turned into a `Target` at the
   bridge; with no canvas (headless) hover comes only from surfaces and commands (`hover.set`, `highlight.set`), and the
   pipeline below it is the same, so it is tested in Node.
-- **Click** goes through the bindings (events.md: `config.bindings`, whose default is ux-principles.md's interaction
-  matrix): the binding's command runs with the click's target, then `plugin.events.click` fires with the command it ran.
+- **Click** goes through the bindings behavior (`core.behavior.pointer-bindings`, events.md; its table's default is
+  ux-principles.md's interaction matrix): the gesture reaches it first, the binding's command runs with the click's
+  target, then `plugin.events.click` fires with the command it ran. A host's own gesture behavior runs after it, in
+  registration order; a host that wants a click to do only its own thing patches the table or replaces the behavior.
   The bindings read the click mode (`models.selection.mode`): in Interact a plain click focuses and a modifier
   selects; in Select a plain click selects and a double click focuses (ux-principles.md, 2). Shift+click extends and
   Cmd/Ctrl+click toggles in both modes and on every surface.
@@ -256,8 +258,9 @@ the hover and highlight channels, and on touch the label after a press and hold.
 
 ## Consequences
 
-- events.md: `HoverEvent.label` is the joined lines; `ClickEvent.command` the binding's command.
-- composition.md: `StructFeature.labels`; `config.bindings`; the `config.interaction.*` items.
+- events.md: `HoverEvent.label` is the joined lines; `ClickEvent.command` the command the bindings behavior started.
+- composition.md: `StructFeature.labels`; `core.behavior.pointer-bindings` among the default behaviors; the
+  `config.interaction.*` items.
 - commands.md: `hover.set`, `highlight.set`, `highlight.clear`, `highlight.mark`, `highlight.unmark` with the shapes
   above (`tone` on `mark`), `selection.set-granularity`.
 - extensions.md, Model Archive: the PAE pane's crosshair, box and cell click as above.

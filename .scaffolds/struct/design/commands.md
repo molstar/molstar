@@ -123,7 +123,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `view` | `open` (`{ view, section?, context? }`: a tab, a card or a stage pane, at a section; the rail's presses), `show-section` (`{ view, section }`: a section expanded, the selection bar's Color), `back` (`{}`: a card or a pane in the panel's place returns to the panel), `close` (`{ pane }`: its marks cleared), `pop-out` (`{ pane }`), `dock` (`{ pane }`: a stage pane floating over the canvas, or back in the panel's place), `expand`, `fullscreen`, `reset-layout`, `show-tabs`, `next-theme`; every caller (the rail, Back, a host's own rail) runs these, never a step | view | F-SHELL-5…8, F-SHELL-17, F-CMD-6, F-THEME-1 |
 | `export` | `image` (an `ImageRequest`, [canvas.md](canvas.md): `size` a preset or `{ width, height, unit?: 'px' \| 'mm' \| 'in', dpi? }`, `crop`, `overlays: { axes?, scale?, legend? }`; `dryRun` answers the size, the tiles and the frame without rendering), `copy-image`, `viewport` (output), `load-viewport` (view) | output | F-EXPORT-2…12 |
 | `history` | `undo`, `redo`, `go` (`{ step }`: History's Undo to and Redo to) | history | F-HIST-1 |
-| `settings` | `get` (read), `set` (`{ area, values }`, an area per group of the Settings page: device preferences, layout, keys; a key remap is a `set` of `keys` and the keymap follows; no undo step; the look of a view is `canvas.set`, representation quality the scene's look) | view | F-SET-1…3 |
+| `settings` | `get` (read), `set` (`{ area, values }`, an area per group of the Settings page: device preferences, layout, a feature's group; a key remap is `behavior.update` of `core.behavior.keys`; no undo step; the look of a view is `canvas.set`, representation quality the scene's look) | view | F-SET-1…3 |
 | `behavior` | `list` (read), `register` (`{ behavior, params? }`: a host's code, never `safe`), `update` (`{ id, params }`: checked by its params), `set-enabled` (`{ id, on }`), `unregister` (`{ id }`), `reset` (`{ id? }`: the composition's on/off and params, the kept preference forgotten); [composition.md](composition.md), Behaviors | view (preferences; no undo step) | F-COMPOSE-9 |
 | `storage` | `list` (read), `forget` (one kept item; forgetting Settings resets the running values), `clear` (Forget everything: the only one that asks) | view | F-STORE-1…7 |
 | `help` | `show` | view | F-CMD-14 |
@@ -481,8 +481,8 @@ interface StructCommandTable {
 
   // settings (preferences; no undo step)
   'settings.get': Cmd<{ area?: string }, object>;
-  /** An area per group of the Settings page: `device`, `layout`, `keys`, a feature's group. */
-  'settings.set': Cmd<{ area: 'device' | 'layout' | 'keys' | (string & {}); values: object }>;
+  /** An area per group of the Settings page: `device`, `layout`, a feature's group (keys: `behavior.update`). */
+  'settings.set': Cmd<{ area: 'device' | 'layout' | (string & {}); values: object }>;
 
   // behavior (preferences; no undo step): composition.md, Behaviors
   'behavior.list': Cmd<NoArgs, readonly BehaviorInfo[]>;
@@ -700,10 +700,14 @@ size), result, timing (F-LOG-1). The kept record of runs (F-HIST-6) is deferred;
 - **On the command**: `shortcut` (one key or a list: the menu's mod+K and shift+mod+P, `camera.back`'s B and alt+←)
   and `scope` (`@molstar/ui`'s keymap and scopes). Scopes here: `global`, `canvas` (the stage has focus),
   `panel:<tab id>`; the nearest scope wins, and one that cannot run never swallows the global one (EC-20).
-- **Three layers**, last wins: the command's default, the host's (`StructPluginSpec.config.keybindings`, `null` removes
-  a key), the person's remaps (a remap is `settings.set` of the `keys` area, kept through the storage port, and the
-  keymap follows; garbage or a throwing store keeps nothing, EC-22). Keys are the plugin's (DOM-free); the viewer
-  forwards keydowns to `manager.handleKey`. Only the focused viewer reacts (EC-240).
+- **The keys are a behavior**, `core.behavior.keys` ([composition.md](composition.md), Behaviors): triggered by every
+  key in the plugin's scopes, it runs the command the keymap gives (the nearest scope's); its params are the table
+  (`table`: command id → a key, a list of keys or `null`), what differs from the commands' `shortcut`s. **Three layers**,
+  last wins: the command's default (`shortcut`), the host's (a patch of the table in `overrides`, or an `update`;
+  `null` removes a key), the person's remaps (a remap is `behavior.update` of the table, kept in the `keymap` store,
+  and the keymap follows; garbage or a throwing store keeps nothing, EC-22). Keys are the plugin's (DOM-free); the
+  viewer forwards keydowns to the plugin's key stream. Only the focused viewer reacts (EC-240). A key the behavior did
+  not take is a `key` event (events.md).
 - **A conflict names the command that runs** (the nearest scope, then the last layer), in Help and at the remap.
 - **Help** lists the keys by area and scope with a search over keys and titles; the engine's camera bindings are read
   from the engine, never copied (`Mocks/Help`).
@@ -810,7 +814,7 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `config.keybindings` | none | the host's layer over the defaults | — |
+| `core.behavior.keys` | on; `table`: none (the commands' `shortcut`s) | the host's layer and the person's remaps over the defaults, one `update` each | a host's table (`update`, or a patch in `overrides`); a key `null`; off (no keys) |
 | `config.history.limit`, `config.history.maxCheckpointBytes` | plugin-context.md's | one owner | — |
 | `config.targets.languages` and the default language | [selection.md](selection.md)'s | target fields read queries in these | — |
 | `viewerSpec.menu.browseDelayMs` | 80 ms (`@molstar/ui`) | preview where the highlight rests | any |

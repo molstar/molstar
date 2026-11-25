@@ -56,8 +56,8 @@ interface StructStorage {
 
 | Store | What | Written | Budget (configured) | Eviction |
 |---|---|---|---|---|
-| `settings` | the settings that differ from defaults | on change, debounced | 64 KB | none (fails with a code past it) |
-| `keymap` | remaps | on change | 16 KB | none |
+| `settings` | the settings that differ from defaults; each behavior's on/off and params that differ from the composition's (`behaviors.<id>`) | on change, debounced | 64 KB | none (fails with a code past it) |
+| `keymap` | remaps: the keys behavior's table where it differs from the composition's | on change | 16 KB | none |
 | `layout` | docks, sizes, pins, open tabs; each stage pane's place (docked or floating) and floating box; the snapshot list's view (compact or expanded) (not in the embedded layout) | on change, debounced | 16 KB | none |
 | `presets` | saved looks (presets.md, data presets); removed and exported in Settings › Storage (`preset.remove-saved`, `preset.export`) | by the person's command | 100 items, 2 MB | none (fails with a code) |
 | `sessions` | sessions saved in the browser (the tree form, held files included up to the budget) | by `session.save({ to: 'storage' })` | 20 items, 500 MB | none (fails with a code, the hint to download) |

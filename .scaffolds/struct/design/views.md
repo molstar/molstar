@@ -609,7 +609,9 @@ narrow).
 ### Settings (optional) and Canvas settings
 
 Settings (foot tab, F-SET-1 to F-SET-3, F-STORE-3): grouped forms, one group a `settings.set` area (Appearance,
-Camera, Interaction, Performance, Viewer, Behaviors, Advanced), extensions' settings sections, then the Storage view
+Camera, Interaction, Performance, Viewer, Advanced) and Behaviors (every behavior of `models.behaviors`: its label and
+description, a switch, its params' form folded, what it runs on, Reset; a failed one says why, its switch turns it on
+again; `behavior.*`), extensions' settings sections, then the Storage view
 (what this browser keeps, its saved presets with Remove and Export, Forget, Forget everything: `storage.list`,
 `storage.forget`, `storage.clear`). Only Forget everything asks (inline, once); forgetting Settings resets the running
 values to their defaults. Representation quality is not a device setting: it is the scene's look (Scene's Component
@@ -653,8 +655,9 @@ Basics (load, select, focus, commands, undo), the command keys by area and scope
 reset, give a key, conflicts listed first), the canvas bindings as a table by mode (F-CMD-12 to F-CMD-14). A search in
 the view's toolbar (a fill view with `ViewToolbar` over its scroll) matches the keys and the Basics (titles, aliases,
 keys as shown). A conflict names the command that runs ("only the first that can run takes it"). A remap is
-`settings.set { keys }` and the keymap follows it, so a remap is kept like any preference. The canvas bindings are read
-from the engine, never written by hand; they are not remappable. **Mock**: `Mocks/Help` (keys, search, a conflict,
+`behavior.update` of the keys behavior's table and the keymap follows it, so a remap is kept like any preference. The
+canvas's camera gestures are read from the engine, never written by hand, and are not remappable; the click bindings by
+mode are read from the bindings behavior's table (a host changes them; Help does not). **Mock**: `Mocks/Help` (keys, search, a conflict,
 remapping, canvas bindings).
 
 ### History and Log (optional)

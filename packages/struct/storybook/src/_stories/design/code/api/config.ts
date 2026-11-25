@@ -25,9 +25,6 @@ export type ConfigPatch<T> = {
         : T[K];
 };
 
-/** The gesture bindings: `<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id, `null` to do nothing. */
-export type Bindings = Readonly<Record<string, string | null>>;
-
 export interface StructPluginConfig {
   settle: {
     /** 30,000; `Infinity` waits for ever. */
@@ -65,10 +62,6 @@ export interface StructPluginConfig {
     /** 8 runs deep from one occurrence: a behavior whose runs trigger behaviors stops before it loops. */
     maxDepth: number;
   };
-  /** The host's key layer over the commands' defaults; `null` removes a key. Default none. */
-  keybindings: Readonly<Record<string, string | readonly string[] | null>>;
-  /** The interaction matrix (the ux-principles design), keyed by surface, gesture, modifiers and click mode. */
-  bindings: Bindings;
   events: {
     /** 'immediate': each click runs at once, then the double. */
     doubleClick: 'immediate' | 'wait';
