@@ -349,6 +349,8 @@ export function defaultCanvas3DParams(): Partial<Canvas3DProps> {
       mode: 'orthographic',
       helper: {
         axes: { name: 'off', params: {} },
+        // a screenshot draws no gizmos: the scale line off beside the axes (its type requires it since v6's scale line)
+        scale: { name: 'off', params: {} },
       },
       stereo: {
         name: 'off',

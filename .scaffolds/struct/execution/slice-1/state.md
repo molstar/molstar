@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `7c0987e0a`
+Branch: `struct-viewer`   Head: `20b8feffa`
 
 ## Where it stands
 
@@ -15,7 +15,6 @@ recommended (listed in `gaps.md`), GATE 3 deferred, FINALIZE prepared for the au
 plan), not closed.
 
 Running (started 2026-11-25):
-- ADAPTER (`struct/adapter`, fast): the real plugin in the Storybook; the MolViewSpec stories (item 4).
 - CMD (`struct/cmd`, strong): started after DATA's merge.
 - SEQ (`struct/seq`, strong): started after CANVAS's merge (`@molstar/seqx-viewer` added to the plugin first).
 
