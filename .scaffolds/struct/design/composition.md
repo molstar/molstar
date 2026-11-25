@@ -351,6 +351,43 @@ interface BehaviorInfo {
   a behavior only follows an occurrence. Why: switching either off would leave the plugin inconsistent, not behaving
   differently.
 
+**Features over behaviors**: a feature is a bundle of models, commands and the behaviors it registers by default
+(`StructFeature.behaviors`); the spec composes them, and the host's spec changes them by id.
+
+```ts
+// Overrides are typed by the ids the composition can have: the built-in features', commands' and behaviors' (the
+// behavior table, which an extension extends as it does the command table). An unknown id does not compile.
+type StructOverrides =
+  & { [K in BehaviorId]?: null | StructBehavior<BehaviorParams<K>> | { enabled?: boolean; params?: Partial<BehaviorParams<K>> } }
+  & { [K in BuiltInFeatureId]?: null | Partial<StructFeature> }
+  & { [K in `${string}.command.${string}`]?: null | Partial<StructCommand> };
+
+const plugin = await createStructPlugin({
+  ...DefaultStructPluginSpec(),
+  overrides: {
+    'camera.behavior.frame-on-load': { params: { when: 'every-load' } },  // a patch of its defaults
+    'focus.behavior.on-switch': null,                                     // removed: never registered, not listed
+    'core.behavior.pointer-bindings': MyBindings,                         // replaced: same id, same params' type
+  },
+});
+```
+
+- **The composed list**: each feature's behaviors in the spec's order, then extensions', then a host's at run time;
+  that order is the registration order every trigger delivers in. An override replaces in place.
+- **`overrides[id]`**, as for places: `null` removes it (never registered, not listed: a host that wants it switchable
+  patches `enabled: false` instead); a behavior with the same id replaces it, keeping its place and its params' type
+  (other params are another behavior: a new id, the old one removed); `{ enabled?, params? }` patches its defaults (the
+  person's kept preference applies over them). An id nobody registers fails creation (EC-221), except a lazy
+  extension's, checked against its stub's `behaviors`.
+- **An extension** lists its behaviors in `behaviors`, or registers them in `init` through its narrow context
+  (`ctx.behaviors.register`: its own only, owner the extension); they are unregistered with it. A lazy extension's
+  behaviors register when it loads; a trigger never loads it (only a command, a file, a session or a view does).
+- **A feature's own code never reacts on its own**: `init` wires (settle sources, run guards, checkpoint levels, the
+  bridge), and every reaction that runs a command is a behavior in its list. Why: the author's "the features could
+  still be an abstraction over the behaviors"; a host sees, switches and replaces every reaction the same way.
+- **`Feature.with(options)` and params apart**: options narrow what a feature has (formats, presets, types), fixed at
+  creation; a behavior's params tune what it does, changed at run time.
+
 ### Lazy features and extensions
 
 - **A stub is enough to compose** (F-COMPOSE-5): its commands are listed in the menu (greyed until loaded only if
@@ -652,8 +689,9 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
   `@molstar/struct-viewer` imports only the plugin's public surface (a lint rule).
 - Each extension package gains `src/struct-plugin.ts` and `src/struct-viewer.tsx` entries in place of today's viewer
   entries ([extensions.md](extensions.md)).
+- Each built-in feature's reactions are behaviors in its `behaviors` list; `init` keeps only wiring (Behaviors).
 - Tests (Tests share one composition): the minimal and default compositions created headless, every feature left
-  out once (the rest still creates), every lazy stub checked against its loaded extension, a session saved by the
+  out once (the rest still creates), every default behavior switched off once and replaced once (the rest works), every lazy stub checked against its loaded extension, a session saved by the
   default opened by the minimal and saved again unchanged, the app's `compose.ts`.
 - Edge cases covered: EC-11, EC-12, EC-54, EC-57, EC-140…142, EC-202, EC-209, EC-220…222, EC-240…245.
 
