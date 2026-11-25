@@ -68,12 +68,15 @@ Anything else that mutates a transform breaks invariant 4 (README) and the versi
 to `currentTree` directly counts too; it is not reset by `asImmutable()`. The reconciler reads it (reconcile.md §2).
 
 `apply` adds a node (a decorator transformer is inserted instead: between the node and its children, which move to it);
-`apply` on a decorated node applies to the end of its decorator chain. `update`, `updateState`, `tag`, `dependsOn`,
-`delete`, `insert`.
+`apply` on a decorated node applies to the end of its decorator chain. `update`, `updateState`, `tag`, `untag`,
+`dependsOn`, `delete`, `insert`. `tag` adds tags and `untag` removes them (tags the node lacks are ignored; none left is
+no tags): with `update` in one builder, a node's params and tags are replaced in one edit. Why `untag`: a tag that
+carries a value (a component's target) is replaced, not only added to.
 
 `getTree()`: when the state's tree is no longer `sourceTree` (another update ran since the builder was made), the
-builder's actions (adds, inserts, deletes, and the params, tags, `dependsOn` and flags each edit set) are applied again
-to the current tree, and `sourceTree` becomes the builder's own tree (so the commit takes the whole-tree diff).
+builder's actions (adds, inserts, deletes, and the params, tags added and removed, `dependsOn` and flags each edit set)
+are applied again to the current tree, and `sourceTree` becomes the builder's own tree (so the commit takes the
+whole-tree diff).
 
 State flags: a builder's tree is a snapshot, and flag writes (`updateCellState`) keep `state.tree`'s identity, so they
 do not rebase it. The `State` logs its flag writes (`flagLog`: ref → flag → write number and value); a builder commit

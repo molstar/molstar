@@ -61,6 +61,24 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: not an origin
   await plugin.commands.run('history.undo', {}, { origin: 'somewhere' });
 
+  // The scene's commands (plugin › Scene): their args and results typed.
+  // @ts-expect-error: `scene.set-visibility` needs `visible`
+  await plugin.commands.run('scene.set-visibility', { node: 'x' });
+  // @ts-expect-error: `component.add` needs its target
+  await plugin.api.component.add({ label: 'x' });
+  // @ts-expect-error: a model is an index
+  await plugin.api.structure.setModel({ structure: 's', model: '1' });
+  // @ts-expect-error: a projection is perspective or orthographic
+  await plugin.api.camera.setProjection({ projection: 'fisheye' });
+  // @ts-expect-error: `representation.update` needs its path
+  await plugin.api.representation.update({ ref: 'r', value: 1 });
+  const added = await plugin.api.component.add({ target: 'ligand' });
+  if (added.ok) void added.value?.ref;
+  const described = await plugin.commands.run('scene.describe');
+  if (described.ok) void described.value?.length;
+  // The models are typed: the scene's nodes.
+  void plugin.models.scene.roots.value[0]?.kind;
+
   // A group's scope runs typed too.
   await plugin.commands.group('Two', async ({ run }) => {
     // @ts-expect-error: `history.go` needs its `step` inside a group too

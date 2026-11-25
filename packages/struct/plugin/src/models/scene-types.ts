@@ -1,0 +1,143 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The scene model's public shapes (plugin › Scene): the nodes derived from the engine's state tree, their facts, the
+// kind registry, components as targets, the custom-property lifecycle. Plain data: nothing here holds the engine.
+
+import type { ReadonlyState } from '@molstar/core/reactive';
+
+/** A scene node's id: the engine cell's ref. */
+export type Ref = string;
+
+/** A report tied to a node (plugin › Reporting's issue shape). */
+export interface SceneIssue {
+  readonly code: `struct.${string}`;
+  readonly severity: 'info' | 'warning' | 'error';
+  readonly message: string;
+  readonly hint?: string;
+  readonly source?: string;
+}
+
+export type SceneNodeKind =
+  | 'structure'
+  | 'component'
+  | 'representation'
+  | 'volume'
+  | 'volume-representation'
+  | 'shape'
+  | 'particles'
+  | 'particles-representation'
+  | 'particles-cell'
+  | 'measurement'
+  | 'sequence'
+  | 'looks'
+  /** A lazy group's rows (`children(structure, 'entities')`): not cells. */
+  | 'entity'
+  | 'chain'
+  | `ext:${string}`;
+
+/** A node of the scene: a structure, component, representation, volume, …, or an extension's kind. */
+export interface SceneNode {
+  /** The cell's ref: stable across saves, opens and switches. A lazy group's row: `<structure>/<group>/<key>`. */
+  readonly id: Ref;
+  readonly kind: SceneNodeKind;
+  /** The scene parent (hidden cells are skipped). */
+  readonly parent?: Ref;
+  /** Its group under a structure ('components', 'other', 'entities'), from its kind. */
+  readonly group?: string;
+  /** The plain label; a collision suffix is the view's (`sceneDisplayLabels`). */
+  readonly label: string;
+  /** 'preset:<id>', an MVS node's ref, an extension's. */
+  readonly tags: readonly string[];
+  /** The cell's own eye (plugin › Scene › Visibility). */
+  readonly visible: boolean;
+  readonly state: 'ok' | 'pending' | 'error';
+  readonly error?: SceneIssue;
+  /** A row whose data comes from a service. */
+  readonly fetch?: { readonly state: 'fetching' | 'failed'; readonly label: string };
+  /** The command that opens its view. */
+  readonly opens?: string;
+  /** Moves each time the node's derivation changes: caches key on it. */
+  readonly version: number;
+}
+
+/** Counts and kinds of a structure, computed lazily and cached by version (plugin › Scene › Facts). */
+export interface SceneFacts {
+  readonly atoms: number;
+  readonly residues: number;
+  readonly chains: readonly { readonly id: string; readonly label: string; readonly entity: string }[];
+  readonly entities: readonly { readonly id: string; readonly label: string; readonly kind: string }[];
+  readonly ligands: readonly { readonly name: string; readonly label: string; readonly count: number }[];
+  readonly models: number;
+}
+
+export interface SceneGroupState {
+  readonly state: 'idle' | 'pending' | 'ready';
+  readonly count?: number;
+}
+
+/** The rule that chose the current structures (F-STRUCT-8). */
+export type CurrentRule = 'named' | 'focused' | 'selection' | 'visible';
+
+/** `plugin.models.scene`. */
+export interface SceneModel {
+  /** Structures (by trajectory), volumes, shapes, particles, measurements. */
+  readonly roots: ReadonlyState<readonly SceneNode[]>;
+  node(id: Ref): ReadonlyState<SceneNode | undefined>;
+  /** The children of a node; with `group`, that group's (a lazy group computed on first read). */
+  children(id: Ref, group?: string): ReadonlyState<readonly SceneNode[]>;
+  facts(id: Ref): ReadonlyState<SceneFacts | 'pending'>;
+  /** A lazy group's state. */
+  group(id: Ref, group: string): ReadonlyState<SceneGroupState>;
+  /** The current structures (F-STRUCT-8, `config.scene.current.rule`). */
+  readonly current: ReadonlyState<readonly Ref[]>;
+  /** The kind registry. */
+  readonly kinds: ReadonlyState<readonly SceneKind[]>;
+}
+
+/** A read-only view of an engine cell, as a kind matches it. */
+export interface CellView {
+  readonly ref: Ref;
+  /** The transformer's id ('ms-plugin.structure-component', 'anvil:membrane'). */
+  readonly transformer: string;
+  readonly params: object;
+  /** The tree parent. */
+  readonly parent: Ref | undefined;
+  /** The structure the cell hangs from, when it does (the nearest structure-kind ancestor, itself excluded). */
+  readonly structureRef: Ref | undefined;
+  /** The type of the cell's object ('Structure', 'Structure 3D'); empty while it has none. */
+  readonly objectType: string;
+  /** The object's label, or the transformer's name while it has none. */
+  readonly objectLabel: string;
+}
+
+/** Which cells become which nodes (`StructFeature`'s kinds, an extension's scene row). */
+export interface SceneKind {
+  readonly kind: SceneNodeKind;
+  match(cell: CellView): boolean;
+  /** Where the node sits: a ref; `skip-to-parent`, the nearest ancestor that is a node; undefined, a root. */
+  parent(cell: CellView): Ref | 'skip-to-parent' | undefined;
+  label(cell: CellView): string;
+  facts?(cell: CellView): SceneFacts;
+  /** Under a structure: 'components', 'other', … */
+  readonly group?: string;
+  /** The command id that opens its view. */
+  opens?(cell: CellView): string | undefined;
+}
+
+export type PropertyStatus =
+  | { readonly state: 'absent' }
+  | { readonly state: 'computing'; readonly progress?: number }
+  | { readonly state: 'ready' }
+  | { readonly state: 'failed'; readonly issue: SceneIssue };
+
+/** `plugin.models.properties`: custom properties per structure, attached on demand (plugin › Properties). */
+export interface PropertiesModel {
+  status(structure: Ref, property: string): ReadonlyState<PropertyStatus>;
+  /** Attaches it if absent; resolves when ready or failed. */
+  ensure(structure: Ref, property: string, options?: { signal?: AbortSignal }): Promise<PropertyStatus>;
+  cancel(structure: Ref, property: string): void;
+}
