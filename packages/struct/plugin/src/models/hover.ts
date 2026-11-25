@@ -1,0 +1,336 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `plugin.models.hover` (plugin › Interaction): one hover target from every surface, per surface and view, with the
+// last surface's as `current`. A canvas hover is compared with the current one at the hover level by indices, and on a
+// change its slot is updated in place: its `target`, `lines` and `label` are made when read, and an event object only
+// when someone listens (plugin › Performance: the plugin's part of the hover path allocates nothing).
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { PluginContext } from '@molstar/plugin/context';
+import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
+import type { ModifierKeys } from '../behaviors/types.js';
+import type { HoverEvent, InteractionSurface } from '../events/types.js';
+import {
+  applyGranularity,
+  NoPick,
+  type PickKey,
+  pickTarget,
+  samePick,
+  structureRef,
+  writePickKey,
+} from '../selection/pick.js';
+import { countsOf, type StructTargetReader } from '../selection/reader.js';
+import type { Counts, Granularity, ResolvedTarget, Target } from '../selection/types.js';
+import { type LabelContext, type LabelLine, type LabelRegistry, lineText } from './hover-labels.js';
+
+/** What is hovered on a surface: updated in place; its target, lines and label made when read. */
+export interface HoverState {
+  readonly surface: InteractionSurface;
+  readonly viewId?: string;
+  /** Atoms of structures (a ref and exact atoms for a pick). */
+  readonly target: Target | undefined;
+  /** The label lines, highest first (the registry's). */
+  readonly lines: readonly LabelLine[];
+  /** The lines as plain text, one a line. */
+  readonly label: string;
+}
+
+/** `plugin.models.hover`. */
+export interface StructHoverModel {
+  /** The last surface's hover, or none. */
+  readonly current: ReadonlyState<HoverState | undefined>;
+  /** A surface's (and view's) own hover. */
+  on(surface: InteractionSurface, viewId?: string): ReadonlyState<HoverState | undefined>;
+}
+
+/** Told on every write: the slot is the same object, changed in place. */
+const Always = () => false;
+const NoModifiers: ModifierKeys = { shift: false, alt: false, control: false, meta: false };
+
+export interface HoverModelOptions {
+  readonly engine: PluginContext;
+  readonly targets: StructTargetReader;
+  readonly labels: LabelRegistry;
+  /** Where the hover event goes (the pointer input's). */
+  readonly events: { wants(kind: 'hover'): boolean; emit(kind: 'hover', e: object): void };
+  readonly granularity: () => Granularity;
+  readonly numbering: 'auth' | 'label';
+  readonly viewId: string;
+}
+
+/** What a hover is of: a pick (the canvas's atoms, at a level) or a given target. */
+interface Source {
+  readonly options: HoverModelOptions;
+  pick: StructureElement.Loci | undefined;
+  level: Granularity;
+  given: Target | undefined;
+}
+
+function targetOf(s: Source): Target | undefined {
+  if (s.given) return s.given;
+  return s.pick ? pickTarget(s.options.engine, s.pick, s.level) : undefined;
+}
+
+function lociOf(s: Source, target: Target | undefined): StructureElement.Loci | undefined {
+  if (s.pick) return applyGranularity(s.pick, s.level);
+  if (!target) return undefined;
+  try {
+    for (const l of s.options.targets.resolveLoci(target).loci.values())
+      if (!StructureElement.Loci.isEmpty(l)) return l;
+  } catch {
+    // a target that no longer resolves: no atoms
+  }
+  return undefined;
+}
+
+/** The lines of a target: resolved once, each provider given the resolution and the atoms on request. */
+function linesOf(s: Source, target: Target | undefined, surface: InteractionSurface): LabelLine[] {
+  if (!target) return [];
+  const o = s.options;
+  let resolved: ResolvedTarget;
+  let loci: StructureElement.Loci | undefined;
+  if (s.pick) {
+    loci = applyGranularity(s.pick, s.level);
+    const ref = structureRef(o.engine, loci.structure);
+    if (ref === undefined) return [];
+    const count: Counts = countsOf(loci);
+    const bundle = (target.select as { bundle: StructureElement.Bundle }).bundle;
+    resolved = { target, key: '', byStructure: new Map([[ref, { bundle, count }]]), count, rule: 'named' };
+  } else {
+    try {
+      resolved = o.targets.resolve(target);
+    } catch {
+      return [];
+    }
+  }
+  const ctx: LabelContext = {
+    numbering: o.numbering,
+    surface,
+    loci: (ref) => {
+      if (loci && (ref === undefined || resolved.byStructure.has(ref))) return loci;
+      if (ref === undefined) return (loci ??= lociOf(s, target));
+      const one = o.targets.resolveLoci({ structures: [ref], select: target.select }).loci.get(ref);
+      return one && !StructureElement.Loci.isEmpty(one) ? one : undefined;
+    },
+  };
+  return o.labels.lines(resolved, ctx);
+}
+
+/** A surface's hover: one object, written in place. */
+class HoverSlot implements HoverState, Source {
+  readonly key: PickKey = NoPick();
+  pick: StructureElement.Loci | undefined = undefined;
+  level: Granularity = 'residue';
+  given: Target | undefined = undefined;
+  #version = 0;
+  #targetAt = -1;
+  #target: Target | undefined = undefined;
+  #linesAt = -1;
+  #lines: readonly LabelLine[] = [];
+  #labelAt = -1;
+  #label = '';
+  readonly state = new State<HoverState | undefined>(undefined, Always);
+
+  constructor(
+    readonly options: HoverModelOptions,
+    readonly surface: InteractionSurface,
+    readonly viewId: string | undefined,
+  ) {}
+
+  /** Raised by every write: what is cached is made again when read. */
+  changed() {
+    this.#version++;
+  }
+
+  get target(): Target | undefined {
+    if (this.#targetAt !== this.#version) {
+      this.#target = targetOf(this);
+      this.#targetAt = this.#version;
+    }
+    return this.#target;
+  }
+
+  get lines(): readonly LabelLine[] {
+    if (this.#linesAt !== this.#version) {
+      this.#lines = linesOf(this, this.target, this.surface);
+      this.#linesAt = this.#version;
+    }
+    return this.#lines;
+  }
+
+  get label(): string {
+    if (this.#labelAt !== this.#version) {
+      this.#label = this.lines.map(lineText).join('\n');
+      this.#labelAt = this.#version;
+    }
+    return this.#label;
+  }
+
+  get hovered(): boolean {
+    return this.pick !== undefined || this.given !== undefined;
+  }
+}
+
+/** A hover event: one object, holding what it was of; its target and label made when read. */
+class HoverEventObject implements HoverEvent, Source {
+  #target: Target | undefined | null = null;
+  #label: string | undefined = undefined;
+  constructor(
+    readonly options: HoverModelOptions,
+    readonly surface: InteractionSurface,
+    readonly pick: StructureElement.Loci | undefined,
+    readonly level: Granularity,
+    readonly given: Target | undefined,
+    readonly modifiers: ModifierKeys,
+    readonly buttons: number,
+    readonly button: number,
+    readonly viewId?: string,
+    readonly page?: readonly [x: number, y: number],
+  ) {}
+
+  get target(): Target | undefined {
+    if (this.#target === null) this.#target = targetOf(this);
+    return this.#target;
+  }
+
+  get label(): string {
+    return (this.#label ??= linesOf(this, this.target, this.surface).map(lineText).join('\n'));
+  }
+
+  loci(): StructureElement.Loci | undefined {
+    return lociOf(this, this.target);
+  }
+}
+
+export class HoverModel implements StructHoverModel {
+  readonly #o: HoverModelOptions;
+  readonly #slots = new Map<string, HoverSlot>();
+  readonly #current = new State<HoverState | undefined>(undefined, Always);
+  readonly #probe: PickKey = NoPick();
+  /** The canvas's own slot (the main view): the hover path's, made once. */
+  readonly #canvas: HoverSlot;
+  #last: HoverSlot | undefined;
+  #version = 0;
+  /** Told after every change, the states first (the highlight channel). */
+  onChange: (() => void) | undefined = undefined;
+
+  readonly current: ReadonlyState<HoverState | undefined>;
+
+  constructor(options: HoverModelOptions) {
+    this.#o = options;
+    this.current = this.#current.asReadonly;
+    this.#canvas = this.#slot('canvas', options.viewId);
+  }
+
+  on(surface: InteractionSurface, viewId?: string): ReadonlyState<HoverState | undefined> {
+    return this.#slot(surface, viewId).state.asReadonly;
+  }
+
+  /** The current hover's atoms (the 3D mark's), or none. */
+  loci(): StructureElement.Loci | undefined {
+    const s = this.#last;
+    return s?.hovered ? lociOf(s, s.target) : undefined;
+  }
+
+  /** Raised by every change: a mark written at one need not be written again. */
+  get version(): number {
+    return this.#version;
+  }
+
+  /**
+   * The canvas's hover, from the engine (the hover path): compared at the hover level by indices; on a change the slot
+   * is written in place, the states told, then the event made only when someone listens.
+   */
+  fromEngine(e: InteractivityManager.HoverEvent): void {
+    const l = e.current.loci;
+    const pick = StructureElement.Loci.is(l) && !StructureElement.Loci.isEmpty(l) ? l : undefined;
+    const level = this.#o.granularity();
+    const slot = this.#canvas;
+    writePickKey(this.#probe, pick, level);
+    if (slot.given === undefined && slot.level === level && samePick(this.#probe, slot.key)) return;
+    slot.key.structure = this.#probe.structure;
+    slot.key.owner = this.#probe.owner;
+    slot.key.index = this.#probe.index;
+    slot.pick = pick;
+    slot.level = level;
+    slot.given = undefined;
+    this.#publish(slot);
+    const r = this.#o.events;
+    if (r.wants('hover')) {
+      const page = e.page as unknown as readonly [number, number] | undefined;
+      r.emit(
+        'hover',
+        new HoverEventObject(
+          this.#o,
+          'canvas',
+          pick,
+          level,
+          undefined,
+          e.modifiers,
+          e.buttons,
+          e.button,
+          slot.viewId,
+          page,
+        ),
+      );
+    }
+  }
+
+  /** A hover a surface or a host sets (`hover.set`): `undefined` leaves. False when it is the hover already. */
+  set(surface: InteractionSurface, target: Target | undefined, viewId?: string): boolean {
+    const slot = this.#slot(surface, viewId);
+    if (!target && !slot.hovered) return false;
+    if (target && slot.given && JSON.stringify(slot.given) === JSON.stringify(target)) return false;
+    writePickKey(slot.key, undefined, 'element');
+    slot.pick = undefined;
+    slot.given = target;
+    this.#publish(slot);
+    const r = this.#o.events;
+    if (r.wants('hover'))
+      r.emit('hover', new HoverEventObject(this.#o, surface, undefined, slot.level, target, NoModifiers, 0, 0, viewId));
+    return true;
+  }
+
+  /** A target's label as text (a click event's `label`). */
+  labelOf(target: Target, surface: InteractionSurface): string {
+    const s: Source = { options: this.#o, pick: undefined, level: 'element', given: target };
+    return linesOf(s, target, surface).map(lineText).join('\n');
+  }
+
+  /** Every surface's hover left (a surface's only, when named). */
+  clear(surface?: InteractionSurface): boolean {
+    let changed = false;
+    for (const slot of this.#slots.values())
+      if ((surface === undefined || slot.surface === surface) && slot.hovered)
+        changed = this.set(slot.surface, undefined, slot.viewId) || changed;
+    return changed;
+  }
+
+  dispose(): void {
+    this.onChange = undefined;
+  }
+
+  #slot(surface: InteractionSurface, viewId?: string): HoverSlot {
+    const key = viewId === undefined ? surface : `${surface}\u0000${viewId}`;
+    let s = this.#slots.get(key);
+    if (!s) this.#slots.set(key, (s = new HoverSlot(this.#o, surface, viewId)));
+    return s;
+  }
+
+  /** The state first (the slot, or none), then `current`, then the channel. */
+  #publish(slot: HoverSlot) {
+    slot.changed();
+    this.#version++;
+    const value = slot.hovered ? slot : undefined;
+    slot.state.set(value);
+    if (value) this.#last = slot;
+    else if (this.#last === slot) this.#last = undefined;
+    this.#current.set(this.#last);
+    this.onChange?.();
+  }
+}

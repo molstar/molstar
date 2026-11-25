@@ -37,9 +37,12 @@ export interface Source {
 
 /** A change made outside any run: the host's (the UI theme, a port). */
 export const HostSource: Source = { scope: { origin: 'host' }, depth: 0 };
-const PersonSource: Source = { scope: { origin: 'person' }, depth: 0 };
+/** A person's gesture (a pointer, a key): what the pointer events are emitted with. */
+export const PersonScope: RunScope = { origin: 'person' };
+const PersonSource: Source = { scope: PersonScope, depth: 0 };
 
 export function sourceOf(scope: RunScope | undefined): Source {
+  if (scope === PersonScope) return PersonSource;
   return scope ? { scope, depth: typeof scope.depth === 'number' ? scope.depth : 0 } : HostSource;
 }
 
@@ -263,11 +266,16 @@ export class BehaviorRegistry {
 
   // --- Delivery ----------------------------------------------------------------------------------------------------
 
-  /** Whether anyone would hear an occurrence of `kind`: an event object is made only then. */
+  /** Whether anyone would hear an occurrence of `kind`: an event object is made only then (allocates nothing). */
   wants(kind: string): boolean {
     if (this.#listeners.get(kind)?.size) return true;
-    for (const e of this.#entries.values()) if (e.live?.events.some(([k]) => k === kind)) return true;
-    return false;
+    return this.#behaviorsWant(kind);
+  }
+
+  /** A host listener of `kind` threw: said in the log, the others still hear (EC-383). */
+  threw(kind: string, e: unknown): void {
+    const code = 'struct.behavior.listener-threw';
+    this.#o.report({ code, severity: 'error', message: codeMessage(code, { kind, message: messageOf(e) }) });
   }
 
   /** A host's listener: hears each occurrence after the behaviors, or as it comes inside a group. */
@@ -283,17 +291,19 @@ export class BehaviorRegistry {
    * behaviors when it commits (EC-391); any other's, a beside run's, at once.
    */
   emit(kind: string, event: unknown, scope: RunScope | undefined, held = false): void {
-    const source = sourceOf(scope);
-    if (held && this.#held) this.#queue.push([kind, event, source]);
-    else this.#deliver(kind, event, source);
+    if (this.#behaviorsWant(kind)) {
+      const source = sourceOf(scope);
+      if (held && this.#held) this.#queue.push([kind, event, source]);
+      else this.#deliver(kind, event, source);
+    }
     const set = this.#listeners.get(kind);
+    // a set's own iteration (no copy on the hover path): one removed meanwhile is skipped, one added is heard
     if (set)
-      for (const fn of [...set]) {
+      for (const fn of set) {
         try {
           fn(event);
         } catch (e) {
-          const code = 'struct.behavior.listener-threw';
-          this.#o.report({ code, severity: 'error', message: codeMessage(code, { kind, message: messageOf(e) }) });
+          this.threw(kind, e);
         }
       }
   }
@@ -371,6 +381,14 @@ export class BehaviorRegistry {
   }
 
   // --- Inside ------------------------------------------------------------------------------------------------------
+
+  #behaviorsWant(kind: string): boolean {
+    for (const e of this.#entries.values()) {
+      const events = e.live?.events;
+      if (events) for (let i = 0; i < events.length; i++) if (events[i][0] === kind) return true;
+    }
+    return false;
+  }
 
   #entry(id: string): Entry {
     const e = this.#entries.get(id);
@@ -598,6 +616,7 @@ export class BehaviorRegistry {
         return this.#o.commands().group(label, fn, hooks, { ...options, signal, origin, scope });
       }) as StructBehaviorContext['group'],
       report: (issue) => this.#o.report({ source: id, ...issue }),
+      hasCommand: (command) => this.#o.commands().commands.value.some((c) => c.id === command),
     };
   }
 

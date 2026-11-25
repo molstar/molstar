@@ -59,7 +59,9 @@ seam over the assets port, the link guard, `models.hostsPrompt`) and `settings` 
 `settings.*` and `storage.*`) follow `core` in both specs: the read policy and the preferences are always there. A
 built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
 run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
-context lists the composed built-ins (`composed`): the settings areas are their `settings` params.
+context lists the composed built-ins (`composed`): the settings areas are their `settings` params, and every composed
+part's label lines (`labels`), and has the pointer input (`input`). `hover` (plugin › Interaction) is in the default
+spec only: the minimal one has no hover.
 
 ### Parts
 
@@ -180,10 +182,10 @@ behaving differently.
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------ | --- |
 | `core.behavior.keep-light`          | event `history`; steps while a keep runs kept once after it, when it read an older history                                                     | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none               | off |
 | `scene.behavior.properties-on-load` | state `scene`: a structure never seen before, not brought back by a history replay (`history.restoring`); to the `loaded` event with the loads | `structure.compute-properties` (a commit)                                                           | `properties`: none | off |
+| `core.behavior.pointer-bindings`    | gesture `*`: every surface, before its event                                                                                                   | the table's command for the gesture (plugin › Events › Bindings)                                    | `table` (matrix)   | on  |
 | `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                | `focus.set` of `focus.lost`                                                                         | none               | off |
 
-The rest (frame on load, pointer bindings, keys, tiles, the background following the UI, audio, annotations) register
-with their features.
+The rest (frame on load, keys, tiles, the background following the UI, audio, annotations) register with their features.
 
 ## Lifecycle
 
@@ -225,7 +227,8 @@ process-wide parts are plugin › Lifetime's.
 
 - **One file, `src/engine/bridge.ts`, is the only rxjs** in the plugin (lint). It subscribes to the engine's streams and
   feeds the plugin's own states and streams (`@molstar/core/reactive`): the data tree's changes, the updating flag, the
-  tasks, the log, coded errors, the canvas's events. Why: the engine moves off rxjs later; then only this file changes.
+  tasks, the log, coded errors, the canvas's events, and its interaction (hover, click, drag, key: `followInput`, the
+  engine's own event objects passed as they are). Why: the engine moves off rxjs later; then only this file changes.
 - **One write per engine state update**: cell events during an update (the data tree's `isUpdating`) are collected and
   written as one `EngineDataChange` (`changed`, `removed`, `revision`) when it ends; a transaction is one update; a
   change outside an update (a cell's state set) is one write. Why: derived models recompute once per update, not once
@@ -630,6 +633,9 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.behavior.conflict`              | issue     | Behaviors {ids} all took {what}                                         | two gesture behaviors took one gesture: both ran, said once (EC-383)                                                           |
 | `struct.behavior.shadowed`              | issue     | "{id}" does not get {key}: "{by}" takes it first                        | a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)                                                |
 | `struct.behavior.listener-threw`        | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
+| `struct.binding.missing-command`        | issue     | Pointer bindings skipped, their commands not composed: {bindings}       | pointer bindings naming commands the composition lacks: one issue at register, again when an update changes the set (EC-390)   |
+| `struct.label.slow`                     | issue     | Label line "{id}" over {budget} ms {times} times: off for this session  | a label provider past `config.interaction.labels.budgetMs` three hovers in a row                                               |
+| `struct.label.threw`                    | issue     | The label line "{id}" failed: {message}                                 | a label provider threw: its line is left out of that hover, said once per provider                                             |
 
 ## Errors
 
@@ -681,6 +687,7 @@ quiescence signal, so each source is listed:
 | every built-in keyword on 1,000,000 atoms (1CBS repeated), once compiled; again a lookup                   | under a frame (16 ms); hydrogens, non-standard 50 ms; ligand 160 ms; backbone 250 ms; sidechain 300 ms (atom-by-atom engine queries); 0.5 ms again | heavy, quick at 10,000 (`selection/_test/scale.test.ts`)                       | protein 1.2, ligand 63, non-standard 20, hydrogens 21, backbone 85, sidechain 96 ms |
 | two `selection.toggle` runs of a residue with 1,000,000 atoms selected                                     | ≤ 3× with one atom per unit (as many units); ≤ 2 ms                                                                                                | heavy, quick at 10,000 (same file)                                             | 0.45 ms (0.77 ms with one atom per unit)                                            |
 | a session of 2,000 cells and 20 steps: save, open, translate a v5 one                                      | ≤ 2 s each (Node)                                                                                                                                  | heavy, quick at 200 cells and 3 steps (`session/_test/scale.test.ts`)          | save 88–163 ms, open 54–79 ms, translate 74–113 ms; 225 kB                          |
+| the hover path, the plugin's part (from the engine's hover event on; 1CBS, 200 moves onto new residues)    | 0 B a move with no listener; one object (the event) with one                                                                                       | perf tier (`features/hover/_test/hover.quick.ts`)                              | 0 B; 114.6 B (288 B through the engine's rxjs subject)                              |
 | a preset's facts of a real structure; the catalog's builds on them                                         | ≤ 250 ms (off the frame) at 1,000,000 atoms; ≤ 16 ms                                                                                               | heavy, quick at 10,000 (`features/look/_test/build.test.ts`)                   | within both bounds (heavy lane green)                                               |
 
 The startup and heap are each a fresh process of a production bundle (esbuild, Node), the bare engine's made from the
@@ -726,7 +733,16 @@ whole).
 | `config.selection.historySize`, `additions.limit`            | 10; 64                                                                                                                      |
 | `config.selection.saveNamed.onExisting`, `measureFrom`       | `'replace'`; `'additions'`                                                                                                  |
 | `config.selection.aroundRadius`                              | 5 Å                                                                                                                         |
-| `config.interaction.clickMode`, `granularity.select`         | `'interact'`; `'residue'` (the interaction feature owns the rest of `interaction`)                                          |
+| `config.interaction.clickMode`, `granularity.select`         | `'interact'`; `'residue'` (the selection's; the rest of `interaction` is the interaction's, `src/events/config.ts`)         |
+| `config.interaction.granularity.hover`, `focus`              | `'residue'`; `'residue'` (plugin › Interaction › Granularity)                                                               |
+| `config.interaction.granularity.measure`, `lasso`            | `'element'`; `'residue'`                                                                                                    |
+| `config.interaction.clickSlopPx`                             | 4 px; 10 on touch (`pointer`, `touch`)                                                                                      |
+| `config.interaction.labels.maxLines`, `formats`, `budgetMs`  | 6; `text`, `html`, `markdown`; 2 ms                                                                                         |
+| `config.interaction.labels.delayMs`, `priority`              | the core's 0, the extensions' 120 ms; each provider's own                                                                   |
+| `config.interaction.channels.<name>.priority`, `.color`      | hover 50, link 45, preview 40, measurement 35, search 30, marks 10; the theme's                                             |
+| `config.interaction.marks.tones`                             | the theme's two                                                                                                             |
+| `config.interaction.touch.holdMs`, `hover`, `plot.click`     | 400; `'hold'`; `'select'` (the viewer's)                                                                                    |
+| `config.events.doubleClick`, `doubleClickMs`                 | `'immediate'`; 300                                                                                                          |
 | `config.focus.history.limit`, `radius`, `frame`              | 10; 5 Å; on                                                                                                                 |
 | `config.session.form`, `maxHeldBytes`, `include`             | `'auto'` (an archive when a file is held); 1 GiB; every level                                                               |
 | `config.session.stepForm`, `fullRatio`                       | `'patch'`; 0.5 of the base's nodes                                                                                          |
@@ -971,31 +987,131 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
 
 ## Interaction
 
-_HOVER writes this section._
+One hover target for every surface (`src/models/hover.ts`, the `hover` feature: `plugin.models.hover`,
+`plugin.models.highlight`, the label registry, the `hover.*` and `highlight.*` commands, all `transient`, `safe`, never
+a step). The canvas's hover reaches it through the pointer input (plugin › Events › Pointer); a surface without a canvas
+pointer (a scene row, the sequence band, a plot's crosshair) or a host sets it with
+`hover.set { target | null, surface? }` (`surface` default `command`); `hover.clear { surface? }` leaves one or all.
+Headless the pipeline is the same below the pick, so it is tested in Node. The minimal spec has no `hover` feature: no
+hover model, no hover events. Why: every surface reads one state; a surface never lights another directly.
+
+- **Per surface and view, written in place**: `on(surface, viewId?)` is that surface's state, `current` the last
+  surface's (none once it leaves). A hover is one object per surface, its `target`, `lines` and `label` made when read
+  and kept until the next change; the state is told on each change with the same object. A canvas move is compared with
+  the current one at the hover level by indices (structure, unit or model, residue or atom index), so a move within the
+  residue changes nothing. A pick's target is exact atoms (`bundle`, `structureHash`) of its structure's scene ref.
+- **Order**: the state first, then `current`, then the `hover` channel, then the event (plugin › Events).
+- **Particles** (`HoverState.particle`, a provider's `particleLine`): not built (the particle lists' lane).
 
 ### Channels
 
-_HOVER writes this section._
+`plugin.models.highlight`: `channels` (a map by channel; `hover` read live from the hover model, the others set by
+`highlight.set { channel, target }`, cleared by `highlight.clear { channel? }`) and `marks` (by owner:
+`highlight.mark { owner, target, tone?, dim? }`, one mark per tone, a new one of a tone replacing it;
+`highlight.unmark { owner, target? }`). A channel is written only when its target changes (`changed: false` otherwise).
+2D surfaces light rows from both, each channel's color `config.interaction.channels.<name>.color` (unset: the theme's),
+a mark's tones `config.interaction.marks.tones`. **In 3D one highlight** (the engine has one mark): the channel of the
+highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40, measurement 35, search
+30, marks 10) draws it, written to the engine's highlight manager once a frame (a microtask, however many changes came;
+a settle source while pending) and only when what wins changed. Selection is not a channel (plugin › Selection).
 
 ### Granularity
 
-_HOVER writes this section._
+The level a pick is made a target at, per gesture: `config.interaction.granularity.hover`, `select` (the selection
+model's level when composed, its toolbar's), `focus`, `measure`, `lasso` (residue, residue, residue, element, residue).
+Secondary structure is a residue until the engine has the level. A coarse level the hover compares by its unit or model
+(a move inside it can count as a new target: a label more, never a wrong one).
 
 ### Labels
 
-_HOVER writes this section._
+One registry (`src/models/hover-labels.ts`): each composed part's `StructFeature.labels` in the composed order, highest
+`priority` first (`config.interaction.labels.priority` by id over a provider's own), the engine's label manager as one
+provider below them (`engine.labels`, `html`) until its providers are ported. The core's
+(`src/features/hover/labels.ts`): `core.element` (an atom: its name, alt id, element), `core.residue` (its name and
+number in `config.targets.numbering`, the other numbering beside it when they differ; "12 residues"), `core.chain` (the
+chain in the numbering, the entity's description), `core.structure` (entry, model, operator; muted).
+
+- **A line says its format**: `text` (default), `html` (inline markup for `@molstar/ui`'s safe inline parser: its tags
+  only, the data escaped with `escapeHtml`), `markdown`. A format left out of `config.interaction.labels.formats` is
+  shown as its text (`lineText`: tags dropped, references decoded). `label` is the lines as text, one a line.
+- **A group's lines merge** into one ("Validation: clash; outlier"), at the first's place, a warning when one is.
+- **Bounded**: lines are made for the hovered target only, when read; a provider past
+  `config.interaction.labels.budgetMs` (2) is skipped for that hover, three in a row and it is off for the session
+  (`struct.label.slow`, once); one that throws is left out (`struct.label.threw`, once). A provider marked `core` is
+  read at once; a view reads the others after `config.interaction.labels.delayMs.extensions` (120 ms) of rest and cuts
+  at `maxLines` (6). The core's take under 0.1 ms for a residue (heavy lane, `features/hover/_test/hover.test.ts`).
+- **Shared with Seq\***: a residue's lines come from this registry (the structure link asks it), so the card and the 3D
+  label never disagree.
 
 ## Events
 
-_HOVER writes this section._
+`plugin.events` (`src/events/`): what happened, beside the models' states (what is). A stream per kind of
+`StructEventTable` (`command`, `history`, `hover`, `click`, `drag`, `key`, `issue`, `log`, `frame`, `canvas`, and what
+the areas add with `declare module`, `loaded` among them), and `ext[id][name]` for an extension's (`ext.<id>.<name>`).
+Each is `@molstar/core/reactive`'s `Observable`: `subscribe` and `pipe`, never `next`. `plugin.on(kind, fn, filter?)` is
+a `filter` and a listener in one call (`surface`, `button`, `modifiers`; a field the event lacks never passes),
+returning the unlisten. Why: a host observes the same occurrences the behaviors hear, typed, and changes nothing by
+listening.
+
+- **Opened with the first subscriber**, closed with the last: with none the registry hears nobody and no event object is
+  made (`wants`). Delivery is the registry's (plugin › Behaviors › Events): synchronous, the behaviors first.
+- **A subscriber that throws** is the plugin's log (`struct.behavior.listener-threw`), never the process-wide handler;
+  the others still hear.
+- **`dispose`** completes every stream; a subscribe after it completes at once.
+- **Sources**: `log` and `issue` from the log (each entry written, each issue reported); `canvas` from the views
+  (attached, detached); `frame` after the canvas drew, only while observed; the pointer kinds from the pointer input.
+  `session` and `snapshot` are not emitted yet (their areas' followups).
 
 ### Bindings
 
-_HOVER writes this section._
+`core.behavior.pointer-bindings` (the core's, on): every gesture on every surface reaches it before its event; its
+params are one table, `<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id, `null` for nothing. Gestures:
+`click`, `dblclick`, `click-empty` (a click on nothing), `drag`; modifiers `+alt`, `+mod` (Cmd or Ctrl), `+shift`,
+written in that order (a key is made canonical: `ctrl`, `cmd`, `meta` read as `mod`); the mode is the selection's
+(`models.selection.mode`, `config.interaction.clickMode` at start; `interact` without a selection). A gesture's binding
+is the first of: the surface's with the mode, the surface's, `*`'s with the mode, `*`'s. The command runs with the
+gesture's target (`{ target }`; `highlight.mark` with the surface as `owner`; a click on nothing with none). The default
+is the interaction matrix:
+
+| Key                         | Command            |
+| --------------------------- | ------------------ |
+| `canvas.click@interact`     | `focus.set`        |
+| `canvas.click@select`       | `selection.set`    |
+| `canvas.click-empty@select` | `selection.clear`  |
+| `canvas.dblclick`           | `focus.set`        |
+| `*.click+mod`               | `selection.toggle` |
+| `*.click+shift`             | `selection.extend` |
+| `sequence.click`            | `selection.set`    |
+| `sequence.dblclick`         | `focus.set`        |
+| `scene.dblclick`            | `focus.set`        |
+| `pae.click`                 | `selection.set`    |
+| `pae.drag`                  | `highlight.mark`   |
+
+- **A binding to a command the composition lacks is skipped**, one info issue naming them at register, again when an
+  update changes the set (`struct.binding.missing-command`, EC-390): the minimal spec's.
+- **A host changes what a gesture does** by `plugin.behaviors.update('core.behavior.pointer-bindings', { table })`
+  (merged by entry), a patch in `overrides`, switching it off, or a behavior of its own under the id; then listens to
+  `click`. Events are observe-only.
+- **The engine's own click behaviors** (select, focus and highlight on click) are not composed: a click acts once,
+  through the bindings.
 
 ### Pointer
 
-_HOVER writes this section._
+The pointer input (`src/events/input.ts`): the canvas's hover, click, drag and key through the bridge (`followInput`,
+the engine's interaction behaviors, their replayed values skipped), and a surface's gestures forwarded by the viewer
+(`input.gesture`, `input.keyInput`). Payloads carry the plugin's `Target` (JSON-safe, what commands take); `loci()`
+makes the engine's atoms on request; a pointer event's `label` is made when read.
+
+- **A click**: the bindings first (the command started), then `click` with `command` (the first a behavior started) and
+  `count`. A press whose release is `config.interaction.clickSlopPx` (4 px; 10 on touch) or more from where it was
+  pressed is no click (a surface that forwards `down`; the canvas's own threshold is the engine's, 4 px).
+- **A double click**: a second click on the same target (by pick at the select level, else by value) within
+  `config.events.doubleClickMs` (300), or a surface's `count: 2`. `config.events.doubleClick`: `immediate` (each click
+  runs at once, then the double's binding; the event's `command` the first of them) or `wait` (a click waits and runs
+  only if no second follows; the second runs the double's only).
+- **A drag** the canvas did not claim: the bindings' `drag`, then `drag` (`phase`).
+- **A key** (`mod+z` form, its scope): the nearest key behavior takes it (plugin › Behaviors); else `key`.
+- **Hover** goes to the hover feature when composed (plugin › Interaction).
 
 ## Canvas
 

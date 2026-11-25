@@ -51,6 +51,22 @@ export { StructCodeCatalog } from './reporting/codes.js';
 export { type CodedError, codedError, isCodedError, type StructCode } from './reporting/errors.js';
 export type { LogAction, LogContext, StructIssue, StructLogEntry } from './reporting/log.js';
 export type { FocusOptions, StructFocusModel } from './features/focus/index.js';
+export type {
+  CanvasEvent,
+  ClickEvent,
+  DragEvent,
+  EventFilter,
+  FrameEvent,
+  HoverEvent,
+  InteractionSurface,
+  KeyEvent,
+  StructEvents,
+  StructOn,
+} from './events/types.js';
+export type { LabelFormat } from './events/config.js';
+export { escapeHtml, type LabelContext, type LabelLine, type LabelProvider, lineText } from './models/hover-labels.js';
+export type { HoverState, StructHoverModel } from './models/hover.js';
+export type { HighlightChannel, HighlightMark, StructHighlightModel } from './models/highlight.js';
 export type { NamedSelection, SelectionEntry, StructSelectionModel } from './selection/model.js';
 export type {
   Address,
@@ -70,6 +86,7 @@ export {
   Core,
   DefaultStructPluginSpec,
   Focus,
+  Hover,
   Measurement,
   QueryLanguages,
   Selection,

@@ -1,0 +1,153 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `plugin.models.highlight` (plugin › Interaction › Channels): lit targets by channel (`hover` from the hover model,
+// `link`, `preview`, `search`, `measurement`, a host's own) and marks by owner, two tones. Every 2D surface lights
+// rows from both; in 3D one highlight mark (the engine has one), the channel of the highest priority drawing it,
+// written once a frame (`highlightMarks`). A channel is written only when its target changes.
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import type { Target } from '../selection/types.js';
+import type { HoverModel } from './hover.js';
+
+/** 'hover', 'link', 'preview', 'search', 'measurement', or a host's own. */
+export type HighlightChannel = 'hover' | 'link' | 'preview' | 'search' | 'measurement' | (string & {});
+
+export interface HighlightMark {
+  readonly target: Target;
+  readonly tone: 'primary' | 'secondary';
+  /** Dim what is outside the mark (a plot's box). */
+  readonly dim: boolean;
+}
+
+/** `plugin.models.highlight`. */
+export interface StructHighlightModel {
+  /** The channels' targets; `hover` is the hover model's current target, made when read. */
+  readonly channels: ReadonlyState<ReadonlyMap<HighlightChannel, Target>>;
+  /** The marks per owner. */
+  readonly marks: ReadonlyState<ReadonlyMap<string, readonly HighlightMark[]>>;
+}
+
+/** The channels as a map: the commanded ones and `hover`, read live from the hover model. */
+class ChannelMap implements ReadonlyMap<HighlightChannel, Target> {
+  constructor(
+    readonly own: Map<HighlightChannel, Target>,
+    private readonly hover: HoverModel,
+  ) {}
+
+  #hover(): Target | undefined {
+    return this.hover.current.value?.target;
+  }
+
+  get(key: HighlightChannel): Target | undefined {
+    return key === 'hover' ? this.#hover() : this.own.get(key);
+  }
+
+  has(key: HighlightChannel): boolean {
+    return this.get(key) !== undefined;
+  }
+
+  get size(): number {
+    return this.own.size + (this.hover.current.value ? 1 : 0);
+  }
+
+  *entries(): MapIterator<[HighlightChannel, Target]> {
+    const h = this.#hover();
+    if (h) yield ['hover', h];
+    yield* this.own.entries();
+  }
+
+  *keys(): MapIterator<HighlightChannel> {
+    for (const [k] of this.entries()) yield k;
+  }
+
+  *values(): MapIterator<Target> {
+    for (const [, v] of this.entries()) yield v;
+  }
+
+  [Symbol.iterator](): MapIterator<[HighlightChannel, Target]> {
+    return this.entries();
+  }
+
+  forEach(fn: (value: Target, key: HighlightChannel, map: ReadonlyMap<HighlightChannel, Target>) => void): void {
+    for (const [k, v] of this.entries()) fn(v, k, this);
+  }
+}
+
+const Always = () => false;
+const same = (a: Target, b: Target) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+export class HighlightModel implements StructHighlightModel {
+  readonly #map: ChannelMap;
+  readonly #channels: State<ReadonlyMap<HighlightChannel, Target>>;
+  readonly #marks = new State<ReadonlyMap<string, readonly HighlightMark[]>>(new Map());
+  readonly channels: ReadonlyState<ReadonlyMap<HighlightChannel, Target>>;
+  readonly marks: ReadonlyState<ReadonlyMap<string, readonly HighlightMark[]>>;
+  /** Raised by every change of a commanded channel or a mark. */
+  version = 0;
+
+  constructor(readonly hover: HoverModel) {
+    this.#map = new ChannelMap(new Map(), hover);
+    // one map, changed in place: told on every write (the hover's from the hover model, without a new map)
+    this.#channels = new State<ReadonlyMap<HighlightChannel, Target>>(this.#map, Always);
+    this.channels = this.#channels.asReadonly;
+    this.marks = this.#marks.asReadonly;
+  }
+
+  /** The hover changed: the `hover` channel is told (the same map). */
+  hoverChanged(): void {
+    this.#channels.set(this.#map);
+  }
+
+  /** The commanded channels (not `hover`). */
+  get own(): ReadonlyMap<HighlightChannel, Target> {
+    return this.#map.own;
+  }
+
+  set(channel: HighlightChannel, target: Target): boolean {
+    const now = this.#map.own.get(channel);
+    if (now && same(now, target)) return false;
+    this.#map.own.set(channel, target);
+    this.version++;
+    this.#channels.set(this.#map);
+    return true;
+  }
+
+  /** One channel, or every commanded channel. */
+  clear(channel?: HighlightChannel): boolean {
+    if (channel === undefined ? this.#map.own.size === 0 : !this.#map.own.delete(channel)) return false;
+    if (channel === undefined) this.#map.own.clear();
+    this.version++;
+    this.#channels.set(this.#map);
+    return true;
+  }
+
+  mark(owner: string, target: Target, tone: 'primary' | 'secondary' = 'primary', dim = false): boolean {
+    const list = this.#marks.value.get(owner) ?? [];
+    if (list.some((m) => m.tone === tone && m.dim === dim && same(m.target, target))) return false;
+    // one mark per tone: a new one of a tone replaces the old (a box dragged again)
+    const next = [...list.filter((m) => m.tone !== tone), { target, tone, dim }];
+    const map = new Map(this.#marks.value);
+    map.set(owner, next);
+    this.version++;
+    this.#marks.set(map);
+    return true;
+  }
+
+  /** An owner's marks, or its one mark of `target`. */
+  unmark(owner: string, target?: Target): boolean {
+    const list = this.#marks.value.get(owner);
+    if (!list) return false;
+    const next = target ? list.filter((m) => !same(m.target, target)) : [];
+    if (next.length === list.length) return false;
+    const map = new Map(this.#marks.value);
+    if (next.length) map.set(owner, next);
+    else map.delete(owner);
+    this.version++;
+    this.#marks.set(map);
+    return true;
+  }
+}
