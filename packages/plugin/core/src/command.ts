@@ -101,7 +101,7 @@ class PluginCommandManager {
     }
 
     this.inFlightCount++;
-    const done = this.pendingWork?.begin('command', 'engine command');
+    const done = this.pendingWork?.begin('command', instance.cmd.id);
     try {
       // TODO: should actions be called "asynchronously" ("setImmediate") instead?
       for (const a of actions) {

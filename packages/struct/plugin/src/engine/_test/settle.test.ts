@@ -96,7 +96,8 @@ describe('settle: a counter per source', () => {
     });
     // counted in the same tick as the dispatch: the action runs after an await
     expect(host.engine.commands.inFlight).toBe(1);
-    expect(collectPending(engineSources(), false)).toContainEqual({ kind: 'command', label: 'engine command' });
+    // named by its place in PluginCommands
+    expect(collectPending(engineSources(), false)).toContainEqual({ kind: 'command', label: 'engine State.Update' });
     await host.settle();
     expect(host.engine.commands.inFlight).toBe(0);
     await p;
@@ -152,8 +153,8 @@ describe('settle: a counter per source', () => {
     host.engine.pendingWork.schedule('an immediate', () => ran++);
     const cancel = host.engine.pendingWork.schedule('a timer', () => ran++, 10_000);
     expect((await pendingNow()).pending).toEqual([
-      { kind: 'engine-update', label: 'scheduled: an immediate' },
-      { kind: 'engine-update', label: 'scheduled: a timer' },
+      { kind: 'scheduled', label: 'an immediate' },
+      { kind: 'scheduled', label: 'a timer' },
     ]);
     cancel();
     await host.settle();
@@ -207,6 +208,13 @@ describe('settle: options', () => {
     });
     release();
     await run;
+  });
+
+  it('rejects with aborted when the signal aborted though nothing is pending', async () => {
+    const controller = new AbortController();
+    const settled = host.settle({ signal: controller.signal }).catch((e) => e);
+    controller.abort();
+    expect(await settled).toMatchObject({ code: 'aborted' });
   });
 
   it("rejects with aborted on the caller's signal", async () => {

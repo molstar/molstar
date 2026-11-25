@@ -22,6 +22,9 @@ class TaskManager {
   private currentContext: { ctx: RuntimeContext; refCount: number }[] = [];
   private running = 0;
 
+  /** `pendingWork`: where each run is counted as `task` while in flight. */
+  constructor(private readonly pendingWork?: PluginPendingWork) {}
+
   /** The runs in flight (`run` called and not finished), nested ones included. */
   get runningCount() {
     return this.running;
@@ -100,9 +103,6 @@ class TaskManager {
   dispose() {
     this.ev.dispose();
   }
-
-  /** `pendingWork`: where each run is counted as `task` while in flight. */
-  constructor(private readonly pendingWork?: PluginPendingWork) {}
 }
 
 namespace TaskManager {

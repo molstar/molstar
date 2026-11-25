@@ -7,7 +7,7 @@
 
 import { produce } from '@molstar/core/util/produce';
 import { List } from 'immutable';
-import { merge, Subscription } from 'rxjs';
+import { merge, type Observable, Subscription } from 'rxjs';
 import { debounceTime, filter, take, throttleTime } from 'rxjs/operators';
 import {
   Canvas3D,
@@ -125,6 +125,7 @@ export class PluginContext {
   readonly commands = new PluginCommandManager(this.pendingWork);
 
   private canvas3dInit = this.ev.behavior<boolean>(false);
+  private canvas3dAttached = this.ev.behavior<Canvas3D | undefined>(undefined);
   readonly behaviors = {
     state: {
       isAnimating: this.ev.behavior<boolean>(false),
@@ -171,6 +172,12 @@ export class PluginContext {
         filter((v) => !!v),
         take(1),
       ),
+      /**
+       * The canvas attached now, `undefined` while none is: each canvas attached (`initViewer`, `attachCanvas3d`, again
+       * after `detachCanvas3d`). A behavior that follows the canvas (its camera) follows this, not `initialized`, which
+       * tells only the first.
+       */
+      attached: this.canvas3dAttached as Observable<Canvas3D | undefined>,
     },
   } as const;
 
@@ -178,10 +185,6 @@ export class PluginContext {
     this.initCanvas3dPromiseCallbacks = [res, rej];
   });
 
-  /**
-   * A canvas set by a subclass itself (not `initViewer`'s, e.g. a headless one): told as initialized, so what waits for
-   * it (`behaviors.canvas3d.initialized`, `canvas3dInitialized`: a behavior following the camera) does
-   */
   /**
    * What the canvas reports as failed, told the user (the log: a UI's notifications): GPU memory not got, a
    * representation the canvas updated itself (a new graphics context) failing, by the cell that owns it where one
@@ -205,9 +208,14 @@ export class PluginContext {
     );
   }
 
+  /**
+   * A canvas set by a subclass itself (not `initViewer`'s, e.g. a headless one) or attached: told as initialized, so
+   * what waits for it (`behaviors.canvas3d.initialized`, `.attached`, `canvas3dInitialized`) does
+   */
   protected canvas3dReady() {
     this.logCanvas3dFailures();
     this.canvas3dInit.next(true);
+    this.canvas3dAttached.next(this.canvas3d);
     this.pendingWork.schedule('canvas initialized', () => this.initCanvas3dPromiseCallbacks[0]());
   }
 
@@ -222,9 +230,19 @@ export class PluginContext {
     if (this.canvas3d) throw new Error('A canvas is already attached: detach it first');
     (this.canvas3dContext as Canvas3DContext | undefined) = canvas3dContext;
     (this.canvas3d as Canvas3D | undefined) = canvas3d;
-    this.followCanvas3d();
-    this.canvas3dReady();
-    addRepresentationsToCanvas(this);
+    try {
+      // a DOM context (a canvas element) can take screenshots; a headless one has its renderer's images
+      if (canvas3dContext.canvas) {
+        (this.helpers.viewportScreenshot as ViewportScreenshotHelper) = new ViewportScreenshotHelper(this);
+      }
+      this.followCanvas3d();
+      this.canvas3dReady();
+      addRepresentationsToCanvas(this);
+    } catch (e) {
+      // nothing half attached: the canvas is the caller's again, the scene as it was
+      this.detachCanvas3d();
+      throw e;
+    }
   }
 
   /**
@@ -237,6 +255,7 @@ export class PluginContext {
     if (!canvas3d) return undefined;
     const canvas3dContext = this.canvas3dContext;
     this.animationLoop.stop();
+    this.animationLoop.unfollowWake();
     for (const s of this.canvasSubs) s.unsubscribe();
     this.canvasSubs = [];
     removeRepresentationsFromCanvas(this, canvas3d);
@@ -244,6 +263,7 @@ export class PluginContext {
     (this.canvas3dContext as Canvas3DContext | undefined) = undefined;
     (this.helpers.viewportScreenshot as ViewportScreenshotHelper | undefined) = undefined;
     this.canvas3dInit.next(false);
+    this.canvas3dAttached.next(undefined);
     return { canvas3d, canvas3dContext };
   }
 
@@ -525,6 +545,7 @@ export class PluginContext {
       (this.canvas3dContext as Canvas3DContext) = canvas3dContext;
       (this.canvas3d as Canvas3D) = Canvas3D.create(this.canvas3dContext!);
       this.canvas3dInit.next(true);
+      this.canvas3dAttached.next(this.canvas3d);
       let props = this.spec.canvas3d;
 
       const backgroundColor = Color(0xfcfbf9);

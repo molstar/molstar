@@ -13,10 +13,11 @@ import type { Representation } from '@molstar/graphics/repr/representation';
 import { PluginStateObject } from '@molstar/plugin/state/objects';
 import { type CanvasHost, headlessCanvasHost } from '../canvas-host.js';
 import { createEngineHost, type EngineHost } from '../host.js';
+import { EngineViews } from '../views.js';
 import { load1cbs, MinimalParts } from './fixture.js';
 
 /** A canvas host whose canvas records what the engine gives it (a real one: the native GL test below). */
-function standInHost() {
+function standInHost(options?: { failAdd?: boolean }) {
   const added: Representation.Any[] = [];
   const removed: Representation.Any[] = [];
   let disposed = 0;
@@ -32,7 +33,10 @@ function standInHost() {
     wake: subject(),
     didDraw: new BehaviorSubject(0),
     isIdle: true,
-    add: (r: Representation.Any) => added.push(r),
+    add: (r: Representation.Any) => {
+      if (options?.failAdd) throw new Error('no GPU memory');
+      added.push(r);
+    },
     remove: (r: Representation.Any) => removed.push(r),
     update: () => {},
     commit: () => {},
@@ -121,6 +125,27 @@ describe('views: attach after load, detach', () => {
     // the failed attach does not count against the limit
     const view = await host.views.attach(standInHost().host);
     view.dispose();
+  });
+});
+
+describe('views: a failed attach', () => {
+  it('the engine refuses the canvas: struct.view.attach-failed, the canvas disposed, nothing attached', async () => {
+    const failing = standInHost({ failAdd: true });
+    const error = await host.views.attach(failing.host).catch((e) => e);
+    expect(error).toMatchObject({ code: 'struct.view.attach-failed', detail: 'no GPU memory' });
+    expect(failing.disposed()).toBe(1);
+    expect(host.engine.canvas3d).toBeUndefined();
+    expect(host.views.views.value).toEqual([]);
+    const view = await host.views.attach(standInHost().host);
+    view.dispose();
+  });
+
+  it('an id is taken while its view is attaching', async () => {
+    const views = new EngineViews(host.engine, host.bridge, host.loop, { max: 2, defaultId: 'main' });
+    const [a, b] = await Promise.allSettled([views.attach(standInHost().host), views.attach(standInHost().host)]);
+    expect(a.status).toBe('fulfilled');
+    expect(b).toMatchObject({ status: 'rejected', reason: { code: 'struct.view.unsupported' } });
+    views.dispose();
   });
 });
 

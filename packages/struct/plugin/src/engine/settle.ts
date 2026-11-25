@@ -9,6 +9,7 @@ import type { PendingWorkEntry } from '@molstar/plugin/util/pending-work';
 import type { EngineBridge } from './bridge.js';
 import { abortedError, codedError } from './errors.js';
 import type { EngineLoop } from './loop.js';
+import { engineCommandName } from './command-names.js';
 import { isManualClock, type StructClock } from './ports.js';
 
 /**
@@ -27,7 +28,8 @@ export type PendingKind =
   | 'focus'
   | 'streaming'
   | 'derived'
-  | 'frame';
+  | 'frame'
+  | 'scheduled';
 
 export interface PendingWork {
   readonly kind: PendingKind;
@@ -111,18 +113,9 @@ export function engineSettleSources(
 }
 
 function pendingOf(e: PendingWorkEntry): PendingWork {
-  switch (e.kind) {
-    case 'task':
-      return { kind: 'task', label: e.label };
-    case 'command':
-      return { kind: 'command', label: e.label };
-    case 'focus':
-      return { kind: 'focus', label: e.label };
-    case 'streaming':
-      return { kind: 'streaming', label: e.label };
-    case 'scheduled':
-      return { kind: 'engine-update', label: `scheduled: ${e.label}` };
-  }
+  // an engine command is counted by its id: named by its place in `PluginCommands` (`State.Update`)
+  if (e.kind === 'command') return { kind: 'command', label: `engine ${engineCommandName(e.label) ?? e.label}` };
+  return { kind: e.kind, label: e.label };
 }
 
 /** What is pending now, in the sources' order. */
@@ -152,7 +145,10 @@ export async function settleSources(
     if (pending.length === 0) {
       await macrotask();
       pending = collectPending(sources, frames);
-      if (pending.length === 0) return { settled: true, pending };
+      if (pending.length === 0) {
+        if (signal?.aborted) throw abortedError(signal.reason);
+        return { settled: true, pending };
+      }
     }
     if (performance.now() >= deadline) {
       if (options?.onTimeout === 'resolve') return { settled: false, pending };
@@ -165,8 +161,15 @@ export async function settleSources(
 
 function settleTimeout(timeoutMs: number, pending: readonly PendingWork[]) {
   const names = pending.map((p) => `${p.kind}: ${p.label}`).join('; ');
-  const error = codedError('struct.plugin.settle-timeout', `Not settled after ${timeoutMs} ms: ${names}`, names);
+  // under fake timers the waits never end on their own: said where the timeout is read
+  const hint = timersFaked() ? ' (settle needs real timers)' : '';
+  const error = codedError('struct.plugin.settle-timeout', `Not settled after ${timeoutMs} ms${hint}: ${names}`, names);
   return Object.assign(error, { pending });
+}
+
+/** The test runner's fake timers (`@sinonjs/fake-timers`, Vitest's) mark the functions they install with their clock. */
+function timersFaked() {
+  return typeof (setTimeout as unknown as { clock?: unknown }).clock === 'object';
 }
 
 function macrotask() {

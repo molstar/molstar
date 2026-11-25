@@ -82,9 +82,10 @@ describe('the task and command managers count their work in flight', () => {
     // a command with no action resolves at once and is not counted
     const none = commands.dispatch(PluginCommand<{}>(), {});
     expect(commands.inFlight).toBe(2);
+    // counted by the command's id
     expect(work.list()).toEqual([
-      { kind: 'command', label: 'engine command' },
-      { kind: 'command', label: 'engine command' },
+      { kind: 'command', label: ok.id },
+      { kind: 'command', label: fails.id },
     ]);
     await Promise.all([a, none]);
     expect(await b).toBe('rejected');

@@ -56,8 +56,11 @@ export class PluginPendingWork {
   schedule(label: string, fn: () => void, delayMs?: number): () => void {
     const done = this.begin('scheduled', label);
     const run = () => {
-      done();
-      fn();
+      try {
+        fn();
+      } finally {
+        done();
+      }
     };
     if (delayMs === undefined) {
       const handle = Scheduler.setImmediate(run);

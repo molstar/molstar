@@ -39,7 +39,12 @@ for how. The sections below are the engine's (`src/engine/`); the others join as
   after a detach a new `'main'` can be attached. Why: the engine has one canvas, and it owns the representations' GPU
   objects.
 - A host that cannot make its canvas fails `struct.view.create-failed`, the engine's message as detail; it does not
-  count against the limit.
+  count against the limit; nor does a canvas the engine refuses (`struct.view.attach-failed`: the engine rolls its side
+  back, the canvas is disposed). An id is taken while its view attaches.
+- **Re-attaching**: the engine follows each attached canvas (`behaviors.canvas3d.attached`, a stream of the canvas
+  attached now, `undefined` after a detach); its own followers (the animation loop's wake, particle tiles' camera) move
+  to the new canvas. `behaviors.canvas3d.initialized` tells only the first; Prism's sources stay on it, as Prism never
+  detaches.
 
 ## Ports
 
@@ -69,19 +74,21 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 `settle(options)` resolves when no source has pending work, read twice a macrotask apart. The engine has no single
 quiescence signal, so each source is listed:
 
-| Source                          | Read from                                                                                                           | Kind                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| the engine's state updates      | the data and behavior trees' `isUpdating`                                                                           | `engine-update`                        |
-| the engine's tasks              | `PluginContext.pendingWork` (`TaskManager` counts each run; `runningCount`)                                         | `task`                                 |
-| the engine's commands           | `pendingWork` (`PluginCommandManager` from dispatch to resolve; `inFlight`)                                         | `command`                              |
-| the focus representation        | `pendingWork` (its update after the focus is set)                                                                   | `focus`                                |
-| volume streaming                | `pendingWork` (until the last job queued has run)                                                                   | `streaming`                            |
-| scheduled immediates and timers | `pendingWork.schedule`                                                                                              | `engine-update` (`scheduled: <label>`) |
-| the bridge's writes             | collected and not written                                                                                           | `bridge`                               |
-| a frame (with `frames`)         | the canvas not idle (`Canvas3D.isIdle`) or a state animation; on a manual clock settle steps it a frame (`frameMs`) | `frame`                                |
+| Source                          | Read from                                                                                                                                            | Kind            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| the engine's state updates      | the data and behavior trees' `isUpdating`                                                                                                            | `engine-update` |
+| the engine's tasks              | `PluginContext.pendingWork` (`TaskManager` counts each run; `runningCount`)                                                                          | `task`          |
+| the engine's commands           | `pendingWork` (`PluginCommandManager` from dispatch to resolve, by id; `inFlight`); named by their place in `PluginCommands` (`engine State.Update`) | `command`       |
+| the focus representation        | `pendingWork` (its update after the focus is set)                                                                                                    | `focus`         |
+| volume streaming                | `pendingWork` (until the last job queued has run)                                                                                                    | `streaming`     |
+| scheduled immediates and timers | `pendingWork.schedule`                                                                                                                               | `scheduled`     |
+| the bridge's writes             | collected and not written                                                                                                                            | `bridge`        |
+| a frame (with `frames`)         | the canvas not idle (`Canvas3D.isIdle`) or a state animation; on a manual clock settle steps it a frame (`frameMs`)                                  | `frame`         |
 
 - The plugin passes its own sources too (its commands, lazy parts, properties).
 - **Options**: `timeoutMs` (`config.settle.timeoutMs`, 30,000; `Infinity` waits for ever), `signal` (rejects with
   `aborted`), `frames` (`config.settle.frames`, true), `onTimeout` (`reject` with `struct.plugin.settle-timeout` naming
   each pending kind and label, the list on `error.pending`; `resolve` returns `{ settled: false, pending }`).
-- Sources with a change signal wake the wait; the rest are read again every `pollMs` (4). Settle waits on real timers.
+- Sources with a change signal wake the wait; the rest are read again every `pollMs` (4). Settle waits on real timers;
+  under fake timers its timeout message says so.
+- An abort is checked before settle resolves, so an aborted signal never reads as settled.

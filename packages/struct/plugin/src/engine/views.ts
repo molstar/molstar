@@ -36,7 +36,8 @@ export type ViewsConfig = typeof DefaultViewsConfig;
 
 export class EngineViews {
   private readonly _views = new State<readonly EngineView[]>([]);
-  private attaching = 0;
+  /** The ids of the views being attached: they count against the limit and their ids are taken. */
+  private readonly attaching = new Set<string>();
   private disposed = false;
 
   /** The attached views. */
@@ -53,33 +54,40 @@ export class EngineViews {
   async attach(host: CanvasHost, options?: { id?: string }): Promise<EngineView> {
     if (this.disposed) throw codedError('struct.plugin.disposed', 'The plugin is disposed');
     const id = options?.id ?? this.config.defaultId;
-    if (this._views.value.length + this.attaching >= this.config.max) {
+    if (this._views.value.length + this.attaching.size >= this.config.max) {
       throw codedError(
         'struct.view.unsupported',
         `At most ${this.config.max} view${this.config.max === 1 ? '' : 's'} can be attached`,
       );
     }
-    if (this._views.value.some((v) => v.id === id)) {
+    if (this.attaching.has(id) || this._views.value.some((v) => v.id === id)) {
       throw codedError('struct.view.unsupported', `A view '${id}' is attached already`);
     }
 
-    this.attaching++;
+    // the id reserved while the canvas is made: an attach started meanwhile sees it taken
+    this.attaching.add(id);
     let canvas: HostedCanvas;
     try {
       canvas = await this.bridge.run('struct.view.create-failed', () => host.create(), 'The canvas could not be made');
     } finally {
-      this.attaching--;
+      this.attaching.delete(id);
     }
     if (this.disposed) {
       canvas.dispose();
       throw codedError('struct.plugin.disposed', 'The plugin is disposed');
     }
 
-    await this.bridge.run(
-      'struct.view.attach-failed',
-      () => this.engine.attachCanvas3d(canvas.canvas3d, canvas.context),
-      'The canvas could not be attached',
-    );
+    try {
+      await this.bridge.run(
+        'struct.view.attach-failed',
+        () => this.engine.attachCanvas3d(canvas.canvas3d, canvas.context),
+        'The canvas could not be attached',
+      );
+    } catch (e) {
+      // the engine rolled its side back; the canvas made for it is freed
+      canvas.dispose();
+      throw e;
+    }
     this.bridge.followCanvas();
     this.loop.requestFrame();
 
