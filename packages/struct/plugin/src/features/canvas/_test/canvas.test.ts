@@ -140,6 +140,35 @@ describe('the device: a preference, never in the session, never undone', () => {
   });
 });
 
+describe('the projection is the look: `camera.set-projection` is kept', () => {
+  it('stays orthographic after another look edit and a background toggle; one undo step', async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    const steps = p.models.history.steps.value.length;
+    await p.run('camera.set-projection', { projection: 'orthographic', fov: 30 });
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    await p.run('canvas.set', { look: { outline: { on: true } } });
+    await p.settle();
+    expect(standIn.props.camera.mode).toBe('orthographic');
+    await p.plugin.behaviors.setEnabled('look.behavior.background-follows-ui', true);
+    await p.plugin.behaviors.setEnabled('look.behavior.background-follows-ui', false);
+    await p.settle();
+    expect(standIn.props.camera).toMatchObject({ mode: 'orthographic', fov: 30 });
+    await p.run('history.undo');
+    await p.run('history.undo');
+    await p.settle();
+    expect(standIn.props.camera.mode).toBe('perspective');
+  });
+
+  it('a session round-trip keeps it', async () => {
+    await p.run('camera.set-projection', { projection: 'orthographic' });
+    const saved = (await p.run<SavedFile>('session.save', { form: 'tree' })).data!;
+    await p.run('camera.set-projection', { projection: 'perspective' });
+    await p.run('session.open', { file: { name: saved.name, bytes: saved.bytes } });
+    expect(p.models.canvas.look().value.camera.projection).toBe('orthographic');
+  });
+});
+
 describe('the shown background: a view effect over the look', () => {
   it('is drawn, never saved and no undo step; null draws the look again', async () => {
     const standIn = standInCanvasHost();

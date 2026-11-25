@@ -25,11 +25,8 @@ export function standInCanvasHost(size: readonly [number, number] = [640, 480]) 
   const subject = () => new Subject<never>();
   const resize = { pipe: () => ({ subscribe: () => ({ unsubscribe() {} }) }) };
   let props: Canvas3DProps = PD.getDefaultValues(Canvas3DParams);
-  const camera = new Camera({
-    ...Camera.createDefaultSnapshot(),
-    position: Vec3.create(0, 0, 100),
-    radius: 50,
-  });
+  const home = () => ({ position: Vec3.create(0, 0, 100), target: Vec3.create(0, 0, 0), radius: 50 });
+  const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...home() });
   const contextProps: Record<string, unknown> = {};
   const moves: { durationMs?: number; easing?: unknown }[] = [];
   const canvas3d = {
@@ -48,10 +45,11 @@ export function standInCanvasHost(size: readonly [number, number] = [640, 480]) 
     },
     setProps(p: Partial<Canvas3DProps>) {
       props = applyProps(props, p);
+      if (p.camera) camera.setState({ mode: props.camera.mode, fov: (props.camera.fov * Math.PI) / 180 });
     },
     requestCameraReset(o: { snapshot?: Partial<Camera.Snapshot>; durationMs?: number; easing?: unknown } = {}) {
       moves.push({ durationMs: o.durationMs, easing: o.easing });
-      if (o.snapshot) camera.setState({ ...camera.getSnapshot(), ...o.snapshot });
+      camera.setState({ ...camera.getSnapshot(), ...(o.snapshot ?? home()) });
     },
     add: () => {},
     remove: () => {},

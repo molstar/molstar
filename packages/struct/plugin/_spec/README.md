@@ -874,7 +874,8 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 | `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output        |
 
 - Camera moves need a view (`when`); `camera.set` and `camera.snapshot` work on the pending camera headless (plugin ›
-  Canvas › Camera); a `view` other than `main` is `struct.view.not-found`.
+  Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone: projection and
+  field of view are the look's); a `view` other than `main` is `struct.view.not-found`.
 - **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
   `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
   shown: the eye hid what was there, and what is added is what the person wants to see.

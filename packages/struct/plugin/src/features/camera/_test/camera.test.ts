@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import type { CameraState } from '../index.js';
 
 let p: SceneTestPlugin;
@@ -23,30 +24,20 @@ const Home: Partial<Camera.Snapshot> = { position: Vec3.create(0, 0, 100), targe
 
 /** The engine's canvas as the camera commands use it: a real camera, a reset applied at once (no frames). */
 function standInCanvas() {
-  const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...Home });
-  const moves: { durationMs?: number; easing?: unknown }[] = [];
-  let props = { camera: { mode: 'perspective' as Camera.Mode, fov: 45 } };
-  const canvas = {
-    camera,
+  const standIn = standInCanvasHost();
+  return {
+    camera: standIn.canvas3d.camera,
     get props() {
-      return props;
+      return standIn.props;
     },
-    setProps(next: { camera: typeof props.camera }) {
-      props = { ...props, ...next };
-      camera.setState({ mode: next.camera.mode, fov: (next.camera.fov * Math.PI) / 180 });
-    },
-    requestCameraReset(o: { snapshot?: Partial<Camera.Snapshot>; durationMs?: number; easing?: unknown }) {
-      moves.push({ durationMs: o.durationMs, easing: o.easing });
-      camera.setState({ ...camera.getSnapshot(), ...(o.snapshot ?? Home) });
-    },
-    moves,
+    moves: standIn.moves,
+    canvas3d: standIn.canvas3d,
   };
-  return canvas;
 }
 
 function attach() {
   const canvas = standInCanvas();
-  (p.engine as { canvas3d?: unknown }).canvas3d = canvas;
+  (p.engine as { canvas3d?: unknown }).canvas3d = canvas.canvas3d;
   return canvas;
 }
 
@@ -99,6 +90,7 @@ describe('the camera commands', () => {
     try {
       expect((await p.run('camera.set-projection', { projection: 'orthographic' })).changed).toBe(true);
       expect((await p.run('camera.set-projection', { projection: 'orthographic' })).changed).toBe(false);
+      await p.settle();
       expect(canvas.props.camera.mode).toBe('orthographic');
       const snap = (await p.run<CameraState>('camera.snapshot')).data!;
       expect(snap).toMatchObject({ projection: 'orthographic', target: [0, 0, 0] });

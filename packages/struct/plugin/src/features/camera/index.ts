@@ -20,6 +20,7 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
 import { type TargetInput, targetStructures } from '../component/index.js';
+import { patchLook } from '../canvas/look.js';
 import { CameraModel, type CameraState, fromCameraState, toCameraState } from './model.js';
 
 export { CameraModel, type CameraState } from './model.js';
@@ -159,23 +160,23 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     id: 'camera.set-projection',
     title: 'Set projection',
     category: 'Camera',
-    effect: 'view',
+    // the projection and the field of view are the look's (plugin › Canvas › Look and device): a commit, saved, undone;
+    // the canvas model writes the view
+    effect: 'commit',
     view: true,
-    when,
     params: () => ({
       ...viewParam,
       projection: PD.Select('perspective', PD.arrayToOptions(['perspective', 'orthographic'] as const)),
       fov: optional(PD.Numeric(45, { min: 10, max: 130 })),
     }),
     async run(args) {
-      const c = canvas(args);
-      const now = c.props.camera;
-      const fov = args.fov ?? now.fov;
-      if (now.mode === args.projection && now.fov === fov)
+      const id = viewId(args);
+      const look = ctx.models.canvas.look(id).value;
+      const fov = args.fov ?? look.camera.fov;
+      if (look.camera.projection === args.projection && look.camera.fov === fov)
         return Unchanged(`The projection is already ${args.projection}`);
-      c.setProps({ camera: { ...now, mode: args.projection, fov } });
-      model.sync(viewId(args), c.camera);
-      return { changed: true, message: `Projection: ${args.projection}` };
+      ctx.models.canvas.setLook(id, patchLook(look, { camera: { projection: args.projection, fov } }));
+      return { changed: true, message: `Projection: ${args.projection}`, label: 'Projection' };
     },
   };
 
@@ -256,7 +257,7 @@ function sameSnapshot(a: Camera.Snapshot, b: Camera.Snapshot) {
 export const CameraFeature: StructFeature = {
   id: 'camera',
   title: 'Camera',
-  depends: ['scene', 'component'],
+  depends: ['scene', 'component', 'canvas'],
   models(ctx) {
     const model = new CameraModel(() => ctx.config.camera.historySize, DefaultView);
     Models.set(ctx.config, model);
