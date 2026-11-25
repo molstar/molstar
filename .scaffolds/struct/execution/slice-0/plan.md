@@ -229,3 +229,6 @@ SPIKE, UI-NOW, NAMES, CORE-POLICY, QUERIES (written with this plan); FIX at the 
   `CommandEffect` in `@molstar/ui`, and the four questions as recommended (`group` and `describe` on `@molstar/ui`'s
   `CommandManager`; one list of places and slots with one spelling; `plugin.models.themes` kept; `ClickEvent.effect`
   renamed `command`). NAMES's round 2 applies them after UI-NOW merges.
+- 2026-11-25, GATE 1 answered (the author: "As recommended"): every item of [gate-1.md](gate-1.md) as recommended; the
+  API's high-level shape frozen with G1-5 to G1-9. Applied by GATE1-APPLY (`briefs/gate1-apply.md`, the designs and
+  the code mocks) and FIX (`briefs/fix.md`, G1-10); G1-5 and G1-6 are built as slice-1's first lane.

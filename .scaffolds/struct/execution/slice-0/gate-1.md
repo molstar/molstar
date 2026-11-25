@@ -1,5 +1,7 @@
 # GATE 1: the decision sheet
 
+**Answered** (the author, 2026-11-25): "As recommended". Every item below is decided as recommended.
+
 slice-0's gate ([plan.md](plan.md), The gate): the budgets and their fallback triggers, the history bounds, the non-JSON
 params, the unused managers, and the API frozen. Every lane is merged; the numbers are in
 [measurements.md](measurements.md) (timings re-run alone, load 2.1–3.2, spread under 5 %). **Answer with "as
