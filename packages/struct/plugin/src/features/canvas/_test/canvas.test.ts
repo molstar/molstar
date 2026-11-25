@@ -140,6 +140,21 @@ describe('the device: a preference, never in the session, never undone', () => {
   });
 });
 
+describe('a background style', () => {
+  it('of another name starts from its own defaults, the patch over them', async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    await p.run('canvas.set', {
+      look: { background: { style: { name: 'horizontalGradient', params: { topColor: 0x112233 } } } },
+    });
+    await p.settle();
+    expect(standIn.props.postprocessing.background.variant).toMatchObject({
+      name: 'horizontalGradient',
+      params: { topColor: 0x112233, bottomColor: 0xeeeeee, ratio: 0.5 },
+    });
+  });
+});
+
 describe('the projection is the look: `camera.set-projection` is kept', () => {
   it('stays orthographic after another look edit and a background toggle; one undo step', async () => {
     const standIn = standInCanvasHost();

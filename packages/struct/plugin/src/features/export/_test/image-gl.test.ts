@@ -88,6 +88,27 @@ describe.skipIf(!gl)('the image path, native GL', () => {
     expect(maxChannelDiff(tiled.image as Uint8Array, untiled.image as Uint8Array)).toBeLessThanOrEqual(1);
   });
 
+  for (const name of ['horizontalGradient', 'radialGradient']) {
+    it(`a ${name} background spans the frame, not each tile: tiled equals untiled`, { tags: ['medium'] }, async () => {
+      const { tiled, untiled } = await both({
+        occlusion: { on: false },
+        outline: { on: false },
+        background: { style: { name, params: { coverage: 'viewport' } } },
+      });
+      expect(maxChannelDiff(tiled.image as Uint8Array, untiled.image as Uint8Array)).toBeLessThanOrEqual(1);
+    });
+  }
+
+  it('zoomed in, occlusion and shadow on: the overlap covers their screen radius', { tags: ['medium'] }, async () => {
+    await p.run('canvas.set', { look: { background: { style: { name: 'off' } } } });
+    const snap = p.models.camera.view().value;
+    await p.run('camera.set', { camera: { radius: snap.radius / 4 } });
+    const { tiled, untiled } = await both({ occlusion: { on: true }, shadow: { on: true }, outline: { on: true } });
+    expect(tiled.tiles).toBeGreaterThan(1);
+    expect(maxChannelDiff(tiled.image as Uint8Array, untiled.image as Uint8Array)).toBeLessThanOrEqual(1);
+    await p.run('camera.set', { camera: { radius: snap.radius } });
+  });
+
   it('a PNG through StructView.image, headless', { tags: ['medium'] }, async () => {
     const png = (await p.plugin.views.value[0].image({ size: 'hd' })) as Uint8Array;
     expect([...png.subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);

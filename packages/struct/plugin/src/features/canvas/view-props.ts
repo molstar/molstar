@@ -53,7 +53,12 @@ export function propsOfLook(look: CanvasLookPatch, now: Canvas3DProps): PartialC
     if (bg.style) {
       const name = bg.style.name ?? now.postprocessing.background.variant.name;
       const same = name === now.postprocessing.background.variant.name;
-      const params = { ...(same ? now.postprocessing.background.variant.params : {}), ...(bg.style.params ?? {}) };
+      // another style starts from its own defaults (the engine's)
+      const variant = (PP.background as PD.Group<any>).params.variant as PD.Mapped<any>;
+      const base = same
+        ? now.postprocessing.background.variant.params
+        : PD.getDefaultValues((variant.map(name) as PD.Group<any>).params);
+      const params = { ...base, ...(bg.style.params ?? {}) };
       pp.background = { ...now.postprocessing.background, variant: { name, params } };
     }
   }
