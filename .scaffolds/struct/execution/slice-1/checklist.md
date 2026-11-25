@@ -1,0 +1,43 @@
+# Checklist: slice-1
+
+<!-- Stage 0: the plan -->
+- [ ] GATE 0: the plan agreed, its eleven questions answered (the author's words in the tick's commit)
+
+<!-- Stage A: what every area binds (waves 1–2) -->
+- [ ] **GROUP** (`briefs/group.md`, strong) ui's `group` with a bound `run`; `origin`, `gesture`, `onProgress` as `run`'s fourth argument; `changed?`; `when`/`check` as `detail`; ui `commands/_spec` §4.6–4.7
+- [ ] **ENGINE** (`briefs/engine.md`, strong) the engine spec, the bridge, ports, settle and its counters, attach after load
+- [ ] **SIZES** (`briefs/sizes.md`, fast) the seq viewer's size green; ui's and Struct\*'s size commands
+- [ ] **CORE** (`briefs/core.md`, strong) `createStructPlugin`, the specs, the runner over `group`, `plugin.api`, the conformance suite, the log, `testStructPlugin()`, the `_spec` skeleton, startup, heap and checkpoint tests
+- [ ] **SCENE** (`briefs/scene.md`, strong) the scene model, the kind registry, the scene features, custom properties
+- [ ] **SECSTORE** (`briefs/secstore.md`, strong) the read policy, bounds, plain text, safe links; the stores and preferences
+- [ ] the spike branch `struct/spike` and its worktree deleted (Gate 0, 6)
+- [ ] GATE 1
+- [ ] **FIX** (`briefs/fix.md`, fast) `fixes.md`'s open items after stage A
+
+<!-- Stage B: the areas (waves 3–6) -->
+- [ ] **SESS** (`briefs/sess.md`, strong) the session tree, save, open, the v5 translator, snapshots, the link table
+- [ ] **LOOK** (`briefs/look.md`, strong) presets, themes as providers, style layers, scene defaults
+- [ ] **SEL** (`briefs/sel.md`, strong) the selection model, the target reader, focus, named selections, measurements
+- [ ] **HOVER** (`briefs/hover.md`, strong) hover channels, marks, `plugin.events` complete, label lines
+- [ ] **DATA** (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
+- [ ] **CANVAS** (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling
+- [ ] **SEQ** (`briefs/seq.md`, strong) the lazy sequence feature, SeqViewSpec, Seq\*'s headless subpath exports, the link
+- [ ] **VOLPART** (`briefs/volpart.md`, strong) volumes, levels, streaming; particles as one area
+- [ ] **CMD** (`briefs/cmd.md`, strong) the command menu's model, keys and bindings, tasks, `runTask`, busy
+- [ ] **TOOLS** (`briefs/tools.md`, fast) shapes, unit cell, clipping, move, superposition, transforms, the state tree
+- [ ] **EXTHOST** (`briefs/exthost.md`, strong) lazy stubs, the engine hook, extension session kinds, the places' models
+- [ ] **ADAPTER** (`briefs/adapter.md`, fast) the real plugin in the Storybook with a fixture set
+- [ ] GATE 2
+- [ ] **FIX** (`briefs/fix.md`, fast) `fixes.md`'s open items after stage B
+
+<!-- Stage C: the mocks on the real plugin (wave 7) -->
+- [ ] **MOCKS1** (`briefs/mocks.md`, fast) the first half of the mocks on the real plugin
+- [ ] **MOCKS2** (`briefs/mocks.md`, fast) the second half; `support/fake-plugin.ts` deleted
+- [ ] **EXAMPLES** (`briefs/examples.md`, fast) `code/examples/` against `@molstar/struct-plugin`; the exported `api/` types deleted
+
+<!-- Last: use, measure, finalize -->
+- [ ] **NOVICE** over the mocks on the real plugin, its bugs reproduced before they are placed
+- [ ] **MEASURE** every Measurements row by its command, at full size, alone
+- [ ] GATE 3: the author plays every mock on the real plugin
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
+      the record; `state.md`'s closing line; slice-2's plan
