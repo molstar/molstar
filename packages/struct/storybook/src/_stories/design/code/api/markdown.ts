@@ -12,9 +12,15 @@ import type { StructCommandContext } from './commands.js';
 
 export type LinkTrigger = 'click' | 'enter' | 'leave';
 
+/** One command a link's event runs: what the host runs with origin `link` (`snapshot.apply`'s `onLoad`). */
+export interface LinkCommand {
+  readonly id: string;
+  readonly args: Readonly<Record<string, unknown>>;
+}
+
 /** What `readLink(href)` makes of a link: no DOM, the same for a custom UI and a test. */
 export type ParsedLink =
-  | { kind: 'command'; events: Partial<Record<LinkTrigger, readonly { id: string; args: object }[]>> }
+  | { kind: 'command'; events: Partial<Record<LinkTrigger, readonly LinkCommand[]>> }
   | { kind: 'snapshot'; key: string }
   | { kind: 'web'; url: string }
   /** A `cmd=` link to an unsafe command: muted text, the reason in its tooltip. */

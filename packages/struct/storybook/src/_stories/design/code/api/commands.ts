@@ -36,6 +36,7 @@ import type {
 } from './formats.js';
 import type { StructModels } from './models.js';
 import type { PresetApplyMode } from './presets.js';
+import type { LinkCommand } from './markdown.js';
 import type { StructCommandResult, StructResult } from './reporting.js';
 import type { StructOrigin } from './security.js';
 import type { SavedFile, SessionOpenArgs, SessionOpenReport, SessionSaveArgs } from './session.js';
@@ -67,8 +68,11 @@ export interface SceneDiff {
   changed: readonly Ref[];
 }
 
-/** What a command's `run` returns: `@molstar/ui`'s `CommandResult`, its `data` the caller's typed `value`. */
-export type StructCommandReturn<R> = StructCommandResult & { data?: R };
+/**
+ * What a command's `run` returns: `@molstar/ui`'s `CommandResult`, its `data` the caller's typed `value`; `label` names
+ * the run's history step (default: the command's title; a preset's is "Preset: <title>").
+ */
+export type StructCommandReturn<R> = StructCommandResult & { data?: R; label?: string };
 
 /**
  * A Struct* command: `@molstar/ui`'s `CommandDefinition` over the plugin's context, with what the plugin needs beside
@@ -89,6 +93,11 @@ export interface StructCommand<P extends object = object, R = unknown>
   /** Takes an optional `view` (camera, image commands; the plugin-context design, Views). */
   view?: boolean;
   dryRun?(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<SceneDiff | ExportPlan>;
+  /**
+   * A `view` run that rebuilds the document's data (showing a snapshot step): run in one engine transaction, not checked
+   * against its effect, and the redo list dropped. `snapshot.apply`, `next`, `previous` and `seek` declare it.
+   */
+  replacesData?: boolean;
   /** Runs with the same key in one gesture coalesce into one undo step (a drag). */
   coalesce?: string;
   /** Features or extensions the command needs (lazy ones load first); `page` for the viewer's. */
@@ -202,9 +211,10 @@ export interface StructCommandTable {
   /** No `key`: the list's delay; `ms: null` returns a step to it. */
   'snapshot.set-duration': Cmd<{ key?: string; ms: number | null }>;
   'snapshot.clear': Cmd<{ confirm?: boolean }>;
-  'snapshot.apply': Cmd<{ key: string }>;
-  'snapshot.next': Cmd<NoArgs>;
-  'snapshot.previous': Cmd<NoArgs>;
+  /** Its on-load commands, read through the link table, come back for the host to run as `link`; `replacesData`. */
+  'snapshot.apply': Cmd<{ key: string }, { onLoad: readonly LinkCommand[] }>;
+  'snapshot.next': Cmd<NoArgs, { onLoad: readonly LinkCommand[] }>;
+  'snapshot.previous': Cmd<NoArgs, { onLoad: readonly LinkCommand[] }>;
   'snapshot.play': Cmd<{ restart?: boolean; delayMs?: number }>;
   'snapshot.stop': Cmd<NoArgs>;
   'snapshot.seek': Cmd<{ key?: string; time?: number }>;
@@ -289,29 +299,29 @@ export interface StructCommandTable {
     { target: TargetInput; op?: 'set' | 'add' | 'remove' | 'intersect'; granularity?: Granularity },
     { count: number; target: Target }
   >;
-  'selection.add': Cmd<{ target: TargetInput }, { count: number; target: Target }>;
-  'selection.remove': Cmd<{ target: TargetInput }, { count: number; target: Target }>;
-  /** A gesture's Cmd/Ctrl+click. */
-  'selection.toggle': Cmd<{ target: TargetInput }, { count: number; target: Target }>;
+  'selection.add': Cmd<{ target: TargetInput; granularity?: Granularity }, { count: number; target: Target }>;
+  'selection.remove': Cmd<{ target: TargetInput; granularity?: Granularity }, { count: number; target: Target }>;
+  /** A gesture's Cmd/Ctrl+click: removed when all selected, else added. */
+  'selection.toggle': Cmd<{ target: TargetInput; granularity?: Granularity }, { count: number; target: Target }>;
   /** Shift+click: from the last picked; a plain add with none. */
-  'selection.extend': Cmd<{ target: TargetInput }, { count: number; target: Target }>;
-  'selection.all': Cmd<NoArgs>;
+  'selection.extend': Cmd<{ target: TargetInput; granularity?: Granularity }, { count: number; target: Target }>;
+  'selection.all': Cmd<NoArgs, { count: number }>;
   /** Offers Restore. */
   'selection.clear': Cmd<NoArgs>;
-  'selection.previous': Cmd<NoArgs>;
+  'selection.previous': Cmd<NoArgs, { count: number }>;
   /** An entry of the selection history; Restore is `0`. */
-  'selection.restore': Cmd<{ index: number }>;
-  'selection.invert': Cmd<NoArgs>;
-  'selection.around': Cmd<{ radius: number; wholeResidues?: boolean }>;
-  'selection.expand': Cmd<{ by?: Granularity }>;
+  'selection.restore': Cmd<{ index: number }, { count: number }>;
+  'selection.invert': Cmd<NoArgs, { count: number }>;
+  'selection.around': Cmd<{ radius?: number; wholeResidues?: boolean }, { count: number }>;
+  'selection.expand': Cmd<{ by?: Granularity }, { count: number }>;
   'selection.set-mode': Cmd<{ mode: 'interact' | 'select' }>;
   'selection.set-granularity': Cmd<{
     gesture?: 'hover' | 'select' | 'measure' | 'focus' | 'lasso';
     level: Granularity;
   }>;
   /** An existing name is replaced (undoable). */
-  'selection.save-named': Cmd<{ name: string; target?: TargetInput }>;
-  'selection.apply-named': Cmd<{ name: string }>;
+  'selection.save-named': Cmd<{ name: string; target?: TargetInput }, { name: string }>;
+  'selection.apply-named': Cmd<{ name: string }, { count: number }>;
   'selection.remove-named': Cmd<{ name: string }>;
 
   // focus
@@ -351,7 +361,8 @@ export interface StructCommandTable {
   'camera.snapshot': Cmd<{ view?: string }, CameraState>;
   'camera.set': Cmd<{ view?: string; camera: Partial<CameraState>; durationMs?: number }>;
 
-  // measurement
+  // measurement: a point that is not a single atom is `struct.measurement.needs-atoms`; the engine's update failing
+  // (a label with no font in Node) is `struct.measurement.failed`.
   'measurement.add-distance': Cmd<{ a?: TargetInput; b?: TargetInput }, { ref: Ref }>;
   'measurement.add-angle': Cmd<{ a?: TargetInput; b?: TargetInput; c?: TargetInput }, { ref: Ref }>;
   'measurement.add-dihedral': Cmd<{ a?: TargetInput; b?: TargetInput; c?: TargetInput; d?: TargetInput }, { ref: Ref }>;

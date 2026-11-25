@@ -15,7 +15,7 @@ import type { AssetManager } from '@molstar/core/util/assets';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import type { BehaviorId, BehaviorParams, StructBehavior, StructBehaviors } from './behaviors.js';
-import type { RunScope, StructCommand, StructCommandContext } from './commands.js';
+import type { RunScope, StructCommand, StructCommandContext, StructCommandManager } from './commands.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type {
   CustomPropertyEntry,
@@ -72,7 +72,19 @@ export interface StructFeatureContext extends StructExtensionContext {
     scope(): RunScope | undefined;
     /** The assets each run reads through, bound to its scope (the security feature's `forScope`). */
     scopeAssets(provider: (scope: RunScope) => AssetManager): () => void;
+    /**
+     * Work every lane run (a commit or a group) does after its own, inside its transaction and step: what a feature
+     * keeps derived in the document (style layers' compiled cells). The returned function removes it.
+     */
+    finish(work: (signal: AbortSignal) => Promise<void>): () => void;
+    /** Runs `work` with the lane run's reads judged in a narrower scope (an open's: its file's), never a wider one. */
+    narrow<T>(scope: RunScope, work: () => Promise<T>): Promise<T>;
   };
+  /**
+   * The plugin's commands: what a feature runs on a person's or a link's behalf (a step's on-load links), and how a
+   * lane command composes others (a `group` joined by its run's own signal). Built-in features only.
+   */
+  readonly commands: StructCommandManager;
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
   /** The bridge's write of each engine update: what derived models follow. Built-in features only. */
@@ -247,6 +259,7 @@ export type BuiltInFeatureId =
   | 'core'
   | 'security'
   | 'settings'
+  | 'query-languages'
   | 'data'
   | 'scene'
   | 'structure'
@@ -298,6 +311,7 @@ export declare function DefaultStructPluginSpec(): StructPluginSpec;
  * presets, MolScript targets; no extension, no sequence, no snapshots, no measurements.
  */
 export declare function MinimalStructPluginSpec(): StructPluginSpec;
+// (`Look.with({ wrapped: false })` stands in the minimal spec's list.)
 
 // The built-in features: each its own export, so a host imports only what it composes.
 /** Always: context, commands, history, log, tasks, the session, the target reader. */
@@ -314,8 +328,11 @@ export declare const Scene: StructFeature;
 export declare const Structure: BuiltInFeature<{ presets?: readonly StructPreset[] }>;
 export declare const Component: StructFeature;
 export declare const Representation: BuiltInFeature<{ types?: readonly string[] }>;
-export declare const Look: StructFeature;
+/** `wrapped: false`: the ported, pure catalog only, no engine preset (the minimal spec); `presets` beside the catalog's. */
+export declare const Look: BuiltInFeature<{ wrapped?: boolean; presets?: readonly StructPreset[] }>;
 export declare const Annotation: StructFeature;
+/** PyMOL, VMD and Jmol (`targets.languages`): the default spec's; a minimal plugin reads MolScript only. */
+export declare const QueryLanguages: StructFeature;
 export declare const Selection: StructFeature;
 export declare const Focus: StructFeature;
 export declare const Camera: StructFeature;

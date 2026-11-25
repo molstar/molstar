@@ -13,5 +13,3 @@
   resolution with a task) and EC-272 (naming the extension); the focus surroundings drawn; a dev-mode assertion that the
   engine's selection matches the model; faster slow keywords (ligand, backbone, sidechain: precomputed per-residue flags
   need an engine change); ambiguity's `allowed` at the outcome's top level (a `CommandRefusal` field in ui).
-- **Code mocks after wave 3**: SEL's amendments (granularity on add/remove/toggle/extend; `{count}` results;
-  `TargetReader.keywords`/`languages`; `QueryLanguages`; `struct.measurement.failed`) with LOOK's and SESS's.

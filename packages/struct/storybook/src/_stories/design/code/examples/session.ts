@@ -9,6 +9,10 @@
 
 import {
   type SessionKind,
+  type LinkCommand,
+  type StructPluginSpec,
+  createStructPlugin,
+  DefaultStructPluginSpec,
   sessionCodecs,
   type StructExtension,
   type StructPlugin,
@@ -42,6 +46,30 @@ export async function exampleSession(plugin: StructPlugin) {
   await plugin.commands.run('snapshot.apply', { key: 'binding-site' }); // viewing: no undo step
   const steps = plugin.models.snapshots.steps.value; // read-only, reactive
   return { report, issues, json, steps };
+}
+
+export async function exampleSnapshotLinks(plugin: StructPlugin) {
+  // A step's on-load links come back, read through the link table; the host runs each as origin `link`.
+  const shown = await plugin.commands.run('snapshot.next');
+  const onLoad: readonly LinkCommand[] = shown.ok ? (shown.value?.onLoad ?? []) : [];
+  for (const c of onLoad) await plugin.commands.run(c.id, c.args as never, { origin: 'link' });
+
+  // @ts-expect-error `onLoad` is the commands themselves, not their ids.
+  const ids: readonly string[] = shown.ok ? (shown.value?.onLoad ?? []) : [];
+  return ids;
+}
+
+// A private archive keeps a URL asset's request headers; by default they never travel in a shared file.
+export function privateArchiveSpec(): StructPluginSpec {
+  return { ...DefaultStructPluginSpec(), config: { session: { keepRequestHeaders: true } } };
+}
+
+export async function badConfig() {
+  return createStructPlugin({
+    ...DefaultStructPluginSpec(),
+    // @ts-expect-error `keepRequestHeaders` is on or off.
+    config: { session: { keepRequestHeaders: 'yes' } },
+  });
 }
 
 // An extension registers its translator with its kinds.
