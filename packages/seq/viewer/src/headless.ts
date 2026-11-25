@@ -12,7 +12,6 @@
 
 export { createSeqViewer, SeqViewer, type ViewerCommand } from './viewer.js';
 export type { BehaviorProvider, SeqViewerBehavior, SeqViewerSpec } from './viewer-spec.js';
-export { SpecModel } from './models/spec.js';
 export type {
   EditContext,
   EditOrigin,
