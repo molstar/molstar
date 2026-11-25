@@ -11,7 +11,6 @@ import type { AssetManager } from '@molstar/core/util/assets';
 import { derive, KeyedState, type ReadonlyState } from '@molstar/core/reactive';
 import { Task } from '@molstar/core/task';
 import type { PluginContext } from '@molstar/plugin/context';
-import type { SceneConfig } from './scene-config.js';
 import type { StructSceneModel } from './scene.js';
 import type { PropertiesModel, PropertyStatus, Ref, SceneIssue } from './scene-types.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
@@ -35,7 +34,6 @@ export class StructPropertiesModel implements PropertiesModel {
   private readonly running = new Map<string, Attach>();
   private readonly listeners = new Set<() => void>();
   private readonly unlisten: () => void;
-  private readonly seen = new Set<Ref>();
   private disposed = false;
 
   /** Attaches in flight, for settle (`property`). */
@@ -52,7 +50,6 @@ export class StructPropertiesModel implements PropertiesModel {
   constructor(
     private readonly engine: PluginContext,
     private readonly scene: StructSceneModel,
-    private readonly config: SceneConfig,
   ) {
     this.unlisten = scene.roots.listen(() => this.follow());
     this.follow();
@@ -174,7 +171,8 @@ export class StructPropertiesModel implements PropertiesModel {
 
   /**
    * A structure gone drops its properties; a structure changed (a switch, a new object) drops them and attaches again
-   * those that were on or attaching (their consumers still want them); a new one gets `properties.autoAttach`.
+   * those that were on or attaching (their consumers still want them). Attaching to a new one is
+   * `scene.behavior.properties-on-load`'s.
    */
   private follow() {
     if (this.disposed) return;
@@ -194,12 +192,6 @@ export class StructPropertiesModel implements PropertiesModel {
     for (const k of [...this.statuses.values.keys()]) {
       if (!live.has(k.split('\0')[0]) && !this.versions.has(k)) this.statuses.delete(k);
     }
-    for (const id of live.keys()) {
-      if (this.seen.has(id)) continue;
-      this.seen.add(id);
-      for (const property of this.config.properties.autoAttach) void this.ensure(id, property);
-    }
-    for (const id of [...this.seen]) if (!live.has(id)) this.seen.delete(id);
   }
 
   private changed() {

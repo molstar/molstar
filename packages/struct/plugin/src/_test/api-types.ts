@@ -10,6 +10,7 @@
 
 import type { StructCommand } from '../commands/types.js';
 import type { StructPlugin } from '../plugin.js';
+import type { StructOverrides } from '../spec.js';
 
 export async function probes(plugin: StructPlugin) {
   // Results are typed by id.
@@ -156,6 +157,14 @@ export async function probes(plugin: StructPlugin) {
   void plugin.models.snapshots.steps.value[0]?.include;
   void plugin.models.session.placeholders.value.length;
 
+  // Behaviors are typed by id: their params, and only the ids the table has (plugin › Behaviors).
+  await plugin.behaviors.update('scene.behavior.properties-on-load', { properties: ['p'] });
+  // @ts-expect-error: `properties` is a list of ids
+  await plugin.behaviors.update('scene.behavior.properties-on-load', { properties: 1 });
+  // @ts-expect-error: no behavior 'scene.behavior.properties-on-laod'
+  await plugin.behaviors.setEnabled('scene.behavior.properties-on-laod', true);
+  void plugin.models.behaviors.value[0]?.state;
+
   // The engine is never on the public type.
   // @ts-expect-error: the engine is private
   void plugin.engine;
@@ -173,4 +182,20 @@ export const typed: StructCommand<{ step: number }, { step: number }> = {
   effect: 'commit',
   // @ts-expect-error: `step` is a number, not a string
   run: async ({ step }: { step: string }) => ({ data: { step: Number(step) } }),
+};
+
+// Overrides are a closed set: the behaviors' ids (typed params), the built-in features', the commands' (B-2).
+export const overrides: StructOverrides = {
+  'scene.behavior.properties-on-load': { enabled: true, params: { properties: ['p'] } },
+  'focus.behavior.on-switch': null,
+  focus: { title: 'Focus' },
+  'focus.command.focus.keep': null,
+};
+export const unknownOverride: StructOverrides = {
+  // @ts-expect-error: an unknown id does not compile
+  'scene.behavior.properties-on-laod': null,
+};
+export const wrongParam: StructOverrides = {
+  // @ts-expect-error: a behavior's params are typed
+  'scene.behavior.properties-on-load': { params: { properties: 'p' } },
 };

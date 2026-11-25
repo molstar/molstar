@@ -83,6 +83,32 @@ describe('focus', () => {
     expect(r.ok).toBe(false);
   });
 
+  it('a switch clears the focus (the model’s); `focus.behavior.on-switch` focuses its target again, on undo too', async () => {
+    const target = { select: { keyword: 'ligand' } };
+    await p.run('focus.set', { target: 'ligand' });
+    await p.run('structure.set-assembly', { structure: one.structure, assembly: 'model' });
+    expect(focus().current.value).toBeUndefined();
+    expect(focus().lost).toEqual(target);
+    await p.run('history.undo');
+    expect(p.plugin.behaviors.enabled('focus.behavior.on-switch')).toBe(false);
+    await p.plugin.behaviors.setEnabled('focus.behavior.on-switch', true);
+    try {
+      await p.run('focus.set', { target: 'ligand' });
+      await p.run('structure.set-assembly', { structure: one.structure, assembly: 'model' });
+      await p.settle();
+      expect(focus().current.value?.target).toEqual(target);
+      await p.run('history.undo');
+      await p.settle();
+      expect(focus().current.value?.target).toEqual(target);
+      expect(p.plugin.behaviors.list().find((b) => b.id === 'focus.behavior.on-switch')?.last).toMatchObject({
+        command: 'focus.set',
+        outcome: { ok: true },
+      });
+    } finally {
+      await p.plugin.behaviors.setEnabled('focus.behavior.on-switch', false);
+    }
+  });
+
   it('keep this view: the focus made a component, an undo step (F-FOCUS-8)', async () => {
     const none = await p.plugin.commands.run('focus.keep');
     expect(!none.ok && none.detail?.code).toBe('struct.focus.none');

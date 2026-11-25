@@ -6,8 +6,8 @@
 
 // The `session` feature (plugin › Session): `session.save` (output: a file of the session tree, or its archive),
 // `session.open` (one undo step, for a session, its archive or a v5 file), `session.clear` (one undo step, asks
-// first), `plugin.models.session` (the placeholders, the last open's report). What saving and opening run is
-// `session/io.ts`, loaded when they first run.
+// first), `session.keep-light` (the restore slot: a tree without held files, safe), `plugin.models.session` (the
+// placeholders, the last open's report). What saving and opening run is `session/io.ts`, loaded when they first run.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { StateTransformer } from '@molstar/core/state';
@@ -20,6 +20,7 @@ import type { StructCommand } from '../commands/types.js';
 import type { StructPluginConfig } from '../config.js';
 import { optional } from '../models/scene-edit.js';
 import { codedError } from '../reporting/errors.js';
+import { storesOf } from '../features/settings/index.js';
 import type { StructFeature, StructFeatureContext } from '../spec.js';
 import type { Placeholder } from './read.js';
 import { builtInTransformers } from './transformers.js';
@@ -50,6 +51,8 @@ declare module '../commands/table.js' {
     'session.save': Cmd<SessionSaveArgs, SavedFile>;
     'session.open': Cmd<SessionOpenArgs, SessionOpenReport>;
     'session.clear': Cmd<{ confirm?: boolean }>;
+    /** The light restore's slot only (safe, view): what `core.behavior.keep-light` runs. */
+    'session.keep-light': Cmd<Record<never, never>>;
   }
 }
 
@@ -100,6 +103,25 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       const file = await (await io()).saveSession(engine, config, part, args);
       for (const i of file.issues) ctx.report(i);
       return { data: file, message: `Saved ${file.name}` };
+    },
+  };
+
+  const keepLight: StructCommand = {
+    id: 'session.keep-light',
+    title: 'Keep the scene for the next visit',
+    category: 'Session',
+    // writes the restore slot only: nothing of the document, never a step; a link's step keeps it too
+    effect: 'view',
+    safe: true,
+    record: false,
+    async run() {
+      const stores = storesOf(config);
+      if (!stores) return { changed: false, message: 'This viewer keeps nothing between visits' };
+      // a tree in JSON, held files left out (they are not kept between visits)
+      const json = { ...config, session: { ...config.session, encoding: 'json' as const } };
+      const file = await (await io()).saveSession(engine, json, part, { form: 'tree' });
+      const kept = await stores.writeRestore(JSON.parse(new TextDecoder().decode(file.bytes)));
+      return { changed: kept, message: kept ? 'Kept for the next visit' : 'Not kept' };
     },
   };
 
@@ -191,7 +213,7 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       return { changed: true, message: 'Cleared' };
     },
   };
-  return [save, open, clear];
+  return [save, open, clear, keepLight];
 }
 
 function isEmpty(engine: PluginContext, part: SessionPart) {

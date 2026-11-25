@@ -5,7 +5,6 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { DefaultSceneConfig } from '../scene-config.js';
 import type { PropertyStatus } from '../scene-types.js';
 import { countingProperty } from './property-fixture.js';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from './scene-fixture.js';
@@ -96,9 +95,10 @@ describe('custom properties: attached on demand, a status per structure (F-SCENE
     expect(p.models.properties.status(two.structure, 'p-switch').value.state).toBe('absent');
   });
 
-  it('`properties.autoAttach` attaches to each structure as it is made', async () => {
-    const config = DefaultSceneConfig();
-    const q = await sceneTestPlugin({ config: { ...config, properties: { autoAttach: ['p-auto'] } } });
+  it('`scene.behavior.properties-on-load` attaches its properties to each structure as it is made', async () => {
+    const q = await sceneTestPlugin();
+    await q.plugin.behaviors.update('scene.behavior.properties-on-load', { properties: ['p-auto'] });
+    await q.plugin.behaviors.setEnabled('scene.behavior.properties-on-load', true);
     const prop = countingProperty('p-auto');
     q.engine.customStructureProperties.register(prop.provider, false);
     try {

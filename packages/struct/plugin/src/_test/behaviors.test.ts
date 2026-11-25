@@ -12,6 +12,7 @@ import type { StructModels } from '../commands/types.js';
 import { createStructPlugin, type StructPlugin, type StructPluginInternals } from '../plugin.js';
 import { MemoryStorageArea, memoryStorage } from '../persistence/storage.js';
 import { MinimalStructPluginSpec, type StructExtension, type StructOverrides } from '../spec.js';
+import { storesOf } from '../features/settings/index.js';
 import { fixtureAssets, testStructPlugin } from '../testing.js';
 import { behavior, type Probe, probeFeature } from './behaviors-fixture.js';
 import { testFeature } from './fixture.js';
@@ -22,6 +23,8 @@ import { testFeature } from './fixture.js';
 const probeOf = (p: StructPlugin, id = 'probe') => (p.models as unknown as Record<string, Probe>)[id];
 const probeState = (m: StructModels) => (m as unknown as { probe: Probe }).probe.value as ReadonlyState<number>;
 const info = (p: StructPlugin, id: string) => p.behaviors.list().find((b) => b.id === id);
+/** The behaviors a test composed or registered (the built features' left out). */
+const listed = (p: StructPlugin) => p.behaviors.list().filter((b) => !['core', 'scene'].includes(b.owner));
 const issues = (p: StructPlugin, code: string) => p.issues.value.filter((i) => i.code === code);
 
 let plugins: StructPlugin[] = [];
@@ -64,7 +67,7 @@ describe('delivery', () => {
     await p.commands.run('test.add', { label: 'b' });
     expect(heard.slice(3)).toEqual(['first', 'second', 'host', 'after']);
     expect(p.issues.value.at(-1)).toMatchObject({ code: 'struct.behavior.listener-threw' });
-    expect(p.behaviors.list().map((b) => [b.id, b.owner, b.state])).toEqual([
+    expect(listed(p).map((b) => [b.id, b.owner, b.state])).toEqual([
       ['probe.behavior.first', 'probe', 'on'],
       ['probe.behavior.second', 'probe', 'on'],
     ]);
@@ -396,7 +399,7 @@ describe('layers and composition', () => {
         'probe.behavior.tunable': { enabled: false, params: { table: { b: null, c: 'z' } } },
       } as StructOverrides,
     });
-    expect(p.behaviors.list().map((b) => [b.id, b.label, b.state])).toEqual([
+    expect(listed(p).map((b) => [b.id, b.label, b.state])).toEqual([
       ['probe.behavior.second', 'Replaced', 'on'],
       ['probe.behavior.tunable', 'Tunable', 'off'],
     ]);
@@ -443,7 +446,7 @@ describe('layers and composition', () => {
     expect(calls.at(-1)).toMatchObject({ when: 'later' });
     await p.behaviors.unregister('probe.behavior.tunable' as never);
     expect(info(p, 'probe.behavior.tunable')).toBeUndefined();
-    expect(p.models.behaviors.value).toEqual([]);
+    expect(listed(p)).toEqual([]);
   });
 
   it('a host’s behavior at run time is owned by `host`, after the composed ones; an extension’s by the extension', async () => {
@@ -459,7 +462,7 @@ describe('layers and composition', () => {
       extensions: [ext],
     });
     expect((await p.behaviors.register(noteOn('host.behavior.note', 'host'))).ok).toBe(true);
-    expect(p.behaviors.list().map((b) => [b.id, b.owner])).toEqual([
+    expect(listed(p).map((b) => [b.id, b.owner])).toEqual([
       ['probe.behavior.note', 'probe'],
       ['my-ext.behavior.note', 'my-ext'],
       ['host.behavior.note', 'host'],
@@ -477,6 +480,31 @@ describe('layers and composition', () => {
       { origin: 'link' },
     );
     expect(r.ok).toBe(false);
-    expect(p.behaviors.list()).toEqual([]);
+    expect(listed(p)).toEqual([]);
+  });
+});
+
+describe('the built reactions as behaviors', () => {
+  it('the minimal composition lists the built features’ behaviors, each with its default', async () => {
+    const p = await make();
+    expect(p.behaviors.list().map((b) => [b.id, b.owner, b.enabled])).toEqual([
+      ['core.behavior.keep-light', 'core', false],
+      ['scene.behavior.properties-on-load', 'scene', false],
+    ]);
+  });
+
+  it('`core.behavior.keep-light` keeps the scene after each step through `session.keep-light`', async () => {
+    const p = await make({
+      features: [testFeature()],
+      config: { persist: { restore: { enabled: true } } },
+      overrides: { 'core.behavior.keep-light': { enabled: true } },
+    });
+    await p.commands.run('test.add', { label: 'a' });
+    await p.settle();
+    expect(info(p, 'core.behavior.keep-light')?.last).toMatchObject({
+      command: 'session.keep-light',
+      outcome: { ok: true, result: { changed: true } },
+    });
+    expect(await storesOf(p.config)!.read('restore')).toMatchObject({ kind: 'session' });
   });
 });

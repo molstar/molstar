@@ -5,8 +5,9 @@
  */
 
 // The selection's and the focus's reactions, each one named function, a trigger and its effect, returning its undo:
-// what the features wire in their `init` (plugin › Selection, plugin › Focus). Kept apart so each can become a
-// registered behavior without a rewrite.
+// what the features wire in their `init` (plugin › Selection, plugin › Focus). Each keeps a model true (a derived
+// state, the engine's marks of the selection) and runs no command a person could run: none is a behavior (plugin ›
+// Behaviors, What is not a behavior).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -87,8 +88,8 @@ export function currentFollowsSelection(
 }
 
 /**
- * Trigger: an engine update. Effect: the focus clears when its structure is gone, or switched under
- * `config.scene.switch.focus: 'clear'`, or its target selects nothing now (EC-276); its history entry stays.
+ * Trigger: an engine update. Effect: the focus clears when its structure is gone or switched (EC-276); its history
+ * entry stays.
  */
 export function focusFollowsStructures(engineData: ReadonlyState<EngineDataChange>, check: () => void): () => void {
   return engineData.listen(() => check());

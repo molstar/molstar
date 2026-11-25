@@ -6,11 +6,13 @@
 
 // The core feature (plugin › Composition, Built-in features): always first, never removed. The plugin makes what it
 // stands for (the context, the commands, the history, the log); its commands are undo, redo and the move to a step,
-// refused with their reason and code (`when`) while there is nothing to move (plugin › History).
+// refused with their reason and code (`when`) while there is nothing to move (plugin › History). Its behavior
+// `core.behavior.keep-light` (off) keeps the scene for the next visit after each step.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import type { HistoryModel, HistoryRefusal, UndoResult } from '@molstar/ui/history/history-model';
+import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Checkpoint } from '../../commands/checkpoint.js';
 import type { StructCommand, StructCommandReturn } from '../../commands/types.js';
 import { codedError, type StructCode } from '../../reporting/errors.js';
@@ -79,9 +81,34 @@ export function historyCommands(history: HistoryModel<Checkpoint>): StructComman
   return [undo, redo, go];
 }
 
+declare module '../../behaviors/types.js' {
+  interface StructBehaviorTable {
+    /** Off (the app's `?restore` on): each history step runs `session.keep-light` (safe). */
+    'core.behavior.keep-light': Record<never, never>;
+  }
+}
+
+/**
+ * `core.behavior.keep-light` (off): each step committed, undone or redone runs `session.keep-light`, as the step's
+ * origin (the command is `safe`, so a link's step is kept too).
+ */
+export const KeepLight: StructBehavior<BehaviorParams<'core.behavior.keep-light'>> = {
+  id: 'core.behavior.keep-light',
+  label: 'Keep the scene for the next visit',
+  description: 'After each step, keep the scene (without held files) to restore on the next visit',
+  params: {},
+  enabled: false,
+  triggers: [{ event: 'history' }],
+  register(ctx) {
+    ctx.event('history', () => void ctx.run('session.keep-light'));
+    return { update: () => {}, unregister: () => {} };
+  },
+};
+
 /** Always: context, commands, history, log (the areas add the settings, the session, the target reader). */
 export const Core: StructFeature = {
   id: 'core',
   title: 'Core',
   commands: (ctx) => historyCommands(ctx.models.history),
+  behaviors: [KeepLight],
 };
