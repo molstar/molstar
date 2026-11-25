@@ -1,0 +1,179 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A story's frame around the real plugin: its canvas on the left, a panel on the right (the story's steps, or the
+// scene's roots), the commands the plugin ran under it and the story's notes. The plugin is made once the stage is in
+// the document (the canvas measures it) and disposed with the story. Its views read `plugin.models` and run commands
+// through `plugin.commands`, never the engine (storybook.md, Headless twins: the story and its twin differ in ports).
+
+import { derive, State } from '@molstar/core/reactive';
+import { Button } from '@molstar/ui/components/button/button';
+import { Markdown } from '@molstar/ui/components/markdown/markdown';
+import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
+import { Docked } from './docked.js';
+import { DesignNotes } from './mock-frame.js';
+import { createRealPlugin, type RealPlugin, type RealPluginOptions } from './real-plugin.js';
+
+/** What a story does once its plugin is there: load, step, set up. A failure is shown on the stage. */
+export type RealSetup = (real: RealPlugin, isGone: () => boolean) => Promise<void>;
+
+export interface RealStageProps extends Omit<RealPluginOptions, 'stage'> {
+  /** After the plugin is made and the canvas attached. */
+  setup?: RealSetup;
+  /** The right-hand panel. */
+  panel?: (real: RealPlugin) => Child;
+  notes?: readonly string[];
+  height?: string;
+}
+
+const strip =
+  'display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted);';
+
+/** The commands the real plugin ran, newest last (its `events.command`): every action here is a command. */
+export function RealRanStrip(props: { real: RealPlugin }) {
+  return (
+    <div style={strip} data-real="ran">
+      <strong style="color: var(--msui-text);">Commands run</strong>
+      <For each={props.real.surface.runs} by={(run) => run.seq} fallback={() => <span>None yet.</span>}>
+        {(run) => (
+          <code>
+            {run.id} {JSON.stringify(run.args).slice(0, 120)} [{run.origin}] → {run.summary}
+          </code>
+        )}
+      </For>
+    </div>
+  );
+}
+
+/** The frame: the stage fills the left, the panel the right, the strips below. The real plugin shows up when made. */
+export function RealStage(props: RealStageProps) {
+  const real = new State<RealPlugin | undefined>(undefined);
+  const status = new State<{ kind: 'loading' | 'ready' | 'failed'; text: string }>({
+    kind: 'loading',
+    text: 'Creating the plugin…',
+  });
+  let made: RealPlugin | undefined;
+  let gone = false;
+  onCleanup(() => {
+    gone = true;
+    void made?.dispose();
+  });
+
+  const stage = (
+    <div
+      ref={(el: HTMLElement) => {
+        // Mounted first (the canvas measures its stage), then made.
+        queueMicrotask(async () => {
+          try {
+            const r = await createRealPlugin({ ...props, stage: el });
+            if (gone) return void r.dispose();
+            made = r;
+            real.set(r);
+            status.set({ kind: 'loading', text: 'Loading…' });
+            // Never load into a plugin that is disposing: the setup's own steps check `gone` too (`isGone`).
+            if (gone) return;
+            await props.setup?.(r, () => gone);
+            if (!gone) status.set({ kind: 'ready', text: '' });
+          } catch (e) {
+            console.error(e);
+            if (!gone) status.set({ kind: 'failed', text: e instanceof Error ? e.message : String(e) });
+          }
+        });
+      }}
+      data-real="stage"
+      style="position: relative; flex: 1; min-width: 0; background: var(--msui-bg);"
+    >
+      <Show when={derive(status, (s) => s.kind !== 'ready')}>
+        {() => (
+          <div
+            role="status"
+            data-real="status"
+            style="position: absolute; left: var(--msui-space-3); bottom: var(--msui-space-3); max-width: 80%; padding: var(--msui-space-2) var(--msui-space-3); background: var(--msui-surface); color: var(--msui-text); border: 1px solid var(--msui-line); border-radius: var(--msui-radius-md); font-size: var(--msui-text-xs);"
+          >
+            {derive(status, (s) => (s.kind === 'failed' ? `Failed: ${s.text}` : s.text))}
+          </div>
+        )}
+      </Show>
+    </div>
+  );
+
+  return (
+    <div style="display: grid; align-content: start;">
+      <div
+        style={`display: flex; height: ${props.height ?? '720px'}; overflow: hidden; border-bottom: 1px solid var(--msui-line);`}
+      >
+        {stage}
+        {props.panel ? (
+          <Docked width={360}>
+            <Show when={real} fallback={() => <span style="padding: var(--msui-space-3);">…</span>}>
+              {(r) => props.panel!(r)}
+            </Show>
+          </Docked>
+        ) : null}
+      </div>
+      <Show when={real}>{(r) => <RealRanStrip real={r} />}</Show>
+      {props.notes?.length ? <DesignNotes notes={props.notes} /> : null}
+    </div>
+  );
+}
+
+/**
+ * The story's steps beside the canvas: the current step's title and its markdown, Previous and Next (`snapshot.previous`,
+ * `snapshot.next`, the plugin's own commands), a link `#key` to a step (`snapshot.apply`).
+ */
+export function StepsPanel(props: { real: RealPlugin }) {
+  const { plugin, surface } = props.real;
+  const snaps = plugin.models.snapshots;
+  const index = derive([snaps.steps, snaps.current], (steps, key) => steps.findIndex((s) => s.key === key));
+  const step = derive([snaps.steps, index], (steps, i) => steps[i]);
+  const press = (id: 'snapshot.previous' | 'snapshot.next') => () => void surface.commands.run(id, {});
+  const onLink = (href: string) => {
+    if (href.startsWith('#')) void surface.commands.run('snapshot.apply', { key: href.slice(1) });
+  };
+  return (
+    <div style="display: flex; flex-direction: column; min-height: 0; flex: 1;">
+      <div style="display: flex; align-items: center; gap: var(--msui-space-2); padding: var(--msui-space-3); border-bottom: 1px solid var(--msui-line);">
+        <Button
+          size="sm"
+          data-real="previous"
+          disabled={derive(index, (i) => i <= 0)}
+          onClick={press('snapshot.previous')}
+        >
+          Previous
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          data-real="next"
+          disabled={derive([snaps.steps, index], (steps, i) => i < 0 || i >= steps.length - 1)}
+          onClick={press('snapshot.next')}
+        >
+          Next
+        </Button>
+        <span
+          data-real="position"
+          style="margin-left: auto; color: var(--msui-text-muted); font-size: var(--msui-text-xs);"
+        >
+          {derive([snaps.steps, index], (steps, i) => (steps.length ? `${i + 1} / ${steps.length}` : 'No steps'))}
+        </span>
+      </div>
+      <div data-real="step" style="flex: 1; min-height: 0; overflow: auto; padding: var(--msui-space-3);">
+        <Show when={step} fallback={() => <span style="color: var(--msui-text-muted);">No step is shown.</span>}>
+          {(s) => (
+            <div>
+              <strong data-real="title" style="display: block; margin-bottom: var(--msui-space-2);">
+                {s.title || `#${s.key}`}
+              </strong>
+              {Markdown({ source: s.description, onLink })}
+            </div>
+          )}
+        </Show>
+      </div>
+    </div>
+  );
+}
