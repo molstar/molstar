@@ -16,7 +16,8 @@ Re-plan line.
 
 1. Wave 3's reviews and merges (shared files: `spec.ts`, `reporting/codes.ts`, the `_spec`, `api-types.ts`: the second
    and third to merge take `struct-viewer` in first).
-2. Wave 4: HOVER, DATA, CANVAS (CANVAS carries the camera's `cubic-in-out`).
+2. BEHAVIORS (design, strong) in the first free seat; then a lane turning the built code's reactions into behaviors.
+3. Wave 4: HOVER, DATA, CANVAS on the behaviors design (CANVAS carries the camera's `cubic-in-out`).
 
 ## Followups
 
