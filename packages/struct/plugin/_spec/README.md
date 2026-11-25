@@ -156,7 +156,8 @@ stores them; `unregister` removes it (its kept layer stays for the next start); 
 
 An update merges into the layer below key by key; an object param (a table: bindings, keys) merges by entry, an entry's
 `null` kept as its value (the gesture runs nothing). Checked against the params before anything changes (`invalid`,
-`struct.behavior.invalid`, naming `params.<name>`).
+`struct.behavior.invalid`, naming `params.<name>`), then by the behavior's own `check` (what a `Value` param holds: a
+table's entries), which a kept layer and an override pass too.
 
 ### Commands
 
@@ -188,15 +189,16 @@ behaving differently.
 
 ### Default behaviors
 
-| Id                                  | Trigger                                                                                                                 | Effect                                                                                              | Params (default)                                         | On  |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --- |
-| `core.behavior.keep-light`          | event `history`; steps while a keep runs kept once after it, when it read an older history                              | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none                                                     | off |
-| `scene.behavior.properties-on-load` | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped   | `structure.compute-properties` (a commit)                                                           | `properties`: none                                       | off |
-| `camera.behavior.frame-on-load`     | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own) | `camera.frame` (everything)                                                                         | `when`: `first-load` (into an empty scene), `every-load` | on  |
-| `core.behavior.pointer-bindings`    | gesture `*`: every surface, before its event                                                                            | the table's command for the gesture (plugin › Events › Bindings)                                    | `table` (matrix)                                         | on  |
-| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus         | `focus.set` of `focus.lost`                                                                         | none                                                     | off |
+| Id                                          | Trigger                                                                                                                 | Effect                                                                                              | Params (default)                                         | On  |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --- |
+| `core.behavior.keep-light`                  | event `history`; steps while a keep runs kept once after it, when it read an older history                              | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none                                                     | off |
+| `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped   | `structure.compute-properties` (a commit)                                                           | `properties`: none                                       | off |
+| `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own) | `camera.frame` (everything)                                                                         | `when`: `first-load` (into an empty scene), `every-load` | on  |
+| `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                            | the table's command for the gesture (plugin › Events › Bindings)                                    | `table` (matrix)                                         | on  |
+| `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                       | the keymap's command for the key in the nearest scope (plugin › Keys)                               | `table`: none (the commands' own keys)                   | on  |
+| `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus         | `focus.set` of `focus.lost`                                                                         | none                                                     | off |
 
-The rest (keys, tiles, the background following the UI, audio, annotations) register with their features.
+The rest (tiles, the background following the UI, audio, annotations) register with their features.
 
 ## Lifecycle
 
@@ -299,9 +301,10 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 ## Models
 
 `plugin.models` is one object, read-only from outside: `history` (`@molstar/ui`'s `HistoryModel`, plugin › History),
-`log` (`@molstar/ui`'s `LogModel`, plugin › Reporting › Log), `behaviors` (plugin › Behaviors), `ext` (extensions'
-models by id), and each feature's models by name (an extension's under `ext[id]`). Each area adds its names to
-`StructModels` where it defines them (`declare module` on `commands/types.ts`).
+`log` (`@molstar/ui`'s `LogModel`, plugin › Reporting › Log), `behaviors` (plugin › Behaviors), `tasks` (plugin ›
+Reporting › Tasks), `keys` (plugin › Keys), `ext` (extensions' models by id), and each feature's models by name (an
+extension's under `ext[id]`). Each area adds its names to `StructModels` where it defines them (`declare module` on
+`commands/types.ts`).
 
 ### Audio
 
@@ -329,7 +332,9 @@ unless a production build): a change of the engine's data tree or of a checkpoin
 
 ### Ids
 
-`<area>.<verb>` or `<area>.<verb>-<noun>`, kebab-case; an extension's area is its id. _CMD completes this section._
+`<area>.<verb>` or `<area>.<verb>-<noun>`, kebab-case; an extension's area is its id, never a built-in area (a duplicate
+fails creation, `struct.compose.duplicate-command`). A generated command is `<base>.<kind>.<key>` (Generated, below).
+Ids are stable: keys, bindings, overrides and links name them.
 
 ### Runner
 
@@ -373,7 +378,58 @@ suite through the default composition.
 
 A run returns ui's `RunOutcome` (`StructResult`), never thrown; a failure's specific code is `detail.code` (a thrown
 coded error's `code`, with its `data`), cataloged in plugin › Codes. A need missing is `blocked`
-(`struct.command.needs-missing`). _CMD completes this section._
+(`struct.command.needs-missing`).
+
+- **Classes for control flow, codes for programs**: `invalid` (the args, a field's format, `check`: with `field` and
+  `allowed`), `blocked` (`when`, a need, the lane for a `history` run), `not-found`, `aborted` (the signal, never logged
+  as an error), `failed` (a throw, its checkpoint restored). A refusal's `{ message, code, data? }` from `when` or
+  `check` is the outcome's `detail`. Why: a host branches on the class and logs the code, never the words.
+- **`changed: false`** is no step and says so (EC-9); a switch takes the wanted state, so the same call twice changes
+  nothing the second time.
+- **What a run reports beside its result** goes to the log with its run id (plugin › Reporting › Log); a long run is a
+  task with its progress (plugin › Reporting › Tasks).
+
+### Menu
+
+The command menu's model, DOM-free; `@molstar/ui`'s `CommandMenu` draws it (`src/commands/menu*.ts`).
+
+- **What the plugin keeps** (`MenuHost`, small): the parts the menu reads (the composed ones, then a lazy one as it
+  loads), the formats port's slot, the groups. A format named twice fails creation, or the lazy part's load
+  (`struct.compose.duplicate-format`). Before a menu model exists every group is registered as declared and the port is
+  empty: a host's `run` relies on each command's `check` (target commands read their targets there).
+- **`createStructMenu(plugin, { groupMin?, prefixes?, forms? })`** (`@molstar/struct-plugin/commands/menu`, apart from
+  the main entry, so a host that draws no menu carries none of it). The first one installs the formats port
+  (`menuFormats`: `target` built in, read by the target reader: live words, named selections, the composed keywords by
+  fuzzy match, two addresses to fill on an empty field; a text the reader refuses, a broken query with its position, is
+  `invalid` on its field for `run` and the sentence alike; then each part's `menu.formats`) and the shown groups
+  (`MenuGroups`, a lazy contribution after every part's own: a group only while it holds `groupMin` commands at any
+  depth, 3, the viewer's `menu.groupMin`, 0 all; made again on the next read after the commands change; a smaller
+  group's commands browse as ungrouped ones; a group with a shared argument always stays). Each menu holds its
+  `groupMin` until `dispose`, the latest still held applying. Its prefixes: the parts' `menu.prefixes(ctx)` then the
+  host's, a char once (a later one `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out), read
+  again when a lazy part loads; a command's own form by id, opaque (the viewer's view), found only while its command is
+  registered.
+
+### Generated
+
+Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), through `@molstar/ui`'s lazy commands.
+
+- **Prefixes are declared statically** (`StructFeature.generated`, a lazy stub's `generated`): `{ prefix, key? }`,
+  `<base>.<kind>` and the shape of a key. An id under one with a key of that shape is accepted before anything is made,
+  before `init`, before a lazy part loads (EC-10): a key or a binding naming it is not reported missing (`hasCommand`),
+  an override `<owner>.command.<id>` passes creation when its owner declared the prefix, applied when the command is
+  made (`null` leaves it out). A typo of the base, or a key of another shape, is reported (EC-390); a well-shaped key
+  the data lacks (`selection.set.chain.Z`) cannot be known before `make` and is accepted.
+- **Ownership**: an override of an id another part registers fails creation (`struct.compose.unknown-override`); a
+  prefix over another part's registered command fails it too (`struct.compose.duplicate-command`, both owners); a
+  source's id outside its owner's prefixes is left out.
+- **Sources** (`ctx.generated.register({ make, groups? })`, `stale()` when what it reads changed; `dispose` takes its
+  groups away): `make` runs on the next read that needs them (`query`, `children`, a `get` of an id they may hold, a
+  run), never per change, and returns `undefined` when nothing it lists changed. Their groups join the parts'.
+- **The selection's**: `selection.set.chain.<auth id>` and `selection.set.entity.<id>` for the current structures, in
+  Select › By chain, By entity; each runs `selection.set` with an expression of its chain or entity (an id a text would
+  misread, `AA` or `1`, selects what it names), `view` and `safe` as `selection.set`; made again when the ids or the
+  entities' descriptions change. They enter the conformance suite as any command.
 
 ### Links
 
@@ -420,7 +476,42 @@ for what the persistent tree already holds.
 
 ## Keys
 
-_CMD writes this section._
+The `keys` feature (`src/features/keys/`, in the default spec) brings `core.behavior.keys`, which runs what a key gives,
+and `plugin.models.keys`, which lists it. Keys are the plugin's and DOM-free: the viewer forwards a focused viewer's
+keydowns (`input.keyInput(chord, modifiers, scope)`, the canvas's through the bridge as `canvas`); only the focused
+viewer reacts (EC-240).
+
+- **One keymap, the plugin's**: `@molstar/ui`'s keymap gets it as its app layer (a default's or the table's first key,
+  `null` where the table took one away), so `manager.shortcut(id)`, Help and the menu's caps show it; the manager's
+  `handleKey(event)` reads a keydown as the plugin's key input (ui's rules: repeats, IME and handled events ignored, a
+  text field keeps all but ⌘/Ctrl chords, an arrow-stepping control its plain keys, the scope the nearest
+  `data-msui-scope`), so a viewer calling it runs a key once, through the behavior. Why the plugin's: keys are a
+  behavior with layers, kept preferences and EC-390, the same headless.
+- **Without the feature** (the minimal spec: no canvas, no Help) the commands' own keys, undo's mod+Z and redo's
+  shift+mod+Z, run through ui's `handleKey` as they are; `input.keyInput` takes none.
+- **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
+  none: `?`, mod+S, mod+O global; B and alt+←, ← →, mod+A, F, R on the canvas), then the behavior's `table` (command id
+  → a key, a list, or `null` for none), itself layered as every behavior's params (plugin › Behaviors › Layers): the
+  composition's (`overrides['core.behavior.keys']`), a host's `update` (held for the run), a person's remap (origin
+  `person`, kept in `settings` under `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one
+  key without restating the rest, and Help's "Change keys" is one `update`.
+- **A table entry** is a key, a list of keys or `null` (none); another shape is refused in every layer (an override
+  fails creation, an update is `invalid`, a kept layer is dropped with `struct.settings.dropped`) through the behavior's
+  `check`, and never breaks the keymap.
+- **Chords** are written once with `mod` (⌘ on macOS, Ctrl elsewhere) and compared by `@molstar/ui`'s chord id (`keyId`:
+  `shift+mod+P` is `mod+shift+p`, `alt+←` is `alt+arrowleft`, a symbol's Shift its own); one that reads as no key is
+  skipped, said once a set (`struct.keys.invalid`).
+- **Scopes**: a command's `scope` (else its default's, else `global`); a key in a scope goes to that scope's commands,
+  then the global ones; the first that can run (`describe`) takes it, so a scoped one that cannot run never swallows the
+  global one (EC-20). None can: a key that never types (⌘/Ctrl without Alt) runs the nearest, refused with its reason
+  (the behavior's `last`); a plain key goes on as a `key` event.
+- **Conflicts** (`keymap.conflicts`): commands on one key in one scope; the one that runs is the table's over a
+  command's own over a default, then the registration order. Between behaviors, a nearer scope's key behavior takes a
+  key first and the shadowed one is said (`struct.behavior.shadowed`, B-5).
+- **EC-390**: a default key to a command the composition lacks is skipped silently (the minimal spec has no selection);
+  a host's or a person's is said once a set (`struct.keys.missing-command`). A generated id is a command before it is
+  made (EC-10): its key binds and runs it once made.
+- **The engine's canvas bindings** (rotate, zoom, clip, picking) are the engine's, never a key's (F-CANVAS-8).
 
 ## Targets
 
@@ -480,7 +571,34 @@ is an address form: `all`, `selection` (the live selection, read at run time), `
 
 ### Tasks
 
-_CMD writes this section._
+`plugin.models.tasks` (`StructTasksModel`, `src/models/tasks.ts`) is a read-only facade: `byId` (a keyed state's
+readers), `list` in start order, `busy`, `children(id)`, `cancel(id)`; the writer (`begin`, `progress`, `end`, the
+engine's, `dispose`) is the runner's and the bridge's, never reachable from it. Never a history step.
+
+- **A command run is a task** (`run:<n>`, `run` the id `plugin.events.command` carries), labelled by its title, from the
+  runner's start to its end; a group is one (its label). Its `progress` is what the command reports through its options'
+  `onProgress` (the runner passes one that updates the task, then the manager's and the caller's: one closure and one
+  options object a run).
+- **Progress allocates nothing per update**: written in place on the task, published once a microtask (a new task object
+  for the keyed state, the list's version raised; the list is made when read). Why: an export's tiles or a fetch's bytes
+  report hundreds of times a second.
+- **Parent and children come from the runner**, not `@molstar/ui`'s `runs` (which has no parent link): a run given
+  another run's signal is that run's child, a run carrying the open group's scope the group's; the engine's tasks (the
+  bridge's `tasks`) during a lane run are its children (`engine:<n>`), cancellable as it is; outside any run, roots that
+  cannot stop.
+- **Cancel is the signal only** (F-LOG-3): `cancel(id)` walks to the root and aborts it, a run through the manager's
+  `cancel` (its outcome `aborted`), a host task through its own controller, every descendant with its own; a run whose
+  definition says `cancellable: false` is listed without Cancel (`cancel` false). A run's `@molstar/ui` run is the one
+  of its command that is `running` and not yet a task's when the runner starts it: exact, since the manager calls a
+  command right after its run turns `running` and one lane run at a time does (a queued one never is).
+- **`plugin.runTask`**: listed when asked for, its work in a chunk of its own: a core `Task` (an observed context whose
+  abort the signal requests at once, its progress tree's root the task's progress) or a label and an async function
+  given `{ progress, signal }`; `options`: `signal` (the caller's, aborting it too), `cancellable` (true), `parent`
+  (default the lane run it is called in). An abort rejects with `struct.task.aborted`, never logged; a failure is logged
+  (`struct.task.failed`, at error) and rejects with its error.
+- **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
+  `started` (the plugin's clock); until `@molstar/ui`'s status tasks have parent and children, the status column shows
+  roots with their children's progress folded in.
 
 ### Codes
 
@@ -678,6 +796,13 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.label.slow`                      | issue     | Label line "{id}" over {budget} ms {times} times: off for this session  | a label provider past `config.interaction.labels.budgetMs` three hovers in a row                                               |
 | `struct.pointer.hover-taken`             | issue     | "{owner}" cannot take the hover: "{by}" has it                          | a second hover sink registered with the pointer input: refused, the first keeps it                                             |
 | `struct.label.threw`                     | issue     | The label line "{id}" failed: {message}                                 | a label provider threw: its line is left out of that hover, said once per provider                                             |
+| `struct.compose.duplicate-format`        | error     | The field format "{name}" is given by "{a}" and "{b}"                   | creation, or a lazy part's load: a field format named twice                                                                    |
+| `struct.menu.prefix-taken`               | issue     | The menu prefix "{char}" of "{owner}" is left out: "{by}" has it        | a menu model: a prefix's char already taken                                                                                    |
+| `struct.menu.prefix-failed`              | issue     | The menu prefixes of "{owner}" failed: {message}                        | a menu model: a part's `menu.prefixes` threw                                                                                   |
+| `struct.keys.missing-command`            | issue     | Keys skipped, their commands not composed: {keys}                       | a host's or a person's key to a command not composed (EC-390)                                                                  |
+| `struct.keys.invalid`                    | issue     | Keys skipped, not keys: {keys}                                          | a keys table entry that reads as no key                                                                                        |
+| `struct.task.aborted`                    | aborted   | The task "{label}" was cancelled                                        | `plugin.runTask` aborted: its promise rejects, never logged                                                                    |
+| `struct.task.failed`                     | issue     | The task "{label}" failed: {message}                                    | `plugin.runTask`'s work threw: logged, its promise rejects                                                                     |
 
 ## Errors
 
@@ -751,7 +876,6 @@ whole).
 | `config.history.maxCheckpointBytes`                                      | 200 MB, estimated retained heap                                                                                             |
 | `config.history.applyBudgetMs`                                           | 500                                                                                                                         |
 | `config.preview.maxAtoms`                                                | 500,000                                                                                                                     |
-| `config.keybindings`                                                     | none                                                                                                                        |
 | `config.commands.checkEffects`                                           | on, unless a production build                                                                                               |
 | `config.behaviors.maxDepth`                                              | 8 runs deep from one occurrence (plugin › Behaviors › Origin)                                                               |
 | `config.reporting.tasks.showAfterMs`                                     | 500                                                                                                                         |
@@ -1760,7 +1884,7 @@ opening a session never changes a preference.
 | Store      | What                                                                                    | Budget (`config.persist.*`) |
 | ---------- | --------------------------------------------------------------------------------------- | --------------------------- |
 | `settings` | the settings areas' differences from their defaults, by area                            | 64 KB                       |
-| `keymap`   | the `keys` area                                                                         | 16 KB                       |
+| `keymap`   | nothing the plugin keeps: the keys are `settings`' (`behaviors.core.behavior.keys`)     | 16 KB                       |
 | `layout`   | the `layout` area                                                                       | 16 KB                       |
 | `presets`  | saved looks, by id under an index                                                       | 100 items, 2 MB             |
 | `sessions` | sessions kept in the browser, by id under an index (`sessions.enabled`, off by default) | 20 items, 500 MB            |

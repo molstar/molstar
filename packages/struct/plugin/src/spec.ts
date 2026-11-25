@@ -20,6 +20,8 @@ import type { EngineCanvasEvent, EngineDataChange } from './engine/bridge.js';
 import type { EngineView } from './engine/views.js';
 import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
+import type { StructMenuContribution } from './commands/menu-contribution.js';
+import type { GeneratedPrefix, GeneratedRegistry } from './commands/menu-generated.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
@@ -44,6 +46,7 @@ import { Scene } from './features/scene/index.js';
 import { Structure } from './features/structure/index.js';
 import { Focus } from './features/focus/index.js';
 import { Hover } from './features/hover/index.js';
+import { Keys } from './features/keys/index.js';
 import { Measurement } from './features/measurement/index.js';
 import { Selection } from './features/selection/index.js';
 import { QueryLanguages } from './selection/languages.js';
@@ -145,6 +148,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly input: PointerHooks;
   /** Every composed part's label lines, in the composed order (plugin › Interaction › Labels). */
   readonly labels: readonly LabelProvider[];
+  /** Its generated commands (plugin › Commands › Generated): made on demand, their ids accepted before (EC-10). */
+  readonly generated: GeneratedRegistry;
 }
 
 /**
@@ -198,6 +203,13 @@ export interface StructFeature {
   readonly formats?: readonly StructFormat[];
   /** Its load actions (plugin › Loading › Actions): Home's wells after the built-ins, in composition order. */
   readonly loadActions?: readonly LoadAction[];
+  /** Its command menu contributions (plugin › Commands › Menu): field formats, prefixes. */
+  readonly menu?: StructMenuContribution;
+  /**
+   * The prefixes of the commands it generates (plugin › Commands › Generated): `<base>.<kind>` and a key's shape, so an
+   * id under one is accepted before anything is made (EC-10); `ctx.generated.register` makes them.
+   */
+  readonly generated?: readonly GeneratedPrefix[];
 }
 
 /**
@@ -221,6 +233,8 @@ export interface LazyStructExtension {
     readonly behaviors?: readonly Pick<StructBehavior, 'id' | 'label'>[];
     /** The formats its reader owns: listed `lazy` until it loads (EC-54, EC-57). */
     readonly formats?: readonly StructFormat[];
+    /** The prefixes of its generated commands: keys and overrides naming them pass before it loads (EC-10). */
+    readonly generated?: readonly GeneratedPrefix[];
   };
   load(): Promise<StructExtension>;
   /** Off: a chunk is loaded when used. */
@@ -263,7 +277,8 @@ export type BuiltInFeatureId =
   | 'session'
   | 'snapshots'
   | 'look'
-  | 'hover';
+  | 'hover'
+  | 'keys';
 
 /**
  * `overrides`, a closed set typed by the ids the composition can have (plugin › Composition › Parts): the behaviors'
@@ -338,6 +353,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Trajectory,
       Mvs,
       Hover,
+      Keys,
     ],
     extensions: [],
   };
@@ -367,5 +383,5 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
   };
 }
 
-export { Core, Focus, Hover, Measurement, QueryLanguages, Security, Selection, Settings };
+export { Core, Focus, Hover, Keys, Measurement, QueryLanguages, Security, Selection, Settings };
 export { DataLoads, Mvs, Trajectory };

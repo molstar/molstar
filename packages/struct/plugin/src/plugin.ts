@@ -19,6 +19,8 @@ import { BehaviorRegistry, paramsProblem } from './behaviors/registry.js';
 import type { CommandRunEvent, StructBehaviors } from './behaviors/types.js';
 import { toDefinition } from './commands/adapter.js';
 import { createApi } from './commands/api.js';
+import { Generated, type GeneratedCommands } from './commands/menu-generated.js';
+import { MenuHost } from './commands/menu-host.js';
 import { CommandRunner, type RunFrame, type RunObserver } from './commands/runner.js';
 import type { StructApi, StructCommandManager } from './commands/table.js';
 import type { RunScope, StructCommand, StructCommandContext, StructModels } from './commands/types.js';
@@ -40,6 +42,7 @@ import type { SettleOptions, SettleResult, SettleSource } from './engine/settle.
 import { codeMessage } from './reporting/codes.js';
 import type { StructSceneModel } from './models/scene.js';
 import type { SettingsModel } from './features/settings/settings-model.js';
+import { type RunTask, runTaskOf, StructTasks } from './models/tasks.js';
 import type { CameraState } from './features/camera/model.js';
 import type { CanvasLook } from './features/canvas/look.js';
 import type { ImageRequest, ImageResult } from './features/export/plan.js';
@@ -112,6 +115,11 @@ export interface StructPlugin {
   attachCanvas(host: CanvasHost, options?: { id?: string }): Promise<StructView>;
   /** The view, else every view; the scene stays. */
   detachCanvas(view?: StructView | string): void;
+  /**
+   * A host's own work as a task (in `models.tasks`, shown and cancelled as a command's; never a history step): a core
+   * `Task`, or a label and an async function (plugin › Reporting › Tasks).
+   */
+  readonly runTask: RunTask;
   /** Stops what is in flight, then disposes creation backwards, awaiting each feature's disposal. */
   dispose(): Promise<void>;
 }
@@ -126,6 +134,10 @@ export interface StructPluginInternals extends StructPlugin {
   /** The pointer and key input: the viewer forwards its surfaces' gestures and keys here. */
   readonly input: StructInput;
   readonly streams: StructEventStreams;
+  /** What the command menu reads (plugin › Commands › Menu): the parts, the formats' slot, the groups. */
+  readonly menuHost: MenuHost;
+  /** The tasks behind `models.tasks` (the runner's and the bridge's writer). */
+  readonly tasks: StructTasks;
 }
 
 function featureFailed(part: StructFeature, e: unknown): never {
@@ -259,7 +271,21 @@ export async function createStructPlugin(
     undo.push(() => runner.dispose());
     scopeLate = () => runner.scope();
     const ext: Record<string, Readonly<Record<string, object>>> = {};
-    const models: Record<string, unknown> = { history: runner.history, log: log.model, ext };
+    // What is running (plugin › Reporting › Tasks): the runner's runs and groups, the engine's tasks, a host's own.
+    const tasks = new StructTasks({
+      commands: () => commands,
+      now: () => host.clock.now(),
+      lane: () => runner.current(),
+      report: (issue) => log.report(issue),
+    });
+    runner.tasks = tasks;
+    const engineTasks = host.bridge.tasks.listen(() => tasks.engine(host.bridge.tasks.value));
+    undo.push(() => {
+      engineTasks();
+      runner.tasks = undefined;
+      tasks.dispose();
+    });
+    const models: Record<string, unknown> = { history: runner.history, log: log.model, ext, tasks: tasks.model };
     // The target reader (plugin › Targets): the core's, with the composed features' keywords and languages.
     const targets = new StructTargetReader({
       config,
@@ -270,7 +296,8 @@ export async function createStructPlugin(
     const context = new State<StructCommandContext>({ models: models as unknown as StructModels, targets });
     const manager = new CommandManager<StructCommandContext>({
       context,
-      formats: { get: () => undefined },
+      // the command menu's formats port (plugin › Commands › Menu): `target`, then the parts'
+      formats: { get: (name) => menuHost.formats.get(name) },
       groupHooks: runner.groupHooks,
     });
     // `context` and `views` are plain states: nothing to stop once what feeds them is (a core `State` has no dispose).
@@ -281,12 +308,33 @@ export async function createStructPlugin(
     manager.group = (label, fn, hooks, options = {}) =>
       group(label, fn, hooks, { ...options, scope: options.scope ?? { origin: options.origin ?? 'person' } });
     const commands = manager as unknown as StructCommandManager;
+    // Generated commands (plugin › Commands › Generated): an owner's override applied as each is made; their groups
+    // join the parts' in the menu's groups.
+    const composedIds = new Set(eager.map((p) => p.id));
+    const menuHost = new MenuHost(commands, () => generated.groups);
+    undo.push(() => menuHost.dispose());
+    const generated = new Generated(
+      commands,
+      (command, owner) => {
+        const override = composition.commandOverrides.get(command.id);
+        if (override?.part === owner && override.patch === null) return undefined;
+        const def = override?.part === owner ? ({ ...command, ...override.patch } as StructCommand) : command;
+        return toDefinition(def, runner, (id) => composedIds.has(id));
+      },
+      () => menuHost.groupsChanged(),
+    );
+    // declared up front: a key, a binding or an override naming a generated id passes before `init`, before a lazy part
+    // loads (EC-10)
+    for (const part of composition.parts)
+      generated.declare(part.id, isLazy(part) ? part.stub.generated : part.generated);
     const registry = new BehaviorRegistry({
       models: models as unknown as StructModels,
       commands: () => commands,
       report: (issue) => log.report(issue),
       maxDepth: config.behaviors.maxDepth,
       ambient: () => runner.ambient(),
+      // a generated id is a command before it is made (EC-10)
+      accepts: (id) => generated.accepts(id),
     });
     models.behaviors = registry.model;
     const after = afterRuns(registry);
@@ -387,7 +435,10 @@ export async function createStructPlugin(
         wants: (kind) => registry.wants(kind),
         emit: (kind, event) => after.emit(kind, event, runner.current()),
       },
-      input: { registerHover: (sink, owner) => input.registerHover(sink, owner) },
+      input: {
+        registerHover: (sink, owner) => input.registerHover(sink, owner),
+        keyInput: (key, modifiers, scope) => input.keyInput(key, modifiers, scope),
+      },
       labels: eager.flatMap((p) => p.labels ?? []),
       engineData: host.bridge.data,
       views: host.views.views,
@@ -401,6 +452,8 @@ export async function createStructPlugin(
           };
         },
       },
+      // each part's own, in `contextOf`
+      generated: { register: (source) => generated.register(source, 'host'), accepts: (id) => generated.accepts(id) },
     };
     // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition); each
     // part registers its own behaviors through its own.
@@ -409,7 +462,14 @@ export async function createStructPlugin(
       let c = contexts.get(part.id);
       if (!c) {
         const base = composition.extensions.has(part.id) ? extensionContext : featureContext;
-        contexts.set(part.id, (c = { ...base, behaviors: behaviorsOf(part.id) } as StructFeatureContext));
+        const own = {
+          register: (source: GeneratedCommands) => generated.register(source, part.id),
+          accepts: (id: string) => generated.accepts(id),
+        };
+        contexts.set(
+          part.id,
+          (c = { ...base, behaviors: behaviorsOf(part.id), generated: own } as StructFeatureContext),
+        );
       }
       return c;
     };
@@ -470,8 +530,13 @@ export async function createStructPlugin(
       for (const c of lazyPart.stub.commands ?? [])
         if (composition.commandOverrides.get(c.id)?.part === lazyPart.id) overridden.add(c.id);
     }
+    // An override names a command its own part registers, or a generated one under a prefix its part declared (EC-10:
+    // applied when it is made); an id another part registers is no override of this one's.
     for (const [id, o] of composition.commandOverrides) {
-      if (!overridden.has(id)) {
+      const registeredBy = owners.get(id);
+      const ok =
+        registeredBy === undefined ? overridden.has(id) || generated.owns(o.part, id) : registeredBy === o.part;
+      if (!ok) {
         const part = `${o.part}.command.${id}`;
         throw codedError(
           'struct.compose.unknown-override',
@@ -482,9 +547,18 @@ export async function createStructPlugin(
         );
       }
     }
+    // A declared prefix covers only its owner's ids: another part's command under it is two owners of one id.
+    for (const [owner, prefixes] of generated.declared)
+      for (const [id, by] of owners)
+        if (by !== owner && prefixes.some((p) => id.startsWith(`${p.prefix}.`))) {
+          const code = 'struct.compose.duplicate-command';
+          throw codedError(code, codeMessage(code, { id, a: by, b: owner }), undefined, undefined, {
+            id,
+            owners: [by, owner],
+          });
+        }
     // Kept past `dispose`: a run of a disposed plugin is refused with `struct.plugin.disposed` (the runner's).
     manager.register(definitions);
-    for (const part of eager) if (part.groups?.length) undo.push(manager.registerGroups(part.groups));
 
     for (const part of eager) {
       let dispose: undefined | FeatureDisposal;
@@ -495,6 +569,10 @@ export async function createStructPlugin(
       }
       if (dispose) undo.push(dispose);
     }
+
+    // What the menu reads (plugin › Commands › Menu): the composed parts (a format named twice fails creation), their
+    // groups and the generated sources' registered as they are until a menu model shows them from `groupMin`.
+    menuHost.add(eager);
 
     // The composed behaviors, after every feature's wiring (plugin › Behaviors › Composed): the person's kept layer
     // read first, then each in order; one whose override's params its params refuse fails creation.
@@ -578,6 +656,7 @@ export async function createStructPlugin(
       commands,
       api: createApi((id, args, o) => manager.run(id, args, o)),
       behaviors: behaviorsApi(registry, (id, args, o) => manager.run(id, args, o)),
+      runTask: runTaskOf(tasks),
       models: models as unknown as StructModels,
       targets,
       issues: log.issues,
@@ -603,6 +682,8 @@ export async function createStructPlugin(
       registry,
       input,
       streams,
+      menuHost,
+      tasks,
     };
     return plugin;
   } catch (e) {

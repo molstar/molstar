@@ -25,6 +25,7 @@ import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError, isCodedError, type StructCode } from '../reporting/errors.js';
 import type { StructLog } from '../reporting/log.js';
+import type { RunTasks } from '../models/tasks.js';
 import {
   type Checkpoint,
   CheckpointBytesPerCell,
@@ -123,6 +124,10 @@ export class CommandRunner {
   #disposed = false;
   /** What hears the runs: set once by the plugin. */
   observer: RunObserver | undefined;
+  /** What lists the runs as tasks (plugin › Reporting › Tasks): set once by the plugin. */
+  tasks: RunTasks | undefined;
+  /** The open group's run id: its runs are its tasks' children. */
+  #groupRun: number | undefined;
 
   constructor(options: RunnerOptions) {
     this.#options = options;
@@ -156,6 +161,8 @@ export class CommandRunner {
           origin: (options?.origin ?? 'person') as StructOrigin,
         };
         this.#groupScope = scope;
+        this.#groupRun = run;
+        this.tasks?.begin({ run, command: 'group', scope }, label, undefined, true, 'group');
         this.observer?.groupBegin();
         const done = this.history
           .group(
@@ -317,6 +324,20 @@ export class CommandRunner {
       // Its own scope, never the lane's: a run beside the lane reads as who asked for it.
       const scope: RunScope = options.scope ?? { origin: options.origin ?? 'person' };
       const frame: RunFrame = { run, command: def.id, scope };
+      // its task (plugin › Reporting › Tasks): a child of the run it is part of, or of the open group it runs in
+      const tasks = this.tasks;
+      if (tasks) {
+        const within = parent?.run ?? (this.#groupScope && scope === this.#groupScope ? this.#groupRun : undefined);
+        tasks.begin(frame, def.title, within, def.cancellable !== false, def.id);
+        const caller = options.onProgress;
+        options = {
+          ...options,
+          onProgress: (p) => {
+            tasks.progress(run, p);
+            caller?.(p);
+          },
+        };
+      }
       const stop = new AbortController();
       const signal = AbortSignal.any([callerSignal, stop.signal]);
       this.#bySignal.set(signal, frame);
@@ -382,6 +403,7 @@ export class CommandRunner {
         throw e;
       } finally {
         this.#inFlight.delete(run);
+        this.tasks?.end(run);
         this.#options.log.endRun(run);
       }
     }
@@ -427,6 +449,8 @@ export class CommandRunner {
   /** A group's end: what it held delivered (committed) or dropped, then its step as a `history` occurrence. */
   #groupEnd(committed: boolean, scope: RunScope, step?: { readonly label: string }) {
     this.#groupScope = undefined;
+    if (this.#groupRun !== undefined) this.tasks?.end(this.#groupRun);
+    this.#groupRun = undefined;
     this.#laneDone();
     this.observer?.groupEnd(committed);
     if (committed && step) this.#committed(step.label, scope);
