@@ -190,6 +190,69 @@ export const HistoryCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The read policy, bounds and links (plugin › Security; plugin › Commands › Links). */
+export const SecurityCodes = {
+  'struct.security.location-refused': {
+    class: 'issue',
+    message: '{location}: {reason}',
+    when: 'a read the policy refuses (scheme, host, private network, a body from a file): an issue on its source',
+  },
+  'struct.security.host-unconfirmed': {
+    class: 'issue',
+    message: 'The host {host} is not confirmed',
+    when: "a file's host outside the list, before the prompt's Allow once, or after its Cancel (EC-282)",
+  },
+  'struct.security.bound-exceeded': {
+    class: 'issue',
+    message: '{what}: {size}, more than {bound}',
+    when: 'a size a file sets past its bound, a read past its time or size (EC-280, EC-287)',
+  },
+  'struct.security.link-refused': {
+    class: 'failed',
+    message: 'runs `{id}`: not allowed from a description',
+    when: 'a `link` run of a command not flagged safe, or past `config.security.linkCommands` (EC-284)',
+  },
+  'struct.security.redirect-refused': {
+    class: 'issue',
+    message: 'A redirect to a refused location: {reason}',
+    when: 'a redirect hop judged as a new read and refused (EC-283)',
+  },
+  'struct.security.credentials-refused': {
+    class: 'issue',
+    message: 'A location with credentials in it is not read',
+    when: 'a location with a user or a password (EC-288)',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
+/** The stores and the settings (plugin › Persistence). */
+export const PersistenceCodes = {
+  'struct.storage.unavailable': {
+    class: 'failed',
+    message: 'This browser does not keep data now',
+    when: 'a save to storage when nothing can be kept; a storage that throws (said once, the visit in memory, EC-243)',
+  },
+  'struct.storage.full': {
+    class: 'failed',
+    message: 'Not kept: {store} holds {taken}',
+    when: 'a save past its store budget or a full storage (EC-291); a preference past its budget (a warning)',
+  },
+  'struct.storage.dropped': {
+    class: 'issue',
+    message: 'The kept {store} are not read; the defaults are used',
+    when: 'a kept value of a newer or unknown version, or one whose migration threw (EC-290)',
+  },
+  'struct.settings.invalid': {
+    class: 'invalid',
+    message: 'Unknown settings area or value: {problem}',
+    when: '`settings.set` with an unknown area, name or a value out of range (EC-246)',
+  },
+  'struct.settings.dropped': {
+    class: 'issue',
+    message: 'The kept {area} settings no longer fit; the defaults are used',
+    when: 'a kept area its params refuse, at load',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -197,6 +260,8 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...PluginCodes,
   ...CommandCodes,
   ...HistoryCodes,
+  ...SecurityCodes,
+  ...PersistenceCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

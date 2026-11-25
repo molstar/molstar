@@ -159,8 +159,12 @@ describe('F-SEC-1: the embedded and Node defaults', () => {
     expect(judgeRead('https://10.0.0.6/a', 'file', d).allowed).toBe(false);
   });
 
-  it('tests: nothing is read through the policy', () => {
-    expect(judgeRead('https://files.rcsb.org/1cbs.cif', 'host', testSecurityDefaults()).allowed).toBe(false);
+  it('tests: fixture: and public https read (the fixture adapter serves them); private and file: refused', () => {
+    const t = testSecurityDefaults();
+    expect(judgeRead('fixture:1cbs.bcif', 'file', t).allowed).toBe(true);
+    expect(judgeRead('https://files.rcsb.org/1cbs.cif', 'host', t)).toMatchObject({ allowed: true, redirect: 'error' });
+    expect(judgeRead('https://127.0.0.1/a', 'file', t).allowed).toBe(false);
+    expect(judgeRead('file:///etc/passwd', 'host', t).allowed).toBe(false);
   });
 });
 

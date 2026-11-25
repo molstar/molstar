@@ -27,6 +27,8 @@ export interface StructStorage {
    * Optional: a storage without it is one tab's.
    */
   watch?(prefix: string, onChange: (key: string) => void): () => void;
+  /** False: nothing outlives the visit (memory). A browser's or a host's store keeps (absent: true). */
+  readonly keepsBetweenVisits?: boolean;
 }
 
 /** A coded storage failure: what a command whose purpose is to store fails with. */
@@ -98,6 +100,7 @@ export function memoryStorage(options: MemoryStorageOptions = {}): MemoryStorage
   return Object.assign(self, {
     area,
     fail,
+    keepsBetweenVisits: false,
     async get<T>(key: string) {
       check('get');
       const v = area.values.get(key);

@@ -8,6 +8,7 @@
 // source, never an exception to the person; inside a read it rejects with `SecurityRefusal`, which the load that
 // started the read turns into that issue.
 
+import type { StructOrigin } from '../commands/types.js';
 import { redactLocation } from './text.js';
 
 export type SecurityCode =
@@ -18,8 +19,7 @@ export type SecurityCode =
   | 'struct.security.redirect-refused'
   | 'struct.security.credentials-refused';
 
-/** Who asked for a read or a run (the commands' `origin`). */
-export type StructOrigin = 'person' | 'host' | 'url' | 'file' | 'link' | 'script';
+export type { StructOrigin };
 
 /** The origins a read is judged by: `script` reads as `person` (the person typed it). */
 export type ReadOrigin = Exclude<StructOrigin, 'script'>;

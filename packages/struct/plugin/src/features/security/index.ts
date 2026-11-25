@@ -4,34 +4,60 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The security part of the always-on composition: the read policy over the host's defaults, the policy-checking
-// manager over the `assets` port, and the unknown-hosts prompt's model (`plugin.models.hostsPrompt`). An open of a
-// file asks once for its hosts before anything changes (`fileScope`), then reads in the scope it returns.
+// The security feature (plugin › Security): the read policy over the host's defaults (`config.security`), the
+// policy-checking manager over the `assets` port (its read seam, made before the engine), the link guard on every
+// run, and the unknown-hosts prompt's model (`plugin.models.hostsPrompt`). An open of a file asks once for its hosts
+// before anything changes (`fileScope`), then reads in the scope it returns.
 
 import type { AssetManager } from '@molstar/core/util/assets';
-import { policyAssetManager, type PolicyAssetManager } from '../../security/assets.js';
-import type { SecurityBounds } from '../../security/bounds.js';
-import type { SecurityRefusal } from '../../security/codes.js';
+import type { CommandRefusal } from '@molstar/ui/commands/types';
+import type { RunScope, StructCommand, StructRunOptions } from '../../commands/types.js';
+import type { StructPluginConfig } from '../../config.js';
+import type { StructIssue } from '../../reporting/log.js';
+import { type PolicyAssetManager, policyAssetManager } from '../../security/assets.js';
+import { readOriginOf, type SecurityRefusal } from '../../security/codes.js';
+import { type SecurityConfig, securityInForce } from '../../security/config.js';
 import { HostsPromptModel, unconfirmedHosts } from '../../security/hosts-prompt.js';
-import type { LinkCommands } from '../../security/links.js';
-import { type HostSecurityDefaults, type ReadContext, type ReadScope, readPolicy } from '../../security/policy.js';
+import { checkRunOrigin, type LinkCommands } from '../../security/links.js';
+import { type ReadScope, readPolicy } from '../../security/policy.js';
 import { redactLocation } from '../../security/text.js';
+import type { StructFeature } from '../../spec.js';
 
-/** `config.security`, as the plugin reads it: the host's defaults chosen, the bounds, the link list. */
-export interface SecurityConfig {
-  readonly defaults: HostSecurityDefaults;
-  readonly context?: ReadContext;
-  readonly bounds: SecurityBounds;
-  readonly linkCommands: LinkCommands;
+declare module '../../commands/types.js' {
+  interface StructModels {
+    /** The unknown-hosts prompt: a pending request a host answers (plugin › Security › Files). */
+    readonly hostsPrompt: HostsPromptModel;
+  }
+}
+
+/** A run's scope as the policy judges it: its origin as a read origin, the hosts the person allowed for its open. */
+export function readScopeOf(scope: RunScope | undefined): ReadScope | undefined {
+  if (!scope) return undefined;
+  const hosts = scope.allowedHosts;
+  return {
+    origin: readOriginOf(scope.origin),
+    ...(hosts instanceof Set ? { allowedHosts: hosts as ReadonlySet<string> } : {}),
+  };
+}
+
+/** A refused read as an issue on its source (the location redacted in the message, whole in nothing shown). */
+export function refusalIssue(r: SecurityRefusal): StructIssue {
+  return {
+    code: r.code,
+    severity: 'warning',
+    message: r.message,
+    ...(r.detail ? { source: redactLocation(r.detail) } : {}),
+  };
 }
 
 export interface SecurityPart {
-  readonly config: SecurityConfig;
-  /** The `assets` port's manager, wrapped: every engine read judged by the runner's scope. */
-  readonly assets: PolicyAssetManager;
   readonly hostsPrompt: HostsPromptModel;
   /** The `blob:` locations the plugin made (a dropped file): the only ones read. */
   readonly blobs: Set<string>;
+  /** The policy-checking manager once the engine's manager was wrapped. */
+  readonly assets: PolicyAssetManager | undefined;
+  /** Wraps the manager every read goes through. */
+  wrap(manager: AssetManager): PolicyAssetManager;
   /**
    * The scope an open of a file reads in: its unknown hosts asked once (`unknownHosts: 'ask'`), before anything
    * changes; cancelled, nothing opens (`host-unconfirmed`).
@@ -39,29 +65,34 @@ export interface SecurityPart {
   fileScope(
     locations: readonly { location: string; what: string }[],
     options?: { file?: string; signal?: AbortSignal },
-  ): Promise<ReadScope | { cancelled: true }>;
+  ): Promise<RunScope | { cancelled: true }>;
   dispose(): void;
 }
 
-/** The security part over the `assets` port's manager; `scope` is the runner's (the command run's origin). */
+/** The security part of one plugin: `scope` is the runner's (the run's origin), `report` the log. */
 export function createSecurity(options: {
-  config: SecurityConfig;
-  manager: AssetManager;
-  scope?: () => ReadScope | undefined;
-  onRefused?: (refusal: SecurityRefusal) => void;
+  config: SecurityConfig['security'];
+  scope?: () => RunScope | undefined;
+  report?: (issue: StructIssue) => void;
 }): SecurityPart {
   const blobs = new Set<string>();
-  const policy = readPolicy(options.config.defaults, options.config.context, blobs);
+  const { defaults, context } = securityInForce(options.config);
+  const policy = readPolicy(defaults, context, blobs);
   const hostsPrompt = new HostsPromptModel();
-  const assets = policyAssetManager(options.manager, policy, {
-    ...(options.scope ? { scope: options.scope } : {}),
-    ...(options.onRefused ? { onRefused: options.onRefused } : {}),
-  });
+  let assets: PolicyAssetManager | undefined;
   return {
-    config: options.config,
-    assets,
     hostsPrompt,
     blobs,
+    get assets() {
+      return assets;
+    },
+    wrap(manager) {
+      assets = policyAssetManager(manager, policy, {
+        scope: () => readScopeOf(options.scope?.()),
+        ...(options.report ? { onRefused: (r: SecurityRefusal) => options.report!(refusalIssue(r)) } : {}),
+      });
+      return assets;
+    },
     async fileScope(locations, o = {}) {
       const hosts = unconfirmedHosts(locations, (l, s) => policy.judge(l, s));
       const answer = await hostsPrompt.ask(hosts, {
@@ -75,3 +106,62 @@ export function createSecurity(options: {
     },
   };
 }
+
+/**
+ * The guard every run passes (plugin › Commands › Links): a `link` run runs only a safe command; a run nested in a
+ * link's lane run keeps `link`, whatever origin it gives.
+ */
+export function linkGuard(
+  linkCommands: () => LinkCommands,
+  scope: () => RunScope | undefined,
+): (command: StructCommand, options: StructRunOptions) => CommandRefusal | undefined {
+  return (command, options) => {
+    const own = options.scope?.origin ?? options.origin;
+    const origin = scope()?.origin === 'link' ? 'link' : own;
+    const j = checkRunOrigin(command, origin, linkCommands());
+    return j.allowed ? undefined : { message: j.reason, code: j.code };
+  };
+}
+
+/** Each plugin's part, by its composed config (one object per plugin): made by `assets`, read by `models`. */
+const Parts = new WeakMap<StructPluginConfig, SecurityPart>();
+
+/** The security part of the plugin whose config this is (made when its read seam was). */
+export function securityPartOf(config: StructPluginConfig): SecurityPart | undefined {
+  return Parts.get(config);
+}
+
+export const Security: StructFeature = {
+  id: 'security',
+  title: 'Security',
+  assets(ctx) {
+    const part = createSecurity({ config: ctx.config.security, scope: () => ctx.runs.scope(), report: ctx.report });
+    Parts.set(ctx.config, part);
+    return (manager) => part.wrap(manager);
+  },
+  models(ctx) {
+    let part = Parts.get(ctx.config);
+    if (!part) {
+      part = createSecurity({
+        config: ctx.config.security,
+        scope: () => ctx.runs.scope(),
+        report: (i) => ctx.report(i),
+      });
+      Parts.set(ctx.config, part);
+    }
+    return { hostsPrompt: part.hostsPrompt };
+  },
+  init(ctx) {
+    const off = ctx.runs.guard(
+      linkGuard(
+        () => ctx.config.security.linkCommands,
+        () => ctx.runs.scope(),
+      ),
+    );
+    return () => {
+      off();
+      Parts.get(ctx.config)?.dispose();
+      Parts.delete(ctx.config);
+    };
+  },
+};

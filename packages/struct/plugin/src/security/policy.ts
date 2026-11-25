@@ -150,9 +150,20 @@ export function nodeSecurityDefaults(
   return byOrigin(() => policy({ schemes, hosts, redirect: 'error', unknownHosts: 'refuse' }));
 }
 
-/** Tests': nothing is read through the policy (the fixture adapter serves what a test names). */
+/**
+ * Tests': the fixture adapter serves what a test names and never reaches the network, so its locations read as the
+ * app's do (any public host, the private network refused from untrusted origins) plus `fixture:`; nothing redirects,
+ * nothing is asked.
+ */
 export function testSecurityDefaults(): HostSecurityDefaults {
-  return byOrigin(() => policy({ schemes: [], hosts: [], redirect: 'error', unknownHosts: 'refuse' }));
+  return byOrigin((o) =>
+    policy({
+      schemes: ['https:', 'fixture:', 'blob:', 'data:'],
+      privateNetwork: trusted(o) ? 'allow' : 'refuse',
+      redirect: 'error',
+      unknownHosts: 'refuse',
+    }),
+  );
 }
 
 /** The hostname of a URL host (`[::1]:8080` → `::1`), lower case, one trailing dot dropped (`localhost.`). */
@@ -296,7 +307,8 @@ export function judgeRead(
     return grant(checked.url);
   }
   if (url.protocol === 'file:') return grant(checked.url);
-  const relative = checked.relative;
+  // a scheme without hosts (the tests' `fixture:`) names no network place: no host to list or to find private
+  const relative = checked.relative || url.host === '';
   const listed = p.hosts !== 'any' && p.hosts.some((h) => normalHost(h) === url.host);
   // a relative location is the page's own: the base was chosen by the host. The private network first: it is never
   // the person's to allow from a file's prompt, only the host's to list

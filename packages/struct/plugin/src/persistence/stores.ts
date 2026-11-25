@@ -54,6 +54,15 @@ export const DefaultPersistConfig: PersistConfig = {
   debounceMs: 500,
 };
 
+/** `config.persist` as the plugin configuration's area (plugin › Configuration). */
+export interface PersistenceConfig {
+  persist: PersistConfig;
+}
+
+export function PersistenceConfigDefaults(): PersistenceConfig {
+  return { persist: structuredClone(DefaultPersistConfig) };
+}
+
 /** Each store's current version: a reader migrates a known older one and drops a newer or unknown one. */
 export const StoreVersions: Readonly<Record<StoreName, number>> = {
   settings: 1,
@@ -122,7 +131,7 @@ const preferenceBudget = (c: PersistConfig, s: PreferenceStore) => c[s].maxBytes
 /** The stores over the storage port. */
 export class StructStores {
   readonly config: PersistConfig;
-  /** A storage was passed: what is written is kept between visits. */
+  /** A storage that keeps was passed: what is written outlives the visit (memory storage keeps nothing). */
   readonly keeps: boolean;
   private storage: StructStorage;
   private readonly prefix: string;
@@ -142,7 +151,7 @@ export class StructStores {
 
   constructor(options: StructStoresOptions = {}) {
     this.config = options.config ?? DefaultPersistConfig;
-    this.keeps = options.storage !== undefined;
+    this.keeps = options.storage !== undefined && options.storage.keepsBetweenVisits !== false;
     this.storage = options.storage ?? memoryStorage();
     this.versions = options.versions ?? StoreVersions;
     this.report = options.report ?? (() => {});
@@ -317,7 +326,7 @@ export class StructStores {
       const bytes = sizeOf(value);
       if (bytes > this.config.restore.maxBytes) {
         await this.safely(() => this.storage.remove(this.key('restore')));
-        this.reportOnce('struct.storage.restore-too-large', {
+        this.reportOnce('restore-too-large', {
           code: 'struct.storage.full',
           severity: 'info',
           message: `The scene is not kept for the next visit: ${bytes} bytes, more than ${this.config.restore.maxBytes}`,

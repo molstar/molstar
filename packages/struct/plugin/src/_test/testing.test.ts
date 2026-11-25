@@ -37,7 +37,7 @@ describe('@molstar/struct-plugin/testing (plugin › Testing)', () => {
 
   it('testStructPlugin is the minimal spec plus what a test names, with the core', async () => {
     const plugin = await testStructPlugin({ features: [{ id: 'mine', title: 'Mine' }] });
-    expect(plugin.spec.features.map((f) => f.id)).toEqual(['core', 'mine']);
+    expect(plugin.spec.features.map((f) => f.id)).toEqual(['core', 'security', 'settings', 'mine']);
     plugin.dispose();
   });
 });

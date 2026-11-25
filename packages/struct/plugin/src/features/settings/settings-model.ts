@@ -15,7 +15,8 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type ArgsProblem, checkArgs, mergeArgs } from '@molstar/ui/commands/validate';
 import type { PreferenceStore, StructStores } from '../../persistence/stores.js';
-import { FeatureError, type FeatureIssue } from './seam.js';
+import { type CodedError, codedError } from '../../reporting/errors.js';
+import type { StructIssue } from '../../reporting/log.js';
 
 type Values = Readonly<Record<string, unknown>>;
 
@@ -103,7 +104,7 @@ export class SettingsModel {
   constructor(
     areas: readonly SettingsArea[],
     private readonly stores: StructStores,
-    private readonly report: (issue: FeatureIssue) => void = () => {},
+    private readonly report: (issue: StructIssue) => void = () => {},
   ) {
     for (const def of areas) {
       if (this.areas.has(def.id)) throw new Error(`Two settings areas are named "${def.id}"`);
@@ -138,14 +139,19 @@ export class SettingsModel {
   }
 
   /** The first problem with a patch, or undefined: the area, then every name and value, deeply (EC-246). */
-  check(area: string, values: unknown): FeatureError | undefined {
+  check(area: string, values: unknown): CodedError | undefined {
     const a = this.areas.get(area);
     if (!a) return this.unknownArea(area);
     if (!plain(values))
-      return new FeatureError('struct.settings.invalid', '"values" takes an object.', { field: 'values' });
+      return codedError('struct.settings.invalid', '"values" takes an object.', undefined, undefined, {
+        field: 'values',
+      });
     const problem = a.def.params ? checkArgs(a.def.params, values, `${area}.`) : a.def.check?.(values);
     return problem
-      ? new FeatureError('struct.settings.invalid', problem.message, { field: problem.field, allowed: problem.allowed })
+      ? codedError('struct.settings.invalid', problem.message, undefined, undefined, {
+          field: problem.field,
+          allowed: problem.allowed,
+        })
       : undefined;
   }
 
@@ -210,13 +216,12 @@ export class SettingsModel {
 
   private unknownArea(area: string) {
     const allowed = this.ids;
-    return new FeatureError(
+    return codedError(
       'struct.settings.invalid',
       `Unknown settings area "${area}". Allowed: ${allowed.join(', ')}.`,
-      {
-        field: 'area',
-        allowed,
-      },
+      undefined,
+      undefined,
+      { field: 'area', allowed },
     );
   }
 }

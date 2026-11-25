@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createSecurity } from '../../features/security/index.js';
-import { DefaultSecurityBounds } from '../bounds.js';
+import { SecurityConfigDefaults } from '../config.js';
 import { describeHosts, HostsPromptModel, unconfirmedHosts } from '../hosts-prompt.js';
 import { appSecurityDefaults, readPolicy } from '../policy.js';
 
@@ -107,13 +107,9 @@ describe('F-SEC-2: the prompt model', () => {
 
 describe('F-SEC-2: an open asks before anything changes', () => {
   it('EC-282: fileScope asks once for the file hosts and returns the scope its reads run in', async () => {
+    const config = SecurityConfigDefaults().security;
     const part = createSecurity({
-      config: {
-        defaults: { ...app, file: { ...app.file, hosts: ['files.rcsb.org'] } },
-        bounds: DefaultSecurityBounds,
-        linkCommands: 'safe',
-      },
-      manager: {} as never,
+      config: { ...config, host: 'app', app: { ...app, file: { ...app.file, hosts: ['files.rcsb.org'] } } },
     });
     const scope = part.fileScope(locations, { file: 'https://example.org/s.molx?sig=1' });
     const pending = part.hostsPrompt.pending.value!;
@@ -121,7 +117,7 @@ describe('F-SEC-2: an open asks before anything changes', () => {
     part.hostsPrompt.answer(pending.id, 'allow');
     const s = await scope;
     expect(s).toEqual({ origin: 'file', allowedHosts: new Set(['models.example.org', 'maps.example.org']) });
-    expect(part.assets.forScope(s as never)).toBeDefined();
+    expect(part.wrap({} as never).forScope({ origin: 'file' })).toBeDefined();
     part.dispose();
   });
 });

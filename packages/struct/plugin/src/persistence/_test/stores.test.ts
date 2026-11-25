@@ -7,7 +7,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createSettings, type SettingsPart } from '../../features/settings/index.js';
-import type { FeatureCommand } from '../../features/settings/seam.js';
+import type { StructCommand } from '../../commands/types.js';
 import { MemoryStorageArea, memoryStorage, StorageError } from '../storage.js';
 import { DefaultPersistConfig, type PersistConfig, type StorageIssue, StructStores } from '../stores.js';
 
@@ -54,9 +54,14 @@ function part(options: Parameters<typeof createSettings>[0] = {}) {
   return { ...p, issues, timer };
 }
 
-const cmd = (p: SettingsPart, id: string) => p.commands.find((c) => c.id === id) as FeatureCommand<any, any>;
+const cmd = (p: SettingsPart, id: string) => p.commands.find((c) => c.id === id) as StructCommand<any, any>;
 const signal = new AbortController().signal;
-const run = (p: SettingsPart, id: string, args: object = {}) => cmd(p, id).run(args, {}, signal, { origin: 'host' });
+const msg = (c: StructCommand<any, any>, args: object) => {
+  const r = c.check?.(args as never, {} as never);
+  return typeof r === 'object' && r ? r.message : r;
+};
+const run = (p: SettingsPart, id: string, args: object = {}) =>
+  cmd(p, id).run(args, {} as never, signal, { origin: 'host' });
 
 describe('keys and nothing kept by default', () => {
   it('F-STORE-1: with no storage passed the plugin keeps nothing between visits', async () => {
@@ -370,8 +375,8 @@ describe('privacy: forget and clear', () => {
     const p = part({ storage });
     await p.stores.writeItem('presets', 'a', 1);
     const clear = cmd(p, 'storage.clear');
-    expect(clear.check?.({}, {})).toBe('Forget everything asks first: run it with confirm');
-    await expect(clear.run({}, {}, signal)).rejects.toThrow('asks first');
+    expect(clear.check?.({}, {} as never)).toBe('Forget everything asks first: run it with confirm');
+    await expect(clear.run({}, {} as never, signal, {})).rejects.toThrow('asks first');
     expect(Object.keys(await p.stores.items('presets'))).toEqual(['a']);
   });
 
@@ -415,17 +420,19 @@ describe('the settings commands', () => {
   it('F-SET-2, EC-246: unknown names fail with the allowed keys; out of range with the range', () => {
     const p = part();
     const set = cmd(p, 'settings.set');
-    expect(set.check?.({ area: 'viewer', values: { colour: 1 } }, {})).toBe(
+    expect(set.check?.({ area: 'viewer', values: { colour: 1 } } as never, {} as never)).toMatchObject({
+      code: 'struct.settings.invalid',
+      data: { field: 'viewer.colour' },
+    });
+    expect(msg(set, { area: 'viewer', values: { colour: 1 } })).toBe(
       'Unknown argument "viewer.colour". Allowed: historyLimit, theme, canvas.',
     );
-    expect(set.check?.({ area: 'viewer', values: { canvas: { pixelScale: 9 } } }, {})).toBe(
+    expect(msg(set, { area: 'viewer', values: { canvas: { pixelScale: 9 } } })).toBe(
       '"viewer.canvas.pixelScale" takes a number in 0.1–4.',
     );
-    expect(set.check?.({ area: 'viewer', values: { theme: 'blue' } }, {})).toContain('Allowed: light, dark');
-    expect(set.check?.({ area: 'nope', values: {} }, {})).toBe(
-      'Unknown settings area "nope". Allowed: viewer, keys, layout.',
-    );
-    expect(set.check?.({ area: 'keys', values: { 'camera.reset': 3 } }, {})).toContain('takes a key');
+    expect(msg(set, { area: 'viewer', values: { theme: 'blue' } })).toContain('Allowed: light, dark');
+    expect(msg(set, { area: 'nope', values: {} })).toBe('Unknown settings area "nope". Allowed: viewer, keys, layout.');
+    expect(msg(set, { area: 'keys', values: { 'camera.reset': 3 } })).toContain('takes a key');
   });
 
   it('F-SET-2: "already so" changes nothing and keeps nothing', async () => {

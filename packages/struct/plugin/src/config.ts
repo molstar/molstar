@@ -9,6 +9,8 @@
 // area's merge (`SecurityConfig`, `PersistConfig`, …). A spec carries a patch, every item optional at any depth.
 
 import { isProductionMode } from '@molstar/core/util/debug';
+import { type PersistenceConfig, PersistenceConfigDefaults } from './persistence/stores.js';
+import { type SecurityConfig, SecurityConfigDefaults } from './security/config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
 export type ConfigPatch<T> = {
@@ -84,7 +86,7 @@ export interface CoreConfig {
 }
 
 /** Every `config.<area>.<item>`: the areas' parts (`CoreConfig & SecurityConfig & …`). */
-export type StructPluginConfig = CoreConfig;
+export type StructPluginConfig = CoreConfig & SecurityConfig & PersistenceConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -108,7 +110,7 @@ export function CoreConfigDefaults(): CoreConfig {
 
 /** Every item at its default, a fresh value a host edits. */
 export function DefaultStructPluginConfig(): StructPluginConfig {
-  return { ...CoreConfigDefaults() };
+  return { ...CoreConfigDefaults(), ...SecurityConfigDefaults(), ...PersistenceConfigDefaults() };
 }
 
 const isPlain = (v: unknown): v is Record<string, unknown> =>

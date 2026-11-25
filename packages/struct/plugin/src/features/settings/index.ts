@@ -8,16 +8,19 @@
 // settings model over the composed areas (each feature's `settings` params, the device's, keys, layout), and their
 // commands. Creation awaits `load` before the plugin resolves; disposal lets go of the persist key.
 
+import type { StructPluginConfig } from '../../config.js';
 import type { StructStorage } from '../../persistence/storage.js';
+import type { StructFeature } from '../../spec.js';
 import { type PersistConfig, type StorageIssue, StructStores } from '../../persistence/stores.js';
 import { settingsCommands } from './commands.js';
-import type { FeatureCommand, FeatureIssue } from './seam.js';
+import type { StructCommand } from '../../commands/types.js';
+import type { StructIssue } from '../../reporting/log.js';
 import { KeysArea, LayoutArea, type SettingsArea, SettingsModel } from './settings-model.js';
 
 export interface SettingsPart {
   readonly stores: StructStores;
   readonly settings: SettingsModel;
-  readonly commands: readonly FeatureCommand<any, any>[];
+  readonly commands: readonly StructCommand<any, any>[];
   /** Reads what is kept into the running values. */
   load(): Promise<void>;
   /** Resolves when what was pending is written and the persist key is free. */
@@ -33,7 +36,7 @@ export function createSettings(options: {
   storage?: StructStorage;
   persistKey?: string;
   config?: PersistConfig;
-  report?: (issue: FeatureIssue | StorageIssue) => void;
+  report?: (issue: StructIssue | StorageIssue) => void;
   now?: () => number;
   schedule?: (fn: () => void, ms: number) => () => void;
 }): SettingsPart {
@@ -59,3 +62,52 @@ export function createSettings(options: {
 }
 
 export { KeysArea, LayoutArea, type SettingsArea, SettingsModel } from './settings-model.js';
+
+declare module '../../commands/types.js' {
+  interface StructModels {
+    /** The settings by area, kept as preferences (plugin › Persistence › Privacy). */
+    readonly settings: SettingsModel;
+  }
+}
+
+/** Each plugin's part, by its composed config (one object per plugin). */
+const Parts = new WeakMap<StructPluginConfig, SettingsPart>();
+
+/**
+ * The settings feature: the stores over `ctx.storage` and `ctx.persistKey`, the settings model over the composed
+ * features' `settings` params (keys and layout always), the `settings.*` and `storage.*` commands; what is kept is read
+ * in `init`, before creation resolves.
+ */
+export const Settings: StructFeature = {
+  id: 'settings',
+  title: 'Settings',
+  models(ctx) {
+    const areas = ctx.composed.flatMap((f) => (f.settings ? [{ id: f.id, title: f.title, params: f.settings }] : []));
+    const part = createSettings({
+      areas,
+      storage: ctx.storage,
+      ...(ctx.persistKey !== undefined ? { persistKey: ctx.persistKey } : {}),
+      config: ctx.config.persist,
+      report: (issue) => ctx.report(issue as StructIssue),
+    });
+    Parts.set(ctx.config, part);
+    // the context's settings read the running values (they were the params' defaults until now)
+    for (const id of part.settings.ids)
+      Object.defineProperty(ctx.settings, id, {
+        get: () => part.settings.get(id),
+        enumerable: true,
+        configurable: true,
+      });
+    return { settings: part.settings };
+  },
+  commands: (ctx) => Parts.get(ctx.config)?.commands ?? [],
+  async init(ctx) {
+    const part = Parts.get(ctx.config);
+    if (!part) return undefined;
+    await part.load();
+    return async () => {
+      await part.dispose();
+      Parts.delete(ctx.config);
+    };
+  },
+};

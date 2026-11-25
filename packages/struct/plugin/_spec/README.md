@@ -52,7 +52,12 @@ section names its own models as they land.
 `core` is always first and never removed (a spec without it, or `overrides.core: null`, fails
 `struct.compose.core-missing`): the plugin makes the context, the commands, the history and the log, and its commands
 are `history.undo`, `history.redo`, `history.go`. `DefaultStructPluginSpec()` and `MinimalStructPluginSpec()` list the
-built-ins as they land (each area adds its feature at its merge); each is its own export.
+built-ins as they land (each area adds its feature at its merge); each is its own export. `security` (the read policy's
+seam over the assets port, the link guard, `models.hostsPrompt`) and `settings` (`models.settings`, the stores,
+`settings.*` and `storage.*`) follow `core` in both specs: the read policy and the preferences are always there. A
+built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
+run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
+context lists the composed built-ins (`composed`): the settings areas are their `settings` params.
 
 ### Parts
 
@@ -136,13 +141,13 @@ process-wide parts are plugin › Lifetime's.
 
 The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 
-| Port      | Default                                                                                                                                                                                                          |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `assets`  | a new `DefaultAssetManager` per plugin, disposed with it; a host's manager passed through (`disposeWithPlugin: false` kept); wrapped by the read seam (`AssetReadSeam`, identity until the read policy fills it) |
-| `storage` | `memoryStorage()`: in memory for the run, values copied in and out (`structuredClone`)                                                                                                                           |
-| `clock`   | `manualClock()`: `now` is `performance.now()`; frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                                                         |
-| `files`   | `bytesFileSink()`: `save` resolves with the file, nothing is written                                                                                                                                             |
-| `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/plugin-headless` and the native `gl` only when a view attaches                                                                                      |
+| Port      | Default                                                                                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `assets`  | a new `DefaultAssetManager` per plugin, disposed with it; a host's manager passed through (`disposeWithPlugin: false` kept); wrapped by the read seams (`AssetReadSeam`: the security feature's policy-checking manager) |
+| `storage` | `memoryStorage()`: in memory for the run (`keepsBetweenVisits: false`), values copied in and out as JSON                                                                                                                 |
+| `clock`   | `manualClock()`: `now` is `performance.now()`; frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                                                                 |
+| `files`   | `bytesFileSink()`: `save` resolves with the file, nothing is written                                                                                                                                                     |
+| `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/plugin-headless` and the native `gl` only when a view attaches                                                                                              |
 
 - **The clock drives the engine's loop** (`EngineLoop`): a frame asked for runs the loop's `tick` at the clock's frame
   time, synchronously, and asks again while the canvas has work or a state animation runs. The engine's own loop (the
@@ -316,38 +321,49 @@ Every specific code the plugin raises (`StructCodeCatalog`, `src/reporting/codes
 raise only these, that a test raises each, and that this table lists each. Class `issue` is a log entry, `error` what
 creation, `attachCanvas` or `settle` reject with.
 
-| Code                                 | Class     | Message                                                   | When                                                                                            |
-| ------------------------------------ | --------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `struct.compose.core-missing`        | error     | A spec needs the core feature first                       | creation: `core` is not the first feature                                                       |
-| `struct.compose.duplicate-id`        | error     | Two parts have the id "{id}"                              | creation: a feature or extension id twice (EC-12)                                               |
-| `struct.compose.missing-dependency`  | error     | "{id}" needs "{dependency}", which is not composed        | creation: a dependency absent (EC-12)                                                           |
-| `struct.compose.cycle`               | error     | Features depend on each other in a cycle: {ids}           | creation: a dependency cycle (EC-12)                                                            |
-| `struct.compose.dependency-order`    | issue     | "{dependency}" was moved before "{id}", which needs it    | creation: a dependency later in the list (a warning)                                            |
-| `struct.compose.unknown-override`    | error     | No part "{id}" to override                                | creation: an override of an id nothing registers (EC-221)                                       |
-| `struct.compose.override-conflict`   | error     | The command "{id}" is overridden through "{a}" and "{b}"  | creation: two overrides name one command under two parts                                        |
-| `struct.compose.invalid-options`     | error     | "{id}" options: {problem}                                 | `Feature.with(options)`: options its params refuse                                              |
-| `struct.compose.duplicate-model`     | error     | Two features give the model "{name}"                      | creation: a model name twice                                                                    |
-| `struct.compose.duplicate-command`   | error     | The command "{id}" is registered by "{a}" and "{b}"       | creation: a command id twice, naming both owners (EC-12)                                        |
-| `struct.compose.feature-failed`      | error     | "{id}" could not be created: {message}                    | creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)        |
-| `struct.compose.engine-conflict`     | error     | Parts '{a}' and '{b}' set the engine's {what} differently | creation: two parts list one behavior or config item with other values                          |
-| `struct.engine.init-failed`          | error     | The engine could not be created                           | creation: the engine’s `init()` threw (its message as detail)                                   |
-| `struct.engine.error`                | issue     | The engine reported an error                              | an engine error log line (its message as detail)                                                |
-| `struct.engine.cell-failed`          | issue     | A step of the data failed                                 | an engine cell that failed (its error as detail)                                                |
-| `struct.view.unsupported`            | error     | At most {max} views can be attached                       | `attachCanvas` past `config.views.max`, or an id attached already                               |
-| `struct.view.create-failed`          | error     | The canvas could not be made                              | `attachCanvas`: the host’s canvas threw                                                         |
-| `struct.view.attach-failed`          | error     | The canvas could not be attached                          | `attachCanvas`: the engine refused the canvas                                                   |
-| `struct.plugin.disposed`             | failed    | The plugin is disposed                                    | a run after `dispose`                                                                           |
-| `struct.plugin.settle-timeout`       | error     | Not settled after {ms} ms: {pending}                      | `settle` past its timeout, naming what is pending                                               |
-| `struct.command.effect`              | issue     | "{id}" is a {effect} command but changed the document     | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes |
-| `struct.command.needs-missing`       | blocked   | "{id}" needs {needs}                                      | a need of the command is not composed (`data`: the needs)                                       |
-| `struct.history.nothing-to-undo`     | blocked   | Nothing to undo                                           | `history.undo` with no step                                                                     |
-| `struct.history.nothing-to-redo`     | blocked   | Nothing to redo                                           | `history.redo` with nothing undone                                                              |
-| `struct.history.not-in-history`      | not-found | That step is not in the history                           | `history.go` to an unknown step                                                                 |
-| `struct.history.latest`              | blocked   | That is the latest step                                   | `history.go` to the step already latest                                                         |
-| `struct.history.too-old`             | blocked   | Too old to undo                                           | a step past the kept checkpoints (`config.history.limit`, EC-131)                               |
-| `struct.history.unsafe`              | blocked   | Changed outside the history: cannot undo                  | a step before a change outside commands (EC-133)                                                |
-| `struct.history.checkpoints-dropped` | issue     | Undo keeps the last {kept} steps: the scene is large      | the checkpoints past `config.history.maxCheckpointBytes`, said once (EC-132)                    |
-| `struct.history.slow-step`           | issue     | Undoing "{label}" took {ms} ms                            | a restore past `config.history.applyBudgetMs`                                                   |
+| Code                                  | Class     | Message                                                       | When                                                                                            |
+| ------------------------------------- | --------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `struct.compose.core-missing`         | error     | A spec needs the core feature first                           | creation: `core` is not the first feature                                                       |
+| `struct.compose.duplicate-id`         | error     | Two parts have the id "{id}"                                  | creation: a feature or extension id twice (EC-12)                                               |
+| `struct.compose.missing-dependency`   | error     | "{id}" needs "{dependency}", which is not composed            | creation: a dependency absent (EC-12)                                                           |
+| `struct.compose.cycle`                | error     | Features depend on each other in a cycle: {ids}               | creation: a dependency cycle (EC-12)                                                            |
+| `struct.compose.dependency-order`     | issue     | "{dependency}" was moved before "{id}", which needs it        | creation: a dependency later in the list (a warning)                                            |
+| `struct.compose.unknown-override`     | error     | No part "{id}" to override                                    | creation: an override of an id nothing registers (EC-221)                                       |
+| `struct.compose.override-conflict`    | error     | The command "{id}" is overridden through "{a}" and "{b}"      | creation: two overrides name one command under two parts                                        |
+| `struct.compose.invalid-options`      | error     | "{id}" options: {problem}                                     | `Feature.with(options)`: options its params refuse                                              |
+| `struct.compose.duplicate-model`      | error     | Two features give the model "{name}"                          | creation: a model name twice                                                                    |
+| `struct.compose.duplicate-command`    | error     | The command "{id}" is registered by "{a}" and "{b}"           | creation: a command id twice, naming both owners (EC-12)                                        |
+| `struct.compose.feature-failed`       | error     | "{id}" could not be created: {message}                        | creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)        |
+| `struct.compose.engine-conflict`      | error     | Parts '{a}' and '{b}' set the engine's {what} differently     | creation: two parts list one behavior or config item with other values                          |
+| `struct.engine.init-failed`           | error     | The engine could not be created                               | creation: the engine’s `init()` threw (its message as detail)                                   |
+| `struct.engine.error`                 | issue     | The engine reported an error                                  | an engine error log line (its message as detail)                                                |
+| `struct.engine.cell-failed`           | issue     | A step of the data failed                                     | an engine cell that failed (its error as detail)                                                |
+| `struct.view.unsupported`             | error     | At most {max} views can be attached                           | `attachCanvas` past `config.views.max`, or an id attached already                               |
+| `struct.view.create-failed`           | error     | The canvas could not be made                                  | `attachCanvas`: the host’s canvas threw                                                         |
+| `struct.view.attach-failed`           | error     | The canvas could not be attached                              | `attachCanvas`: the engine refused the canvas                                                   |
+| `struct.plugin.disposed`              | failed    | The plugin is disposed                                        | a run after `dispose`                                                                           |
+| `struct.plugin.settle-timeout`        | error     | Not settled after {ms} ms: {pending}                          | `settle` past its timeout, naming what is pending                                               |
+| `struct.command.effect`               | issue     | "{id}" is a {effect} command but changed the document         | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes |
+| `struct.command.needs-missing`        | blocked   | "{id}" needs {needs}                                          | a need of the command is not composed (`data`: the needs)                                       |
+| `struct.history.nothing-to-undo`      | blocked   | Nothing to undo                                               | `history.undo` with no step                                                                     |
+| `struct.history.nothing-to-redo`      | blocked   | Nothing to redo                                               | `history.redo` with nothing undone                                                              |
+| `struct.history.not-in-history`       | not-found | That step is not in the history                               | `history.go` to an unknown step                                                                 |
+| `struct.history.latest`               | blocked   | That is the latest step                                       | `history.go` to the step already latest                                                         |
+| `struct.history.too-old`              | blocked   | Too old to undo                                               | a step past the kept checkpoints (`config.history.limit`, EC-131)                               |
+| `struct.history.unsafe`               | blocked   | Changed outside the history: cannot undo                      | a step before a change outside commands (EC-133)                                                |
+| `struct.history.checkpoints-dropped`  | issue     | Undo keeps the last {kept} steps: the scene is large          | the checkpoints past `config.history.maxCheckpointBytes`, said once (EC-132)                    |
+| `struct.history.slow-step`            | issue     | Undoing "{label}" took {ms} ms                                | a restore past `config.history.applyBudgetMs`                                                   |
+| `struct.security.location-refused`    | issue     | {location}: {reason}                                          | a read the policy refuses (scheme, host, private network, a body from a file)                   |
+| `struct.security.host-unconfirmed`    | issue     | The host {host} is not confirmed                              | a file's host outside the list before Allow once, or after Cancel (EC-282)                      |
+| `struct.security.bound-exceeded`      | issue     | {what}: {size}, more than {bound}                             | a size a file sets past its bound; a read past its time or size (EC-280, EC-287)                |
+| `struct.security.link-refused`        | failed    | runs `{id}`: not allowed from a description                   | a `link` run of a command not flagged safe, or past `linkCommands` (EC-284)                     |
+| `struct.security.redirect-refused`    | issue     | A redirect to a refused location: {reason}                    | a redirect hop judged as a new read and refused (EC-283)                                        |
+| `struct.security.credentials-refused` | issue     | A location with credentials in it is not read                 | a location with a user or a password (EC-288)                                                   |
+| `struct.storage.unavailable`          | failed    | This browser does not keep data now                           | a save when nothing can be kept; a storage that throws (said once, EC-243)                      |
+| `struct.storage.full`                 | failed    | Not kept: {store} holds {taken}                               | a save past its store budget or a full storage (EC-291); a preference past its budget           |
+| `struct.storage.dropped`              | issue     | The kept {store} are not read; the defaults are used          | a kept value of a newer or unknown version, or a migration that threw (EC-290)                  |
+| `struct.settings.invalid`             | invalid   | Unknown settings area or value: {problem}                     | `settings.set` with an unknown area, name or a value out of range (EC-246)                      |
+| `struct.settings.dropped`             | issue     | The kept {area} settings no longer fit; the defaults are used | a kept area its params refuse, at load                                                          |
 
 ## Errors
 
@@ -407,20 +423,25 @@ The core's `config.<area>.<item>` (`CoreConfig`, `src/config.ts`); each area's t
 defaults `DefaultStructPluginConfig()` at its merge. A spec's patch is applied by item at any depth (lists and functions
 whole).
 
-| Item                                                     | Default                                      |
-| -------------------------------------------------------- | -------------------------------------------- |
-| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs` | 30,000; true; 4; 1000 / 60 (plugin › Settle) |
-| `config.views.max`, `defaultId`                          | 1; `'main'`                                  |
-| `config.engine.behaviors`                                | `'features'`                                 |
-| `config.history.limit`                                   | 10 steps keep their checkpoint               |
-| `config.history.maxCheckpointBytes`                      | 200 MB, estimated retained heap              |
-| `config.history.applyBudgetMs`                           | 500                                          |
-| `config.preview.maxAtoms`                                | 500,000                                      |
-| `config.keybindings`                                     | none                                         |
-| `config.commands.checkEffects`                           | on, unless a production build                |
-| `config.reporting.tasks.showAfterMs`                     | 500                                          |
-| `config.reporting.log.max`, `debug`, `mergeRepeats`      | 1,000; off; `'per-run'`                      |
-| `config.reporting.toast.minSeverity`, `holdMs`           | `'warning'`; 4,000                           |
+| Item                                                     | Default                                                                                 |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs` | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                            |
+| `config.views.max`, `defaultId`                          | 1; `'main'`                                                                             |
+| `config.engine.behaviors`                                | `'features'`                                                                            |
+| `config.history.limit`                                   | 10 steps keep their checkpoint                                                          |
+| `config.history.maxCheckpointBytes`                      | 200 MB, estimated retained heap                                                         |
+| `config.history.applyBudgetMs`                           | 500                                                                                     |
+| `config.preview.maxAtoms`                                | 500,000                                                                                 |
+| `config.keybindings`                                     | none                                                                                    |
+| `config.commands.checkEffects`                           | on, unless a production build                                                           |
+| `config.reporting.tasks.showAfterMs`                     | 500                                                                                     |
+| `config.reporting.log.max`, `debug`, `mergeRepeats`      | 1,000; off; `'per-run'`                                                                 |
+| `config.reporting.toast.minSeverity`, `holdMs`           | `'warning'`; 4,000                                                                      |
+| `config.security.host`                                   | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                |
+| `config.security.app`, `embedded`, `node`, `test`        | plugin › Security › Defaults                                                            |
+| `config.security.base`, `root`, `dataUrlMaxBytes`        | none; none; 16 MB                                                                       |
+| `config.security.bounds.*`, `linkCommands`               | plugin › Security › Bounds; `'safe'`                                                    |
+| `config.persist.*`                                       | plugin › Persistence › Stores (sessions off, restore off, `crossTab: 'reread'`, 500 ms) |
 
 ## Testing
 
@@ -639,19 +660,21 @@ _Its lane writes this section._
 
 Each is `config.security.<host>`, one policy per origin:
 
-|                                 | app                                                 | embedded                              | Node                                                   | tests    |
-| ------------------------------- | --------------------------------------------------- | ------------------------------------- | ------------------------------------------------------ | -------- |
-| schemes                         | `https:`, `blob:`, `data:`, relative under the page | the same                              | `file:` under the root; `https:` when hosts are listed | none     |
-| hosts for `person`, `host`      | any                                                 | any                                   | listed                                                 | none     |
-| hosts for `url`, `file`, `link` | any                                                 | the host's list, else the page's host | listed                                                 | none     |
-| private network                 | refused for `url`, `file`, `link`                   | the same                              | refused unless listed                                  | —        |
-| credentials                     | `omit`                                              | `omit`                                | `omit`                                                 | —        |
-| redirects                       | `follow` (see Policy)                               | `follow`                              | `error`                                                | `error`  |
-| unknown hosts of a file         | `ask`                                               | `refuse`                              | `refuse`                                               | `refuse` |
-| one read                        | 1 GB, 600 s                                         | 512 MB, 300 s                         | 1 GB, 600 s                                            | —        |
+|                                 | app                                                 | embedded                              | Node                                                   | tests                                  |
+| ------------------------------- | --------------------------------------------------- | ------------------------------------- | ------------------------------------------------------ | -------------------------------------- |
+| schemes                         | `https:`, `blob:`, `data:`, relative under the page | the same                              | `file:` under the root; `https:` when hosts are listed | `https:`, `fixture:`, `blob:`, `data:` |
+| hosts for `person`, `host`      | any                                                 | any                                   | listed                                                 | any                                    |
+| hosts for `url`, `file`, `link` | any                                                 | the host's list, else the page's host | listed                                                 | any                                    |
+| private network                 | refused for `url`, `file`, `link`                   | the same                              | refused unless listed                                  | as the app                             |
+| credentials                     | `omit`                                              | `omit`                                | `omit`                                                 | `omit`                                 |
+| redirects                       | `follow` (see Policy)                               | `follow`                              | `error`                                                | `error`                                |
+| unknown hosts of a file         | `ask`                                               | `refuse`                              | `refuse`                                               | `refuse`                               |
+| one read                        | 1 GB, 600 s                                         | 512 MB, 300 s                         | 1 GB, 600 s                                            | 1 GB, 600 s                            |
 
-Why Node lists hosts: a server fetching what a file names is server-side request forgery. Why any public host in the
-app: reading public data without credentials is what the app is for; the harm is reaching what only the opener can.
+Tests read through the fixture adapter, which never reaches the network: their policy is the app's, plus `fixture:` (a
+location with no host is not judged as one), redirects refused. Why Node lists hosts: a server fetching what a file
+names is server-side request forgery. Why any public host in the app: reading public data without credentials is what
+the app is for; the harm is reaching what only the opener can.
 
 ### Files
 

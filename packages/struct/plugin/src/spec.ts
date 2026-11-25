@@ -18,9 +18,11 @@ import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
-import type { StructStorage } from './engine/ports.js';
+import type { AssetReadSeam, StructStorage } from './engine/ports.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import { Core } from './features/core/index.js';
+import { Security } from './features/security/index.js';
+import { Settings } from './features/settings/index.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
@@ -58,6 +60,18 @@ export interface StructFeatureContext extends StructExtensionContext {
   };
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
+  /** The composed built-in features, in order: what the settings part reads the areas from (their `settings`). */
+  readonly composed: readonly StructFeature[];
+}
+
+/**
+ * What a feature's `assets` sees, before the engine exists (plugin › Security › Policy): the config, and the log and
+ * the run scope, bound once the runner exists (a read before that is judged with no scope: as `file`).
+ */
+export interface StructAssetsContext {
+  readonly config: StructPluginConfig;
+  report(issue: StructIssue): void;
+  readonly runs: { scope(): RunScope | undefined };
 }
 
 /** A feature's disposal: awaited, in reverse order, by the plugin's `dispose`. */
@@ -71,6 +85,11 @@ export interface StructFeature {
   readonly depends?: readonly string[];
   /** What it needs in the wrapped engine, declared: registered with it and gone with it. */
   readonly engine?: EnginePartEngine;
+  /**
+   * The read seam over the assets port, made before the engine (built-in features only: the security feature's
+   * policy-checking manager). Seams compose in the spec's order, the host's `readSeam` innermost.
+   */
+  assets?(ctx: StructAssetsContext): AssetReadSeam;
   /** Joins `plugin.models` (an extension's under `plugin.models.ext[id]`). */
   models?(ctx: StructFeatureContext): Readonly<Record<string, object>>;
   /** Joins `plugin.commands`. */
@@ -159,12 +178,13 @@ export function featureWithOptions<O extends object>(
 
 /** Everything built in. The areas' features join this list at their merges. */
 export function DefaultStructPluginSpec(): StructPluginSpec {
-  return { features: [Core], extensions: [] };
+  return { features: [Core, Security, Settings], extensions: [] };
 }
 
 /** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
 export function MinimalStructPluginSpec(): StructPluginSpec {
-  return { features: [Core] };
+  // the read policy wraps the assets port and the settings are always there (plugin › Composition, Built-in features)
+  return { features: [Core, Security, Settings] };
 }
 
-export { Core };
+export { Core, Security, Settings };

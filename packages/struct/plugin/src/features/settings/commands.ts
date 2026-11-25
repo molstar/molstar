@@ -10,17 +10,18 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type StoreName, StoreNames, type StoredRow, type StructStores } from '../../persistence/stores.js';
-import type { FeatureCommand } from './seam.js';
+import type { CommandRefusal } from '@molstar/ui/commands/types';
+import type { StructCommand } from '../../commands/types.js';
 import type { SettingsModel } from './settings-model.js';
 
 const preference = (s: StoreName): s is 'settings' | 'keymap' | 'layout' =>
   s === 'settings' || s === 'keymap' || s === 'layout';
 
 /** The commands over one plugin's settings model and stores. */
-export function settingsCommands(settings: SettingsModel, stores: StructStores): FeatureCommand<any, any>[] {
+export function settingsCommands(settings: SettingsModel, stores: StructStores): StructCommand<any, any>[] {
   const areas = () => PD.arrayToOptions(settings.ids as string[]);
 
-  const get: FeatureCommand<{ area?: string }, object> = {
+  const get: StructCommand<{ area?: string }, object> = {
     id: 'settings.get',
     title: 'Get settings',
     category: 'Settings',
@@ -32,7 +33,7 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
     },
   };
 
-  const set: FeatureCommand<{ area: string; values: object }> = {
+  const set: StructCommand<{ area: string; values: object }> = {
     id: 'settings.set',
     title: 'Change settings',
     category: 'Settings',
@@ -42,14 +43,19 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
       area: PD.Select<string>(settings.ids[0] ?? '', areas()),
       values: PD.Value<object>({}),
     }),
-    check: (args) => settings.check(args.area, args.values)?.message,
+    // ui's `invalid`, with the specific code and what the field takes
+    check: (args): CommandRefusal | undefined => {
+      const { area, values } = args as { area: string; values: unknown };
+      const e = settings.check(area, values);
+      return e ? { message: e.message, code: e.code, ...(e.data !== undefined ? { data: e.data } : {}) } : undefined;
+    },
     async run(args) {
       const { changed } = settings.set(args.area, args.values as Readonly<Record<string, unknown>>);
       return { changed, message: changed ? `Settings changed: ${args.area}` : 'Already so' };
     },
   };
 
-  const list: FeatureCommand<object, readonly StoredRow[]> = {
+  const list: StructCommand<object, readonly StoredRow[]> = {
     id: 'storage.list',
     title: 'What this viewer keeps',
     category: 'Storage',
@@ -65,7 +71,7 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
     },
   };
 
-  const forget: FeatureCommand<{ store: StoreName; id?: string }> = {
+  const forget: StructCommand<{ store: StoreName; id?: string }> = {
     id: 'storage.forget',
     title: 'Forget',
     category: 'Storage',
@@ -85,7 +91,7 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
     },
   };
 
-  const clear: FeatureCommand<{ confirm?: boolean }> = {
+  const clear: StructCommand<{ confirm?: boolean }> = {
     id: 'storage.clear',
     title: 'Forget everything',
     category: 'Storage',
