@@ -47,6 +47,12 @@ export interface HighlightModel {
 /** Plain text, never markup; parts a view lays out as a table. */
 export interface LabelLine {
   text: string;
+  /**
+   * What `text` is: `text` (the default) shown as it is; `html` inline markup through @molstar/ui's allowlist parser
+   * (never `innerHTML`; the provider escapes the data it puts in); `markdown` several lines through `Markdown`, links
+   * inert. A host may narrow the formats (`config.interaction.labels.formats`).
+   */
+  format?: 'text' | 'html' | 'markdown';
   parts?: readonly { label: string; value: string }[];
   tone?: 'normal' | 'muted' | 'warning';
 }

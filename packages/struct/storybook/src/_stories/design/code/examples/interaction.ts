@@ -10,6 +10,7 @@
 import type { LabelProvider, ResolvedTarget, StructPlugin } from '../api/index.js';
 
 declare function issuesAt(target: ResolvedTarget): number;
+declare function chargeAt(target: ResolvedTarget): number | undefined;
 declare const myList: { onHover(fn: (residue: string | undefined) => void): void };
 
 // An extension's label line.
@@ -20,6 +21,15 @@ export const ValidationLabel: LabelProvider = {
   line: (t) => {
     const n = issuesAt(t);
     return n ? { text: `${n} validation issue${n > 1 ? 's' : ''}`, tone: 'warning' } : undefined;
+  },
+};
+
+// A line in inline markup: the provider escapes the data it puts in (a name from the file is text).
+export const ChargeLabel: LabelProvider = {
+  id: 'ext:sb-ncbr.charge',
+  line: (t) => {
+    const q = chargeAt(t);
+    return q === undefined ? undefined : { text: `<b>Charge</b> ${q.toFixed(2)} <small>e</small>`, format: 'html' };
   },
 };
 

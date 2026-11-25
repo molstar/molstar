@@ -133,6 +133,8 @@ export interface StructPluginConfig {
       budgetMs: number;
       /** Each provider's own; per id. */
       priority: Readonly<Record<string, number>>;
+      /** `text`, `html`, `markdown`; a line in a format left out is shown as its text. */
+      formats: readonly ('text' | 'html' | 'markdown')[];
     };
     /** By channel name: the theme's highlight colors; hover over preview over search over marks. */
     channels: Readonly<Record<string, { color?: ColorValue; priority?: number }>>;

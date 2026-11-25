@@ -78,18 +78,35 @@ interface LabelProvider {
   id: string;                          // 'core.residue', 'ext:pdbe.validation', 'ext:sb-ncbr.charge'
   priority?: number;                   // higher first (configurable per id: interaction.labels.priority)
   group?: string;                      // lines of one group merge ("2 issues")
-  line(target: ResolvedTarget, ctx: LabelContext): LabelLine | undefined;   // plain text and optional parts
+  line(target: ResolvedTarget, ctx: LabelContext): LabelLine | undefined;
 }
-interface LabelLine { text: string; parts?: { label: string; value: string }[]; tone?: 'normal' | 'muted' | 'warning' }
+interface LabelLine {
+  text: string;
+  format?: 'text' | 'html' | 'markdown';   // what `text` is; 'text' when absent
+  parts?: { label: string; value: string }[];
+  tone?: 'normal' | 'muted' | 'warning';
+}
 ```
 
-- **Plain text, never markup** (security.md: text from data is text). A line may carry parts (label and value) a view
-  lays out as a table; the default UI shows the first `config.interaction.labels.maxLines` lines and "+ N more".
+- **The line says its format** (the author, 2026-11-25: "label provides should support inline html as well (with save
+  parser), and "mutliline" rendered as markdown ... maybe be explicit about it in LabelLine what format it is?"). The
+  provider knows what it wrote, so the format is the line's, never guessed from the text:
+  - `text` (the default): shown as it is.
+  - `html`: inline markup (bold, italic, sub- and superscript, small, a line break) through `@molstar/ui`'s safe inline
+    parser: an allowlist of tags turned into DOM nodes, attributes dropped, any other tag shown as text; never
+    `innerHTML`. The engine's labels are `html` (`engine.labels`). A provider escapes the data it puts into its markup
+    (a name, a chain id: security.md, text from data is text).
+  - `markdown`: several lines (a short table, a list) through `@molstar/ui`'s `Markdown`, which parses no HTML; images
+    off, links shown and inert (a hover label is never clicked).
+  A host may narrow the formats (`config.interaction.labels.formats`): a line in a format left out is shown as its
+  text. A line may carry parts (label and value) a view lays out as a table; the default UI shows the first
+  `config.interaction.labels.maxLines` lines and "+ N more".
 - **Registered by features and extensions** (`StructFeature.labels`, composition.md); the core's: element, residue
   (auth numbering with label numbering when they differ), chain and entity, structure; extensions add theirs
   (validation issues, partial charge, genome position, NtC class, confidence).
 - **Shared with Seq\***: the structure link hands Seq\*'s hover card the same lines for a residue (the plugin calls
-  the registry for the residue the band hovers), so the card and the 3D label never disagree. A Seq\*-only line (a
+  the registry for the residue the band hovers), so the card and the 3D label never disagree; the card renders the
+  lines' formats with the same parsers. A Seq\*-only line (a
   track's value) stays Seq\*'s.
 - **Lazy and bounded**: lines are computed for the hovered target only, after `config.interaction.labels.delayMs`, each
   provider bounded by `config.interaction.labels.budgetMs` (one that overruns is skipped for that hover and counted; three in
@@ -211,6 +228,7 @@ the hover and highlight channels, and on touch the label after a press and hold.
 | `config.interaction.granularity.lasso` | residue | as select | any level |
 | `config.interaction.pickPerFrame` | 1 per view | the pointer moves faster than frames | every pointer move |
 | `config.interaction.labels.maxLines` | 6 | a label stays a glance | more; none |
+| `config.interaction.labels.formats` | `text`, `html`, `markdown` | the engine's labels are markup, an extension's may be a table | `text` alone (a host showing every line as its text) |
 | `config.interaction.labels.delayMs` | 0 for the core's lines, 120 for extensions' | the core's are cheap; others wait for a rest | a host's |
 | `config.interaction.labels.budgetMs` | 2 per provider | a label never slows the pointer | a host's |
 | `config.interaction.labels.priority` | each provider's own | the core's first | per id |

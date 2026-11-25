@@ -216,3 +216,7 @@ more submodules will follow. Its first is the viewer, a new implementation built
     position is bad".
   - On "Settings · Preferences" and "Canvas settings · In the session": "are these just temp labels to mark the mocks? in
     general we should not show duplicate/unnecessary information like this".
+  - On a label provider returning plain text: "label provides should support inline html as well (with save parser), and
+    "mutliline" rendered as markdown. or at least that's how it works currently and i think we should keep that. or
+    maybe be explicit about it in LabelLine what format it is?"
+  - "also i don't see anything about the "particles" support in the mocks."

@@ -201,7 +201,8 @@ with the status line's actions when it is built. **Precedent**: a browser's mixe
 
 - **One policy for every read** (no origins): either a person cannot open their intranet file, or a link can reach it.
 - **Ask for every unknown host, everywhere**: a server cannot ask, an embedding's page should not.
-- **Sanitize HTML in labels**: labels are never HTML; plain text is simpler and complete.
+- **Label markup parsed as HTML** (`innerHTML` after a sanitizer): a label's `html` goes through an allowlist parser
+  that builds nodes, so nothing unlisted is ever parsed by the browser (interaction.md, Label lines).
 - **A safe list in configuration only**: the flag lives on the command, where its effect is known; configuration can
   only narrow it.
 
