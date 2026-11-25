@@ -23,7 +23,9 @@ describe('the data feature', () => {
 
   it('`with` narrows its formats; the scene features compose without it', async () => {
     expect(Data.with({ formats: [] }).engine?.registry).toEqual([]);
-    const p = await sceneTestPlugin({ features: sceneFeatures().filter((f) => f.id !== 'data') });
+    const p = await sceneTestPlugin({
+      features: sceneFeatures().filter((f) => f.id !== 'data' && f.id !== 'data-loads'),
+    });
     try {
       expect(() => p.engine.dataFormats.get('mmcif')).toThrow(/not registered/);
       expect(p.models.scene.roots.value).toEqual([]);

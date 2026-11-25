@@ -21,6 +21,8 @@ import type { StructPluginConfig } from '../config.js';
 import { optional } from '../models/scene-edit.js';
 import { codedError } from '../reporting/errors.js';
 import { historyMark } from '../features/core/index.js';
+import { cellRefs, loadEvent, madeSince, sceneEmpty } from '../load/made.js';
+import type { StructFormat } from '../load/types.js';
 import { storesOf } from '../features/settings/index.js';
 import type { StructFeature, StructFeatureContext } from '../spec.js';
 import type { Placeholder } from './read.js';
@@ -167,7 +169,11 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
         };
       return undefined;
     },
-    async run(args, runCtx, signal) {
+    async run(args, runCtx, signal, options) {
+      // what it makes, for `loaded` (plugin › Behaviors › Events): read only when something hears it
+      const hears = ctx.events.wants('loaded');
+      const first = hears && sceneEmpty(engine);
+      const before = hears ? cellRefs(engine) : undefined;
       let bytes: Uint8Array;
       if (args.file) bytes = args.file.bytes;
       else if (typeof args.data === 'string') bytes = encoder.encode(args.data);
@@ -187,6 +193,12 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       });
       for (const i of report.issues) ctx.report(i);
       part.lastOpen.set(report);
+      // a session applies its own camera: frame-on-load leaves it (`LoadEvent.camera`)
+      if (before) {
+        const made = { ...madeSince(engine, before), skipped: [], issues: report.issues };
+        const origin = options.scope?.origin ?? options.origin ?? 'person';
+        if (made.made.length) ctx.events.emit('loaded', loadEvent(made, { origin, first, camera: true }));
+      }
       const lost = report.issues.length;
       const message = lost
         ? `Opened; ${report.placeholders} part${report.placeholders === 1 ? '' : 's'} could not be made: ${report.issues[0].message}`
@@ -279,9 +291,46 @@ function sessionPart(ctx: StructFeatureContext): SessionPart {
 /** Each plugin's part, by its composed config (made by `models`, read by `commands` and `init`). */
 const Parts = new WeakMap<StructPluginConfig, SessionPart>();
 
+/** The session's files (plugin › Loading › Formats): opened through `session.open`, the v5 forms translated. */
+export const SessionFormats: readonly StructFormat[] = [
+  {
+    id: 'molsj',
+    label: 'Mol* session',
+    category: 'session',
+    extensions: ['molsj'],
+    binary: false,
+    command: 'session.open',
+  },
+  {
+    id: 'molsx',
+    label: 'Mol* session archive',
+    category: 'session',
+    extensions: ['molsx'],
+    binary: true,
+    command: 'session.open',
+  },
+  {
+    id: 'molj',
+    label: 'Mol* v5 session',
+    category: 'session',
+    extensions: ['molj'],
+    binary: false,
+    command: 'session.open',
+  },
+  {
+    id: 'molx',
+    label: 'Mol* v5 session archive',
+    category: 'session',
+    extensions: ['molx'],
+    binary: true,
+    command: 'session.open',
+  },
+];
+
 export const Session: StructFeature = {
   id: 'session',
   title: 'Session',
+  formats: SessionFormats,
   models(ctx) {
     const part = sessionPart(ctx);
     Parts.set(ctx.config, part);

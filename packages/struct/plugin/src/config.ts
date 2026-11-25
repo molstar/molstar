@@ -15,6 +15,7 @@ import { DefaultSceneConfig, type SceneConfig } from './models/scene-config.js';
 import { DefaultLookConfig, type LookConfig } from './models/look-config.js';
 import { DefaultSelectionConfig, type SelectionConfig } from './selection/config.js';
 import { type SessionConfig, SessionConfigDefaults } from './session/types.js';
+import { type DataConfig, DataConfigDefaults } from './load/config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
 export type ConfigPatch<T> = {
@@ -100,7 +101,8 @@ export type StructPluginConfig = CoreConfig &
   SceneConfig &
   SelectionConfig &
   SessionConfig &
-  LookConfig;
+  LookConfig &
+  DataConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -133,6 +135,7 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     ...DefaultSelectionConfig(),
     ...SessionConfigDefaults(),
     ...DefaultLookConfig(),
+    ...DataConfigDefaults(),
   };
 }
 

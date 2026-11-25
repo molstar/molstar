@@ -1,0 +1,342 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The `trajectory` feature (plugin › Loading › Trajectories): the readers of models, topologies, coordinates and
+// periodic boxes (from a chunk of their own, registered by `init`); a structure's frames (`trajectory.set-frame`, viewing: it rebuilds the frame's data, so the redo list
+// goes), playback on the clock port (`trajectory.play`, `stop`, `set-options`), the frame read back (`get`), periodic
+// boxes (`set-periodic`, a commit). `plugin.models.trajectory` says what plays.
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ModelPeriodicity } from '@molstar/model/model/structure/model/periodic';
+import type { Trajectory as EngineTrajectory } from '@molstar/model/model/structure/trajectory';
+import type { PluginContext } from '@molstar/plugin/context';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand } from '../../commands/types.js';
+import type { StructClock } from '../../engine/ports.js';
+import type { SettleSource } from '../../engine/settle.js';
+import { EngineTransformers } from '../../models/scene-kinds.js';
+import { Changed, cellOf, optional, Unchanged, updateCellParams } from '../../models/scene-edit.js';
+import type { Ref } from '../../models/scene-types.js';
+import { codeMessage } from '../../reporting/codes.js';
+import { codedError } from '../../reporting/errors.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { formatsOf } from '../data-loads/index.js';
+
+export type PlaybackMode = 'loop' | 'palindrome' | 'once';
+export type Periodic = 'whole' | 'box' | 'nojump' | 'off';
+
+/** `plugin.models.trajectory`: what plays, and how playback runs. */
+export interface TrajectoryState {
+  /** The structure whose frames play, if any. */
+  readonly playing?: Ref;
+  readonly mode: PlaybackMode;
+  readonly secondsPerPass: number;
+}
+
+declare module '../../commands/types.js' {
+  interface StructModels {
+    /** What plays (plugin › Loading › Trajectories). */
+    readonly trajectory: ReadonlyState<TrajectoryState>;
+  }
+}
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    'trajectory.set-frame': Cmd<{ structure?: Ref; frame: number }>;
+    'trajectory.play': Cmd<{ structure?: Ref }>;
+    'trajectory.stop': Cmd<Record<never, never>>;
+    'trajectory.set-options': Cmd<{ mode?: PlaybackMode; secondsPerPass?: number }>;
+    'trajectory.get': Cmd<{ structure?: Ref }, { frame: number; frames: number; playing: boolean }>;
+    'trajectory.set-periodic': Cmd<{ structure: Ref; on: boolean; periodic?: Periodic }>;
+  }
+}
+
+type ModelParams = { modelIndex: number; periodic?: Periodic };
+
+/** A structure's model cell (`ModelFromTrajectory`) and its trajectory: what holds its frames. */
+function framesOf(engine: PluginContext, structure: Ref) {
+  const cells = engine.state.data.cells;
+  let t = cells.get(structure)?.transform;
+  while (t && t.parent !== t.ref) {
+    t = cells.get(t.parent)?.transform;
+    if (t?.transformer.id === EngineTransformers.modelFromTrajectory) {
+      const trajectory = cells.get(t.parent)?.obj?.data as EngineTrajectory | undefined;
+      const params = t.params as ModelParams;
+      return { model: t.ref, trajectory, frame: params.modelIndex, frames: trajectory?.frameCount ?? 1, params };
+    }
+  }
+  return undefined;
+}
+
+/** The next frame of a pass: wraps (`loop`), turns back (`palindrome`), or ends (`once`: undefined). */
+export function nextFrame(
+  frame: number,
+  frames: number,
+  mode: PlaybackMode,
+  dir: 1 | -1,
+): [number, 1 | -1] | undefined {
+  const n = frame + dir;
+  if (n >= 0 && n < frames) return [n, dir];
+  if (mode === 'once') return undefined;
+  if (mode === 'loop') return [dir > 0 ? 0 : frames - 1, dir];
+  const back = (dir > 0 ? -1 : 1) as 1 | -1;
+  return [Math.max(0, Math.min(frames - 1, frame + back)), back];
+}
+
+/**
+ * Playback on the clock port: a frame of the clock (trigger) shows the next frame once the current one has shown
+ * for its share of a pass (effect); outside a command, as a snapshot's playback. One frame update in flight at a
+ * time, the latest asked wins (EC-111); a settle source while one is.
+ */
+export class TrajectoryPlayback {
+  readonly #state: State<TrajectoryState>;
+  #cancel: (() => void) | undefined;
+  #shownAt: number | undefined;
+  #dir: 1 | -1 = 1;
+  #inFlight: Promise<void> | undefined;
+  #wanted = new Map<Ref, number>();
+
+  constructor(
+    private readonly engine: PluginContext,
+    private readonly clock: StructClock,
+    defaults: { mode: PlaybackMode; secondsPerPass: number },
+  ) {
+    this.#state = new State<TrajectoryState>({ ...defaults });
+  }
+
+  get state(): ReadonlyState<TrajectoryState> {
+    return this.#state.asReadonly;
+  }
+
+  setOptions(o: { mode?: PlaybackMode; secondsPerPass?: number }) {
+    this.#state.set({ ...this.#state.value, ...o });
+  }
+
+  /** The model cell shows `frame`: the latest asked wins while one update is in flight. */
+  setFrame(model: Ref, frame: number): Promise<void> {
+    this.#wanted.set(model, frame);
+    if (this.#inFlight) return this.#inFlight;
+    const run = async () => {
+      for (const [ref, f] of this.#wanted) {
+        this.#wanted.delete(ref);
+        const cell = this.engine.state.data.cells.get(ref);
+        if (cell)
+          await updateCellParams(this.engine, ref, { ...(cell.transform.params as ModelParams), modelIndex: f });
+      }
+    };
+    const flight: Promise<void> = (async () => {
+      while (this.#wanted.size) await run();
+    })().finally(() => {
+      if (this.#inFlight === flight) this.#inFlight = undefined;
+    });
+    this.#inFlight = flight;
+    return flight;
+  }
+
+  play(structure: Ref) {
+    this.stop();
+    this.#state.set({ ...this.#state.value, playing: structure });
+    this.#dir = 1;
+    this.#shownAt = undefined;
+    this.#cancel = this.clock.requestFrame((t) => this.tick(t));
+  }
+
+  stop() {
+    this.#cancel?.();
+    this.#cancel = undefined;
+    if (this.#state.value.playing !== undefined) {
+      const { playing: _, ...rest } = this.#state.value;
+      this.#state.set(rest);
+    }
+  }
+
+  /** The playback's reaction: one clock frame. */
+  tick(time: number) {
+    this.#cancel = undefined;
+    const { playing, mode, secondsPerPass } = this.#state.value;
+    if (playing === undefined) return;
+    const f = framesOf(this.engine, playing);
+    if (!f) return this.stop();
+    this.#shownAt ??= time;
+    if (!this.#inFlight && time - this.#shownAt >= (secondsPerPass * 1000) / f.frames) {
+      const next = nextFrame(f.frame, f.frames, mode, this.#dir);
+      if (!next) return this.stop();
+      this.#dir = next[1];
+      this.#shownAt = time;
+      void this.setFrame(f.model, next[0]);
+    }
+    this.#cancel = this.clock.requestFrame((t) => this.tick(t));
+  }
+
+  /** A frame update in flight: what settle waits for. */
+  readonly settleSource: SettleSource = {
+    collect: (out) => {
+      if (this.#inFlight) out.push({ kind: 'command', label: 'trajectory frame' });
+    },
+  };
+
+  dispose() {
+    this.stop();
+  }
+}
+
+export function trajectoryCommands(ctx: StructFeatureContext, playback: TrajectoryPlayback): StructCommand[] {
+  const { engine } = ctx;
+  /** The structure named, else the playing one, else the first current structure with frames. */
+  const pick = (structure: Ref | undefined) => {
+    const ref =
+      structure ??
+      playback.state.value.playing ??
+      ctx.models.scene.resolveStructures().refs.find((r) => (framesOf(engine, r)?.frames ?? 1) > 1) ??
+      ctx.models.scene.resolveStructures().refs[0];
+    if (ref === undefined) throw codedError('struct.target.no-structure', 'No structure with frames');
+    const f = framesOf(engine, ref);
+    return { ref, label: cellOf(engine, ref).obj?.label ?? ref, f };
+  };
+  const view = { category: 'Trajectory', effect: 'view' as const };
+
+  const setFrame: StructCommand<{ structure?: Ref; frame: number }> = {
+    ...view,
+    id: 'trajectory.set-frame',
+    title: 'Set frame',
+    // it rebuilds the frame's data: one transaction, the redo list dropped (plugin › Commands › Effects)
+    replacesData: true,
+    params: () => ({ structure: optional(PD.Text('')), frame: PD.Numeric(0, { min: 0, step: 1 }) }),
+    async run(args) {
+      const { label, f } = pick(args.structure || undefined);
+      const frames = f?.frames ?? 1;
+      if (!f || !Number.isInteger(args.frame) || args.frame < 0 || args.frame >= frames) {
+        const code = 'struct.trajectory.no-frame';
+        throw codedError(
+          code,
+          codeMessage(code, { label: `'${label}'`, frame: args.frame + 1 }),
+          `Frames 1 to ${frames}`,
+        );
+      }
+      if (f.frame === args.frame) return Unchanged(`'${label}' shows frame ${args.frame + 1} already`);
+      await playback.setFrame(f.model, args.frame);
+      return { changed: true, message: `'${label}': frame ${args.frame + 1} of ${frames}` };
+    },
+  };
+
+  const play: StructCommand<{ structure?: Ref }> = {
+    ...view,
+    id: 'trajectory.play',
+    title: 'Play frames',
+    params: () => ({ structure: optional(PD.Text('')) }),
+    async run(args) {
+      const { ref, label, f } = pick(args.structure || undefined);
+      // EC-110: one frame is nothing to play
+      if (!f || f.frames < 2) {
+        const code = 'struct.trajectory.no-frames';
+        throw codedError(code, codeMessage(code, { label: `'${label}'` }));
+      }
+      if (playback.state.value.playing === ref) return Unchanged(`'${label}' plays already`);
+      playback.play(ref);
+      return { changed: true, message: `Playing '${label}'` };
+    },
+  };
+
+  const stop: StructCommand = {
+    ...view,
+    id: 'trajectory.stop',
+    title: 'Stop frames',
+    async run() {
+      if (playback.state.value.playing === undefined) return Unchanged('Nothing plays');
+      playback.stop();
+      return { changed: true, message: 'Stopped' };
+    },
+  };
+
+  const setOptions: StructCommand<{ mode?: PlaybackMode; secondsPerPass?: number }> = {
+    ...view,
+    id: 'trajectory.set-options',
+    title: 'Playback options',
+    params: () => ({
+      mode: optional(PD.Select<PlaybackMode>('loop', PD.arrayToOptions(['loop', 'palindrome', 'once'] as const))),
+      secondsPerPass: optional(PD.Numeric(5, { min: 0.1 })),
+    }),
+    async run(args) {
+      const now = playback.state.value;
+      if ((args.mode ?? now.mode) === now.mode && (args.secondsPerPass ?? now.secondsPerPass) === now.secondsPerPass)
+        return Unchanged('The playback is set so already');
+      playback.setOptions(args);
+      return { changed: true, message: 'Playback options set' };
+    },
+  };
+
+  const get: StructCommand<{ structure?: Ref }, { frame: number; frames: number; playing: boolean }> = {
+    id: 'trajectory.get',
+    title: 'Frame',
+    category: 'Trajectory',
+    effect: 'read',
+    safe: true,
+    params: () => ({ structure: optional(PD.Text('')) }),
+    async run(args) {
+      const { ref, f } = pick(args.structure || undefined);
+      const data = { frame: f?.frame ?? 0, frames: f?.frames ?? 1, playing: playback.state.value.playing === ref };
+      return { data, message: `Frame ${data.frame + 1} of ${data.frames}` };
+    },
+  };
+
+  const setPeriodic: StructCommand<{ structure: Ref; on: boolean; periodic?: Periodic }> = {
+    id: 'trajectory.set-periodic',
+    title: 'Periodic box',
+    category: 'Trajectory',
+    effect: 'commit',
+    params: () => ({
+      structure: PD.Text(''),
+      on: PD.Boolean(true),
+      periodic: optional(PD.Select<Periodic>('whole', PD.arrayToOptions(['whole', 'box', 'nojump', 'off'] as const))),
+    }),
+    async run(args) {
+      const { label, f } = pick(args.structure);
+      if (!f?.trajectory || !ModelPeriodicity.isApplicable(f.trajectory.representative))
+        throw codedError('struct.trajectory.no-box', codeMessage('struct.trajectory.no-box', { label: `'${label}'` }));
+      const periodic: Periodic = args.on ? (args.periodic ?? 'whole') : 'off';
+      if ((f.params.periodic ?? 'whole') === periodic) return Unchanged(`'${label}': the box is so already`);
+      await updateCellParams(engine, f.model, { ...f.params, periodic });
+      return Changed(`'${label}': periodic box ${periodic}`);
+    },
+  };
+
+  return [setFrame, play, stop, setOptions, get, setPeriodic];
+}
+
+const Parts = new WeakMap<object, TrajectoryPlayback>();
+
+export const Trajectory: StructFeature = {
+  id: 'trajectory',
+  title: 'Trajectories',
+  depends: ['data', 'scene'],
+  models(ctx) {
+    const playback = new TrajectoryPlayback(ctx.engine, ctx.clock, {
+      mode: ctx.config.trajectory.mode,
+      secondsPerPass: ctx.config.trajectory.secondsPerPass,
+    });
+    Parts.set(ctx.config, playback);
+    return { trajectory: playback.state };
+  },
+  commands(ctx) {
+    return trajectoryCommands(ctx, Parts.get(ctx.config)!);
+  },
+  async init(ctx) {
+    const playback = Parts.get(ctx.config)!;
+    const off = ctx.settle.add(playback.settleSource);
+    // the readers from their own chunk, registered with the engine; the format list read again
+    const { TrajectoryFormats } = await import('./formats.js');
+    const unregister = TrajectoryFormats.map((entry) => ctx.engine.register(entry));
+    formatsOf(ctx.config)?.refresh();
+    return () => {
+      for (const u of unregister) u();
+      formatsOf(ctx.config)?.refresh();
+      off();
+      playback.dispose();
+      Parts.delete(ctx.config);
+    };
+  },
+};

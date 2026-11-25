@@ -630,6 +630,21 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.behavior.conflict`              | issue     | Behaviors {ids} all took {what}                                         | two gesture behaviors took one gesture: both ran, said once (EC-383)                                                           |
 | `struct.behavior.shadowed`              | issue     | "{id}" does not get {key}: "{by}" takes it first                        | a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)                                                |
 | `struct.behavior.listener-threw`        | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
+| `struct.data.source` | invalid | One source: {problem} | a load with no source or two (EC-244): the field names the one at fault |
+| `struct.data.unknown-format` | failed | No reader for {what}: the known formats are {formats} | a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55) |
+| `struct.data.lazy-format` | failed | {format} is read by "{owner}", which is not loaded yet | a file of a lazy part's format before the extension host loads it (EC-54) |
+| `struct.data.unknown-source` | invalid | No database "{source}": {known} | `data.load-entry` with a source `config.data.entries` lacks (`field: source`) |
+| `struct.data.no-hierarchy` | failed | No hierarchy preset "{id}": {ids} | a structure load naming a hierarchy preset the loads do not build |
+| `struct.data.not-a-model` | failed | {format} is not a model or a topology | `data.load-trajectory` whose model's format reads neither |
+| `struct.data.not-coordinates` | failed | {format} is not coordinates | `data.load-trajectory` whose coordinates' format is not a coordinates format |
+| `struct.data.load-failed` | failed | The load failed: {message} | a command a load composes failed without a specific code |
+| `struct.data.unknown-action` | failed | No load action "{action}": {known} | `data.run-action` naming no engine action of the tree's root |
+| `struct.data.unsupported-file` | issue | {name}: {format} files do not open here yet | `data.load-files` with a SeqViewSpec, a script, or a format whose command is not composed; the rest load |
+| `struct.data.sessions-dropped` | issue | Opened {name} only: a session replaces what is loaded | `data.load-files` with several sessions: the first opens (EC-56) |
+| `struct.data.mvs-dropped` | issue | Opened {name} only: {count} more MolViewSpec files not opened | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first` |
+| `struct.trajectory.no-frame` | failed | {label} has no frame {frame} | `trajectory.set-frame` past the frames |
+| `struct.trajectory.no-frames` | failed | {label} has no frames to play | `trajectory.play` of a structure with one frame (EC-110) |
+| `struct.trajectory.no-box` | failed | {label} has no periodic box | `trajectory.set-periodic` of a structure whose frames have no box |
 
 ## Errors
 

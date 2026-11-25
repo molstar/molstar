@@ -748,6 +748,85 @@ export const BehaviorCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** Loading and trajectories (plugin › Loading). */
+export const DataCodes = {
+  'struct.data.source': {
+    class: 'invalid',
+    message: 'One source: {problem}',
+    when: 'a load with no source or two (EC-244): the field names the one at fault',
+  },
+  'struct.data.unknown-format': {
+    class: 'failed',
+    message: 'No reader for {what}: the known formats are {formats}',
+    when: 'a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55)',
+  },
+  'struct.data.lazy-format': {
+    class: 'failed',
+    message: '{format} is read by "{owner}", which is not loaded yet',
+    when: "a file of a lazy part's format before the extension host loads it (EC-54)",
+  },
+  'struct.data.unknown-source': {
+    class: 'invalid',
+    message: 'No database "{source}": {known}',
+    when: '`data.load-entry` with a source `config.data.entries` lacks (`field: source`)',
+  },
+  'struct.data.no-hierarchy': {
+    class: 'failed',
+    message: 'No hierarchy preset "{id}": {ids}',
+    when: 'a structure load naming a hierarchy preset the loads do not build',
+  },
+  'struct.data.not-a-model': {
+    class: 'failed',
+    message: '{format} is not a model or a topology',
+    when: "`data.load-trajectory` whose model's format reads neither",
+  },
+  'struct.data.not-coordinates': {
+    class: 'failed',
+    message: '{format} is not coordinates',
+    when: "`data.load-trajectory` whose coordinates' format is not a coordinates format",
+  },
+  'struct.data.load-failed': {
+    class: 'failed',
+    message: 'The load failed: {message}',
+    when: 'a command a load composes failed without a specific code',
+  },
+  'struct.data.unknown-action': {
+    class: 'failed',
+    message: 'No load action "{action}": {known}',
+    when: "`data.run-action` naming no engine action of the tree's root",
+  },
+  'struct.data.unsupported-file': {
+    class: 'issue',
+    message: '{name}: {format} files do not open here yet',
+    when: '`data.load-files` with a SeqViewSpec, a script, or a format whose command is not composed; the rest load',
+  },
+  'struct.data.sessions-dropped': {
+    class: 'issue',
+    message: 'Opened {name} only: a session replaces what is loaded',
+    when: '`data.load-files` with several sessions: the first opens (EC-56)',
+  },
+  'struct.data.mvs-dropped': {
+    class: 'issue',
+    message: 'Opened {name} only: {count} more MolViewSpec files not opened',
+    when: '`data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`',
+  },
+  'struct.trajectory.no-frame': {
+    class: 'failed',
+    message: '{label} has no frame {frame}',
+    when: '`trajectory.set-frame` past the frames',
+  },
+  'struct.trajectory.no-frames': {
+    class: 'failed',
+    message: '{label} has no frames to play',
+    when: '`trajectory.play` of a structure with one frame (EC-110)',
+  },
+  'struct.trajectory.no-box': {
+    class: 'failed',
+    message: '{label} has no periodic box',
+    when: '`trajectory.set-periodic` of a structure whose frames have no box',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -762,6 +841,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...SessionCodes,
   ...LookCodes,
   ...BehaviorCodes,
+  ...DataCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */
