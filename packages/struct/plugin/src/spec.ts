@@ -15,8 +15,9 @@ import type { CommandGroup } from '@molstar/ui/commands/types';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { PluginContext } from '@molstar/plugin/context';
-import type { ReadonlyState } from '@molstar/core/reactive';
-import type { EngineDataChange } from './engine/bridge.js';
+import type { Observable, ReadonlyState } from '@molstar/core/reactive';
+import type { EngineCanvasEvent, EngineDataChange } from './engine/bridge.js';
+import type { EngineView } from './engine/views.js';
 import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
@@ -114,6 +115,10 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly composed: readonly StructFeature[];
   /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
   readonly clock: StructClock;
+  /** The attached views, the engine's side (plugin › Lifetime, Views): what the canvas and camera follow. */
+  readonly views: ReadonlyState<readonly EngineView[]>;
+  /** The attached canvas's events (woken, drew, its backend changed): what mirrors the camera once a frame. */
+  readonly canvasEvents: Observable<EngineCanvasEvent>;
 }
 
 /**

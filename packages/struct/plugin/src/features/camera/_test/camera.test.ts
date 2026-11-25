@@ -24,6 +24,7 @@ const Home: Partial<Camera.Snapshot> = { position: Vec3.create(0, 0, 100), targe
 /** The engine's canvas as the camera commands use it: a real camera, a reset applied at once (no frames). */
 function standInCanvas() {
   const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...Home });
+  const moves: { durationMs?: number; easing?: unknown }[] = [];
   let props = { camera: { mode: 'perspective' as Camera.Mode, fov: 45 } };
   const canvas = {
     camera,
@@ -34,9 +35,11 @@ function standInCanvas() {
       props = { ...props, ...next };
       camera.setState({ mode: next.camera.mode, fov: (next.camera.fov * Math.PI) / 180 });
     },
-    requestCameraReset(o: { snapshot?: Partial<Camera.Snapshot> }) {
+    requestCameraReset(o: { snapshot?: Partial<Camera.Snapshot>; durationMs?: number; easing?: unknown }) {
+      moves.push({ durationMs: o.durationMs, easing: o.easing });
       camera.setState({ ...camera.getSnapshot(), ...(o.snapshot ?? Home) });
     },
+    moves,
   };
   return canvas;
 }
@@ -53,14 +56,7 @@ function detach() {
 
 describe('the camera commands', () => {
   it('need a view: without one each is blocked, `when` says why', async () => {
-    for (const id of [
-      'camera.frame',
-      'camera.reset',
-      'camera.back',
-      'camera.orient',
-      'camera.snapshot',
-      'camera.set',
-    ]) {
+    for (const id of ['camera.frame', 'camera.reset', 'camera.back', 'camera.orient']) {
       expect(p.plugin.commands.describe(id)).toMatchObject({ available: false, reason: 'No view is attached' });
       expect(p.command(id)!.effect).not.toBe('commit');
     }
@@ -127,6 +123,67 @@ describe('the camera without a view, or on nothing', () => {
       await expect(
         p.run('camera.frame', { target: '(sel.atom.atom-groups :residue-test (= atom.label_comp_id XXX))' }),
       ).rejects.toMatchObject({ code: 'struct.target.not-found' });
+    } finally {
+      detach();
+    }
+  });
+});
+
+describe('the camera model (plugin › Canvas › Camera)', () => {
+  it('a camera move eases in and out by default: every move a command makes passes `cubic-in-out`', async () => {
+    const canvas = attach();
+    try {
+      await p.run('camera.frame', { target: 'ligand' });
+      await p.run('camera.reset');
+      await p.run('camera.orient');
+      await p.run('camera.set', { camera: { target: [3, 2, 1] }, durationMs: 100 });
+      await p.run('camera.back');
+      expect(canvas.moves.length).toBeGreaterThanOrEqual(5);
+      for (const m of canvas.moves) expect(m.easing).toBe('cubic-in-out');
+      expect(canvas.moves[0].durationMs).toBe(250);
+      expect(p.plugin.config.camera.transition).toEqual({ durationMs: 250, easing: 'cubic-in-out' });
+    } finally {
+      detach();
+    }
+  });
+
+  it('mirrors the engine camera per view; each finished move joins the history, Back steps it', async () => {
+    const canvas = attach();
+    try {
+      const model = p.models.camera;
+      await p.run('camera.set', { camera: { target: [1, 0, 0] } });
+      expect(model.view('main').value.target).toEqual([1, 0, 0]);
+      await p.run('camera.set', { camera: { target: [2, 0, 0] } });
+      expect(model.history('main').value.map((c) => c.target[0])).toEqual([0, 1]);
+      await p.run('camera.back');
+      expect(model.history().value.map((c) => c.target[0])).toEqual([0]);
+      expect(canvas.camera.getSnapshot().target[0]).toBe(1);
+      expect(model.view().value.target[0]).toBe(1);
+    } finally {
+      detach();
+    }
+  });
+});
+
+describe('the camera headless: a pending camera', () => {
+  it('`camera.set` with no view writes the model; a snapshot reads it; set again is already so', async () => {
+    expect((await p.run('camera.set', { camera: { target: [4, 5, 6], fov: 30 } })).changed).toBe(true);
+    expect(p.models.camera.view().value).toMatchObject({ target: [4, 5, 6] });
+    expect(p.models.camera.view().value.fov).toBeCloseTo(30);
+    expect((await p.run<CameraState>('camera.snapshot')).data).toMatchObject({ target: [4, 5, 6] });
+    expect((await p.run('camera.set', { camera: { target: [4, 5, 6] } })).changed).toBe(false);
+  });
+});
+
+describe('the camera history is bounded', () => {
+  it('keeps `config.camera.historySize` moves', async () => {
+    await p.dispose();
+    p = await sceneTestPlugin({ config: { camera: { historySize: 2 } } });
+    one = await load1cbs(p.engine);
+    attach();
+    try {
+      for (const x of [1, 2, 3, 4]) await p.run('camera.set', { camera: { target: [x, 0, 0] } });
+      expect(p.models.camera.history().value.map((c) => c.target[0])).toEqual([2, 3]);
     } finally {
       detach();
     }

@@ -29,12 +29,6 @@ export interface SceneConfig {
     /** Re-resolve components on each trajectory frame. */
     readonly reresolveOnFrame: boolean;
   };
-  readonly camera: {
-    /** The camera history `camera.back` steps through. */
-    readonly historySize: number;
-    /** A camera move's default duration (ms). */
-    readonly durationMs: number;
-  };
 }
 
 export function DefaultSceneConfig(): SceneConfig {
@@ -46,6 +40,5 @@ export function DefaultSceneConfig(): SceneConfig {
       switch: { emptyComponents: 'keep' },
     },
     component: { fromSelection: { maxRanges: 1000 }, reresolveOnFrame: false },
-    camera: { historySize: 20, durationMs: 250 },
   };
 }

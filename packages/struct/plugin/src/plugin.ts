@@ -290,6 +290,8 @@ export async function createStructPlugin(
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
       clock: host.clock,
       engineData: host.bridge.data,
+      views: host.views.views,
+      canvasEvents: host.bridge.canvas,
       settle: {
         add(source) {
           settleSources.push(source);
