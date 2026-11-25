@@ -48,8 +48,11 @@ export class StructFocusModel {
   /** Recent foci, newest first, bounded by `config.focus.history.limit`. */
   readonly history: ReadonlyState<readonly Target[]> = this.#history.asReadonly;
   readonly structure: ReadonlyState<Ref | undefined> = derive(this.#current, (c) => c?.structure);
-  /** The target of a focus the model cleared because its structure changed (a switch), until the next set or clear. */
-  lost: Target | undefined;
+  /**
+   * A focus the model cleared because its structure changed (a switch), until the next set or clear: a new object each
+   * time, so a reader tells this clearing from an earlier one.
+   */
+  lost: { readonly target: Target } | undefined;
 
   constructor(private readonly limit: () => number) {}
 
@@ -68,7 +71,7 @@ export class StructFocusModel {
   }
 
   clear(lost?: Target): boolean {
-    this.lost = lost;
+    this.lost = lost ? { target: lost } : undefined;
     if (!this.#current.value) return false;
     this.#current.set(undefined);
     return true;
@@ -264,9 +267,14 @@ export const FocusOnSwitch: StructBehavior<BehaviorParams<'focus.behavior.on-swi
   enabled: false,
   triggers: [{ event: 'command' }, { event: 'history' }],
   register(ctx) {
+    // only a clearing this move made: one from before (an earlier switch, one while it was off) is not refocused by an
+    // unrelated undo
+    let handled = ctx.models.focus.lost;
     const again = () => {
       const lost = ctx.models.focus.lost;
-      if (lost && !ctx.models.focus.state) void ctx.run('focus.set', { target: lost });
+      if (!lost || lost === handled || ctx.models.focus.state) return;
+      handled = lost;
+      void ctx.run('focus.set', { target: lost.target });
     };
     ctx.event('command', (e) => {
       if (Switches.has(e.id) && e.result.ok && e.result.result.changed !== false) again();

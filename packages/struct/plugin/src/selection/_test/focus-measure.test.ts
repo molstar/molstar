@@ -88,11 +88,18 @@ describe('focus', () => {
     await p.run('focus.set', { target: 'ligand' });
     await p.run('structure.set-assembly', { structure: one.structure, assembly: 'model' });
     expect(focus().current.value).toBeUndefined();
-    expect(focus().lost).toEqual(target);
+    expect(focus().lost?.target).toEqual(target);
     await p.run('history.undo');
     expect(p.plugin.behaviors.enabled('focus.behavior.on-switch')).toBe(false);
     await p.plugin.behaviors.setEnabled('focus.behavior.on-switch', true);
     try {
+      // a move that cleared no focus does not bring back one cleared before (while it was off)
+      await p.run('history.redo');
+      await p.settle();
+      expect(focus().current.value).toBeUndefined();
+      await p.run('history.undo');
+      await p.settle();
+      expect(focus().current.value).toBeUndefined();
       await p.run('focus.set', { target: 'ligand' });
       await p.run('structure.set-assembly', { structure: one.structure, assembly: 'model' });
       await p.settle();
