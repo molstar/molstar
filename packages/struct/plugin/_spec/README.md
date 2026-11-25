@@ -158,7 +158,8 @@ outside any run) is a state a behavior may follow.
 
 The composed list is each part's `behaviors` in the composed order (features, then extensions), then those a part's
 `init` registers through its context (`ctx.behaviors.register`, owner the part), then a host's at run time; that order
-is every trigger's. `overrides[id]`: `null` removes it (not listed), a behavior with the id replaces it in place,
+is every trigger's. `overrides[id]`: `null` removes it (not listed), a behavior with the id replaces it in place (the
+same id and params' names, else `struct.compose.invalid-options`: other params are another behavior),
 `{ enabled?, params? }` patches its defaults (params its params refuse: `struct.compose.invalid-options`). An id twice
 fails `struct.compose.duplicate-id`; an override of an id nobody registers, `struct.compose.unknown-override` (EC-221; a
 lazy part's checked against its stub's `behaviors`). `StructOverrides` is a closed set: behavior ids, built-in feature
@@ -175,11 +176,11 @@ behaving differently.
 
 ### Default behaviors
 
-| Id                                  | Trigger                                                                           | Effect                                    | Params (default)   | On  |
-| ----------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------- | ------------------ | --- |
-| `core.behavior.keep-light`          | event `history`                                                                   | `session.keep-light` (safe, view)         | none               | off |
-| `scene.behavior.properties-on-load` | state `scene`: a structure that appears while on                                  | `structure.compute-properties` (a commit) | `properties`: none | off |
-| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone | `focus.set` of `focus.lost`               | none               | off |
+| Id                                  | Trigger                                                                                                                                        | Effect                                                                                              | Params (default)   | On  |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------ | --- |
+| `core.behavior.keep-light`          | event `history`; steps while a keep runs kept once after it, when it read an older history                                                     | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none               | off |
+| `scene.behavior.properties-on-load` | state `scene`: a structure never seen before, not brought back by a history replay (`history.restoring`); to the `loaded` event with the loads | `structure.compute-properties` (a commit)                                                           | `properties`: none | off |
+| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                | `focus.set` of `focus.lost`                                                                         | none               | off |
 
 The rest (frame on load, pointer bindings, keys, tiles, the background following the UI, audio, annotations) register
 with their features.

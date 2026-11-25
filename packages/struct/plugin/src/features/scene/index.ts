@@ -165,8 +165,9 @@ declare module '../../behaviors/types.js' {
 
 /**
  * `scene.behavior.properties-on-load` (off): each structure that appears while it is on gets `properties` attached,
- * through `structure.compute-properties` (a step of its own). The structures there when it is switched on are not
- * new: they get nothing.
+ * through `structure.compute-properties` (a step of its own). Not new: the structures there when it is switched on, one
+ * seen before (a removal undone), and whatever a history replay brings back (an undo, a redo: a run then would drop the
+ * redo list). Moves to the `loaded` event with the loads.
  */
 export const PropertiesOnLoad: StructBehavior<BehaviorParams<'scene.behavior.properties-on-load'>> = {
   id: 'scene.behavior.properties-on-load',
@@ -177,16 +178,21 @@ export const PropertiesOnLoad: StructBehavior<BehaviorParams<'scene.behavior.pro
   triggers: [{ state: 'scene' }],
   register(ctx, params) {
     let properties = params.properties;
-    let seen: Set<string> | undefined;
+    // every structure ever seen (one that comes back is not new); the first call is the replay at register
+    const seen = new Set<string>();
+    let first = true;
     ctx.state(
       'scene',
       (m) => m.scene.roots,
       (roots) => {
-        const now = new Set(roots.flatMap((n) => (n.kind === 'structure' ? [n.id] : [])));
-        if (seen && properties.length)
-          for (const structure of now)
-            if (!seen.has(structure)) void ctx.run('structure.compute-properties', { structure, properties });
-        seen = now;
+        const replay = first || ctx.models.history.restoring;
+        first = false;
+        for (const n of roots) {
+          if (n.kind !== 'structure' || seen.has(n.id)) continue;
+          seen.add(n.id);
+          if (!replay && properties.length)
+            void ctx.run('structure.compute-properties', { structure: n.id, properties });
+        }
       },
     );
     return { update: (p) => (properties = p.properties), unregister: () => {} };

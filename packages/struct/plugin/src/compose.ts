@@ -141,9 +141,19 @@ function composeBehaviors(parts: readonly Part[], overrides: Readonly<Record<str
       own(b.id, p.id);
       const o = overrides[b.id];
       if (o === null) continue;
-      if (o && typeof (o as StructBehavior).register === 'function')
-        out.push({ behavior: o as StructBehavior<any>, owner: p.id, patch: {} });
-      else out.push({ behavior: b, owner: p.id, patch: (o ?? {}) as BehaviorLayer });
+      if (o && typeof (o as StructBehavior).register === 'function') {
+        // a replacement keeps the id and the params (their names): other params are another behavior
+        const r = o as StructBehavior<any>;
+        const names = (x: StructBehavior<any>) => Object.keys(x.params).sort().join(', ');
+        const problem =
+          r.id !== b.id
+            ? `a replacement keeps the id (it has "${r.id}")`
+            : names(r) !== names(b)
+              ? `a replacement keeps the params (${names(b) || 'none'}; it has ${names(r) || 'none'})`
+              : undefined;
+        if (problem) fail('struct.compose.invalid-options', { id: b.id, problem }, { id: b.id });
+        out.push({ behavior: r, owner: p.id, patch: {} });
+      } else out.push({ behavior: b, owner: p.id, patch: (o ?? {}) as BehaviorLayer });
     }
   }
   for (const id of Object.keys(overrides))

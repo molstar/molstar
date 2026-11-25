@@ -57,8 +57,9 @@ its sections (`history §3`).
   way, and a view tells the transient `running` from the rest.
 - States: `steps` (newest first), `redoable` (the next first), `undoBlocked` (a `HistoryRefusal`, `{ code, reason }`;
   undefined: Undo can run; told only when it changes), `canRedo`, `running`, `checkpointing`, `recording`, `lastMove`
-  (what Undo or Redo last did: a new value each time), `checkpointsOff`; `labels`, `limits`. Why one state for Undo:
-  can, why not and its code were one fact in three states.
+  (what Undo or Redo last did: a new value each time), `checkpointsOff`; `labels`, `limits`; `applying` (a run or a
+  restore changes the state now) and `restoring` (a checkpoint is being restored: what appears came back). Why one state
+  for Undo: can, why not and its code were one fact in three states.
 - **Commands**: `historyCommands(history, { category = 'Edit', labels? })` gives `edit.undo` and `edit.redo`
   (`HistoryCommandIds`, `HistoryShortcuts`), so the menu, a key and an agent do what History's buttons do. `when` is
   `undoBlocked`'s reason, and Redo's is the model's `running` while a run is in flight, else "Nothing to redo"; a

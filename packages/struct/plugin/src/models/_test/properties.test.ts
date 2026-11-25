@@ -106,6 +106,18 @@ describe('custom properties: attached on demand, a status per structure (F-SCENE
       await q.settle();
       expect(q.models.properties.status(loaded.structure, 'p-auto').value.state).toBe('ready');
       expect(prop.computed()).toBe(1);
+      // a structure that comes back (a removal undone, then redone and undone again) is not new: no run, redo kept
+      const steps = q.models.history.steps.value.length;
+      await q.run('structure.remove', { structure: loaded.structure });
+      await q.run('history.undo');
+      await q.settle();
+      expect(q.models.history.canRedo.value).toBe(true);
+      await q.run('history.redo');
+      await q.run('history.undo');
+      await q.settle();
+      expect(prop.computed()).toBe(1);
+      expect(q.models.history.steps.value.length).toBe(steps);
+      expect(q.models.history.canRedo.value).toBe(true);
     } finally {
       q.dispose();
     }

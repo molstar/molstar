@@ -56,6 +56,25 @@ describe('HistoryModel', () => {
     expect(h.undoBlocked.value?.reason).toBe('Nothing to undo');
   });
 
+  it('says it is restoring while a checkpoint goes back (an undo), not while a run applies', async () => {
+    const s = store({ a: 0 });
+    const seen: [string, boolean][] = [];
+    const h = new HistoryModel<Record<string, number>>({
+      checkpoint: s.port.checkpoint,
+      restore: async (c) => {
+        seen.push(['restore', h.restoring]);
+        await s.port.restore(c);
+      },
+    });
+    await h.run('Set a', person, async () => void seen.push(['run', h.restoring]));
+    await h.undo();
+    expect(seen).toEqual([
+      ['run', false],
+      ['restore', true],
+    ]);
+    expect(h.restoring).toBe(false);
+  });
+
   it('redoes what undo took back, in order, until a new step', async () => {
     const s = store({ a: 0 });
     const h = new HistoryModel(s.port);

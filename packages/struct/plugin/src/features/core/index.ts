@@ -88,6 +88,12 @@ declare module '../../behaviors/types.js' {
   }
 }
 
+/** Where the history stands (its newest step, how many): a keep that read it need not run again while it holds. */
+export function historyMark(history: HistoryModel<Checkpoint>): string {
+  const steps = history.steps.value;
+  return `${steps[0]?.id ?? ''}:${steps.length}`;
+}
+
 /**
  * `core.behavior.keep-light` (off): each step committed, undone or redone runs `session.keep-light`, as the step's
  * origin (the command is `safe`, so a link's step is kept too).
@@ -100,7 +106,24 @@ export const KeepLight: StructBehavior<BehaviorParams<'core.behavior.keep-light'
   enabled: false,
   triggers: [{ event: 'history' }],
   register(ctx) {
-    ctx.event('history', () => void ctx.run('session.keep-light'));
+    // debounced: steps while a keep runs are kept once after it, and only when the keep read an older history (as the
+    // narrowest step's origin); the command itself waits for the lane before it reads
+    let running = false;
+    let again = false;
+    const keep = () => {
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      again = false;
+      void ctx.run('session.keep-light').then((r) => {
+        running = false;
+        const read = r.ok ? (r.value as { read?: string } | undefined)?.read : undefined;
+        if (again && read !== undefined && read !== historyMark(ctx.models.history) && !ctx.signal.aborted) keep();
+      });
+    };
+    ctx.event('history', keep);
     return { update: () => {}, unregister: () => {} };
   },
 };

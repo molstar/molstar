@@ -20,6 +20,7 @@ import type { StructCommand } from '../commands/types.js';
 import type { StructPluginConfig } from '../config.js';
 import { optional } from '../models/scene-edit.js';
 import { codedError } from '../reporting/errors.js';
+import { historyMark } from '../features/core/index.js';
 import { storesOf } from '../features/settings/index.js';
 import type { StructFeature, StructFeatureContext } from '../spec.js';
 import type { Placeholder } from './read.js';
@@ -52,7 +53,7 @@ declare module '../commands/table.js' {
     'session.open': Cmd<SessionOpenArgs, SessionOpenReport>;
     'session.clear': Cmd<{ confirm?: boolean }>;
     /** The light restore's slot only (safe, view): what `core.behavior.keep-light` runs. */
-    'session.keep-light': Cmd<Record<never, never>>;
+    'session.keep-light': Cmd<Record<never, never>, { read: string }>;
   }
 }
 
@@ -119,9 +120,13 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       if (!stores) return { changed: false, message: 'This viewer keeps nothing between visits' };
       // a tree in JSON, held files left out (they are not kept between visits)
       const json = { ...config, session: { ...config.session, encoding: 'json' as const } };
-      const file = await (await io()).saveSession(engine, json, part, { form: 'tree' });
+      const { saveSession } = await io();
+      // never a tree half applied: after the lane run or group in flight, read at once (the save reads it first)
+      await ctx.runs.idle();
+      const read = historyMark(ctx.models.history);
+      const file = await saveSession(engine, json, part, { form: 'tree' });
       const kept = await stores.writeRestore(JSON.parse(new TextDecoder().decode(file.bytes)));
-      return { changed: kept, message: kept ? 'Kept for the next visit' : 'Not kept' };
+      return { changed: kept, message: kept ? 'Kept for the next visit' : 'Not kept', data: { read } };
     },
   };
 

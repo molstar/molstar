@@ -522,6 +522,20 @@ describe('layers and composition', () => {
       enabled: false,
       params: { when: 'first', table: { a: 'x', b: null, c: 'z' } },
     });
+    // a replacement keeps the id and the params: another id or other params fail creation
+    const other = { ...noteOn('probe.behavior.other', 'x') };
+    await expect(
+      make({
+        features: [probeFeature([noteOn('probe.behavior.second', 's')])],
+        overrides: { 'probe.behavior.second': other } as StructOverrides,
+      }),
+    ).rejects.toMatchObject({ code: 'struct.compose.invalid-options', data: { id: 'probe.behavior.second' } });
+    await expect(
+      make({
+        features: [probeFeature([tunable()])],
+        overrides: { 'probe.behavior.tunable': { ...tunable(), params: { when: PD.Text('') } } } as StructOverrides,
+      }),
+    ).rejects.toMatchObject({ code: 'struct.compose.invalid-options' });
   });
 
   it('three layers: the host’s held for the run, the person’s kept under `behaviors.<id>`; `reset` forgets the person’s', async () => {
@@ -621,6 +635,17 @@ describe('the built reactions as behaviors', () => {
       outcome: { ok: true, result: { changed: true } },
     });
     expect(await storesOf(p.config)!.read('restore')).toMatchObject({ kind: 'session' });
+
+    // steps while a keep runs are kept once after it, after the lane: the last step's scene is what is kept
+    const keeps: string[] = [];
+    (p as StructPluginInternals).registry.listen('command', (e) => {
+      if ((e as CommandRunEvent).id === 'session.keep-light') keeps.push('keep');
+    });
+    await Promise.all(['b', 'c', 'd'].map((label) => p.commands.run('test.add', { label })));
+    await p.settle();
+    expect(keeps.length).toBeGreaterThan(0);
+    expect(keeps.length).toBeLessThan(3);
+    expect(JSON.stringify(await storesOf(p.config)!.read('restore'))).toContain('"d"');
   });
 
   it('a gesture’s coalesced runs are one step, told once when it ends: keep-light sees a slider’s step', async () => {

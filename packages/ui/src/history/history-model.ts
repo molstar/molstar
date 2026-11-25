@@ -437,6 +437,11 @@ export class HistoryModel<C = unknown> {
     return this.#active.size > 0 || this.#restoring.value;
   }
 
+  /** Whether a checkpoint is being restored (an undo, a redo, a rollback): what appears now came back, it is not new. */
+  get restoring(): boolean {
+    return this.#restoring.value;
+  }
+
   /** Whether a context is still in progress (work holding a stale one runs on its own). */
   isActive(context: HistoryContext | undefined): boolean {
     return !!context && this.#active.has(context.id);
