@@ -22,7 +22,7 @@ attachment (§concept-instances).
 tensor) are defined once with their generic operations; DSLs can embed each other, recursion bounded by data.
 Document concepts (task, decision, question, mention, reference, thread, message) belong to the document module.
 
-Patterns: §query-dsls, §semantic-layer, §core-concepts-and-embedding, meso's `tables` (not adopted here), meso's `documents` (not adopted here) (all sketches).
+Patterns: §query-dsls, §semantic-layer, §core-concepts-and-embedding, meso's `tables` (not adopted here), meso's `documents` (not adopted here) (all directional until hardened).
 
 ## Query DSLs over representations {#query-languages}
 

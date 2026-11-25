@@ -154,5 +154,5 @@ forms) and parses its in-app links as a dialect of those locators (dorothy's `do
   of its own is not settled.
 - How a language id relates to the spaces of its representation (`semanticSelect` keys roots by language id, its results
   are in `doc` and `mol`), and which space a result locator is in, is not settled.
-- `locator.unresolved` and `sem.unknown_concept` are declared, but nothing in the sketch raises them yet
+- `locator.unresolved` and `sem.unknown_concept` are declared, but nothing in the pattern raises them yet
   (`sem.unit_mismatch` is raised by unit conversion across dimensions, §core-concepts-and-embedding).

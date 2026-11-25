@@ -11,7 +11,7 @@ repository follows its root `AGENTS.md` and `.v6/`, which win where both speak a
 ## Provenance
 
 The package is `.scaffolds/principles/`, shared with the other scaffolds, as it stands on 2026-11-24 (re-synced from
-upstream at `c1ccd14`, 2026-11-23), plus its `queries` module, a local addition moved from Seq\*'s instance on 2026-11-25 (Gate 0, 6). An update is a re-sync of the shared package, never a fork here.
+upstream at `c1ccd14`, 2026-11-23), plus its `queries` module, a local addition moved from Seq\*'s instance on 2026-11-25 (Gate 0, 6). The three patterns of `queries/` (`bootstrap-patterns/`) are directional (sketch-shaped) until upstream accepts and hardens them, and a re-sync of the package must keep `queries/` until upstream has it. An update is a re-sync of the shared package, never a fork here.
 
 ## Folder map
 

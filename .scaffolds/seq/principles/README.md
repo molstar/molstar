@@ -16,7 +16,7 @@ the code follows is in the packages' `_spec/`.
   modules removed (not adopted here) and their citations reworded, at the review's recommendation.
 - `agent-interface/` here, and `queries/` until 2026-11-25 (now `.scaffolds/principles/queries/`, a local addition to the package; Struct\* Gate 0, 6): from the meso\* instance of the same package (`.meso/principles/` in the
   molstar-ludo repository), copied at commit `84c41cd84` (2026-11-17). Their links were repointed at `.scaffolds/principles/`, and
-  queries' rule 14 (§bounded-work) became a pointer, the package's representations module now holding it.
+  queries' rule 14 (§bounded-work) became a pointer, the package's representations module now holding it. The three patterns of `queries/` (`bootstrap-patterns/`) are directional (sketch-shaped) until upstream accepts and hardens them, and a re-sync of the package must keep `queries/` until upstream has it.
 
 ## Folder map
 
