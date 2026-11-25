@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `649e1c0b3`
+Branch: `struct-viewer`   Head: `634f63eca`
 
 ## Where it stands
 
@@ -9,7 +9,7 @@ Re-plan line.
 
 ## In progress
 
-- Nothing in flight: wave 3, MOCK-B and BEHAVIORS-CODE merged.
+- Wave 4: HOVER merged; DATA (MolViewSpec included, the author approved `@molstar/mvs`) and CANVAS (the 4V6X fixture, native GL tried) in fix rounds. Then ADAPTER with the MolViewSpec stories.
 - Merged: stage A; BEHAVIORS (design, `8293ae605`; the sheet answered "As recommended"); SEL (`145653331`); SESS (`74973beb8`); LOOK (`28e6504c9`); MOCK-B (`1d5f8204e`); BEHAVIORS-CODE (`649e1c0b3`): minimal +113.0 kB (≤ +120: 7 kB left).
 
 ## Next
