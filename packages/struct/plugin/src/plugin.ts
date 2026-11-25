@@ -13,13 +13,14 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { CommandManager } from '@molstar/ui/commands/manager';
-import type { CommandDefinition } from '@molstar/ui/commands/types';
+import type { CommandDefinition, CommandGroup } from '@molstar/ui/commands/types';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
 import { BehaviorRegistry, paramsProblem } from './behaviors/registry.js';
 import type { CommandRunEvent, StructBehaviors } from './behaviors/types.js';
 import { toDefinition } from './commands/adapter.js';
 import { createApi } from './commands/api.js';
 import { menuFormats } from './commands/menu-formats.js';
+import { Generated, type GeneratedCommands } from './commands/menu-generated.js';
 import { MenuGroups } from './commands/menu-groups.js';
 import { CommandRunner, type RunFrame, type RunObserver } from './commands/runner.js';
 import type { StructApi, StructCommandManager } from './commands/table.js';
@@ -277,12 +278,29 @@ export async function createStructPlugin(
     manager.group = (label, fn, hooks, options = {}) =>
       group(label, fn, hooks, { ...options, scope: options.scope ?? { origin: options.origin ?? 'person' } });
     const commands = manager as unknown as StructCommandManager;
+    // Generated commands (plugin › Commands › Generated): an owner's override applied as each is made; their groups
+    // join the parts' in the menu's groups.
+    const composedIds = new Set(eager.map((p) => p.id));
+    let partGroups: readonly CommandGroup[] = [];
+    let menuGroupsLate: MenuGroups | undefined;
+    const generated = new Generated(
+      commands,
+      (command, owner) => {
+        const override = composition.commandOverrides.get(command.id);
+        if (override?.part === owner && override.patch === null) return undefined;
+        const def = override?.part === owner ? ({ ...command, ...override.patch } as StructCommand) : command;
+        return toDefinition(def, runner, (id) => composedIds.has(id));
+      },
+      (groups) => menuGroupsLate?.set([...partGroups, ...groups]),
+    );
     const registry = new BehaviorRegistry({
       models: models as unknown as StructModels,
       commands: () => commands,
       report: (issue) => log.report(issue),
       maxDepth: config.behaviors.maxDepth,
       ambient: () => runner.ambient(),
+      // a generated id is a command before it is made (EC-10)
+      accepts: (id) => generated.accepts(id),
     });
     models.behaviors = registry.model;
     const after = afterRuns(registry);
@@ -394,6 +412,8 @@ export async function createStructPlugin(
           };
         },
       },
+      // each part's own, in `contextOf`
+      generated: { register: (source) => generated.register(source, 'host') },
     };
     // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition); each
     // part registers its own behaviors through its own.
@@ -402,7 +422,11 @@ export async function createStructPlugin(
       let c = contexts.get(part.id);
       if (!c) {
         const base = composition.extensions.has(part.id) ? extensionContext : featureContext;
-        contexts.set(part.id, (c = { ...base, behaviors: behaviorsOf(part.id) } as StructFeatureContext));
+        const own = { register: (source: GeneratedCommands) => generated.register(source, part.id) };
+        contexts.set(
+          part.id,
+          (c = { ...base, behaviors: behaviorsOf(part.id), generated: own } as StructFeatureContext),
+        );
       }
       return c;
     };
@@ -463,18 +487,6 @@ export async function createStructPlugin(
       for (const c of lazyPart.stub.commands ?? [])
         if (composition.commandOverrides.get(c.id)?.part === lazyPart.id) overridden.add(c.id);
     }
-    for (const [id, o] of composition.commandOverrides) {
-      if (!overridden.has(id)) {
-        const part = `${o.part}.command.${id}`;
-        throw codedError(
-          'struct.compose.unknown-override',
-          codeMessage('struct.compose.unknown-override', { id: part }),
-          undefined,
-          undefined,
-          { id: part },
-        );
-      }
-    }
     // Kept past `dispose`: a run of a disposed plugin is refused with `struct.plugin.disposed` (the runner's).
     manager.register(definitions);
 
@@ -488,10 +500,27 @@ export async function createStructPlugin(
       if (dispose) undo.push(dispose);
     }
 
+    // An override names a command a part registers, or a generated one under a prefix its part declared in `init`
+    // (EC-10: applied when it is made).
+    for (const [id, o] of composition.commandOverrides) {
+      if (!overridden.has(id) && !generated.owns(o.part, id)) {
+        const part = `${o.part}.command.${id}`;
+        throw codedError(
+          'struct.compose.unknown-override',
+          codeMessage('struct.compose.unknown-override', { id: part }),
+          undefined,
+          undefined,
+          { id: part },
+        );
+      }
+    }
+
     // The menu's groups (plugin › Commands › Menu), after every part's own lazy commands, so a read makes those first.
     const menuGroups = new MenuGroups(manager);
     undo.push(() => menuGroups.dispose());
-    menuGroups.set(eager.flatMap((part) => part.groups ?? []));
+    partGroups = eager.flatMap((part) => part.groups ?? []);
+    menuGroups.set([...partGroups, ...generated.groups]);
+    menuGroupsLate = menuGroups;
 
     // The composed behaviors, after every feature's wiring (plugin › Behaviors › Composed): the person's kept layer
     // read first, then each in order; one whose override's params its params refuse fails creation.

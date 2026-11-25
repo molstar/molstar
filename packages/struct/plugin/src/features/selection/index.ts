@@ -22,6 +22,7 @@ import {
   type SelectionOp,
   StructSelectionModel,
 } from '../../selection/model.js';
+import { selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
 import type { Granularity, Ref, Target, TargetInput } from '../../selection/types.js';
@@ -476,9 +477,21 @@ export const Selection: StructFeature = {
       selectionFollowsStructures(selection, ctx.engineData),
       selectionMarks(ctx.engine, selection, ctx.settle),
       currentFollowsSelection(ctx.models.scene, { selection: selection.structures }),
+      // the generated `selection.set.<kind>.<id>`, made again on the next read after the data or the current change
+      generatedFollowsScene(ctx),
     ];
     return () => {
       for (const off of offs.reverse()) off();
     };
   },
 };
+
+/** The selection's generated commands, stale when the engine's data or the current structures change. */
+function generatedFollowsScene(ctx: StructFeatureContext): () => void {
+  const lazy = ctx.generated.register(selectionGenerated(ctx));
+  const offs = [ctx.engineData.listen(() => lazy.stale()), ctx.models.scene.current.listen(() => lazy.stale())];
+  return () => {
+    for (const off of offs) off();
+    lazy.dispose();
+  };
+}

@@ -8,6 +8,7 @@
 // `@ts-expect-error` line must not compile: a probe whose line compiles fails the type check, so a typed path that
 // stopped narrowing is caught. Every lane that adds typed commands or API paths adds its probes here.
 
+import { createStructMenu } from '../commands/menu.js';
 import type { StructCommand } from '../commands/types.js';
 import type { StructPlugin } from '../plugin.js';
 import type { StructOverrides } from '../spec.js';
@@ -269,4 +270,20 @@ export async function eventProbes(plugin: StructPlugin) {
   void h?.lines[0]?.format;
   // @ts-expect-error: the hover state is read-only
   if (h) h.label = '';
+
+  // A generated id runs untyped (plugin › Commands › Generated): any args, an `unknown` value.
+  const chain = await plugin.commands.run('selection.set.chain.A', { anything: true });
+  // @ts-expect-error: a generated command's value is unknown, never a typed result
+  if (chain.ok) void chain.value.count;
+  // A typed id beside it stays typed.
+  // @ts-expect-error: `selection.set` needs its target
+  await plugin.commands.run('selection.set', {});
+
+  // The menu's forms keep their type (plugin › Commands › Menu).
+  const menu = createStructMenu<{ render(): void }>(plugin, { forms: { 'selection.set': { render() {} } } });
+  menu.formOf('selection.set')?.render();
+  // @ts-expect-error: a form is the type the host gave
+  createStructMenu<{ render(): void }>(plugin, { forms: { 'selection.set': 'a view' } });
+  // @ts-expect-error: `groupMin` is a number
+  createStructMenu(plugin, { groupMin: 'three' });
 }

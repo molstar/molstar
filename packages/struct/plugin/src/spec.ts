@@ -20,6 +20,7 @@ import type { EngineDataChange } from './engine/bridge.js';
 import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { StructMenuContribution } from './commands/menu-formats.js';
+import type { GeneratedRegistry } from './commands/menu-generated.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
@@ -139,6 +140,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly input: PointerHooks;
   /** Every composed part's label lines, in the composed order (plugin › Interaction › Labels). */
   readonly labels: readonly LabelProvider[];
+  /** Its generated commands (plugin › Commands › Generated): made on demand, their ids accepted before (EC-10). */
+  readonly generated: GeneratedRegistry;
 }
 
 /**

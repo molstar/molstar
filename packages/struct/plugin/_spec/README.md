@@ -325,7 +325,9 @@ unless a production build): a change of the engine's data tree or of a checkpoin
 
 ### Ids
 
-`<area>.<verb>` or `<area>.<verb>-<noun>`, kebab-case; an extension's area is its id. _CMD completes this section._
+`<area>.<verb>` or `<area>.<verb>-<noun>`, kebab-case; an extension's area is its id, never a built-in area (a duplicate
+fails creation, `struct.compose.duplicate-command`). A generated command is `<base>.<kind>.<key>` (Generated, below).
+Ids are stable: keys, bindings, overrides and links name them.
 
 ### Runner
 
@@ -388,6 +390,22 @@ The command menu's model, DOM-free; `@molstar/ui`'s `CommandMenu` draws it (`src
   the main entry): the prefixes, the parts' `menu.prefixes(ctx)` then the host's, a char once (a later one
   `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out); a command's own form by id, opaque
   (the viewer's view), found only while its command is registered; `dispose` puts the groups' minimum back.
+
+### Generated
+
+Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), through `@molstar/ui`'s lazy commands: a
+part registers a source in `init` (`ctx.generated.register({ prefixes, make, groups? })`, then `stale()` when what it
+reads changed); `make` runs on the next read that needs them (`query`, `children`, a `get` of an id they may hold, a
+run), never per change, and returns `undefined` when its ids did not change.
+
+- **Declared prefixes** (`<base>.<kind>`): an id under one is accepted before anything is made (EC-10): a key or a
+  binding naming it is not reported missing (`hasCommand`), and an override `<owner>.command.<id>` passes creation when
+  its owner declared the prefix, applied when the command is made (`null` leaves it out).
+- **Their groups** join the parts' (Menu: shown from `groupMin` commands).
+- **The selection's**: `selection.set.chain.<auth id>` and `selection.set.entity.<id>` for the current structures, in
+  Select › By chain, By entity; each runs `selection.set` with an expression of its chain or entity (an id a text would
+  misread, `AA` or `1`, selects what it names), `view` and `safe` as `selection.set`. They enter the conformance suite
+  as any command.
 
 ### Links
 

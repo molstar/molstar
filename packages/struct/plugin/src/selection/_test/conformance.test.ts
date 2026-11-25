@@ -56,6 +56,11 @@ describe('the selection conformance', () => {
       'selection.save-named': { name: 'Ligand', target: 'ligand' },
       'selection.apply-named': { name: 'Ligand' },
       'selection.remove-named': { name: 'Ligand' },
+      // generated (plugin › Commands › Generated): 1CBS's chain and entities
+      'selection.set.chain.A': {},
+      'selection.set.entity.1': {},
+      'selection.set.entity.2': {},
+      'selection.set.entity.3': {},
       'focus.set': { target: 'ligand' },
       'focus.clear': {},
       'focus.again': {},

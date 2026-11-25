@@ -102,6 +102,8 @@ export interface BehaviorRegistryOptions {
   readonly maxDepth: number;
   /** The scope of a change made now (the narrowest run in flight), and whether the open group holds it. */
   ambient(): Ambient | undefined;
+  /** An id that is a command though not registered now (a generated one, EC-10): `hasCommand` says yes. */
+  accepts?(id: string): boolean;
 }
 
 /** The person's kept layers (`settings` under `behaviors.<id>`, plugin › Behaviors › Layers). */
@@ -638,7 +640,8 @@ export class BehaviorRegistry {
         return this.#o.commands().group(label, fn, hooks, { ...options, signal, origin, scope });
       }) as StructBehaviorContext['group'],
       report: (issue) => this.#o.report({ source: id, ...issue }),
-      hasCommand: (command) => this.#o.commands().commands.value.some((c) => c.id === command),
+      hasCommand: (command) =>
+        this.#o.commands().commands.value.some((c) => c.id === command) || !!this.#o.accepts?.(command),
     };
   }
 
