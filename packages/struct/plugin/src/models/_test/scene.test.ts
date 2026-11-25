@@ -266,6 +266,7 @@ describe('performance: scene derivation per change', () => {
         best = Math.min(best, performance.now() - t0);
       }
       expect(best).toBeLessThan(1);
+      console.info(`scene derivation, one change at 100,000 cells: ${best.toFixed(3)} ms`);
     } finally {
       t.model.dispose();
       t.plugin.dispose();
