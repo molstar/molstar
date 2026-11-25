@@ -294,3 +294,7 @@ Written with this plan: GROUP, ENGINE, SIZES, CORE, SCENE, SECSTORE, SESS, LOOK,
 VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a gate: FIX, NOVICE's task scripts.
 
 ## Re-plan
+- 2026-11-25, Gate 0 answered (the author: "As recommended"): the eleven questions as recommended. 1–4 in
+  commands.md (Running from a host or a test; Results and errors) and GROUP's brief; 5 in CORE's and ENGINE's briefs;
+  6: `struct/spike` and its worktree deleted once SIZES and CORE merge; 7, 8 in SIZES's brief; 9: SEL and HOVER split,
+  VOLPART whole; 10: no walking skeleton; 11: the loop's merge step moves a design out of `pending`.

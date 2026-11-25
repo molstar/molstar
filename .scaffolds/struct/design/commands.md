@@ -552,6 +552,7 @@ interface CommandResult { message?; detail?; ops?; undoable?; data?;   // @molst
 }
 // The second ui addition (slice 1): `when` and `check` may return { message, code, data? } instead of a string; the
 // outcome carries it as `detail` on `blocked` (from `when`) or `invalid` (from `check`).
+// `describe(id)` returns such a refusal's `message` as `reason` and the object as `detail`.
 ```
 
 - **`StructResult` is `RunOutcome`**; the mock writes it as `RunOutcome` with `result: StructCommandResult` (the
@@ -599,7 +600,8 @@ GATE 1):
 // Typed by the command table: required args where the command has a required field, the result by id, a dry run's
 // value (`SceneDiff`, or `ExportPlan` for `export.image`) when `{ dryRun: true }`; an extension's id is untyped.
 plugin.commands.run<K extends string, O extends StructRunOptions = StructRunOptions>(id: K, ...rest: RunRest<K, O>): Promise<StructResult<RunResult<K, O>>>;
-// Several runs as one history step (below); hooks default to the ones the plugin gave its manager (its checkpoint).
+// Several runs as one history step (below); hooks default to the manager's `groupHooks` (its constructor option,
+// `new CommandManager({ groupHooks })`, read at each call: the plugin's checkpoint).
 plugin.commands.group<R>(label: string, fn: (scope: { signal: AbortSignal; run: StructCommandManager['run'] }) => Promise<R>,
   hooks?: CommandGroupHooks, options?: { signal?: AbortSignal; origin?: StructOrigin }): Promise<StructResult<R>>;
 interface CommandGroupHooks { begin(label: string): void | Promise<void>; commit(): void | Promise<void>; rollback(): void | Promise<void> }
@@ -624,11 +626,13 @@ interface StructRunOptions extends CommandRunOptions { origin?: 'person' | 'host
 - **A long run is a task**: a command run is one `StructTask` in `models.tasks` ([reporting.md](reporting.md)) whose
   `run` is the run's id (the same id `plugin.events.command` carries), its engine work its children; the command
   reports through its fourth argument's `onProgress({ current, max, label? })` (an export's tiles, a video's frames, a
-  fetch's bytes): the manager passes one that updates the run's task and calls the caller's own.
+  fetch's bytes): the manager passes one that updates the run's `progress` (`{ current, max, label? }` on ui's `CommandRun`, read
+  in `runs`) and calls the caller's own; the plugin's `models.tasks` reads it (ui has no tasks).
 - **A read checked before a press**: a view disables a command whose read the policy would refuse, with the reason,
   through the assets manager's `check(location, origin)` ([security.md](security.md)); the run itself is judged again.
-- **`run` checks what the menu checks**: params validated against the definition (an unknown key or a value out of
-  range is `invalid` naming the allowed ones, EC-246), `when`, `needs`, the formats, `check`; then runs.
+- **`run` checks what the menu checks**: params validated against the definition, every kind (`mapped`,
+  `conditioned`, colors, vectors and lists included; an unknown key or a value out of range is `invalid` naming the
+  allowed ones, EC-246), `when`, `needs`, the formats, `check`; then runs.
 - **`group(label, fn, hooks?, options?)`** runs several commands as one history step, all or nothing (GATE 1, the
   author, 2026-11-25). It takes the lane as one `commit` run titled `label`; `fn` gets `{ signal, run }`, `run` bound
   to the group: its runs pass the group's lane inline, never queued behind it, and take the group's signal and origin
@@ -637,7 +641,8 @@ interface StructRunOptions extends CommandRunOptions { origin?: 'person' | 'host
   composes others. `hooks.begin` takes the checkpoint before `fn`, `hooks.commit` makes
   one step of it when `fn` resolves and every inner run succeeded, `hooks.rollback` restores it otherwise: the first
   inner run that fails aborts the group's signal and becomes the group's result. One outcome for the group on
-  `outcomes`, none for its inner runs. A group inside a group joins the outer one. Why hooks: ui has no history; the
+  `outcomes`, none for its inner runs; its `changed` is true when any inner run's was. A group inside a group joins
+  the outer one. Why hooks: ui has no history; the
   plugin installs its checkpoint once, when it makes its manager, so a host calls `group(label, fn)`.
 - **Any other nested lane run is refused**: a `commit` or `output` run asked for from inside a lane run that is not a
   group is `blocked` ("X cannot run inside Y"), at once, never a wait; `view`, `transient` and `read` runs from inside

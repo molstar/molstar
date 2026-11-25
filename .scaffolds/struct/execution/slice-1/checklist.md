@@ -1,7 +1,7 @@
 # Checklist: slice-1
 
 <!-- Stage 0: the plan -->
-- [ ] GATE 0: the plan agreed, its eleven questions answered (the author's words in the tick's commit)
+- [x] GATE 0 ("As recommended"): the plan agreed, its eleven questions answered (the author's words in the tick's commit)
 
 <!-- Stage A: what every area binds (waves 1–2) -->
 - [ ] **GROUP** (`briefs/group.md`, strong) ui's `group` with a bound `run`; `origin`, `gesture`, `onProgress` as `run`'s fourth argument; `changed?`; `when`/`check` as `detail`; ui `commands/_spec` §4.6–4.7
