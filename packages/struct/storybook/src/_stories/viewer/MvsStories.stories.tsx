@@ -44,12 +44,14 @@ function mvsStory(id: MvsStoryId): Story {
             "check: online (the structures come from the network, through the read policy); the story is built by the example's own `buildStory`.",
             ...entry.gaps,
           ]}
-          setup={async (real) => {
+          setup={async (real, isGone) => {
+            if (isGone()) return;
             const r = await real.plugin.api.data.loadMvs(
               { data: JSON.stringify(entry.buildStory()) },
               { origin: 'host' },
             );
             if (!r.ok) throw new Error(r.message);
+            if (isGone()) return;
             await real.plugin.settle();
           }}
         />

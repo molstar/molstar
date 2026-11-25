@@ -13,7 +13,7 @@
 
 import { State, type ReadonlyState } from '@molstar/core/reactive';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
-import type { Task } from '@molstar/core/task';
+import { Task } from '@molstar/core/task';
 import type { DataType } from '@molstar/core/util/data-source';
 import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
@@ -68,7 +68,7 @@ export const fixtureLocation = (name: FixtureName) => `fixture:${name}`;
  * The browser's fixture assets: a `fixture:<name>` location is read from where the Storybook serves the file; any other
  * location goes on as it is (the read policy, wrapped around this manager, judged it first).
  */
-class ServedFixtureAssets extends DefaultAssetManager {
+export class ServedFixtureAssets extends DefaultAssetManager {
   override resolve<T extends DataType>(
     asset: Asset,
     type: T,
@@ -77,6 +77,10 @@ class ServedFixtureAssets extends DefaultAssetManager {
     if (Asset.isUrl(asset) && asset.url.startsWith('fixture:')) {
       const name = asset.url.slice('fixture:'.length);
       if (isFixture(name)) return super.resolve(Asset.Url(fixtureUrl(name)), type, options);
+      // the read policy lets any `fixture:` location by (it names no host): only the set above is read, never a path
+      return Task.create(`Read ${asset.url}`, async () => {
+        throw new Error(`Not a fixture: ${asset.url}`);
+      });
     }
     return super.resolve(asset, type, options);
   }
@@ -119,6 +123,8 @@ export function domCanvasHost(container: HTMLElement): CanvasHost {
       };
       let context: Canvas3DContext;
       try {
+        // The context's own manager reads only the graphics layer's internal files (its shaders and lookup data), never a
+        // location a story or a file names: those go through the plugin's assets port and its read policy.
         context = await Canvas3DContext.create(
           canvas,
           new DefaultAssetManager(),
@@ -133,12 +139,26 @@ export function domCanvasHost(container: HTMLElement): CanvasHost {
       canvas3d = Canvas3D.create(context);
       const observer = new ResizeObserver(resize);
       observer.observe(container);
+      // A change of the device pixel ratio (a window moved to another screen, the page zoomed) resizes nothing in the
+      // container: a media query on the current ratio fires once when it changes, then is made again for the new one.
+      let ratio: MediaQueryList | undefined;
+      const onRatio = () => {
+        ratio?.removeEventListener('change', onRatio);
+        resize();
+        listenRatio();
+      };
+      const listenRatio = () => {
+        ratio = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+        ratio.addEventListener('change', onRatio);
+      };
+      listenRatio();
       resize();
       return {
         canvas3d,
         context,
         dispose() {
           observer.disconnect();
+          ratio?.removeEventListener('change', onRatio);
           canvas3d?.dispose();
           context.dispose();
           canvas.remove();
@@ -151,16 +171,23 @@ export function domCanvasHost(container: HTMLElement): CanvasHost {
 // --- The read policy ---
 
 /**
- * The stories' read policy (`config.security`): `fixture:` locations and `https:` of the listed hosts, for every origin
- * (the host's own loads and what a MolViewSpec file names); redirects followed; nothing else. The one place the Storybook
- * reaches the network is the MolViewSpec stories (their hosts listed with them).
+ * The stories' read policy (`config.security`), the same for every origin (the host's own loads and what a MolViewSpec
+ * file names): the schemes `fixture:` and `https:` only, `https:` of the listed hosts only, redirects refused (as the
+ * tests' defaults: a listed host redirecting elsewhere is not followed). No `blob:` or `data:`: no story needs one. The
+ * one place the Storybook reaches the network is the MolViewSpec stories (their hosts listed with them).
  */
-export function storySecurity(hosts: readonly string[] = []): StructPluginConfigPatch {
+export function storyPolicyDefaults(hosts: readonly string[] = []) {
   const base = testSecurityDefaults({ hosts });
-  const follow = Object.fromEntries(
-    Object.entries(base).map(([origin, p]) => [origin, { ...p, redirect: 'follow' } satisfies StructSecurityPolicy]),
+  return Object.fromEntries(
+    Object.entries(base).map(([origin, p]) => [
+      origin,
+      { ...p, schemes: ['https:', 'fixture:'], redirect: 'error' } satisfies StructSecurityPolicy,
+    ]),
   ) as unknown as typeof base;
-  return { security: { host: 'embedded', embedded: follow } };
+}
+
+export function storySecurity(hosts: readonly string[] = []): StructPluginConfigPatch {
+  return { security: { host: 'embedded', embedded: storyPolicyDefaults(hosts) } };
 }
 
 // --- The plugin ---

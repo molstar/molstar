@@ -20,7 +20,7 @@ import { DesignNotes } from './mock-frame.js';
 import { createRealPlugin, type RealPlugin, type RealPluginOptions } from './real-plugin.js';
 
 /** What a story does once its plugin is there: load, step, set up. A failure is shown on the stage. */
-export type RealSetup = (real: RealPlugin) => Promise<void>;
+export type RealSetup = (real: RealPlugin, isGone: () => boolean) => Promise<void>;
 
 export interface RealStageProps extends Omit<RealPluginOptions, 'stage'> {
   /** After the plugin is made and the canvas attached. */
@@ -75,7 +75,9 @@ export function RealStage(props: RealStageProps) {
             made = r;
             real.set(r);
             status.set({ kind: 'loading', text: 'Loading…' });
-            await props.setup?.(r);
+            // Never load into a plugin that is disposing: the setup's own steps check `gone` too (`isGone`).
+            if (gone) return;
+            await props.setup?.(r, () => gone);
             if (!gone) status.set({ kind: 'ready', text: '' });
           } catch (e) {
             console.error(e);

@@ -56,9 +56,11 @@ export const Real: Story = {
       <RealStage
         notes={RealPluginNotes}
         panel={FixturePanel}
-        setup={async (real) => {
+        setup={async (real, isGone) => {
+          if (isGone()) return;
           const r = await real.loadFixture('1cbs_full.bcif');
           if (!r.ok) throw new Error(r.message);
+          if (isGone()) return;
           await real.plugin.settle();
         }}
       />

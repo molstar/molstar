@@ -5,13 +5,18 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Asset } from '@molstar/core/util/assets';
+import type { ReadOrigin } from '@molstar/struct-plugin/security/codes';
+import { judgeRead } from '@molstar/struct-plugin/security/policy';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
 import { FakeStructPlugin } from '../src/_stories/support/fake-plugin.js';
 import {
   FakePluginGaps,
   FixtureNames,
+  ServedFixtureAssets,
   fixtureLocation,
   createRealPlugin,
+  storyPolicyDefaults,
   type RealPlugin,
 } from '../src/_stories/support/real-plugin.js';
 
@@ -76,11 +81,57 @@ describe("the fake plugin's gaps", () => {
     expect(missing).toEqual(['scene.pick']);
   });
 
-  it("names each member of the fake plugin's surface once", () => {
-    const members = FakePluginGaps.map((g) => g.member);
-    expect(new Set(members).size).toBe(members.length);
-    for (const m of ['commands.run', 'models.scene', 'models.selection (+ history)', 'models.picked', 'models.runs']) {
-      expect(members).toContain(m);
+  it("names every member of the fake plugin's surface: the real plugin's differs or lacks it", () => {
+    const fake = new FakeStructPlugin();
+    const members = [
+      ...Object.keys(fake.models).map((k) => `models.${k}`),
+      // `commands.has` is on the surface as it is
+      ...Object.keys(fake.commands)
+        .filter((k) => k !== 'has')
+        .map((k) => `commands.${k}`),
+      'children',
+      'node',
+    ];
+    const listed = FakePluginGaps.map((g) => g.member);
+    expect(new Set(listed).size).toBe(listed.length);
+    // Every member of the fake has a gap that names it (a model by its name, a helper by its call).
+    for (const m of members) {
+      const name = m.split('.').pop()!;
+      expect(
+        listed.some((l) => l.includes(m) || l.split(/[,()+ ]+/).includes(name)),
+        `no gap for ${m}`,
+      ).toBe(true);
     }
+    // A model the real plugin does not have under the same name is a gap and nothing else (picked, runs).
+    const real_ = real.plugin.models as unknown as Record<string, unknown>;
+    const absent = Object.keys(fake.models).filter((k) => !(k in real_));
+    expect(absent.sort()).toEqual(['picked', 'runs']);
+  });
+});
+
+describe("the stories' read policy", () => {
+  const defaults = storyPolicyDefaults(['www.ebi.ac.uk']);
+  const judge = (location: string, origin: ReadOrigin = 'file') => judgeRead(location, origin, defaults);
+
+  it('refuses a fixture location outside the set (the policy names no host for `fixture:`): the manager fails it', async () => {
+    const manager = new ServedFixtureAssets();
+    for (const url of ['fixture:../x', 'fixture:x/../../y.cif', 'fixture:missing.cif']) {
+      await expect(Promise.resolve(manager.resolve(Asset.Url(url), 'string').run()), url).rejects.toThrow(
+        /Not a fixture/,
+      );
+    }
+  });
+
+  it('allows a listed host and a fixture, and refuses the rest', () => {
+    for (const origin of ['person', 'host', 'file', 'link'] as const) {
+      const ok = judge('https://www.ebi.ac.uk/pdbe/entry-files/download/1cbs.bcif', origin);
+      expect(ok.allowed).toBe(true);
+      // a redirect is refused: the grant says `error`, so a listed host cannot send the read elsewhere
+      expect((ok as { redirect: string }).redirect).toBe('error');
+      expect(judge('fixture:1crn.cif', origin).allowed).toBe(true);
+    }
+    expect(judge('https://example.org/x.cif').allowed).toBe(false);
+    expect(judge('data:text/plain;base64,AAAA').allowed).toBe(false);
+    expect(judge('blob:https://www.ebi.ac.uk/1234').allowed).toBe(false);
   });
 });
