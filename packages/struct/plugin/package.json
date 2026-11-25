@@ -37,7 +37,11 @@
     "./features/snapshots/_test/*": null,
     "./features/look/_test/*": null,
     "./events/_test/*": null,
-    "./features/hover/_test/*": null
+    "./features/hover/_test/*": null,
+    "./load/_test/*": null,
+    "./features/data-loads/_test/*": null,
+    "./features/trajectory/_test/*": null,
+    "./features/mvs/_test/*": null
   },
   "files": [
     "lib",

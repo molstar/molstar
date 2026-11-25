@@ -53,9 +53,15 @@ import type {
   BehaviorId,
   BehaviorOverride,
   BehaviorParams,
+  EventOf,
   StructBehavior,
   StructBehaviors,
+  StructEventKind,
 } from './behaviors/types.js';
+import { DataLoads } from './features/data-loads/index.js';
+import { Trajectory } from './features/trajectory/index.js';
+import { Mvs } from './features/mvs/index.js';
+import type { LoadAction, StructFormat } from './load/types.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
@@ -118,12 +124,23 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly settle: { add(source: SettleSource): () => void };
   /** The composed built-in features, in order: what the settings part reads the areas from (their `settings`). */
   readonly composed: readonly StructFeature[];
+  /** The composition's lazy parts, by their stubs: what the format registry lists before they load. */
+  readonly lazy: readonly LazyStructExtension[];
   /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
   readonly clock: StructClock;
   /** The attached views, the engine's side (plugin › Lifetime, Views): what the canvas and camera follow. */
   readonly views: ReadonlyState<readonly EngineView[]>;
   /** The attached canvas's events (woken, drew, its backend changed): what mirrors the camera once a frame. */
   readonly canvasEvents: Observable<EngineCanvasEvent>;
+  /**
+   * The occurrences a feature emits (plugin › Behaviors › Events): `loaded`. `emit` queues on the lane: one emitted in
+   * a lane run reaches the behaviors once its step is recorded (none when it failed), in a group when the group commits; `wants` first, so an
+   * event object is made only when something hears it.
+   */
+  readonly events: {
+    wants(kind: StructEventKind): boolean;
+    emit<K extends StructEventKind>(kind: K, event: EventOf<K>): void;
+  };
   /** The pointer input (plugin › Events › Pointer): one hover sink registers here (the hover feature's). */
   readonly input: PointerHooks;
   /** Every composed part's label lines, in the composed order (plugin › Interaction › Labels). */
@@ -177,6 +194,10 @@ export interface StructFeature {
   init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
   /** What it brings to the session (plugin › Session): the transformers it builds through, its kinds, v5 translators. */
   readonly session?: FeatureSession;
+  /** The formats it reads beside the engine's (plugin › Loading › Formats): `plugin.models.formats` lists them. */
+  readonly formats?: readonly StructFormat[];
+  /** Its load actions (plugin › Loading › Actions): Home's wells after the built-ins, in composition order. */
+  readonly loadActions?: readonly LoadAction[];
 }
 
 /**
@@ -198,6 +219,8 @@ export interface LazyStructExtension {
     readonly commands?: readonly Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>[];
     /** Registered when it loads; overrides are checked against these. */
     readonly behaviors?: readonly Pick<StructBehavior, 'id' | 'label'>[];
+    /** The formats its reader owns: listed `lazy` until it loads (EC-54, EC-57). */
+    readonly formats?: readonly StructFormat[];
   };
   load(): Promise<StructExtension>;
   /** Off: a chunk is loaded when used. */
@@ -223,6 +246,9 @@ export type BuiltInFeatureId =
   | 'security'
   | 'settings'
   | 'data'
+  | 'data-loads'
+  | 'trajectory'
+  | 'mvs'
   | 'scene'
   | 'structure'
   | 'component'
@@ -308,6 +334,9 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Session,
       Snapshots,
       Look,
+      DataLoads,
+      Trajectory,
+      Mvs,
       Hover,
     ],
     extensions: [],
@@ -333,8 +362,10 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Session,
       Snapshots,
       Look.with({ wrapped: false }),
+      DataLoads,
     ],
   };
 }
 
 export { Core, Focus, Hover, Measurement, QueryLanguages, Security, Selection, Settings };
+export { DataLoads, Mvs, Trajectory };

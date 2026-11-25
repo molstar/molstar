@@ -10,6 +10,7 @@ import { clearScene, load1cbs, type SceneTestPlugin } from '../../models/_test/s
 import { DefaultStructPluginSpec, MinimalStructPluginSpec, type StructFeature } from '../../spec.js';
 import type { SavedFile, SessionOpenReport } from '../index.js';
 import { sessionCodecs } from '../io.js';
+import { refToId } from '../ref-id.js';
 import { sessionFeatures, sessionTestPlugin, treeOf } from './fixture.js';
 
 // Save, open, clear (plugin › Session): a session round-trips by value; open is one undo step.
@@ -56,7 +57,8 @@ describe('save and open', () => {
     const tree = await treeOf((await save(a)).bytes);
     const text = sessionCodecs.sexpr.print(tree);
     expect(text).toContain('(raw-data');
-    expect(text).toContain(`(structure-representation-3d ${one.cartoon}`);
+    // a ref is an id through the session's rule (a ref starting with `-` is written `r_…`)
+    expect(text).toContain(`(structure-representation-3d ${refToId(one.cartoon)}`);
     expect(text).toContain(':_asset a1');
     const asset = tree.children!.find((c) => c.kind === 'assets')!.children![0];
     expect(asset.params).toMatchObject({ source: 'file', encoding: 'text', held: true });

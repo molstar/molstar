@@ -19,6 +19,7 @@ import type { StructCommand, StructCommandReturn } from '../../commands/types.js
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
+import { FrameOnLoad } from './frame-on-load.js';
 import { type TargetInput, targetStructures } from '../component/index.js';
 import { patchLook } from '../canvas/look.js';
 import { CameraModel, type CameraState, fromCameraState, toCameraState } from './model.js';
@@ -290,6 +291,7 @@ export const CameraFeature: StructFeature = {
       Models.delete(ctx.config);
     };
   },
+  behaviors: [FrameOnLoad],
 };
 
 export { CameraFeature as Camera };

@@ -16,10 +16,10 @@ import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
 import { BehaviorRegistry, paramsProblem } from './behaviors/registry.js';
-import type { StructBehaviors } from './behaviors/types.js';
+import type { CommandRunEvent, StructBehaviors } from './behaviors/types.js';
 import { toDefinition } from './commands/adapter.js';
 import { createApi } from './commands/api.js';
-import { CommandRunner } from './commands/runner.js';
+import { CommandRunner, type RunFrame, type RunObserver } from './commands/runner.js';
 import type { StructApi, StructCommandManager } from './commands/table.js';
 import type { RunScope, StructCommand, StructCommandContext, StructModels } from './commands/types.js';
 import { compose } from './compose.js';
@@ -165,6 +165,43 @@ function policySeams(
   return [...builtins.filter((p) => !p.readPolicy), ...builtins.filter((p) => p.readPolicy)].map((p) => p.assets!(ctx));
 }
 
+/**
+ * The features' occurrences (plugin › Behaviors › Events): one emitted in a group's run is held with the group's (the
+ * registry delivers it at the commit, drops it on a rollback); one emitted in any other lane run waits for that run's
+ * end, heard through its `command` occurrence, and goes out only when it succeeded (its step recorded); one outside a
+ * run goes out at once. The runner's observer is the registry with that wait in front.
+ */
+function afterRuns(registry: BehaviorRegistry) {
+  const waiting = new Map<number, [kind: string, event: unknown, scope: RunScope][]>();
+  const observer: RunObserver = {
+    wants: (kind) => (kind === 'command' && waiting.size > 0) || registry.wants(kind),
+    emit(kind, event, scope, held) {
+      if (kind === 'command') {
+        const e = event as CommandRunEvent;
+        const list = waiting.get(e.run);
+        if (registry.wants(kind)) registry.emit(kind, event, scope, held);
+        if (!list) return;
+        waiting.delete(e.run);
+        if (e.result.ok) for (const [k, ev, s] of list) registry.emit(k, ev, s, held);
+        return;
+      }
+      registry.emit(kind, event, scope, held);
+    },
+    groupBegin: () => registry.groupBegin(),
+    groupEnd: (committed) => registry.groupEnd(committed),
+  };
+  return {
+    observer,
+    emit(kind: string, event: unknown, lane: RunFrame | undefined) {
+      if (!lane) return registry.emit(kind, event, undefined);
+      if (lane.command === 'group') return registry.emit(kind, event, lane.scope, true);
+      let list = waiting.get(lane.run);
+      if (!list) waiting.set(lane.run, (list = []));
+      list.push([kind, event, lane.scope]);
+    },
+  };
+}
+
 /** Composes the engine spec, makes the engine, registers features and extensions (all or nothing), resolves. */
 export async function createStructPlugin(
   spec: StructPluginSpec,
@@ -252,7 +289,8 @@ export async function createStructPlugin(
       ambient: () => runner.ambient(),
     });
     models.behaviors = registry.model;
-    runner.observer = registry;
+    const after = afterRuns(registry);
+    runner.observer = after.observer;
     undo.push(() => {
       runner.observer = undefined;
       registry.dispose();
@@ -343,7 +381,12 @@ export async function createStructPlugin(
       commands,
       checkpoint: { add: (level) => runner.levels.add(level) },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
+      lazy: composition.parts.filter(isLazy),
       clock: host.clock,
+      events: {
+        wants: (kind) => registry.wants(kind),
+        emit: (kind, event) => after.emit(kind, event, runner.current()),
+      },
       input: { registerHover: (sink, owner) => input.registerHover(sink, owner) },
       labels: eager.flatMap((p) => p.labels ?? []),
       engineData: host.bridge.data,

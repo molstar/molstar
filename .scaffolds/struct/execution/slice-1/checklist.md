@@ -10,7 +10,7 @@
 - [x] **CORE** (`99fb43995`) (`briefs/core.md`, strong) `createStructPlugin`, the specs, the runner over `group`, `plugin.api`, the conformance suite, the log, `testStructPlugin()`, the `_spec` skeleton, startup, heap and checkpoint tests
 - [x] **SCENE** (`86434f48a`) (`briefs/scene.md`, strong) the scene model, the kind registry, the scene features, custom properties
 - [x] **SECSTORE** (`a99989201`) (`briefs/secstore.md`, strong) the read policy, bounds, plain text, safe links; the stores and preferences
-- [ ] the spike branch `struct/spike` and its worktree deleted (Gate 0, 6)
+- [x] the spike branch `struct/spike` and its worktree deleted (Gate 0, 6; gone by wave 4, checked 2026-11-25)
 - [x] GATE 1 ("As recommended", `gate-1.md`)
 - [x] **FIX** (`f9ca7f69e`, `45e03868e`) (`briefs/fix.md`, fast) `fixes.md`'s open items after stage A
 
@@ -22,7 +22,7 @@
 - [x] **MOCK-B** (`1d5f8204e`) (fast, inline brief) SEL's, SESS's and LOOK's amendments in the code mocks
 - [x] **BEHAVIORS-CODE** (`649e1c0b3`) (`briefs/behaviors-code.md`, strong) the behavior registry, `plugin.behaviors`, `StructFeature.behaviors`, overrides by id; the built code's reactions (SCENE's, SECSTORE's, wave 3's) as behaviors; after wave 3 merges
 - [x] **HOVER** (`634f63eca`) (`briefs/hover.md`, strong) hover channels, marks, `plugin.events` complete, label lines
-- [ ] **DATA** (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
+- [x] **DATA** (`599c9ef03`) (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
 - [ ] **CANVAS** (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling
 - [ ] **SEQ** (`briefs/seq.md`, strong) the lazy sequence feature, SeqViewSpec, Seq\*'s headless subpath exports, the link
 - [ ] **VOLPART** (`briefs/volpart.md`, strong) volumes, levels, streaming; particles as one area

@@ -236,11 +236,19 @@ function dataUrlBytes(location: string): number {
   return /;base64$/i.test(head) ? Math.floor((body * 3) / 4) : body;
 }
 
+/** What a read is judged with besides its origin. */
+export interface ReadOptions {
+  readonly blobs?: ReadonlySet<string>;
+  /** The `arcp:` archive ids the plugin opened. */
+  readonly archives?: ReadonlySet<string>;
+  readonly allowedHosts?: ReadonlySet<string>;
+}
+
 const refuse = (code: SecurityCode, reason: string, host?: string): ReadRefusal =>
   host === undefined ? { allowed: false, code, reason } : { allowed: false, code, reason, host };
 
 /** The core policy one origin's rules map onto: the location checks core makes. */
-function corePolicy(p: StructSecurityPolicy, context: ReadContext): CoreAssetPolicy {
+function corePolicy(p: StructSecurityPolicy, context: ReadContext, archives = false): CoreAssetPolicy {
   let root: string | undefined;
   if (context.root !== undefined) {
     try {
@@ -250,7 +258,8 @@ function corePolicy(p: StructSecurityPolicy, context: ReadContext): CoreAssetPol
     }
   }
   return {
-    schemes: p.schemes,
+    // `arcp:` parsed so its archive is judged (only the plugin's own pass)
+    schemes: archives ? [...p.schemes, 'arcp:'] : p.schemes,
     relative: context.base !== undefined || root !== undefined,
     base: context.base ?? root,
     root,
@@ -267,14 +276,15 @@ function redirectFor(p: StructSecurityPolicy): 'follow' | 'error' {
 
 /**
  * Judges one read: `location` read by `origin` under `defaults`. `blobs` are the `blob:` locations the plugin made (a
- * dropped file); `scope.allowedHosts` the hosts the person allowed for this open.
+ * dropped file); `archives` the `arcp:` archives the plugin opened (an `.mvsx`'s entries, read as the file's);
+ * `scope.allowedHosts` the hosts the person allowed for this open.
  */
 export function judgeRead(
   location: string,
   origin: ReadOrigin,
   defaults: HostSecurityDefaults,
   context: ReadContext = {},
-  options: { blobs?: ReadonlySet<string>; allowedHosts?: ReadonlySet<string> } = {},
+  options: ReadOptions = {},
 ): ReadJudgement {
   const p = defaults[origin];
   const grant = (url: string): ReadGrant => ({
@@ -287,7 +297,7 @@ export function judgeRead(
   });
   // what is judged is what core parses (controls dropped, tabs and newlines removed anywhere): the scheme, the
   // relative-ness and the branch come from its result, never from the raw text
-  const checked = checkLocation(location, corePolicy(p, context));
+  const checked = checkLocation(location, corePolicy(p, context, !!options.archives));
   if ('refused' in checked) {
     const code = /credentials/.test(checked.refused)
       ? 'struct.security.credentials-refused'
@@ -305,6 +315,12 @@ export function judgeRead(
   if (url.protocol === 'blob:') {
     if (!options.blobs?.has(checked.url))
       return refuse('struct.security.location-refused', 'a blob: the plugin did not make');
+    return grant(checked.url);
+  }
+  if (url.protocol === 'arcp:') {
+    // an archive's own entries (held bytes, no network): only an archive the plugin opened
+    if (!options.archives?.has(url.host))
+      return refuse('struct.security.location-refused', 'an arcp: archive the plugin did not open');
     return grant(checked.url);
   }
   if (url.protocol === 'file:') return grant(checked.url);
@@ -330,7 +346,7 @@ export function checkRedirect(
   origin: ReadOrigin,
   defaults: HostSecurityDefaults,
   context?: ReadContext,
-  options?: { blobs?: ReadonlySet<string>; allowedHosts?: ReadonlySet<string> },
+  options?: ReadOptions,
 ): ReadJudgement {
   const j = judgeRead(to, origin, defaults, context, options);
   if (j.allowed || j.code === 'struct.security.credentials-refused') return j;
@@ -342,6 +358,7 @@ export function readPolicy(
   defaults: HostSecurityDefaults,
   context: ReadContext = {},
   blobs?: ReadonlySet<string>,
+  archives?: ReadonlySet<string>,
 ): AssetPolicy & {
   judge(location: string, scope: ReadScope): ReadJudgement;
   readonly defaults: HostSecurityDefaults;
@@ -351,11 +368,15 @@ export function readPolicy(
     defaults,
     context,
     check(location, origin) {
-      const j = judgeRead(location, origin, defaults, context, { blobs });
+      const j = judgeRead(location, origin, defaults, context, { blobs, archives });
       return j.allowed ? { allowed: true } : j;
     },
     judge(location, scope) {
-      return judgeRead(location, scope.origin, defaults, context, { blobs, allowedHosts: scope.allowedHosts });
+      return judgeRead(location, scope.origin, defaults, context, {
+        blobs,
+        archives,
+        allowedHosts: scope.allowedHosts,
+      });
     },
   };
 }
