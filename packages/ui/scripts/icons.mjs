@@ -149,6 +149,7 @@ const ICONS = [
   'arrow-down',
   'crop',
   'images',
+  'layout-list',
   'cloud-upload',
   'file-code',
   'gauge',

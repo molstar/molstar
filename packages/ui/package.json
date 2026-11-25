@@ -208,6 +208,11 @@
       "types": "./lib/components/transfer-function/transfer-function.d.ts",
       "import": "./lib/components/transfer-function/transfer-function.js"
     },
+    "./components/tree/tree": {
+      "molstar-src": "./src/components/tree/tree.tsx",
+      "types": "./lib/components/tree/tree.d.ts",
+      "import": "./lib/components/tree/tree.js"
+    },
     "./components/virtual-list/recycled-list": {
       "molstar-src": "./src/components/virtual-list/recycled-list.tsx",
       "types": "./lib/components/virtual-list/recycled-list.d.ts",
@@ -348,6 +353,8 @@
     "./components/tooltip/_test/*": null,
     "./components/transfer-function/_stories/*": null,
     "./components/transfer-function/_test/*": null,
+    "./components/tree/_stories/*": null,
+    "./components/tree/_test/*": null,
     "./components/virtual-list/_stories/*": null,
     "./components/virtual-list/_test/*": null,
     "./dom/_test/*": null,

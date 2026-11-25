@@ -62,6 +62,16 @@
     flex: 1 1 0;
     max-height: none;
   }
+
+  /* In a view's body the view pads the sides (styles §8.3): the bar and the text pad a block's inset (`--msui-inner`),
+     not a card's own, so the text starts on the view's column and the last button ends where the header's ✕ does. */
+  & .bar {
+    padding-inline: var(--msui-inner);
+  }
+
+  & .descriptionContent {
+    padding-inline: var(--msui-inner);
+  }
 }
 
 .rowWrap {
@@ -148,8 +158,10 @@
 }
 
 /* A quiet track: the played part in muted text, the rest a hairline; the knob in the text color (no accent). */
+/* It shrinks to its least before the controls after it are cut (a row of a narrow panel: a `ViewRow`'s content, styles
+   §8.5). */
 .scrubber {
-  flex: 1 0 96px;
+  flex: 1 1 96px;
   min-width: 40px;
   height: var(--msui-icon);
   margin: 0 var(--msui-space-2);
@@ -365,4 +377,19 @@
 .plain {
   margin: 0;
   white-space: pre-wrap;
+}
+
+/* A timeline in a row's text column (`ViewRow`'s `content`, styles §8.5) at a narrow panel's width (styles §8.4: 180):
+   what it plays goes first (the row names it), then where it is (the scrubber still says it, `aria-valuetext`), so the
+   scrubber and play keep their room and nothing is cut. */
+@container msui-row-content (width < 200px) {
+  .bar > .label {
+    display: none;
+  }
+}
+
+@container msui-row-content (width < 150px) {
+  .bar > .counter {
+    display: none;
+  }
 }

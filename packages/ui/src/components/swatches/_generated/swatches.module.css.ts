@@ -9,6 +9,8 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'colorTile': 'msui-swatches-colorTile',
+  'picker': 'msui-swatches-picker',
   'strip': 'msui-swatches-strip',
   'swatches': 'msui-swatches-swatches',
   'tile': 'msui-swatches-tile',
@@ -47,6 +49,40 @@ defineStyles('components/swatches/swatches.module.css', `@layer msui.components 
   &[aria-disabled="true"] {
     opacity: .4;
     cursor: default;
+  }
+}
+
+.msui-swatches-picker {
+  display: grid;
+}
+
+.msui-swatches-colorTile {
+  width: var(--msui-icon-size, var(--msui-control-height));
+  height: var(--msui-icon-size, var(--msui-control-height));
+  border-radius: var(--msui-radius-sm);
+  background: none;
+  border: 0;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  display: inline-grid;
+
+  &:before {
+    content: "";
+    width: var(--msui-icon-sm);
+    height: var(--msui-icon-sm);
+    border-radius: var(--msui-radius-sm);
+    background: var(--msui-tile-paint, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--msui-text), transparent 88%);
+  }
+
+  &:is(button) {
+    cursor: pointer;
+  }
+
+  &:focus-visible {
+    outline: var(--msui-picked-ring);
+    outline-offset: 0;
   }
 }
 }

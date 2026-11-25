@@ -52,6 +52,8 @@ export const MolecularIcons = {
   /** A wireframe cube around a density contour. */
   volume:
     '<path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M8.5 12.5c0-2.5 2-4 3.5-4s3.5 1.5 3.5 4-1.5 3-3.5 3-3.5-.5-3.5-3z"/>',
+  /** A cube cut by a plane through its middle: a slice of a volume. */
+  'volume-slice': '<path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="M3.5 12 12 7.5l8.5 4.5-8.5 4.5z"/>',
   /** The Mol* mark: the outline of an eight-armed star (four bars through the centre), sharp corners as in the logo. */
   molstar:
     '<path stroke-linejoin="miter" d="M10.07 3.1h3.86v4.24l3-3 2.73 2.73-3 3h4.24v3.86h-4.24l3 3-2.73 2.73-3-3v4.24h-3.86v-4.24l-3 3-2.73-2.73 3-3H3.1v-3.86h4.24l-3-3 2.73-2.73 3 3z"/>',

@@ -7,10 +7,12 @@
  */
 
 import { derive, isState, State } from '@molstar/core/reactive';
-import { type MaybeReactive, toStream, uniqueId } from '../../dom/index.js';
+import { type MaybeReactive, Show, toStream, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Caption } from '../caption/caption.js';
 import { radioGroup } from '../choices/radio-group.js';
+import { ColorPicker, colorToHex } from '../color/color-picker.js';
+import { Popover } from '../popover/popover.js';
 import { classes } from './_generated/swatches.module.css.js';
 
 export interface SwatchOption<T> {
@@ -22,7 +24,10 @@ export interface SwatchOption<T> {
    * across it in their order.
    */
   colors: readonly string[];
-  /** A single color the person picks (a uniform theme): a dot on the tile says it is a color to set, not a scheme. */
+  /**
+   * A single color the person picks (a uniform theme): a dot on the tile says it is a color to set, not a scheme. With
+   * the strip's `color`, the tile is painted with that color and a press opens its picker.
+   */
   dot?: boolean;
   /** Not available now: greyed, skipped by the arrows; a string says why (its tooltip). */
   disabled?: boolean | string;
@@ -43,7 +48,25 @@ export interface SwatchesProps<T> {
   valueLabel?: MaybeReactive<string | undefined>;
   /** The group's accessible name when it has no `label`. */
   'aria-label'?: string;
+  /**
+   * The color of the `dot` option (a single color the person sets: Uniform), adjusted in place: its tile is painted
+   * with it, and a press on it (a click, Enter or Space; picked already or not) picks the option and opens `ColorPicker`
+   * in a `Popover` from the tile, over the panel's column; Escape closes it and the focus goes back to the tile.
+   */
+  color?: SwatchColor;
   class?: string;
+}
+
+export interface SwatchColor {
+  /** The color in effect (`0xRRGGBB`). */
+  value: MaybeReactive<number>;
+  /** Told the color picked in the picker. */
+  onChange(color: number): void;
+  /**
+   * The column the picker covers, read when it opens (`Popover`'s `column`: `null` for none); default the panel the
+   * strip is in (its `.msui-surface`).
+   */
+  column?(): HTMLElement | null | undefined;
 }
 
 /** A tile's paint: a flat color, or a gradient across it; a dot over it for a single color to set. */
@@ -59,7 +82,8 @@ export function swatchPaint(o: Pick<SwatchOption<unknown>, 'colors' | 'dot'>): s
  * unit above and below, so it is a header high (32) and a ring never touches the rows around it. With `label`, a
  * caption over it names the picked value in words. A single-select WAI-ARIA radio group (`radioGroup`: one tab stop,
  * the arrows, Home and End move and pick); each tile's name is its tooltip. Use it for the common choices of a longer
- * list (a select in the form keeps every choice).
+ * list (a select in the form keeps every choice). With `color`, the `dot` option's tile opens its color picker
+ * (`aria-haspopup="dialog"`), so a single color is set where it is picked (styles §6).
  */
 export function Swatches<T>(props: SwatchesProps<T>) {
   const { options } = props;
@@ -72,6 +96,9 @@ export function Swatches<T>(props: SwatchesProps<T>) {
   const value = own ?? held<T | undefined>(props.value as MaybeReactive<T | undefined>, undefined);
   const labelId = props.label ? uniqueId('msui-swatches') : undefined;
   const buttons: HTMLButtonElement[] = [];
+  const color = props.color;
+  // The dot tile whose picker is open (its index).
+  const picking = new State<number | undefined>(undefined);
 
   const pick = (i: number) => {
     const o = options[i];
@@ -82,6 +109,7 @@ export function Swatches<T>(props: SwatchesProps<T>) {
 
   const tiles = options.map((o, i) => {
     const reason = typeof o.disabled === 'string' ? o.disabled : undefined;
+    const sets = !!(o.dot && color);
     const el = (
       <button
         type="button"
@@ -89,9 +117,21 @@ export function Swatches<T>(props: SwatchesProps<T>) {
         class={classes.tile}
         aria-label={o.label}
         aria-disabled={o.disabled ? 'true' : undefined}
+        aria-haspopup={sets ? 'dialog' : undefined}
+        aria-expanded={sets ? derive(picking, (p) => String(p === i)) : undefined}
         data-tip={reason ? `${o.label}: ${reason}` : o.label}
-        style={{ background: swatchPaint(o) }}
-        onClick={() => pick(i)}
+        style={
+          sets
+            ? derive(
+                held(color!.value, 0),
+                (c) => `background: ${swatchPaint({ colors: [colorToHex(c)], dot: true })};`,
+              )
+            : { background: swatchPaint(o) }
+        }
+        onClick={() => {
+          pick(i);
+          if (sets && !o.disabled) picking.set(picking.value === i ? undefined : i);
+        }}
       />
     ) as HTMLButtonElement;
     buttons.push(el);
@@ -128,6 +168,69 @@ export function Swatches<T>(props: SwatchesProps<T>) {
       >
         {tiles}
       </div>
+      {color ? (
+        <Show when={derive(picking, (p) => (p === undefined ? undefined : buttons[p]))}>
+          {(anchor) => (
+            <Popover
+              anchor={anchor}
+              align="start"
+              column={color.column?.()}
+              title={options.find((o) => o.dot)?.label}
+              onClose={(refocus) => {
+                picking.set(undefined);
+                if (refocus) anchor.focus();
+              }}
+            >
+              <div class={`msui-block ${classes.picker}`}>
+                <ColorPicker value={color.value} onChange={(c) => color.onChange(c)} />
+              </div>
+            </Popover>
+          )}
+        </Show>
+      ) : null}
     </div>
+  );
+}
+
+export interface ColorTileProps {
+  /** Its paint (data colors, kept in every theme): one color flat, several a gradient across it. */
+  colors: MaybeReactive<readonly string[]>;
+  /** What the color is of ("Isosurface color"): its accessible name and its tooltip. */
+  label: MaybeReactive<string>;
+  /** Pressed: open what sets the color (a `ColorPicker` in a `Popover`). Without it the tile is a mark, not a button. */
+  onClick?(e: MouseEvent): void;
+  /** Its popover is open (`aria-expanded`). */
+  expanded?: MaybeReactive<boolean>;
+  class?: string;
+}
+
+/**
+ * One color on its own, where an icon would sit (a level's color in its row's slot, a chain's color trailing its
+ * check): a tile of the small icon size (`--msui-icon-sm`) in a box the size an icon takes there (`--msui-icon-size`:
+ * a row's slot, 16), else a control's square, as an xs icon button's icon (styles §4.1), so it fills a row's slot and
+ * ends on the trailing column when it trails; the inline marks' radius (styles §6) and the tiles' faint edge, so a
+ * color near the surface's still shows. With `onClick` a button that opens what sets the color
+ * (`aria-haspopup="dialog"`), shown whether or not the row is hovered (it says the row's state, styles §8.5); without,
+ * a mark. Why: a color in a row was drawn by hand in each view, its size, radius and edge each its own.
+ */
+export function ColorTile(props: ColorTileProps) {
+  const paint = derive(
+    held(props.colors, [] as readonly string[]),
+    (c) => `--msui-tile-paint: ${swatchPaint({ colors: c })};`,
+  );
+  const label = held(props.label, '');
+  const cls = props.class ? `${classes.colorTile} ${props.class}` : classes.colorTile;
+  if (!props.onClick) return <span class={cls} role="img" aria-label={label} data-tip={label} style={paint} />;
+  return (
+    <button
+      type="button"
+      class={cls}
+      aria-label={label}
+      data-tip={label}
+      aria-haspopup="dialog"
+      aria-expanded={props.expanded === undefined ? undefined : derive(held(props.expanded, false), String)}
+      style={paint}
+      onClick={(e) => props.onClick?.(e)}
+    />
   );
 }

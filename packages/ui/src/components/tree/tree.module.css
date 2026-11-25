@@ -1,0 +1,82 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+.tree {
+  flex: 1 1 0;
+}
+
+/* As tall as all the rows; only the window's rows are in it, each placed by its own transform (tree §1). No skeleton:
+   a fold's rows are made before it plays (tree §3), so nothing stands in for a row. */
+.content {
+  position: relative;
+  contain: strict;
+  width: 100%;
+}
+
+.row {
+  position: absolute;
+  inset: 0 0 auto;
+  contain: layout style;
+}
+
+/* A fold's block (tree §3): clipped at its parent's bottom edge, its rows moving as one under the clip. */
+.fold {
+  position: absolute;
+  inset: 0 0 auto;
+  overflow: clip;
+}
+
+.foldInner {
+  position: absolute;
+  inset: 0;
+}
+
+.tree[data-edge] .row,
+.tree[data-edge] .fold {
+  right: var(--msui-scroll-edge, var(--msui-space-1));
+}
+
+/* A row in a fold sits in the fold's box, which already keeps the edge: it fills it, so its trailing actions stay put
+   when the fold ends and it goes back to the list. */
+.tree[data-edge] .fold .row {
+  right: 0;
+}
+
+.item {
+  cursor: default;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &[aria-selected="true"] {
+    background: var(--msui-control-active);
+  }
+
+  /* What it stands for is hidden: the row dimmed, its actions too. */
+  &[data-muted] {
+    opacity: 0.55;
+  }
+}
+
+.toggle {
+  display: inline-flex;
+  cursor: pointer;
+}
+
+/* Down when open, right when closed (left, right to left): one icon that turns, as `Expandable`'s (styles §7). */
+.chevron {
+  color: var(--msui-text-subtle);
+  transition: transform var(--msui-motion-fast) var(--msui-ease);
+
+  [aria-expanded="false"] & {
+    transform: rotate(-90deg);
+  }
+
+  [dir="rtl"] [aria-expanded="false"] & {
+    transform: rotate(90deg);
+  }
+}

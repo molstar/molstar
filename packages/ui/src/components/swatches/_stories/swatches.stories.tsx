@@ -91,3 +91,29 @@ export const OutsideAndNarrow: StoryObj = {
       );
     }),
 };
+
+/**
+ * A single color set in place (`color`): the Uniform tile is painted with the color in effect; a press on it (or Enter,
+ * Space) picks it and opens `ColorPicker` in a `Popover` from the tile, over the panel's column; picked already, a
+ * press opens it again. Escape closes it, the focus back on the tile; nothing above the strip moves (styles §6).
+ */
+export const UniformColor: StoryObj = {
+  render: () =>
+    story(() => {
+      const theme = state('uniform');
+      const color = state(0x3362b2);
+      return (
+        <div style="display: grid; gap: var(--msui-space-3); padding: var(--msui-space-4);">
+          <Panel>
+            <Swatches
+              label="Color"
+              options={themes}
+              value={theme}
+              color={{ value: color, onChange: (c) => color.set(c) }}
+            />
+          </Panel>
+          <Note>color: {derive(color, (c) => `#${c.toString(16).padStart(6, '0')}`)}</Note>
+        </div>
+      );
+    }),
+};

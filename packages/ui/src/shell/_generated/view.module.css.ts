@@ -29,6 +29,7 @@ export const classes = {
   'host': 'msui-shell-view-host',
   'kind': 'msui-shell-view-kind',
   'row': 'msui-shell-view-row',
+  'rowContent': 'msui-shell-view-rowContent',
   'rowDescription': 'msui-shell-view-rowDescription',
   'rowLabel': 'msui-shell-view-rowLabel',
   'rowText': 'msui-shell-view-rowText',
@@ -41,6 +42,7 @@ export const classes = {
 defineStyles('shell/view.module.css', `@layer msui.components {
 .msui-shell-view-frame {
   --msui-view-pad: 6px;
+  --msui-scroll-edge: var(--msui-view-pad);
   width: 100%;
   min-width: 0;
   height: 100%;
@@ -153,7 +155,19 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
 }
 
-.msui-shell-view-fill, .msui-shell-view-fillHost {
+.msui-shell-view-fill {
+  min-height: 0;
+  padding: var(--msui-space-1) var(--msui-view-pad) var(--msui-view-pad);
+  flex-direction: column;
+  flex: auto;
+  display: flex;
+
+  &:has(.msui-shell-view-frame) {
+    padding: 0;
+  }
+}
+
+.msui-shell-view-fillHost {
   flex-direction: column;
   flex: auto;
   min-height: 0;
@@ -187,12 +201,17 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   padding-inline: var(--msui-inner);
   display: flex;
 
-  &:has( > input:first-child) {
+  &:has( > input:first-child), &:has( > button:first-child:not([data-icon-only])) {
     padding-inline-start: 0;
   }
 
   &:has( > input:last-child) {
     padding-inline-end: 0;
+  }
+
+  & > input {
+    flex: 1;
+    min-width: 0;
   }
 }
 
@@ -254,10 +273,86 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   flex: 1 1 0;
 }
 
+.msui-shell-view-row[data-size="lg"] {
+  --msui-row-media-width: calc(16 * var(--msui-unit));
+  --msui-row-media-height: calc(11 * var(--msui-unit));
+  grid-template-columns: var(--msui-row-media-width) minmax(0, 1fr) auto;
+  height: calc(2 * var(--msui-row));
+
+  &.msui-row-plain {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  & > .msui-slot {
+    width: var(--msui-row-media-width);
+    height: var(--msui-row-media-height);
+    border-radius: var(--msui-radius-sm);
+    overflow: hidden;
+
+    & > :is(img, canvas, video) {
+      object-fit: cover;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  }
+
+  & .msui-shell-view-rowText {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  & .msui-shell-view-rowLabel, & .msui-shell-view-rowDescription {
+    flex: none;
+  }
+}
+
+.msui-shell-view-rowContent {
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+  container: msui-row-content / inline-size;
+
+  & > * {
+    flex: auto;
+    min-width: 0;
+    height: 100%;
+    padding-inline: 0;
+  }
+}
+
 .msui-shell-view-rowTrailing {
   align-items: center;
   gap: var(--msui-space-1);
   display: flex;
+}
+
+.msui-shell-view-rowTrailing :is(button, [role="button"]):not([data-row-state]) {
+  opacity: 0;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+
+  .msui-shell-view-row:is(:hover, :focus-within) &, &[aria-expanded="true"], &:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+.msui-shell-view-row:is([role="option"], [role="checkbox"], [role="menuitemcheckbox"], [role="button"], [tabindex]) {
+  cursor: default;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+}
+
+.msui-shell-view-row[aria-selected="true"], .msui-shell-view-row[aria-selected="true"]:hover {
+  background: var(--msui-control-active);
 }
 
 .msui-shell-view-heading {

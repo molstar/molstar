@@ -303,6 +303,8 @@ export interface TimelineRowProps {
    */
   label?: string | ReadonlyState<string>;
   icon?: IconName;
+  /** Its leading icon (default shown); off where the host's row already has one in its slot (a tree row). */
+  lead?: boolean;
   labels?: Partial<PlaybackLabels>;
 }
 
@@ -354,7 +356,7 @@ function Scrubbed(props: TimelineRowProps) {
   };
   return (
     <div class={classes.bar} role="group" aria-label={label} data-row="">
-      <Lead icon={props.icon ?? 'film'} />
+      {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
       {props.label === undefined ? null : <span class={classes.label}>{label}</span>}
       <span class={classes.counter}>{position}</span>
       <input
@@ -403,7 +405,7 @@ function Durationless(props: TimelineRowProps) {
   const valueText = derive(sources, () => timelineValueText(model, labels));
   return (
     <div class={classes.bar} role="group" aria-label={label} data-row="">
-      <Lead icon={props.icon ?? 'film'} />
+      {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
       {props.label === undefined ? null : <span class={classes.label}>{label}</span>}
       {/* Indeterminate progress (no end): its value said as text, not live (it changes every step). */}
       <span

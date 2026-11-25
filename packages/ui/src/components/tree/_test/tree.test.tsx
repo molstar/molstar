@@ -1,0 +1,272 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive } from '@molstar/core/reactive';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flush, render } from '../../../dom/index.js';
+import { state } from '../../../state.js';
+import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
+import { foldOf } from '../fold.js';
+import { Tree } from '../tree.js';
+
+// The tree (tree §1–§3): the chevron is the row's toggle and never picks it; `aria-expanded` follows the host; only a
+// fold the person asked for plays, from rows made before it starts, and a fold toggled back mid-way ends as the list is.
+
+interface N {
+  readonly id: string;
+  readonly kids?: readonly N[];
+}
+
+interface Row {
+  readonly id: string;
+  readonly depth: number;
+  readonly kids: boolean;
+  /** The search it was made for: a filter makes every row anew (as a place among siblings would). */
+  readonly q: string;
+}
+
+const tree: readonly N[] = [
+  { id: 'a', kids: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }] },
+  { id: 'b', kids: [{ id: 'b1' }] },
+  { id: 'c' },
+];
+
+/** A fake Web Animation: it plays until `finish()`, `reverse()` flips it, `cancel()` drops it. */
+class FakeAnimation {
+  static all: FakeAnimation[] = [];
+  reversed = false;
+  cancelled = false;
+  #resolve!: () => void;
+  readonly finished: Promise<FakeAnimation>;
+  constructor(
+    readonly el: Element,
+    readonly frames: Keyframe[],
+  ) {
+    this.finished = new Promise((r) => {
+      this.#resolve = () => r(this);
+    });
+    FakeAnimation.all.push(this);
+  }
+  reverse() {
+    this.reversed = !this.reversed;
+  }
+  cancel() {
+    this.cancelled = true;
+  }
+  finish() {
+    this.#resolve();
+  }
+}
+
+const animate = vi.fn(function (this: Element, frames: Keyframe[]) {
+  return new FakeAnimation(this, frames) as unknown as Animation;
+});
+
+afterEach(() => {
+  document.body.innerHTML = '';
+  delete (Element.prototype as Partial<Element>).animate;
+  animate.mockClear();
+  FakeAnimation.all = [];
+});
+
+function mount(options: { open?: string[]; motion?: boolean } = {}) {
+  if (options.motion) Element.prototype.animate = animate as unknown as Element['animate'];
+  const expanded = state<ReadonlySet<string>>(new Set(options.open ?? []));
+  const query = state('');
+  const picked = state<string | undefined>(undefined);
+  const keep = keepRows<Row>(
+    (r) => r.id,
+    (a, b) => a.depth === b.depth && a.kids === b.kids && a.q === b.q,
+  );
+  const rows = derive([expanded, query], (open, q) => {
+    const flat = flattenTree(
+      tree,
+      (n) => n.kids,
+      (n) => open.has(n.id),
+    ).map((f) => ({ id: f.node.id, depth: f.depth, kids: !!f.node.kids, q }));
+    return keep(q ? flat.filter((r) => r.id.includes(q)) : flat);
+  });
+  const toggled: [string, boolean][] = [];
+  const container = document.createElement('div');
+  document.body.append(container);
+  const dispose = render(
+    () => (
+      <Tree
+        rows={rows}
+        rowKey={(r) => r.id}
+        level={(r) => r.depth}
+        expandable={(r) => r.kids}
+        expanded={expanded}
+        onToggle={(r, open) => {
+          toggled.push([r.id, open]);
+          const next = new Set(expanded.value);
+          if (open) next.add(r.id);
+          else next.delete(r.id);
+          expanded.set(next);
+        }}
+        selected={picked}
+        onPick={(r) => picked.set(r.id)}
+        render={(r) => ({ label: r.id, icon: 'box' })}
+        aria-label="Test tree"
+      />
+    ),
+    container,
+  );
+  flush();
+  const item = (id: string) => container.querySelector<HTMLElement>(`[data-tree-key="${id}"] [role="treeitem"]`);
+  const shown = () => [...container.querySelectorAll<HTMLElement>('[data-tree-key]')].map((el) => el.dataset.treeKey);
+  const press = (id: string) => {
+    item(id)!.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
+    flush();
+  };
+  return { container, expanded, query, picked, toggled, item, shown, press, dispose };
+}
+
+describe('foldOf', () => {
+  const k = (r: { id: string }) => r.id;
+  const l = (r: { d: number }) => r.d;
+  const rows = (s: string) =>
+    s.split(' ').map((t) => ({ id: t.replace(/\./g, ''), d: t.length - t.replace(/\./g, '').length }));
+  it('reads one node opened or closed as a block under it', () => {
+    expect(foldOf(rows('a b c'), rows('a .a1 .a2 b c'), 'a', k, l)).toEqual({ at: 0, count: 2, open: true });
+    expect(foldOf(rows('a .a1 .a2 b c'), rows('a b c'), 'a', k, l)).toEqual({ at: 0, count: 2, open: false });
+    expect(foldOf(rows('a b'), rows('a b .b1'), 'b', k, l)).toEqual({ at: 1, count: 1, open: true });
+  });
+  it('reads anything else as no fold', () => {
+    // Rows of another node, a filter, two nodes opened at once (an expand-all).
+    expect(foldOf(rows('a b c'), rows('a .a1 .a2 b c'), 'b', k, l)).toBeUndefined();
+    expect(foldOf(rows('a b c'), rows('a c'), 'a', k, l)).toBeUndefined();
+    expect(foldOf(rows('a b c'), rows('a .a1 b .b1 c'), 'a', k, l)).toBeUndefined();
+    expect(foldOf(rows('a b'), rows('a b'), 'a', k, l)).toBeUndefined();
+  });
+});
+
+describe('Tree', () => {
+  it('draws one chevron per opening row, turned by aria-expanded; a leaf keeps its icon', () => {
+    const t = mount();
+    expect(t.shown()).toEqual(['a', 'b', 'c']);
+    expect(t.item('a')!.getAttribute('aria-expanded')).toBe('false');
+    expect(t.item('a')!.querySelectorAll('[data-tree-toggle] svg')).toHaveLength(1);
+    expect(t.item('c')!.hasAttribute('aria-expanded')).toBe(false);
+    expect(t.item('c')!.querySelector('[data-tree-toggle]')).toBeNull();
+    expect(t.item('a')!.getAttribute('aria-level')).toBe('1');
+    t.dispose();
+  });
+
+  it('a press on the chevron toggles without picking; the same element turns, aria-expanded follows', () => {
+    const t = mount();
+    const a = t.item('a')!;
+    const chevron = a.querySelector('[data-tree-toggle] svg');
+    t.press('a');
+    expect(t.toggled).toEqual([['a', true]]);
+    expect(t.picked.value).toBeUndefined();
+    expect(t.item('a')).toBe(a);
+    expect(a.querySelector('[data-tree-toggle] svg')).toBe(chevron);
+    expect(a.getAttribute('aria-expanded')).toBe('true');
+    expect(t.shown()).toEqual(['a', 'a1', 'a2', 'a3', 'b', 'c']);
+    expect(t.item('a2')!.getAttribute('aria-level')).toBe('2');
+    t.press('a');
+    expect(a.getAttribute('aria-expanded')).toBe('false');
+    expect(t.shown()).toEqual(['a', 'b', 'c']);
+    // A click on the row picks it.
+    a.click();
+    expect(t.picked.value).toBe('a');
+    expect(a.getAttribute('aria-selected')).toBe('true');
+    t.dispose();
+  });
+
+  it('plays nothing on a first render, a filter or a change it was not asked for', () => {
+    const t = mount({ motion: true, open: ['a'] });
+    expect(t.shown()).toEqual(['a', 'a1', 'a2', 'a3', 'b', 'c']);
+    t.query.set('a');
+    flush();
+    // Every row made anew: the old ones gone, the new ones in screen order.
+    expect(t.shown()).toEqual(['a', 'a1', 'a2', 'a3']);
+    t.query.set('2');
+    flush();
+    expect(t.shown()).toEqual(['a2']);
+    t.query.set('');
+    t.expanded.set(new Set(['a', 'b']));
+    flush();
+    expect(t.shown()).toContain('b1');
+    expect(animate).not.toHaveBeenCalled();
+    expect(t.container.querySelector('[data-tree-key] [data-tree-key]')).toBeNull();
+    t.dispose();
+  });
+
+  it('opening: the block is made before it plays, in one clip, and the rows below move with it', async () => {
+    const t = mount({ motion: true });
+    t.press('a');
+    // Every row of the block is in the DOM from the first frame (nothing stands in for one).
+    expect(t.shown()).toEqual(expect.arrayContaining(['a1', 'a2', 'a3', 'b', 'c']));
+    const block = t.item('a1')!.closest('[data-tree-key]')!.parentElement!;
+    expect(block).toBe(t.item('a3')!.closest('[data-tree-key]')!.parentElement);
+    expect(block.parentElement!.style.height).toBe('72px');
+    // One animation for the block, one per row below, the same move.
+    const targets = FakeAnimation.all.map((a) => a.el);
+    expect(targets[0]).toBe(block);
+    expect(FakeAnimation.all[0].frames).toEqual([{ translate: '0 -72px' }, { translate: '0 0' }]);
+    expect(FakeAnimation.all.slice(1).map((a) => (a.el as HTMLElement).dataset.treeKey)).toEqual(['b', 'c']);
+    for (const a of FakeAnimation.all.slice(1)) expect(a.frames[0]).toEqual({ translate: '0 -72px' });
+    FakeAnimation.all[0].finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(FakeAnimation.all.every((a) => a.cancelled)).toBe(true);
+    // Laid out as a list again: no clip left, the block's rows among the others.
+    expect(t.item('a1')!.closest('[data-tree-key]')!.parentElement).toBe(
+      t.item('a')!.closest('[data-tree-key]')!.parentElement,
+    );
+    expect(t.shown()).toEqual(['a', 'a1', 'a2', 'a3', 'b', 'c']);
+    t.dispose();
+  });
+
+  it('closing keeps the rows until the block has played back, then removes them', async () => {
+    const t = mount({ motion: true, open: ['a'] });
+    t.press('a');
+    expect(t.item('a')!.getAttribute('aria-expanded')).toBe('false');
+    expect(t.shown()).toEqual(expect.arrayContaining(['a1', 'a2', 'a3']));
+    expect(FakeAnimation.all[0].frames).toEqual([{ translate: '0 0' }, { translate: '0 -72px' }]);
+    FakeAnimation.all[0].finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(t.shown()).toEqual(['a', 'b', 'c']);
+    t.dispose();
+  });
+
+  it('toggled back mid-fold, it plays back from where it is and ends closed', async () => {
+    const t = mount({ motion: true });
+    t.press('a');
+    const opening = [...FakeAnimation.all];
+    t.press('a');
+    // The same animations reversed: no second fold, no jump.
+    expect(FakeAnimation.all).toHaveLength(opening.length);
+    expect(opening.every((a) => a.reversed)).toBe(true);
+    expect(t.item('a')!.getAttribute('aria-expanded')).toBe('false');
+    opening[0].finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(t.shown()).toEqual(['a', 'b', 'c']);
+    expect(t.container.querySelector('[data-tree-key] ~ div:not([data-tree-key])')).toBeNull();
+    // And a toggle of another node mid-fold ends the first at once (its final state), then plays its own.
+    t.press('a');
+    t.press('b');
+    expect(t.shown()).toEqual(expect.arrayContaining(['a1', 'a2', 'a3', 'b1']));
+    expect(t.expanded.value).toEqual(new Set(['a', 'b']));
+    t.dispose();
+  });
+
+  it('without Web Animations, a fold is instant', () => {
+    const t = mount();
+    t.press('a');
+    expect(t.item('a1')!.closest('[data-tree-key]')!.parentElement).toBe(
+      t.item('a')!.closest('[data-tree-key]')!.parentElement,
+    );
+    t.dispose();
+  });
+});

@@ -151,7 +151,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
 .msui-params-params-form-textarea {
   height: auto;
-  min-height: calc(3 * var(--msui-leading-sm) + 2 * var(--msui-space-1));
+  min-height: calc(6 * var(--msui-leading-sm) + 2 * var(--msui-space-1));
   padding-block: var(--msui-space-1);
   resize: vertical;
   display: block;
@@ -171,7 +171,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   }
 }
 
-@container (width < 120px) {
+@container (width < 100px) {
   .msui-params-params-form-slider > .msui-params-params-form-range {
     display: none;
   }
@@ -480,6 +480,23 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   }
 }
 
+.msui-params-params-form-row:has( > .msui-params-params-form-control > .msui-params-params-form-textarea) {
+  align-items: start;
+  row-gap: var(--msui-space-1);
+  padding-block: var(--msui-space-1);
+  grid-template-columns: minmax(0, 1fr);
+
+  & > .msui-params-params-form-label, & > .msui-params-params-form-control {
+    grid-column: 1;
+  }
+}
+
+@container (width < 280px) {
+  .msui-params-params-form-label {
+    max-width: 40cqi;
+  }
+}
+
 @container (width < 220px) {
   .msui-params-params-form-row {
     grid-template-columns: minmax(0, 1fr);
@@ -490,6 +507,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
     & > .msui-params-params-form-label {
       min-width: 0;
+      max-width: none;
     }
 
     &:has( > .msui-params-params-form-control > .msui-params-params-form-switch) {

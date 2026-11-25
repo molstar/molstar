@@ -21,9 +21,10 @@ export interface CaptionProps {
 
 /**
  * A caption over a strip of shortcuts (styles §5, captions): the control's name muted, its current value strong after it,
- * on one line while they fit, else the value wraps under it whole (neither is cut, styles §2). It names the value in
- * words, which a strip of icons or swatches cannot, so the strip itself carries no label. `Segmented` and `Swatches`
- * draw it from their `label`; use it alone over another strip.
+ * always one line: the name keeps its width, the value fades where it is cut (styles §2) and shows whole in its tooltip
+ * (`data-tip-overflow`), so the strip under it never moves. It names the value in words, which a strip of icons or
+ * swatches cannot, so the strip itself carries no label. `Segmented` and `Swatches` draw it from their `label`; use it
+ * alone over another strip.
  */
 export function Caption(props: CaptionProps) {
   return (
@@ -31,7 +32,9 @@ export function Caption(props: CaptionProps) {
       <span class={classes.label} id={props.id}>
         {props.label}
       </span>
-      <span class={classes.value}>{props.value}</span>
+      <span class={classes.value} data-tip-overflow="">
+        {props.value}
+      </span>
     </div>
   );
 }

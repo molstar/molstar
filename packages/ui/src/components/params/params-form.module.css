@@ -141,14 +141,15 @@
 .textarea {
   display: block;
   height: auto;
-  min-height: calc(3 * var(--msui-leading-sm) + 2 * var(--msui-space-1));
+  min-height: calc(6 * var(--msui-leading-sm) + 2 * var(--msui-space-1));
   padding-block: var(--msui-space-1);
   resize: vertical;
 }
 
 /* A slider: the track from the control inset (where a field's text starts), the number in a box at the end, its unit
-   after it. A container: narrower than about 120 px (the narrow form, styles §5) the track goes and the number stays,
-   the whole width. */
+   after it. A container: narrower than 100 px the track goes and the number stays, the whole width. A last resort
+   (styles §5, the narrow form): beside its label the value column is at least 120 (the label's cap, the stacked form)
+   and stacked a docked group's least leaves it 150, so only a slider squeezed by something else of its own drops it. */
 .slider {
   display: grid;
   container-type: inline-size;
@@ -163,7 +164,7 @@
   }
 }
 
-@container (width < 120px) {
+@container (width < 100px) {
   .slider > .range {
     display: none;
   }
@@ -503,9 +504,33 @@
   }
 }
 
-/* The narrow form (styles §5): where the value column would be under about 120 px beside the labels (a form under
-   220 px inside its padding: a docked group near its least), each label goes over its value, the row a single column
-   (not the form's subgrid, so the label column takes no width); a switch stays beside its label (a short row). */
+/* Long text (a multiline field: a description, a script) is a block at any width: its label over it and the field the
+   whole row, six lines tall by default and taller by hand (styles §5). Why: Markdown or a script beside a label is a
+   few words a line, and its value column is not where a paragraph reads. */
+.row:has(> .control > .textarea) {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  row-gap: var(--msui-space-1);
+  padding-block: var(--msui-space-1);
+
+  & > .label,
+  & > .control {
+    grid-column: 1;
+  }
+}
+
+/* A label's cap in a form under 280 px: 40% of it, not the grid's half, so the value column beside it keeps 120 px down
+   to the stacked form's 220 (0.6 × 220 - the 12 gap) and a slider keeps its track (styles §5, the narrow form). A
+   max-width clamps the label's contribution to the `fit-content` column; its text fades past it. */
+@container (width < 280px) {
+  .label {
+    max-width: 40cqi;
+  }
+}
+
+/* The narrow form (styles §5): where the value column would be under 120 px beside the labels (a form under 220 px
+   inside its padding: a docked group near its least), each label goes over its value, the row a single column (not the
+   form's subgrid, so the label column takes no width); a switch stays beside its label (a short row). */
 @container (width < 220px) {
   .row {
     grid-template-columns: minmax(0, 1fr);
@@ -517,6 +542,7 @@
 
     & > .label {
       min-width: 0;
+      max-width: none;
     }
 
     &:has(> .control > .switch) {

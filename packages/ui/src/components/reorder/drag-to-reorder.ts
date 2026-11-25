@@ -141,9 +141,13 @@ interface Reorder {
  * on an element matching `handle` in one of `list`'s rows (its children with `data-id`) drags that row, with the same
  * marks; a release moves it (`moveTo` with its id and the index it goes to). Its listeners are on the list, with the
  * current scope; the pointer is captured, and every way the drag ends (a release lost, the capture lost, the scope
- * paused or ended) clears the marks; only a release moves the row.
+ * paused or ended) clears the marks; only a release moves the row. A grip handle carries `data-grip` (pass
+ * `'[data-grip]'`): the foundations show it as a row's action, on the row's hover or focus and while it is dragged
+ * (styles §8.5); a handle that is the row's picture has no mark and always shows.
  */
 export function reorderRows(list: HTMLElement, handle: string, moveTo: (id: string, index: number) => void): void {
+  // The marks' look is the foundations' (`.msui-reorder`: the row moved dimmed, a line where it would land).
+  list.classList.add('msui-reorder');
   let current: Reorder | undefined;
   drag<Reorder>(list, {
     start(e) {

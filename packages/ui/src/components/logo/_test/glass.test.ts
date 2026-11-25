@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Glass, type GlassColors } from '../glass.js';
 import { fakeContext, stubPath2D } from './fake-canvas.js';
 
@@ -70,5 +70,16 @@ describe('the glass wordmark', () => {
     expect(counts.gradients).toBe(1);
     g.draw(ctx, 0, 0, 1, { ...colors, logo: ['#000', '#222', '#333', '#444'] });
     expect(counts.gradients).toBe(2);
+  });
+});
+
+describe('the glass without canvas paths (a headless host)', () => {
+  it('is made and steps without Path2D (nothing to draw, nothing cut)', () => {
+    vi.stubGlobal('Path2D', undefined);
+    expect(() => {
+      const g = new Glass(91, 0.35);
+      g.scatter(Quick);
+      run(g, 0.2);
+    }).not.toThrow();
   });
 });

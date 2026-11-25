@@ -71,6 +71,7 @@ const SheetSizes = [12, 16, 20] as const;
 
 const SheetGroups: readonly (readonly [string, readonly IconName[]])[] = [
   ['Representation types, as the type strip shows them', ['cartoon', 'ball-and-stick', 'spacefill', 'surface', 'worm']],
+  ['Volume types, as the Show as strip shows them', ['surface', 'cloud', 'volume-slice', 'volume']],
   ['Scene tree kinds', ['structure', 'ligand', 'cartoon', 'measure-distance']],
   ['Lucide neighbours', ['layers', 'eye', 'ruler', 'box', 'square', 'circle']],
   ['Molecular', Object.keys(MolecularIcons) as IconName[]],

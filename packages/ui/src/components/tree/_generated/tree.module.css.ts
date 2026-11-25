@@ -1,0 +1,92 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Generated from tree.module.css by scripts/css.mjs; do not edit.
+
+import { defineStyles } from '../../../styles/registry.js';
+
+export const classes = {
+  'chevron': 'msui-tree-chevron',
+  'content': 'msui-tree-content',
+  'fold': 'msui-tree-fold',
+  'foldInner': 'msui-tree-foldInner',
+  'item': 'msui-tree-item',
+  'row': 'msui-tree-row',
+  'toggle': 'msui-tree-toggle',
+  'tree': 'msui-tree-tree',
+} as const;
+
+defineStyles('components/tree/tree.module.css', `@layer msui.components {
+.msui-tree-tree {
+  flex: 1 1 0;
+}
+
+.msui-tree-content {
+  contain: strict;
+  width: 100%;
+  position: relative;
+}
+
+.msui-tree-row {
+  contain: layout style;
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.msui-tree-fold {
+  position: absolute;
+  inset: 0 0 auto;
+  overflow: clip;
+}
+
+.msui-tree-foldInner {
+  position: absolute;
+  inset: 0;
+}
+
+.msui-tree-tree[data-edge] .msui-tree-row, .msui-tree-tree[data-edge] .msui-tree-fold {
+  right: var(--msui-scroll-edge, var(--msui-space-1));
+}
+
+.msui-tree-tree[data-edge] .msui-tree-fold .msui-tree-row {
+  right: 0;
+}
+
+.msui-tree-item {
+  cursor: default;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &[aria-selected="true"] {
+    background: var(--msui-control-active);
+  }
+
+  &[data-muted] {
+    opacity: .55;
+  }
+}
+
+.msui-tree-toggle {
+  cursor: pointer;
+  display: inline-flex;
+}
+
+.msui-tree-chevron {
+  color: var(--msui-text-subtle);
+  transition: transform var(--msui-motion-fast) var(--msui-ease);
+
+  [aria-expanded="false"] & {
+    transform: rotate(-90deg);
+  }
+
+  [dir="rtl"] [aria-expanded="false"] & {
+    transform: rotate(90deg);
+  }
+}
+}
+`);

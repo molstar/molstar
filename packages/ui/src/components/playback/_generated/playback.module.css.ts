@@ -84,6 +84,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
     flex: 1 1 0;
     max-height: none;
   }
+
+  & .msui-playback-bar, & .msui-playback-descriptionContent {
+    padding-inline: var(--msui-inner);
+  }
 }
 
 .msui-playback-rowWrap {
@@ -168,7 +172,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   appearance: none;
   cursor: pointer;
   background: none;
-  flex: 1 0 96px;
+  flex: 96px;
 
   &::-webkit-slider-runnable-track {
     background: linear-gradient(to right,
@@ -367,6 +371,18 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 .msui-playback-plain {
   white-space: pre-wrap;
   margin: 0;
+}
+
+@container msui-row-content (width < 200px) {
+  .msui-playback-bar > .msui-playback-label {
+    display: none;
+  }
+}
+
+@container msui-row-content (width < 150px) {
+  .msui-playback-bar > .msui-playback-counter {
+    display: none;
+  }
 }
 }
 `);

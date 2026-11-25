@@ -20,19 +20,26 @@ defineStyles('components/caption/caption.module.css', `@layer msui.components {
   min-width: 0;
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
-  flex-wrap: wrap;
   display: flex;
 }
 
 .msui-caption-label {
   color: var(--msui-text-muted);
   white-space: nowrap;
+  flex: none;
 }
 
 .msui-caption-value {
+  min-width: 0;
   color: var(--msui-text);
   font-weight: var(--msui-weight-strong);
   white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  flex: 0 auto;
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+  overflow: hidden;
 
   &:empty {
     display: none;

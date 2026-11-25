@@ -292,7 +292,8 @@ export function ViewFooter(props: { children: Child }) {
  * A list or tree row (styles §8.5): an icon slot (kept when empty), the label, then a muted description on the same line,
  * what trails (a count, an action). Its label and description fade where they are cut off, and the row carries the
  * shell's side tooltip: while either is cut off, a card beside the view shows both whole (`data-tip-row`, from a pointer
- * over the text or the keyboard's focus on the row). `level` indents it a slot per level (a tree).
+ * over the text or the keyboard's focus on the row). `level` indents it a step per level (a tree: `--msui-tree-indent`).
+ * `size: 'lg'` is a list's expanded view: a picture and two lines.
  */
 export function ViewRow(
   props: {
@@ -300,29 +301,53 @@ export function ViewRow(
     label: MaybeReactive<string>;
     description?: MaybeReactive<string>;
     trailing?: Child;
+    /**
+     * Content of the host's own in place of the label and description (a playback row in a tree): it fills the text
+     * column and shrinks with it, its own sides the row's; `label` still names the row for a reader.
+     */
+    content?: Child;
+    /** No icon slot (`.msui-row-plain`): a list of facts, its text on the column; a list of things keeps the slot. */
+    plain?: boolean;
+    /**
+     * `md` (default): one line, a row high (24). `lg`: a list's expanded view (styles §8.5), two rows high (48): a media
+     * slot (64 × 44, a picture at its aspect, clipped to the small radius; kept when empty) in place of the icon slot,
+     * the label over the description, each one line; what trails centred on the trailing column. A state switches it in
+     * place (a list's view switch: no row is made again, the focus stays).
+     */
+    size?: MaybeReactive<'md' | 'lg'>;
     level?: number;
     class?: string;
   } & Omit<ElementProps<HTMLDivElement>, 'class' | 'children'>,
 ) {
-  const { icon, label, description, trailing, level, class: cls, ...rest } = props;
+  const { icon, label, description, trailing, content, plain, size, level, class: cls, ...rest } = props;
+  const base = plain ? `msui-row msui-row-plain ${classes.row}` : `msui-row ${classes.row}`;
   return (
     <div
       {...rest}
-      class={cls ? `msui-row ${classes.row} ${cls}` : `msui-row ${classes.row}`}
+      class={cls ? `${base} ${cls}` : base}
       data-tip-row=""
+      data-size={size === 'md' ? undefined : size}
       style={level ? `--msui-level: ${level}` : undefined}
     >
-      <span class="msui-slot">{typeof icon === 'string' ? <Icon name={icon as IconName} /> : (icon ?? null)}</span>
-      <span class={classes.rowText}>
-        <span class={classes.rowLabel} data-tip-part="">
-          {label}
+      {plain ? null : (
+        <span class="msui-slot">{typeof icon === 'string' ? <Icon name={icon as IconName} /> : (icon ?? null)}</span>
+      )}
+      {content !== undefined ? (
+        <span class={classes.rowContent} aria-label={label}>
+          {content}
         </span>
-        {description !== undefined ? (
-          <span class={classes.rowDescription} data-tip-part="">
-            {description}
+      ) : (
+        <span class={classes.rowText}>
+          <span class={classes.rowLabel} data-tip-part="">
+            {label}
           </span>
-        ) : null}
-      </span>
+          {description !== undefined ? (
+            <span class={classes.rowDescription} data-tip-part="">
+              {description}
+            </span>
+          ) : null}
+        </span>
+      )}
       {trailing !== undefined ? <span class={classes.rowTrailing}>{trailing}</span> : null}
     </div>
   );

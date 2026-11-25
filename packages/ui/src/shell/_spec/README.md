@@ -240,7 +240,10 @@ keeps its state (a canvas is not rebuilt).
 ### 3.1 Views and their bodies
 
 - **One frame** (`ViewFrame`): a header (the title or a group's tabs, the view's `kind`, its `actions`, a ⋯ layout menu,
-  a ✕) over one body (`viewBody`: a `ScrollArea`, or with `fill` a box the view fills). The same in every place
+  a ✕) over one body (`viewBody`: a `ScrollArea`, or with `fill` a box the view fills, padded as the scrolling body is,
+  so a fill view's rows sit on every view's column; a fill view that holds frames, a tree over an inspector, pads
+  nothing: each frame pads once and scrolls to the view's edge, its scrollbar in the side padding; a list that fills a
+  frame reaches through its padding, `--msui-scroll-edge` being the view's padding). The same in every place
   (`placement`: `docked`, `window`, `card`, `page`, `modal`, `sheet`; the view reads it from its context). Why: a view
   looks the same wherever a person puts it.
 - **The tree is rebuilt only when its structure changes** (`sameShape`: nodes, order, direction, the rail's group);

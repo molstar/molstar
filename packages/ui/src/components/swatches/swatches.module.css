@@ -45,3 +45,42 @@
     cursor: default;
   }
 }
+
+/* The dot option's picker (`color`): the picker a block on the popover's text column, as a level's is. */
+.picker {
+  display: grid;
+}
+
+/* One color on its own (`ColorTile`): a small icon's tile (12) with the inline marks' radius and the tiles' edge, in a
+   box the size an icon takes where it sits (styles §4.1: a row's slot sets 16), else a control's square (20, as an xs
+   icon button's): in a slot it fills the slot, trailing a row its tile ends on the trailing column (styles §8.2). As a
+   button: no fill of its own, the focus ring around it. */
+.colorTile {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--msui-icon-size, var(--msui-control-height));
+  height: var(--msui-icon-size, var(--msui-control-height));
+  padding: 0;
+  border: 0;
+  border-radius: var(--msui-radius-sm);
+  background: none;
+
+  &::before {
+    content: "";
+    width: var(--msui-icon-sm);
+    height: var(--msui-icon-sm);
+    border-radius: var(--msui-radius-sm);
+    background: var(--msui-tile-paint, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--msui-text), transparent 88%);
+  }
+
+  &:is(button) {
+    cursor: pointer;
+  }
+
+  &:focus-visible {
+    outline: var(--msui-picked-ring);
+    outline-offset: 0;
+  }
+}

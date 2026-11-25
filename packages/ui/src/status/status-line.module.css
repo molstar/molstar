@@ -113,6 +113,37 @@
   animation-timeline: scroll(self inline);
 }
 
+/* The detail, the text's muted second part (what to do; how long it took): cut and faded with the text. The stage may
+   set its ink (`--msui-status-muted`). */
+.detail {
+  margin-inline-start: var(--msui-space-1);
+  color: var(--msui-status-muted, var(--msui-text-muted));
+}
+
+/* What a message offers (Retry, Show): a quiet button each, after the body, before the ✕; its label is never cut
+   (styles §2). The message's ink, the weight of an action. */
+.action {
+  flex: none;
+  height: var(--msui-row);
+  padding: 0 var(--msui-space-2);
+  border: 0;
+  border-radius: var(--msui-radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
 /* A ✕ (dismiss, cancel, clear): a row-high square. */
 .button {
   --msui-icon-size: var(--msui-icon-sm);

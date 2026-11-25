@@ -53,6 +53,31 @@ describe('StatusModel messages', () => {
     expect(status.current.value).toBeUndefined();
   });
 
+  it('keeps a message’s actions; a run dismisses it unless the run posts again (status §1)', () => {
+    const t = manualTimers();
+    const status = new StatusModel({ timers: t.timers });
+    const runs: string[] = [];
+    const m = status.post('Could not load 9XYZ', 'error', {
+      detail: 'Check the id.',
+      actions: [
+        { label: 'Retry', run: () => runs.push('retry') },
+        { label: 'Again', run: () => void status.post('Could not load 9XYZ (attempt 2)', 'error') },
+      ],
+    });
+    expect(m.actions?.map((a) => a.label)).toEqual(['Retry', 'Again']);
+    expect(status.current.value?.detail).toBe('Check the id.');
+    t.advance(60_000);
+    expect(status.current.value?.id).toBe(m.id);
+    m.actions![1].run();
+    expect(status.current.value?.text).toBe('Could not load 9XYZ (attempt 2)');
+    const n = status.post('x', 'error', { actions: [{ label: 'Retry', run: () => runs.push('retry') }] });
+    n.actions![0].run();
+    expect(runs).toEqual(['retry']);
+    expect(status.current.value).toBeUndefined();
+    // No actions given: none kept.
+    expect(status.post('y').actions).toBeUndefined();
+  });
+
   it('restarts the fade for a newer message; the older one fading does not hide it', () => {
     const t = manualTimers();
     const status = new StatusModel({ timers: t.timers, fadeMs: 1000 });

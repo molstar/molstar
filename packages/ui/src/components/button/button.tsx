@@ -6,8 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive } from '@molstar/core/reactive';
 import type { Child } from '../../dom/index.js';
 import type { MaybeReactive } from '../../dom/index.js';
+import { held } from '../../state.js';
 import { classes } from './_generated/button.module.css.js';
 
 export interface ButtonProps {
@@ -34,6 +36,11 @@ export interface ButtonProps {
   disabled?: MaybeReactive<boolean | undefined>;
   /** A toggle button's state (`aria-pressed`). */
   pressed?: MaybeReactive<boolean | undefined>;
+  /**
+   * In a row's trailing actions: the button says a state of the row (an eye showing it is hidden), so it shows while the
+   * row is idle; the others show on the row's hover (`data-row-state`, styles §8.5).
+   */
+  rowState?: MaybeReactive<boolean | undefined>;
   /** Stretches across its container (the apply button ending a form). */
   block?: boolean;
   class?: string;
@@ -58,11 +65,15 @@ export function Button(props: ButtonProps) {
       type="button"
       class={className}
       data-tip={props.title}
+      data-icon-only={iconOnly ? '' : undefined}
       aria-label={props['aria-label'] ?? (iconOnly ? props.title : undefined)}
       aria-description={props['aria-description']}
       aria-keyshortcuts={props['aria-keyshortcuts']}
       disabled={props.disabled}
       aria-pressed={props.pressed}
+      data-row-state={
+        props.rowState === undefined ? undefined : derive(held(props.rowState, false), (v) => (v ? '' : undefined))
+      }
       onClick={props.onClick}
     >
       {props.icon !== undefined ? <span class={classes.icon}>{props.icon}</span> : null}

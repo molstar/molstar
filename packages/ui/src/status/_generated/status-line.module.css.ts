@@ -9,12 +9,14 @@
 import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
+  'action': 'msui-status-status-line-action',
   'announce': 'msui-status-status-line-announce',
   'button': 'msui-status-status-line-button',
   'chip': 'msui-status-status-line-chip',
   'chipMain': 'msui-status-status-line-chipMain',
   'chips': 'msui-status-status-line-chips',
   'countdown': 'msui-status-status-line-countdown',
+  'detail': 'msui-status-status-line-detail',
   'fill': 'msui-status-status-line-fill',
   'main': 'msui-status-status-line-main',
   'pill': 'msui-status-status-line-pill',
@@ -124,6 +126,33 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
   overflow: hidden;
+}
+
+.msui-status-status-line-detail {
+  color: var(--msui-status-muted, var(--msui-text-muted));
+  margin-inline-start: var(--msui-space-1);
+}
+
+.msui-status-status-line-action {
+  height: var(--msui-row);
+  padding: 0 var(--msui-space-2);
+  border-radius: var(--msui-radius-md);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  flex: none;
+  font-weight: 600;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
 }
 
 .msui-status-status-line-button {

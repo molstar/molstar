@@ -668,7 +668,7 @@ function TextControl(props: { binding: FieldBinding; labelId?: string; placehold
     props.multiline ? (
       <textarea
         class={classes.textarea}
-        rows={3}
+        rows={6}
         aria-labelledby={props.labelId}
         placeholder={props.placeholder}
         onChange={(e) => binding.set(e.currentTarget.value)}

@@ -143,6 +143,105 @@ describe('StatusLine', () => {
   });
 });
 
+describe('StatusLine actions (a failed command: status §1, §2)', () => {
+  it('shows the detail muted after the text, and the actions as buttons between the body and the ✕', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} onOpenLog={() => {}} />);
+    status.post('No entry 9XYZ in PDB.', 'error', {
+      detail: 'Check the id, or try another source.',
+      actions: [
+        { label: 'Retry', run: () => {} },
+        { label: 'Show', run: () => {} },
+      ],
+    });
+    flush();
+    const pill = host.querySelector('[data-kind="error"]')!;
+    expect(pill.textContent).toContain('No entry 9XYZ in PDB.');
+    expect(pill.querySelector('[class*="detail"]')?.textContent).toBe('Check the id, or try another source.');
+    // Focus order: the body (opens the log), the actions, the ✕; no button inside another.
+    const buttons = [...pill.querySelectorAll('button')];
+    expect(buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'No entry 9XYZ in PDB. Check the id, or try another source.',
+      'Retry',
+      'Show',
+      'Dismiss',
+    ]);
+    expect(pill.querySelector('button button')).toBeNull();
+    // The live region says the message once, not the buttons.
+    expect(host.querySelector('[role=status]')?.textContent).toBe('No entry 9XYZ in PDB.');
+    status.retire();
+  });
+
+  it('a press runs the action and dismisses the message', () => {
+    const status = new StatusModel();
+    const retried = vi.fn();
+    const host = mount(() => <StatusLine status={status} />);
+    status.post('Could not stream the density', 'error', { actions: [{ label: 'Retry', run: retried }] });
+    flush();
+    const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!;
+    retry.click();
+    flush();
+    expect(retried).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-kind]')).toBeNull();
+    expect(status.current.value).toBeUndefined();
+  });
+
+  it('a run that posts again keeps its new message (a Retry failing anew)', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    const fail = (attempt: number) =>
+      status.post(`Failed (attempt ${attempt})`, 'error', {
+        actions: [{ label: 'Retry', run: () => fail(attempt + 1) }],
+      });
+    fail(1);
+    flush();
+    [...host.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!.click();
+    flush();
+    expect(host.querySelector('[data-kind="error"]')?.textContent).toContain('Failed (attempt 2)');
+  });
+
+  it('an error with actions still stays until dismissed', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
+    vi.advanceTimersByTime(60_000);
+    flush();
+    expect(host.querySelector('[data-kind="error"]')).not.toBeNull();
+    (host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement).click();
+    flush();
+    expect(host.querySelector('[data-kind="error"]')).toBeNull();
+  });
+
+  it('runs an action from the keyboard: its button takes the focus and Enter presses it', () => {
+    const status = new StatusModel();
+    const run = vi.fn();
+    const host = mount(() => <StatusLine status={status} />);
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run }] });
+    flush();
+    const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!;
+    expect(retry.type).toBe('button');
+    expect(retry.tabIndex).toBe(0);
+    retry.focus();
+    expect(document.activeElement).toBe(retry);
+    // A native button: Enter and Space press it (jsdom does not synthesize the click, so the click stands in).
+    retry.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('is accessible (axe): an error with its detail and actions', async () => {
+    vi.useRealTimers();
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} onOpenLog={() => {}} />);
+    status.post('No entry 9XYZ in PDB.', 'error', {
+      detail: 'Check the id.',
+      actions: [{ label: 'Retry', run: () => {} }],
+    });
+    flush();
+    expect(await axeViolations(host)).toBe('');
+    status.retire();
+  });
+});
+
 describe('StatusLine labels', () => {
   it('takes its text from `labels` (the rest English): the log tips, the ✕, each task’s Cancel, a chip’s ✕', () => {
     const status = new StatusModel();

@@ -1,0 +1,69 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The view frame's and its neighbours' CSS rules that the pattern pages (Struct* storybook, Viewer/Design/Patterns)
+// measured in a browser, held here as text: jsdom lays nothing out (styles §8.2, §8.5; shell §3.1).
+
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const css = (file: string) => readFileSync(path.resolve(import.meta.dirname, '..', '..', file), 'utf8');
+const rule = (text: string, selector: string) => {
+  const at = text.indexOf(`${selector} {`);
+  return at < 0 ? '' : text.slice(at, text.indexOf('\n}', at));
+};
+
+describe('view CSS', () => {
+  const view = css('shell/_generated/view.module.css.ts');
+
+  it('a list that fills a view reaches through the view’s padding: its viewport ends on the frame’s edge (shell §3.1)', () => {
+    expect(rule(view, '.msui-shell-view-frame')).toContain('--msui-scroll-edge: var(--msui-view-pad)');
+  });
+
+  it('a row that is an item hovers and is picked as a tree row; a row of facts does neither (styles §8.5)', () => {
+    const item = rule(
+      view,
+      '.msui-shell-view-row:is([role="option"], [role="checkbox"], [role="menuitemcheckbox"], [role="button"], [tabindex])',
+    );
+    expect(item).toContain('background: var(--msui-control-hover)');
+    expect(view).toMatch(
+      /\.msui-shell-view-row\[aria-selected="true"\][^{]*\{\s*background: var\(--msui-control-active\);?\s*\}/,
+    );
+    // Only the selected fill: no accent edge, no box.
+    expect(view).not.toMatch(/\.msui-shell-view-row\[aria-selected="true"\][^{]*\{[^}]*(accent|outline|border)/);
+  });
+
+  it('a row’s own content is a container, so what is in it can drop parts where it is narrow (styles §8.5)', () => {
+    expect(rule(view, '.msui-shell-view-rowContent')).toContain('container: msui-row-content / inline-size');
+  });
+});
+
+describe('popover CSS', () => {
+  const popover = css('components/popover/_generated/popover.module.css.ts');
+
+  it('covering a view’s column it pads as the view does; with none, it is at least a docked group wide', () => {
+    const own = rule(popover, '.msui-popover-popover');
+    expect(own).toContain('min-width: min(280px, 100vw - 16px)');
+    expect(own).toMatch(
+      /\[data-column\] > & \{[^}]*min-width: 0;[^}]*padding-inline: var\(--msui-view-pad, var\(--msui-surface-pad\)\)/,
+    );
+  });
+});
+
+describe('playback CSS', () => {
+  const playback = css('components/playback/_generated/playback.module.css.ts');
+
+  it('in a narrow row the scrubber shrinks, then the name and the position go before play is cut', () => {
+    expect(rule(playback, '.msui-playback-scrubber')).toMatch(/flex: (1 1 )?96px;/);
+    expect(playback).toMatch(
+      /@container msui-row-content \(width < 200px\) \{\s*\.msui-playback-bar > \.msui-playback-label \{\s*display: none/,
+    );
+    expect(playback).toMatch(
+      /@container msui-row-content \(width < 150px\) \{\s*\.msui-playback-bar > \.msui-playback-counter \{\s*display: none/,
+    );
+  });
+});

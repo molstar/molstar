@@ -17,6 +17,12 @@ right); the views are standalone.
   log (`log`, a `LogModel`, given or its own: no source, so the log's Messages source shows them). It fades after
   `fadeMs` (4000); **an error never fades** (it stays until `dismiss`). A newer message restarts the fade; a stale fade
   never hides a newer message (`dismiss(id)`).
+- **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
+  (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
+  that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
+  stays until dismissed. The detail (`detail`) is what to do (the hint) or how long it took. Why: a command's failure is
+  posted here, never inline in the form it came from (the form keeps its height), so what to do about it must be here
+  too.
 - **A message's scope** (`post(…, { scope })`, a plain string the app chooses: a pane's id, a document's): when the app
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
@@ -42,9 +48,13 @@ right); the views are standalone.
   `{ id }` shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and the live region
   (one line in the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope:
   everything (one line in the app).
-- **`StatusPill`**: an icon, its text (fading where cut), what follows, a ✕. With `autoDismiss` (ms) it goes on its own,
-  a ring around its ✕ drawing the time left; the pointer over it or the focus in it holds the time (the timer is the
-  scope's `restartable`: paused with hidden UI, gone with the line).
+- **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between; cut
+  and faded together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
+  never cut), a ✕. Focus order: the body (a button when it opens the log), the actions, the ✕; no button in another. The
+  polite region says the text only, once, not the buttons (they are reached by Tab). An action's label is the app's
+  words (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else the
+  muted text. With `autoDismiss` (ms) it goes on its own, a ring around its ✕ drawing the time left; the pointer over it
+  or the focus in it holds the time (the timer is the scope's `restartable`: paused with hidden UI, gone with the line).
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate) and whether Cancel shows (hidden by its attribute; the click reads
   the latest `abort`).

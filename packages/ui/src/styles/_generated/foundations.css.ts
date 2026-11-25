@@ -180,6 +180,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-icon-gap: var(--msui-space-1);
     --msui-indent: calc(var(--msui-icon-slot) + var(--msui-icon-gap));
     --msui-form-indent: var(--msui-space-3);
+    --msui-tree-indent: var(--msui-space-3);
     --msui-control-inset: var(--msui-space-2);
     --msui-label: calc(28 * var(--msui-unit));
     --msui-corner-shape: round;
@@ -270,9 +271,50 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     height: var(--msui-row);
     border-radius: var(--msui-radius-md);
     align-items: center;
-    padding-inline-start: calc(var(--msui-inner) + var(--msui-level, 0) * var(--msui-indent));
+    padding-inline-start: calc(var(--msui-inner) + var(--msui-level, 0) * var(--msui-tree-indent));
     padding-inline-end: var(--msui-inner);
     display: grid;
+  }
+
+  .msui-reorder > [data-dragging] {
+    opacity: .5;
+  }
+
+  .msui-reorder > [data-drop] {
+    position: relative;
+  }
+
+  .msui-reorder > [data-drop]:after {
+    content: "";
+    inset-inline: var(--msui-inner);
+    background: var(--msui-accent);
+    pointer-events: none;
+    border-radius: 1px;
+    height: 2px;
+    position: absolute;
+  }
+
+  .msui-reorder > [data-drop="before"]:after {
+    top: -1px;
+  }
+
+  .msui-reorder > [data-drop="after"]:after {
+    bottom: -1px;
+  }
+
+  .msui-reorder > * [data-grip] {
+    opacity: 0;
+    transition: opacity var(--msui-motion-fast) var(--msui-ease);
+  }
+
+  .msui-reorder > :is(:hover, :focus-within, [data-dragging]) [data-grip], .msui-reorder [data-grip]:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .msui-reorder > * [data-grip] {
+      opacity: 1;
+    }
   }
 
   .msui-row-plain {

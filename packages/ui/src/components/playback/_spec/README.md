@@ -54,13 +54,20 @@ story's scenes, a structure's models, a spin) is the app's.
   title), past it "i / N", a button that opens the titles' list under the row (a filter from 12; a pick goes there and
   closes it; Esc closes it; the focus comes back to the button). Previous, play, next, then `actions` (a `MuteButton`).
 - **`StepCard`**: the title, the stepper's controls from two steps on, the description without a first heading that only
-  repeats the title (`withoutTitle`), in its own scroll; `bare` inside a surface.
+  repeats the title (`withoutTitle`), in its own scroll; `bare` inside a surface: in a view's body it pads a block's
+  inset (`--msui-inner`), not a card's, so its text starts on the view's text column and its last button ends where the
+  header's ✕ does (styles §8.3).
 - **`TimelineRow`**: timed and counted: where it is ("0.4 / 2.0 s", "3 / 10"), a range scrubber (`aria-valuetext` "1.2 s
   of 4.0 s", "frame 3 of 10": as people count), previous and next frame (counted), play; shown while it has a length
   (counted: more than one frame). The scrubber offers its value to a frame state that seeks once a frame (dom §3; never
   equal, so a value sought before seeks again after the model moved). Durationless: play, a status (`role="progressbar"`
   with no value: indeterminate, its `aria-valuetext` "running, 12 s", "paused at step 340"; not live, it changes every
   step), one step (disabled while running), restart, speed.
+- In a row's text column (a `ViewRow`'s `content`, styles §8.5) it shrinks with the column: the scrubber down to 40 px,
+  then under 200 px its name goes (the row names it), under 150 px its position (the scrubber still says it), so play is
+  never cut at a docked group's least width (180).
+- A row's leading icon is shown unless `lead={false}`: a host whose row already has the icon in its slot (a tree row)
+  turns it off, so the row has one icon.
 - Play is one button whose name says what a press does (Play, Pause). Buttons are sm ghost, muted over content.
 - Not here: a periodic box, or an app's names for what it plays (its `label`, its `labels`).
 

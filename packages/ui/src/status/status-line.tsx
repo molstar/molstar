@@ -27,7 +27,7 @@ import { LogAll, LogProblems } from '../log/log-model.js';
 import { LogKindIcons } from '../log/log-view.js';
 import { state } from '../state.js';
 import { classes } from './_generated/status-line.module.css.js';
-import type { StatusKind, StatusModel, StatusTask } from './status-model.js';
+import type { StatusAction, StatusKind, StatusModel, StatusTask } from './status-model.js';
 
 /** The status views' own text (English by default, `DefaultStatusLabels`); parametrized ones are functions. */
 export interface StatusLabels {
@@ -111,6 +111,8 @@ export function StatusLine(props: StatusLineProps) {
             kind={m.kind}
             icon={<Icon name={LogKindIcons[m.kind]} />}
             text={m.text}
+            detail={m.detail}
+            actions={m.actions}
             tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
             onClick={openLog ? () => openLog(m.kind) : undefined}
             // An error stays until its ✕ (the others fade, the model's timer).
@@ -128,8 +130,12 @@ export function StatusLine(props: StatusLineProps) {
 export interface StatusPillProps {
   icon: Child;
   text: MaybeReactive<string>;
+  /** Said after the text, muted (what to do; how long it took). */
+  detail?: string;
   /** What follows the text (a state, a progress bar). */
   after?: Child;
+  /** What the message offers (Retry, Show): quiet buttons after the body, before the ✕ (status §2). */
+  actions?: readonly StatusAction[];
   /** The message's kind (its color). */
   kind?: StatusKind;
   /** The clickable body's tooltip ("Show the log"). */
@@ -148,8 +154,8 @@ export interface StatusPillProps {
 }
 
 /**
- * One line of the status column (status §2): an icon, its text, what follows, and a ✕; the body is a button when
- * `onClick` is given. With `autoDismiss`, it goes on its own (its countdown ring), held while hovered or focused.
+ * One line of the status column (status §2): an icon, its text, its detail (muted), what follows, its actions, and a
+ * ✕; the body is a button when `onClick` is given. With `autoDismiss`, it goes on its own (its countdown ring), held while hovered or focused.
  */
 export function StatusPill(props: StatusPillProps) {
   const dismiss = props.labels?.dismiss ?? DefaultStatusLabels.dismiss;
@@ -192,7 +198,12 @@ export function StatusPill(props: StatusPillProps) {
   const body = (
     <>
       {props.icon}
-      <span class={classes.text}>{props.text}</span>
+      <span class={classes.text}>
+        {props.text}
+        {/* A space between them: one sentence for a reader (the body's name), the margin for the eye. */}
+        {props.detail ? ' ' : null}
+        {props.detail ? <span class={classes.detail}>{props.detail}</span> : null}
+      </span>
       {props.after ?? null}
     </>
   );
@@ -220,6 +231,11 @@ export function StatusPill(props: StatusPillProps) {
       ) : (
         <span class={classes.main}>{body}</span>
       )}
+      {props.actions?.map((a) => (
+        <button type="button" class={classes.action} onClick={() => a.run()}>
+          {a.label}
+        </button>
+      )) ?? null}
       {props.onDismiss ? (
         <button
           type="button"

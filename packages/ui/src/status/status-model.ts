@@ -14,10 +14,34 @@ import { type LogEntry, LogModel } from '../log/log-model.js';
 export type StatusKind = 'info' | 'success' | 'warning' | 'error';
 
 /**
- * A message posted: its log entry (no source: a message), its kind, and its scope (status §1: what it is about, a plain
- * string the app chooses, e.g. a pane's id; the line of that scope shows it; none: the line that takes the rest).
+ * What a message offers to do about itself (status §1: a failed command's Retry, Show): a run dismisses the message
+ * unless the run posts again.
  */
-export type StatusMessage = LogEntry & { readonly kind: StatusKind; readonly scope?: string };
+export interface StatusAction {
+  readonly label: string;
+  run(): void;
+}
+
+/**
+ * A message posted: its log entry (no source: a message), its kind, its scope (status §1: what it is about, a plain
+ * string the app chooses, e.g. a pane's id; the line of that scope shows it; none: the line that takes the rest), and
+ * its actions.
+ */
+export type StatusMessage = LogEntry & {
+  readonly kind: StatusKind;
+  readonly scope?: string;
+  readonly actions?: readonly StatusAction[];
+};
+
+/** What `post` takes beside the text and the kind. */
+export interface StatusPostOptions {
+  /** Said after the text, muted (what to do: "Check the id, or try another source."; how long it took: "12 ms"). */
+  readonly detail?: string;
+  /** What it is about (status §1): the line of that scope shows it. */
+  readonly scope?: string;
+  /** What it offers to do (status §1: Retry, Show): buttons after its text; a run dismisses it unless it posts again. */
+  readonly actions?: readonly StatusAction[];
+}
 
 export interface StatusTask {
   readonly id: string;
@@ -126,15 +150,31 @@ export class StatusModel extends ReactiveModel {
 
   /**
    * Shows a message (it fades after `fadeMs` unless an error), says it, and writes it into the log. `scope`: what it
-   * is about (status §1: the line of that scope shows it; the app maps scopes to its parts, a pane each).
+   * is about (status §1: the line of that scope shows it; the app maps scopes to its parts, a pane each). `actions`:
+   * what it offers (status §1), each run dismissing it unless the run posts again.
    */
-  post(
-    text: string,
-    kind: StatusKind = 'info',
-    options: { readonly detail?: string; readonly scope?: string } = {},
-  ): StatusMessage {
+  post(text: string, kind: StatusKind = 'info', options: StatusPostOptions = {}): StatusMessage {
     const entry = this.log.write({ text, kind, detail: options.detail }) as StatusMessage;
-    const message: StatusMessage = options.scope === undefined ? entry : { ...entry, scope: options.scope };
+    const actions = options.actions?.length
+      ? options.actions.map(
+          (a): StatusAction => ({
+            label: a.label,
+            run: () => {
+              a.run();
+              // Only this message: a run that posted again (a Retry failing anew) keeps its new one.
+              this.dismiss(entry.id);
+            },
+          }),
+        )
+      : undefined;
+    const message: StatusMessage =
+      options.scope === undefined && !actions
+        ? entry
+        : {
+            ...entry,
+            ...(options.scope === undefined ? {} : { scope: options.scope }),
+            ...(actions ? { actions } : {}),
+          };
     batch(() => {
       this.#current.set(message);
       this.announce(text);

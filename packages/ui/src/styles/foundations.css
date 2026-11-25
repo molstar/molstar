@@ -223,6 +223,8 @@
     /* One level of a form (a group, a choice's settings): its labels have no icon to align under, so a level is a
        step of the scale, not a slot. */
     --msui-form-indent: var(--msui-space-3);
+    /* A tree's level (styles §5): a step of the scale, as a form level, not a slot. */
+    --msui-tree-indent: var(--msui-space-3);
     /* Where a control's text starts inside it; a plain value (text in a form) starts there too. */
     --msui-control-inset: var(--msui-space-2);
     /* A form's label column: one width for every form, so values line up across forms and sections. */
@@ -339,9 +341,55 @@
     column-gap: var(--msui-icon-gap);
     align-items: center;
     height: var(--msui-row);
-    padding-inline-start: calc(var(--msui-inner) + var(--msui-level, 0) * var(--msui-indent));
+    padding-inline-start: calc(var(--msui-inner) + var(--msui-level, 0) * var(--msui-tree-indent));
     padding-inline-end: var(--msui-inner);
     border-radius: var(--msui-radius-md);
+  }
+
+  /* A list `reorderRows` drives (components/reorder): the row being moved dimmed, a 2px line in the accent on the text
+     column where it would land, nothing else moving until it is dropped (styles §7). */
+  .msui-reorder > [data-dragging] {
+    opacity: 0.5;
+  }
+
+  .msui-reorder > [data-drop] {
+    position: relative;
+  }
+
+  .msui-reorder > [data-drop]::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--msui-inner);
+    height: 2px;
+    border-radius: 1px;
+    background: var(--msui-accent);
+    pointer-events: none;
+  }
+
+  .msui-reorder > [data-drop="before"]::after {
+    top: -1px;
+  }
+
+  .msui-reorder > [data-drop="after"]::after {
+    bottom: -1px;
+  }
+
+  /* A row's grip (`data-grip`, the handle in its slot) is an action: it shows on the row's hover or keyboard focus and
+     while the row is dragged, its slot kept (opacity only, nothing moves); without hover (touch) always (styles §8.5). */
+  .msui-reorder > * [data-grip] {
+    opacity: 0;
+    transition: opacity var(--msui-motion-fast) var(--msui-ease);
+  }
+
+  .msui-reorder > :is(:hover, :focus-within, [data-dragging]) [data-grip],
+  .msui-reorder [data-grip]:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .msui-reorder > * [data-grip] {
+      opacity: 1;
+    }
   }
 
   /* A row in a list without icons: its text at the inset. */

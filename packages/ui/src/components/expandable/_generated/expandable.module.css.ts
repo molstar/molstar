@@ -50,9 +50,9 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   padding-inline: var(--msui-inner) calc(var(--msui-inner) + var(--msui-space-1));
   border-radius: var(--msui-radius-md);
   color: var(--msui-text);
-  font-size: var(--msui-text-md);
+  font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-strong);
-  line-height: var(--msui-leading-md);
+  line-height: var(--msui-leading-sm);
   text-align: start;
   transition: background-color var(--msui-motion-fast) var(--msui-ease);
   display: flex;
