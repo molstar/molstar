@@ -23,13 +23,13 @@
 - [x] **BEHAVIORS-CODE** (`649e1c0b3`) (`briefs/behaviors-code.md`, strong) the behavior registry, `plugin.behaviors`, `StructFeature.behaviors`, overrides by id; the built code's reactions (SCENE's, SECSTORE's, wave 3's) as behaviors; after wave 3 merges
 - [x] **HOVER** (`634f63eca`) (`briefs/hover.md`, strong) hover channels, marks, `plugin.events` complete, label lines
 - [x] **DATA** (`599c9ef03`) (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
-- [ ] **CANVAS** (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling
+- [x] **CANVAS** (`8afff9a82`) (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling
 - [ ] **SEQ** (`briefs/seq.md`, strong) the lazy sequence feature, SeqViewSpec, Seq\*'s headless subpath exports, the link
 - [ ] **VOLPART** (`briefs/volpart.md`, strong) volumes, levels, streaming; particles as one area
 - [ ] **CMD** (`briefs/cmd.md`, strong) the command menu's model, keys and bindings, tasks, `runTask`, busy
 - [ ] **TOOLS** (`briefs/tools.md`, fast) shapes, unit cell, clipping, move, superposition, transforms, the state tree
 - [ ] **EXTHOST** (`briefs/exthost.md`, strong) lazy stubs, the engine hook, extension session kinds, the places' models
-- [ ] **ADAPTER** (`briefs/adapter.md`, fast) the real plugin in the Storybook with a fixture set; the MolViewSpec stories on it (after DATA's `data.load-mvs`)
+- [x] **ADAPTER** (`20b8feffa`) (`briefs/adapter.md`, fast) the real plugin in the Storybook with a fixture set; the MolViewSpec stories on it (after DATA's `data.load-mvs`)
 - [ ] GATE 2
 - [ ] **FIX** (`briefs/fix.md`, fast) `fixes.md`'s open items after stage B
 

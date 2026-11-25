@@ -7,7 +7,7 @@
     "declarationMap": false,
     "noEmit": true,
     "rootDir": "../../..",
-    "types": ["node", "vite/client"],
+    "types": ["node", "webxr", "vite/client"],
     "jsxImportSource": "@molstar/ui/dom"
   },
   "include": ["src/**/*", "_test/**/*"]

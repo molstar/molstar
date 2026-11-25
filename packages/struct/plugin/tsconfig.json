@@ -27,6 +27,9 @@
       "path": "../../plugin/headless"
     },
     {
+      "path": "../../seq/viewer"
+    },
+    {
       "path": "../../ui"
     }
   ],

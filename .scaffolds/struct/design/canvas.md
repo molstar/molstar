@@ -38,7 +38,7 @@ Every canvas setting is one or the other; the canvas settings card shows both, m
 | illumination on or off, its look (bounces, sky) | illumination's iteration budget per frame |
 | marking (highlight, select colors and strengths, dimming) | frame-rate cap, rendering while hidden |
 | clipping (near, far, the scene's radius factor) | XR on the toolbar (auto, always, never) |
-| projection and field of view | camera controls' speeds and inversions |
+| projection and field of view | camera controls' speeds and inversions; stereo (the viewer's hardware) |
 
 - **Marking in 3D**: the engine has one highlight mark and one select mark, each with one color; the plugin's
   highlight channels (interaction.md) share the highlight mark in 3D in v6 (priority picks what it shows), and their own
@@ -75,8 +75,8 @@ The card's quick rows are the items in bold; the rest is each section's form.
 | Fog | **on** (`cameraFog`, its intensity), with far clipping |
 | Illumination | **on** (`illumination.enabled`), denoise and its threshold, its look; its iteration budget is the device's |
 | Marking | highlight and select colors and strengths (`renderer.*Color`, `*Strength`), dim color and strength, edge colors, edge scale and strengths (`marking`), marker priority |
-| Camera | **projection** (perspective, orthographic), **field of view** (45°), stereo |
-| Clipping | radius (`cameraClipping.radius`), far, minimum near, the scene's radius factor |
+| Camera | **projection** (perspective, orthographic), **field of view** (45°); stereo is the device's |
+| Clipping | radius (`cameraClipping.radius`), far, minimum near, the scene's radius factor, the clip ghost (`clipGhost`: what clip objects remove, drawn faint) |
 
 Everything else in Canvas3D's props is the device's (multi-sampling, antialiasing and sharpening, transparency
 iterations, volume resolution scale, culling, draw lists, sphere raster, the trackball, pointer and interaction helpers,
@@ -244,7 +244,7 @@ export async function exampleCanvas(plugin: StructPlugin) {
     { size: { width: 180, height: 120, unit: 'mm', dpi: 600 } },
     { dryRun: true },
   );
-  // → { ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 48_217_680 } }
+  // → { ok: true, value: { width: 4252, height: 2835, tiles: 1, off: [], bytes: 149_480_811 } } (the peak: the frame, the PNG rows, the deflate)
   if (plan.ok && plan.value) console.log(plan.value.tiles);
 
   return png;
@@ -306,6 +306,7 @@ tiles).
 | `config.export.image.maxPixels` | 67,108,864 (8,192²; 256 MB as RGBA) | a bound on memory before rendering and encoding | a host's (16,384² is 1 GB) |
 | `config.export.tile.overlapPx` | 64 px (a floor; each effect's own kernel when wider) | occlusion's and outline's default kernels | per effect |
 | `config.export.tile.untileable` | `off` (the effect off for this render, one warning) | a large picture without bloom beats no picture | `refuse` (a host that must match the screen) |
+| `config.export.tile.maxTargetPx` | 0 (the device's render target) | the device decides when a frame tiles | a cap below it (the tiled tests' 4,096 and 256) |
 | `config.export.crop.minPx` | 32 px a side (the frame and the crop) | a box still grabbable and an image still an image | any |
 | `viewerSpec.export.preview.sidePx` | 512 px | a preview cheap enough to refresh | any |
 | `config.export.queue` | `wait` | one export at a time, none lost | `refuse` |

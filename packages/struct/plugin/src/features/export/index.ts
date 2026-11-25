@@ -1,0 +1,248 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The `export` feature (plugin › Canvas › Image, Export): `export.image`, the one image path (a screenshot, a preview,
+// a video frame, `StructView.image()`, a headless render), with its dry run returning the `ExportPlan`; and
+// `plugin.models.export`, the export card's view state. The rendering and the encoders load with the first image.
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand, StructModels } from '../../commands/types.js';
+import { optional } from '../../models/scene-edit.js';
+import { codedError } from '../../reporting/errors.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { type ExportPlan, type ImageRequest, type ImageResult, isRefusal, type PlanEnv, resolvePlan } from './plan.js';
+
+export type { ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './plan.js';
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    'export.image': Cmd<ImageRequest, ImageResult>;
+  }
+  interface StructDryRunTable {
+    'export.image': ExportPlan;
+  }
+}
+
+declare module '../../commands/types.js' {
+  interface StructModels {
+    /** The export card's view state (plugin › Canvas › Export): never saved. */
+    readonly export: ExportModel;
+  }
+}
+
+export type ExportOutput = 'image' | 'animation';
+export type ExportPreview = 'idle' | 'rendering' | 'settled' | 'stale';
+export interface ExportQueue {
+  readonly running?: { readonly label: string; readonly done: number; readonly of: number; readonly unit: 'tiles' };
+  readonly waiting: readonly string[];
+}
+
+/** `plugin.models.export`: the request being edited, its resolution (the dry run), the preview's state, the queue. */
+export class ExportModel {
+  readonly #request = new State<ImageRequest & { output: ExportOutput }>({ size: 'viewport', output: 'image' });
+  readonly #plan = new State<ExportPlan | ExportRefusal | undefined>(undefined);
+  readonly #preview = new State<ExportPreview>('idle');
+  readonly #queue = new State<ExportQueue>({ waiting: [] });
+  readonly request: ReadonlyState<ImageRequest & { output: ExportOutput }> = this.#request.asReadonly;
+  readonly plan: ReadonlyState<ExportPlan | ExportRefusal | undefined> = this.#plan.asReadonly;
+  readonly preview: ReadonlyState<ExportPreview> = this.#preview.asReadonly;
+  readonly queue: ReadonlyState<ExportQueue> = this.#queue.asReadonly;
+  #edited = false;
+
+  constructor(private readonly env: () => PlanEnv) {}
+
+  /**
+   * A request resolved, not rendered: the dry run's path that needs no view (`export.image`'s `when` blocks a run, and
+   * with it a dry run, without one).
+   */
+  resolve(request: ImageRequest): ExportPlan | ExportRefusal {
+    const plan = resolvePlan(request, this.env());
+    return isRefusal(plan)
+      ? { refused: plan.message, code: plan.code, ...(plan.data ? { data: plan.data } : {}) }
+      : plan;
+  }
+
+  /** The card's edit: the request changed and resolved again (the dry run); a settled preview goes stale. */
+  edit(patch: Partial<ImageRequest> & { output?: ExportOutput }) {
+    this.#edited = true;
+    this.#request.set({ ...this.#request.value, ...patch });
+    this.refresh();
+    if (this.#preview.value === 'settled') this.#preview.set('stale');
+  }
+
+  /** @internal Resolved again: the look or the view's size changed what the request resolves to. */
+  refresh() {
+    if (this.#edited) this.#plan.set(this.resolve(this.#request.value));
+  }
+
+  /** @internal The preview's state, written by the viewer's preview (the same path at its side). */
+  setPreview(state: ExportPreview) {
+    this.#preview.set(state);
+  }
+
+  /** @internal The queue, written by the runs. */
+  setQueue(q: ExportQueue) {
+    this.#queue.set(q);
+  }
+}
+
+export interface ExportRefusal {
+  readonly refused: string;
+  readonly code: string;
+  readonly data?: object;
+}
+
+const DefaultView = 'main';
+const Models = new WeakMap<object, ExportModel>();
+
+/** What resolving reads: the view's size and the device's render target when a view is attached. */
+function planEnv(ctx: StructFeatureContext): PlanEnv {
+  const view = ctx.views.value[0];
+  const c = ctx.engine.canvas3d;
+  const limits = c?.graphics.resources.limits;
+  const cam = (ctx.models as { camera?: StructModels['camera'] }).camera?.view(DefaultView).value;
+  return {
+    config: ctx.config,
+    look: ctx.models.canvas.look(DefaultView).value,
+    ...(cam
+      ? {
+          camera: {
+            distance: Math.hypot(...cam.position.map((x, i) => x - cam.target[i])),
+            radius: cam.radius,
+            near: cam.near,
+            fov: (cam.fov * Math.PI) / 180,
+            mode: cam.projection,
+          },
+        }
+      : {}),
+    ...(view ? { viewSize: view.size.value } : {}),
+    ...(limits ? { maxTarget: Math.min(limits.maxRenderbufferSize, limits.maxTextureSize) } : {}),
+  };
+}
+
+/** The `export.image` runs in flight, the lane's (an output takes the lane: one at a time, in order). */
+const exportRuns = (ctx: StructFeatureContext) =>
+  ctx.commands.runs.value.filter((r) => r.command.id === 'export.image');
+
+export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
+  const model = Models.get(ctx.config)!;
+  const busy = { message: 'An image is being exported', code: 'struct.export.busy' };
+
+  const image: StructCommand<ImageRequest, ImageResult> = {
+    id: 'export.image',
+    title: 'Export image',
+    category: 'Export',
+    effect: 'output',
+    view: true,
+    params: () => ({
+      view: optional(PD.Text(DefaultView)),
+      size: PD.Value<ImageRequest['size']>('viewport'),
+      crop: optional(PD.Value<NonNullable<ImageRequest['crop']>>('none')),
+      transparent: optional(PD.Boolean(false)),
+      overlays: optional(PD.Value<NonNullable<ImageRequest['overlays']>>({})),
+      format: optional(PD.Select('png', PD.arrayToOptions(['png', 'jpeg', 'webp', 'rgba'] as const))),
+      quality: optional(PD.Numeric(0.92, { min: 0, max: 1 })),
+    }),
+    // headless a dry run is `models.export.resolve` (the manager asks `when` of a dry run too); a second export waits
+    // in the lane (`config.export.queue: 'wait'`) or is blocked while one is in flight (`refuse`)
+    when: () =>
+      !ctx.engine.canvas3d
+        ? { message: 'No view is attached', code: 'struct.view.none' }
+        : ctx.config.export.queue === 'refuse' && exportRuns(ctx).length
+          ? busy
+          : true,
+    check: (args) => {
+      const plan = resolvePlan(args as unknown as ImageRequest, planEnv(ctx));
+      return isRefusal(plan) ? plan : undefined;
+    },
+    async dryRun(args) {
+      const plan = resolvePlan(args, planEnv(ctx));
+      if (isRefusal(plan)) throw codedError(plan.code as `struct.${string}`, plan.message);
+      return plan;
+    },
+    async run(args, _ctx, signal, options) {
+      if ((args.view ?? DefaultView) !== DefaultView)
+        throw codedError('struct.view.not-found', `No view '${args.view}'`);
+      const canvas3d = ctx.engine.canvas3d;
+      if (!canvas3d) throw codedError('struct.view.none', 'No view is attached');
+      // resolved when it starts: the look and the view may have changed while it waited in the lane
+      const plan = resolvePlan(args, planEnv(ctx));
+      if (isRefusal(plan)) throw codedError(plan.code as `struct.${string}`, plan.message);
+      const label = `Image ${plan.width} × ${plan.height}`;
+      const { renderImage } = await import('./render.js');
+      try {
+        const r = await renderImage(
+          args,
+          plan,
+          {
+            ...planEnv(ctx),
+            canvas3d,
+            onTile: (done, of) => {
+              model.setQueue({ ...model.queue.value, running: { label, done, of, unit: 'tiles' } });
+              options.onProgress?.({ current: done, max: of, label: `Rendering ${done + 1} of ${of} tiles` });
+            },
+            warn: (off) =>
+              ctx.report({
+                code: 'struct.export.effects-off',
+                severity: 'warning',
+                message: `Turned off for a tiled image: ${off.join(', ')}`,
+              }),
+          },
+          signal,
+        );
+        return {
+          data: r.image,
+          changed: false,
+          message: `${r.width} × ${r.height}${r.tiles > 1 ? `, ${r.tiles} tiles` : ''}`,
+        };
+      } finally {
+        model.setQueue({ waiting: model.queue.value.waiting });
+      }
+    },
+  };
+  return [image];
+}
+
+export const ExportFeature: StructFeature = {
+  id: 'export',
+  title: 'Export',
+  depends: ['canvas'],
+  models(ctx) {
+    const model = new ExportModel(() => planEnv(ctx));
+    Models.set(ctx.config, model);
+    return { export: model };
+  },
+  commands: exportCommands,
+  init(ctx) {
+    const model = Models.get(ctx.config)!;
+    // the plan follows what it reads: the look (tiles' effects and overlap) and the view (its size, the device)
+    let sizes: { unsubscribe(): void }[] = [];
+    const subs = [
+      // the waiting exports: the lane's queued runs of `export.image`
+      ctx.commands.runs.subscribe(() => {
+        const waiting = exportRuns(ctx)
+          .filter((r) => r.status === 'queued')
+          .map((r) => `Export image ${r.id}`);
+        const now = model.queue.value;
+        if (waiting.join() !== now.waiting.join()) model.setQueue({ ...now, waiting });
+      }),
+      ctx.models.canvas.look(DefaultView).subscribe(() => model.refresh()),
+      ctx.views.subscribe((views) => {
+        for (const s of sizes) s.unsubscribe();
+        sizes = views.map((v) => v.size.subscribe(() => model.refresh()));
+        model.refresh();
+      }),
+    ];
+    return () => {
+      for (const s of [...subs, ...sizes]) s.unsubscribe();
+      Models.delete(ctx.config);
+    };
+  },
+};
+
+export { ExportFeature as Export };

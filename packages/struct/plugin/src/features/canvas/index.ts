@@ -1,0 +1,280 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The `canvas` feature (plugin › Canvas › Look and device): the look per view (`plugin.models.canvas`, `canvas.set`
+// with the commit effect, a checkpoint level, the session's `look` per view), the background shown over it
+// (`canvas.set-shown-background`, a view effect, and `look.behavior.background-follows-ui`, off), the device's settings
+// (the `device` area of `plugin.models.settings`). Commands write the model; the model writes each attached view.
+
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Color } from '@molstar/core/util/color';
+import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand } from '../../commands/types.js';
+import { optional, Unchanged } from '../../models/scene-edit.js';
+import { codedError } from '../../reporting/errors.js';
+import { provideLooks } from '../../session/looks.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { DeviceParams, type DeviceSettings } from './device.js';
+import { type CanvasLook, type CanvasLookPatch, type ColorValue, engineLook, patchLook, sameLook } from './look.js';
+import { CanvasModel } from './model.js';
+
+export { CanvasModel } from './model.js';
+export type { CanvasLook, CanvasLookPatch, ColorValue } from './look.js';
+export type { DeviceSettings } from './device.js';
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    /** The look, by section: one undo step (a slider's gesture coalesced to one). */
+    'canvas.set': Cmd<{ view?: string; look: CanvasLookPatch }>;
+    /** Drawn over the look's background, never saved, no undo step; `null` draws the look's own. */
+    'canvas.set-shown-background': Cmd<{ view?: string; color: ColorValue | null }>;
+  }
+}
+
+declare module '../../commands/types.js' {
+  interface StructModels {
+    /** The look per view and the background shown over it (plugin › Canvas › Look and device). */
+    readonly canvas: CanvasModel;
+  }
+}
+
+declare module '../../behaviors/types.js' {
+  interface StructBehaviorTable {
+    /** Off: the shown background follows the UI theme (never saved: the look keeps its own). */
+    'look.behavior.background-follows-ui': { light: number; dark: number };
+  }
+}
+
+const DefaultView = 'main';
+/** A snapshot step's look: the engine's custom state key. */
+const LookStateKey = 'struct:canvas-look';
+const Sections = new Set(Object.keys(engineLook()));
+const Models = new WeakMap<object, CanvasModel>();
+
+const toColor = (c: ColorValue) => (typeof c === 'string' ? Color.fromHexStyle(c) : (c as number));
+
+/** `config.canvas.lookDefaults` as a look: the engine's, or a host's patch over it. */
+export function lookDefaults(ctx: Pick<StructFeatureContext, 'config'>): CanvasLook {
+  const d = ctx.config.canvas.lookDefaults;
+  return d === 'engine' ? engineLook() : patchLook(engineLook(), d);
+}
+
+/** A patch's sections and their items checked against the look's: an unknown name is refused with the allowed ones. */
+function patchProblem(patch: CanvasLookPatch) {
+  const look = engineLook() as unknown as Record<string, Record<string, unknown>>;
+  const code = 'struct.canvas.unknown-item';
+  for (const [section, items] of Object.entries(patch ?? {})) {
+    if (!Sections.has(section))
+      return { message: `No look item "${section}"`, code, field: 'look', data: { allowed: [...Sections] } };
+    for (const item of Object.keys((items as object) ?? {}))
+      if (!(item in look[section]))
+        return {
+          message: `No look item "${section}.${item}"`,
+          code,
+          field: 'look',
+          data: { allowed: Object.keys(look[section]) },
+        };
+  }
+  return undefined;
+}
+
+export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
+  const model = ctx.models.canvas;
+  const viewId = (args: { view?: string }) => {
+    const id = args.view ?? DefaultView;
+    if (id !== DefaultView) throw codedError('struct.view.not-found', `No view '${args.view}'`);
+    return id;
+  };
+
+  const set: StructCommand<{ view?: string; look: CanvasLookPatch }> = {
+    id: 'canvas.set',
+    title: 'Set the look',
+    category: 'Canvas',
+    effect: 'commit',
+    view: true,
+    coalesce: 'canvas.set',
+    params: () => ({ view: optional(PD.Text(DefaultView)), look: PD.Value<CanvasLookPatch>({}) }),
+    check: (args) => patchProblem((args as { look: CanvasLookPatch }).look),
+    async run(args) {
+      const id = viewId(args);
+      const now = model.look(id).value;
+      const next = patchLook(now, args.look);
+      if (sameLook(now, next)) return Unchanged('The look is already so');
+      model.setLook(id, next);
+      return { changed: true, message: 'Changed the look', label: 'Look' };
+    },
+  };
+
+  const setShown: StructCommand<{ view?: string; color: ColorValue | null }> = {
+    id: 'canvas.set-shown-background',
+    title: 'Show a background',
+    category: 'Canvas',
+    effect: 'view',
+    view: true,
+    params: () => ({ view: optional(PD.Text(DefaultView)), color: PD.Value<ColorValue | null>(null) }),
+    async run(args) {
+      const id = viewId(args);
+      const color = args.color === null ? undefined : toColor(args.color);
+      if (model.shownBackground(id).value === color) return Unchanged('That background is shown already');
+      model.setShown(id, color);
+      return { changed: true, message: color === undefined ? "The look's background" : 'Background shown' };
+    },
+  };
+
+  return [set, setShown];
+}
+
+/**
+ * `look.behavior.background-follows-ui` (off; a host's option, never in the default composition): the shown background
+ * follows `models.settings.uiTheme`; the look keeps its own, so the picture saved is the same for every viewer.
+ */
+export const BackgroundFollowsUi: StructBehavior<BehaviorParams<'look.behavior.background-follows-ui'>> = {
+  id: 'look.behavior.background-follows-ui',
+  label: 'Background follows the UI theme',
+  description: "Show a white background in a light UI and a black one in a dark UI, over the look's own",
+  params: { light: PD.Color(Color(0xffffff)), dark: PD.Color(Color(0x000000)) },
+  enabled: false,
+  triggers: [{ state: 'settings' }],
+  register(ctx, params) {
+    let p = params;
+    let theme: 'light' | 'dark' = 'light';
+    const show = () => void ctx.run('canvas.set-shown-background', { color: theme === 'dark' ? p.dark : p.light });
+    ctx.state<'light' | 'dark'>(
+      'settings',
+      (m) => m.settings.uiTheme,
+      (t) => {
+        theme = t;
+        show();
+      },
+    );
+    return {
+      update: (next) => {
+        p = next;
+        show();
+      },
+      // its runs end with it (the signal aborts): the look's own background shows again directly, as the command would
+      unregister: () => ctx.models.canvas.setShown(undefined, undefined),
+    };
+  },
+};
+
+/** The device's settings: their own area of the settings model. */
+const DeviceArea = 'device';
+
+export const CanvasFeature: StructFeature = {
+  id: 'canvas',
+  title: 'Canvas',
+  settings: DeviceParams,
+  settingsArea: DeviceArea,
+  models(ctx) {
+    const model = new CanvasModel(() => lookDefaults(ctx), DefaultView);
+    Models.set(ctx.config, model);
+    return { canvas: model };
+  },
+  commands: canvasCommands,
+  behaviors: [BackgroundFollowsUi],
+  init(ctx) {
+    const model = Models.get(ctx.config)!;
+    const { engine } = ctx;
+    const device = () => ({ ...PD.getDefaultValues(DeviceParams), ...ctx.settings[DeviceArea] }) as DeviceSettings;
+    // what writes a view loads with the first view (a plugin with no view never needs it); settle waits for it
+    let props: Promise<typeof import('./view-props.js')> | undefined;
+    let pending = 0;
+    const changed = new Set<() => void>();
+    const viewProps = <T>(f: (m: typeof import('./view-props.js')) => T) => {
+      pending += 1;
+      return (props ??= import('./view-props.js')).then(f).finally(() => {
+        pending -= 1;
+        for (const fn of changed) fn();
+      });
+    };
+    // the model writes the view: its look (over what the canvas has, so the device's props stay), the shown background
+    const draw = () => {
+      if (!engine.canvas3d) return;
+      void viewProps(({ propsOfLook }) => {
+        const c = engine.canvas3d;
+        if (!c) return;
+        const p = propsOfLook(model.look(DefaultView).value, c.props);
+        const shown = model.shownBackground(DefaultView).value;
+        if (shown !== undefined) p.renderer = { ...p.renderer, backgroundColor: Color(shown) };
+        c.setProps(p);
+      });
+    };
+    const applyDeviceNow = () => {
+      const v = ctx.views.value[0];
+      if (v) void viewProps(({ applyDevice }) => applyDevice(v.canvas.canvas3d, v.canvas.context, device()));
+    };
+    const offs: (() => void)[] = [
+      ctx.settle.add({
+        collect: (out) => {
+          if (pending) out.push({ kind: 'lazy', label: 'canvas: the look written to the view' });
+        },
+        onChange: (fn) => {
+          changed.add(fn);
+          return () => changed.delete(fn);
+        },
+      }),
+    ];
+    const sub = (s: { unsubscribe(): void }) => offs.push(() => s.unsubscribe());
+    sub(model.look(DefaultView).subscribe(draw));
+    sub(model.shownBackground(DefaultView).subscribe(draw));
+    let attached = 0;
+    sub(
+      ctx.views.subscribe((views) => {
+        if (views.length > attached) {
+          applyDeviceNow();
+          draw();
+        }
+        attached = views.length;
+      }),
+    );
+    // without the settings feature the device keeps its defaults
+    const settings = ctx.models.settings as typeof ctx.models.settings | undefined;
+    if (settings) sub(settings.group(DeviceArea).subscribe(applyDeviceNow));
+    offs.push(
+      ctx.checkpoint.add({
+        id: 'canvas',
+        revision: () => model.revision,
+        checkpoint: () => model.all(),
+        restore: (saved) => model.restore(saved as Readonly<Record<string, CanvasLook>>),
+      }),
+    );
+    // a snapshot step keeps the look (never the device) and shows it through the model
+    offs.push(
+      engine.state.registerCustomState(LookStateKey, {
+        get: () => model.all(),
+        set: (saved) => {
+          if (saved && typeof saved === 'object') model.restore(saved as Readonly<Record<string, CanvasLook>>);
+        },
+      }),
+    );
+    // the session's `look` per view: the look, never the device (plugin › Canvas › Look and device)
+    offs.push(
+      provideLooks(engine, {
+        read: () => model.all(),
+        apply: async (id, saved) => {
+          // an engine props object (a translated session): its look items only, the device's dropped
+          const look = isLook(saved)
+            ? patchLook(lookDefaults(ctx), saved)
+            : await viewProps(({ lookOfProps }) => lookOfProps(saved as never));
+          model.setLook(id, look);
+        },
+      }),
+    );
+    return () => {
+      for (const off of offs.reverse()) off();
+      Models.delete(ctx.config);
+    };
+  },
+};
+
+/** A look by section (a session of this plugin), not an engine props object (an older or translated one). */
+function isLook(v: unknown): v is CanvasLookPatch {
+  return !!v && typeof v === 'object' && 'background' in v && 'lighting' in v;
+}
+
+export { CanvasFeature as Canvas };

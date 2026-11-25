@@ -1,0 +1,78 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `plugin.models.canvas` (plugin › Canvas › Look and device): the look per view (the document's: committed by
+// `canvas.set`, undone, saved as the session's `look` per view) and the background shown over it (a view effect: never
+// saved, no undo step). A second view starts with a copy of the first's look.
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import type { CanvasLook } from './look.js';
+
+interface ViewLook {
+  readonly look: State<CanvasLook>;
+  readonly shown: State<number | undefined>;
+}
+
+export class CanvasModel {
+  private readonly views = new Map<string, ViewLook>();
+  private _revision = 0;
+
+  constructor(
+    private readonly initial: () => CanvasLook,
+    private readonly defaultView = 'main',
+  ) {}
+
+  private of(id = this.defaultView): ViewLook {
+    let v = this.views.get(id);
+    if (!v) {
+      const first = this.views.values().next().value as ViewLook | undefined;
+      v = {
+        look: new State(first ? first.look.value : this.initial()),
+        shown: new State<number | undefined>(undefined),
+      };
+      this.views.set(id, v);
+    }
+    return v;
+  }
+
+  /** The look of view `id` (default the main one): `StructView.canvas`. */
+  look(id?: string): ReadonlyState<CanvasLook> {
+    return this.of(id).look.asReadonly;
+  }
+
+  /** The background drawn over the look's own (`canvas.set-shown-background`), none when the look's shows. */
+  shownBackground(id?: string): ReadonlyState<number | undefined> {
+    return this.of(id).shown.asReadonly;
+  }
+
+  /** Raised by every change of a look: the checkpoint's level (plugin › History › Checkpoint). */
+  get revision() {
+    return this._revision;
+  }
+
+  setLook(id: string | undefined, look: CanvasLook) {
+    const v = this.of(id);
+    if (v.look.value === look) return;
+    this._revision += 1;
+    v.look.set(look);
+  }
+
+  setShown(id: string | undefined, color: number | undefined) {
+    this.of(id).shown.set(color);
+  }
+
+  /** Every view's look, by id: what the checkpoint and the session keep. */
+  all(): Readonly<Record<string, CanvasLook>> {
+    const out: Record<string, CanvasLook> = {};
+    for (const [id, v] of this.views) out[id] = v.look.value;
+    if (!this.views.size) out[this.defaultView] = this.of().look.value;
+    return out;
+  }
+
+  restore(looks: Readonly<Record<string, CanvasLook>>) {
+    for (const [id, look] of Object.entries(looks)) this.setLook(id, look);
+  }
+}

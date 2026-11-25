@@ -15,6 +15,7 @@ import { DefaultSceneConfig, type SceneConfig } from './models/scene-config.js';
 import { DefaultLookConfig, type LookConfig } from './models/look-config.js';
 import { DefaultSelectionConfig, type SelectionConfig } from './selection/config.js';
 import { type SessionConfig, SessionConfigDefaults } from './session/types.js';
+import { type CanvasConfig, DefaultCanvasConfig } from './features/canvas/config.js';
 import { type DataConfig, DataConfigDefaults } from './load/config.js';
 import { type InteractionConfig, InteractionConfigDefaults } from './events/config.js';
 
@@ -103,6 +104,7 @@ export type StructPluginConfig = CoreConfig &
   SelectionConfig &
   SessionConfig &
   LookConfig &
+  CanvasConfig &
   DataConfig &
   InteractionConfig;
 
@@ -139,6 +141,7 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     ...selection,
     ...SessionConfigDefaults(),
     ...DefaultLookConfig(),
+    ...DefaultCanvasConfig(),
     ...DataConfigDefaults(),
     // `config.interaction`: the selection's items (click mode, select granularity) and the interaction's, one area
     events: interaction.events,
