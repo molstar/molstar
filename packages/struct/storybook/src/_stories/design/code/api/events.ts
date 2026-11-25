@@ -67,6 +67,12 @@ export interface CommandRunEvent {
 }
 
 export interface LoadEvent {
+  /** Who asked: a behavior's runs on it carry it. */
+  origin: StructOrigin;
+  /** The scene was empty before it. */
+  first: boolean;
+  /** It set the camera itself (a session, a MolViewSpec file with a camera). */
+  camera: boolean;
   made: readonly { ref: Ref; kind: string }[];
   skipped: readonly { what: string; reason: string }[];
   issues: readonly StructIssue[];

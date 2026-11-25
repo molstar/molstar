@@ -23,7 +23,8 @@ import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
-import type { AssetReadSeam, StructStorage } from './engine/ports.js';
+import type { AssetReadSeam, StructClock, StructStorage } from './engine/ports.js';
+import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import { Camera } from './features/camera/index.js';
 import { Component } from './features/component/index.js';
@@ -36,6 +37,12 @@ import type { StructPreset } from './features/look/presets.js';
 import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
 import { Structure } from './features/structure/index.js';
+import { Focus } from './features/focus/index.js';
+import { Measurement } from './features/measurement/index.js';
+import { Selection } from './features/selection/index.js';
+import { QueryLanguages } from './selection/languages.js';
+import { Snapshots } from './features/snapshots/index.js';
+import { Session } from './session/index.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
@@ -78,7 +85,14 @@ export interface StructFeatureContext extends StructExtensionContext {
      * function removes it.
      */
     finish(work: (signal: AbortSignal) => Promise<void>): () => void;
+    /** Runs `work` with the lane run's reads judged in a narrower scope (an open's: its file's), never a wider one. */
+    narrow<T>(scope: RunScope, work: () => Promise<T>): Promise<T>;
   };
+  /**
+   * The plugin's commands: what a feature runs on a person's or a link's behalf (a step's on-load links), and how a lane
+   * command composes others (a `group` joined by its run's own signal, plugin › Commands).
+   */
+  readonly commands: StructCommandManager;
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
   /** The bridge's write of each engine update (plugin › Engine bridge): what derived models follow. */
@@ -87,8 +101,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly settle: { add(source: SettleSource): () => void };
   /** The composed built-in features, in order: what the settings part reads the areas from (their `settings`). */
   readonly composed: readonly StructFeature[];
-  /** The plugin's commands: a lane command composes others in a `group` joined by its signal (plugin › Commands). */
-  readonly commands: Pick<StructCommandManager, 'group'>;
+  /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
+  readonly clock: StructClock;
 }
 
 /**
@@ -130,6 +144,8 @@ export interface StructFeature {
   readonly presets?: readonly StructPreset[];
   /** Wiring, awaited before creation resolves; returns its disposal. */
   init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
+  /** What it brings to the session (plugin › Session): the transformers it builds through, its kinds, v5 translators. */
+  readonly session?: FeatureSession;
 }
 
 /**
@@ -210,7 +226,24 @@ export function featureWithOptions<O extends object>(
 /** Everything built in. The areas' features join this list at their merges. */
 export function DefaultStructPluginSpec(): StructPluginSpec {
   return {
-    features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera, Look],
+    features: [
+      Core,
+      Security,
+      Settings,
+      Data,
+      Scene,
+      Structure,
+      Component,
+      Representation,
+      Camera,
+      QueryLanguages,
+      Selection,
+      Focus,
+      Measurement,
+      Session,
+      Snapshots,
+      Look,
+    ],
     extensions: [],
   };
 }
@@ -229,9 +262,11 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Component,
       Representation,
       Camera,
+      Session,
+      Snapshots,
       Look.with({ wrapped: false }),
     ],
   };
 }
 
-export { Core, Security, Settings };
+export { Core, Focus, Measurement, QueryLanguages, Security, Selection, Settings };

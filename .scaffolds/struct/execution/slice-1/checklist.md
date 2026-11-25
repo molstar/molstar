@@ -15,9 +15,11 @@
 - [x] **FIX** (`f9ca7f69e`, `45e03868e`) (`briefs/fix.md`, fast) `fixes.md`'s open items after stage A
 
 <!-- Stage B: the areas (waves 3–6) -->
-- [ ] **SESS** (`briefs/sess.md`, strong) the session tree, save, open, the v5 translator, snapshots, the link table
+- [x] **SESS** (`74973beb8`) (`briefs/sess.md`, strong) the session tree, save, open, the v5 translator, snapshots, the link table
 - [ ] **LOOK** (`briefs/look.md`, strong) presets, themes as providers, style layers, scene defaults
-- [ ] **SEL** (`briefs/sel.md`, strong) the selection model, the target reader, focus, named selections, measurements
+- [x] **SEL** (`145653331`) (`briefs/sel.md`, strong) the selection model, the target reader, focus, named selections, measurements
+- [x] **BEHAVIORS** (`8293ae605`) (`briefs/behaviors.md`, strong) first-class behaviors in the designs and the code mocks (the behaviors drift note, resolved); the built code's reactions listed
+- [ ] **BEHAVIORS-CODE** (`briefs/behaviors-code.md`, strong) the behavior registry, `plugin.behaviors`, `StructFeature.behaviors`, overrides by id; the built code's reactions (SCENE's, SECSTORE's, wave 3's) as behaviors; after wave 3 merges
 - [ ] **HOVER** (`briefs/hover.md`, strong) hover channels, marks, `plugin.events` complete, label lines
 - [ ] **DATA** (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
 - [ ] **CANVAS** (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling

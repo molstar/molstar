@@ -8,6 +8,7 @@
 // `@molstar/struct-viewer`, as declarations only: nothing here runs, and no package imports it. The code mocks in
 // `../examples/` compile against it. One file per area; the drafts each follows are named in its header.
 
+export * from './behaviors.js';
 export * from './canvas.js';
 export * from './commands.js';
 export * from './config.js';

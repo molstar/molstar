@@ -12,7 +12,7 @@ describe('targets a component reads', () => {
     expect(readTarget('ions')).toEqual({ select: { keyword: 'ion' } });
     expect(readTarget('all')).toEqual({ select: { all: true } });
     expect(readTarget('@abc')).toEqual({ select: { node: 'abc' } });
-    expect(readTarget('(sel.atom.all)')).toEqual({ select: { query: '(sel.atom.all)', language: 'mol-script' } });
+    expect(readTarget('(sel.atom.all)')).toEqual({ select: { query: '(sel.atom.all)', language: 'molscript' } });
   });
 
   it('a keyword no component type has is refused', () => {

@@ -18,6 +18,7 @@ import type {
   CommandRunOptions,
 } from '@molstar/ui/commands/types';
 import type { CommandManager } from '@molstar/ui/commands/manager';
+import type { BehaviorInfo, StructBehavior } from './behaviors.js';
 import type { CanvasLook, ExportPlan, ImageRequest, ImageResult } from './canvas.js';
 import type { SessionLevel } from './config.js';
 import type { StructureContents } from './scene.js';
@@ -180,6 +181,8 @@ export interface StructCommandTable {
   'session.export-mvs': Cmd<NoArgs, SavedFile>;
   'session.clear': Cmd<{ confirm?: boolean }>;
   'session.restore-light': Cmd<NoArgs, SessionOpenReport>;
+  /** The light restore's slot only (safe, view; debounced by the store): what `core.behavior.keep-light` runs. */
+  'session.keep-light': Cmd<NoArgs>;
   'session.share-link': Cmd<{ entry?: string; view?: boolean }, { url: string }>;
   'session.open-remote': Cmd<{ server?: string; id: string }, SessionOpenReport>;
   'session.save-remote': Cmd<{ server?: string; title?: string }, { id: string }>;
@@ -277,6 +280,8 @@ export interface StructCommandTable {
   // annotation
   'annotation.list': Cmd<{ structure: Ref }, readonly { id: string; title: string }[]>;
   'annotation.apply': Cmd<{ structure: Ref; id: string }>;
+  /** The offer once per structure in the run (`annotation.behavior.offer-on-load` runs it); view. */
+  'annotation.offer': Cmd<{ structure: Ref }>;
 
   // selection: the live selection is view; named selections commit.
   /** The group argument: set, add, remove, intersect. */
@@ -419,6 +424,8 @@ export interface StructCommandTable {
   'particles.set-options': Cmd<{ ref: Ref; mode?: 'loop' | 'palindrome' | 'once'; secondsPerPass?: number }>;
   'particles.set-unit-cell': Cmd<{ ref: Ref; visible?: boolean; color?: ColorInput; opacity?: number }>;
   /** A list read by tiles: follow the camera, particles per step, the cap drawn (0: none), occlusion culling. */
+  /** Each following list's tiles in the view's camera, within the budget; transient, unrecorded. */
+  'particles.stream-tiles': Cmd<{ view?: string }>;
   'particles.set-tiles': Cmd<{
     ref: Ref;
     follow?: boolean;
@@ -478,6 +485,8 @@ export interface StructCommandTable {
 
   // canvas: `set` is the look (commit); backend and XR are the device's.
   'canvas.set': Cmd<{ view?: string; look: CanvasLookPatch }>;
+  /** Drawn over the look's background, never saved, no undo step; `null` draws the look's own. */
+  'canvas.set-shown-background': Cmd<{ view?: string; color: ColorInput | null }>;
   'canvas.set-backend': Cmd<{ backend: 'auto' | 'webgpu' | 'webgl2' | 'webgl1' }>;
   'canvas.toggle-xr': Cmd<{ on: boolean }>;
 
@@ -509,8 +518,8 @@ export interface StructCommandTable {
 
   // settings (preferences; no undo step)
   'settings.get': Cmd<{ area?: string }, object>;
-  /** An area per group of the Settings page: `device`, `layout`, `keys`, a feature's group. */
-  'settings.set': Cmd<{ area: 'device' | 'layout' | 'keys' | (string & {}); values: object }>;
+  /** An area per group of the Settings page: `device`, `layout`, a feature's group (keys: `behavior.update`). */
+  'settings.set': Cmd<{ area: 'device' | 'layout' | (string & {}); values: object }>;
 
   // storage
   'storage.list': Cmd<NoArgs, readonly { store: string; id?: string; bytes: number; time: number }[]>;
@@ -518,6 +527,16 @@ export interface StructCommandTable {
   'storage.forget': Cmd<{ store: string; id?: string }>;
   /** Forget everything: the only one that asks. */
   'storage.clear': Cmd<{ confirm?: boolean }>;
+
+  // behavior (preferences; no undo step): the composition design, Behaviors
+  'behavior.list': Cmd<NoArgs, readonly BehaviorInfo[]>;
+  /** A host's behavior (code): never from a link or a session; its log line names the id. */
+  'behavior.register': Cmd<{ behavior: StructBehavior; params?: object }>;
+  'behavior.update': Cmd<{ id: string; params: object }>;
+  'behavior.set-enabled': Cmd<{ id: string; on: boolean }>;
+  'behavior.unregister': Cmd<{ id: string }>;
+  /** Back to the composition's on/off and params; no `id`: every behavior. */
+  'behavior.reset': Cmd<{ id?: string }>;
 
   // help
   'help.show': Cmd<{ topic?: string }>;

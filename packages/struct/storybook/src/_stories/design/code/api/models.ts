@@ -11,6 +11,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { HistoryModel } from '@molstar/ui/history/history-model';
 import type { LogModel } from '@molstar/ui/log/log-model';
+import type { BehaviorsModel } from './behaviors.js';
 import type { AnimationModel, CameraModel, DeviceSettings, ExportModel } from './canvas.js';
 import type { DragEvent, InputState } from './events.js';
 import type { AnnotationsModel, FormatsModel, LoadActionsModel, SessionSummaryModel } from './formats.js';
@@ -27,6 +28,8 @@ import type { LooksModel, RegistriesModel, ThemesModel } from './themes.js';
 export interface SettingsModel {
   readonly device: ReadonlyState<DeviceSettings>;
   group(area: string): ReadonlyState<Readonly<Record<string, unknown>>>;
+  /** The UI theme shown now: the viewer's preference, resolved by it; `light` headless. */
+  readonly uiTheme: ReadonlyState<'light' | 'dark'>;
 }
 
 /** Rows and players over engine cells. */
@@ -78,6 +81,8 @@ export interface StructModels {
   /** `@molstar/ui`'s `LogModel`, bounded by `config.reporting.log.max`. */
   readonly log: LogModel;
   readonly settings: SettingsModel;
+  /** The registered behaviors, in order. */
+  readonly behaviors: BehaviorsModel;
   readonly measurements: MeasurementsModel;
   readonly trajectory: TrajectoryModel;
   readonly animation: AnimationModel;

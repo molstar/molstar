@@ -31,7 +31,10 @@
     "./features/representation/_test/*": null,
     "./features/camera/_test/*": null,
     "./security/_test/*": null,
-    "./persistence/_test/*": null
+    "./persistence/_test/*": null,
+    "./selection/_test/*": null,
+    "./session/_test/*": null,
+    "./features/snapshots/_test/*": null
   },
   "files": [
     "lib",
@@ -50,6 +53,7 @@
     "@molstar/model": "workspace:*",
     "@molstar/plugin": "workspace:*",
     "@molstar/plugin-headless": "workspace:*",
+    "@molstar/query-language": "workspace:*",
     "@molstar/ui": "workspace:*",
     "rxjs": "catalog:",
     "tslib": "catalog:"

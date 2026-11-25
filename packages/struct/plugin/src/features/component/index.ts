@@ -33,11 +33,12 @@ import {
   type ComponentType,
   compileAddress,
   componentKey,
+  componentTargetOf,
   readTarget,
+  type ScriptExpression,
   type Target,
   type TargetInput,
   targetFromTags,
-  targetOfType,
   targetTag,
   withoutTargetTag,
 } from './target.js';
@@ -79,9 +80,7 @@ interface ComponentParams {
 
 /** A component node's target: its tag, else what its params give back. */
 export function componentTarget(engine: PluginContext, ref: Ref): Target | undefined {
-  const cell = engine.state.data.cells.get(ref);
-  if (!cell || cell.transform.transformer !== StructureComponent) return undefined;
-  return targetFromTags(cell.transform.tags) ?? targetOfType((cell.transform.params as ComponentParams).type);
+  return componentTargetOf(engine, ref);
 }
 
 /** The structures a target applies to (F-STRUCT-8): those it or the call names, else the current ones. */
@@ -92,21 +91,39 @@ export function targetStructures(scene: StructSceneModel, target: Target, named?
   return refs;
 }
 
-/** A node's target compiled, or the component type of `address`. */
-export function compileTarget(engine: PluginContext, address: Address): ComponentType {
-  return compileAddress(address, (ref) => {
-    const t = engine.state.data.cells.get(ref)?.transform.transformer.id;
-    if (t === EngineTransformers.structureFromModel || t === EngineTransformers.structureFromTrajectory) {
-      return 'structure';
-    }
-    return componentTarget(engine, ref);
-  });
+/** A node's target compiled, or the component type of `address`; `other` compiles the target reader's forms. */
+export function compileTarget(
+  engine: PluginContext,
+  address: Address,
+  other?: (address: Address) => ScriptExpression,
+): ComponentType {
+  return compileAddress(
+    address,
+    (ref) => {
+      const t = engine.state.data.cells.get(ref)?.transform.transformer.id;
+      if (t === EngineTransformers.structureFromModel || t === EngineTransformers.structureFromTrajectory) {
+        return 'structure';
+      }
+      return componentTarget(engine, ref);
+    },
+    other,
+  );
+}
+
+/** The target reader's compile, for what a component holds (addresses, other languages, extensions' keywords). */
+const readerCompile = (ctx: StructFeatureContext) => (address: Address) => ctx.targets.compile(address);
+
+/** A target param read: text through the target reader, live parts read now (a component never holds them). */
+export function readHeldTarget(ctx: StructFeatureContext, input: TargetInput): Target {
+  return ctx.targets.snapshot(readTarget(input, (text) => ctx.targets.read(text)));
 }
 
 /** What a component selects: its target less the hidden contents (F-COMP-5). */
-function compileLess(engine: PluginContext, address: Address, hidden: readonly HiddenContent[]): ComponentType {
-  if (hidden.length === 0) return compileTarget(engine, address);
-  return compileTarget(engine, { combine: 'subtract', of: [address, ...hidden.map((h) => h.select as Address)] });
+function compileLess(ctx: StructFeatureContext, address: Address, hidden: readonly HiddenContent[]): ComponentType {
+  const other = readerCompile(ctx);
+  if (hidden.length === 0) return compileTarget(ctx.engine, address, other);
+  const less: Address = { combine: 'subtract', of: [address, ...hidden.map((h) => h.select as Address)] };
+  return compileTarget(ctx.engine, less, other);
 }
 
 const hiddenIn = (engine: PluginContext, structure: Ref) =>
@@ -123,7 +140,7 @@ export async function ensureComponents(
 ): Promise<{ refs: Ref[]; added: Ref[] }> {
   const { engine } = ctx;
   const scene = ctx.models.scene;
-  const target = readTarget(input);
+  const target = readHeldTarget(ctx, input);
   if ('node' in target.select) {
     const node = scene.get(target.select.node);
     if (node?.kind === 'component') return { refs: [node.id], added: [] };
@@ -131,20 +148,21 @@ export async function ensureComponents(
       return ensureComponents(ctx, { select: { all: true } }, { ...options, structures: [node.id] });
     throw codedError('struct.scene.not-found', `No component or structure '${target.select.node}'`);
   }
-  const key = componentKey(compileTarget(engine, target.select));
+  const other = readerCompile(ctx);
+  const key = componentKey(compileTarget(engine, target.select, other));
   const refs: Ref[] = [];
   const added: Ref[] = [];
   for (const structure of targetStructures(scene, target, options.structures)) {
     const existing = scene
       .children(structure, 'components')
-      .value.find((c) => componentKey(compileTarget(engine, componentTarget(engine, c.id)!.select)) === key);
+      .value.find((c) => componentKey(compileTarget(engine, componentTarget(engine, c.id)!.select, other)) === key);
     if (existing) {
       refs.push(existing.id);
       continue;
     }
     const tag = targetTag(target);
     const params: ComponentParams = {
-      type: compileLess(engine, target.select, hiddenIn(engine, structure)),
+      type: compileLess(ctx, target.select, hiddenIn(engine, structure)),
       nullIfEmpty: ctx.config.scene.switch.emptyComponents === 'remove',
       label: options.label ?? '',
     };
@@ -214,19 +232,21 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
     }),
     async run(args) {
       nodeOf(scene(), args.ref, ['component'], 'component');
-      if (args.target === undefined) {
+      // without a target, by the selection where it is composed (plugin › Selection)
+      const input = args.target ?? ('selection' in ctx.models ? 'selection' : undefined);
+      if (input === undefined) {
         throw codedError(
           'struct.component.no-target',
           'Nothing to modify by: give a target (the selection is not composed)',
         );
       }
       const current = componentTarget(engine, args.ref)!;
-      const by = readTarget(args.target);
+      const by = readHeldTarget(ctx, input);
       const next = modifyTarget(current, args.by, by);
       if (!next) return Unchanged(`The component already ${args.by === 'union' ? 'includes' : 'excludes'} it`);
       const cell = cellOf(engine, args.ref);
       const hidden = hiddenIn(engine, scene().structureOf(args.ref)!);
-      const params = { ...(cell.transform.params as ComponentParams), type: compileLess(engine, next.select, hidden) };
+      const params = { ...(cell.transform.params as ComponentParams), type: compileLess(ctx, next.select, hidden) };
       const tag = targetTag(next);
       // the params and the target's tag in one edit
       const b = engine.build();
@@ -332,7 +352,7 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ structure: PD.Text(''), target: PD.Value<TargetInput>(''), visible: PD.Boolean(true) }),
     async run(args) {
       const node = nodeOf(scene(), args.structure, ['structure'], 'structure');
-      const content = contentOf(node.id, args.target);
+      const content = contentOf(ctx, node.id, args.target);
       const tags = cellOf(engine, node.id).transform.tags;
       const hidden = hiddenContents(tags);
       const key = JSON.stringify(content.select);
@@ -349,7 +369,7 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
         // read before the first rewrite: a component made without its tag (a builder's, a preset's) keeps its
         // target on the cell from now on, so what is shown again is its target, not "its target less the hidden"
         const target = componentTarget(engine, c.id)!;
-        b.to(c.id).update({ ...params, type: compileLess(engine, target.select, next) });
+        b.to(c.id).update({ ...params, type: compileLess(ctx, target.select, next) });
         const tag = targetTag(target);
         if (tag && !targetFromTags(cell.transform.tags)) b.to(c.id).tag(tag);
       }
@@ -371,7 +391,7 @@ function targetTags(tags: readonly string[] | undefined): string[] {
  * What `contents.set-visibility` hides: an Entities row (`@<structure>/entities/<entity>[/<chain>]`) as a query of its
  * entity or chain, or any target a component reads.
  */
-function contentOf(structure: Ref, input: TargetInput): HiddenContent {
+function contentOf(ctx: StructFeatureContext, structure: Ref, input: TargetInput): HiddenContent {
   const prefix = `@${structure}/entities/`;
   if (typeof input === 'string' && input.startsWith(prefix)) {
     const [entity, chain] = input.slice(prefix.length).split('/');
@@ -387,7 +407,7 @@ function contentOf(structure: Ref, input: TargetInput): HiddenContent {
       select: { expression: { head: { name: 'structure-query.generator.atom-groups' }, args } },
     };
   }
-  const target = readTarget(input);
+  const target = readHeldTarget(ctx, input);
   if ('node' in target.select) {
     throw codedError('struct.scene.not-found', `No entity or chain '${target.select.node}' in '${structure}'`);
   }

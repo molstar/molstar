@@ -1,0 +1,304 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The `measurement` feature (plugin › Measurements): a measurement addresses its atoms by bundle and structure (exact
+// atoms, never a query), made by the engine's measurement manager as scene nodes in their own group. Without points
+// it measures from the selection's additions, in the order added (F-MEAS-1): a range has no order the person chose.
+
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import { MultiStructureSelectionFromBundle } from '@molstar/plugin/state/transforms/structure/selection';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand } from '../../commands/types.js';
+import { Changed, cellOf, nodeOf, optional, removeCell, setCellVisible, Unchanged } from '../../models/scene-edit.js';
+import { codedError } from '../../reporting/errors.js';
+import { stableKey } from '../../selection/reader.js';
+import type { Ref, TargetInput } from '../../selection/types.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
+
+type Kind = 'distance' | 'angle' | 'dihedral' | 'label' | 'orientation' | 'plane';
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    'measurement.add-distance': Cmd<{ a?: TargetInput; b?: TargetInput }, { ref: Ref }>;
+    'measurement.add-angle': Cmd<{ a?: TargetInput; b?: TargetInput; c?: TargetInput }, { ref: Ref }>;
+    'measurement.add-dihedral': Cmd<
+      { a?: TargetInput; b?: TargetInput; c?: TargetInput; d?: TargetInput },
+      { ref: Ref }
+    >;
+    'measurement.add-label': Cmd<{ target?: TargetInput }, { ref: Ref }>;
+    'measurement.add-orientation': Cmd<{ target?: TargetInput }, { ref: Ref }>;
+    'measurement.add-plane': Cmd<{ target?: TargetInput }, { ref: Ref }>;
+    'measurement.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+    'measurement.remove': Cmd<{ ref: Ref }>;
+    'measurement.list': Cmd<Record<never, never>, readonly { ref: Ref; label: string; kind: string }[]>;
+    'measurement.set-options': Cmd<{ values: { distanceUnitLabel?: string; textColor?: number } }>;
+  }
+}
+
+const Points: Record<'distance' | 'angle' | 'dihedral', readonly ('a' | 'b' | 'c' | 'd')[]> = {
+  distance: ['a', 'b'],
+  angle: ['a', 'b', 'c'],
+  dihedral: ['a', 'b', 'c', 'd'],
+};
+
+const kindOf = (transformerId: string) => /structure-selections-(\w+)-3d$/.exec(transformerId)?.[1] as Kind | undefined;
+
+export function measurementCommands(ctx: StructFeatureContext): StructCommand[] {
+  const { engine, targets, config } = ctx;
+  const manager = () => engine.managers.structure.measurement;
+
+  const needs = (kind: string, n: number) =>
+    codedError(
+      'struct.measurement.needs-atoms',
+      `A ${kind} needs ${n} atom${n === 1 ? '' : 's'}`,
+      undefined,
+      undefined,
+      {
+        kind,
+        n,
+      },
+    );
+
+  /** One atom a point names (in one structure). */
+  const atom = (kind: string, n: number, input: TargetInput): StructureElement.Loci => {
+    const r = targets.resolveLoci(input, { single: true });
+    if (isEmptyResolution(r)) notFound(targets, r);
+    const loci = [...r.loci.values()].find((l) => !StructureElement.Loci.isEmpty(l))!;
+    if (StructureElement.Loci.size(loci) !== 1) throw needs(kind, n);
+    return loci;
+  };
+
+  /** The points given, else the last atoms added to the selection, in order (F-MEAS-1). */
+  const points = (
+    kind: 'distance' | 'angle' | 'dihedral',
+    args: Partial<Record<'a' | 'b' | 'c' | 'd', TargetInput>>,
+  ) => {
+    const names = Points[kind];
+    const n = names.length;
+    if (names.some((k) => args[k] !== undefined)) {
+      return names.map((k) => {
+        if (args[k] === undefined) throw needs(kind, n);
+        return atom(kind, n, args[k]!);
+      });
+    }
+    const added = ctx.models.selection?.additionLoci() ?? [];
+    const last = added.slice(-n).map((a) => a.loci);
+    if (last.length === n && last.every((l) => StructureElement.Loci.size(l) === 1)) return last;
+    if (config.selection.measureFrom === 'additions-or-range' && kind === 'distance') {
+      // a range's first and last atoms
+      const parts = ctx.models.selection ? [...ctx.models.selection.parts.value.values()] : [];
+      if (parts.length === 1 && StructureElement.Loci.size(parts[0]) >= 2) {
+        const l = parts[0];
+        const first = StructureElement.Loci.firstElement(l);
+        const lastElement = l.elements[l.elements.length - 1];
+        const end = StructureElement.Loci(l.structure, [
+          { unit: lastElement.unit, indices: lastIndex(lastElement.indices) },
+        ]);
+        return [first, end];
+      }
+    }
+    throw needs(kind, n);
+  };
+
+  /** The whole target (default the selection) in one structure. */
+  const whole = (input: TargetInput | undefined) => {
+    const r = targets.resolveLoci(input ?? 'selection', { single: true });
+    if (isEmptyResolution(r)) notFound(targets, r);
+    return [...r.loci.values()].filter((l) => !StructureElement.Loci.isEmpty(l));
+  };
+
+  /** An existing measurement of this kind over these atoms (the same does not duplicate, F-MEAS-2). */
+  const existing = (kind: Kind, locis: readonly StructureElement.Loci[]): Ref | undefined => {
+    const key = stableKey(locis.map((l) => StructureElement.Bundle.fromLoci(l)));
+    const state = engine.state.data;
+    for (const cell of state.cells.values()) {
+      if (cell.transform.transformer !== MultiStructureSelectionFromBundle) continue;
+      const selections = (cell.transform.params as { selections: { bundle: unknown }[] }).selections;
+      if (stableKey(selections.map((s) => s.bundle)) !== key) continue;
+      for (const child of state.tree.children.get(cell.transform.ref)?.values() ?? []) {
+        if (kindOf(state.cells.get(child)?.transform.transformer.id ?? '') === kind) return child;
+      }
+    }
+    return undefined;
+  };
+
+  const added = async (
+    kind: Kind,
+    locis: readonly StructureElement.Loci[],
+    make: () => Promise<{ representation: { ref: string } } | undefined>,
+  ) => {
+    const was = existing(kind, locis);
+    if (was) return { ...Unchanged(`The ${kind} is already measured`), data: { ref: was } };
+    const r = await make();
+    // the engine's manager reports nothing when its update fails (a label with no font in Node): said here
+    const cell = r && engine.state.data.cells.get(r.representation.ref);
+    if (!cell || cell.status !== 'ok') {
+      const reason = cell?.errorText ?? 'the engine made no measurement';
+      throw codedError('struct.measurement.failed', `The ${kind} could not be made: ${reason}`, reason);
+    }
+    return { ...Changed(`Added a ${kind}`), data: { ref: r.representation.ref } };
+  };
+
+  const pointParams = (names: readonly string[]) => () =>
+    Object.fromEntries(names.map((k) => [k, optional(PD.Value<TargetInput>(''))]));
+  const pointCheck = (names: readonly string[]) => (args: Record<string, unknown>) => {
+    for (const k of names) {
+      const refusal = targetRefusal(targets, args[k] as TargetInput | undefined, { single: true, field: k });
+      if (refusal) return refusal;
+    }
+    return undefined;
+  };
+
+  const distance: StructCommand<{ a?: TargetInput; b?: TargetInput }, { ref: Ref }> = {
+    id: 'measurement.add-distance',
+    title: 'Measure distance',
+    category: 'Measurement',
+    effect: 'commit',
+    reshapesScene: true,
+    params: pointParams(Points.distance),
+    check: pointCheck(Points.distance),
+    async run(args) {
+      const [a, b] = points('distance', args);
+      return added('distance', [a, b], () => manager().addDistance(a, b));
+    },
+  };
+
+  const angle: StructCommand<{ a?: TargetInput; b?: TargetInput; c?: TargetInput }, { ref: Ref }> = {
+    id: 'measurement.add-angle',
+    title: 'Measure angle',
+    category: 'Measurement',
+    effect: 'commit',
+    reshapesScene: true,
+    params: pointParams(Points.angle),
+    check: pointCheck(Points.angle),
+    async run(args) {
+      const [a, b, c] = points('angle', args);
+      return added('angle', [a, b, c], () => manager().addAngle(a, b, c));
+    },
+  };
+
+  const dihedral: StructCommand<{ a?: TargetInput; b?: TargetInput; c?: TargetInput; d?: TargetInput }, { ref: Ref }> =
+    {
+      id: 'measurement.add-dihedral',
+      title: 'Measure dihedral',
+      category: 'Measurement',
+      effect: 'commit',
+      reshapesScene: true,
+      params: pointParams(Points.dihedral),
+      check: pointCheck(Points.dihedral),
+      async run(args) {
+        const [a, b, c, d] = points('dihedral', args);
+        return added('dihedral', [a, b, c, d], () => manager().addDihedral(a, b, c, d));
+      },
+    };
+
+  const wholeCommand = (
+    kind: 'label' | 'orientation' | 'plane',
+    title: string,
+    make: (locis: StructureElement.Loci[]) => Promise<{ representation: { ref: string } } | undefined>,
+  ): StructCommand<{ target?: TargetInput }, { ref: Ref }> => ({
+    id: `measurement.add-${kind}`,
+    title,
+    category: 'Measurement',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({ target: optional(PD.Value<TargetInput>('selection')) }),
+    check: (args) => targetRefusal(targets, (args.target as TargetInput | undefined) ?? 'selection', { single: true }),
+    async run(args) {
+      const locis = whole(args.target);
+      return added(kind, locis, () => make(locis));
+    },
+  });
+
+  const label = wholeCommand('label', 'Add label', (l) => manager().addLabel(l[0]));
+  const orientation = wholeCommand('orientation', 'Add orientation', (l) => manager().addOrientation(l));
+  const plane = wholeCommand('plane', 'Add plane', (l) => manager().addPlane(l));
+
+  const measurementNode = (ref: Ref) => nodeOf(ctx.models.scene, ref, ['measurement'], 'measurement');
+
+  const setVisibility: StructCommand<{ ref: Ref; visible: boolean }> = {
+    id: 'measurement.set-visibility',
+    title: 'Set measurement visibility',
+    category: 'Measurement',
+    effect: config.scene.visibilityUndoable ? 'commit' : 'view',
+    params: () => ({ ref: PD.Text(''), visible: PD.Boolean(true) }),
+    async run(args) {
+      const node = measurementNode(args.ref);
+      if (!setCellVisible(engine, args.ref, args.visible)) {
+        return Unchanged(`'${node.label}' is already ${args.visible ? 'shown' : 'hidden'}`);
+      }
+      return Changed(`${args.visible ? 'Shown' : 'Hidden'} '${node.label}'`);
+    },
+  };
+
+  const remove: StructCommand<{ ref: Ref }> = {
+    id: 'measurement.remove',
+    title: 'Remove measurement',
+    category: 'Measurement',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({ ref: PD.Text('') }),
+    async run(args) {
+      const node = measurementNode(args.ref);
+      // its atoms' selection cell goes with it
+      const parent = cellOf(engine, args.ref).transform.parent;
+      const owner = engine.state.data.cells.get(parent)?.transform.transformer === MultiStructureSelectionFromBundle;
+      await removeCell(engine, owner ? parent : args.ref);
+      return Changed(`Removed '${node.label}'`);
+    },
+  };
+
+  const list: StructCommand<object, readonly { ref: Ref; label: string; kind: string }[]> = {
+    id: 'measurement.list',
+    title: 'List measurements',
+    category: 'Measurement',
+    effect: 'read',
+    safe: true,
+    async run() {
+      const data = ctx.models.scene.roots.value
+        .filter((n) => n.kind === 'measurement')
+        .map((n) => ({
+          ref: n.id,
+          label: n.label,
+          kind: kindOf(engine.state.data.cells.get(n.id)?.transform.transformer.id ?? '') ?? 'measurement',
+        }));
+      return { data, message: `${data.length} measurement${data.length === 1 ? '' : 's'}` };
+    },
+  };
+
+  const setOptions: StructCommand<{ values: { distanceUnitLabel?: string; textColor?: number } }> = {
+    id: 'measurement.set-options',
+    title: 'Measurement options',
+    category: 'Measurement',
+    effect: 'commit',
+    params: () => ({ values: PD.Value<{ distanceUnitLabel?: string; textColor?: number }>({}) }),
+    async run(args) {
+      const now = manager().state.options;
+      const next = { ...now, ...args.values } as typeof now;
+      if (next.distanceUnitLabel === now.distanceUnitLabel && next.textColor === now.textColor) {
+        return Unchanged('The options are already these');
+      }
+      await manager().setOptions(next);
+      return Changed('Measurement options set');
+    },
+  };
+
+  return [distance, angle, dihedral, label, orientation, plane, setVisibility, remove, list, setOptions];
+}
+
+function lastIndex<T extends number>(set: OrderedSet<T>): OrderedSet<T> {
+  return OrderedSet.ofSingleton(OrderedSet.max(set));
+}
+
+export const Measurement: StructFeature = {
+  id: 'measurement',
+  title: 'Measurements',
+  depends: ['selection'],
+  commands: measurementCommands,
+};

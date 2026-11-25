@@ -46,9 +46,10 @@ interface StructPluginSpec {
                                                           // (the sequence feature) by its stub
   extensions?: (StructExtension | LazyStructExtension)[]; // other packages' features, eager or lazy
   config?: StructPluginConfigPatch;   // `config.<area>.<item>`: a patch over `DefaultStructPluginConfig()`, every item
-                                      // optional at any depth (bindings, history, presets, session, security, …);
+                                      // optional at any depth (history, presets, session, security, …);
                                       // ports are options
-  overrides?: Record<string, null | object>;  // by part id: null removes, an object patches
+  overrides?: StructOverrides;        // by part id (a built-in feature, `<owner>.command.<id>`, a behavior's id):
+                                      // null removes, an object patches, a behavior with the same id replaces
   finalize?(engine: EnginePluginSpec): EnginePluginSpec;  // the last word on the composed engine spec
 }
 ```
@@ -140,7 +141,8 @@ interface StructFeature {
   labels?: LabelProvider[];           // hover label lines (interaction.md)
   events?: Record<string, EventDeclaration>;   // its events under plugin.events.ext[id] (events.md)
   properties?: CustomPropertyEntry[]; // custom properties it attaches on demand (scene-model.md)
-  init?(ctx: StructFeatureContext): void | (() => void);  // wiring; returns its disposal
+  behaviors?: StructBehavior[];       // what it does on its own, registered by default (Behaviors, below)
+  init?(ctx: StructFeatureContext): void | (() => void);  // wiring, never a reaction; returns its disposal
 }
 
 // A command: @molstar/ui's CommandDefinition plus what the plugin needs (commands.md has the semantics). One
@@ -217,6 +219,7 @@ interface LazyStructExtension {
     commands?: Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>[];
     owns?: { formats?: string[]; fileExtensions?: string[]; sniff?(head: Uint8Array): boolean;
              sessionKinds?: string[]; transformers?: string[] };
+    behaviors?: Pick<StructBehavior, 'id' | 'label'>[];  // registered when it loads; overrides checked against these
   };
   load(): Promise<StructExtension>;
   preload?: boolean;
@@ -239,6 +242,266 @@ interface LazyStructViewerExtension {
   extensions are composed, overridden, left out and tested the same way.
 - **Two ways to the engine**: `engine` is the declarative registry part (as a feature's), `engineHook` the imperative
   escape hatch; [plugin-context.md](plugin-context.md) and [extensions.md](extensions.md) use the same names.
+
+### Behaviors: what the plugin does on its own
+
+The author (2026-11-25): "first class behaviors that have the register/update/unregister semantics, and not
+"hardcoded features" .. the features could still be an abstraction over the behaviors in a way." **A behavior wires a
+trigger (an event, a state, a gesture, a key) to an effect (a command)**, with params; it is registered, updated and
+unregistered at run time, listed, switched off and replaced by id. Whatever the plugin does that nobody asked for in
+the moment (frame the first load, follow the camera with tiles, run a click's command) is one.
+
+```ts
+// @molstar/struct-plugin
+interface StructBehavior<P extends object = object> {
+  id: string;                         // `<owner>.behavior.<name>`: 'camera.behavior.frame-on-load'
+  label: string;                      // 'Frame the first load': the Settings row and the log's name for it
+  description?: string;
+  params: PD.For<P>;                  // its params, each with its default: the Settings form, checked on update
+  enabled?: boolean;                  // its default on/off (on when omitted)
+  triggers: BehaviorTrigger[];        // declared: listed ("Runs on: a load"), and the only streams its context opens
+  explain?(params: P): { trigger: string; label: string }[];   // what it does per trigger, for Help ('canvas.click
+                                                               // in Interact': 'Focus'); a replacement gives its own
+  register(ctx: StructBehaviorContext, params: P): BehaviorHandle<P>;
+}
+interface BehaviorHandle<P> {
+  update(params: P): void;            // new params while registered (checked before, by the plugin)
+  unregister(): void;                 // the plugin ends its subscriptions and in-flight runs itself (Edge cases)
+}
+
+type BehaviorTrigger =
+  | { event: StructEventKind | `ext.${string}.${string}` }   // an occurrence of plugin.events (events.md)
+  | { state: keyof StructModels }                            // a state of a model: what is (events.md)
+  | { gesture: string }               // a pointer gesture before its event: '<surface>.<gesture>', '*.click', '*'
+  | { key: string };                  // a key in a keymap scope ('global', 'canvas', 'panel:<tab>', '*')
+
+interface StructBehaviorContext {
+  readonly id: string;
+  readonly models: StructModels;      // read-only, as a host's
+  readonly signal: AbortSignal;       // aborted by unregister
+  // Each opens one declared trigger, checked against `triggers`; the plugin owns the subscription (ended by
+  // unregister, a throw caught) and filters by the declared pattern.
+  event<K extends StructEventKind>(kind: K, fn: (e: EventOf<K>) => void): void;
+  event(kind: `ext.${string}.${string}`, fn: (e: unknown) => void): void;     // a declared extension event
+  state<T>(model: keyof StructModels, select: (models: StructModels) => ReadonlyState<T>, fn: (value: T) => void): void;
+                                      // `model` a declared one; `select` reads within it
+  gesture(pattern: string, fn: (g: GestureInput) => string | undefined): void;  // a declared pattern; returns the
+                                                                              // command it started: it took the gesture
+  key(scope: string, fn: (k: KeyInput) => string | undefined): void;          // a declared scope; likewise for a key
+  run: StructCommandManager['run'];   // its effects: commands, with the trigger's origin and depth (below)
+  group: StructCommandManager['group'];
+  report(issue: StructIssue): void;
+}
+```
+
+- **Effects are commands**, run through the context: recorded, undone or not by their effect, refused by `when` as any
+  run, the same in Node. A behavior never writes a model or the engine itself. Why: every change the plugin makes has
+  one path, one log and one undo rule, whoever asked.
+- **Triggers read `plugin.events` and `plugin.models` only**, plus the gesture and key streams the viewer forwards (a
+  gesture or a key reaches the behaviors before its event: the event then says the command that ran). A behavior opens
+  only the triggers it declared (`struct.behavior.undeclared-trigger` at register otherwise). Why: a host can read
+  what a behavior listens to without reading its code, and a behavior is as headless as the plugin.
+- **The origin of its runs** is the trigger's: a gesture's and a key's `person`; an event of a run, that run's origin
+  (a load's, a command's); a state's, the origin of the run whose step changed it, and `host` only for a change made
+  outside any run (the UI theme, a port). Never wider than what triggered it: a `safe` link run that changes a state
+  cannot make a behavior run an unsafe command as `host`. Why: a file or a link cannot widen what a behavior may do or
+  read (security.md, What an opened file may cause).
+- **Delivery** is the events' (events.md): synchronous, after the plugin's own reaction. For each occurrence the
+  behaviors get a pass first, in registration order, then the host's listeners. A run a behavior starts is queued or
+  run beside by its effect like any other; a behavior's commit is its own undo step, never joined to the step that
+  triggered it (that step is closed when the event fires).
+- **Inside a group** (`commands.group`, commands.md), the occurrences of its runs reach the behaviors only when the
+  group commits, in order, as from one run; a group that rolls back delivers them to no behavior (EC-391). Why: a
+  behavior never acts on a change that was undone before it was seen, and a group's runs do not interleave with
+  behaviors' runs.
+- **A chain is bounded**: the depth travels in the run's scope, as the origin does (a behavior's run is one deeper
+  than the run or occurrence that triggered it, through events and states alike); past `config.behaviors.maxDepth`
+  (8) the chain stops with an issue naming the behaviors (EC-387).
+- **Registered while its trigger has a value**: a `state` trigger runs once at register with the current value (a
+  state replays: switching "background follows the UI" on applies it now); `event`, `gesture` and `key` triggers wait
+  for the next occurrence (none has a current value: switching "frame the first load" on frames nothing until a load).
+
+**`plugin.behaviors`**, typed helpers over the `behavior.*` commands, as `plugin.api` is over the rest:
+
+```ts
+interface StructBehaviors {
+  list(): readonly BehaviorInfo[];                           // also plugin.models.behaviors, reactive
+  register<P extends object>(behavior: StructBehavior<P>, params?: Partial<P>): Promise<StructResult>;
+  update<K extends BehaviorId>(id: K, params: Partial<BehaviorParams<K>>): Promise<StructResult>;
+  unregister(id: BehaviorId): Promise<StructResult>;
+  enabled(id: BehaviorId): boolean;
+  setEnabled(id: BehaviorId, on: boolean): Promise<StructResult>;
+  reset(id?: BehaviorId): Promise<StructResult>;            // back to the composition's on/off and params
+}
+interface BehaviorInfo {
+  id: string; label: string; description?: string; owner: string;   // the feature or extension, 'host' for a host's
+  triggers: readonly BehaviorTrigger[];
+  enabled: boolean; params: object; defaults: { enabled: boolean; params: object };
+  state: 'on' | 'off' | 'failed'; issue?: StructIssue;    // failed: it threw and was unregistered (EC-382)
+  last?: { command: string; outcome: StructResult };        // its last run's outcome
+}
+```
+
+- **Each is a command** (`behavior.register`, `.update`, `.set-enabled`, `.unregister`, `.reset`, `.list`; commands.md):
+  effect `view`, never undone, recorded. `behavior.register` takes the behavior itself (a host's code: never `safe`,
+  never from a link or a session; its log line names the id).
+- **Three layers**, last wins, as the keys' (commands.md, Keys): the composition's (the feature's defaults patched by
+  `overrides[id]`), the host's (an `update` or `setEnabled` of origin `host` or `script`: held for the run, never
+  kept), the person's (of origin `person`: kept as a preference, persistence.md, in the `settings` store under
+  `behaviors.<id>`, the keys behavior's table in `keymap`; applied before the behavior's first register; never in a
+  session). `reset` forgets the person's layer and returns to the host's. A kept value no longer valid for the params
+  is dropped with `struct.settings.dropped` and the layer below used. Registering at run time is code, never kept.
+- **Params merge**: an `update` and an override's `{ params }` merge into the params below, key by key; a table param
+  (the bindings, the keys) merges by entry, and an entry's `null` removes what it maps to (the gesture runs nothing,
+  the command has no key). Why: a host changes one binding without restating the matrix.
+- **Off is not gone**: `setEnabled(id, false)` calls the handle's `unregister` and keeps the entry listed with its
+  params; on again registers it with them. `unregister` removes the entry; its kept preference stays, unused, for the
+  next start. `update` while off only stores the params.
+- **Ids** follow the parts' rule (`<owner>.<kind>.<name>`, kind `behavior`): one namespace with features and commands,
+  so an override names a behavior as it names any part. A duplicate fails: at creation `struct.compose.duplicate-id`
+  naming both owners (EC-12), at run time `struct.behavior.duplicate-id`.
+- **A model keeping itself true is not a behavior**: a derived model following its source (the scene from the engine's
+  tree, the drawn state following the eyes, properties dropped with their structure, a store re-reading another tab's
+  write, a focus cleared when its atoms are gone, the hover lighting every surface through the highlight channels, a
+  streamed density following the region its node names: around the selection or the camera target, F-VOL-5, whose
+  `view` param is the node's own and committed) runs no command a person could run and has no off switch: what it
+  follows is already a setting of the node or the model. Nor is a rule of the runner (concurrency by effect,
+  a commit stopping an animation first: `config.animation.stopOnCommit`, canvas.md), which must hold before a run, where
+  a behavior only follows an occurrence. Why: switching either off would leave the plugin inconsistent, not behaving
+  differently.
+
+**Features over behaviors**: a feature is a bundle of models, commands and the behaviors it registers by default
+(`StructFeature.behaviors`); the spec composes them, and the host's spec changes them by id.
+
+```ts
+// Overrides are typed by the ids the composition can have: the built-in features', commands' and behaviors' (the
+// behavior table, which an extension extends as it does the command table). An unknown id does not compile.
+type StructOverrides =
+  & { [K in BehaviorId]?: null | StructBehavior<BehaviorParams<K>> | { enabled?: boolean; params?: Partial<BehaviorParams<K>> } }
+  & { [K in BuiltInFeatureId]?: null | Partial<StructFeature> }
+  & { [K in `${string}.command.${string}`]?: null | Partial<StructCommand> };
+
+const plugin = await createStructPlugin({
+  ...DefaultStructPluginSpec(),
+  overrides: {
+    'camera.behavior.frame-on-load': { params: { when: 'every-load' } },  // a patch of its defaults
+    'focus.behavior.on-switch': null,                                     // removed: never registered, not listed
+    'core.behavior.pointer-bindings': InspectOnClick,                     // replaced: same id, same params' type
+  },
+});
+```
+
+- **The composed list**: each feature's behaviors in the spec's order, then extensions', then a host's at run time;
+  that order is the registration order every trigger delivers in. An override replaces in place.
+- **`overrides[id]`**, as for places: `null` removes it (never registered, not listed: a host that wants it switchable
+  patches `enabled: false` instead); a behavior with the same id replaces it, keeping its place and its params' type
+  (other params are another behavior: a new id, the old one removed); `{ enabled?, params? }` patches its defaults (the
+  person's kept preference applies over them). An id nobody registers fails creation (EC-221), except a lazy
+  extension's, checked against its stub's `behaviors`.
+- **An extension** lists its behaviors in `behaviors`, or registers them in `init` through its narrow context
+  (`ctx.behaviors.register`: its own only, owner the extension); they are unregistered with it. A lazy extension's
+  behaviors register when it loads; a trigger never loads it (only a command, a file, a session or a view does).
+- **A feature's own code never reacts on its own**: `init` wires (settle sources, run guards, checkpoint levels, the
+  bridge), and every reaction that runs a command is a behavior in its list. Why: the author's "the features could
+  still be an abstraction over the behaviors"; a host sees, switches and replaces every reaction the same way.
+- **`Feature.with(options)` and params apart**: options narrow what a feature has (formats, presets, types), fixed at
+  creation; a behavior's params tune what it does, changed at run time.
+
+**The default behaviors**: the built-in reactions, each designed where its feature is (the design named), its old
+config item now its params. Each has a Configuration row in that design.
+
+| Id | Trigger | Effect | Params (default) | On | Design |
+|---|---|---|---|---|---|
+| `camera.behavior.frame-on-load` | event `loaded`, a load that did not set the camera itself (a session, a MolViewSpec file with a camera) | `camera.frame` (everything) | `when`: `first-load` (into an empty scene), `every-load` | on | canvas.md |
+| `scene.behavior.properties-on-load` | event `loaded`, each structure it made | `structure.compute-properties` | `properties`: none | off | scene-model.md |
+| `focus.behavior.on-switch` | event `command`: an assembly, model or symmetry switch that changed something (its undo and redo too, by `history`) | `focus.set` with the cleared focus's target, re-resolved ("focus again") | none | off (the focus stays cleared: the model's) | scene-model.md |
+| `particles.behavior.tiles-follow-camera` | state `camera`, each view's, at most once a frame | `particles.stream-tiles` (transient, unrecorded) | none | on | views.md |
+| `look.behavior.background-follows-ui` | state `settings` (`uiTheme`) | `canvas.set-shown-background` (view: the color drawn over the look's own, never saved, no undo step) | `light`: white, `dark`: black | off | themes.md |
+| `snapshots.behavior.stop-audio-on-step` | event `snapshot`, `applied` | `audio.stop` | none | off | markdown.md |
+| `annotation.behavior.offer-on-load` | event `loaded`, origin `person` | `annotation.offer` | none | on | formats.md |
+| `core.behavior.keep-light` | event `history` (committed, undone, redone) | `session.keep-light` (`safe`, `view`: writes the restore slot only; the store debounces) | none | off; the app's `?restore` on | persistence.md |
+| `core.behavior.pointer-bindings` | gestures `*`: every surface, before the event | the table's command for the gesture, surface, modifiers and click mode | `table`: the interaction matrix | on | events.md |
+| `core.behavior.keys` | keys `*`: every scope | the keymap's command for the key in the nearest scope | `table`: none over the commands' `shortcut`s | on | commands.md |
+
+Why these defaults: each keeps what the designs agreed before behaviors (the old config item's default), so nothing a
+person sees changes; only who can change it, and how, does. One behavior per table (bindings, keys), its params the
+table, so a host's change is one `update`.
+
+**A host's behavior, one replaced, one switched off** (the code mock):
+
+```ts
+declare module '../api/behaviors.js' {
+  interface StructBehaviorTable {
+    'host.behavior.focus-on-load': { target: string };   // typed `update` and `overrides` for the host's own id
+  }
+}
+
+/** A host's behavior: after a load, focus a target (the ligand by default). Its effect is a command. */
+export const FocusOnLoad: StructBehavior<{ target: string }> = {
+  id: 'host.behavior.focus-on-load',
+  label: 'Focus the ligand after a load',
+  params: { target: PD.Text('ligand') },
+  triggers: [{ event: 'loaded' }],
+  register(ctx, params) {
+    let target = params.target;
+    ctx.event('loaded', (e) => {
+      if (e.made.length) void ctx.run('focus.set', { target });
+    });
+    return { update: (p) => { target = p.target; }, unregister: () => {} };
+  },
+};
+
+/** The click bindings replaced by id: a canvas click inspects, nothing else (same id, same params' type). */
+export const InspectOnClick: StructBehavior<BehaviorParams<'core.behavior.pointer-bindings'>> = {
+  id: 'core.behavior.pointer-bindings',
+  label: 'A click inspects',
+  params: { table: PD.Value<Bindings>({}) },
+  triggers: [{ gesture: 'canvas.click' }],
+  explain: () => [{ trigger: 'canvas.click', label: 'Inspect' }], // what Help lists for a click
+  register(ctx) {
+    ctx.gesture('canvas.click', (g) => {
+      if (g.gesture !== 'click' || !g.target) return undefined;
+      void ctx.run('my-ext.inspect', { target: g.target });
+      return 'my-ext.inspect';
+    });
+    return { update: () => {}, unregister: () => {} };
+  },
+};
+
+export async function exampleBehaviors() {
+  const plugin = await createStructPlugin({
+    ...DefaultStructPluginSpec(),
+    overrides: {
+      'camera.behavior.frame-on-load': { params: { when: 'every-load' } }, // merged into its defaults
+      'focus.behavior.on-switch': null, // removed: never registered, not listed
+      'core.behavior.pointer-bindings': InspectOnClick, // replaced in its place
+      // @ts-expect-error an unknown id does not compile: overrides are typed by the ids the composition can have.
+      'camera.behavior.frame-on-laod': null,
+    },
+  });
+
+  // A host adds one at run time (owner `host`, listed in Settings › Behaviors), then tunes it.
+  await plugin.behaviors.register(FocusOnLoad);
+  await plugin.behaviors.update('host.behavior.focus-on-load', { target: 'resn HEM' });
+
+  // Switched off at run time: still listed, its params kept; the person's choice is kept as a preference.
+  if (plugin.behaviors.enabled('camera.behavior.frame-on-load'))
+    await plugin.behaviors.setEnabled('camera.behavior.frame-on-load', false);
+
+  // A key remap is an update of the keys behavior's table, merged by entry (origin `host`: held for the run only).
+  // A person's remap from Help is the same update with origin `person`, kept as a preference.
+  await plugin.behaviors.update('core.behavior.keys', { table: { 'camera.reset': 'home' } });
+
+  // @ts-expect-error a behavior's params are typed: `when` is 'first-load' or 'every-load'.
+  await plugin.behaviors.update('camera.behavior.frame-on-load', { when: 'never' });
+
+  // What failed, as a host's own list reads it.
+  return plugin.models.behaviors.subscribe((list) => console.log(list.filter((b) => b.state === 'failed')));
+}
+```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/composition.ts`, with
+the declarations in `code/api/behaviors.ts`.
 
 ### Lazy features and extensions
 
@@ -520,6 +783,8 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
 | `viewerSpec.splash` | on (the glass mark) | the only splash | off (the URL's `splash=off`) |
 | the app's lazy extensions | the five with large bundles: command language, Model Archive, volume and segmentation, kinemage, video export | parity with a small first load | any extension eager or lazy (`lazy(stub)` in the app's list) |
 | `LazyStructExtension.preload` | off | a chunk is loaded when used | on, per extension |
+| `config.behaviors.maxDepth` | 8 runs deep from one occurrence | a behavior whose runs trigger behaviors stops before it loops | a host's |
+| a behavior's on/off and params | its feature's defaults, patched by `overrides[id]`, then the person's kept preference | the composition decides, the person adjusts | `plugin.behaviors.setEnabled`, `.update` at run time |
 
 ## Rejected alternatives
 
@@ -532,6 +797,11 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
 - **A removable `core`**: every feature needs the context, commands, history and the target reader; a spec without
   it could make nothing.
 - **`<molstar-viewer>` as the element's name**: kept for a later umbrella element over every module's viewer.
+- **A session switching behaviors** (the author, 2026-11-25, B-8; a scripted show that needs frame-on-load off): a file would change what the
+  plugin does on its own for every later load. What a show needs is data on the load, the snapshot or the MolViewSpec
+  file (a camera it sets, `LoadEvent.camera`), never the session's behaviors.
+- **Behaviors as config items in features** (the drafts before 2026-11-25): a host could tune each, but not add its
+  own, list them, switch one at run time or replace one (the author: "not hardcoded features").
 
 ## Consequences
 
@@ -539,10 +809,13 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
   `@molstar/struct-viewer` imports only the plugin's public surface (a lint rule).
 - Each extension package gains `src/struct-plugin.ts` and `src/struct-viewer.tsx` entries in place of today's viewer
   entries ([extensions.md](extensions.md)).
+- Each built-in feature's reactions are behaviors in its `behaviors` list; `init` keeps only wiring (Behaviors).
 - Tests (Tests share one composition): the minimal and default compositions created headless, every feature left
-  out once (the rest still creates), every lazy stub checked against its loaded extension, a session saved by the
-  default opened by the minimal and saved again unchanged, the app's `compose.ts`.
-- Edge cases covered: EC-11, EC-12, EC-54, EC-57, EC-140…142, EC-202, EC-209, EC-220…222, EC-240…245.
+  out once (the rest still creates), every default behavior switched off once and replaced once (the rest works),
+  every lazy stub checked against its loaded extension, a session saved by the default opened by the minimal and saved
+  again unchanged, the app's `compose.ts`.
+- Edge cases covered: EC-11, EC-12, EC-54, EC-57, EC-140…142, EC-202, EC-209, EC-220…222, EC-240…245, EC-382…391
+  (Behaviors).
 
 ## Tensions
 
@@ -552,6 +825,23 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
   with no UI today in a late slice of their own ([extensions.md](extensions.md)).
 - **Closed places vs an extension's need**: a new place is a change of the viewer's spec, asked for by an extension's
   design, not added by the extension.
+- **Behaviors, decided** (the author, 2026-11-25, the behaviors sheet: "As recommended"):
+  - B-1: the session's `behaviors` level holds the engine's behaviors only; a v5 session's bindings are dropped with
+    one issue (session.md): a session never switches the person's behaviors.
+  - B-2: `overrides` keys are a closed set (built-in feature ids, `*.command.*`, the behavior ids); an unknown key
+    fails creation and does not compile.
+  - B-3: a commit stopping an animation (`config.animation.stopOnCommit`) stays a rule of the runner: it acts before
+    the commit lands, where a behavior only follows an occurrence.
+  - B-4: the background following the UI theme is a `view` effect (`canvas.set-shown-background`, themes.md): no
+    undo step for an OS theme flip; off by default.
+  - B-5: a host's gesture behavior runs beside the bindings, both run, the conflict reported (EC-383); a host that
+    wants a click to do only its own thing replaces the bindings behavior. Keys: the first taker in the nearest scope
+    wins, the shadowed one reported.
+  - B-6: `models.settings.uiTheme` is added; the viewer writes it, a host may; headless it is `light`.
+  - B-7: no click remapping in Help in v6: a person remaps keys; clicks are a host's (the bindings behavior's params).
+    Help lists what each gesture does from the active gesture behaviors' `explain`.
+  - B-8: a scripted show that needs a behavior off does it through data (Rejected alternatives: a session switching
+    behaviors).
 
 ## Self-check
 
@@ -566,6 +856,7 @@ check. Built: nothing yet; planned for the first slice (the minimal composition 
 |---|---|
 | The plugin spec, features, extensions, lazy stubs | plugin › Composition |
 | Dependencies, ids, overrides of plugin parts | plugin › Composition › Parts |
+| Behaviors: the contract, triggers, origin, delivery, `plugin.behaviors`, preferences | plugin › Behaviors |
 | Creation and disposal order | plugin › Lifecycle |
 | Several plugins on a page, persistence keys | plugin › Lifecycle › Several plugins |
 | The viewer spec, the closed places, viewer parts | viewer › Composition |

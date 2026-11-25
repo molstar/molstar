@@ -59,6 +59,11 @@ interface Lane extends RunFrame {
   readonly context: HistoryContext;
 }
 
+/** How much an origin may read: a file's or a link's least, a person's or the host's most. */
+function scopeRank(origin: StructOrigin): number {
+  return origin === 'file' || origin === 'link' ? 0 : origin === 'url' ? 1 : 2;
+}
+
 export class CommandRunner {
   readonly history: HistoryModel<Checkpoint>;
   readonly levels = new CheckpointLevels();
@@ -165,6 +170,32 @@ export class CommandRunner {
     return () => {
       this.#guards = this.#guards.filter((g) => g !== guard);
     };
+  }
+
+  /**
+   * Runs `work` with the lane's reads judged in `scope` (an open's: its file's), then the lane's own again. It narrows
+   * only: a scope that would read more than the lane's (`file`, `link` < `url` < `person`, `host`, `script`) is refused
+   * (`struct.command.scope-widened`). Outside a lane run there is nothing to narrow: refused the same.
+   */
+  async narrow<T>(scope: RunScope, work: () => Promise<T>): Promise<T> {
+    const lane = this.#lane;
+    if (!lane || scopeRank(scope.origin) > scopeRank(lane.scope.origin)) {
+      const code = 'struct.command.scope-widened';
+      throw codedError(code, codeMessage(code, { from: lane?.scope.origin ?? 'none', to: scope.origin }));
+    }
+    this.#lane = { ...lane, scope };
+    try {
+      return await work();
+    } finally {
+      if (this.#lane?.run === lane.run) this.#lane = lane;
+    }
+  }
+
+  /** Drops the redo list (a change the redo steps were not taken against). */
+  dropRedo() {
+    const keep = this.history.limits.maxRedo;
+    this.history.setLimits({ maxRedo: 0 });
+    this.history.setLimits({ maxRedo: keep });
   }
 
   /** The scope reads are judged in now: the lane run's (a load's origin), else none (plugin › Commands › Runner). */
@@ -340,6 +371,12 @@ export class CommandRunner {
     signal: AbortSignal,
     options: StructRunOptions,
   ): Promise<StructCommandReturn<unknown>> {
+    if (def.replacesData) {
+      // viewing that rebuilds the data level (a snapshot step): one transaction, no effect check, redo dropped
+      const result = await this.#transaction(() => def.run(args, ctx, signal, options));
+      this.dropRedo();
+      return result;
+    }
     const check = this.#options.config.commands.checkEffects && !this.#lane;
     const epoch = this.#laneEpoch;
     const before = check ? this.revision() : undefined;

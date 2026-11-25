@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `f6536ebc1`
+Branch: `struct-viewer`   Head: `74973beb8`
 
 ## Where it stands
 
@@ -9,14 +9,15 @@ Re-plan line.
 
 ## In progress
 
-- Wave 3, launched naming `f6536ebc1`: SESS (`struct/sess`), LOOK (`struct/look`), SEL (`struct/sel`), all strong.
-- Stage A closed: GATE 1 answered "As recommended" ([gate-1.md](gate-1.md)).
+- LOOK (`struct/look`, fix round done at `db03465d3`): merges `struct-viewer` in (SESS's `runner.narrow` beside its `runs.finish`), then merges.
+- Merged: stage A; BEHAVIORS (design, `8293ae605`; the sheet answered "As recommended"); SEL (`145653331`); SESS (`74973beb8`, minimal +80.8 kB with SEL).
 
 ## Next
 
-1. Wave 3's reviews and merges (shared files: `spec.ts`, `reporting/codes.ts`, the `_spec`, `api-types.ts`: the second
-   and third to merge take `struct-viewer` in first).
-2. Wave 4: HOVER, DATA, CANVAS (CANVAS carries the camera's `cubic-in-out`).
+1. LOOK's merge; then one code-mock lane for SEL's, SESS's and LOOK's amendments. Wave 3's merges, one at a time (each takes `struct-viewer` in first); the minimal bundle kept under
+   +120 kB (SEL's lazy languages, LOOK's lazy wrapped presets).
+2. BEHAVIORS-CODE (strong): the registry and the built reactions as behaviors.
+3. Wave 4: HOVER (bindings as a behavior), DATA (frame-on-load), CANVAS (the camera's `cubic-in-out`).
 
 ## Followups
 

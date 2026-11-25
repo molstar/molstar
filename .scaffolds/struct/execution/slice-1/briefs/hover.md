@@ -23,12 +23,20 @@ events.md (`plugin.events`, Pointer events: serializable targets, Cost: nothing 
 4. **Highlight channels and marks**, coalesced. Proof: tests.
 5. **The allocation case**: `hover.quick.ts` on the shared harness (1cbs, 200 moves): 0 B with no listener, one object
    with one; its `test:perf` script in your report. Proof: `pnpm -C packages/struct/plugin test:perf`.
-6. **Spec sections**: interaction's and events' plugin rows. Proof: the sections.
+6. **Pointer bindings** (events.md, Changing behavior: bindings and commands; interaction.md, Click): `config.bindings`
+   (`<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id or `null`), its default the interaction matrix;
+   `config.interaction.clickMode` (`interact` | `select`); `config.events.doubleClick`; `clickSlopPx`. A click runs its
+   binding's command with the click's target, then `plugin.events.click` fires with the command it ran. The engine's
+   own click behaviors (focus and select on click) are left out of the engine spec, so a click acts once, through the
+   bindings. Proof: tests "a click in Interact focuses, in Select selects", "a gesture bound to `null` does nothing",
+   "a gesture bound to a host's command runs it", "the engine's own click behaviors are off", "a drag past the slop is
+   no click".
+7. **Spec sections**: interaction's and events' plugin rows. Proof: the sections.
 
 **How**: host neutral (the pointer is the host's; the plugin reads events); the engine's own hover allocations are
 graphics work, not yours (plugin-context.md, Performance); probes for typed events.
 
-**Where**: a worktree on `struct/hover`. Touches `src/events/`, `src/features/hover/`, `src/models/hover*`. Hot files
+**Where**: a worktree on `struct/hover`. Touches `src/events/`, `src/features/hover/`, `src/models/hover*`, the engine spec's behavior list (your lines). Hot files
 never touched. Never touch the network.
 
 **Checks**: `pnpm test:unit packages/struct/plugin`; the `test:perf` case; `npx tsc -b`; `pnpm lint`;

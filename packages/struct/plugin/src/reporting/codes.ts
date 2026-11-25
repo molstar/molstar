@@ -149,6 +149,11 @@ export const CommandCodes = {
     message: '"{id}" is a {effect} command but changed the document',
     when: 'development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes',
   },
+  'struct.command.scope-widened': {
+    class: 'failed',
+    message: 'A run reading as "{from}" cannot read as "{to}"',
+    when: "`runs.narrow` to a scope that reads more than the lane run's, or outside a lane run",
+  },
   'struct.command.needs-missing': {
     class: 'blocked',
     message: '"{id}" needs {needs}',
@@ -303,7 +308,7 @@ export const SceneCodes = {
   'struct.target.not-found': {
     class: 'not-found',
     message: 'The target selects nothing',
-    when: 'a camera move to a target with no atoms',
+    when: 'a target that selects nothing where atoms are needed: a selection, a focus, a camera move (F-SEL-4)',
   },
   'struct.component.no-target': {
     class: 'invalid',
@@ -476,6 +481,224 @@ export const LookCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The session and its story (plugin › Session). */
+export const SessionCodes = {
+  'struct.session.source': {
+    class: 'invalid',
+    message: 'One source, not {sources}',
+    when: '`session.open` with no source or two (EC-246 style: the field names one)',
+  },
+  'struct.session.unsupported': {
+    class: 'invalid',
+    message: '{what} is not here yet',
+    when: '`session.save` to storage, `session.open` from storage or a server (slice-2)',
+  },
+  'struct.session.unknown-level': {
+    class: 'invalid',
+    message: 'No level "{level}"',
+    when: 'a save or a step naming a level the session has not',
+  },
+  'struct.session.not-a-session': {
+    class: 'failed',
+    message: 'Not a session: {why}',
+    when: 'open: the bytes are no session, v5 session or archive of one; nothing changes',
+  },
+  'struct.session.newer': {
+    class: 'failed',
+    message: 'A session of version {version}: this viewer reads {ours}',
+    when: 'open: a newer major version; nothing changes',
+  },
+  'struct.session.invalid': {
+    class: 'failed',
+    message: 'The session is not valid: {first}',
+    when: 'open: an error other than an unknown kind (a duplicate id across the data level, a bad cell value); nothing changes',
+  },
+  'struct.session.nothing-made': {
+    class: 'failed',
+    message: 'Nothing in the session could be made',
+    when: 'open: every cell a placeholder (held files live only in the archive form)',
+  },
+  'struct.session.too-large': {
+    class: 'failed',
+    message: 'The held files are {bytes} bytes, more than {max}',
+    when: 'save: an archive past `config.session.maxHeldBytes`, naming the largest files',
+  },
+  'struct.session.confirm-required': {
+    class: 'invalid',
+    message: 'Clearing removes everything loaded: run it with confirm',
+    when: '`session.clear` without `confirm` while something is loaded',
+  },
+  'struct.session.unknown-kind': {
+    class: 'issue',
+    message: '"{kind}" is not in this composition: kept as a placeholder',
+    when: 'open: a kind the composition lacks (its subtree kept, saved back unchanged); save: a transformer id that is no kind',
+  },
+  'struct.session.missing-asset': {
+    class: 'issue',
+    message: 'A file this session reads is not in it',
+    when: 'open: a held file missing (a tree form, an input not saved): the cell a placeholder',
+  },
+  'struct.session.cell-failed': {
+    class: 'issue',
+    message: "'{label}' could not be made",
+    when: 'open: a cell failed to build; the open goes on',
+  },
+  'struct.session.unknown-behavior': {
+    class: 'issue',
+    message: 'A behavior this session sets is not in this composition',
+    when: 'open: a behavior setting for a behavior not composed',
+  },
+  'struct.session.stale-step': {
+    class: 'issue',
+    message: 'The step "{key}" no longer applies to its base: retake it',
+    when: 'open: a step whose patch does not apply to its base',
+  },
+  'struct.session.not-held': {
+    class: 'issue',
+    message: 'Held files are not in a tree',
+    when: 'save: the tree form with held files (they reopen only from an archive)',
+  },
+  'struct.session.unsaved-input': {
+    class: 'issue',
+    message: '{n} inputs not saved: re-supplied on open',
+    when: 'save: inputs saved "not saved" (`config.session.unsavedInputs`)',
+  },
+  'struct.session.param-dropped': {
+    class: 'issue',
+    message: 'A param of "{kind}" is not a value',
+    when: 'save: a param that is a function (an engine bug where it is a default)',
+  },
+  'struct.session.v5.unknown-transformer': {
+    class: 'issue',
+    message: 'Cells of transformers this composition lacks were dropped: {list}',
+    when: 'v5: transformer ids no translator claims, with counts',
+  },
+  'struct.session.v5.missing-asset': {
+    class: 'issue',
+    message: 'The file "{name}" is not in this session',
+    when: 'v5: a file asset of a `.molj`, or one an archive lacks',
+  },
+  'struct.session.v5.partial-camera': {
+    class: 'issue',
+    message: 'The camera lacks {fields}: the defaults used',
+    when: 'v5: a camera with missing fields',
+  },
+  'struct.session.v5.dropped': {
+    class: 'issue',
+    message: '{what} is not kept',
+    when: 'v5: focus, selection bundles, host state no translator reads',
+  },
+  'struct.snapshot.not-found': {
+    class: 'failed',
+    message: 'No step "{key}"',
+    when: 'a snapshot command naming a key not in the story',
+  },
+  'struct.snapshot.none': {
+    class: 'blocked',
+    message: 'No steps in the story',
+    when: 'a snapshot command that needs a step, with none',
+  },
+  'struct.snapshot.nothing-removed': {
+    class: 'blocked',
+    message: 'Nothing to restore',
+    when: '`snapshot.restore-removed` with no removal',
+  },
+  'struct.snapshot.invalid-key': {
+    class: 'failed',
+    message: '"{key}" is not a key',
+    when: '`snapshot.set-key` to a word that is no id',
+  },
+  'struct.snapshot.key-taken': {
+    class: 'failed',
+    message: 'A step "{key}" is there already',
+    when: '`snapshot.set-key` to a key another step has',
+  },
+  'struct.snapshot.invalid-duration': {
+    class: 'invalid',
+    message: 'A duration is a number of milliseconds, or null',
+    when: '`snapshot.set-duration` with a negative or non-number `ms`',
+  },
+  'struct.snapshot.confirm-required': {
+    class: 'invalid',
+    message: 'Clearing the story removes every step: run it with confirm',
+    when: '`snapshot.clear` without `confirm` while steps exist',
+  },
+  'struct.session.request-dropped': {
+    class: 'issue',
+    message: "A URL's request headers or body are not saved",
+    when: 'save: a URL asset with headers or a body, `config.session.keepRequestHeaders` off',
+  },
+  'struct.session.v5.unknown-behavior': {
+    class: 'issue',
+    message: 'Settings of behaviors this viewer lacks were dropped: {ids}',
+    when: 'v5: behavior cells of transformers this process does not know',
+  },
+  'struct.session.v5.unknown-link': {
+    class: 'issue',
+    message: 'Links and on-load commands this viewer cannot run stay text: {ids}',
+    when: 'v5: a description link or on-load command whose command is not registered',
+  },
+  'struct.snapshot.on-load-failed': {
+    class: 'issue',
+    message: 'The step "{key}" runs `{id}` on load: {message}',
+    when: 'a step shown whose on-load command (run as `link`) failed or was refused',
+  },
+  'struct.snapshot.apply-failed': {
+    class: 'issue',
+    message: 'The step "{key}" could not be shown: {message}',
+    when: 'playback: a step failed to show; playback stops',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
+/** Targets, the selection, focus and measurements (plugin › Targets, plugin › Selection, plugin › Focus). */
+export const SelectionCodes = {
+  'struct.target.invalid-query': {
+    class: 'invalid',
+    message: '{language} query at {offset}: {error}',
+    when: 'query text that does not compile, explained with its position and never run (EC-5)',
+  },
+  'struct.target.unknown-language': {
+    class: 'invalid',
+    message: 'No query language "{language}" is composed',
+    when: 'a query in a language no composed feature brings',
+  },
+  'struct.target.ambiguous': {
+    class: 'invalid',
+    message: 'It selects atoms in {count} structures: name one',
+    when: 'a target meant for one structure resolving in several (`config.targets.ambiguous`: `ask`), on `target`',
+  },
+  'struct.selection.empty': {
+    class: 'invalid',
+    message: 'Select something first',
+    when: 'the live selection read where it is empty: named, made a component, measured (EC-70)',
+  },
+  'struct.selection.no-history': {
+    class: 'invalid',
+    message: 'No earlier selection',
+    when: '`selection.previous` or `.restore` past the history',
+  },
+  'struct.selection.no-named': {
+    class: 'not-found',
+    message: 'No named selection "{name}"',
+    when: '`selection.apply-named` or `.remove-named` of a name not saved',
+  },
+  'struct.focus.none': {
+    class: 'invalid',
+    message: 'Nothing is focused',
+    when: '`focus.keep`, a `focus` target or `focus.again` with nothing to focus',
+  },
+  'struct.measurement.needs-atoms': {
+    class: 'invalid',
+    message: 'A {kind} needs {n} atoms',
+    when: 'a measurement whose points are not single atoms, or too few added to the selection (F-MEAS-1)',
+  },
+  'struct.measurement.failed': {
+    class: 'failed',
+    message: 'The {kind} could not be made: {reason}',
+    when: "the engine's measurement update failed (a label with no font in Node)",
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -486,6 +709,8 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...SecurityCodes,
   ...PersistenceCodes,
   ...SceneCodes,
+  ...SelectionCodes,
+  ...SessionCodes,
   ...LookCodes,
 };
 

@@ -97,6 +97,11 @@ export interface StructCommand<P extends object = object, R = unknown>
   view?: boolean;
   /** What would change, changing nothing (a `SceneDiff`, an export's plan). */
   dryRun?(args: P, ctx: StructCommandContext, signal: AbortSignal, options?: StructRunOptions): Promise<object>;
+  /**
+   * A `view` run that rebuilds the document's data (showing a snapshot step): not checked against its effect, run in
+   * one engine transaction, and the redo list dropped (what it replaced is no longer what a redo would restore).
+   */
+  replacesData?: boolean;
   /** Runs with the same key in one gesture are one undo step (a drag). */
   coalesce?: string;
   /** Features or extensions the command needs: absent, the run is `blocked` (`struct.command.needs-missing`). */

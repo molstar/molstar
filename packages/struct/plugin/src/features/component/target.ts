@@ -30,27 +30,11 @@ import { Script } from '@molstar/model/script/script';
 import { codedError } from '../../reporting/errors.js';
 import { InternalTagPrefix } from '../../models/scene.js';
 import type { Ref } from '../../models/scene-types.js';
+import type { Address, ScriptExpression, Target, TargetInput } from '../../selection/types.js';
+import type { PluginContext } from '@molstar/plugin/context';
+import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
 
-/** A MolScript expression (plain JSON). */
-export type ScriptExpression = { readonly head: unknown; readonly args?: unknown } | string | number | boolean;
-
-/** What a target names in a structure: the `Address` forms a component holds (plugin › Scene › Components). */
-export type Address =
-  | { readonly all: true }
-  | { readonly keyword: string }
-  | { readonly query: string; readonly language: string }
-  | { readonly expression: ScriptExpression }
-  | { readonly bundle: StructureElement.Bundle; readonly structureHash?: string }
-  | { readonly node: Ref }
-  | { readonly combine: 'union' | 'intersect' | 'subtract'; readonly of: readonly Address[] };
-
-/** The one addressing type: what a component holds. */
-export interface Target {
-  readonly structures?: 'current' | readonly Ref[];
-  readonly select: Address;
-}
-
-export type TargetInput = Target | string;
+export type { Address, ScriptExpression, Target, TargetInput } from '../../selection/types.js';
 
 /** The engine's component `type` param. */
 export type ComponentType =
@@ -95,8 +79,9 @@ export function readTarget(input: TargetInput, read?: (text: string) => Target):
   if (text.startsWith('@')) return { select: { node: text.slice(1) } };
   const keyword = KeywordAliases[text] ?? text;
   if (StaticKeywords.has(keyword)) return { select: { keyword } };
-  if (text.startsWith('(')) return { select: { query: text, language: 'mol-script' } };
+  // with the target reader, a query is compiled when read (a broken one is never run)
   if (read) return read(text);
+  if (text.startsWith('(')) return { select: { query: text, language: 'molscript' } };
   throw codedError('struct.target.unreadable', `'${text}' is not a keyword, a node or a MolScript query`);
 }
 
@@ -107,15 +92,19 @@ export function readTarget(input: TargetInput, read?: (text: string) => Target):
 export function compileAddress(
   address: Address,
   nodeTarget: (ref: Ref) => Target | 'structure' | undefined,
+  other?: (address: Address) => ScriptExpression,
 ): ComponentType {
   if ('all' in address) return { name: 'static', params: 'all' };
   if ('keyword' in address) {
     const k = KeywordAliases[address.keyword] ?? address.keyword;
     if (StaticKeywords.has(k)) return { name: 'static', params: k };
+    if (other) return { name: 'expression', params: other(address) };
     throw codedError('struct.target.unknown-keyword', `No keyword '${address.keyword}'`);
   }
   if ('query' in address) {
     const language = address.language === 'molscript' ? 'mol-script' : address.language;
+    // MolScript the engine reads itself; another language is the target reader's (the engine registers none)
+    if (language !== 'mol-script' && other) return { name: 'expression', params: other(address) };
     return { name: 'script', params: { language, expression: address.query } };
   }
   if ('expression' in address) return { name: 'expression', params: address.expression };
@@ -125,10 +114,15 @@ export function compileAddress(
     const t = nodeTarget(address.node);
     if (t === 'structure') return { name: 'static', params: 'all' };
     if (!t) throw codedError('struct.scene.not-found', `No structure or component '${address.node}'`);
-    return compileAddress(t.select, nodeTarget);
+    return compileAddress(t.select, nodeTarget, other);
   }
-  const parts = address.of.map((a) => toExpression(compileAddress(a, nodeTarget)));
-  return { name: 'expression', params: combine(address.combine, parts) };
+  if ('combine' in address) {
+    const parts = address.of.map((a) => toExpression(compileAddress(a, nodeTarget, other)));
+    return { name: 'expression', params: combine(address.combine, parts) };
+  }
+  // an address, around: the target reader's (live forms are read into atoms before a component holds them)
+  if (other) return { name: 'expression', params: other(address) };
+  throw codedError('struct.target.unreadable', 'This target needs the target reader');
 }
 
 /** A component type as a MolScript expression (for combinations). */
@@ -182,6 +176,13 @@ export function componentKey(type: ComponentType): string {
 
 function bundleKey(b: StructureElement.Bundle) {
   return `${b.hash}:${JSON.stringify(b.elements, (_, v) => (ArrayBuffer.isView(v) ? Array.from(v as Int32Array) : v))}`;
+}
+
+/** A component node's target: its tag, else what its params give back; undefined for any other cell. */
+export function componentTargetOf(engine: PluginContext, ref: Ref): Target | undefined {
+  const cell = engine.state.data.cells.get(ref);
+  if (!cell || cell.transform.transformer !== StructureComponent) return undefined;
+  return targetFromTags(cell.transform.tags) ?? targetOfType((cell.transform.params as { type: ComponentType }).type);
 }
 
 /** The tag that keeps a target on its cell. */

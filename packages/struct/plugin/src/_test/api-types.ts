@@ -101,6 +101,31 @@ export async function probes(plugin: StructPlugin) {
   // The models are typed: presets, themes, looks.
   void plugin.models.presets.catalog.value[0]?.wrapped;
   void plugin.models.looks.palette.value;
+  // Targets, the selection, focus, measurements (plugin › Targets, plugin › Selection).
+  const read = plugin.targets.read('A:12-40');
+  void read.select;
+  // @ts-expect-error: a target's `select` is an address form, not text
+  void plugin.targets.normalize({ select: 'ligand' });
+  // @ts-expect-error: `selection.set` needs its target
+  await plugin.commands.run('selection.set', { op: 'add' });
+  // @ts-expect-error: no such selection operation
+  await plugin.commands.run('selection.set', { target: 'ligand', op: 'xor' });
+  // @ts-expect-error: a picking level is a granularity
+  await plugin.api.selection.setGranularity({ level: 'atom' });
+  // @ts-expect-error: the click mode is interact or select
+  await plugin.api.selection.setMode({ mode: 'pick' });
+  // @ts-expect-error: `selection.save-named` needs a name
+  await plugin.api.selection.saveNamed({ target: 'ligand' });
+  const picked = await plugin.api.selection.set({ target: 'ligand' });
+  if (picked.ok) void picked.value?.count;
+  void plugin.models.selection.summary.value.count.atoms;
+  // @ts-expect-error: `focus.set` needs its target
+  await plugin.api.focus.set({ frame: true });
+  // @ts-expect-error: a measurement's point is a target
+  await plugin.api.measurement.addDistance({ a: 1 });
+  const kept = await plugin.api.focus.keep();
+  if (kept.ok) void kept.value?.ref;
+  void plugin.models.focus.history.value.length;
 
   // A group's scope runs typed too.
   await plugin.commands.group('Two', async ({ run }) => {
@@ -108,6 +133,28 @@ export async function probes(plugin: StructPlugin) {
     await run('history.go');
     return 1;
   });
+
+  // The session and the story (plugin › Session): their args and results typed.
+  const saved = await plugin.commands.run('session.save', { form: 'archive' });
+  if (saved.ok) void saved.value?.bytes.byteLength;
+  // @ts-expect-error: a form is an archive or a tree
+  await plugin.api.session.save({ form: 'zip' });
+  // @ts-expect-error: no such level
+  await plugin.api.session.save({ include: ['everything'] });
+  const opened = await plugin.api.session.open({ data: '{}' });
+  if (opened.ok) void opened.value?.placeholders;
+  // @ts-expect-error: a file is a name and its bytes
+  await plugin.api.session.open({ file: 'a.molsx' });
+  // @ts-expect-error: `snapshot.apply` needs its key
+  await plugin.commands.run('snapshot.apply');
+  // @ts-expect-error: a step moves to an index
+  await plugin.api.snapshot.move({ key: 'a', to: 'first' });
+  const step = await plugin.api.snapshot.add({ title: 'Site', include: ['data', 'camera'] });
+  if (step.ok) void step.value?.key.length;
+  // @ts-expect-error: `snapshot.set-key` needs `to`
+  await plugin.api.snapshot.setKey({ key: 'a' });
+  void plugin.models.snapshots.steps.value[0]?.include;
+  void plugin.models.session.placeholders.value.length;
 
   // The engine is never on the public type.
   // @ts-expect-error: the engine is private

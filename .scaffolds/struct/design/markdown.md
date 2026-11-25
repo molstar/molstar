@@ -107,8 +107,8 @@ read links the same way.
   (origin `file`); the engine's audio element is not used. Started only by a gesture (a link click), so the browser's
   autoplay rule holds; headless, `audio.*` reports `unsupported` (no media port). The viewer's audio bar sits in the
   Story card's footer (play/pause, time, stop), never inside the text (EC-366).
-- **Snapshot step**: changing the snapshot keeps the audio playing by default (a narration may span steps;
-  `config.audio.onStep`); `audio.close` or closing the card stops it; a session never stores the player's state.
+- **Snapshot step**: changing the snapshot keeps the audio playing by default (a narration may span steps); a host
+  switches on `snapshots.behavior.stop-audio-on-step` (off: on a step applied, `audio.stop`) to stop it; `audio.close` or closing the card stops it; a session never stores the player's state.
 
 ### Where Markdown is rendered
 
@@ -148,7 +148,7 @@ with links, unsafe and unknown links). **Precedent**: a story editor's linked de
 | `config.markdown.maxImages` | 32 | a description is a paragraph, not a gallery | any |
 | `config.markdown.maxImageBytes` | 8 MB | one bound for an image read from a file | any |
 | `config.markdown.focusRadius` | 3 Å | a query link's focus when the link gives none (the engine's) | any |
-| `config.audio.onStep` | `keep` (playing across a snapshot step) | a narration may span steps | `stop` |
+| `snapshots.behavior.stop-audio-on-step` | off (playing across a snapshot step) | a narration may span steps | on (a step stops it) |
 | `viewerSpec.markdown.maxImageHeight` | 320 px | the text stays readable in a 340 px card | any |
 
 ## Rejected alternatives

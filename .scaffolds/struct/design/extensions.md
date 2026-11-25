@@ -98,8 +98,8 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 ### Lazy loading
 
 - An extension may be lazy: its stub (part of the eager bundle) declares its id, command ids with their titles and
-  params' shapes, the formats it owns, its session kinds and v5 transformer ids, and each place with its `when`
-  predicate and label. First use (a command, a file of its format, a session node of its kind, a place shown and opened)
+  params' shapes, the formats it owns, its session kinds and v5 transformer ids, its behaviors' ids and labels, and
+  each place with its `when` predicate and label. First use (a command, a file of its format, a session node of its kind, a place shown and opened)
   loads it, checks it against the stub, and replays the call (F-COMPOSE-5).
 - Failure is all or nothing: the stub is put back, a status error says why, the place shows a Retry, a later call
   retries (EC-220). A stub's place never draws anything but its label, a placeholder and Retry.
@@ -107,10 +107,17 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 ### The engine hook
 
 - `engine` (declarative registry entries) and `engineHook?(ctx)` (the imperative rest) are the only ways an extension
-  reaches the wrapped engine: it registers behaviors, custom properties, representations, themes, transforms and format
+  reaches the wrapped engine: it registers engine behaviors, custom properties, representations, themes, transforms and format
   providers there. It runs once, at creation or on lazy load, and its registrations are undone on disposal. The list of
   extensions with a hook is the list of what must move when the engine is replaced piece by piece
   ([plugin-context.md](plugin-context.md)).
+
+### Behaviors
+
+- What an extension does on its own is a behavior ([composition.md](composition.md), Behaviors), never a subscription
+  in its `init`: listed in its `behaviors`, or registered through its context (`ctx.behaviors.register`, its own ids
+  only), ids `<extension>.behavior.<name>`, unregistered with it. A host switches, patches, removes or replaces them by
+  id as it does the built-ins'.
 
 ### Sessions
 
