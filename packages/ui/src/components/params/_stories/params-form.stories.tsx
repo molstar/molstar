@@ -689,3 +689,43 @@ export const UnitsAndNarrow: StoryObj = {
       );
     }),
 };
+
+/** A form whose fields check what is typed: an entry id's shape, a radius's bound. */
+function CheckedForm() {
+  const form: ParamsFormModel<any> = new ParamsFormModel(
+    {
+      id: PD.Text('9xyz!', { label: 'Entry' }),
+      source: PD.Select('pdb', [
+        ['pdb', 'PDB'],
+        ['afdb', 'AlphaFold DB'],
+      ]),
+      view: PD.Group({ radius: PD.Numeric(25, { min: 0, max: 40 }) }, { isFlat: true }),
+    },
+    undefined,
+    { onChange: (v) => check(v) },
+  );
+  function check(v: PD.Values<any>) {
+    form.setError('id', /^\d\w{3}$/.test(v.id) ? undefined : 'An entry id is 4 characters, a digit first: 1cbs.');
+    form.setError('view/radius', v.view.radius <= 20 ? undefined : 'At most 20 Å around the selection.');
+  }
+  check(form.values.value);
+  return (
+    <div class="msui-surface" style="width: 320px;">
+      <ParamsForm form={form} units={{ radius: 'Å' }} />
+    </div>
+  );
+}
+
+/**
+ * A field error (visual-language B9; `ParamsFormModel.setError`): a check on what is being typed, before anything runs.
+ * The control is `aria-invalid` and ringed, one line under its row says why. Type an id that is not four characters
+ * starting with a digit, or drag the radius past 20; fix it and both clear. Light and dark.
+ */
+export const FieldError: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="padding: var(--msui-space-5);">
+        <ThemePair>{() => <CheckedForm />}</ThemePair>
+      </div>
+    )),
+};

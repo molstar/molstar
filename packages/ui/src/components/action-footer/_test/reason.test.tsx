@@ -1,0 +1,133 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A disabled action says why (its tooltip on hover and focus, its accessible description); a footer with no apply
+// action.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flush, render } from '../../../dom/index.js';
+import { state } from '../../../state.js';
+import { installTooltips } from '../../tooltip/tooltip.js';
+import { ActionFooter } from '../action-footer.js';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+const disposers: (() => void)[] = [];
+afterEach(() => {
+  for (const d of disposers.splice(0)) d();
+  vi.useRealTimers();
+  document.body.innerHTML = '';
+});
+
+function mount(node: () => Node) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  disposers.push(
+    render(() => {
+      installTooltips(host);
+      return node();
+    }, host),
+  );
+  flush();
+  const tip = () => host.querySelector<HTMLElement>('[role="tooltip"]')!;
+  const apply = () => host.querySelector<HTMLButtonElement>('button:last-of-type')!;
+  return { host, tip, apply };
+}
+
+describe('the disabled reason', () => {
+  it('a disabled action with a reason stays focusable, says why on hover and on focus, and does not apply', async () => {
+    const onApply = vi.fn();
+    const empty = state(true);
+    const t = mount(() => (
+      <div>
+        <ActionFooter
+          label="Apply"
+          disabled={empty}
+          reason="Select something first."
+          title="Color the selection"
+          onApply={onApply}
+        />
+      </div>
+    ));
+    const button = t.host.querySelector<HTMLButtonElement>('button')!;
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    const described = document.getElementById(button.getAttribute('aria-describedby')!);
+    expect(described?.textContent).toBe('Select something first.');
+    // Hover: the reason in its tooltip.
+    button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    vi.advanceTimersByTime(400);
+    expect(t.tip().hidden).toBe(false);
+    expect(t.tip().textContent).toBe('Select something first.');
+    button.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
+    expect(t.tip().hidden).toBe(true);
+    // Focus from the keyboard: the same (jsdom has no :focus-visible; the button matches it here).
+    const matches = button.matches.bind(button);
+    button.matches = ((s: string) => (s === ':focus-visible' ? true : matches(s))) as typeof button.matches;
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    expect(t.tip().hidden).toBe(false);
+    expect(t.tip().textContent).toBe('Select something first.');
+    button.blur();
+    // A press does nothing.
+    button.click();
+    expect(onApply).not.toHaveBeenCalled();
+    // Possible again: no reason, its own tooltip, it applies.
+    empty.set(false);
+    flush();
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+    expect(button.getAttribute('data-tip')).toBe('Color the selection');
+    button.click();
+    expect(onApply).toHaveBeenCalledOnce();
+  });
+
+  it('busy, or disabled without a reason, is disabled as before', () => {
+    const busy = state(true);
+    const t = mount(() => (
+      <div>
+        <ActionFooter label="Download" busy={busy} disabled reason="Nothing to export." onApply={() => {}} />
+      </div>
+    ));
+    const button = t.host.querySelector<HTMLButtonElement>('button')!;
+    // Busy: it runs; no reason is said.
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+    busy.set(false);
+    flush();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    const plain = mount(() => (
+      <div>
+        <ActionFooter label="Download" disabled onApply={() => {}} />
+      </div>
+    ));
+    expect(plain.host.querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
+  });
+
+  it('a footer with no apply action: set defaults and its info only; Enter in its block applies nothing', async () => {
+    const reset = vi.fn();
+    const t = mount(() => (
+      <div>
+        <input type="text" class="id" />
+        <ActionFooter onReset={reset} info="Applied as you edit" />
+      </div>
+    ));
+    const buttons = [...t.host.querySelectorAll('button')];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Set defaults']);
+    expect(t.host.textContent).toContain('Applied as you edit');
+    await vi.advanceTimersByTimeAsync(0);
+    const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    t.host.querySelector('.id')!.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    buttons[0].click();
+    expect(reset).toHaveBeenCalledOnce();
+  });
+});

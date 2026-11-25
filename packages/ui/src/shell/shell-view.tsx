@@ -74,7 +74,7 @@ import {
   type ViewPlacement,
   viewIdOf,
 } from './shell-model.js';
-import { viewBody, viewContext, ViewFrame } from './view-frame.js';
+import { viewBody, viewContext, ViewFrame, type ViewFrameProps } from './view-frame.js';
 import { paneMenu, railMenu, viewMenu, type WindowAdjust } from './view-menu.js';
 
 /**
@@ -481,6 +481,7 @@ function KeptFrame(props: {
   tabs?: Child;
   menu?: () => ReturnType<typeof viewMenu>;
   onClose?: () => void;
+  back?: ViewFrameProps['back'];
   headerRef?: (el: HTMLElement) => void;
   /** While false, the body is hidden and paused, the header stays (a folded tab group). */
   open?: ReadonlyState<boolean>;
@@ -508,6 +509,7 @@ function KeptFrame(props: {
       tabs={props.tabs}
       menu={props.menu}
       onClose={props.onClose}
+      back={props.back}
       menuButton={props.bodies.ui.menuButton}
       headerRef={props.headerRef}
       body={body}
@@ -1828,6 +1830,10 @@ function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElem
             ownsKey: (e) => !(eventTarget(e) as Element | null)?.closest?.('[data-window], [role="dialog"]'),
             refocus: () => open.anchor as HTMLElement | undefined,
           });
+          // Back (shell §3.6): to the card it was opened from, by its button; a key is the host's (`view.back`).
+          // Its target follows the registrations: none left, Back hides.
+          const target = derive(shell.views, () => shell.backTarget(open)?.ref);
+          const back = open.back && { target, go: () => shell.back() };
           el = (
             <div class={classes.card} data-card={open.ref} data-tip-edge="" data-msui-region="">
               <KeptFrame
@@ -1836,6 +1842,7 @@ function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElem
                 ref={open.ref}
                 placement="card"
                 onClose={() => shell.close(open.ref)}
+                back={back}
               />
             </div>
           ) as HTMLElement;

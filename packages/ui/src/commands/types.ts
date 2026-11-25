@@ -32,7 +32,7 @@ export interface CommandResult {
 
 /**
  * What happened to a command: one event per settled run, never replayed. `blocked` is a keybinding the manager refused
- * (it has no caller to tell).
+ * (it has no caller to tell), or a host's queued run whose `when` refused it at its turn (commands §4.7).
  */
 export type CommandOutcome<Ctx> =
   | { kind: 'done'; command: CommandDefinition<Ctx>; result: CommandResult }
@@ -45,6 +45,52 @@ export type CommandOutcome<Ctx> =
     }
   | { kind: 'cancelled'; command: CommandDefinition<Ctx> }
   | { kind: 'blocked'; command: CommandDefinition<Ctx>; message: string };
+
+/**
+ * What a run may change (commands §2.4): decides concurrency. `view`, `transient` and `read` runs go beside the rest;
+ * `commit` and `output` runs take the lane in order; a `history` run is refused while the lane is busy.
+ */
+export type CommandEffect = 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';
+
+/** How a host or a test runs a command without an invocation (commands §4.6). */
+export interface CommandRunOptions {
+  /** The caller's cancellation: a run aborted before its effect lands ends `aborted`. */
+  signal?: AbortSignal;
+  /** What would change, changing nothing: the command's `dryRun`, beside every other run. */
+  dryRun?: boolean;
+}
+
+/**
+ * How a `run` call ended (commands §4.6), never thrown. `invalid`: the args do not fit the params (`field`, `allowed`
+ * name what does), a format or `check` refused them, or the command has no dry run; `blocked`: its `when`, or the lane
+ * (a `history` run while it is busy); `aborted`: the signal, before the effect landed. The shape is the one a host's
+ * typed results share (`ok`, `value`, `code`, `message`, `hint`, `field`), so a host layer passes it through.
+ */
+export type RunOutcome<T = unknown> =
+  | {
+      ok: true;
+      /** What the run returned for a program (its result's `data`), or a dry run's value. */
+      value?: T;
+      /** Its result's line for the person. */
+      message?: string;
+      /** What the run returned (`{}` for a dry run). */
+      result: CommandResult;
+    }
+  | {
+      ok: false;
+      code: RunErrorCode;
+      message: string;
+      /** What to do about it (a format's hint). */
+      hint?: string;
+      /** The specific code a failing run threw with (an error's `code`), and its `data`. */
+      detail?: { code: string; data?: unknown };
+      /** The param it is about. */
+      field?: string;
+      /** What the param, or the params, take: keys, options, or a range ("0–10"). */
+      allowed?: readonly string[];
+    };
+
+export type RunErrorCode = 'not-found' | 'invalid' | 'blocked' | 'aborted' | 'failed';
 
 /** A key chord that runs a command without the menu, e.g. { key: 't', alt: true }. */
 export interface KeyChord {
@@ -110,6 +156,14 @@ export interface CommandDefinition<Ctx> {
   count?(args: CommandArgs, ctx: Ctx, signal: AbortSignal): string | undefined | Promise<string | undefined>;
   /** A last check across fields before running; a message blocks the run. */
   check?(args: CommandArgs, ctx: Ctx): string | undefined;
+  /** What a run may change, which decides what runs beside it (commands §2.4; default `commit`). */
+  effect?: CommandEffect;
+  /**
+   * What a run would change, changing nothing: answers `run(id, args, { dryRun: true })` (commands §4.6). The value is
+   * the command's own (a diff, an export's plan). In `run`'s order; `args` are a `CommandArgs`, typed `object` so a
+   * definition may name its own args type.
+   */
+  dryRun?(args: object, ctx: Ctx, signal: AbortSignal): unknown;
   /** Runs it. Once `signal` aborts (an explicit cancel), settle promptly: reject, or finish if the effect landed. */
   run(args: CommandArgs, ctx: Ctx, signal: AbortSignal): CommandResult | Promise<CommandResult>;
   /** An assistant may fill this command in from words; the instruction says what the values mean. */

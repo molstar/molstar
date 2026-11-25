@@ -63,6 +63,7 @@ export type {
   CommandArgs,
   CommandAssistant,
   CommandDefinition,
+  CommandEffect,
   CommandFieldHint,
   CommandFormat,
   CommandFormats,
@@ -81,5 +82,7 @@ export type {
   KeymapStore,
   PreviewSink,
   RecentsStore,
+  CommandRunOptions,
+  RunOutcome,
   SharedArgument,
 } from './types.js';

@@ -10,6 +10,8 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 | `registry.ts`          | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
 | `query.ts`, `match.ts` | what typed text matches (§4.3), fuzzy scoring                                               |
 | `manager.ts`           | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
+| `run-queue.ts`         | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
+| `validate.ts`          | `checkArgs`: a host's args against the params (§4.6)                                        |
 | `browse.ts`            | the menu's highlighted row, previewed and counted (§4.5)                                    |
 | `invocation-state.ts`  | `InvocationState`, `InvocationInit` (§3.1)                                                  |
 | `invocation-model.ts`  | `InvocationModel`: values, derived views, `set`, reshaping, moving, the preview (§3.1–3.7)  |
@@ -35,7 +37,8 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `group?`, `alias?`, `shortcut?`, `scope?`,
 `when?(ctx): true | string` (a reason greys it and says why), `params?(ctx, values)`, `fields?`, `action?`, `reshapes?`,
-`presets?`, `defaults?`, `preview?`, `count?`, `check?`, `run(args, ctx, signal)`, `assist?`, `view?`.
+`presets?`, `defaults?`, `preview?`, `count?`, `check?`, `effect?` (§2.4), `dryRun?(ctx, args, signal)` (§4.6),
+`run(args, ctx, signal)`, `assist?`, `view?`.
 
 - **Arguments are PD params.** `formFields` (`forms/flat-fields.ts`) reads the sentence's: text, string selects,
   booleans, numbers. Every other param that is not hidden is an option (§3.4). `CommandValues` are the sentence's flat
@@ -68,6 +71,13 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 - **A shared argument** (`shared`: `name`, `title`, `options`, `default`) is set once for a group (`setShared`,
   `sharedValue`) and goes to whichever command in it runs, at any depth: in the args of one without params, as the start
   of an invocation whose params have that name. Why: a few mode buttons, not a copy of the list per mode.
+
+### 2.4 Effect
+
+`effect` (`CommandEffect`) says what a run may change, and so what runs beside it (§4.7): `commit` (the document; the
+default), `view` (what is looked at), `transient` (previews, highlight), `read` (nothing; returns data), `output`
+(nothing; returns a file), `history` (undo, redo). Why the default is `commit`: a command written before effects keeps
+one lane run at a time, as it had. The effect decides concurrency, never `when`: `when` says only whether it can run.
 
 ## 3. The invocation
 
@@ -188,7 +198,11 @@ matches after it.
 ### 4.4 Open, close, cancel
 
 `open(id, tail?, preset?)` never throws: `form` (an invocation, `active`), `ran` (no params), or `blocked` with a reason
-(a run in flight, `when`, an unknown preset, params that throw). `close()` (false while it runs), `cancel()`, `running`,
+(the open invocation running; a lane command while the lane is busy, "X is still running.", §4.7; `when`, an unknown
+preset, params that throw). A person sees the lane busy; a host's `run` waits in it. A form opened while the lane was
+free and confirmed after a lane run started waits for its turn (`onRun` returns the turn; its status stays `running`).
+`close()` (false while its run is in flight, queued or not), `cancel(id?)` (the run with that id, else the open
+invocation's, else the one holding the lane), `running` (the run holding the lane), `runs` (every run in flight, §4.7),
 `outcomes`, `recents`.
 
 ### 4.5 Browsing
@@ -196,6 +210,63 @@ matches after it.
 `browse(id | undefined)`, `browsing`: the menu names its highlighted command; one without params that can run is
 previewed and counted (`count`) after `browseDelay` (80 ms), so moving through the list computes only where it rests. A
 new highlight, none, or `open` aborts the count's signal and clears the preview.
+
+### 4.6 A host's run
+
+`run(id, args?, options?: CommandRunOptions)` (`{ signal?, dryRun? }`; named apart from `history`'s `RunOptions`) runs a
+command without an invocation and returns a `RunOutcome`, never thrown: `{ ok: true, value?, message?, result }`
+(`value`: the result's `data`, or a dry run's value) or `{ ok: false, code, message, hint?, detail?, field?, allowed? }`
+(`code`: `not-found`, `invalid`, `blocked`, `aborted`, `failed`; `detail`: the `code` and `data` a failing run threw
+with). Why: a host, a test and an assistant reach the same commands the menu does, with the same checks, and read a
+result instead of the outcome stream; the shape is the one a host's typed results share, so a host layer passes it
+through. `run<T>` names what `value` holds; it is untyped (`any`) by default, as a parsed value is, because a host layer
+that types its commands by id narrows it.
+
+- **It checks what the menu checks**, in this order: the args against the params (`checkArgs`: an unknown key, a
+  select's value not among its options, a number out of its range or not a number, a boolean or text of another type,
+  inside groups too) is `invalid` with `field` and `allowed` (the keys, the options, `"min–max"`; EC-246); then `when`
+  is `blocked`; then each field's format and `check` are `invalid`. A command without params takes its `defaults` and
+  its groups' shared values under the given args, unchecked (it has no schema).
+- **Args are completed** as the menu's are: the params' defaults, the groups' shared values the params name, then the
+  given args, merged by the params (`mergeArgs`): a group's object into its default, a value left `undefined` skipped,
+  so a default is never lost. `checkArgs` checks selects, numbers, booleans, text and groups; `mapped`, `conditioned`,
+  colors, vectors and lists are not checked yet (a followup).
+- **`dryRun: true`** calls the command's `dryRun(args, ctx, signal)` (`run`'s order) beside every run (it changes
+  nothing, so it takes no lane), reports no outcome, and returns its value as `value`; a command without one is
+  `invalid`. `args` is typed `object` in the definition so a host's definition may name its own args type.
+- **`signal`**: aborted before the call, or while the run waits in the lane, is `aborted` and nothing ran; aborted while
+  it runs, the run's own signal aborts, and the result is `aborted` if the run gave up, `done` if its effect landed.
+- **Outcomes**: a host's run reports `done`, `failed` and `cancelled` on `outcomes` as any run does (only while its
+  registration lasts), but it is not the person's pick: `recents` keep only the menu's and keys' runs.
+- **Lazy commands**: `run` looks the id up with `get`, which makes a stale lazy source first (§4.2).
+- **`describe(id)`**: whether a `run` would start now, before a press: `{ available: true }`,
+  `{ available: false, reason }` (its `when`; a `history` command while the lane is busy, §4.7), `undefined` for an
+  unknown id. A lane command behind a busy lane is available: it queues. Why: a host disables its own button with the
+  reason, as the menu greys a row.
+- **Not here: `group`** (several runs as one history step, all or nothing): it needs the host's history and a lane that
+  its own runs pass (a run inside a group would queue behind the group); a host layer (Struct\*'s plugin) owns it until
+  a design says how the lane takes nested runs.
+
+### 4.7 The lane: concurrency by effect
+
+Every run (the menu's invocation, a command without params, a key, a host's `run`) goes through one `RunQueue`:
+
+- **Beside the lane**: `view`, `transient` and `read` runs start at once, beside anything (a click, a camera move during
+  a load).
+- **The lane**: `commit` and `output` runs take it one at a time, in the order they came (an image never shows half a
+  commit); a run behind another is `queued` in `runs` until the one ahead settles. At its turn a queued run asks `when`
+  again (the runs ahead changed the context), on every path: a host's run is `blocked` (and says so on `outcomes`), a
+  form's run fails and the form shows why. A queued run aborted leaves the queue and reports `cancelled`.
+- **`history`** runs are refused while a commit or an output runs or waits (the lane busy: `blocked`, "X is still
+  running."; EC-130: never queued), on every path (a form confirmed then fails with it), and take the lane when free.
+- **A lane run never awaits another lane run**: one asked for from inside the lane's running run (it passes that run's
+  `signal`, as a nested call does) would wait for itself, so it is refused at once (`blocked`, "X cannot run inside Y");
+  a `view`, `transient` or `read` run from inside runs beside. Nested lane runs wait for `group`'s design (§4.6).
+  Without its signal a nested call is not seen, and waits: pass it.
+- `runs` lists every run in flight as `CommandRun` (`id`, `command`, `effect`, `status`: `queued` or `running`,
+  `cancelling`); `running` is the lane's running one. Why both: `running` keeps the one-at-a-time meaning every existing
+  reader has (all their commands are `commit` by default), `runs` is for a task list.
+- A registration going away cancels and drops its runs, queued or running; they report to no one (§4.1).
 
 ## 5. The command menu
 

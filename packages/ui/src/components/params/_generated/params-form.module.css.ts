@@ -15,6 +15,7 @@ export const classes = {
   'count': 'msui-params-params-form-count',
   'expand': 'msui-params-params-form-expand',
   'field': 'msui-params-params-form-field',
+  'fieldError': 'msui-params-params-form-fieldError',
   'fields': 'msui-params-params-form-fields',
   'file': 'msui-params-params-form-file',
   'fileClear': 'msui-params-params-form-fileClear',
@@ -522,6 +523,23 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
 .msui-params-params-form-row:has( > .msui-params-params-form-control > .msui-params-params-form-textarea) {
   align-items: start;
+}
+
+.msui-params-params-form-field > .msui-params-params-form-fieldError {
+  margin-block: 0 var(--msui-space-1);
+  padding-inline: var(--msui-control-inset);
+  color: var(--msui-danger);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  grid-column: 2;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-params-params-form-field [aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--msui-danger);
 }
 }
 `);

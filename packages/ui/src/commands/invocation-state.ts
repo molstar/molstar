@@ -76,8 +76,11 @@ export interface InvocationInit<Ctx> {
   preset?: CommandValues;
   /** What in the context the preview reads; compared item by item. */
   previewDeps?: (ctx: Ctx) => readonly unknown[];
-  /** The run started (its effect may land from now on). */
-  onRun?: () => void;
+  /**
+   * The run started (its effect may land from now on). A promise returned is its turn in the lane (commands §4.7): the
+   * command runs once it resolves; it rejects when `signal` aborts first.
+   */
+  onRun?: (signal: AbortSignal) => void | Promise<void>;
   /** How it ended: once per started run, and for an answer from the assistant. */
   onSettled?: (outcome: CommandOutcome<Ctx>) => void;
 }
