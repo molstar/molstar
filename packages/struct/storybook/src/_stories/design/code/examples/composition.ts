@@ -19,6 +19,9 @@ import {
   Camera,
   CartoonPreset,
   Core,
+  Security,
+  Settings,
+  Component,
   createStructPlugin,
   createStructViewer,
   Data,
@@ -71,9 +74,12 @@ export function MyMinimalSpec(): StructPluginSpec {
   return {
     features: [
       Core, // the target reader with MolScript
+      Security, // the read policy: always, right after Core
+      Settings, // the settings model: always
       Data.with({ formats: [MmcifFormat, BcifFormat], sources: ['url', 'data'] }),
       Scene,
       Structure.with({ presets: [CartoonPreset, BallAndStickPreset] }),
+      Component,
       Representation.with({ types: ['cartoon', 'ball-and-stick'] }),
       Camera,
     ],

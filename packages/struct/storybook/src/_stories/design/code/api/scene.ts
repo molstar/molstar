@@ -9,12 +9,13 @@
 // `properties`, `volumes` and `particles` rows).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import type { AssetManager } from '@molstar/core/util/assets';
 import type { StructIssue } from './reporting.js';
 import type { Ref, Target } from './target.js';
 
 /** A node of the scene: a structure, component, representation, volume, …, or an extension's kind. */
 export interface SceneNode {
-  /** The cell's ref: stable across saves, opens and switches. */
+  /** The cell's ref: stable across saves, opens and switches. A lazy group's row: `<structure>/<group>/<key>`. */
   id: Ref;
   kind:
     | 'structure'
@@ -29,9 +30,14 @@ export interface SceneNode {
     | 'measurement'
     | 'sequence'
     | 'looks'
+    /** A lazy group's rows (`children(structure, 'entities')`): not cells. */
+    | 'entity'
+    | 'chain'
     | `ext:${string}`;
   /** The scene parent (hidden cells are skipped). */
   parent?: Ref;
+  /** Its group under a structure ('components', 'other', 'entities'), from its kind. */
+  group?: string;
   /** The plain label; a collision suffix is the view's (`sceneDisplayLabels`). */
   label: string;
   /** 'preset:<id>', an MVS node's ref, an extension's. */
@@ -85,6 +91,8 @@ export interface CellView {
   structureRef: Ref | undefined;
   /** The type of the cell's object. */
   objectType: string;
+  /** The object's label, or the transformer's name while it has none. */
+  objectLabel: string;
 }
 
 /** Which cells become which nodes (`StructFeature`'s kinds, an extension's scene row). */
@@ -99,6 +107,18 @@ export interface SceneKind {
   group?: string;
   /** The command id that opens its view. */
   opens?(cell: CellView): string | undefined;
+}
+
+/** What `contents.get` answers: a structure's facts and its entities with their chains, each with its eye. */
+export interface StructureContents {
+  facts: SceneFacts;
+  entities: readonly {
+    id: Ref;
+    label: string;
+    kind: string;
+    visible: boolean;
+    chains: readonly { id: Ref; label: string; visible: boolean }[];
+  }[];
 }
 
 /** A component is what it selects, not the atoms it selected (named apart from the `Component` feature). */
@@ -123,8 +143,12 @@ export type PropertyStatus =
 /** `plugin.models.properties`: custom properties per structure, attached on demand. */
 export interface PropertiesModel {
   status(structure: Ref, property: string): ReadonlyState<PropertyStatus>;
-  /** Attaches it if absent; resolves when ready. */
-  ensure(structure: Ref, property: string, options?: { signal?: AbortSignal }): Promise<PropertyStatus>;
+  /** Attaches it if absent; resolves when ready. `assets`: the run's own (`ctx.assets`), so a fetching provider is judged by the run's scope. */
+  ensure(
+    structure: Ref,
+    property: string,
+    options?: { signal?: AbortSignal; assets?: AssetManager },
+  ): Promise<PropertyStatus>;
   cancel(structure: Ref, property: string): void;
 }
 

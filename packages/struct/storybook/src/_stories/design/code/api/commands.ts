@@ -9,6 +9,7 @@
 // the commands design (the list by area, Params, Targets, Results, Running from a host), with the composition design (A
 // feature), the plugin-context design (Commands and undo), the interaction design and the markdown design (their commands' shapes).
 
+import type { AssetManager } from '@molstar/core/util/assets';
 import type { Mat4 } from '@molstar/core/math/linear-algebra/3d';
 import type {
   CommandDefinition,
@@ -19,6 +20,7 @@ import type {
 import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CanvasLook, ExportPlan, ImageRequest, ImageResult } from './canvas.js';
 import type { SessionLevel } from './config.js';
+import type { StructureContents } from './scene.js';
 import type {
   LoadFilesResult,
   LoadDataArgs,
@@ -41,6 +43,8 @@ import type { FocusOptions, Granularity, Ref, Target, TargetInput, TargetReader 
 /** The scope a run reads in: its origin, and what the read policy adds (allowed hosts). */
 export interface RunScope {
   readonly origin: StructOrigin;
+  /** The hosts the person allowed for this open (the prompt's Allow once). */
+  readonly allowedHosts?: ReadonlySet<string>;
   readonly [more: string]: unknown;
 }
 
@@ -48,6 +52,11 @@ export interface RunScope {
 export interface StructCommandContext {
   readonly models: StructModels;
   readonly targets: TargetReader;
+  /**
+   * The assets this run reads through, judged by its own scope (its origin): set per run when the security feature is
+   * composed. A `view` or `read` run beside the lane reads through it, never as the lane.
+   */
+  readonly assets?: AssetManager;
 }
 
 /** What a dry run answers: what would change, changing nothing. */
@@ -99,7 +108,8 @@ export declare function defineCommands<const T extends Record<string, StructComm
 
 /**
  * A Struct* run's options: `@molstar/ui`'s `CommandRunOptions` (`signal`, `dryRun`, `origin`, `gesture`, `onProgress`,
- * passed to the command as `run`'s fourth argument) with `origin` narrowed to Struct*'s origins. Not `confirm`: a
+ * passed to the command as `run`'s fourth argument; `callerSignal` is the manager's, set for a run made inside
+ * another) with `origin` narrowed to Struct*'s origins. Not `confirm`: a
  * destructive command takes it in its args.
  */
 export interface StructRunOptions extends CommandRunOptions {
@@ -234,7 +244,7 @@ export interface StructCommandTable {
   'component.list': Cmd<{ structure?: Ref }, readonly { ref: Ref; label: string; target: Target }[]>;
 
   // contents
-  'contents.get': Cmd<{ structure: Ref }, object>;
+  'contents.get': Cmd<{ structure: Ref }, StructureContents>;
   'contents.set-visibility': Cmd<{ structure: Ref; target: TargetInput; visible: boolean }>;
 
   // representation; a layer of the same place and kind is replaced, other kinds stack.
@@ -331,6 +341,7 @@ export interface StructCommandTable {
   'camera.reset': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
   'camera.back': Cmd<{ view?: string }>;
   'camera.orient': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
+  /** `fov` in degrees. */
   'camera.set-projection': Cmd<{ view?: string; projection: 'perspective' | 'orthographic'; fov?: number }>;
   'camera.snapshot': Cmd<{ view?: string }, CameraState>;
   'camera.set': Cmd<{ view?: string; camera: Partial<CameraState>; durationMs?: number }>;
@@ -519,6 +530,7 @@ export interface CameraState {
   position: readonly [number, number, number];
   target: readonly [number, number, number];
   up: readonly [number, number, number];
+  /** The field of view, in degrees. */
   fov: number;
   projection: 'perspective' | 'orthographic';
   near: number;

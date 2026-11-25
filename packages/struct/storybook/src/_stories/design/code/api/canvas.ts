@@ -41,6 +41,7 @@ export interface CanvasLook {
     selectStrength: number;
     params?: object;
   };
+  /** `fov` in degrees. */
   camera: { projection: 'perspective' | 'orthographic'; fov: number; stereo: boolean };
   clipping: { radius: number; far: number; minNear: number; radiusFactor: number };
 }
