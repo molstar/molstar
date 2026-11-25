@@ -40,6 +40,7 @@ interface StructStorage {
   keys(prefix: string): Promise<string[]>;
   estimate?(prefix: string): Promise<{ bytes: number }>;
   readSync?<T>(key: string): T | undefined;         // small values needed before the first paint (the theme)
+  watch?(prefix: string, onChange: (key: string) => void): () => void;   // another tab's writes (F-STORE-7)
 }
 ```
 
@@ -75,6 +76,10 @@ the visit, says so once in the log, and every command that only reads or writes 
 whose purpose is to store (`session.save({ to: 'storage' })`, `preset.save-current`) fails, with
 `struct.storage.unavailable` or `struct.storage.full` (what is taken, the budget, the hint: download instead, or
 forget something in Storage).
+
+Other codes: `struct.storage.dropped` (a stored value that cannot be read or migrated is dropped, with an issue);
+`struct.settings.invalid` (a setting refused by its params) and `struct.settings.dropped` (a stored setting no longer
+valid, its default used). A destructive storage command without `confirm` is `invalid` on `field: 'confirm'`.
 
 ### Privacy
 
