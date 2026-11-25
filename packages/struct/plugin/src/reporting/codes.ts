@@ -925,6 +925,50 @@ export const InteractionCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The volumes' (plugin › Volumes). */
+export const VolumeCodes = {
+  'struct.volume.too-large': {
+    class: 'failed',
+    message: '{label} is {size}, past {max}: stream it or load it whole',
+    when: "`data.load-volume` of a map past `config.data.volume.maxBytes` without `mode: 'whole'` (EC-352)",
+  },
+  'struct.volume.not-a-volume': {
+    class: 'failed',
+    message: '{label} is {format}, not a map',
+    when: '`data.load-volume` of a file whose format is not a volume format',
+  },
+  'struct.volume.no-entry': {
+    class: 'failed',
+    message: '{label} has no volume {entry} ({count} in the file)',
+    when: '`data.load-volume` with an `entry` past the volumes of the file',
+  },
+  'struct.volume.color-self': {
+    class: 'failed',
+    message: '{label} cannot be colored by itself',
+    when: '`volume.color-from` naming the volume itself as its source',
+  },
+  'struct.volume.bad-matrix': {
+    class: 'failed',
+    message: 'A transform is 16 finite numbers, not {count}',
+    when: '`volume.transform` or `particles.transform` with a matrix that is not 16 finite numbers',
+  },
+  'struct.volume.no-server': {
+    class: 'failed',
+    message: 'No density server to stream from',
+    when: '`volume.set-streaming` on, with `config.volume.streaming.server` null',
+  },
+  'struct.volume.no-density': {
+    class: 'failed',
+    message: '{label} has no density to stream',
+    when: '`volume.set-streaming` on a structure with no entry id the server knows',
+  },
+  'struct.volume.stream-failed': {
+    class: 'failed',
+    message: "{label}'s density could not be read: {message}",
+    when: "`volume.set-streaming` whose server's header failed (Retry: `retry: true`)",
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -942,6 +986,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...CanvasCodes,
   ...DataCodes,
   ...InteractionCodes,
+  ...VolumeCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

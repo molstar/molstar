@@ -85,6 +85,7 @@ const structureParams = () => ({
   assembly: optional(PD.Text('')),
   models: optional(PD.Select<'frames' | 'structures'>('frames', PD.arrayToOptions(['frames', 'structures'] as const))),
   copy: optional(PD.Boolean(false)),
+  params: optional(PD.Value<object>({})),
 });
 
 type Refusal = { message: string; code: string; field: string; allowed?: readonly string[] } | undefined;

@@ -60,6 +60,50 @@ export async function removeCell(engine: PluginContext, ref: Ref) {
   await engine.build().delete(ref).commit();
 }
 
+/**
+ * The topmost cell only `ref` hangs from (a map's or a list's data and parse cells, plumbing), so removing a root node
+ * leaves nothing of it behind; a parent with other children, or a structure, stays.
+ */
+export function ownChain(engine: PluginContext, ref: Ref): Ref {
+  const { tree, cells } = engine.state.data;
+  let at = ref;
+  for (;;) {
+    const parent = cells.get(at)?.transform.parent;
+    if (parent === undefined || parent === tree.root.ref || (tree.children.get(parent)?.size ?? 0) !== 1) return at;
+    if (cells.get(parent)?.obj?.type.name === 'Structure') return at;
+    at = parent;
+  }
+}
+
+/** The cell a node's children hang from: the node's last decorator (a transform, custom properties, targets). */
+export function tipOf(engine: PluginContext, ref: Ref): Ref {
+  const { cells, tree } = engine.state.data;
+  let at = ref;
+  for (;;) {
+    let next: Ref | undefined;
+    tree.children.get(at)?.forEach((c) => {
+      if (next === undefined && cells.get(c)?.transform.transformer.definition.isDecorator) next = c;
+    });
+    if (next === undefined) return at;
+    at = next;
+  }
+}
+
+/** The node's decorator of `transformer` (an id) between it and its children, if any. */
+export function decoratorOf(engine: PluginContext, ref: Ref, transformer: string): Ref | undefined {
+  const { cells, tree } = engine.state.data;
+  let at = ref;
+  for (;;) {
+    let next: Ref | undefined;
+    tree.children.get(at)?.forEach((c) => {
+      if (next === undefined && cells.get(c)?.transform.transformer.definition.isDecorator) next = c;
+    });
+    if (next === undefined) return undefined;
+    if (cells.get(next)!.transform.transformer.id === transformer) return next;
+    at = next;
+  }
+}
+
 /** Deep equality of plain params (typed arrays by value). */
 export function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;

@@ -26,6 +26,8 @@ export interface StructureLoadOptions {
   readonly models?: 'frames' | 'structures';
   /** Loads again what is loaded already (EC-50). */
   readonly copy?: boolean;
+  /** The format's read params: a particle list's source form (tomograms, pixel size, …; plugin › Particles). */
+  readonly params?: object;
 }
 
 export type EntrySource = 'pdb' | 'pdb-ihm' | 'afdb' | 'model-archive' | (string & {});
