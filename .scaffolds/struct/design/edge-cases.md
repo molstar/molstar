@@ -436,3 +436,17 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-370 | layers | A second color on the same atoms (from the selection bar, the Selection section or a command) | It replaces the color layer of the same place and kind (one undo step); layers of other kinds stack on it | F-REPR-5, F-REPR-11 |
 | EC-371 | selection | A named selection saved under a name already in use | It replaces the earlier one: one commit, undoable | F-SEL-14 |
 | EC-372 | views | A stage pane with marks closed, or its tabs switched | Closing it clears its marks (its owner's); switching its tabs keeps them | F-SHELL-17, F-FOCUS-5 |
+
+## Behaviors
+
+| Id | Area | Situation | Behavior (invariant) | Features |
+|---|---|---|---|---|
+| EC-382 | behaviors | A behavior that throws (in `register`, `update` or a handler) | It is unregistered and listed `failed` with the issue (`struct.behavior.threw`, naming it); the trigger's other behaviors and listeners still run, and the plugin goes on; switching it on registers it again | F-COMPOSE-9 |
+| EC-383 | behaviors | Two behaviors on one trigger | Both run, in registration order (the composition's, then run time's); a gesture or a key both take runs both commands and reports the conflict once, naming both | F-COMPOSE-9 |
+| EC-384 | behaviors | A behavior's effect refused (`when`, `blocked`, `invalid`) or failed | The run's outcome is logged as any run's and kept as the behavior's `last`; no retry; the behavior stays on | F-COMPOSE-9 |
+| EC-385 | behaviors | A behavior registered, or switched on, while its trigger's state has a value | A `state` trigger runs once now with the current value; an `event`, `gesture` or `key` trigger waits for the next occurrence | F-COMPOSE-9 |
+| EC-386 | behaviors | A behavior unregistered, or switched off, during its effect | Its runs still queued or running are aborted through its signal (`aborted`, a commit rolled back; a run that cannot stop completes); nothing it opened calls it after `unregister` returns | F-COMPOSE-9 |
+| EC-387 | behaviors | A behavior whose runs trigger behaviors again, itself included | The chain runs at most `config.behaviors.maxDepth` (8) deep from one occurrence; past it, it stops with one issue naming the behaviors | F-COMPOSE-9 |
+| EC-388 | behaviors | An override, an update or a kept preference for a behavior: an unknown or duplicate id, params its params refuse | Creation fails naming an unknown id (EC-221; a lazy extension's checked against its stub) or a duplicate (EC-12); at run time a duplicate is `struct.behavior.duplicate-id`, an update `invalid` naming the field, nothing changed; a kept preference no longer valid is dropped (`struct.settings.dropped`) and the default used | F-COMPOSE-9, F-COMPOSE-4 |
+| EC-389 | behaviors | A behavior opening a trigger it did not declare | `struct.behavior.undeclared-trigger` at register; listed `failed` as EC-382 | F-COMPOSE-9 |
+| EC-390 | behaviors | A binding or a key naming a command the composition lacks (a minimal plugin) | A lazy extension's stub command binds (the press loads it, F-COMPOSE-5); any other is skipped, one info issue at register naming them | F-COMPOSE-9, F-COMPOSE-2 |

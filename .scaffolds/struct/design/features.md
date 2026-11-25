@@ -475,6 +475,7 @@ Columns: the id; the feature; what it does; the plugin part / the UI part; statu
 | F-COMPOSE-6 | Mount at runtime        | An extension mounted on a running viewer returns its removal                                                                                           | extension host / none              | planned |                                                  |
 | F-COMPOSE-7 | Default composition app | The full default composition with URL options, preferences and the extensions                                                                          | none / `apps/struct-viewer`        | new     | the app is the default composition               |
 | F-COMPOSE-8 | Dynamic DB example      | A demo of loading a whole database dynamically                                                                                                         | none / none                        | dropped | the author: "we can drop the Dynamic DB example" |
+| F-COMPOSE-9 | Behaviors               | What the plugin does on its own (frame on load, the click bindings, the keys, …) is a behavior: a trigger wired to a command, with params; listed, switched, updated and replaced by id at run time; its on/off and params are preferences | behaviors model, `behavior.*` / Settings › Behaviors | new | the author, 2026-11-25: "first class behaviors" |
 
 ## Theme (THEME)
 

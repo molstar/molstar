@@ -713,7 +713,8 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
 - Tests (Tests share one composition): the minimal and default compositions created headless, every feature left
   out once (the rest still creates), every default behavior switched off once and replaced once (the rest works), every lazy stub checked against its loaded extension, a session saved by the
   default opened by the minimal and saved again unchanged, the app's `compose.ts`.
-- Edge cases covered: EC-11, EC-12, EC-54, EC-57, EC-140…142, EC-202, EC-209, EC-220…222, EC-240…245.
+- Edge cases covered: EC-11, EC-12, EC-54, EC-57, EC-140…142, EC-202, EC-209, EC-220…222, EC-240…245, EC-382…390
+  (Behaviors).
 
 ## Tensions
 
