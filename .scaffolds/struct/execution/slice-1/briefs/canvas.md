@@ -16,7 +16,9 @@ with `dryRun`); the code mocks `code/api/canvas.ts`, `code/examples/canvas.ts`.
 **Items**, a commit at each:
 
 1. **Look vs device**: the view's look in the session, device settings as preferences. Proof: tests.
-2. **The camera** and its history (`camera.back`, 20 entries), keyed by view. Proof: tests.
+2. **The camera** and its history (`camera.back`, 20 entries), keyed by view; every camera move a command makes passes
+   `config.camera.transition.easing` (`cubic-in-out`), never the engine's linear default (ux-principles.md, Motion).
+   Proof: tests, including "a camera move eases in and out by default".
 3. **One image path** for screenshots, previews, video frames and headless images (`StructView.image`). Proof: tests.
 4. **The export model**: resolution to `config.export.image.maxPixels`, crop, print size, viewport state;
    `export.image` with `dryRun` returning its `ExportPlan`. Proof: tests; a probe on the dry run's type.

@@ -233,6 +233,10 @@ The rules a command form or a row contributed by a feature or an extension follo
 - **Motion explains a change, never decorates.** The camera animates to a focus or a reset (cut under reduced motion);
   panels and cards slide at the shell's durations; the splash gathers; nothing else moves on its own. A playing thing (a
   trajectory, a snapshot show, a spinning camera) always has its stop in view.
+- **Each move has its easing**: what enters eases out (it arrives and settles), what leaves eases in and is faster
+  (it gets out of the way), what moves or folds in place eases in and out, a loop or a progress runs linear; the UI's
+  tokens and their uses are `@molstar/ui`'s (styles, Motion). **A camera move eases in and out, never linear**: a
+  linear move starts with a jerk and stops dead, and the eye loses the molecule (the author, 2026-11-25).
 
 ### 11. Naming
 

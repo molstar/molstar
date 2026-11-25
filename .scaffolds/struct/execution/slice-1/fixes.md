@@ -33,5 +33,11 @@
 - **A check refusal names its field** (SECSTORE, 2026-11-25). `CommandRefusal` has no `field`, so `storage.clear`
   without `confirm` is `invalid` without `field: 'confirm'`. Add `field?` to `CommandRefusal` (ui), carried to the
   outcome's `field`; `storage.clear` and `storage.forget` use it. Done when: a ui test and the storage test name it.
+- **The virtual list's entering fade eases in and out** (the orchestrator's easing check, 2026-11-25, `@molstar/ui`).
+  `components/virtual-list/virtual-list.module.css:65`: `.enter` uses `--msui-motion-base var(--msui-ease-in-out)`; an
+  entering fade takes `--msui-enter` (styles, Motion 7.1). Done when: the token used; the styles check green.
+- **The wordmark's motion off the tokens** (the same check). `components/logo/wordmark.module.css`: raw `ease-in-out`,
+  `ease-out` and hard-coded durations; use the motion tokens where one fits, and say in a comment which long,
+  decorative durations stay literal. Done when: the styles check green; the logo story unchanged by eye.
 
 ## Fixed

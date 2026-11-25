@@ -293,7 +293,7 @@ tiles).
 | `config.camera.autoFrame` | `first-load` | a new scene is seen whole; later loads don't yank the view | `every-load`, `never`; per load |
 | `config.camera.framePadding` | 0.1 of the radius | the frame's edge is not the molecule's | any |
 | `config.camera.transition.durationMs` | 250 ms | long enough to follow, short enough not to wait | 0 (cut); per command (`durationMs`) |
-| `config.camera.transition.easing` | ease-in-out | moves start and stop softly | linear |
+| `config.camera.transition.easing` | `cubic-in-out` | moves start and stop softly; the engine's own default (linear) is never used | any easing of `@molstar/core/math/easing` |
 | `config.camera.historySize` | 20 moves | Back reaches a few views back without holding many | any |
 | `config.camera.headlessSize` | 1024 × 768 | framing needs an aspect with no view | a host's |
 | `config.canvas.lookDefaults` | the engine's Canvas3D defaults, light background | the picture people know | a host's look (an app's dark canvas) |
