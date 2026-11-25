@@ -22,8 +22,19 @@ viewer's, slice-2).
    the twin loads each.
 3. **The gaps**: every fake-plugin member the real one lacks, listed (a drift note each, through your report). Proof:
    the list.
+4. **The MolViewSpec stories on the real plugin** (the author, 2026-11-25: "recreate the example stories we already
+   have in examples/mvs-stories/src/stories to render in struct viewer too as storybook entries"): one entry per story
+   in `examples/mvs-stories/src/stories/index.ts` (kinase, TATA, MotM #1, animation, audio, MolQL), under
+   `Struct*/Viewer/MolViewSpec stories/<name>`. Each builds its MVS data with that story's own `buildStory` (imported
+   through the example's package or copied with its header, whichever the workspace rules allow; say which), loads it
+   with `data.load-mvs` on the real plugin, and steps its snapshots with `snapshot.next`/`previous` (SESS's), the
+   snapshot's markdown shown beside the canvas. A story that needs what is not built (animation, audio) renders what
+   is, and lists the gap in the story's own description and in your report. Their structures come from the URLs the
+   stories name (read through the policy, origin `host`): the one place the Storybook reaches the network; their headless
+   twins are not run in tests. Proof: each entry loads and steps in the Storybook (light and dark), screenshots in the
+   report.
 
-**How**: never the network; no plugin code changed (a need is a drift note); the fake plugin stays until MOCKS2.
+**How**: never the network, except item 4's stories; no plugin code changed (a need is a drift note); the fake plugin stays until MOCKS2.
 
 **Where**: a worktree on `struct/adapter`. Touches `packages/struct/storybook/src/_stories/support/` (new files only),
 its fixtures. Hot files never touched (`package.json` dependencies in your report).
