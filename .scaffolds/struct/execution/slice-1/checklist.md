@@ -16,7 +16,7 @@
 
 <!-- Stage B: the areas (waves 3–6) -->
 - [x] **SESS** (`74973beb8`) (`briefs/sess.md`, strong) the session tree, save, open, the v5 translator, snapshots, the link table
-- [ ] **LOOK** (`briefs/look.md`, strong) presets, themes as providers, style layers, scene defaults
+- [x] **LOOK** (`28e6504c9`) (`briefs/look.md`, strong) presets, themes as providers, style layers, scene defaults
 - [x] **SEL** (`145653331`) (`briefs/sel.md`, strong) the selection model, the target reader, focus, named selections, measurements
 - [x] **BEHAVIORS** (`8293ae605`) (`briefs/behaviors.md`, strong) first-class behaviors in the designs and the code mocks (the behaviors drift note, resolved); the built code's reactions listed
 - [ ] **BEHAVIORS-CODE** (`briefs/behaviors-code.md`, strong) the behavior registry, `plugin.behaviors`, `StructFeature.behaviors`, overrides by id; the built code's reactions (SCENE's, SECSTORE's, wave 3's) as behaviors; after wave 3 merges

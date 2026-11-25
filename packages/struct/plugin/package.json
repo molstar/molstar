@@ -34,7 +34,8 @@
     "./persistence/_test/*": null,
     "./selection/_test/*": null,
     "./session/_test/*": null,
-    "./features/snapshots/_test/*": null
+    "./features/snapshots/_test/*": null,
+    "./features/look/_test/*": null
   },
   "files": [
     "lib",
