@@ -62,7 +62,10 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
           assemblies.length ? `Assemblies: ${assemblies.map((a) => a.id).join(', ')}` : 'It has none',
         );
       }
-      if (!(await setType(args.structure, 'assembly', { id: args.assembly }))) {
+      // an assembly without an id is the first one
+      const current = (cellOf(engine, args.structure).transform.params as RootParams).type;
+      const shown = current.name === 'assembly' ? (current.params?.id as string) || assemblies[0].id : undefined;
+      if (shown === args.assembly || !(await setType(args.structure, 'assembly', { id: args.assembly }))) {
         return Unchanged(`'${node.label}' already shows assembly ${args.assembly}`);
       }
       return Changed(`'${node.label}': assembly ${args.assembly}`);

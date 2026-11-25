@@ -1,0 +1,128 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { componentTarget, modifyTarget } from '../index.js';
+import { readTarget, type Target } from '../target.js';
+
+let p: SceneTestPlugin;
+let one: Awaited<ReturnType<typeof load1cbs>>;
+beforeAll(async () => {
+  p = await sceneTestPlugin();
+  one = await load1cbs(p.engine);
+});
+afterAll(() => p.dispose());
+
+const atoms = (ref: string) => (p.engine.state.data.cells.get(ref)!.obj?.data as Structure | undefined)?.elementCount;
+
+describe('component.add: a component is a target', () => {
+  it('adds a component from a keyword, under the structure, holding the target (F-COMP-1)', async () => {
+    const r = await p.run<{ ref: string }>('component.add', { target: 'ligand', label: 'Retinoic acid' });
+    expect(r.changed).toBe(true);
+    const ref = r.data!.ref;
+    expect(p.models.scene.get(ref)).toMatchObject({
+      kind: 'component',
+      label: 'Retinoic acid',
+      parent: one.structure,
+      tags: [],
+    });
+    expect(componentTarget(p.engine, ref)).toEqual({ select: { keyword: 'ligand' } });
+    expect(atoms(ref)).toBe(22);
+  });
+
+  it('the same structure and target again returns the existing one, changed: false (EC-9)', async () => {
+    const first = (await p.run<{ ref: string }>('component.add', { target: 'water' })).data!.ref;
+    const again = await p.run<{ ref: string }>('component.add', { target: { select: { keyword: 'water' } } });
+    expect(again).toMatchObject({ changed: false, data: { ref: first } });
+    expect(p.models.scene.children(one.structure, 'components').value.filter((c) => c.id === first)).toHaveLength(1);
+  });
+
+  it('reads a MolScript query, and `@<node>` names a component', async () => {
+    const r = await p.run<{ ref: string }>('component.add', {
+      target: '(sel.atom.atom-groups :residue-test (= atom.label_comp_id REA))',
+    });
+    expect(componentTarget(p.engine, r.data!.ref)?.select).toMatchObject({ language: 'mol-script' });
+    expect(atoms(r.data!.ref)).toBe(22);
+    const node = await p.run<{ ref: string }>('component.add', { target: `@${r.data!.ref}` });
+    expect(node).toMatchObject({ changed: false, data: { ref: r.data!.ref } });
+  });
+
+  it('text the component cannot read is unreadable, never run', async () => {
+    await expect(p.run('component.add', { target: 'A:12-40' })).rejects.toMatchObject({
+      code: 'struct.target.unreadable',
+    });
+    expect(() => readTarget('A:12', (t) => ({ select: { query: t, language: 'pymol' } }))).not.toThrow();
+  });
+});
+
+describe('component.rename, set-visibility, remove, list', () => {
+  it('renames as desired state', async () => {
+    const ref = (await p.run<{ ref: string }>('component.add', { target: 'ion' })).data!.ref;
+    expect((await p.run('component.rename', { ref, label: 'Ions' })).changed).toBe(true);
+    expect(p.models.scene.get(ref)?.label).toBe('Ions');
+    expect((await p.run('component.rename', { ref, label: 'Ions' })).changed).toBe(false);
+  });
+
+  it('hides and shows a component, twice changes nothing', async () => {
+    expect((await p.run('component.set-visibility', { ref: one.polymer, visible: false })).changed).toBe(true);
+    expect((await p.run('component.set-visibility', { ref: one.polymer, visible: false })).changed).toBe(false);
+    expect((await p.run('component.set-visibility', { ref: one.polymer, visible: true })).changed).toBe(true);
+  });
+
+  it('lists the components with their targets; removes one', async () => {
+    const list = (await p.run<{ ref: string; label: string; target: Target }[]>('component.list')).data!;
+    expect(list.map((c) => c.ref)).toContain(one.polymer);
+    expect(list.find((c) => c.ref === one.polymer)?.target).toEqual({ select: { keyword: 'polymer' } });
+    const ions = list.find((c) => c.label === 'Ions')!;
+    await p.run('component.remove', { ref: ions.ref });
+    expect(p.models.scene.get(ions.ref)).toBeUndefined();
+    await expect(p.run('component.remove', { ref: ions.ref })).rejects.toMatchObject({
+      code: 'struct.scene.not-found',
+    });
+    await expect(p.run('component.rename', { ref: one.cartoon, label: 'x' })).rejects.toMatchObject({
+      code: 'struct.scene.not-found',
+    });
+  });
+});
+
+describe('component.modify: combine by target (F-COMP-2)', () => {
+  it('a union adds atoms; the same union again changes nothing', async () => {
+    const ref = (await p.run<{ ref: string }>('component.add', { target: 'ligand', label: 'Site' })).data!.ref;
+    expect(atoms(ref)).toBe(22);
+    expect((await p.run('component.modify', { ref, by: 'union', target: 'water' })).changed).toBe(true);
+    expect(componentTarget(p.engine, ref)).toEqual({
+      select: { combine: 'union', of: [{ keyword: 'ligand' }, { keyword: 'water' }] },
+    });
+    const withWater = atoms(ref)!;
+    expect(withWater).toBeGreaterThan(22);
+    expect((await p.run('component.modify', { ref, by: 'union', target: 'water' })).changed).toBe(false);
+    // the ligand component existed (added above): modified in place, its label kept
+    expect(p.models.scene.get(ref)?.label).toBe('Retinoic acid');
+  });
+
+  it('a subtraction removes atoms; without a target it is refused', async () => {
+    const ref = (await p.run<{ ref: string }>('component.add', { target: 'all', label: 'Most' })).data!.ref;
+    const all = atoms(ref)!;
+    await p.run('component.modify', { ref, by: 'subtract', target: 'water' });
+    expect(atoms(ref)).toBeLessThan(all);
+    await expect(p.run('component.modify', { ref, by: 'union' })).rejects.toMatchObject({
+      code: 'struct.component.no-target',
+    });
+  });
+
+  it('modifyTarget keeps one flat list per operation', () => {
+    const t: Target = { select: { keyword: 'ligand' } };
+    const u = modifyTarget(t, 'union', { select: { keyword: 'water' } })!;
+    const v = modifyTarget(u, 'union', { select: { keyword: 'ion' } })!;
+    expect(v.select).toEqual({
+      combine: 'union',
+      of: [{ keyword: 'ligand' }, { keyword: 'water' }, { keyword: 'ion' }],
+    });
+    expect(modifyTarget(v, 'union', { select: { keyword: 'ion' } })).toBeUndefined();
+  });
+});

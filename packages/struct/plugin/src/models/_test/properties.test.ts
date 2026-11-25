@@ -1,0 +1,109 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { DefaultSceneConfig } from '../scene-config.js';
+import type { PropertyStatus } from '../scene-types.js';
+import { countingProperty } from './property-fixture.js';
+import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from './scene-fixture.js';
+
+let p: SceneTestPlugin;
+let one: Awaited<ReturnType<typeof load1cbs>>;
+beforeAll(async () => {
+  p = await sceneTestPlugin();
+  one = await load1cbs(p.engine);
+});
+afterAll(() => p.dispose());
+
+const registered: string[] = [];
+function register(prop: ReturnType<typeof countingProperty>) {
+  p.engine.customStructureProperties.register(prop.provider, false);
+  registered.push(prop.provider.descriptor.name);
+  return prop;
+}
+afterEach(() => {
+  for (const name of registered.splice(0)) p.engine.customStructureProperties.unregister(name);
+});
+
+describe('custom properties: attached on demand, a status per structure (F-SCENE-14)', () => {
+  it('goes absent → computing → ready; a second ensure computes nothing', async () => {
+    const prop = register(countingProperty('p-ready', { gated: true }));
+    const status = p.models.properties.status(one.structure, 'p-ready');
+    const seen: PropertyStatus['state'][] = [];
+    const off = status.subscribe((s) => seen.push(s.state));
+    const done = p.models.properties.ensure(one.structure, 'p-ready');
+    expect(status.value.state).toBe('computing');
+    prop.open();
+    expect(await done).toEqual({ state: 'ready' });
+    expect(await p.models.properties.ensure(one.structure, 'p-ready')).toEqual({ state: 'ready' });
+    expect(prop.computed()).toBe(1);
+    expect(seen).toEqual(['absent', 'computing', 'ready']);
+    off.unsubscribe();
+  });
+
+  it('a removed consumer cancels the attach: the status is absent again (EC-263)', async () => {
+    const prop = register(countingProperty('p-cancel', { gated: true }));
+    const controller = new AbortController();
+    const done = p.models.properties.ensure(one.structure, 'p-cancel', { signal: controller.signal });
+    expect(p.models.properties.status(one.structure, 'p-cancel').value.state).toBe('computing');
+    controller.abort();
+    expect(p.models.properties.status(one.structure, 'p-cancel').value.state).toBe('absent');
+    prop.open();
+    expect((await done).state).toBe('absent');
+    await p.settle();
+    expect(p.models.properties.status(one.structure, 'p-cancel').value.state).toBe('absent');
+  });
+
+  it('a failure leaves its issue; a property that does not apply, or none, fails with its code (EC-262)', async () => {
+    register(countingProperty('p-fails', { fails: true }));
+    const failed = await p.models.properties.ensure(one.structure, 'p-fails');
+    expect(failed).toMatchObject({
+      state: 'failed',
+      issue: { code: 'struct.properties.failed', source: one.structure },
+    });
+    expect(failed.state === 'failed' && failed.issue.message).toContain('the service is down');
+    register(countingProperty('p-never', { applies: () => false }));
+    expect(await p.models.properties.ensure(one.structure, 'p-never')).toMatchObject({
+      issue: { code: 'struct.properties.not-applicable' },
+    });
+    expect(await p.models.properties.ensure(one.structure, 'p-none')).toMatchObject({
+      issue: { code: 'struct.properties.unknown' },
+    });
+    expect(await p.models.properties.ensure('nope', 'p-fails')).toMatchObject({
+      issue: { code: 'struct.properties.no-structure' },
+    });
+  });
+
+  it('a switch drops it and attaches it again for the new structure; a removed structure drops it', async () => {
+    const prop = register(countingProperty('p-switch'));
+    await p.models.properties.ensure(one.structure, 'p-switch');
+    expect(prop.computed()).toBe(1);
+    await p.run('structure.set-assembly', { structure: one.structure, assembly: 'model' });
+    await p.settle();
+    expect(prop.computed()).toBe(2);
+    expect(p.models.properties.status(one.structure, 'p-switch').value.state).toBe('ready');
+
+    const two = await load1cbs(p.engine, 'again');
+    await p.models.properties.ensure(two.structure, 'p-switch');
+    await p.run('structure.remove', { structure: two.structure });
+    expect(p.models.properties.status(two.structure, 'p-switch').value.state).toBe('absent');
+  });
+
+  it('`properties.autoAttach` attaches to each structure as it is made', async () => {
+    const config = DefaultSceneConfig();
+    const q = await sceneTestPlugin({ config: { ...config, properties: { autoAttach: ['p-auto'] } } });
+    const prop = countingProperty('p-auto');
+    q.engine.customStructureProperties.register(prop.provider, false);
+    try {
+      const loaded = await load1cbs(q.engine);
+      await q.settle();
+      expect(q.models.properties.status(loaded.structure, 'p-auto').value.state).toBe('ready');
+      expect(prop.computed()).toBe(1);
+    } finally {
+      q.dispose();
+    }
+  });
+});

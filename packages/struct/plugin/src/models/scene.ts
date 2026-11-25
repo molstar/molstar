@@ -15,7 +15,7 @@ import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { DefaultSceneConfig, type SceneConfig } from './scene-config.js';
 import { type CurrentSources, currentStructures } from './scene-current.js';
 import { entityRows, type StructureSurvey, surveyStructure } from './scene-facts.js';
-import { BuiltInSceneKinds, EngineObjectTypes, matchKind } from './scene-kinds.js';
+import { BuiltInSceneKinds, EngineObjectTypes, EngineTransformers, matchKind } from './scene-kinds.js';
 import type {
   CellView,
   CurrentRule,
@@ -315,7 +315,7 @@ export class StructSceneModel implements SceneModel {
       parent,
       structureRef: this.structureAncestor(parent),
       objectType: obj?.type.name ?? '',
-      objectLabel: obj ? objectLabel(obj) : t.transformer.definition.display.name,
+      objectLabel: obj ? objectLabel(cell, obj) : t.transformer.definition.display.name,
     };
   }
 
@@ -474,11 +474,12 @@ function orEmpty(list: readonly SceneNode[] | undefined) {
   return list ?? Empty;
 }
 
-/** The object's label; a structure's, its entry id with the object's own when it is not the model itself. */
-function objectLabel(obj: NonNullable<StateObjectCell['obj']>) {
-  if (obj.type.name !== EngineObjectTypes.structure) return obj.label;
-  const entry = (obj.data as Structure).model?.entryId;
-  return entry || obj.label;
+/** The object's label; a root structure's (from a model or a trajectory), its entry id. */
+function objectLabel(cell: StateObjectCell, obj: NonNullable<StateObjectCell['obj']>) {
+  const t = cell.transform.transformer.id;
+  const root = t === EngineTransformers.structureFromModel || t === EngineTransformers.structureFromTrajectory;
+  if (!root || obj.type.name !== EngineObjectTypes.structure) return obj.label;
+  return (obj.data as Structure).model?.entryId || obj.label;
 }
 
 /** Changed refs parent-first (a node's parent is derived before it). */
