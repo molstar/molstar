@@ -8,6 +8,7 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { EngineBridge } from './bridge.js';
 import type { CanvasHost, HostedCanvas } from './canvas-host.js';
+import { type CoreConfig, CoreConfigDefaults } from '../config.js';
 import { codedError } from './errors.js';
 import type { EngineLoop } from './loop.js';
 
@@ -24,15 +25,10 @@ export interface EngineView {
   dispose(): void;
 }
 
-/** `config.views`'s defaults (the plugin's configuration holds them). */
-export const DefaultViewsConfig = {
-  /** The engine has one canvas. */
-  max: 1,
-  /** The first view's id when none is given. */
-  defaultId: 'main',
-};
+/** `config.views`'s defaults: the plugin's configuration holds them (plugin › Configuration). */
+export const DefaultViewsConfig: ViewsConfig = CoreConfigDefaults().views;
 
-export type ViewsConfig = typeof DefaultViewsConfig;
+export type ViewsConfig = CoreConfig['views'];
 
 export class EngineViews {
   private readonly _views = new State<readonly EngineView[]>([]);

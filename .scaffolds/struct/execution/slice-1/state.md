@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `403328f9e`
+Branch: `struct-viewer`   Head: `8df5665ef`
 
 ## Where it stands
 
@@ -9,17 +9,17 @@ Re-plan line.
 
 ## In progress
 
-- CORE (`struct/core`, strong), launched naming `ddc5dff60`; told to merge `struct-viewer` in (ENGINE's package files).
-- SCENE (`struct/scene`, strong), launched naming `403328f9e`; merges after CORE.
-- SECSTORE (`struct/secstore`): fix round done (`65db02df2`); merges after CORE, with its core changes
-  (`checkLocation`'s `relative`, exported helpers) and changelog line.
-- Merged: SIZES (`b9ac59285`), GROUP (`2b94aef06`), ENGINE (`b9168361d`, hot files `403328f9e`).
+- SECSTORE (`struct/secstore`): wiring onto CORE's hooks (merging `struct-viewer` in; the seam replaced).
+- SCENE (`struct/scene`, strong), launched naming `403328f9e`; merges after CORE (done).
+- MOCK-CORE (`struct/mock-core`, fast): CORE's code-mock amendments.
+- Merged: SIZES (`b9ac59285`), GROUP (`2b94aef06`), ENGINE (`b9168361d`), CORE (`99fb43995`, hot files `8df5665ef`).
+  `struct/spike` and its worktree deleted (Gate 0, 6).
 
 ## Next
 
-1. CORE's review and merge; then SECSTORE's and SCENE's merges.
-2. Stage A's fix point: `fixes.md` (three tests red by order at the base); GATE 1.
-3. After CORE merges: `struct/spike` and its worktree deleted (Gate 0, 6).
+1. SECSTORE's and SCENE's merges; MOCK-CORE's.
+2. Stage A's fix point (`fixes.md`: three tests red by order at the base, the tooltip hand-off, the refusal's
+   `field`); GATE 1.
 
 ## Followups
 

@@ -1,0 +1,127 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The plugin spec's configuration (plugin › Configuration): every `config.<area>.<item>`, its default here. Each area
+// owns its part: its type joins `StructPluginConfig`'s intersection and its defaults `DefaultStructPluginConfig()`, at the
+// area's merge (`SecurityConfig`, `PersistConfig`, …). A spec carries a patch, every item optional at any depth.
+
+import { isProductionMode } from '@molstar/core/util/debug';
+
+/** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
+export type ConfigPatch<T> = {
+  [K in keyof T]?: T[K] extends readonly unknown[]
+    ? T[K]
+    : T[K] extends (...args: never[]) => unknown
+      ? T[K]
+      : T[K] extends object
+        ? ConfigPatch<T[K]>
+        : T[K];
+};
+
+/** The core's areas: settle, views, the engine, history, previews, keys, commands, reporting. */
+export interface CoreConfig {
+  settle: {
+    /** 30,000; `Infinity` waits for ever. */
+    timeoutMs: number;
+    /** true: a settled view has drawn what it asked for. */
+    frames: boolean;
+    /** 4: how often the sources with no change signal are read again while something is pending. */
+    pollMs: number;
+    /** 1000 / 60: the frame a manual clock is stepped by when settle asks for a frame. */
+    frameMs: number;
+  };
+  views: {
+    /** 1: the engine has one Canvas3D. */
+    max: number;
+    /** 'main'. */
+    defaultId: string;
+  };
+  engine: {
+    /** The dynamic behaviors the spec's features list. Alternative: the engine's default behaviors. */
+    behaviors: 'features' | 'engine-defaults';
+  };
+  history: {
+    /** 10 steps keep their checkpoint; an older step is "Too old to undo" (EC-131). */
+    limit: number;
+    /** 200 MB in all, estimated as retained heap (not JSON); past it the oldest checkpoints go, said once (EC-132). */
+    maxCheckpointBytes: number;
+    /** 500: an undo that takes longer is said; undo stays on. */
+    applyBudgetMs: number;
+  };
+  preview: {
+    /** 500,000: past it, no preview, only the result on release. */
+    maxAtoms: number;
+  };
+  /** The host's key layer over the commands' defaults; `null` removes a key. Default none. */
+  keybindings: Readonly<Record<string, string | readonly string[] | null>>;
+  commands: {
+    /** A `view`, `transient`, `read` or `output` run checked against what it changed (`struct.command.effect`). */
+    checkEffects: boolean;
+  };
+  reporting: {
+    tasks: {
+      /** 500. */
+      showAfterMs: number;
+    };
+    log: {
+      /** 1,000 entries. */
+      max: number;
+      /** false. */
+      debug: boolean;
+      /** 'per-run'. */
+      mergeRepeats: 'per-run' | 'off';
+    };
+    toast: {
+      /** 'warning'. */
+      minSeverity: 'info' | 'warning' | 'error';
+      /** 4,000 (errors: until dismissed). */
+      holdMs: number;
+    };
+  };
+}
+
+/** Every `config.<area>.<item>`: the areas' parts (`CoreConfig & SecurityConfig & …`). */
+export type StructPluginConfig = CoreConfig;
+
+/** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
+export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
+
+export function CoreConfigDefaults(): CoreConfig {
+  return {
+    settle: { timeoutMs: 30_000, frames: true, pollMs: 4, frameMs: 1000 / 60 },
+    views: { max: 1, defaultId: 'main' },
+    engine: { behaviors: 'features' },
+    history: { limit: 10, maxCheckpointBytes: 200_000_000, applyBudgetMs: 500 },
+    preview: { maxAtoms: 500_000 },
+    keybindings: {},
+    commands: { checkEffects: !isProductionMode },
+    reporting: {
+      tasks: { showAfterMs: 500 },
+      log: { max: 1000, debug: false, mergeRepeats: 'per-run' },
+      toast: { minSeverity: 'warning', holdMs: 4000 },
+    },
+  };
+}
+
+/** Every item at its default, a fresh value a host edits. */
+export function DefaultStructPluginConfig(): StructPluginConfig {
+  return { ...CoreConfigDefaults() };
+}
+
+const isPlain = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+
+/** `base` with `patch` over it, by item at any depth; lists, functions and `undefined` items as given or kept. */
+export function applyConfigPatch<T extends object>(base: T, patch: ConfigPatch<T> | undefined): T {
+  if (!patch) return base;
+  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) continue;
+    const inner = out[key];
+    out[key] = isPlain(value) && isPlain(inner) ? applyConfigPatch(inner, value as ConfigPatch<object>) : value;
+  }
+  return out as T;
+}

@@ -6,6 +6,7 @@
 
 import type { PluginContext } from '@molstar/plugin/context';
 import type { PendingWorkEntry } from '@molstar/plugin/util/pending-work';
+import { type CoreConfig, CoreConfigDefaults } from '../config.js';
 import type { EngineBridge } from './bridge.js';
 import { abortedError, codedError } from './errors.js';
 import type { EngineLoop } from './loop.js';
@@ -52,17 +53,10 @@ export interface SettleResult {
   readonly pending: readonly PendingWork[];
 }
 
-/** `config.settle`'s defaults (the plugin's configuration holds them). */
-export const DefaultSettleConfig = {
-  timeoutMs: 30_000,
-  frames: true,
-  /** How often the sources with no change signal are read again while something is pending. */
-  pollMs: 4,
-  /** The frame a manual clock is stepped by when settle asks for a frame. */
-  frameMs: 1000 / 60,
-};
+/** `config.settle`'s defaults: the plugin's configuration holds them (plugin › Configuration). */
+export const DefaultSettleConfig: SettleConfig = CoreConfigDefaults().settle;
 
-export type SettleConfig = typeof DefaultSettleConfig;
+export type SettleConfig = CoreConfig['settle'];
 
 /** One source of pending work. */
 export interface SettleSource {

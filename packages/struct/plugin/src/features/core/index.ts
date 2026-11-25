@@ -1,0 +1,87 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The core feature (plugin › Composition, Built-in features): always first, never removed. The plugin makes what it
+// stands for (the context, the commands, the history, the log); its commands are undo, redo and the move to a step,
+// refused with their reason and code (`when`) while there is nothing to move (plugin › History).
+
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { CommandRefusal } from '@molstar/ui/commands/types';
+import type { HistoryModel, HistoryRefusal, UndoResult } from '@molstar/ui/history/history-model';
+import type { Checkpoint } from '../../commands/checkpoint.js';
+import type { StructCommand, StructCommandReturn } from '../../commands/types.js';
+import { codedError, type StructCode } from '../../reporting/errors.js';
+import type { StructFeature } from '../../spec.js';
+
+const HistoryCodeOf: Record<HistoryRefusal['code'], StructCode> = {
+  running: 'struct.history.unsafe',
+  'nothing-to-undo': 'struct.history.nothing-to-undo',
+  'nothing-to-redo': 'struct.history.nothing-to-redo',
+  'not-in-history': 'struct.history.not-in-history',
+  latest: 'struct.history.latest',
+  'turn-empty': 'struct.history.nothing-to-undo',
+  'later-steps': 'struct.history.unsafe',
+  unsafe: 'struct.history.unsafe',
+  'no-checkpoint': 'struct.history.too-old',
+};
+
+/** A history refusal as a run's reason with its code; `running` is the lane's own refusal (ui says it). */
+export function historyRefusal(
+  history: HistoryModel<Checkpoint>,
+  r: HistoryRefusal | undefined,
+): CommandRefusal | undefined {
+  if (!r || r.code === 'running') return undefined;
+  const tooOld = r.code === 'unsafe' && history.steps.value[0]?.unsafeCode === 'too-old';
+  return { message: r.reason, code: tooOld ? 'struct.history.too-old' : HistoryCodeOf[r.code] };
+}
+
+/** A move's result as a command's: a refusal throws its code. */
+function moved(history: HistoryModel<Checkpoint>, r: UndoResult, verb: string): StructCommandReturn<{ step: number }> {
+  if (!r.ok) {
+    const refusal = historyRefusal(history, r) ?? { message: r.reason, code: HistoryCodeOf[r.code] };
+    throw codedError(refusal.code, refusal.message);
+  }
+  return { message: `${verb} ${r.step.label}`, changed: true, data: { step: r.step.id } };
+}
+
+/** The core's commands over the plugin's history. */
+export function historyCommands(history: HistoryModel<Checkpoint>): StructCommand[] {
+  const undo: StructCommand = {
+    id: 'history.undo',
+    title: 'Undo',
+    category: 'History',
+    effect: 'history',
+    shortcut: { key: 'z', mod: true },
+    when: () => historyRefusal(history, history.undoBlocked.value) ?? true,
+    run: async () => moved(history, await history.undo(), 'Undid'),
+  };
+  const redo: StructCommand = {
+    id: 'history.redo',
+    title: 'Redo',
+    category: 'History',
+    effect: 'history',
+    shortcut: { key: 'z', mod: true, shift: true },
+    when: () =>
+      history.canRedo.value ? true : { message: history.labels.nothingToRedo, code: 'struct.history.nothing-to-redo' },
+    run: async () => moved(history, await history.redo(), 'Redid'),
+  };
+  const go: StructCommand<{ step: number }, { step: number }> = {
+    id: 'history.go',
+    title: 'Go to step',
+    category: 'History',
+    effect: 'history',
+    params: () => ({ step: PD.Numeric(0, { min: 0, step: 1 }) }),
+    run: async ({ step }) => moved(history, await history.moveTo(step), 'Moved to'),
+  };
+  return [undo, redo, go];
+}
+
+/** Always: context, commands, history, log (the areas add the settings, the session, the target reader). */
+export const Core: StructFeature = {
+  id: 'core',
+  title: 'Core',
+  commands: (ctx) => historyCommands(ctx.models.history),
+};
