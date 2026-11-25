@@ -188,13 +188,14 @@ behaving differently.
 
 ### Default behaviors
 
-| Id                                  | Trigger                                                                                                                 | Effect                                                                                              | Params (default)                                         | On  |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --- |
-| `core.behavior.keep-light`          | event `history`; steps while a keep runs kept once after it, when it read an older history                              | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none                                                     | off |
-| `scene.behavior.properties-on-load` | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped   | `structure.compute-properties` (a commit)                                                           | `properties`: none                                       | off |
-| `camera.behavior.frame-on-load`     | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own) | `camera.frame` (everything)                                                                         | `when`: `first-load` (into an empty scene), `every-load` | on  |
-| `core.behavior.pointer-bindings`    | gesture `*`: every surface, before its event                                                                            | the table's command for the gesture (plugin › Events › Bindings)                                    | `table` (matrix)                                         | on  |
-| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus         | `focus.set` of `focus.lost`                                                                         | none                                                     | off |
+| Id                                  | Trigger                                                                                                                                               | Effect                                                                                              | Params (default)                                         | On  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --- |
+| `core.behavior.keep-light`          | event `history`; steps while a keep runs kept once after it, when it read an older history                                                            | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none                                                     | off |
+| `scene.behavior.properties-on-load` | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                 | `structure.compute-properties` (a commit)                                                           | `properties`: none                                       | off |
+| `camera.behavior.frame-on-load`     | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own)                               | `camera.frame` (everything)                                                                         | `when`: `first-load` (into an empty scene), `every-load` | on  |
+| `core.behavior.pointer-bindings`    | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                    | `table` (matrix)                                         | on  |
+| `sequence.behavior.follow`          | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                              | `focus`: on, `load`: on                                  | on  |
+| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                         | none                                                     | off |
 
 The rest (keys, tiles, the background following the UI, audio, annotations) register with their features.
 
@@ -663,6 +664,10 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.data.sessions-dropped`           | issue     | Opened {name} only: a session replaces what is loaded                   | `data.load-files` with several sessions: the first opens (EC-56)                                                               |
 | `struct.data.mvs-dropped`                | issue     | Opened {name} only: {count} more MolViewSpec files not opened           | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`                                         |
 | `struct.mvs.invalid`                     | failed    | Not a MolViewSpec: {message}                                            | `data.load-mvs` of a text or file that does not parse as a MolViewSpec (EC-58)                                                 |
+| `struct.svs.invalid`                     | failed    | Not a SeqViewSpec: {message}                                            | `data.load-svs` of data neither a SeqViewSpec tree nor a readable `.seqx` archive (F-LOAD-8)                                   |
+| `struct.svs.issue`                       | issue     | {code}: {message}                                                       | a loaded SeqViewSpec's own issue, Seq\*'s code in the message: an issue of the load (F-LOAD-8)                                 |
+| `struct.sequence.unlinked`               | issue     | No loaded structure matches {names}: linked when one loads              | a SeqViewSpec whose complexes match no loaded structure by entry id and chains (EC-59)                                         |
+| `struct.sequence.edit-refused`           | failed    | The sequence edit was not made: {message}                               | a Seq\* edit refused by Seq\* (its step restored) or by the runner (the history busy)                                          |
 | `struct.trajectory.no-frame`             | failed    | {label} has no frame {frame}                                            | `trajectory.set-frame` past the frames                                                                                         |
 | `struct.trajectory.no-frames`            | failed    | {label} has no frames to play                                           | `trajectory.play` of a structure with one frame (EC-110)                                                                       |
 | `struct.trajectory.no-box`               | failed    | {label} has no periodic box                                             | `trajectory.set-periodic` of a structure whose frames have no box                                                              |
@@ -810,6 +815,7 @@ whole).
 | `config.files.mvsMultiple`                                               | `'merge'` (the later files' steps appended)                                                                                 |
 | `config.mvs.extensions`                                                  | on (read by the MolViewSpec feature)                                                                                        |
 | `config.trajectory.mode`, `secondsPerPass`                               | `'loop'`; 5                                                                                                                 |
+| `config.sequence.syncLimits.hover`, `select`, `residues`                 | Seq\*'s `DefaultSyncLimits` (2,000 runs, 20,000 positions; 20,000 runs, 200,000 positions); 50,000 (plugin › Sequence)      |
 
 `config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
 `config.component.reresolveOnFrame` by trajectory playback; the scene model reads the rest. A behavior's on/off and
@@ -1388,9 +1394,59 @@ of its own). Why: the minimal composition carries none of it.
 `data.load-files` is the one dispatcher (`load/files.ts`): each file detected by its name, else its first bytes, before
 anything loads; then in one step the first session (the others said, `struct.data.sessions-dropped`, EC-56), then the
 MolViewSpec files (one load: the later files' steps appended, or only the first, `struct.data.mvs-dropped`), then the
-data files. A SeqViewSpec, a script or a format whose command is not composed is `struct.data.unsupported-file`; an
-unknown file is an issue and the rest still load (EC-55); nothing loadable fails as the first unknown did. A session
-sets the camera itself (`LoadEvent.camera`).
+data files, then the SeqViewSpec files (`data.load-svs`, when the `sequence` feature is composed; after the data, so
+they link to what the gesture loaded). A script, or a format whose command is not composed, is
+`struct.data.unsupported-file`; an unknown file is an issue and the rest still load (EC-55); nothing loadable fails as
+the first unknown did. A session sets the camera itself (`LoadEvent.camera`).
+
+## Sequence
+
+The `sequence` feature (`src/features/sequence/`, the default spec only): one Seq\* viewer per plugin, made headless at
+its first use (`plugin.models.sequence.viewer()`) from a chunk of its own (`runtime.ts`), so a plugin that never shows a
+sequence loads none of Seq\*; a UI mounts this viewer. Why headless and in the plugin: the link, the sequence commands
+and SeqViewSpec loading work with no UI (a host, a test).
+
+- **Viewer**: the plugin imports `@molstar/seqx-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
+  target, the spec model, the ports' types, the structure link, the core's entries a headless spec lists), never its
+  views or its default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime and the
+  core's layer types; the hover, navigate, select, addressing and editing behaviors; no story (a jump is a cut); its
+  assets read an opened `.seqx` archive's entries, else the plugin's assets (the read policy).
+- **The band's structure** (F-SEQ-2): `sequence.show { structure | null }` (`view`, safe) describes a structure to
+  Seq\*: each polymer entity a sequence (position `p` is `label_seq_id` `p + 1`; an id the entity lacks an `X`), each
+  polymer chain a unit of the complex `/data/structure` (its `label_asym_id`, author chain, operator when the chain has
+  copies, observed runs), a view of its letters. `sequence.behavior.follow` (on) runs it for the focused structure and a
+  load's first structure. A description is the view's: no step.
+- **Link** (`describe.ts`): a `StructureSide` per linked structure over Seq\*'s `linkStructure`. A table from Seq\*'s
+  units and positions to the engine's units and elements is joined once per structure (by `label_asym_id`, and the
+  operator when the unit names one; a unit's position `i` is `label_seq_id` `start + i + 1`) and looked up per message;
+  a new version of the same units (a trajectory's frame: same ids, hierarchy and elements) rebinds it in place, never
+  rebuilds the table or the document (F-SEQ-7). Out of Seq\*: its hover as `hover.set` from the `sequence` surface, its
+  selection as `selection.set` (`selection.clear` when it clears), its jumps to a Location as `focus.set`, each run as
+  `person`; into Seq\*: the hover model's current hover (not the `sequence` surface's), the selection's atoms of the
+  structure, the focus in it. What the side sent is not sent back (the link's echoes are Seq\*'s; a selection equal to
+  the one it sent is dropped). Measured at 50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a
+  hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
+- **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`); a structure of more
+  than `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
+  (`plugin.models.sequence.wholeChains`, the band's "whole chains" line).
+- **Loading** (F-LOAD-8): `data.load-svs` (`url`, `data`, `file`; exactly one, EC-244), formats `svsj` (a SeqViewSpec
+  tree as JSON, its root `spec`) and `seqx` (Seq\*'s archive, read by its `readArchive` with its bounds). One step (a
+  spec loaded is a change even when no scene node is made): the structures an archive carries open as files
+  (`data.load-files` in the load's group), then the spec, then the link. A complex links to a loaded structure that has
+  every polymer chain it names and, when it has a name, that entry id; one matching nothing loads anyway, is said
+  (`struct.sequence.unlinked`, `plugin.models.sequence.unlinked`) and links when the structure arrives (EC-59). The
+  model's issues are the load's (`struct.svs.issue`); a text that is no SeqViewSpec is `struct.svs.invalid`.
+- **History** (F-HIST-2): one stack. Seq\*'s history port is the plugin's: an edit runs as `sequence.edit` (a `commit`
+  run: one step labelled by the edit, logged, refused while the history is busy, `struct.sequence.edit-refused`), its
+  commits counted by the `sequences` checkpoint level (the spec's commit and what the band shows); a refused patch fails
+  the run, which restores the checkpoint. A whole root the plugin sets (a description, a load, a restore) is never a
+  change outside the history; one Seq\* makes outside any run invalidates the earlier steps (`invalidate`). A restore
+  brings back a loaded SeqViewSpec or an edited description; a description whose structure is gone shows the structure
+  the band showed, else the first loaded, else nothing.
+- **Not built**: the chains' checklist, tracks, colors, legend and style commands (`sequence.set-chains`, `follow`,
+  `set-legend`, `set-style`, `add-track`, `remove-track`, `set-colors`), ensembles (`config.sequence.ensemble`),
+  `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
+  the description, the `sequences` session level's save and open.
 
 ## Session
 
