@@ -383,3 +383,66 @@ describe('joining a running lane run', () => {
     expect(outcomes.map((o) => o.command.title)).toEqual(['Apply']);
   });
 });
+
+describe('the nested-run rule', () => {
+  it("a lane run inside a group's inner run is blocked, never a deadlock", async () => {
+    let nested: unknown;
+    let beside: unknown;
+    const inner: CommandDefinition<Ctx> = {
+      id: 't.inner',
+      title: 'Inner',
+      category: 'T',
+      run: async (_a, _c, signal) => {
+        nested = await manager.run('t.b', {}, { signal });
+        beside = await manager.run('t.view', {}, { signal });
+        return {};
+      },
+    };
+    const { manager, log } = make([inner]);
+    const r = await manager.group('Group', async ({ run }) => run('t.inner'));
+    expect(r).toMatchObject({ ok: true });
+    expect(nested).toMatchObject({ ok: false, code: 'blocked' });
+    expect((nested as { message: string }).message).toContain('t.b cannot run inside Inner');
+    expect(beside).toMatchObject({ ok: true });
+    expect(log).toEqual(['t.view']);
+  });
+
+  it('a menu run, a host run and a group share one queue', async () => {
+    const { manager, log, write, outcomes } = make([
+      {
+        id: 't.form',
+        title: 'Form…',
+        category: 'T',
+        params: () => ({ name: PD.Text('x') }),
+        run: (args) => {
+          write(`form ${args.name}`);
+          return {};
+        },
+      },
+    ]);
+    const slow = gated('t.slow', write);
+    manager.register([slow.command]);
+    // The menu's form opens before the lane is busy; a host's run takes the lane; the group and the form queue.
+    const opened = manager.open('t.form', undefined, { name: 'y' });
+    if (opened.kind !== 'form') throw new Error('expected a form');
+    const host = manager.run('t.slow');
+    const group = manager.group('G', async ({ run }) => run('t.a'), hooks(write));
+    const form = opened.invocation.confirm();
+    await tick();
+    expect(manager.runs.value.map((r) => [r.command.title, r.status])).toEqual([
+      ['t.slow', 'running'],
+      ['G', 'queued'],
+      ['Form…', 'queued'],
+    ]);
+    slow.finish();
+    await host;
+    await group;
+    await form;
+    expect(log).toEqual(['start t.slow', 'begin G', 't.a', 'commit', 'form y']);
+    expect(outcomes.map((o) => [o.kind, o.command.title])).toEqual([
+      ['done', 't.slow'],
+      ['done', 'G'],
+      ['done', 'Form…'],
+    ]);
+  });
+});
