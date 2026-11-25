@@ -9,7 +9,7 @@ import { SecurityRefusal } from '../codes.js';
 import { checkLinkCommand, checkRunOrigin, checkSafeFlag } from '../links.js';
 import { plainText, quoteText, redactLocation, redactText, stripControls } from '../text.js';
 
-describe('text from data is plain text', () => {
+describe('F-SEC-5: text from data is plain text', () => {
   it('EC-286: control and bidi override characters are stripped; tab and newline kept', () => {
     expect(stripControls('evil‮gnp.exe')).toBe('evilgnp.exe');
     expect(stripControls('a⁦b⁩c\u0000d\u007fe\u009bf')).toBe('abcdef');
@@ -32,9 +32,9 @@ describe('text from data is plain text', () => {
     expect(p.text).toBe('🧬🧬🧬…');
   });
 
-  it('EC-285: HTML and a script in a label stay text, never markup', () => {
-    const s = '<img src=x onerror=alert(1)><script>alert(2)</script>';
-    expect(plainText(s).text).toBe(s);
+  it('markup in a label is kept as its characters (the views write it as a text node), only controls go', () => {
+    const s = '<img src=x onerror=alert(1)>\u202e<script>alert(2)</script>';
+    expect(plainText(s).text).toBe('<img src=x onerror=alert(1)><script>alert(2)</script>');
   });
 
   it('EC-229: an untrusted text that reads as a sentence is quoted', () => {
@@ -64,7 +64,7 @@ describe('locations are redacted (F-SEC-6)', () => {
   });
 });
 
-describe('safe links', () => {
+describe('F-SEC-4: safe links', () => {
   const focus = { id: 'focus.set', effect: 'view' as const, safe: true };
   const load = { id: 'data.load-url', effect: 'commit' as const };
 

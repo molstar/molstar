@@ -63,7 +63,7 @@ export function describeHosts(hosts: readonly HostReads[]): string {
 /** The requests in the order asked; `pending` is the first, the one a prompt shows. */
 export class HostsPromptModel {
   private readonly _pending = new State<HostsRequest | undefined>(undefined);
-  private readonly queue: { request: HostsRequest; resolve: (a: HostsAnswer) => void }[] = [];
+  private readonly queue: { request: HostsRequest; resolve: (a: HostsAnswer) => void; release: () => void }[] = [];
   private nextId = 1;
 
   /** The request a prompt shows now, or none. */
@@ -83,9 +83,11 @@ export class HostsPromptModel {
       summary: describeHosts(hosts),
     };
     return new Promise<HostsAnswer>((resolve) => {
-      const entry = { request, resolve };
-      this.queue.push(entry);
-      options.signal?.addEventListener('abort', () => this.settle(request.id, { cancelled: true }), { once: true });
+      const signal = options.signal;
+      const onAbort = () => this.settle(request.id, { cancelled: true });
+      signal?.addEventListener('abort', onAbort, { once: true });
+      // the listener goes when the request settles: a long-lived signal holds no settled request
+      this.queue.push({ request, resolve, release: () => signal?.removeEventListener('abort', onAbort) });
       this.show();
     });
   }
@@ -102,7 +104,10 @@ export class HostsPromptModel {
 
   /** Every request cancelled: the plugin is disposed. */
   dispose(): void {
-    for (const e of this.queue.splice(0)) e.resolve({ cancelled: true });
+    for (const e of this.queue.splice(0)) {
+      e.release();
+      e.resolve({ cancelled: true });
+    }
     this._pending.set(undefined);
   }
 
@@ -110,6 +115,7 @@ export class HostsPromptModel {
     const i = this.queue.findIndex((e) => e.request.id === id);
     if (i < 0) return false;
     const [entry] = this.queue.splice(i, 1);
+    entry.release();
     entry.resolve(a);
     this.show();
     return true;

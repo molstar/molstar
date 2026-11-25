@@ -21,6 +21,9 @@ export interface LinkableCommand {
 /** `config.security.linkCommands`: the flagged commands, or a narrower list (ids, or `area.*`). */
 export type LinkCommands = readonly string[] | 'safe';
 
+/** Command areas never safe for a link: settings and storage change what the person keeps. */
+export const NeverSafe: readonly string[] = ['settings.', 'storage.'];
+
 /** The effects a safe command may have: it views, reads or shows for a moment, never commits, writes or sends. */
 export const SafeEffects: readonly CommandEffect[] = ['view', 'read', 'transient'];
 
@@ -46,7 +49,7 @@ export function checkLinkCommand(
     reason: `runs \`${id}\`: ${why}`,
   });
   if (!command) return refused('no such command');
-  if (!command.safe) return refused('not allowed from a description');
+  if (!command.safe || NeverSafe.some((area) => id.startsWith(area))) return refused('not allowed from a description');
   if (linkCommands !== 'safe' && !listed(id, linkCommands)) return refused('not allowed by this viewer');
   return { allowed: true };
 }
@@ -62,10 +65,14 @@ export function checkRunOrigin(
 
 /**
  * The conformance rule on the flag (the registry's suite runs it on every command): a `safe` command only views or
- * reads; a `commit` one may be safe only when it changes nothing but visibility (`visibilityOnly`, named by the suite).
+ * reads; a `commit` one may be safe only when it changes nothing but visibility (`visibilityOnly`, named by the suite);
+ * `settings.*` and `storage.*` never are.
  */
 export function checkSafeFlag(command: LinkableCommand, visibilityOnly = false): string | undefined {
   if (!command.safe) return undefined;
+  // preferences and what is kept are the person's: never a description's to change, whatever their effect
+  if (NeverSafe.some((area) => command.id.startsWith(area)))
+    return `\`${command.id}\` is flagged safe but changes what the person keeps: a link may only view or read`;
   const effect = command.effect ?? 'commit';
   if (SafeEffects.includes(effect)) return undefined;
   if (effect === 'commit' && visibilityOnly) return undefined;

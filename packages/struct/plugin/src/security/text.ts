@@ -52,23 +52,28 @@ const HasScheme = /^[a-z][a-z0-9+.-]*:/i;
  * (`https://host/path?…`); a `data:` location as its scheme alone. The whole location stays in the issue's detail.
  */
 export function redactLocation(location: string): string {
-  const s = location.trim();
+  // cleaned as the URL parser reads a location (C0 controls and spaces at the ends, tabs and newlines anywhere), so
+  // what is redacted is what would be read
+  const s = location.replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '').replace(/[\t\n\r]/g, '');
   if (/^data:/i.test(s)) return 'data:…';
   if (/^blob:/i.test(s)) return 'blob:…';
-  if (!HasScheme.test(s)) {
+  const protocolRelative = /^[\\/]{2}/.test(s);
+  if (!HasScheme.test(s) && !protocolRelative) {
     const cut = s.search(/[?#]/);
     return cut < 0 ? s : `${s.slice(0, cut)}?…`;
   }
   let url: URL;
   try {
-    url = new URL(s);
+    url = new URL(s, protocolRelative ? 'https://base.invalid/' : undefined);
   } catch {
     // not parsed: keep the scheme, drop what could hold a secret
-    return `${s.slice(0, s.indexOf(':') + 1)}…`;
+    return protocolRelative ? '//…' : `${s.slice(0, s.indexOf(':') + 1)}…`;
   }
+  // a scheme without hosts (`mailto:`, `javascript:`) keeps everything in its path: only the scheme is written
+  if (!protocolRelative && url.host === '' && url.protocol !== 'file:') return `${url.protocol}…`;
   const rest = url.search || url.hash || s.includes('?') || s.includes('#') ? '?…' : '';
   // credentials are left out by building the location from its parts
-  return `${url.protocol}//${url.host}${url.pathname}${rest}`;
+  return `${protocolRelative ? '' : url.protocol}//${url.host}${url.pathname}${rest}`;
 }
 
 /** Absolute locations inside a text (an engine's message, a server's error). */

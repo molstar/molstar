@@ -37,15 +37,25 @@ Policy).
   in a location are `@molstar/core/util/assets-policy`'s `checkLocation`; the plugin adds origins, hosts (`'any'` or a
   list), the private network, a file's unknown hosts, `data:` (bounded by `dataUrlMaxBytes`, measured before decoding)
   and `blob:` (only the plugin's own).
-- **The private network** (localhost, `*.localhost`, `*.local`, loopback, link-local, RFC 1918, shared, unique-local,
-  IPv4 mapped into IPv6) is refused where the origin's policy says, unless the host is listed, and before any prompt: a
-  file's opener is never asked to allow a private address. A relative location is the page's own and is not judged as a
-  host.
+- **Judged as read**: the location's scheme, whether it is relative, and the `data:` and `blob:` branches come from
+  core's result (`checkLocation`'s `url` and `relative`), never from the raw string: the parser drops controls and tabs
+  (`"\u0001https://…"`, `"ht\ttps://…"`, `"da\nta:…"` are what they read as). Why: a check on other text than the one
+  read is no check.
+- **The private network** (localhost, `*.localhost`, `*.local`, a trailing dot dropped, loopback, link-local, RFC 1918,
+  shared, benchmarking, multicast and reserved IPv4, unique-local IPv6, and IPv4 inside IPv6: mapped, NAT64, 6to4) is
+  refused where the origin's policy says, unless the host is listed, and before any prompt: a file's opener is never
+  asked to allow a private address. A relative location is the page's own and is not judged as a host.
 - **The manager**: `policyAssetManager(inner, policy, { scope, onRefused })` wraps the `assets` port's manager;
   `resolve` of a URL is judged before the inner manager is asked, and the inner manager is told the grant's credentials,
-  redirect rule and `maxBytes` (the stricter of the caller's and the grant's); a read past `timeoutMs` rejects. Files
-  the person picked pass. `check(location, origin)` answers without reading, so a view disables an action before a
-  press.
+  redirect rule and `maxBytes` (the stricter of the caller's and the grant's); a read past `timeoutMs` rejects (core's
+  `bounded`). Files the person picked pass. `check(location, origin)` answers without reading, so a view disables an
+  action before a press.
+- **A held asset** is judged by the origin of each read, and served with the net options it was first read with (the
+  inner manager refuses held bytes to a read with other credentials or redirect rule): a cell the person loaded re-runs
+  with no scope.
+- **No body or headers** from `url`, `file` and `link` origins (or none): a file must not make its opener POST or send a
+  header. Refused, `location-refused`.
+- **The inner manager's errors** are rethrown with their locations redacted (`redactText`), the original as `cause`.
 - **Redirects**: a redirect is a new read. A manager that follows by itself cannot re-judge a hop, so the grant says
   `follow` only where no hop could reach what the policy refuses (any host, private network allowed); elsewhere `error`,
   and a network port that follows hop by hop judges each with `checkRedirect`.
@@ -86,7 +96,8 @@ app: reading public data without credentials is what the app is for; the harm is
 - Everything a file sizes is bounded (`config.security.bounds`, `DefaultSecurityBounds`): a session 256 MB decoded, a v5
   session's JSON 256 MB, depth 512 (queries 64), 2,000,000 nodes, 1 MB a string, 10,000 snapshots, 100 issues a node and
   the first 10 places a code, archives 1,000 entries, 256 MB together (a session's: `config.session .maxHeldBytes`), 64
-  MB an entry (a data file's 1 GB), ratio 200 above 64 KB, names of 256.
+  MB an entry (a data file's 1 GB), ratio 200 above 64 KB, names of 256. A session's raw bytes (`checkRawSize`) are
+  checked before decoding.
 - Refused before allocating, `struct.security.bound-exceeded` naming what, the bound and the size; a size equal to the
   bound passes. A JSON text is scanned (size, depth, strings) before it is parsed; a decoded tree is walked without
   recursion; an archive's central directory is read before any entry is inflated (core's `readArchiveListing`).
@@ -113,7 +124,8 @@ app: reading public data without credentials is what the app is for; the harm is
   `struct.security.link-refused`, its reason naming the command ("runs `data.load-url`: not allowed from a
   description").
 - The flag's rule, in the conformance suite (`checkSafeFlag`): a safe command's effect is `view`, `read` or `transient`;
-  a `commit` one is safe only when it changes nothing but visibility. Why: the flag sits where the effect is known.
+  a `commit` one is safe only when it changes nothing but visibility; `settings.*` and `storage.*` never are, and a link
+  refuses them even when flagged (they change what the person keeps). Why: the flag sits where the effect is known.
 
 ## Persistence
 
@@ -132,10 +144,12 @@ opening a session never changes a preference.
 | `sessions` | sessions kept in the browser, by id under an index (`sessions.enabled`, off by default) | 20 items, 500 MB            |
 | `restore`  | the light restore, replaced                                                             | 10 MB                       |
 
-- A value carries its version and time. A reader migrates a known older version (`migrations[store][from]`) and drops a
-  newer or unknown one with one info line (`struct.storage.dropped`), the defaults used.
-- Preferences are written debounced (`config.persist.debounceMs`, 500), only what differs from the defaults; an item
-  store keeps an index of sizes and times, so listing never reads the items.
+- A value carries its version and time. A reader migrates a known older version (`migrations[store][from]`), items too,
+  and drops a newer or unknown one, or one whose migration throws, with one info line (`struct.storage.dropped`), the
+  defaults used; a read never rejects for it.
+- Preferences are written debounced (`config.persist.debounceMs`, 500), only what differs from the defaults.
+- An item store's items are found by their keys, so two tabs saving at once keep both; its index (sizes and times,
+  re-read and merged on each write) spares reading the items, an item it lacks is sized from itself.
 
 ### Failures
 
@@ -145,13 +159,15 @@ opening a session never changes a preference.
   download instead, or forget something in Storage) or `struct.storage.unavailable`; nothing half-written remains.
 - The light restore past its budget is not kept, said once, and the previous one removed: a stale scene never comes
   back.
-- Every write and `clear` go through one queue: a clear waits for the save before it.
+- Every write and `clear` go through one queue: a clear waits for the save before it. Disposal writes what is pending,
+  then frees the persist key.
 
 ### Privacy
 
 - `storage.list` (read), `storage.forget({ store, id? })` and `storage.clear({ confirm })`: all through the port, all
-  headless, never undone. Only Forget everything asks: without `confirm` it is refused on that field. Forgetting
-  `settings`, `keymap` or `layout` resets the running values of their areas: what is shown is what is kept.
+  headless, never undone (effect `view`). Only Forget everything asks: without `confirm` its check refuses it
+  (`invalid`). An empty `id` is no id: the whole store. Forgetting `settings`, `keymap` or `layout` resets the running
+  values of their areas: what is shown is what is kept.
 - `settings.get({ area? })` and `settings.set({ area, values })`: preferences only, never an undo step and never safe. A
   patch is checked deeply by its area's params (`@molstar/ui`'s `checkArgs`: unknown names fail with the allowed keys,
   values out of range with the range); "already so" is `changed: false` and keeps nothing. A kept area that no longer
@@ -165,5 +181,4 @@ opening a session never changes a preference.
 rule), `host-unconfirmed` (the person cancelled the prompt, or it is pending), `bound-exceeded` (what, the bound, the
 size; a read's time and size too), `link-refused` (the command), `redirect-refused`, `credentials-refused` (a location
 with credentials in it, EC-288). A refused read never shows the response's body. Storage: `struct.storage.unavailable`,
-`struct.storage.full`, `struct.storage.dropped` (info), `struct.storage.confirm`; settings: `struct.settings.invalid`,
-`struct.settings.dropped`.
+`struct.storage.full`, `struct.storage.dropped` (info); settings: `struct.settings.invalid`, `struct.settings.dropped`.

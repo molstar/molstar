@@ -105,6 +105,11 @@ export function memoryStorage(options: MemoryStorageOptions = {}): MemoryStorage
     },
     async set<T>(key: string, value: T) {
       check('set');
+      // `undefined` has no JSON: keeping it is keeping nothing
+      if (value === undefined) {
+        if (area.values.delete(key)) area.changed(key, self);
+        return;
+      }
       const text = JSON.stringify(value);
       if (options.quotaBytes !== undefined) {
         const old = area.values.get(key);

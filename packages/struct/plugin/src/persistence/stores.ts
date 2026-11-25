@@ -12,6 +12,7 @@
 // clear never leaves a save half-written (EC-293).
 
 import { utf8ByteCount } from '@molstar/core/util/utf8';
+import { redactText } from '../security/text.js';
 import { isStorageError, memoryStorage, StorageError, type StructStorage } from './storage.js';
 
 export type StoreName = 'settings' | 'keymap' | 'layout' | 'presets' | 'sessions' | 'restore';
@@ -189,14 +190,46 @@ export class StructStores {
     return this.readKey<T>(store);
   }
 
-  /** One kept item (a saved session, a preset). */
+  /** One kept item (a saved session, a preset): an older version's migrates, a newer one's is dropped. */
   async readItem<T>(store: ItemStore, id: string): Promise<T | undefined> {
-    return this.readKey<T>(store, id);
+    const current = this.versions[store];
+    const e = await this.envelope(this.key(store, id));
+    if (e) return e.version === current ? (e.value as T) : (this.migrate(store, e.version, e.value) as T | undefined);
+    for (const v of (await this.itemVersions(store, id)).sort((a, b) => b - a)) {
+      if (v > current) continue;
+      const old = await this.envelope(this.key(store, id, v));
+      if (old) return this.migrate(store, v, old.value) as T | undefined;
+    }
+    return undefined;
   }
 
-  /** The items kept in a store, by id. */
+  /**
+   * The items kept in a store, by id, found by their keys (another tab's items included, never orphaned by an index
+   * one tab wrote last); sizes and times from the index, else from the item. An older version's item is listed when
+   * it migrates; a newer one's is not this viewer's.
+   */
   async items(store: ItemStore): Promise<ItemIndex> {
-    return (await this.readKey<ItemIndex>(store)) ?? {};
+    const current = this.versions[store];
+    const index = ((await this.envelope(this.key(store)))?.value ?? {}) as ItemIndex;
+    const found = new Map<string, number>();
+    for (const k of await this.safely(() => this.storage.keys(`${this.prefix}${store}/v`), [] as string[])) {
+      const m = /^v(\d+)\/(.+)$/s.exec(k.slice(this.prefix.length + store.length + 1));
+      if (!m) continue;
+      const v = Number(m[1]);
+      if (v > current || (v < current && !this.migrates(store, v))) continue;
+      const seen = found.get(m[2]);
+      if (seen === undefined || v > seen) found.set(m[2], v);
+    }
+    const out: ItemIndex = {};
+    for (const [id, v] of found) {
+      const meta = v === current ? index[id] : undefined;
+      if (meta) out[id] = meta;
+      else {
+        const e = await this.envelope(this.key(store, id, v));
+        if (e) out[id] = { bytes: sizeOf(e.value), time: e.time };
+      }
+    }
+    return out;
   }
 
   /** What is kept: every store and item with its size and time (`storage.list`). */
@@ -263,11 +296,7 @@ export class StructStores {
       const time = this.now();
       try {
         await this.storage.set(this.key(store, id), { version: this.versions[store], time, value } satisfies Envelope);
-        await this.storage.set(this.key(store), {
-          version: this.versions[store],
-          time,
-          value: { ...index, [id]: { bytes, time } },
-        } satisfies Envelope<ItemIndex>);
+        await this.updateIndex(store, (ix) => ({ ...ix, [id]: { bytes, time } }));
       } catch (e) {
         // a half-written item is removed: nothing half-written remains
         await this.storage.remove(this.key(store, id)).catch(() => {});
@@ -312,13 +341,12 @@ export class StructStores {
       this.safely(async () => {
         if ((ItemStores as readonly string[]).includes(store)) {
           const s = store as ItemStore;
-          const index = await this.items(s);
-          const ids = id === undefined ? Object.keys(index) : [id];
-          for (const i of ids) await this.storage.remove(this.key(s, i));
-          if (id === undefined) await this.storage.remove(this.key(s));
-          else {
-            const { [id]: _, ...rest } = index;
-            await this.storage.set(this.key(s), { version: this.versions[s], time: this.now(), value: rest });
+          if (id === undefined) {
+            for (const k of await this.storage.keys(`${this.prefix}${s}/`)) await this.storage.remove(k);
+          } else {
+            for (const v of [this.versions[s], ...(await this.itemVersions(s, id))])
+              await this.storage.remove(this.key(s, id, v));
+            await this.updateIndex(s, ({ [id]: _, ...rest }) => rest);
           }
         } else await this.storage.remove(this.key(store));
       }),
@@ -337,15 +365,21 @@ export class StructStores {
     );
   }
 
-  /** Writes what is pending and lets go of the key. */
-  dispose(): void {
-    if (this.disposed) return;
+  /** Writes what is pending, then lets go of the key: resolves when the key is free. */
+  dispose(): Promise<void> {
+    if (this.disposed) return this.released;
     this.disposed = true;
-    void this.flush();
     this.unwatch?.();
     this.listeners.clear();
-    if (this.persistKey !== undefined) Claimed.delete(this.persistKey);
+    // the key is free once what is pending is written: a plugin made again at once does not race the last writes
+    const key = this.persistKey;
+    this.released = this.flush().finally(() => {
+      if (key !== undefined) Claimed.delete(key);
+    });
+    return this.released;
   }
+
+  private released: Promise<void> = Promise.resolve();
 
   // ---- internals ----
 
@@ -380,11 +414,7 @@ export class StructStores {
   private async readKey<T>(store: StoreName, id?: string): Promise<T | undefined> {
     const current = this.versions[store];
     const e = await this.envelope(this.key(store, id));
-    if (e) {
-      if (e.version === current) return e.value as T;
-      this.dropped(store, e.version);
-      return undefined;
-    }
+    if (e) return e.version === current ? (e.value as T) : (this.migrate(store, e.version, e.value) as T | undefined);
     if (id !== undefined) return undefined;
     // nothing at the current version: an older one migrates, a newer one is dropped with one line
     const older = await this.versionsKept(store);
@@ -395,18 +425,55 @@ export class StructStores {
       }
       const old = await this.envelope(this.key(store, undefined, v));
       if (!old) continue;
-      let value = old.value;
-      for (let from = v; from < current; from++) {
-        const step = this.migrations[store]?.[from];
-        if (!step) {
-          this.dropped(store, v);
-          return undefined;
-        }
-        value = step(value);
-      }
-      return value as T;
+      return this.migrate(store, v, old.value) as T | undefined;
     }
     return undefined;
+  }
+
+  /** Whether every step from `from` to the current version is known. */
+  private migrates(store: StoreName, from: number): boolean {
+    for (let v = from; v < this.versions[store]; v++) if (!this.migrations[store]?.[v]) return false;
+    return true;
+  }
+
+  /**
+   * A value of version `from` as the current version; a newer or unknown version, or a step that throws, drops it
+   * with one line (never a rejected read).
+   */
+  private migrate(store: StoreName, from: number, value: unknown): unknown {
+    if (from > this.versions[store] || !this.migrates(store, from)) {
+      this.dropped(store, from);
+      return undefined;
+    }
+    try {
+      for (let v = from; v < this.versions[store]; v++) value = this.migrations[store]![v](value);
+      return value;
+    } catch (e) {
+      this.report({
+        code: 'struct.storage.dropped',
+        severity: 'info',
+        message: `The kept ${store} of version ${from} could not be read (${redactText(String((e as Error)?.message ?? e))}); the defaults are used`,
+      });
+      return undefined;
+    }
+  }
+
+  /** The versions an item is kept under besides the current one. */
+  private async itemVersions(store: ItemStore, id: string): Promise<number[]> {
+    const out: number[] = [];
+    for (const v of await this.versionsKept(store))
+      if ((await this.safely(() => this.storage.get(this.key(store, id, v)), undefined)) !== undefined) out.push(v);
+    return out;
+  }
+
+  /** The index re-read and changed at once: another tab's entries are kept. */
+  private async updateIndex(store: ItemStore, f: (index: ItemIndex) => ItemIndex) {
+    const fresh = ((await this.storage.get<Envelope<ItemIndex>>(this.key(store)))?.value ?? {}) as ItemIndex;
+    await this.storage.set(this.key(store), {
+      version: this.versions[store],
+      time: this.now(),
+      value: f(fresh),
+    } satisfies Envelope<ItemIndex>);
   }
 
   /** The versions a store has under its prefix (`v<n>`, its index or value key). */

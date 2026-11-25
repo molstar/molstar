@@ -9,7 +9,12 @@
 // root, credentials in the location). The plugin adds what core has no notion of: origins, hosts any or listed, the
 // private network, the unknown hosts of a file, `data:` and `blob:` bounds, and the coded refusal.
 
-import { type AssetPolicy as CoreAssetPolicy, checkLocation, rootUrl } from '@molstar/core/util/assets-policy';
+import {
+  type AssetPolicy as CoreAssetPolicy,
+  checkLocation,
+  normalHost,
+  rootUrl,
+} from '@molstar/core/util/assets-policy';
 import { ReadOrigins, type ReadOrigin, type SecurityCode } from './codes.js';
 
 /** One origin's policy. */
@@ -150,20 +155,11 @@ export function testSecurityDefaults(): HostSecurityDefaults {
   return byOrigin(() => policy({ schemes: [], hosts: [], redirect: 'error', unknownHosts: 'refuse' }));
 }
 
-/** A host as the URL parser reads it (lower case, punycode, default port dropped), or undefined when it is none. */
-export function normalHost(host: string): string | undefined {
-  try {
-    const u = new URL(`https://${host}`);
-    return u.username || u.password || u.pathname !== '/' || u.search || u.hash ? undefined : u.host;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The hostname of a URL host (`[::1]:8080` → `::1`, `example.org:443` → `example.org`). */
+/** The hostname of a URL host (`[::1]:8080` → `::1`), lower case, one trailing dot dropped (`localhost.`). */
 function hostname(url: URL): string {
-  const h = url.hostname;
-  return h.startsWith('[') && h.endsWith(']') ? h.slice(1, -1) : h;
+  let h = url.hostname.toLowerCase();
+  if (h.startsWith('[') && h.endsWith(']')) h = h.slice(1, -1);
+  return h.endsWith('.') ? h.slice(0, -1) : h;
 }
 
 function ipv4(h: string): number[] | undefined {
@@ -179,32 +175,44 @@ function privateIpv4([a, b]: number[]): boolean {
     (a === 100 && b >= 64 && b <= 127) || // shared address space
     (a === 169 && b === 254) || // link-local
     (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
+    (a === 192 && b === 168) ||
+    (a === 198 && (b === 18 || b === 19)) || // benchmarking
+    a >= 224 // multicast (224/4), reserved (240/4), broadcast
   );
 }
 
+/** An IPv6 address as its eight groups, or undefined (the parser writes it compressed, IPv4 tails as hex). */
+function ipv6Groups(h: string): number[] | undefined {
+  const [head, tail] = h.includes('::') ? h.split('::') : [h, undefined];
+  const parse = (part: string) => (part === '' ? [] : part.split(':').map((g) => parseInt(g, 16)));
+  const hi = parse(head);
+  const lo = tail === undefined ? [] : parse(tail);
+  if (tail === undefined && hi.length !== 8) return undefined;
+  const groups = [...hi, ...new Array<number>(Math.max(0, 8 - hi.length - lo.length)).fill(0), ...lo];
+  return groups.length === 8 && groups.every((g) => g >= 0 && g <= 0xffff) ? groups : undefined;
+}
+
+const v4Of = (g1: number, g2: number) => [g1 >> 8, g1 & 255, g2 >> 8, g2 & 255];
+
 /**
- * Whether a URL's host is on the private network: localhost and `*.localhost`, `*.local`, loopback, link-local, RFC
- * 1918, shared and unique-local addresses, and IPv4 addresses mapped into IPv6. The URL parser has already turned
- * every IPv4 spelling (`0x7f.1`, `2130706433`) into its dotted form.
+ * Whether a URL's host is on the private network: localhost and `*.localhost`, `*.local` (a trailing dot dropped),
+ * loopback, link-local, RFC 1918, shared, benchmarking, multicast and reserved IPv4, unique-local and link-local IPv6,
+ * and IPv4 inside IPv6 (mapped `::ffff:0:0/96`, NAT64 `64:ff9b::/96`, 6to4 `2002::/16`). The URL parser has already
+ * turned every IPv4 spelling (`0x7f.1`, `2130706433`) into its dotted form.
  */
 export function isPrivateNetwork(url: URL): boolean {
-  const h = hostname(url).toLowerCase();
+  const h = hostname(url);
   if (h === '' || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
   const v4 = ipv4(h);
   if (v4) return privateIpv4(v4);
   if (!h.includes(':')) return false;
-  // IPv6, as the parser writes it (compressed, lower case)
-  if (h === '::' || h === '::1') return true;
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(h);
-  if (mapped) return privateIpv4(ipv4(mapped[1])!);
-  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h);
-  if (hex) {
-    const hi = parseInt(hex[1], 16);
-    return privateIpv4([hi >> 8, hi & 255]);
-  }
-  const first = parseInt(h.split(':')[0] || '0', 16);
-  return (first & 0xfe00) === 0xfc00 /* fc00::/7 */ || (first & 0xffc0) === 0xfe80 /* fe80::/10 */;
+  const g = ipv6Groups(h);
+  if (!g) return true; // not an address this reads: refused rather than guessed
+  if (g.slice(0, 7).every((x) => x === 0) && g[7] <= 1) return true; // :: and ::1
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return privateIpv4(v4Of(g[6], g[7]));
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0)) return privateIpv4(v4Of(g[6], g[7]));
+  if (g[0] === 0x2002) return privateIpv4(v4Of(g[1], g[2]));
+  return (g[0] & 0xfe00) === 0xfc00 /* fc00::/7 */ || (g[0] & 0xffc0) === 0xfe80 /* fe80::/10 */;
 }
 
 /** The base64 payload's decoded size, or the percent-decoded size, of a `data:` location: before it is decoded. */
@@ -265,23 +273,9 @@ export function judgeRead(
     maxBytes: p.maxBytes,
     timeoutMs: p.timeoutMs,
   });
-  const s = location.trim();
-  if (/^data:/i.test(s)) {
-    if (!p.schemes.includes('data:'))
-      return refuse('struct.security.location-refused', 'the scheme data: is not allowed');
-    const max = context.dataUrlMaxBytes ?? 16 * MB;
-    const bytes = dataUrlBytes(s);
-    if (bytes > max)
-      return refuse('struct.security.bound-exceeded', `a data: location of ${bytes} bytes, more than ${max}`);
-    return grant(s);
-  }
-  if (/^blob:/i.test(s)) {
-    if (!p.schemes.includes('blob:'))
-      return refuse('struct.security.location-refused', 'the scheme blob: is not allowed');
-    if (!options.blobs?.has(s)) return refuse('struct.security.location-refused', 'a blob: the plugin did not make');
-    return grant(s);
-  }
-  const checked = checkLocation(s, corePolicy(p, context));
+  // what is judged is what core parses (controls dropped, tabs and newlines removed anywhere): the scheme, the
+  // relative-ness and the branch come from its result, never from the raw text
+  const checked = checkLocation(location, corePolicy(p, context));
   if ('refused' in checked) {
     const code = /credentials/.test(checked.refused)
       ? 'struct.security.credentials-refused'
@@ -289,8 +283,20 @@ export function judgeRead(
     return refuse(code, checked.refused);
   }
   const url = new URL(checked.url);
+  if (url.protocol === 'data:') {
+    const max = context.dataUrlMaxBytes ?? 16 * MB;
+    const bytes = dataUrlBytes(checked.url);
+    if (bytes > max)
+      return refuse('struct.security.bound-exceeded', `a data: location of ${bytes} bytes, more than ${max}`);
+    return grant(checked.url);
+  }
+  if (url.protocol === 'blob:') {
+    if (!options.blobs?.has(checked.url))
+      return refuse('struct.security.location-refused', 'a blob: the plugin did not make');
+    return grant(checked.url);
+  }
   if (url.protocol === 'file:') return grant(checked.url);
-  const relative = !/^[a-z][a-z0-9+.-]*:/i.test(s);
+  const relative = checked.relative;
   const listed = p.hosts !== 'any' && p.hosts.some((h) => normalHost(h) === url.host);
   // a relative location is the page's own: the base was chosen by the host. The private network first: it is never
   // the person's to allow from a file's prompt, only the host's to list

@@ -13,6 +13,7 @@ import {
   checkBound,
   checkJsonText,
   checkQueryDepth,
+  checkRawSize,
   checkSnapshots,
   checkTree,
   DefaultSecurityBounds,
@@ -65,12 +66,20 @@ describe('the defaults', () => {
   });
 });
 
-describe('a bound is refused one past its value, coded', () => {
+describe('F-SEC-3: a bound is refused one past its value, coded', () => {
   it('checkBound: at the bound passes, one past is bound-exceeded naming what, the bound and the size', () => {
     expect(checkBound('nodes', 5, 5)).toBeUndefined();
     const r = checkBound('nodes', 6, 5)!;
     expect(r.code).toBe('struct.security.bound-exceeded');
     expect(r.message).toBe('nodes: 6, more than 5');
+  });
+
+  it('EC-287: a session raw bytes, before decoding; a v5 JSON by its own bound', () => {
+    expect(checkRawSize(1000, small)).toBeUndefined();
+    expect(checkRawSize(new Uint8Array(1001), small)?.message).toBe("a session's size in bytes: 1001, more than 1000");
+    expect(checkRawSize(11, small, { what: 'a v5 session', maxBytes: 10 })?.code).toBe(
+      'struct.security.bound-exceeded',
+    );
   });
 
   it('EC-287: snapshots in a session', () => {
@@ -84,7 +93,7 @@ describe('a bound is refused one past its value, coded', () => {
   });
 });
 
-describe('a JSON text is scanned before it is parsed (EC-287)', () => {
+describe('F-SEC-3: a JSON text is scanned before it is parsed (EC-287)', () => {
   it('its size', () => {
     expect(checkJsonText('"x"'.padEnd(1000, ' '), small)).toBeUndefined();
     expect(checkJsonText('"x"'.padEnd(1001, ' '), small)?.message).toContain('size');
@@ -117,7 +126,7 @@ describe('a JSON text is scanned before it is parsed (EC-287)', () => {
   });
 });
 
-describe('a decoded tree (EC-287)', () => {
+describe('F-SEC-3: a decoded tree (EC-287)', () => {
   it('nodes counted by the children field: 5 pass, 6 are refused', () => {
     const tree = (n: number) => ({ children: Array.from({ length: n - 1 }, () => ({ children: [] })) });
     expect(checkTree(tree(5), small, { children: 'children' })).toBeUndefined();
@@ -138,7 +147,7 @@ describe('a decoded tree (EC-287)', () => {
   });
 });
 
-describe('archives through core limits (EC-280)', () => {
+describe('F-SEC-3: archives through core limits (EC-280)', () => {
   it('a session archive takes the held-files budget; a data archive the data entry bound', () => {
     expect(archiveLimits(DefaultSecurityBounds, 'session', 1024 ** 3)).toMatchObject({
       maxBytes: 1024 ** 3,
@@ -179,7 +188,7 @@ describe('archives through core limits (EC-280)', () => {
   });
 });
 
-describe('the issues one open keeps', () => {
+describe('F-SEC-3: the issues one open keeps', () => {
   it('100 a node and the first 10 places a code, here 2 and 2; the rest counted', () => {
     const b = new IssueBudget(small);
     expect([1, 2, 3].map(() => b.add({ code: 'c', source: 'n1' }))).toEqual([true, true, false]);

@@ -79,7 +79,7 @@ export const BrowserAssetPolicy: AssetPolicy = {
 export const HeadlessAssetPolicy: AssetPolicy = { schemes: [], relative: false };
 
 /** A host as the URL parser reads it (lower case, punycode, default port dropped), or undefined when it is none. */
-function normalHost(h: string): string | undefined {
+export function normalHost(h: string): string | undefined {
   try {
     const u = new URL(`https://${h}`);
     return u.username || u.password || u.pathname !== '/' || u.search || u.hash ? undefined : u.host;
@@ -159,7 +159,10 @@ const HasScheme = /^[a-z][a-z0-9+.-]*:/i;
  * another host, are refused), and with `confine` stay under the base's folder (`..`, `%2e%2e` and a rooted path
  * resolve out of it; an encoded separator is refused).
  */
-export function checkLocation(uri: string, policy: AssetPolicy): { url: string } | { refused: string } {
+export function checkLocation(
+  uri: string,
+  policy: AssetPolicy,
+): { url: string; relative: boolean } | { refused: string } {
   const raw = cleaned(uri);
   const relative = !HasScheme.test(raw);
   let url: URL;
@@ -177,14 +180,21 @@ export function checkLocation(uri: string, policy: AssetPolicy): { url: string }
     if (/%2f|%5c/i.test(url.pathname)) return { refused: 'an encoded path separator' };
     if (policy.confine !== false && !url.pathname.startsWith(new URL('./', base).pathname))
       return { refused: 'outside the base folder' };
-    return url.protocol === 'file:' && policy.root !== undefined ? checkFile(url, policy) : { url: url.href };
+    if (url.protocol === 'file:' && policy.root !== undefined) {
+      const f = checkFile(url, policy);
+      return 'refused' in f ? f : { url: f.url, relative: true };
+    }
+    return { url: url.href, relative: true };
   }
   if (!(policy.schemes ?? []).includes(url.protocol)) return { refused: `the scheme ${url.protocol} is not allowed` };
-  if (url.protocol === 'file:') return checkFile(url, policy);
+  if (url.protocol === 'file:') {
+    const f = checkFile(url, policy);
+    return 'refused' in f ? f : { url: f.url, relative: false };
+  }
   if (url.username !== '' || url.password !== '') return { refused: 'credentials in the location' };
   if (policy.hosts && !policy.hosts.some((h) => normalHost(h) === url.host))
     return { refused: `the host ${url.host} is not allowed` };
-  return { url: url.href };
+  return { url: url.href, relative: false };
 }
 
 /** A `file:` location is read under the policy's root only (`..` and `%2e%2e` are resolved by the parser already). */
@@ -197,12 +207,12 @@ function checkFile(url: URL, policy: AssetPolicy): { url: string } | { refused: 
 }
 
 /** By name as well as class: a second copy of the core (a bundle, a duplicate install) has another class. */
-function isSizeLimit(e: unknown) {
+export function isSizeLimit(e: unknown) {
   return e instanceof SizeLimitExceeded || (e as { name?: string } | undefined)?.name === 'SizeLimitExceeded';
 }
 
 /** Whether `fetch` failed on a redirect it was told to refuse: Node.js says so (in the error or its cause), a browser does not. */
-function isRefusedRedirect(e: unknown) {
+export function isRefusedRedirect(e: unknown) {
   for (let x: any = e, i = 0; x && i < 3; x = x.cause, i++) if (/redirect/i.test(String(x.message ?? ''))) return true;
   return false;
 }
@@ -267,30 +277,11 @@ export function policyAssets(manager: AssetManager, policy: AssetPolicy): AssetR
       wrapper.dispose();
     }
   }
-  /** `f` under the caller's signal and the policy's time: the signal it is given stops at either; `AssetRefused` mapped. */
-  async function bounded<T>(uri: string, signal: AbortSignal | undefined, f: (s: AbortSignal) => Promise<T>) {
-    if (signal?.aborted) throw signal.reason ?? new Error('aborted');
-    const stop = new AbortController();
-    const onAbort = () => stop.abort(signal!.reason);
-    signal?.addEventListener('abort', onAbort, { once: true });
-    const timer =
-      policy.timeoutMs !== undefined
-        ? setTimeout(() => stop.abort(new AssetRefused(uri, 'the read took too long')), policy.timeoutMs)
-        : undefined;
-    try {
-      return await f(stop.signal);
-    } catch (e) {
-      if (stop.signal.reason instanceof AssetRefused) throw stop.signal.reason;
-      if (signal?.aborted) throw signal.reason ?? e;
-      if (isSizeLimit(e)) throw new AssetRefused(uri, 'larger than the limit');
-      if ((policy.redirect ?? 'error') === 'error' && isRefusedRedirect(e))
-        throw new AssetRefused(uri, 'a redirect is not followed');
-      throw e;
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
-    }
-  }
+  const within = <T>(uri: string, signal: AbortSignal | undefined, f: (s: AbortSignal) => Promise<T>) =>
+    bounded(uri, signal, f, {
+      ...(policy.timeoutMs !== undefined ? { timeoutMs: policy.timeoutMs } : {}),
+      redirect: policy.redirect ?? 'error',
+    });
 
   /**
    * Range reads (core's `openRanges`, §10) under the same rules as `readBytes`: the location
@@ -300,7 +291,7 @@ export function policyAssets(manager: AssetManager, policy: AssetPolicy): AssetR
   async function openRange(uri: string, signal: AbortSignal): Promise<AssetRangeReader> {
     const checked = checkLocation(uri, policy);
     if ('refused' in checked) throw new AssetRefused(uri, checked.refused);
-    const reader = await bounded(uri, signal, (s) =>
+    const reader = await within(uri, signal, (s) =>
       openRanges(manager, Asset.Url(checked.url), {
         credentials: policy.credentials ?? 'omit',
         redirect: policy.redirect ?? 'error',
@@ -314,7 +305,7 @@ export function policyAssets(manager: AssetManager, policy: AssetPolicy): AssetR
     }
     return {
       size: reader.size,
-      read: (ranges, s) => bounded(uri, s, (b) => reader.read(ranges, b)),
+      read: (ranges, s) => within(uri, s, (b) => reader.read(ranges, b)),
       dispose: () => reader.dispose(),
     };
   }
@@ -324,4 +315,53 @@ export function policyAssets(manager: AssetManager, policy: AssetPolicy): AssetR
     readBytes: (uri, signal) => readAs(uri, signal, 'binary'),
     openRange,
   };
+}
+
+/**
+ * `f` under the caller's signal and a time (`timeoutMs`): the signal `f` is given stops at either, and a read past the
+ * time rejects with `refuse('the read took too long')` even when `f` does not honor its signal (what it resolves to
+ * later is disposed, when it has `dispose`). A size limit maps to `refuse('larger than the limit')`, a refused
+ * redirect (with `redirect: 'error'`) to `refuse('a redirect is not followed')`. `refuse` is `AssetRefused` by
+ * default; a policy layer above core passes its own coded error.
+ */
+export async function bounded<T>(
+  uri: string,
+  signal: AbortSignal | undefined,
+  f: (s: AbortSignal) => Promise<T>,
+  options: { timeoutMs?: number; redirect?: 'follow' | 'error'; refuse?: (why: string) => Error } = {},
+): Promise<T> {
+  const refuse = options.refuse ?? ((why: string) => new AssetRefused(uri, why));
+  if (signal?.aborted) throw signal.reason ?? new Error('aborted');
+  const stop = new AbortController();
+  const onAbort = () => stop.abort(signal!.reason);
+  signal?.addEventListener('abort', onAbort, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let late: Error | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    if (options.timeoutMs === undefined) return;
+    timer = setTimeout(() => {
+      late = refuse('the read took too long');
+      stop.abort(late);
+      reject(late);
+    }, options.timeoutMs);
+  });
+  const work = f(stop.signal);
+  try {
+    return await Promise.race([work, limit]);
+  } catch (e) {
+    if (late) throw late;
+    if (signal?.aborted) throw signal.reason ?? e;
+    if (isSizeLimit(e)) throw refuse('larger than the limit');
+    if ((options.redirect ?? 'error') === 'error' && isRefusedRedirect(e)) throw refuse('a redirect is not followed');
+    throw e;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+    // a read that lost the race (a manager that ignores the signal) still finishes: its result is let go
+    if (late)
+      work.then(
+        (w) => (w as { dispose?: () => void } | undefined)?.dispose?.(),
+        () => {},
+      );
+  }
 }

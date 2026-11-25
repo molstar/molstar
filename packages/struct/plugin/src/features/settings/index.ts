@@ -20,7 +20,8 @@ export interface SettingsPart {
   readonly commands: readonly FeatureCommand<any, any>[];
   /** Reads what is kept into the running values. */
   load(): Promise<void>;
-  dispose(): void;
+  /** Resolves when what was pending is written and the persist key is free. */
+  dispose(): Promise<void>;
 }
 
 /**
@@ -52,7 +53,7 @@ export function createSettings(options: {
     load: () => settings.load(),
     dispose() {
       settings.dispose();
-      stores.dispose();
+      return stores.dispose();
     },
   };
 }

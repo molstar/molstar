@@ -23,7 +23,7 @@ const locations = [
   { location: 'https://localhost/x.cif', what: 'structure' },
 ];
 
-describe('the hosts a file names', () => {
+describe('F-SEC-2: the hosts a file names', () => {
   it('EC-282: hosts outside the list, grouped with what each serves; listed hosts and the private network (refused) are not asked', () => {
     const hosts = unconfirmedHosts(locations, (l, s) => listed.judge(l, s));
     expect(hosts).toEqual([
@@ -38,7 +38,7 @@ describe('the hosts a file names', () => {
   });
 });
 
-describe('the prompt model', () => {
+describe('F-SEC-2: the prompt model', () => {
   const hosts = [{ host: 'models.example.org', reads: [{ what: 'structure', count: 2 }] }];
 
   it('EC-282: asks once for the whole file; Allow once allows its hosts for this open', async () => {
@@ -76,6 +76,21 @@ describe('the prompt model', () => {
     expect(await b).toMatchObject({ allowed: expect.any(Set) });
   });
 
+  it('a settled request lets go of its signal listener', async () => {
+    const m = new HostsPromptModel();
+    const ac = new AbortController();
+    let listeners = 0;
+    const add = ac.signal.addEventListener.bind(ac.signal);
+    const remove = ac.signal.removeEventListener.bind(ac.signal);
+    ac.signal.addEventListener = ((...x: Parameters<typeof add>) => (listeners++, add(...x))) as typeof add;
+    ac.signal.removeEventListener = ((...x: Parameters<typeof remove>) => (listeners--, remove(...x))) as typeof remove;
+    const answer = m.ask(hosts, { signal: ac.signal });
+    expect(listeners).toBe(1);
+    m.answer(m.pending.value!.id, 'allow');
+    await answer;
+    expect(listeners).toBe(0);
+  });
+
   it('nothing to ask resolves at once; an aborted open and disposal cancel', async () => {
     const m = new HostsPromptModel();
     expect(await m.ask([])).toEqual({ allowed: new Set() });
@@ -90,7 +105,7 @@ describe('the prompt model', () => {
   });
 });
 
-describe('an open asks before anything changes', () => {
+describe('F-SEC-2: an open asks before anything changes', () => {
   it('EC-282: fileScope asks once for the file hosts and returns the scope its reads run in', async () => {
     const part = createSecurity({
       config: {

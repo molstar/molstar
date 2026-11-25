@@ -181,6 +181,19 @@ export function checkTree(
   return undefined;
 }
 
+/**
+ * A session's (or a v5 session's) raw size, before it is decoded or inflated: the bytes as read, or a declared size
+ * (a header's, a held file's). Why first: decoding allocates what the bound is for.
+ */
+export function checkRawSize(
+  size: number | Uint8Array,
+  bounds: SecurityBounds,
+  options: { what?: string; maxBytes?: number } = {},
+): SecurityRefusal | undefined {
+  const n = typeof size === 'number' ? size : size.byteLength;
+  return checkBound(`${options.what ?? 'a session'}'s size in bytes`, n, options.maxBytes ?? bounds.sessionBytes);
+}
+
 /** The number of snapshots a session holds, within its bound. */
 export function checkSnapshots(count: number, bounds: SecurityBounds): SecurityRefusal | undefined {
   return checkBound("a session's snapshots", count, bounds.snapshots);

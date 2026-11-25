@@ -35,9 +35,9 @@ function heldTimer() {
   };
 }
 
-const opened: { dispose(): void }[] = [];
-afterEach(() => {
-  for (const o of opened.splice(0)) o.dispose();
+const opened: { dispose(): unknown }[] = [];
+afterEach(async () => {
+  for (const o of opened.splice(0)) await o.dispose();
 });
 
 function part(options: Parameters<typeof createSettings>[0] = {}) {
@@ -73,12 +73,12 @@ describe('keys and nothing kept by default', () => {
     expect(new StructStores().key('layout')).toBe('layout/v1');
   });
 
-  it('two plugins with one persist key are refused; the key is free again after disposal', () => {
+  it('two plugins with one persist key are refused; the key is free again after disposal', async () => {
     const a = new StructStores({ persistKey: 'k-one' });
     expect(() => new StructStores({ persistKey: 'k-one' })).toThrow(StorageError);
-    a.dispose();
+    await a.dispose();
     const b = new StructStores({ persistKey: 'k-one' });
-    b.dispose();
+    await b.dispose();
   });
 });
 
@@ -97,7 +97,7 @@ describe('each store round-trips', () => {
       time: 1000,
       value: { viewer: { theme: 'dark', canvas: { pixelScale: 2 } } },
     });
-    p.dispose();
+    await p.dispose();
 
     const q = part({ storage: memoryStorage({ area }), persistKey: 'rt-1' });
     await q.load();
@@ -166,6 +166,50 @@ describe('versions', () => {
     });
     opened.push(s);
     expect(await s.read('settings')).toEqual({ viewer: { theme: 'dark' } });
+  });
+
+  it('items migrate with their index; a newer item is not listed', async () => {
+    const storage = memoryStorage();
+    await storage.set('presets/v1/old', { version: 1, time: 5, value: { color: 'red' } });
+    await storage.set('presets/v1', { version: 1, time: 5, value: { old: { bytes: 15, time: 5 } } });
+    await storage.set('presets/v3/future', { version: 3, time: 5, value: {} });
+    const s = new StructStores({
+      storage,
+      versions: { settings: 1, keymap: 1, layout: 1, presets: 2, sessions: 1, restore: 1 },
+      migrations: { presets: { 1: (v) => ({ look: v }) } },
+    });
+    opened.push(s);
+    expect(Object.keys(await s.items('presets'))).toEqual(['old']);
+    expect(await s.readItem('presets', 'old')).toEqual({ look: { color: 'red' } });
+  });
+
+  it('a migration that throws drops that value with one line; the read does not reject', async () => {
+    const storage = memoryStorage();
+    await storage.set('settings/v1', { version: 1, time: 0, value: { theme: 'dark' } });
+    const issues: StorageIssue[] = [];
+    const s = new StructStores({
+      storage,
+      report: (i) => issues.push(i),
+      versions: { settings: 2, keymap: 1, layout: 1, presets: 1, sessions: 1, restore: 1 },
+      migrations: {
+        settings: {
+          1: () => {
+            throw new Error('bad at https://x.org/?k=SECRET');
+          },
+        },
+      },
+    });
+    opened.push(s);
+    expect(await s.read('settings')).toBeUndefined();
+    expect(issues).toEqual([expect.objectContaining({ code: 'struct.storage.dropped', severity: 'info' })]);
+    expect(issues[0].message).not.toContain('SECRET');
+  });
+
+  it('keeping undefined is keeping nothing', async () => {
+    const storage = memoryStorage();
+    await storage.set('k', 1);
+    await storage.set('k', undefined);
+    expect(await storage.keys('')).toEqual([]);
   });
 
   it('a kept setting that no longer fits the params is dropped with one line', async () => {
@@ -257,7 +301,21 @@ describe('failures', () => {
   });
 });
 
-describe('two tabs', () => {
+describe('F-STORE-7: two tabs', () => {
+  it('two tabs saving different items at once keep both (the index never orphans one)', async () => {
+    const area = new MemoryStorageArea();
+    const a = part({ storage: memoryStorage({ area }) });
+    const b = part({ storage: memoryStorage({ area }) });
+    await Promise.all([
+      a.stores.writeItem('presets', 'from-a', { a: 1 }),
+      b.stores.writeItem('presets', 'from-b', { b: 1 }),
+    ]);
+    expect(Object.keys(await a.stores.items('presets')).sort()).toEqual(['from-a', 'from-b']);
+    expect(Object.keys(await b.stores.items('presets')).sort()).toEqual(['from-a', 'from-b']);
+    await a.stores.forget('presets', 'from-b');
+    expect(Object.keys(await b.stores.items('presets'))).toEqual(['from-a']);
+  });
+
   it('EC-292: a change in one tab is re-read by the other; last write wins per key', async () => {
     const area = new MemoryStorageArea();
     const a = part({ storage: memoryStorage({ area }) });
@@ -307,14 +365,33 @@ describe('privacy: forget and clear', () => {
     expect(await storage.keys('')).toEqual([]);
   });
 
-  it('F-STORE-6: Forget everything asks first: without confirm it refuses on that field', async () => {
-    const p = part({ storage: memoryStorage() });
+  it('F-STORE-6: Forget everything asks first: without confirm its check refuses (invalid) and nothing is forgotten', async () => {
+    const storage = memoryStorage();
+    const p = part({ storage });
+    await p.stores.writeItem('presets', 'a', 1);
     const clear = cmd(p, 'storage.clear');
     expect(clear.check?.({}, {})).toBe('Forget everything asks first: run it with confirm');
-    await expect(clear.run({}, {}, signal)).rejects.toMatchObject({
-      code: 'struct.storage.confirm',
-      data: { field: 'confirm' },
-    });
+    await expect(clear.run({}, {}, signal)).rejects.toThrow('asks first');
+    expect(Object.keys(await p.stores.items('presets'))).toEqual(['a']);
+  });
+
+  it('an empty id forgets the whole store, as no id does', async () => {
+    const p = part({ storage: memoryStorage() });
+    await p.stores.writeItem('presets', 'a', 1);
+    expect((await run(p, 'storage.forget', { store: 'presets', id: '' })).message).toBe('Forgot presets');
+    expect(await p.stores.items('presets')).toEqual({});
+  });
+
+  it('F-STORE-2: the layout is kept and restored; forgetting it (Reset layout) returns the defaults', async () => {
+    const area = new MemoryStorageArea();
+    const p = part({ storage: memoryStorage({ area }) });
+    await run(p, 'settings.set', { area: 'layout', values: { docks: { left: 280 }, pinned: ['scene'] } });
+    await p.stores.flush();
+    const q = part({ storage: memoryStorage({ area }) });
+    await q.load();
+    expect(q.settings.get('layout')).toEqual({ docks: { left: 280 }, pinned: ['scene'] });
+    await run(q, 'storage.forget', { store: 'layout' });
+    expect(q.settings.get('layout')).toEqual({});
   });
 
   it('EC-293: storage.clear while a save runs: the save completes first, then everything is cleared', async () => {

@@ -50,7 +50,7 @@ function memoryManager(bodies: Record<string, string> = {}) {
 
 const app = appSecurityDefaults();
 
-describe('every read has an origin', () => {
+describe('F-SEC-1: every read has an origin', () => {
   it('a read with no scope is judged as file, the strictest; script reads as person', () => {
     expect(readOriginOf(undefined)).toBe('file');
     expect(readOriginOf('script')).toBe('person');
@@ -66,7 +66,7 @@ describe('every read has an origin', () => {
   });
 });
 
-describe('the app defaults', () => {
+describe('F-SEC-1: the app defaults', () => {
   it('any public host for every origin over https', () => {
     for (const origin of ['person', 'host', 'url', 'file', 'link'] as const)
       expect(judgeRead('https://files.rcsb.org/download/1cbs.cif', origin, app)).toMatchObject({
@@ -131,7 +131,7 @@ describe('the app defaults', () => {
   });
 });
 
-describe('the embedded and Node defaults', () => {
+describe('F-SEC-1: the embedded and Node defaults', () => {
   it('embedded: url and file origins read the page host only; nothing asked', () => {
     const d = embeddedSecurityDefaults({ page: 'https://lab.example.org/page.html' });
     expect(judgeRead('https://lab.example.org/1cbs.cif', 'file', d).allowed).toBe(true);
@@ -164,7 +164,7 @@ describe('the embedded and Node defaults', () => {
   });
 });
 
-describe('unknown hosts of a file', () => {
+describe('F-SEC-2: unknown hosts of a file', () => {
   const listed = { ...app, file: { ...app.file, hosts: ['files.rcsb.org'] } };
 
   it('EC-282: a file naming a host outside the list asks (host-unconfirmed, naming the host)', () => {
@@ -199,7 +199,7 @@ describe('unknown hosts of a file', () => {
   });
 });
 
-describe('redirects', () => {
+describe('F-SEC-1: redirects', () => {
   it('EC-283: a redirect is judged again as a new read by the same origin', () => {
     expect(checkRedirect('https://files.rcsb.org/b', 'file', app).allowed).toBe(true);
     expect(checkRedirect('https://192.168.0.1/b', 'file', app)).toMatchObject({
@@ -217,7 +217,7 @@ describe('redirects', () => {
   });
 });
 
-describe('the policy-checking manager', () => {
+describe('F-SEC-1: the policy-checking manager', () => {
   it('check answers before a press without reading', () => {
     const { manager, calls } = memoryManager();
     const assets = policyAssetManager(manager, readPolicy(app));

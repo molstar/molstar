@@ -10,7 +10,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type StoreName, StoreNames, type StoredRow, type StructStores } from '../../persistence/stores.js';
-import { type FeatureCommand, FeatureError } from './seam.js';
+import type { FeatureCommand } from './seam.js';
 import type { SettingsModel } from './settings-model.js';
 
 const preference = (s: StoreName): s is 'settings' | 'keymap' | 'layout' =>
@@ -69,16 +69,19 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
     id: 'storage.forget',
     title: 'Forget',
     category: 'Storage',
-    effect: 'output',
+    // never undone, and nothing in the scene changes (commands' effects: a preference is `view`)
+    effect: 'view',
     params: () => ({
       store: PD.Select<StoreName>('settings', PD.arrayToOptions(StoreNames as StoreName[])),
       id: PD.Text(''),
     }),
     async run(args) {
-      await stores.forget(args.store, args.id);
+      // an empty id (a form's empty field) is no id: the whole store
+      const id = args.id === '' ? undefined : args.id;
+      await stores.forget(args.store, id);
       // what is shown is what is kept
-      if (preference(args.store)) settings.reset(args.store);
-      return { changed: true, message: `Forgot ${args.id === undefined ? args.store : `${args.store} ${args.id}`}` };
+      if (preference(args.store) && id === undefined) settings.reset(args.store);
+      return { changed: true, message: `Forgot ${id === undefined ? args.store : `${args.store} ${id}`}` };
     },
   };
 
@@ -86,15 +89,13 @@ export function settingsCommands(settings: SettingsModel, stores: StructStores):
     id: 'storage.clear',
     title: 'Forget everything',
     category: 'Storage',
-    effect: 'output',
+    // never undone, and nothing in the scene changes (commands' effects: a preference is `view`)
+    effect: 'view',
     params: () => ({ confirm: PD.Boolean(false) }),
     check: (args) => (args.confirm ? undefined : 'Forget everything asks first: run it with confirm'),
     async run(args) {
-      if (!args.confirm)
-        throw new FeatureError('struct.storage.confirm', 'Forget everything asks first: run it with confirm', {
-          field: 'confirm',
-          allowed: ['true'],
-        });
+      // `check` refuses it first (ui's `invalid`); a run that skipped the check still forgets nothing
+      if (!args.confirm) throw new Error('Forget everything asks first: run it with confirm');
       await stores.clear();
       for (const s of ['settings', 'keymap', 'layout'] as const) settings.reset(s);
       return { changed: true, message: 'Forgot everything this viewer kept' };

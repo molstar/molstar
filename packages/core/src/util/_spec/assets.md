@@ -210,6 +210,12 @@ module's own policy of who may read what (a per-origin one) builds on it.
 - Range reads (`openRange`, §10) run under the same rules: the location checked, the credentials and redirect rule on
   every request, `maxBytes` the asset's size, and each read under the caller's signal and the policy's time.
 - `maxBytes` counts bytes: a text's size is core's `utf8ByteCount` (`utf8.ts`), without making the bytes.
+- **For a policy built on it**: `checkLocation` returns the URL and whether the location was `relative`, both decided on
+  what the parser reads, so a layer above branches on the result (the scheme from `url.protocol`), never on the raw
+  string (a control before the scheme or a tab inside it reads otherwise). `normalHost`, `isSizeLimit`,
+  `isRefusedRedirect` and `bounded` (a read under a signal and a time, raced against a manager that ignores its signal,
+  its late result disposed, size and redirect failures mapped through the caller's `refuse`) are exported for it. Why:
+  one copy of each rule.
 
 ## 12. Archive bounds
 
