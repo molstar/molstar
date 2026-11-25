@@ -1,0 +1,207 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The code catalog (plugin › Codes): every specific code the plugin raises, by area, with the result class it comes
+// with (`issue` for a log entry that is no run's result), its message and when. A test reads the sources: every code
+// they raise is here, and every row here is raised by a test (plugin › Reporting › Codes). Each area's lane adds its
+// rows to `StructCodeCatalog` at its merge.
+
+import type { RunErrorCode } from '@molstar/ui/commands/types';
+import type { StructCode } from './errors.js';
+
+export interface CodeEntry {
+  /** The result class a run ends with, or `issue` (a log entry), or `error` (creation and `settle` reject). */
+  readonly class: RunErrorCode | 'issue' | 'error';
+  /** The message, `{…}` for what it names. */
+  readonly message: string;
+  readonly when: string;
+}
+
+/** Composition and creation (plugin › Composition, plugin › Lifecycle). */
+export const ComposeCodes = {
+  'struct.compose.core-missing': {
+    class: 'error',
+    message: 'A spec needs the core feature first',
+    when: 'creation: `core` is not the first feature',
+  },
+  'struct.compose.duplicate-id': {
+    class: 'error',
+    message: 'Two parts have the id "{id}"',
+    when: 'creation: a feature or extension id twice (EC-12)',
+  },
+  'struct.compose.missing-dependency': {
+    class: 'error',
+    message: '"{id}" needs "{dependency}", which is not composed',
+    when: 'creation: a dependency absent (EC-12)',
+  },
+  'struct.compose.cycle': {
+    class: 'error',
+    message: 'Features depend on each other in a cycle: {ids}',
+    when: 'creation: a dependency cycle (EC-12)',
+  },
+  'struct.compose.dependency-order': {
+    class: 'issue',
+    message: '"{dependency}" was moved before "{id}", which needs it',
+    when: 'creation: a dependency later in the list (a warning)',
+  },
+  'struct.compose.unknown-override': {
+    class: 'error',
+    message: 'No part "{id}" to override',
+    when: 'creation: an override of an id nothing registers (EC-221)',
+  },
+  'struct.compose.invalid-options': {
+    class: 'error',
+    message: '"{id}" options: {problem}',
+    when: '`Feature.with(options)`: options its params refuse',
+  },
+  'struct.compose.duplicate-model': {
+    class: 'error',
+    message: 'Two features give the model "{name}"',
+    when: 'creation: a model name twice',
+  },
+  'struct.compose.duplicate-command': {
+    class: 'error',
+    message: 'The command "{id}" is registered by "{a}" and "{b}"',
+    when: 'creation: a command id twice, naming both owners (EC-12)',
+  },
+  'struct.compose.feature-failed': {
+    class: 'error',
+    message: '"{id}" could not be created: {message}',
+    when: 'creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
+/** The engine and its views (plugin › Engine, plugin › Errors, plugin › Lifetime). */
+export const EngineCodes = {
+  'struct.compose.engine-conflict': {
+    class: 'error',
+    message: "Parts '{a}' and '{b}' set the engine's {what} differently",
+    when: 'creation: two parts list one behavior or config item with other values',
+  },
+  'struct.engine.init-failed': {
+    class: 'error',
+    message: 'The engine could not be created',
+    when: 'creation: the engine’s `init()` threw (its message as detail)',
+  },
+  'struct.engine.error': {
+    class: 'issue',
+    message: 'The engine reported an error',
+    when: 'an engine error log line (its message as detail)',
+  },
+  'struct.engine.cell-failed': {
+    class: 'issue',
+    message: 'A step of the data failed',
+    when: 'an engine cell that failed (its error as detail)',
+  },
+  'struct.view.unsupported': {
+    class: 'error',
+    message: 'At most {max} views can be attached',
+    when: '`attachCanvas` past `config.views.max`, or an id attached already',
+  },
+  'struct.view.create-failed': {
+    class: 'error',
+    message: 'The canvas could not be made',
+    when: '`attachCanvas`: the host’s canvas threw',
+  },
+  'struct.view.attach-failed': {
+    class: 'error',
+    message: 'The canvas could not be attached',
+    when: '`attachCanvas`: the engine refused the canvas',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
+/** The plugin's lifetime and settle (plugin › Lifecycle, plugin › Settle). */
+export const PluginCodes = {
+  'struct.plugin.disposed': {
+    class: 'failed',
+    message: 'The plugin is disposed',
+    when: 'a run after `dispose`',
+  },
+  'struct.plugin.settle-timeout': {
+    class: 'error',
+    message: 'Not settled after {ms} ms: {pending}',
+    when: '`settle` past its timeout, naming what is pending',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
+/** The runner (plugin › Commands). */
+export const CommandCodes = {
+  'struct.command.effect': {
+    class: 'issue',
+    message: '"{id}" is a {effect} command but changed the document',
+    when: 'development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes',
+  },
+  'struct.command.needs-missing': {
+    class: 'blocked',
+    message: '"{id}" needs {needs}',
+    when: 'a need of the command is not composed (`data`: the needs)',
+  },
+  'struct.command.confirm-required': {
+    class: 'invalid',
+    message: '{what} would be lost: run again with `confirm`',
+    when: 'a destructive run without its args’ `confirm` (on the `confirm` field)',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
+/** Undo and redo (plugin › History). */
+export const HistoryCodes = {
+  'struct.history.nothing-to-undo': {
+    class: 'blocked',
+    message: 'Nothing to undo',
+    when: '`history.undo` with no step',
+  },
+  'struct.history.nothing-to-redo': {
+    class: 'blocked',
+    message: 'Nothing to redo',
+    when: '`history.redo` with nothing undone',
+  },
+  'struct.history.not-in-history': {
+    class: 'not-found',
+    message: 'That step is not in the history',
+    when: '`history.go` to an unknown step',
+  },
+  'struct.history.latest': {
+    class: 'blocked',
+    message: 'That is the latest step',
+    when: '`history.go` to the step already latest',
+  },
+  'struct.history.too-old': {
+    class: 'blocked',
+    message: 'Too old to undo',
+    when: 'a step past the kept checkpoints (`config.history.limit`, EC-131)',
+  },
+  'struct.history.unsafe': {
+    class: 'blocked',
+    message: 'Changed outside the history: cannot undo',
+    when: 'a step before a change outside commands (EC-133)',
+  },
+  'struct.history.checkpoints-dropped': {
+    class: 'issue',
+    message: 'Undo keeps the last {kept} steps: the scene is large',
+    when: 'the checkpoints past `config.history.maxCheckpointBytes`, said once (EC-132)',
+  },
+  'struct.history.slow-step': {
+    class: 'issue',
+    message: 'Undoing "{label}" took {ms} ms',
+    when: 'a restore past `config.history.applyBudgetMs`',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
+/** Every code: the areas' tables (each lane adds its own at its merge). */
+export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
+  ...ComposeCodes,
+  ...EngineCodes,
+  ...PluginCodes,
+  ...CommandCodes,
+  ...HistoryCodes,
+};
+
+/** A catalog message with its names filled (`{id}`). */
+export function codeMessage(code: keyof typeof StructCodeCatalog, values: Readonly<Record<string, unknown>> = {}) {
+  const entry = StructCodeCatalog[code];
+  const template = entry?.message ?? code;
+  return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
+}

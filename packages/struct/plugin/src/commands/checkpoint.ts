@@ -1,0 +1,100 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The checkpoint (plugin › History › Checkpoint): the engine's data tree and the plugin levels' saved states, taken
+// before a commit and restored by its failure, its undo and its redo. The engine's tree is persistent: holding it is
+// holding the tree as it was (it shares structure with the later ones), and restoring it is one engine update that
+// rebuilds only the cells that differ, as the engine's own transaction does.
+
+import type { StateTree } from '@molstar/core/state';
+import type { PluginContext } from '@molstar/plugin/context';
+import type { HistoryPort } from '@molstar/ui/history/history-model';
+
+/** A level of the session the plugin keeps itself (named selections, sequences' edits): saved and restored with it. */
+export interface CheckpointLevel {
+  /** The session level it is ('selections', 'sequences', …). */
+  readonly id: string;
+  /** Raised by every change: a `view` run that moved it changed the document (`struct.command.effect`). */
+  revision(): number;
+  /** Its state now, as a value nothing later changes. */
+  checkpoint(): unknown;
+  restore(saved: unknown): void | Promise<void>;
+}
+
+export interface Checkpoint {
+  readonly tree: StateTree;
+  /** Cells in the tree when taken: the size estimate's measure. */
+  readonly cells: number;
+  readonly levels: ReadonlyMap<string, unknown>;
+}
+
+/** What changed is read by identity: the tree, and each level's revision. */
+export interface Revision {
+  readonly tree: StateTree;
+  readonly levels: readonly number[];
+}
+
+/**
+ * The estimate of a checkpoint's retained heap per cell, in bytes: the engine's snapshot of 10,000 cells retained
+ * 0.86 MB (slice-0's measurement), so a held tree retains at most that much once nothing is shared. An estimate, not a
+ * choice: `config.history.maxCheckpointBytes` is the item.
+ */
+export const CheckpointBytesPerCell = 90;
+
+/** The engine's data tree as an immutable value (the state keeps a transient one and freezes it on read). */
+export function immutableTree(engine: PluginContext): StateTree {
+  const tree = engine.state.data.tree as StateTree & { asImmutable?(): StateTree };
+  return tree.asImmutable ? tree.asImmutable() : tree;
+}
+
+export class CheckpointLevels {
+  #levels: CheckpointLevel[] = [];
+
+  /** A level joins every checkpoint; the returned function takes it out. An id twice throws. */
+  add(level: CheckpointLevel): () => void {
+    if (this.#levels.some((l) => l.id === level.id)) throw new Error(`Checkpoint level "${level.id}" is added twice`);
+    this.#levels = [...this.#levels, level];
+    return () => {
+      this.#levels = this.#levels.filter((l) => l !== level);
+    };
+  }
+
+  get list(): readonly CheckpointLevel[] {
+    return this.#levels;
+  }
+}
+
+export function revisionOf(engine: PluginContext, levels: CheckpointLevels): Revision {
+  return { tree: immutableTree(engine), levels: levels.list.map((l) => l.revision()) };
+}
+
+export function sameRevision(a: Revision, b: Revision): boolean {
+  if (a.tree !== b.tree || a.levels.length !== b.levels.length) return false;
+  for (let i = 0; i < a.levels.length; i++) if (a.levels[i] !== b.levels[i]) return false;
+  return true;
+}
+
+/** The history's port over the engine and the levels; `restored(ms)` is told how long a restore took. */
+export function checkpointPort(
+  engine: PluginContext,
+  levels: CheckpointLevels,
+  restored?: (ms: number) => void,
+): HistoryPort<Checkpoint> {
+  return {
+    checkpoint() {
+      const saved = new Map<string, unknown>();
+      for (const l of levels.list) saved.set(l.id, l.checkpoint());
+      return { tree: immutableTree(engine), cells: engine.state.data.cells.size, levels: saved };
+    },
+    async restore(c) {
+      const t0 = performance.now();
+      await engine.runTask(engine.state.data.updateTree(c.tree, { doNotLogTiming: true }));
+      for (const l of levels.list) if (c.levels.has(l.id)) await l.restore(c.levels.get(l.id));
+      restored?.(performance.now() - t0);
+    },
+    size: (c) => c.cells * CheckpointBytesPerCell,
+  };
+}

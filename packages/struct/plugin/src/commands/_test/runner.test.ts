@@ -1,0 +1,207 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { groupLabels, testFeature } from '../../_test/fixture.js';
+import type { StructPluginInternals } from '../../plugin.js';
+import { testStructPlugin } from '../../testing.js';
+
+// One plugin for the file (plugin › Testing): each test starts from an empty tree and history.
+const feature = testFeature();
+let plugin: StructPluginInternals;
+const engine = () => feature.engine!;
+
+beforeAll(async () => {
+  plugin = (await testStructPlugin({ features: [feature] })) as StructPluginInternals;
+});
+afterAll(() => plugin.dispose());
+beforeEach(async () => {
+  await plugin.settle();
+  const b = engine().state.data.build();
+  for (const ref of engine().state.data.tree.children.get('-=root=-').toArray()) b.delete(ref);
+  await engine().runTask(engine().state.data.updateTree(b));
+  feature.counter.value = 0;
+  plugin.models.history.clear();
+});
+
+describe('the runner', () => {
+  it('a commit run is one undo step, restored by undo and put back by redo', async () => {
+    const r = await plugin.commands.run('test.add', { label: 'a' });
+    expect(r).toMatchObject({ ok: true, value: { count: 1 }, message: 'Added a' });
+    expect(plugin.models.history.steps.value.map((s) => s.label)).toEqual(['Add a group']);
+    expect(await plugin.commands.run('history.undo')).toMatchObject({ ok: true, value: { step: expect.any(Number) } });
+    expect(groupLabels(engine())).toEqual([]);
+    expect(await plugin.api.history.redo()).toMatchObject({ ok: true });
+    expect(groupLabels(engine())).toEqual(['a']);
+  });
+
+  it('EC-9: the same call twice changes nothing the second time and adds no step', async () => {
+    await plugin.commands.run('test.add', { label: 'a' });
+    const again = await plugin.commands.run('test.add', { label: 'a' });
+    expect(again).toMatchObject({ ok: true, result: { changed: false } });
+    expect(plugin.models.history.steps.value).toHaveLength(1);
+  });
+
+  it('F-HIST-1: a run that throws restores its checkpoint, the engine tree and the levels, and fails with its code', async () => {
+    const r = await plugin.commands.run('test.fail', { label: 'x' });
+    expect(r).toMatchObject({ ok: false, code: 'failed', detail: { code: 'struct.test.failed' } });
+    expect(groupLabels(engine())).toEqual([]);
+    expect(feature.counter.value).toBe(0);
+    expect(plugin.models.history.steps.value).toHaveLength(0);
+  });
+
+  it('an aborted run restores its checkpoint and is `aborted`', async () => {
+    const ac = new AbortController();
+    const running = plugin.commands.run('test.slow', { label: 's' }, { signal: ac.signal });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(groupLabels(engine())).toEqual(['s']);
+    ac.abort();
+    expect(await running).toMatchObject({ ok: false, code: 'aborted' });
+    expect(groupLabels(engine())).toEqual([]);
+  });
+
+  it('a group is one step, all or nothing', async () => {
+    const ok = await plugin.commands.group('Two groups', async ({ run }) => {
+      await run('test.add', { label: 'a' });
+      await run('test.add', { label: 'b' });
+      return 2;
+    });
+    expect(ok).toMatchObject({ ok: true, value: 2 });
+    expect(plugin.models.history.steps.value.map((s) => s.label)).toEqual(['Two groups']);
+    const failed = await plugin.commands.group('Half', async ({ run }) => {
+      await run('test.add', { label: 'c' });
+      await run('test.fail', { label: 'd' });
+    });
+    expect(failed).toMatchObject({ ok: false, detail: { code: 'struct.test.failed' } });
+    expect(groupLabels(engine())).toEqual(['a', 'b']);
+    expect(plugin.models.history.steps.value).toHaveLength(1);
+    await plugin.commands.run('history.undo');
+    expect(groupLabels(engine())).toEqual([]);
+  });
+
+  it('EC-134: a gesture with one coalescing key is one step, its checkpoint taken at the first run', async () => {
+    for (let i = 0; i < 5; i++) await plugin.commands.run('test.bump', { by: 1 }, { gesture: 'drag-1' });
+    expect(feature.counter.value).toBe(5);
+    expect(plugin.models.history.steps.value).toHaveLength(1);
+    await plugin.commands.run('test.bump', { by: 1 }, { gesture: 'drag-2' });
+    expect(plugin.models.history.steps.value).toHaveLength(2);
+    await plugin.commands.run('history.undo');
+    await plugin.commands.run('history.undo');
+    expect(feature.counter.value).toBe(0);
+  });
+
+  it('EC-130: undo is refused while a commit is in flight', async () => {
+    const ac = new AbortController();
+    const running = plugin.commands.run('test.slow', { label: 's' }, { signal: ac.signal });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await plugin.commands.run('history.undo')).toMatchObject({ ok: false, code: 'blocked' });
+    ac.abort();
+    await running;
+  });
+
+  it('nothing to undo or redo is `blocked` with its code', async () => {
+    expect(await plugin.commands.run('history.undo')).toMatchObject({
+      ok: false,
+      code: 'blocked',
+      detail: { code: 'struct.history.nothing-to-undo' },
+    });
+    expect(await plugin.commands.run('history.redo')).toMatchObject({
+      ok: false,
+      code: 'blocked',
+      detail: { code: 'struct.history.nothing-to-redo' },
+    });
+  });
+
+  it('history.go undoes and redoes to a step', async () => {
+    for (const label of ['a', 'b', 'c']) await plugin.commands.run('test.add', { label });
+    const [, b] = plugin.models.history.steps.value;
+    await plugin.commands.run('history.go', { step: b.id });
+    expect(groupLabels(engine())).toEqual(['a', 'b']);
+    expect(await plugin.commands.run('history.go', { step: 999 })).toMatchObject({
+      ok: false,
+      detail: { code: 'struct.history.not-in-history' },
+    });
+  });
+
+  it('EC-131: a step past `config.history.limit` is too old to undo', async () => {
+    const small = (await testStructPlugin({
+      features: [testFeature()],
+      config: { history: { limit: 2 } },
+    })) as StructPluginInternals;
+    try {
+      for (let i = 0; i < 3; i++) await small.commands.run('test.bump', { by: 1 });
+      expect((await small.commands.run('history.undo')).ok).toBe(true);
+      expect((await small.commands.run('history.undo')).ok).toBe(true);
+      expect(await small.commands.run('history.undo')).toMatchObject({
+        ok: false,
+        code: 'blocked',
+        detail: { code: 'struct.history.too-old' },
+      });
+    } finally {
+      small.dispose();
+    }
+  });
+
+  it('EC-132: checkpoints past `config.history.maxCheckpointBytes` shrink the window, said once', async () => {
+    const small = (await testStructPlugin({
+      features: [testFeature()],
+      config: { history: { maxCheckpointBytes: 1 } },
+    })) as StructPluginInternals;
+    try {
+      await small.commands.run('test.bump', { by: 1 });
+      await small.commands.run('test.bump', { by: 1 });
+      expect(small.models.history.limits.checkpoints).toBe(1);
+      const said = small.log.entries.value.filter((e) => e.code === 'struct.history.checkpoints-dropped');
+      small.log.model.flush();
+      expect(small.log.entries.value.filter((e) => e.code === 'struct.history.checkpoints-dropped')).toHaveLength(1);
+      expect(said.length).toBeLessThanOrEqual(1);
+    } finally {
+      small.dispose();
+    }
+  });
+
+  it('struct.command.effect: a `view` run that changed the document is reported; a `read` run that did not is not', async () => {
+    await plugin.commands.run('test.count');
+    await plugin.commands.run('test.sneaky', { label: 'z' });
+    plugin.log.model.flush();
+    const effects = plugin.log.entries.value.filter((e) => e.code === 'struct.command.effect');
+    expect(effects.map((e) => e.context?.command)).toEqual(['test.sneaky']);
+  });
+
+  it('a need missing is `blocked` with `struct.command.needs-missing` and the needs', async () => {
+    expect(await plugin.commands.run('test.needy')).toMatchObject({
+      ok: false,
+      code: 'blocked',
+      detail: { code: 'struct.command.needs-missing', data: { needs: ['page'] } },
+    });
+  });
+
+  it('a guard refuses a run before it starts, with its code (the link check’s seam)', async () => {
+    const remove = plugin.runner.addGuard((command, options) =>
+      options.origin === 'link' && command.effect === 'commit'
+        ? { message: 'Not from a link', code: 'struct.test.unsafe' }
+        : undefined,
+    );
+    try {
+      expect(await plugin.commands.run('test.add', { label: 'l' }, { origin: 'link' })).toMatchObject({
+        ok: false,
+        detail: { code: 'struct.test.unsafe' },
+      });
+      expect(groupLabels(engine())).toEqual([]);
+      expect((await plugin.commands.run('test.count', {}, { origin: 'link' })).ok).toBe(true);
+    } finally {
+      remove();
+    }
+  });
+
+  it('the read scope is the lane run’s origin while it runs (its `scope` option over it), and none after', async () => {
+    expect(await plugin.commands.run('test.scope', {}, { origin: 'url' })).toMatchObject({ value: { origin: 'url' } });
+    const scope = { origin: 'file' as const, allowedHosts: ['example.org'] };
+    expect(await plugin.commands.run('test.scope', {}, { origin: 'file', scope })).toMatchObject({ value: scope });
+    expect(await plugin.commands.run('test.scope')).toMatchObject({ value: { origin: 'person' } });
+    expect(plugin.runner.scope()).toBeUndefined();
+  });
+});

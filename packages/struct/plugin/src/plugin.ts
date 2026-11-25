@@ -1,0 +1,264 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `createStructPlugin` (plugin › Lifecycle): check the spec, compose the engine spec and create the engine, make the
+// models, then the commands, then each feature's wiring, and resolve; `dispose` runs it backwards. A creation that
+// fails half way disposes what it made before it rejects (EC-241). Nothing public returns or accepts the engine.
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { CommandManager } from '@molstar/ui/commands/manager';
+import type { CommandDefinition } from '@molstar/ui/commands/types';
+import { toDefinition } from './commands/adapter.js';
+import { createApi } from './commands/api.js';
+import { CommandRunner } from './commands/runner.js';
+import type { StructApi, StructCommandManager } from './commands/table.js';
+import type { StructCommand, StructCommandContext, StructModels } from './commands/types.js';
+import { compose } from './compose.js';
+import { applyConfigPatch, DefaultStructPluginConfig, type StructPluginConfig } from './config.js';
+import type { CanvasHost } from './engine/canvas-host.js';
+import { createEngineHost, type EngineHost } from './engine/host.js';
+import type { AssetManagerProvider, AssetReadSeam, StructClock } from './engine/ports.js';
+import type { SettleOptions, SettleResult } from './engine/settle.js';
+import { codeMessage } from './reporting/codes.js';
+import { codedError, isCodedError } from './reporting/errors.js';
+import { type StructIssue, StructLog } from './reporting/log.js';
+import { isLazy, type StructFeature, type StructFeatureContext, type StructPluginSpec } from './spec.js';
+
+/** What one instance is given: its ports, Node-safe by default (plugin › Ports). */
+export interface StructPluginOptions {
+  /** Default: a new `DefaultAssetManager` per plugin, disposed with it. */
+  assets?: AssetManagerProvider;
+  /** Default: a manual clock. */
+  clock?: StructClock;
+  /** The read policy's seam over the assets port (the security part's). */
+  readSeam?: AssetReadSeam;
+}
+
+/** A view on a canvas: one in v6 ('main'), the API plural. */
+export interface StructView {
+  readonly id: string;
+  readonly size: ReadonlyState<readonly [w: number, h: number]>;
+  dispose(): void;
+}
+
+/** The one object a host gets. */
+export interface StructPlugin {
+  readonly spec: StructPluginSpec;
+  /** The composed configuration. */
+  readonly config: StructPluginConfig;
+  /** `@molstar/ui`'s `CommandManager`, its `run` and `group` typed: every action is a command. */
+  readonly commands: StructCommandManager;
+  /** Typed helpers that run the same commands. */
+  readonly api: StructApi;
+  /** Reactive, read-only from outside. */
+  readonly models: StructModels;
+  /** What composition and the current open reported. */
+  readonly issues: ReadonlyState<readonly StructIssue[]>;
+  settle(options?: SettleOptions): Promise<SettleResult>;
+  /** The attached views; one in v6. */
+  readonly views: ReadonlyState<readonly StructView[]>;
+  attachCanvas(host: CanvasHost, options?: { id?: string }): Promise<StructView>;
+  /** The view, else every view; the scene stays. */
+  detachCanvas(view?: StructView | string): void;
+  dispose(): void;
+}
+
+/** The plugin's internals for its own modules and tests (never on the public type). */
+export interface StructPluginInternals extends StructPlugin {
+  readonly host: EngineHost;
+  readonly runner: CommandRunner;
+  readonly log: StructLog;
+}
+
+function featureFailed(part: StructFeature, e: unknown): never {
+  if (isCodedError(e) && e.code.startsWith('struct.compose.')) throw e;
+  const code = 'struct.compose.feature-failed';
+  const message = e instanceof Error ? e.message : String(e);
+  throw codedError(code, codeMessage(code, { id: part.id, message }), message, e, { id: part.id });
+}
+
+/** Composes the engine spec, makes the engine, registers features and extensions (all or nothing), resolves. */
+export async function createStructPlugin(
+  spec: StructPluginSpec,
+  options: StructPluginOptions = {},
+): Promise<StructPlugin> {
+  const config = applyConfigPatch(DefaultStructPluginConfig(), spec.config);
+  const composition = compose(spec);
+  const eager = composition.parts.filter((p): p is StructFeature => !isLazy(p));
+  const log = new StructLog(config.reporting.log);
+  for (const issue of composition.issues) log.report(issue);
+
+  const undo: (() => void)[] = [() => log.dispose()];
+  const disposeAll = () => {
+    for (let i = undo.length - 1; i >= 0; i--) {
+      try {
+        undo[i]();
+      } catch {
+        // disposal goes on: what is left still goes
+      }
+    }
+    undo.length = 0;
+  };
+
+  try {
+    const host = await createEngineHost({
+      parts: eager,
+      ...(options.assets ? { assets: options.assets } : {}),
+      ...(options.readSeam ? { readSeam: options.readSeam } : {}),
+      ...(options.clock ? { clock: options.clock } : {}),
+      ...(spec.finalize ? { finalize: spec.finalize } : {}),
+      settle: config.settle,
+      views: config.views,
+    });
+    undo.push(() => host.dispose());
+    const errors = host.bridge.errors.subscribe((e) =>
+      log.report({ code: e.code as `struct.${string}`, severity: 'error', message: e.message, source: 'engine' }),
+    );
+    undo.push(() => errors.unsubscribe());
+
+    const runner = new CommandRunner({ engine: host.engine, config, log });
+    undo.push(() => runner.dispose());
+    const ext: Record<string, Readonly<Record<string, object>>> = {};
+    const models: Record<string, unknown> = { history: runner.history, log: log.model, ext };
+    const context = new State<StructCommandContext>({ models: models as unknown as StructModels });
+    const manager = new CommandManager<StructCommandContext>({
+      context,
+      formats: { get: () => undefined },
+      groupHooks: runner.groupHooks,
+    });
+    undo.push(() => manager.retire());
+
+    const report = (issue: StructIssue, ctx?: Parameters<StructLog['report']>[1]) => {
+      const run = runner.current();
+      log.report(issue, { ...(run ? { run: run.run, command: run.command } : {}), ...ctx });
+    };
+    const featureContext: StructFeatureContext = {
+      models: models as unknown as StructModels,
+      config,
+      engine: host.engine,
+      report,
+      runs: { guard: (g) => runner.addGuard(g), scope: () => runner.scope() },
+      checkpoint: { add: (level) => runner.levels.add(level) },
+    };
+
+    // The models, then the commands, then each feature's wiring (plugin › Lifecycle).
+    for (const part of eager) {
+      if (!part.models) continue;
+      let made: Readonly<Record<string, object>>;
+      try {
+        made = part.models(featureContext);
+      } catch (e) {
+        featureFailed(part, e);
+      }
+      if (composition.extensions.has(part.id)) {
+        ext[part.id] = made;
+        continue;
+      }
+      for (const [name, model] of Object.entries(made)) {
+        if (name in models) {
+          const code = 'struct.compose.duplicate-model';
+          throw codedError(code, codeMessage(code, { name }), undefined, undefined, { name, feature: part.id });
+        }
+        models[name] = model;
+      }
+    }
+
+    const composed = new Set(eager.map((p) => p.id));
+    const owners = new Map<string, string>();
+    const definitions: CommandDefinition<StructCommandContext>[] = [];
+    const overridden = new Set<string>();
+    for (const part of eager) {
+      let commands: readonly StructCommand[];
+      try {
+        commands = part.commands?.(featureContext) ?? [];
+      } catch (e) {
+        featureFailed(part, e);
+      }
+      for (const command of commands) {
+        const owner = owners.get(command.id);
+        if (owner !== undefined) {
+          const code = 'struct.compose.duplicate-command';
+          throw codedError(code, codeMessage(code, { id: command.id, a: owner, b: part.id }), undefined, undefined, {
+            id: command.id,
+            owners: [owner, part.id],
+          });
+        }
+        owners.set(command.id, part.id);
+        const override = composition.commandOverrides.get(command.id);
+        if (override?.part === part.id) overridden.add(command.id);
+        if (override?.part === part.id && override.patch === null) continue;
+        const def = override?.part === part.id ? ({ ...command, ...override.patch } as StructCommand) : command;
+        definitions.push(toDefinition(def, runner, (id) => composed.has(id)));
+      }
+    }
+    for (const lazyPart of composition.parts.filter(isLazy)) {
+      for (const c of lazyPart.stub.commands ?? [])
+        if (composition.commandOverrides.get(c.id)?.part === lazyPart.id) overridden.add(c.id);
+    }
+    for (const [id, o] of composition.commandOverrides) {
+      if (!overridden.has(id)) {
+        const part = `${o.part}.command.${id}`;
+        throw codedError(
+          'struct.compose.unknown-override',
+          codeMessage('struct.compose.unknown-override', { id: part }),
+          undefined,
+          undefined,
+          { id: part },
+        );
+      }
+    }
+    // Kept past `dispose`: a run of a disposed plugin is refused with `struct.plugin.disposed` (the runner's).
+    manager.register(definitions);
+    for (const part of eager) if (part.groups?.length) undo.push(manager.registerGroups(part.groups));
+
+    for (const part of eager) {
+      let dispose: undefined | (() => void);
+      try {
+        dispose = part.init?.(featureContext);
+      } catch (e) {
+        featureFailed(part, e);
+      }
+      if (dispose) undo.push(dispose);
+    }
+
+    const views = new State<readonly StructView[]>([]);
+    const viewsSub = host.views.views.subscribe((list) =>
+      views.set(list.map((v) => ({ id: v.id, size: v.size, dispose: v.dispose }))),
+    );
+    undo.push(() => viewsSub.unsubscribe());
+
+    const commands = manager as unknown as StructCommandManager;
+    let disposed = false;
+    const plugin: StructPluginInternals = {
+      spec,
+      config,
+      commands,
+      api: createApi((id, args, o) => manager.run(id, args, o)),
+      models: models as unknown as StructModels,
+      issues: log.issues,
+      settle: (o) =>
+        disposed ? Promise.resolve({ settled: true, pending: [] }) : host.settle(o, [runner.settleSource]),
+      views: views.asReadonly,
+      attachCanvas: async (canvas, o) => {
+        const v = await host.views.attach(canvas, o);
+        return { id: v.id, size: v.size, dispose: v.dispose };
+      },
+      detachCanvas: (view) => host.views.detach(typeof view === 'string' || view === undefined ? view : view.id),
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        disposeAll();
+      },
+      host,
+      runner,
+      log,
+    };
+    return plugin;
+  } catch (e) {
+    disposeAll();
+    throw e;
+  }
+}

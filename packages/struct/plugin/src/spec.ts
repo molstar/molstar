@@ -1,0 +1,142 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The plugin spec (plugin › Composition): features and extensions (one shape), lazy stubs by their declaration, a
+// config patch, overrides of parts by id, the engine spec's last word; the default and the minimal spec as fresh
+// values a host edits. Each area adds its feature to the lists below at its merge, and the fields its feature declares
+// (`formats`, `session`, `targets`, …) to `StructFeature`.
+
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { PluginSpec } from '@molstar/plugin/spec';
+import type { CommandGroup } from '@molstar/ui/commands/types';
+import { checkArgs } from '@molstar/ui/commands/validate';
+import type { PluginContext } from '@molstar/plugin/context';
+import type { CheckpointLevel } from './commands/checkpoint.js';
+import type { RunGuard } from './commands/runner.js';
+import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
+import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
+import type { EnginePartEngine } from './engine/spec.js';
+import { Core } from './features/core/index.js';
+import { codeMessage } from './reporting/codes.js';
+import { codedError } from './reporting/errors.js';
+import type { LogContext, StructIssue } from './reporting/log.js';
+
+/** What a feature's `models`, `commands` and `init` see. Built-in features also get the engine (never public). */
+export interface StructFeatureContext extends StructCommandContext {
+  /** The composed configuration. */
+  readonly config: StructPluginConfig;
+  /** The issue log: what composition, loading and a run report (in the run in flight, if any). */
+  report(issue: StructIssue, context?: LogContext): void;
+  /** The internal engine handle: built-in features only. */
+  readonly engine: PluginContext;
+  /** The runner's seams: a guard every run passes, the read scope of the run in flight (plugin › Commands › Runner). */
+  readonly runs: {
+    guard(guard: RunGuard): () => void;
+    scope(): RunScope | undefined;
+  };
+  /** A level of the session the checkpoint saves and restores beside the engine's tree (plugin › History). */
+  readonly checkpoint: { add(level: CheckpointLevel): () => void };
+}
+
+export interface StructFeature {
+  /** 'structure', 'selection', 'measurement', 'snapshots', … */
+  readonly id: string;
+  readonly title: string;
+  /** Feature or extension ids that must come first. */
+  readonly depends?: readonly string[];
+  /** What it needs in the wrapped engine, declared: registered with it and gone with it. */
+  readonly engine?: EnginePartEngine;
+  /** Joins `plugin.models` (an extension's under `plugin.models.ext[id]`). */
+  models?(ctx: StructFeatureContext): Readonly<Record<string, object>>;
+  /** Joins `plugin.commands`. */
+  commands?(ctx: StructFeatureContext): readonly StructCommand[];
+  readonly groups?: readonly CommandGroup[];
+  /** A group in `plugin.models.settings`. */
+  readonly settings?: PD.Params;
+  /** Wiring; returns its disposal. */
+  init?(ctx: StructFeatureContext): undefined | (() => void);
+}
+
+/** A feature from another package: the same shape, plus a version written in a session's `requires`. */
+export interface StructExtension extends StructFeature {
+  readonly version?: string;
+}
+
+/** Declared before the code loads: enough to compose, list and bind keys (the extension host loads it). */
+export interface LazyStructExtension {
+  readonly id: string;
+  readonly title: string;
+  readonly stub: {
+    readonly commands?: readonly Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>[];
+  };
+  load(): Promise<StructExtension>;
+  /** Off: a chunk is loaded when used. */
+  readonly preload?: boolean;
+}
+
+export interface StructPluginSpec {
+  /** Ordered; dependencies first (checked). A lazy built-in by its stub. */
+  features: (StructFeature | LazyStructExtension)[];
+  /** Other packages' features, eager or lazy. */
+  extensions?: (StructExtension | LazyStructExtension)[];
+  /** `config.<area>.<item>`: a patch over `DefaultStructPluginConfig()`. */
+  config?: StructPluginConfigPatch;
+  /** By part id (a feature's id, `<feature>.command.<command id>`): `null` removes, an object patches. */
+  overrides?: Readonly<Record<string, null | object>>;
+  /** The last word on the composed engine spec. */
+  finalize?(engine: PluginSpec): PluginSpec;
+}
+
+/** A built-in feature, narrowed by its own options (its PD params, checked). */
+export interface BuiltInFeature<O extends object = object> extends StructFeature {
+  with(options: O): StructFeature;
+}
+
+export function isLazy(part: StructFeature | LazyStructExtension): part is LazyStructExtension {
+  return 'stub' in part && typeof (part as LazyStructExtension).load === 'function';
+}
+
+/** Marks a stub as lazy in a composition's list (the app's `lazy(stub)`). */
+export function lazy(stub: LazyStructExtension): LazyStructExtension {
+  return stub;
+}
+
+/**
+ * A built-in feature with options: `with(options)` checks them against `params` (an unknown key, a value of another
+ * kind: `struct.compose.invalid-options`) and returns the feature `narrow` makes of them.
+ */
+export function featureWithOptions<O extends object>(
+  feature: StructFeature,
+  params: PD.Params,
+  narrow: (feature: StructFeature, options: O) => StructFeature,
+): BuiltInFeature<O> {
+  return {
+    ...feature,
+    with(options: O) {
+      const problem = checkArgs(params, options);
+      if (problem) {
+        const code = 'struct.compose.invalid-options';
+        throw codedError(code, codeMessage(code, { id: feature.id, problem: problem.message }), undefined, undefined, {
+          field: problem.field,
+          allowed: problem.allowed,
+        });
+      }
+      return narrow(feature, options);
+    },
+  };
+}
+
+/** Everything built in. The areas' features join this list at their merges. */
+export function DefaultStructPluginSpec(): StructPluginSpec {
+  return { features: [Core], extensions: [] };
+}
+
+/** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
+export function MinimalStructPluginSpec(): StructPluginSpec {
+  return { features: [Core] };
+}
+
+export { Core };

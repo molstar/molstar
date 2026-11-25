@@ -1,0 +1,91 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `@molstar/struct-plugin/testing` (plugin › Testing): every test's plugin. The minimal spec plus what a test names,
+// Node-safe ports, an asset manager over the repository's fixtures that never reaches the network, a manual clock.
+// Node only (it reads the fixtures from disk).
+
+import { readFileSync } from 'node:fs';
+import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
+import { Task } from '@molstar/core/task';
+import type { DataType } from '@molstar/core/util/data-source';
+import { type AssetManagerProvider, type ManualClock, manualClock } from './engine/ports.js';
+import { createStructPlugin, type StructPlugin } from './plugin.js';
+import { MinimalStructPluginSpec, type StructPluginSpec } from './spec.js';
+
+export { manualClock, type ManualClock };
+
+/** The repository's fixtures (`data/examples`). */
+const FixtureDir = new URL('../../../../data/examples/', import.meta.url);
+
+/**
+ * An asset manager over fixtures only: a URL whose last segment names one of `names` (or `fixture:<name>`) reads that
+ * file; any other URL fails at once, never fetched.
+ */
+class FixtureAssetManager extends DefaultAssetManager {
+  readonly #files = new Map<string, Asset.File>();
+  constructor(readonly names: readonly string[]) {
+    super();
+  }
+
+  override resolve<T extends DataType>(
+    asset: Asset,
+    type: T,
+    options?: boolean | AssetManager.ResolveOptions,
+  ): Task<Asset.Wrapper<T>> {
+    if (!Asset.isUrl(asset)) return super.resolve(asset, type, options);
+    const name =
+      asset.url
+        .replace(/^fixture:/, '')
+        .split(/[?#]/)[0]
+        .split('/')
+        .pop() ?? '';
+    if (!this.names.includes(name)) {
+      return Task.create(`Read ${asset.url}`, async () => {
+        throw new Error(`Not a fixture: ${asset.url} (tests never reach the network)`);
+      });
+    }
+    let file = this.#files.get(name);
+    if (!file) {
+      const bytes = readFileSync(new URL(name, FixtureDir));
+      file = Asset.File(new File([bytes], name));
+      this.#files.set(name, file);
+    }
+    return super.resolve(file, type, options);
+  }
+}
+
+/** An asset manager over fixtures only (`data/examples/<name>`). */
+export function fixtureAssets(...names: string[]): AssetManagerProvider {
+  return () => ({ manager: new FixtureAssetManager(names) });
+}
+
+export interface TestStructPluginOptions {
+  /** Features beside the minimal spec's (after them), or the whole list with `replace`. */
+  readonly features?: StructPluginSpec['features'];
+  readonly replace?: boolean;
+  readonly extensions?: StructPluginSpec['extensions'];
+  readonly config?: StructPluginSpec['config'];
+  readonly overrides?: StructPluginSpec['overrides'];
+  /** The fixtures its URLs may read. */
+  readonly fixtures?: readonly string[];
+  readonly clock?: ManualClock;
+}
+
+/** The minimal spec plus what a test names, Node-safe ports, fixture assets, a manual clock. */
+export function testStructPlugin(options: TestStructPluginOptions = {}): Promise<StructPlugin> {
+  const minimal = MinimalStructPluginSpec();
+  const features = options.replace ? [...(options.features ?? [])] : [...minimal.features, ...(options.features ?? [])];
+  return createStructPlugin(
+    {
+      features,
+      ...(options.extensions ? { extensions: [...options.extensions] } : {}),
+      ...(options.config ? { config: options.config } : {}),
+      ...(options.overrides ? { overrides: options.overrides } : {}),
+    },
+    { assets: fixtureAssets(...(options.fixtures ?? [])), clock: options.clock ?? manualClock() },
+  );
+}

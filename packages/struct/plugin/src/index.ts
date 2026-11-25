@@ -1,0 +1,65 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `@molstar/struct-plugin`: the headless plugin's public surface (plugin › The plugin). The testing entry is
+// `@molstar/struct-plugin/testing`.
+
+export { defineCommands } from './commands/types.js';
+export type {
+  RunScope,
+  SceneDiff,
+  StructCommand,
+  StructCommandContext,
+  StructCommandReturn,
+  StructModels,
+  StructOrigin,
+  StructResult,
+  StructRunOptions,
+} from './commands/types.js';
+export type { CheckpointLevel } from './commands/checkpoint.js';
+export type { RunGuard } from './commands/runner.js';
+export type {
+  ApiFn,
+  ArgsOf,
+  DryRunOf,
+  ResultOf,
+  RunRest,
+  RunResult,
+  StructApi,
+  StructCommandId,
+  StructCommandManager,
+  StructCommandTable,
+  StructDryRunTable,
+  StructGroupScope,
+} from './commands/table.js';
+export {
+  applyConfigPatch,
+  type ConfigPatch,
+  type CoreConfig,
+  DefaultStructPluginConfig,
+  type StructPluginConfig,
+  type StructPluginConfigPatch,
+} from './config.js';
+export { headlessCanvasHost } from './engine/canvas-host.js';
+export type { CanvasHost } from './engine/canvas-host.js';
+export type { PendingWork, SettleOptions, SettleResult } from './engine/settle.js';
+export { createStructPlugin, type StructPlugin, type StructPluginOptions, type StructView } from './plugin.js';
+export { StructCodeCatalog } from './reporting/codes.js';
+export { type CodedError, codedError, isCodedError, type StructCode } from './reporting/errors.js';
+export type { LogAction, LogContext, StructIssue, StructLogEntry } from './reporting/log.js';
+export {
+  type BuiltInFeature,
+  Core,
+  DefaultStructPluginSpec,
+  featureWithOptions,
+  type LazyStructExtension,
+  lazy,
+  MinimalStructPluginSpec,
+  type StructExtension,
+  type StructFeature,
+  type StructFeatureContext,
+  type StructPluginSpec,
+} from './spec.js';
