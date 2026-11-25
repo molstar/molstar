@@ -10,13 +10,14 @@ Re-plan line.
 ## In progress
 
 - Wave 3, launched naming `f6536ebc1`: SESS (`struct/sess`), LOOK (`struct/look`), SEL (`struct/sel`), all strong.
+- BEHAVIORS (`struct/behaviors`, strong, design), launched naming `780805b12` (the author's word: a fourth lane).
 - Stage A closed: GATE 1 answered "As recommended" ([gate-1.md](gate-1.md)).
 
 ## Next
 
 1. Wave 3's reviews and merges (shared files: `spec.ts`, `reporting/codes.ts`, the `_spec`, `api-types.ts`: the second
    and third to merge take `struct-viewer` in first).
-2. BEHAVIORS (design, strong) in the first free seat; then a lane turning the built code's reactions into behaviors.
+2. BEHAVIORS' review and merge; then a lane turning the built code's reactions into behaviors.
 3. Wave 4: HOVER, DATA, CANVAS on the behaviors design (CANVAS carries the camera's `cubic-in-out`).
 
 ## Followups
