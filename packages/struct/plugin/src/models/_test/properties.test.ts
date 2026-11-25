@@ -6,6 +6,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { PropertyStatus } from '../scene-types.js';
+import { cif1cbs } from '../../engine/_test/fixture.js';
 import { countingProperty } from './property-fixture.js';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from './scene-fixture.js';
 
@@ -95,14 +96,19 @@ describe('custom properties: attached on demand, a status per structure (F-SCENE
     expect(p.models.properties.status(two.structure, 'p-switch').value.state).toBe('absent');
   });
 
-  it('`scene.behavior.properties-on-load` attaches its properties to each structure as it is made', async () => {
+  it('`scene.behavior.properties-on-load` attaches its properties to each structure a load made; an undo never re-runs them', async () => {
     const q = await sceneTestPlugin();
     await q.plugin.behaviors.update('scene.behavior.properties-on-load', { properties: ['p-auto'] });
     await q.plugin.behaviors.setEnabled('scene.behavior.properties-on-load', true);
     const prop = countingProperty('p-auto');
     q.engine.customStructureProperties.register(prop.provider, false);
     try {
-      const loaded = await load1cbs(q.engine);
+      // a structure the engine makes outside a load is not a load's
+      await load1cbs(q.engine, 'by the engine');
+      await q.settle();
+      expect(prop.computed()).toBe(0);
+      const r = await q.run<{ structures: string[] }>('data.load-data', { data: cif1cbs(), format: 'mmcif' });
+      const loaded = { structure: r.data!.structures[0] };
       await q.settle();
       expect(q.models.properties.status(loaded.structure, 'p-auto').value.state).toBe('ready');
       expect(prop.computed()).toBe(1);
@@ -118,6 +124,12 @@ describe('custom properties: attached on demand, a status per structure (F-SCENE
       expect(prop.computed()).toBe(1);
       expect(q.models.history.steps.value.length).toBe(steps);
       expect(q.models.history.canRedo.value).toBe(true);
+      // the load itself undone and redone: what comes back is no load (no `loaded`), nothing runs
+      await q.run('history.undo');
+      await q.run('history.undo');
+      await q.run('history.redo');
+      await q.settle();
+      expect(prop.computed()).toBe(1);
     } finally {
       q.dispose();
     }

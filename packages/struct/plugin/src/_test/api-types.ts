@@ -165,6 +165,43 @@ export async function probes(plugin: StructPlugin) {
   await plugin.behaviors.setEnabled('scene.behavior.properties-on-laod', true);
   void plugin.models.behaviors.value[0]?.state;
 
+  // Loads (plugin › Loading): typed args, one result shape, exactly one source (EC-244).
+  const loaded = await plugin.api.data.loadEntry({ ids: '1cbs', preset: 'auto' });
+  if (loaded.ok) void loaded.value?.structures[0];
+  // @ts-expect-error: a load's result has no `nodes`
+  if (loaded.ok) void loaded.value?.nodes;
+  // @ts-expect-error: `data.load-entry` needs its ids
+  await plugin.commands.run('data.load-entry', { source: 'pdb' });
+  // @ts-expect-error: `data.load-url` takes a URL, not data
+  await plugin.api.data.loadUrl({ data: 'data_1CBS' });
+  // @ts-expect-error: `data.load-data` needs its format
+  await plugin.api.data.loadData({ data: 'data_1CBS' });
+  // @ts-expect-error: `models` is frames or structures
+  await plugin.api.data.loadFiles({ files: [], models: 'all' });
+  const dispatched = await plugin.api.data.loadFiles({ files: [{ name: 'a.cif', bytes: new Uint8Array() }] });
+  if (dispatched.ok) void dispatched.value?.opened[0]?.as;
+  await plugin.api.data.loadTrajectory({ model: { url: 'a.pdb' }, coordinates: { file: new File([], 'a.dcd') } });
+  await plugin.api.data.loadTrajectory({
+    model: { url: 'a.pdb' },
+    // @ts-expect-error: one source: a URL or a file, never both
+    coordinates: { url: 'a.dcd', file: new File([], 'a.dcd') },
+  });
+  // @ts-expect-error: a trajectory needs its coordinates
+  await plugin.api.data.loadTrajectory({ model: { url: 'a.pdb' } });
+  void plugin.models.formats.value[0]?.state;
+  void plugin.models.loadActions.value[0]?.command;
+  // Frames: viewing commands, typed.
+  const frame = await plugin.api.trajectory.get();
+  if (frame.ok) void frame.value?.frames;
+  // @ts-expect-error: `trajectory.set-frame` needs its frame
+  await plugin.api.trajectory.setFrame({ structure: 'x' });
+  // @ts-expect-error: a playback mode is loop, palindrome or once
+  await plugin.api.trajectory.setOptions({ mode: 'bounce' });
+  // The `loaded` behaviors' params.
+  await plugin.behaviors.update('camera.behavior.frame-on-load', { when: 'every-load' });
+  // @ts-expect-error: frame-on-load's `when` is first-load or every-load
+  await plugin.behaviors.update('camera.behavior.frame-on-load', { when: 'never' });
+
   // The engine is never on the public type.
   // @ts-expect-error: the engine is private
   void plugin.engine;
