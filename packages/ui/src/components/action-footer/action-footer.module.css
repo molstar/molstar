@@ -139,3 +139,13 @@
     animation-duration: 2.7s;
   }
 }
+
+/* The disabled action's reason, read as its description, not shown (its tooltip shows it). */
+.reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

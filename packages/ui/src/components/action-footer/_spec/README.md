@@ -16,8 +16,8 @@ rules the code relies on and why.
 
 - **`busy`**: a spinner, the action `disabled`.
 - **`disabled` with a `reason`**: the action says why, in its tooltip on hover and on keyboard focus (`data-tip`, the
-  reason in place of `title`) and as its accessible description (`aria-description`); it is `aria-disabled`, not
-  `disabled`, so it keeps the focus and the pointer, and a press or Enter does nothing. It looks as a disabled one does.
-  Why: a disabled control a person cannot reach cannot tell them what to do next; a native disabled button takes no
-  focus and, in some browsers, no hover.
+  reason in place of `title`) and as its accessible description (`aria-describedby` a visually hidden node; ARIA's
+  `aria-description` is not yet read everywhere); it is `aria-disabled`, not `disabled`, so it keeps the focus and the
+  pointer, and a press or Enter does nothing. It looks as a disabled one does. Why: a disabled control a person cannot
+  reach cannot tell them what to do next; a native disabled button takes no focus and, in some browsers, no hover.
 - **`disabled` without a reason**: `disabled`, as before.

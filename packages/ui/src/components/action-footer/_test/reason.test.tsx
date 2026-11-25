@@ -19,7 +19,9 @@ import { ActionFooter } from '../action-footer.js';
 beforeEach(() => {
   vi.useFakeTimers();
 });
+const disposers: (() => void)[] = [];
 afterEach(() => {
+  for (const d of disposers.splice(0)) d();
   vi.useRealTimers();
   document.body.innerHTML = '';
 });
@@ -27,10 +29,12 @@ afterEach(() => {
 function mount(node: () => Node) {
   const host = document.createElement('div');
   document.body.append(host);
-  render(() => {
-    installTooltips(host);
-    return node();
-  }, host);
+  disposers.push(
+    render(() => {
+      installTooltips(host);
+      return node();
+    }, host),
+  );
   flush();
   const tip = () => host.querySelector<HTMLElement>('[role="tooltip"]')!;
   const apply = () => host.querySelector<HTMLButtonElement>('button:last-of-type')!;
@@ -55,7 +59,8 @@ describe('the disabled reason', () => {
     const button = t.host.querySelector<HTMLButtonElement>('button')!;
     expect(button.disabled).toBe(false);
     expect(button.getAttribute('aria-disabled')).toBe('true');
-    expect(button.getAttribute('aria-description')).toBe('Select something first.');
+    const described = document.getElementById(button.getAttribute('aria-describedby')!);
+    expect(described?.textContent).toBe('Select something first.');
     // Hover: the reason in its tooltip.
     button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
     vi.advanceTimersByTime(400);
@@ -78,7 +83,7 @@ describe('the disabled reason', () => {
     empty.set(false);
     flush();
     expect(button.getAttribute('aria-disabled')).toBeNull();
-    expect(button.getAttribute('aria-description')).toBeNull();
+    expect(button.getAttribute('aria-describedby')).toBeNull();
     expect(button.getAttribute('data-tip')).toBe('Color the selection');
     button.click();
     expect(onApply).toHaveBeenCalledOnce();
@@ -94,7 +99,7 @@ describe('the disabled reason', () => {
     const button = t.host.querySelector<HTMLButtonElement>('button')!;
     // Busy: it runs; no reason is said.
     expect(button.disabled).toBe(true);
-    expect(button.getAttribute('aria-description')).toBeNull();
+    expect(button.getAttribute('aria-describedby')).toBeNull();
     busy.set(false);
     flush();
     expect(button.disabled).toBe(false);

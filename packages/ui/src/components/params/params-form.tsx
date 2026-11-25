@@ -14,6 +14,7 @@ import {
   type Child,
   effect,
   For,
+  onCleanup,
   Show,
   setAttr,
   setStyle,
@@ -524,6 +525,17 @@ function withError(el: HTMLElement, place: Place, labelId: string): HTMLElement 
   const error = place.form.error(place.path.slice(1));
   let line: HTMLElement | undefined;
   let text: Text | undefined;
+  // While an error is set, a control drawn again (a choice's params, a list's items) is marked too: one observer of the
+  // field's subtree, only then.
+  let observer: MutationObserver | undefined;
+  const mark = () => {
+    const message = error.value;
+    for (const c of el.querySelectorAll(`[aria-labelledby~="${labelId}"]`)) {
+      setAttr(c, 'aria-invalid', message ? 'true' : undefined);
+      setAttr(c, 'aria-describedby', message && line ? line.id : undefined);
+    }
+  };
+  onCleanup(() => observer?.disconnect());
   watch([error], () => {
     const message = error.value;
     if (message && !line) {
@@ -538,9 +550,13 @@ function withError(el: HTMLElement, place: Place, labelId: string): HTMLElement 
     if (!line || !text) return;
     setText(text, message ?? '');
     setAttr(line, 'hidden', !message);
-    for (const c of el.querySelectorAll(`[aria-labelledby~="${labelId}"]`)) {
-      setAttr(c, 'aria-invalid', message ? 'true' : undefined);
-      setAttr(c, 'aria-describedby', message ? line.id : undefined);
+    mark();
+    if (message && !observer && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(mark);
+      observer.observe(el, { childList: true, subtree: true });
+    } else if (!message && observer) {
+      observer.disconnect();
+      observer = undefined;
     }
   });
   return el;

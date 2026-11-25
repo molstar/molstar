@@ -12,6 +12,7 @@ export const classes = {
   'apply': 'msui-action-footer-apply',
   'footer': 'msui-action-footer-footer',
   'info': 'msui-action-footer-info',
+  'reason': 'msui-action-footer-reason',
   'reset': 'msui-action-footer-reset',
   'secondary': 'msui-action-footer-secondary',
   'spin': 'msui-action-footer-spin',
@@ -133,6 +134,15 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
   .msui-action-footer-spin {
     animation-duration: 2.7s;
   }
+}
+
+.msui-action-footer-reason {
+  clip-path: inset(50%);
+  white-space: nowrap;
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
 }
 }
 `);

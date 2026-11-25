@@ -7,7 +7,7 @@
  */
 
 import { derive } from '@molstar/core/reactive';
-import { type MaybeReactive, on, requireScope, runInScope, Show } from '../../dom/index.js';
+import { type MaybeReactive, on, requireScope, runInScope, Show, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/action-footer.module.css.js';
@@ -52,6 +52,7 @@ export function ActionFooter(props: ActionFooterProps) {
   // description); busy or without a reason, `disabled` as before.
   const reason = derive([busy, off, held(props.reason, undefined)], (b, d, r) => (!b && d && r ? r : undefined));
   const tip = derive([reason, held(props.title, undefined)], (r, t) => r ?? t);
+  const reasonId = uniqueId('msui-action-reason');
   const scope = requireScope('ActionFooter');
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -97,7 +98,7 @@ export function ActionFooter(props: ActionFooterProps) {
           class={classes.apply}
           disabled={derive([disabled, reason], (d, r) => d && !r)}
           aria-disabled={derive(reason, (r) => (r ? 'true' : undefined))}
-          aria-description={reason}
+          aria-describedby={derive(reason, (r) => (r ? reasonId : undefined))}
           data-tip={tip}
           onClick={() => {
             if (!disabled.value) props.onApply?.();
@@ -107,6 +108,12 @@ export function ActionFooter(props: ActionFooterProps) {
           <Show when={busy}>{() => <Icon name="loader-circle" class={classes.spin} />}</Show>
           <span>{props.label}</span>
         </button>
+      ) : null}
+      {/* Its reason, read as its description (`aria-describedby`), not shown: the tooltip shows it. */}
+      {props.onApply ? (
+        <span class={classes.reason} id={reasonId}>
+          {derive(reason, (r) => r ?? '')}
+        </span>
       ) : null}
     </div>
   );

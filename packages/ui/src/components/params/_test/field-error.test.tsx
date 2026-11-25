@@ -95,4 +95,31 @@ describe('the field error', () => {
     dispose();
     container.remove();
   });
+
+  it('a control drawn again after the error was set is marked too', async () => {
+    const form = new ParamsFormModel(params);
+    const { container, dispose } = mount(form);
+    form.setError('id', 'Not an id.');
+    await flush();
+    const input = container.querySelector('input') as HTMLInputElement;
+    const field = input.closest(`.${classes.field}`) as HTMLElement;
+    // A redraw (a choice's params, a list's item): a new control named by the same label, in the field.
+    const redrawn = document.createElement('input');
+    redrawn.setAttribute('aria-labelledby', input.getAttribute('aria-labelledby')!);
+    input.replaceWith(redrawn);
+    await flush();
+    expect(redrawn.getAttribute('aria-invalid')).toBe('true');
+    expect(redrawn.getAttribute('aria-describedby')).toBe(field.querySelector(`.${classes.fieldError}`)!.id);
+    // Cleared: unmarked, and nothing watches the field any more.
+    form.setError('id', undefined);
+    await flush();
+    expect(redrawn.getAttribute('aria-invalid')).toBeNull();
+    const later = document.createElement('input');
+    later.setAttribute('aria-labelledby', input.getAttribute('aria-labelledby')!);
+    redrawn.replaceWith(later);
+    await flush();
+    expect(later.getAttribute('aria-invalid')).toBeNull();
+    dispose();
+    container.remove();
+  });
 });
