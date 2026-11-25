@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { showPopovers } from '../../../testing/popovers.js';
 import { flush, render } from '../../../dom/index.js';
 import { ColorTile, type SwatchOption, Swatches, swatchPaint } from '../swatches.js';
 
@@ -82,14 +83,11 @@ describe('Swatches', () => {
 
 describe('Swatches: the dot option’s color, set in place', () => {
   const settle = () => new Promise((r) => setTimeout(r, 0));
-  let style: HTMLStyleElement | undefined;
+  let removePopoverStyle: (() => void) | undefined;
   beforeAll(() => {
-    // jsdom has no popover API: a manual popover (`Floating`) stays `display: none`, and nothing in it takes the focus.
-    style = document.createElement('style');
-    style.textContent = '[popover] { display: block !important; }';
-    document.head.append(style);
+    removePopoverStyle = showPopovers();
   });
-  afterAll(() => style?.remove());
+  afterAll(() => removePopoverStyle?.());
 
   function mountColor(start = 'chain-id') {
     const value = new State(start);

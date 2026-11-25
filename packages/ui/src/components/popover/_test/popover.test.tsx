@@ -7,17 +7,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { showPopovers } from '../../../testing/popovers.js';
 import { flush as flushDom, render, Show } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { Select } from '../../select/select.js';
 import { Popover } from '../popover.js';
 
+let removePopoverStyle: (() => void) | undefined;
+afterAll(() => removePopoverStyle?.());
+
 beforeAll(() => {
-  // jsdom has no popover API: a manual popover (`Floating`) stays `display: none`, and nothing in it takes the focus.
-  const style = document.createElement('style');
-  style.textContent = '[popover] { display: block !important; }';
-  document.head.append(style);
+  removePopoverStyle = showPopovers();
 });
 
 const flush = () => new Promise((r) => setTimeout(r, 0));

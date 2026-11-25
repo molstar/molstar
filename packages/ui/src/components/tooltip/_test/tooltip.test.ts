@@ -260,7 +260,7 @@ describe('tooltips', () => {
 
     it("keeps the keyboard's own rule: focus shows at once, in any group", () => {
       const focus = (el: HTMLElement) => {
-        el.matches = () => true;
+        el.matches = (() => true) as unknown as typeof el.matches;
         el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       };
       focus($('p1'));

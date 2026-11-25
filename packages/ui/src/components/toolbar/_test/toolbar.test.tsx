@@ -8,7 +8,8 @@
  */
 
 import { derive } from '@molstar/core/reactive';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { showPopovers } from '../../../testing/popovers.js';
 import { delegateEvents, DomProbe, flush, render, ViewScope } from '../../../dom/index.js';
 import { styleText } from '../../../styles/registry.js';
 import { state } from '../../../state.js';
@@ -23,12 +24,12 @@ import {
   type ToolbarProps,
 } from '../toolbar.js';
 
+let removePopoverStyle: (() => void) | undefined;
+afterAll(() => removePopoverStyle?.());
+
 beforeAll(() => {
   stubPointerCapture();
-  // jsdom has no popover API: a manual popover (`Floating`) stays `display: none`, and nothing in it takes the focus.
-  const style = document.createElement('style');
-  style.textContent = '[popover] { display: block !important; }';
-  document.head.append(style);
+  removePopoverStyle = showPopovers();
 });
 
 afterEach(() => {
