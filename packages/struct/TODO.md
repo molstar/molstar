@@ -14,11 +14,11 @@
   engine's selection matches the model; faster slow keywords (ligand, backbone, sidechain: precomputed per-residue flags
   need an engine change); ambiguity's `allowed` at the outcome's top level (a `CommandRefusal` field in ui).
 - **Behaviors followups (BEHAVIORS-CODE)**: `scene.behavior.properties-on-load` moves to the `loaded` event when DATA
-  emits it (a state trigger on `scene` until then); EC-390 (a binding or a key naming a command the composition lacks)
-  with the bindings and keys behaviors (HOVER); a lazy part's behavior overrides are checked against its stub but not
-  applied (no lazy load yet: applied when the extension host loads it); the code mocks' `config.scene.switch.focus`,
-  `properties.autoAttach` and `config.persist.restore.enabled` removed, `plugin.behaviors`'s `reset` worded as the
-  person's layer forgotten, `@molstar/ui`'s group `scope` (the mock lane).
+  emits it (a state trigger on `scene` until then); EC-390 for keys (a key naming a command the composition lacks) with
+  `core.behavior.keys`; a lazy part's behavior overrides are checked against its stub but not applied (no lazy load yet:
+  applied when the extension host loads it); the code mocks' `config.scene.switch.focus`, `properties.autoAttach` and
+  `config.persist.restore.enabled` removed, `plugin.behaviors`'s `reset` worded as the person's layer forgotten,
+  `@molstar/ui`'s group `scope` (the mock lane).
 - **Canvas followups (CANVAS)**: `config.camera.framePadding` declared, not applied (the engine's reset frames the
   visible sphere; a padded frame needs the sphere first); an image waits for a lost context's restore
   (`config.canvas.contextRestoreTimeoutMs`); the device's backend, power preference, XR, frame-rate cap and drawing
@@ -26,3 +26,8 @@
   crop and the PNG rows (the export's peak is about 3.1 frames, `peakBytes`); the PNG encoder (`features/export/png.ts`)
   is generic: a candidate for `@molstar/core` with a test; the 4V6X fixture for the heavy export bounds
   (`data/large/4v6x.bcif`, `node scripts/fetch-large-fixtures.mjs`).
+- **Hover and events followups (HOVER)**: `plugin.events.session` and `.snapshot` emitted by their areas; `models.drag`
+  and `models.input` (the drag in progress, the modifiers held); a particle's hover (`HoverState.particle`,
+  `particleLine`); the engine's input observer takes a click slop option, so `config.interaction.clickSlopPx` reaches
+  the canvas (slice-2, an engine change); the engine's rxjs on the hover path (the rxjs lane); the code mocks'
+  `HoverState.lines`, `LabelProvider.core`, `LabelContext.loci`, `HighlightMark` and `registerHover` (the mock lane).

@@ -610,6 +610,7 @@ describe('the built reactions as behaviors', () => {
     const p = await make();
     expect(p.behaviors.list().map((b) => [b.id, b.owner, b.enabled])).toEqual([
       ['core.behavior.keep-light', 'core', false],
+      ['core.behavior.pointer-bindings', 'core', true],
       ['scene.behavior.properties-on-load', 'scene', false],
       ['look.behavior.background-follows-ui', 'canvas', false],
     ]);

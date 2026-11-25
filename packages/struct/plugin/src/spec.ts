@@ -27,6 +27,8 @@ import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type { AssetReadSeam, StructClock, StructStorage } from './engine/ports.js';
 import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
+import type { PointerHooks } from './events/input.js';
+import type { LabelProvider } from './models/hover-labels.js';
 import { Camera } from './features/camera/index.js';
 import { Canvas } from './features/canvas/index.js';
 import { Export } from './features/export/index.js';
@@ -41,6 +43,7 @@ import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
 import { Structure } from './features/structure/index.js';
 import { Focus } from './features/focus/index.js';
+import { Hover } from './features/hover/index.js';
 import { Measurement } from './features/measurement/index.js';
 import { Selection } from './features/selection/index.js';
 import { QueryLanguages } from './selection/languages.js';
@@ -121,6 +124,10 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly views: ReadonlyState<readonly EngineView[]>;
   /** The attached canvas's events (woken, drew, its backend changed): what mirrors the camera once a frame. */
   readonly canvasEvents: Observable<EngineCanvasEvent>;
+  /** The pointer input (plugin › Events › Pointer): one hover sink registers here (the hover feature's). */
+  readonly input: PointerHooks;
+  /** Every composed part's label lines, in the composed order (plugin › Interaction › Labels). */
+  readonly labels: readonly LabelProvider[];
 }
 
 /**
@@ -164,6 +171,8 @@ export interface StructFeature {
   readonly presets?: readonly StructPreset[];
   /** What it does on its own, registered by default in this order after every `init` (plugin › Behaviors). */
   readonly behaviors?: readonly StructBehavior<any>[];
+  /** Hover label lines it adds to the one registry (plugin › Interaction › Labels). */
+  readonly labels?: readonly LabelProvider[];
   /** Wiring, never a reaction (a reaction is a behavior); awaited before creation resolves; returns its disposal. */
   init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
   /** What it brings to the session (plugin › Session): the transformers it builds through, its kinds, v5 translators. */
@@ -227,7 +236,8 @@ export type BuiltInFeatureId =
   | 'measurement'
   | 'session'
   | 'snapshots'
-  | 'look';
+  | 'look'
+  | 'hover';
 
 /**
  * `overrides`, a closed set typed by the ids the composition can have (plugin › Composition › Parts): the behaviors'
@@ -298,6 +308,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Session,
       Snapshots,
       Look,
+      Hover,
     ],
     extensions: [],
   };
@@ -326,4 +337,4 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
   };
 }
 
-export { Core, Focus, Measurement, QueryLanguages, Security, Selection, Settings };
+export { Core, Focus, Hover, Measurement, QueryLanguages, Security, Selection, Settings };

@@ -70,6 +70,8 @@ export interface GestureInput {
   readonly viewId?: string;
   readonly modifiers: ModifierKeys;
   readonly button: number;
+  /** 2: the second click of a double click (a `dblclick` follows it). */
+  readonly count?: 1 | 2;
 }
 
 /** A key as the behaviors get it: the chord as text (`mod+z`) and the scope that received it. */
@@ -104,6 +106,8 @@ export interface StructBehaviorContext {
   readonly run: StructCommandManager['run'];
   readonly group: StructCommandManager['group'];
   report(issue: StructIssue): void;
+  /** Whether the composition has the command now (a binding to one it lacks is skipped, EC-390). */
+  hasCommand(id: string): boolean;
 }
 
 /** What `register` returns. */

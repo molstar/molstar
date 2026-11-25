@@ -12,15 +12,17 @@
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Interval } from '@molstar/core/data/int/interval';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
-import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
 import { codedError } from '../reporting/errors.js';
 import { printAddress } from './address.js';
+import { applyGranularity, bundleTarget } from './pick.js';
 import type { SelectionConfig } from './config.js';
-import { addCounts, countsOf, type LociResolution, type StructTargetReader, structureHash } from './reader.js';
+import { addCounts, countsOf, type LociResolution, type StructTargetReader } from './reader.js';
 import type { Counts, ElementBundle, Granularity, Ref, Target } from './types.js';
+
+export { applyGranularity, bundleTarget };
 
 export type SelectionMode = 'interact' | 'select';
 export type SelectionOp = 'set' | 'add' | 'remove' | 'intersect' | 'toggle' | 'extend';
@@ -222,24 +224,6 @@ export function countLabel(c: Counts): string {
   if (c.atoms === 0) return 'Nothing selected';
   if (c.atoms === 1) return '1 atom';
   return c.residues === 1 ? `1 residue (${c.atoms} atoms)` : `${c.residues} residues`;
-}
-
-const EngineGranularity: Record<Granularity, Loci.Granularity> = {
-  element: 'element',
-  residue: 'residue',
-  // the engine has no secondary-structure level yet: a residue
-  'secondary-structure': 'residue',
-  chain: 'chain',
-  entity: 'entity',
-  model: 'model',
-  structure: 'structure',
-  operator: 'operator',
-};
-
-export function applyGranularity(loci: StructureElement.Loci, g: Granularity): StructureElement.Loci {
-  if (g === 'element') return loci;
-  const out = Loci.applyGranularity(loci, EngineGranularity[g]);
-  return StructureElement.Loci.is(out) ? out : loci;
 }
 
 export interface SelectionModelOptions {
@@ -605,14 +589,6 @@ function selsOf(parts: Parts): Map<Ref, Sel> {
     if (!sel.isEmpty) out.set(ref, sel);
   }
   return out;
-}
-
-/** Exact atoms of one structure version as a target. */
-export function bundleTarget(ref: Ref, loci: StructureElement.Loci): Target {
-  return {
-    structures: [ref],
-    select: { bundle: StructureElement.Bundle.fromLoci(loci), structureHash: structureHash(loci.structure) },
-  };
 }
 
 /**
