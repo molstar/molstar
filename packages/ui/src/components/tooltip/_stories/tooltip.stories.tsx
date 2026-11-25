@@ -32,7 +32,7 @@ export const Sides: StoryObj = {
   render: () =>
     story(() => (
       <div style={panel} ref={tips}>
-        <div style={row}>
+        <div role="toolbar" aria-label="Sides" style={row}>
           <button type="button" style={iconButton} aria-label="Refresh" data-tip="Bottom (default)">
             <Icon name="refresh-cw" />
           </button>
@@ -43,7 +43,7 @@ export const Sides: StoryObj = {
             <Icon name="trash-2" />
           </button>
         </div>
-        <span style={muted}>Shown after a short rest; moving to a neighbour switches at once.</span>
+        <span style={muted}>Shown after a short rest; moving to a neighbour in the toolbar switches at once.</span>
       </div>
     )),
 };
@@ -66,6 +66,82 @@ export const Overflow: StoryObj = {
           Fits
         </span>
         <span style={muted}>Only the first one is cut off, so only it has a tooltip.</span>
+      </div>
+    )),
+};
+
+const item =
+  'display: block; padding: var(--msui-space-1) var(--msui-space-2); border-radius: var(--msui-radius-md); background: var(--msui-control);';
+
+/** A toolbar is a tooltip group: after the first tip, the next button's shows at once; the first one waits. */
+export const Toolbar: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={panel} ref={tips}>
+        <div role="toolbar" aria-label="Tools" style={row}>
+          <button type="button" style={iconButton} aria-label="Refresh" data-tip="Refresh">
+            <Icon name="refresh-cw" />
+          </button>
+          <button type="button" style={iconButton} aria-label="Add" data-tip="Add">
+            <Icon name="plus" />
+          </button>
+          <button type="button" style={iconButton} aria-label="Remove" data-tip="Remove">
+            <Icon name="trash-2" />
+          </button>
+        </div>
+        <span style={muted}>Rest on one, then sweep along: the others show at once.</span>
+      </div>
+    )),
+};
+
+/** A tree's rows are a group: moving between rows shows each tip at once. */
+export const Tree: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={panel} ref={tips}>
+        <div role="tree" aria-label="Entries" style="display: grid; gap: var(--msui-space-1)">
+          <div role="treeitem" tabindex="0" style={item} data-tip="Structure 1cbs">
+            1cbs
+          </div>
+          <div role="treeitem" tabindex="-1" style={item} data-tip="Polymer chain A">
+            Chain A
+          </div>
+          <div role="treeitem" tabindex="-1" style={item} data-tip="Ligand REA">
+            Ligand
+          </div>
+        </div>
+        <span style={muted}>Rest on a row, then move to the next: it shows at once.</span>
+      </div>
+    )),
+};
+
+/**
+ * A toolbar beside a list: two groups. Moving from a toolbar button to a list row (or back) waits again; within each
+ * group the tips follow the pointer.
+ */
+export const ToolbarBesideList: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={`${panel}; grid-template-columns: auto 1fr; align-items: start`} ref={tips}>
+        <div role="toolbar" aria-label="Tools" style="display: grid; gap: var(--msui-space-2)">
+          <button type="button" style={iconButton} aria-label="Refresh" data-tip="Refresh" data-tip-side="right">
+            <Icon name="refresh-cw" />
+          </button>
+          <button type="button" style={iconButton} aria-label="Add" data-tip="Add" data-tip-side="right">
+            <Icon name="plus" />
+          </button>
+        </div>
+        <ul style="display: grid; gap: var(--msui-space-1); margin: 0; padding: 0; list-style: none">
+          <li style={item} data-tip="First row">
+            First
+          </li>
+          <li style={item} data-tip="Second row">
+            Second
+          </li>
+          <li style={item} data-tip="Third row">
+            Third
+          </li>
+        </ul>
       </div>
     )),
 };

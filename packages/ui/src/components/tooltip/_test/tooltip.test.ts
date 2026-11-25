@@ -188,4 +188,85 @@ describe('tooltips', () => {
     scope.dispose();
     scoped.remove();
   });
+
+  describe('groups', () => {
+    const out = (el: Element) => el.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
+    const move = (from: Element, to: Element) => {
+      out(from);
+      over(to);
+    };
+    beforeEach(() => {
+      // In the panel: the root's own child is the tip.
+      document.getElementById('panel')!.innerHTML =
+        '<div role="toolbar" id="t"><button id="b1" data-tip="One">1</button><button id="b2" data-tip="Two">2</button></div>' +
+        '<div role="toolbar" id="u"><button id="c1" data-tip="Other">1</button></div>' +
+        '<div id="plain"><button id="p1" data-tip="P1">1</button><button id="p2" data-tip="P2">2</button></div>' +
+        '<div data-tip-group="g"><i id="g1" data-tip="G1"></i><i id="g2" data-tip="G2"></i></div>' +
+        '<div role="toolbar"><div data-tip-group="none"><button id="n1" data-tip="N1">1</button><button id="n2" data-tip="N2">2</button></div></div>';
+    });
+    const $ = (id: string) => root.querySelector('#' + id) as HTMLElement;
+
+    it('a tip moves to the next item of its group at once', () => {
+      over($('b1'));
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe('One');
+      move($('b1'), $('b2'));
+      expect(tip().hidden).toBe(false);
+      expect(tip().textContent).toBe('Two');
+    });
+
+    it('a tip in another group, or in none, waits', () => {
+      over($('b1'));
+      vi.advanceTimersByTime(400);
+      move($('b1'), $('c1'));
+      expect(tip().hidden).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe('Other');
+      move($('c1'), $('p1'));
+      vi.advanceTimersByTime(100);
+      expect(tip().hidden).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe('P1');
+      move($('p1'), $('p2'));
+      expect(tip().hidden).toBe(true);
+    });
+
+    it('after the grace the whole group waits again', () => {
+      over($('b1'));
+      vi.advanceTimersByTime(400);
+      out($('b1'));
+      vi.advanceTimersByTime(250);
+      over($('b2'));
+      expect(tip().textContent).toBe('Two');
+      out($('b2'));
+      vi.advanceTimersByTime(400);
+      over($('b1'));
+      expect(tip().hidden).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe('One');
+    });
+
+    it('an explicit group hands off; data-tip-group="none" opts out of an implicit one', () => {
+      over($('g1'));
+      vi.advanceTimersByTime(400);
+      move($('g1'), $('g2'));
+      expect(tip().textContent).toBe('G2');
+      move($('g2'), $('n1'));
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe('N1');
+      move($('n1'), $('n2'));
+      expect(tip().hidden).toBe(true);
+    });
+
+    it("keeps the keyboard's own rule: focus shows at once, in any group", () => {
+      const focus = (el: HTMLElement) => {
+        el.matches = () => true;
+        el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      };
+      focus($('p1'));
+      expect(tip().textContent).toBe('P1');
+      focus($('c1'));
+      expect(tip().textContent).toBe('Other');
+    });
+  });
 });
