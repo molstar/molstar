@@ -12,16 +12,13 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import type { Loci } from '@molstar/model/model/loci';
 import { Structure } from '@molstar/model/model/structure/structure/structure';
-import { codedError } from '../../engine/errors.js';
+import { codedError } from '../../reporting/errors.js';
 import { cellOf, sameValue, Unchanged } from '../../models/scene-edit.js';
-import {
-  optional,
-  type SceneCommand,
-  type SceneCommandResult,
-  type SceneFeature,
-  type SceneFeatureContext,
-} from '../../models/scene-feature.js';
+import type { StructCommand, StructCommandReturn } from '../../commands/types.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { optional } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
+import type { Cmd } from '../../commands/table.js';
 import { componentTarget, readTarget, type TargetInput, targetStructures } from '../component/index.js';
 import { compileAddress, lociOf } from '../component/target.js';
 
@@ -38,14 +35,27 @@ export interface CameraState {
 }
 
 type ViewArg = { view?: string };
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    'camera.frame': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
+    'camera.reset': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
+    'camera.back': Cmd<{ view?: string }>;
+    'camera.orient': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
+    'camera.set-projection': Cmd<{ view?: string; projection: 'perspective' | 'orthographic'; fov?: number }>;
+    'camera.snapshot': Cmd<{ view?: string }, CameraState>;
+    'camera.set': Cmd<{ view?: string; camera: Partial<CameraState>; durationMs?: number }>;
+  }
+}
+
 type Move = ViewArg & { target?: TargetInput; durationMs?: number };
 
 const DefaultView = 'main';
 
-export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
+export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine, config } = ctx;
   const history: Camera.Snapshot[] = [];
-  const when = () => (engine.canvas3d ? true : 'No view is attached');
+  const when = () => (engine.canvas3d ? true : { message: 'No view is attached', code: 'struct.view.none' });
   const canvas = (args: ViewArg) => {
     if ((args.view ?? DefaultView) !== DefaultView) {
       throw codedError('struct.view.not-found', `No view '${args.view}'`);
@@ -59,7 +69,7 @@ export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
     if (history.length > config.camera.historySize) history.shift();
   };
   /** Runs a move, remembered for `camera.back` when the camera moved. */
-  const move = (args: ViewArg, f: () => void, message: string): SceneCommandResult => {
+  const move = (args: ViewArg, f: () => void, message: string): StructCommandReturn<unknown> => {
     const c = canvas(args);
     const before = c.camera.getSettledSnapshot();
     f();
@@ -71,11 +81,11 @@ export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
   const viewParam = { view: optional(PD.Text(DefaultView)) };
   const moveParams = () => ({
     ...viewParam,
-    target: optional(PD.Text('')),
+    target: optional(PD.Value<TargetInput>('')),
     durationMs: optional(PD.Numeric(config.camera.durationMs, { min: 0 })),
   });
 
-  const frame: SceneCommand<Move> = {
+  const frame: StructCommand<Move> = {
     id: 'camera.frame',
     title: 'Frame',
     category: 'Camera',
@@ -97,7 +107,7 @@ export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const reset: SceneCommand<Move> = {
+  const reset: StructCommand<Move> = {
     ...frame,
     id: 'camera.reset',
     title: 'Reset camera',
@@ -107,7 +117,7 @@ export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const orient: SceneCommand<Move> = {
+  const orient: StructCommand<Move> = {
     ...frame,
     id: 'camera.orient',
     title: 'Orient',
@@ -122,7 +132,7 @@ export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const back: SceneCommand<ViewArg> = {
+  const back: StructCommand<ViewArg> = {
     id: 'camera.back',
     title: 'Previous camera',
     category: 'Camera',
@@ -140,7 +150,7 @@ export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const setProjection: SceneCommand<ViewArg & { projection: 'perspective' | 'orthographic'; fov?: number }> = {
+  const setProjection: StructCommand<ViewArg & { projection: 'perspective' | 'orthographic'; fov?: number }> = {
     id: 'camera.set-projection',
     title: 'Set projection',
     category: 'Camera',
@@ -163,7 +173,7 @@ export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const snapshot: SceneCommand<ViewArg, CameraState> = {
+  const snapshot: StructCommand<ViewArg, CameraState> = {
     id: 'camera.snapshot',
     title: 'Camera snapshot',
     category: 'Camera',
@@ -178,7 +188,7 @@ export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const set: SceneCommand<ViewArg & { camera: Partial<CameraState>; durationMs?: number }> = {
+  const set: StructCommand<ViewArg & { camera: Partial<CameraState>; durationMs?: number }> = {
     id: 'camera.set',
     title: 'Set camera',
     category: 'Camera',
@@ -196,7 +206,7 @@ export function cameraCommands(ctx: SceneFeatureContext): SceneCommand[] {
 }
 
 /** The atoms a target selects in each of its structures. */
-function targetLoci(ctx: SceneFeatureContext, input: TargetInput): Loci[] {
+function targetLoci(ctx: StructFeatureContext, input: TargetInput): Loci[] {
   const { engine } = ctx;
   const target = readTarget(input);
   const scene = ctx.models.scene;
@@ -248,7 +258,7 @@ function sameSnapshot(a: Camera.Snapshot, b: Camera.Snapshot) {
 }
 
 /** The camera commands: the engine's camera manager moves the view; each needs one (`when`). */
-export const CameraFeature: SceneFeature = {
+export const CameraFeature: StructFeature = {
   id: 'camera',
   title: 'Camera',
   depends: ['scene', 'component'],

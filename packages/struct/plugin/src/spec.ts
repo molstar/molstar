@@ -14,13 +14,22 @@ import type { PluginSpec } from '@molstar/plugin/spec';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import type { PluginContext } from '@molstar/plugin/context';
+import type { ReadonlyState } from '@molstar/core/reactive';
+import type { EngineDataChange } from './engine/bridge.js';
+import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type { StructStorage } from './engine/ports.js';
 import type { EnginePartEngine } from './engine/spec.js';
+import { Camera } from './features/camera/index.js';
+import { Component } from './features/component/index.js';
 import { Core } from './features/core/index.js';
+import { Data } from './features/data/index.js';
+import { Representation } from './features/representation/index.js';
+import { Scene } from './features/scene/index.js';
+import { Structure } from './features/structure/index.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
@@ -58,6 +67,10 @@ export interface StructFeatureContext extends StructExtensionContext {
   };
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
+  /** The bridge's write of each engine update (plugin › Engine bridge): what derived models follow. */
+  readonly engineData: ReadonlyState<EngineDataChange>;
+  /** A source of the feature's own pending work `settle` waits for (its lazy parts, properties). */
+  readonly settle: { add(source: SettleSource): () => void };
 }
 
 /** A feature's disposal: awaited, in reverse order, by the plugin's `dispose`. */
@@ -159,12 +172,12 @@ export function featureWithOptions<O extends object>(
 
 /** Everything built in. The areas' features join this list at their merges. */
 export function DefaultStructPluginSpec(): StructPluginSpec {
-  return { features: [Core], extensions: [] };
+  return { features: [Core, Data, Scene, Structure, Component, Representation, Camera], extensions: [] };
 }
 
 /** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
 export function MinimalStructPluginSpec(): StructPluginSpec {
-  return { features: [Core] };
+  return { features: [Core, Data, Scene, Structure, Component, Representation] };
 }
 
 export { Core };

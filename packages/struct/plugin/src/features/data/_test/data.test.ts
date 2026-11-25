@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { Mmcif } from '@molstar/plugin/state/formats/trajectory/mmcif';
 import { composeEngineSpec } from '../../../engine/spec.js';
-import { SceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { Data } from '../index.js';
 
 describe('the data feature', () => {
@@ -23,7 +23,7 @@ describe('the data feature', () => {
 
   it('`with` narrows its formats; the scene features compose without it', async () => {
     expect(Data.with({ formats: [] }).engine?.registry).toEqual([]);
-    const p = await sceneTestPlugin({ features: SceneFeatures.filter((f) => f.id !== 'data') });
+    const p = await sceneTestPlugin({ features: sceneFeatures().filter((f) => f.id !== 'data') });
     try {
       expect(() => p.engine.dataFormats.get('mmcif')).toThrow(/not registered/);
       expect(p.models.scene.roots.value).toEqual([]);

@@ -61,8 +61,8 @@ describe('the camera commands', () => {
       'camera.snapshot',
       'camera.set',
     ]) {
-      expect(p.commands.get(id)!.when?.(p.ctx)).toBe('No view is attached');
-      expect(p.commands.get(id)!.effect).not.toBe('commit');
+      expect(p.plugin.commands.describe(id)).toMatchObject({ available: false, reason: 'No view is attached' });
+      expect(p.command(id)!.effect).not.toBe('commit');
     }
   });
 
@@ -110,6 +110,23 @@ describe('the camera commands', () => {
       expect((await p.run('camera.set', { camera: { target: [1, 2, 3] } })).changed).toBe(true);
       expect((await p.run<CameraState>('camera.snapshot')).data!.target).toEqual([1, 2, 3]);
       expect((await p.run('camera.set', { camera: { target: [1, 2, 3] } })).changed).toBe(false);
+    } finally {
+      detach();
+    }
+  });
+});
+
+describe('the camera without a view, or on nothing', () => {
+  it('a run headless is blocked with its code', async () => {
+    await expect(p.run('camera.frame')).rejects.toMatchObject({ code: 'struct.view.none', run: 'blocked' });
+  });
+
+  it('a target that selects nothing is not-found', async () => {
+    attach();
+    try {
+      await expect(
+        p.run('camera.frame', { target: '(sel.atom.atom-groups :residue-test (= atom.label_comp_id XXX))' }),
+      ).rejects.toMatchObject({ code: 'struct.target.not-found' });
     } finally {
       detach();
     }

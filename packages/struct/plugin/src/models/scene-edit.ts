@@ -8,14 +8,20 @@
 // desired state: the same write twice changes nothing and says so (EC-9).
 
 import type { StateObjectCell } from '@molstar/core/state';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
-import { type CodedError, codedError } from '../engine/errors.js';
+import type { CommandResult } from '@molstar/ui/commands/types';
+import { type CodedError, codedError } from '../reporting/errors.js';
 import type { StructSceneModel } from './scene.js';
-import type { SceneCommandResult } from './scene-feature.js';
 import type { Ref, SceneNode, SceneNodeKind } from './scene-types.js';
 
-export const Unchanged = (message: string): SceneCommandResult => ({ changed: false, message });
-export const Changed = (message: string): SceneCommandResult => ({ changed: true, undoable: true, message });
+export const Unchanged = (message: string): CommandResult => ({ changed: false, message });
+export const Changed = (message: string): CommandResult => ({ changed: true, undoable: true, message });
+
+/** An optional param (absent keeps what is there), typed as the param it wraps so it fits `PD.Params`. */
+export function optional<P extends PD.Any>(p: P): P {
+  return PD.Optional(p as PD.Base<unknown>) as unknown as P;
+}
 
 export function notFound(what: string, ref: Ref): CodedError {
   return codedError('struct.scene.not-found', `No ${what} '${ref}'`);

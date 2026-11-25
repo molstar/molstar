@@ -6,6 +6,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
+import { StructureFromTrajectory } from '@molstar/plugin/state/transforms/structure/hierarchy';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import {
   clearScene,
@@ -52,7 +53,7 @@ describe('switches keep the structure, its components and looks (F-SCENE-13)', (
     expect((await p.run('structure.set-assembly', { structure: one.structure, assembly: '1' })).changed).toBe(false);
     await expect(p.run('structure.set-assembly', { structure: one.structure, assembly: '7' })).rejects.toMatchObject({
       code: 'struct.structure.no-assembly',
-      detail: 'Assemblies: 1',
+      data: { assemblies: ['1'] },
     });
     expect((await p.run('structure.set-assembly', { structure: one.structure, assembly: 'model' })).changed).toBe(true);
   });
@@ -140,6 +141,55 @@ describe('structure.remove (F-STRUCT-7)', () => {
     expect(p.models.scene.roots.value.map((n) => n.id)).toEqual([one.structure]);
     await expect(p.run('structure.remove', { structure: two.structure })).rejects.toMatchObject({
       code: 'struct.scene.not-found',
+    });
+  });
+});
+
+describe('structure.set-bonds (F-STRUCT-3)', () => {
+  it('sets where bonds come from as desired state; an unknown provider names those there are', async () => {
+    const bonds = () =>
+      (
+        p.engine.state.data.cells.get(one.structure)!.transform.params as {
+          type: { params: { bonds?: { name: string } } };
+        }
+      ).type.params.bonds?.name;
+    expect((await p.run('structure.set-bonds', { structure: one.structure, provider: 'per-unit' })).changed).toBe(true);
+    expect(bonds()).toBe('per-unit');
+    expect((await p.run('structure.set-bonds', { structure: one.structure, provider: 'per-unit' })).changed).toBe(
+      false,
+    );
+    await expect(p.run('structure.set-bonds', { structure: one.structure, provider: 'nope' })).rejects.toMatchObject({
+      code: 'struct.structure.no-bonds',
+      data: { providers: expect.arrayContaining(['none']) },
+    });
+  });
+});
+
+describe('structure.show-unit-cell (F-STRUCT-4)', () => {
+  it('shows the unit cell as its own row, then its eye; again changes nothing', async () => {
+    expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: false })).changed).toBe(false);
+    expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: true })).changed).toBe(true);
+    const cell = p.models.scene.roots.value.find((n) => n.kind === 'shape');
+    expect(cell?.visible).toBe(true);
+    expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: true })).changed).toBe(false);
+    expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: false })).changed).toBe(true);
+    expect(p.models.scene.get(cell!.id)?.visible).toBe(false);
+  });
+
+  it('a model without a cell has none', async () => {
+    const nmr = await load1cbs(p.engine, '1grm', exampleCif('1grm_updated.cif'));
+    await expect(p.run('structure.show-unit-cell', { structure: nmr.structure, visible: true })).rejects.toMatchObject({
+      code: 'struct.structure.no-unit-cell',
+    });
+  });
+});
+
+describe('a structure from a trajectory has no model cell', () => {
+  it('a model switch of it says so', async () => {
+    const trajectory = p.engine.state.data.cells.get(one.model)!.transform.parent;
+    const s = await p.engine.build().to(trajectory).apply(StructureFromTrajectory).commit();
+    await expect(p.run('structure.set-model', { structure: s.ref, model: 0 })).rejects.toMatchObject({
+      code: 'struct.structure.no-models',
     });
   });
 });

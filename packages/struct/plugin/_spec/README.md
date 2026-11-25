@@ -39,9 +39,10 @@ section names its own models as they land.
 - **Two contexts.** An extension's (`StructExtensionContext`): the models, `settings` (the composed features' settings
   params' values, by feature id), `report(issue)` (in the run in flight), and, amendments, `config`, the `storage` port
   and its `persistKey`, `runs.scope` (plugin › Commands › Runner). A built-in's (`StructFeatureContext`) adds the
-  engine, `runs.guard` and `checkpoint.add` (plugin › History › Checkpoint). Why: the engine, the guards and the
-  checkpoint are the plugin's insides; an extension reaches the engine through its `engineHook` only (plugin ›
-  Extensions).
+  engine, `runs.guard`, `checkpoint.add` (plugin › History › Checkpoint), `engineData` (the bridge's write of each
+  update: what a derived model follows, plugin › Scene) and `settle.add` (a source of its own pending work `settle`
+  waits for). Why: the engine, the guards and the checkpoint are the plugin's insides; an extension reaches the engine
+  through its `engineHook` only (plugin › Extensions).
 - **`Feature.with(options)`** (`featureWithOptions`): a built-in narrowed by its own options, checked against its PD
   params (`checkArgs`, as a run's args): an unknown key or a value of another kind throws
   `struct.compose.invalid-options` with `field` and `allowed` in `data`. Why: a typo in a host's composition fails where
@@ -331,6 +332,27 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.history.unsafe`              | blocked   | Changed outside the history: cannot undo                  | a step before a change outside commands (EC-133)                                                |
 | `struct.history.checkpoints-dropped` | issue     | Undo keeps the last {kept} steps: the scene is large      | the checkpoints past `config.history.maxCheckpointBytes`, said once (EC-132)                    |
 | `struct.history.slow-step`           | issue     | Undoing "{label}" took {ms} ms                            | a restore past `config.history.applyBudgetMs`                                                   |
+| `struct.scene.not-found`             | not-found | No {what} "{ref}"                                         | a scene command names a node that is not there, or not of its kind                              |
+| `struct.target.unreadable`           | invalid   | "{text}" is not a keyword, a node or a MolScript query    | a component reads text it cannot read without the target reader                                 |
+| `struct.target.unknown-keyword`      | invalid   | No keyword "{keyword}"                                    | a target names a keyword no component type has                                                  |
+| `struct.target.cannot-combine`       | invalid   | "{keyword}" cannot be combined                            | a combination of a keyword with no query                                                        |
+| `struct.target.no-structure`         | failed    | No structure to apply it to                               | a target with no current structure (F-STRUCT-8)                                                 |
+| `struct.target.not-found`            | not-found | The target selects nothing                                | a camera move to a target with no atoms                                                         |
+| `struct.component.no-target`         | invalid   | Nothing to modify by                                      | `component.modify` without a target                                                             |
+| `struct.structure.no-assembly`       | invalid   | "{label}" has no assembly "{id}"                          | `structure.set-assembly` of an id the model lacks (`data.assemblies`)                           |
+| `struct.structure.no-model`          | invalid   | "{label}" has no model {index}                            | `structure.set-model` past the trajectory                                                       |
+| `struct.structure.no-models`         | failed    | "{label}" has one model                                   | `structure.set-model` of a structure with no trajectory of models                               |
+| `struct.structure.no-symmetry`       | invalid   | "{label}" has no "{symmetry}"                             | `structure.set-symmetry` of a kind its model does not offer                                     |
+| `struct.structure.no-bonds`          | invalid   | No bonds "{provider}" for "{label}"                       | `structure.set-bonds` of a provider not composed or not applicable (`data.providers`)           |
+| `struct.structure.no-unit-cell`      | failed    | "{label}" has no unit cell                                | `structure.show-unit-cell` of a model without a cell                                            |
+| `struct.representation.unknown-type` | invalid   | No representation type "{type}"                           | `representation.set` of a type not composed                                                     |
+| `struct.representation.no-path`      | invalid   | No param "{path}"                                         | `representation.update` of a path its params lack                                               |
+| `struct.view.none`                   | blocked   | No view is attached                                       | a camera command headless                                                                       |
+| `struct.view.not-found`              | not-found | No view "{view}"                                          | a camera command naming a view other than the one there is                                      |
+| `struct.properties.failed`           | issue     | "{label}" failed: {message}                               | a custom property that failed to compute or fetch (EC-262)                                      |
+| `struct.properties.unknown`          | issue     | No property "{id}"                                        | a property no provider registers                                                                |
+| `struct.properties.not-applicable`   | issue     | "{label}" does not apply to "{structure}"                 | a property its provider refuses for that structure                                              |
+| `struct.properties.no-structure`     | issue     | No structure "{ref}"                                      | a property asked of a structure that is not there                                               |
 
 ## Errors
 
@@ -507,21 +529,29 @@ the selection's structures (`connectCurrent`).
 
 ### Commands
 
-Every command is desired state (EC-9: the same call twice is `changed: false`) and fails by throwing a coded error:
-`struct.scene.not-found`, `struct.target.unreadable`, `.unknown-keyword`, `.cannot-combine`, `.no-structure`,
-`.not-found`, `struct.component.no-target`, `struct.structure.no-assembly`, `.no-model`, `.no-models`, `.no-symmetry`,
-`struct.representation.unknown-type`, `.no-path`, `struct.view.none`, `.not-found`.
+Every command is desired state (EC-9: the same call twice is `changed: false`) and fails by throwing a coded error (the
+catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.structure.*`, `struct.representation.*` and
+`struct.view.*` rows).
 
-| Feature          | Commands                                                                                                                            | Effect        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `data`           | (the formats' engine entries; loads are the loading area's)                                                                         |               |
-| `scene`          | `scene.set-visibility`, `scene.describe`                                                                                            | commit / read |
-| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties`         | commit        |
-| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`                                                        | commit / read |
-| `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                    | commit        |
-| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set` | view / read   |
+| Feature          | Commands                                                                                                                                                     | Effect        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| `data`           | (the formats' engine entries; loads are the loading area's)                                                                                                  |               |
+| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`                                                              | commit / read |
+| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties` | commit        |
+| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                      | commit / read |
+| `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                             | commit        |
+| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                          | view / read   |
 
-Camera commands need a view (`when`); `view` other than `main` is `struct.view.not-found`.
+- Camera commands need a view (`when`); a `view` other than `main` is `struct.view.not-found`.
+- **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
+  `struct:components-hidden:` tag, so in a session); on shows exactly those again.
+- **Hidden contents** (F-COMP-5): `contents.set-visibility` hides an entity or chain (an Entities row,
+  `@<structure>/entities/<entity>[/<chain>]`) or any target from every component of the structure, kept on the structure
+  cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes back when
+  shown. An Entities row's `visible` says whether it is hidden.
+- **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
+  providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
+  its eye.
 
 ## Properties
 

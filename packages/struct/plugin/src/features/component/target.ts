@@ -27,7 +27,7 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { StructureSelection } from '@molstar/model/model/structure/query';
 import { Script } from '@molstar/model/script/script';
-import { codedError } from '../../engine/errors.js';
+import { codedError } from '../../reporting/errors.js';
 import { InternalTagPrefix } from '../../models/scene.js';
 import type { Ref } from '../../models/scene-types.js';
 

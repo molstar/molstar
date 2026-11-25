@@ -59,10 +59,10 @@ describe('scene.set-visibility', () => {
   });
 
   it('is a commit, or view state with `scene.visibilityUndoable` off', async () => {
-    expect(p.commands.get('scene.set-visibility')!.effect).toBe('commit');
+    expect(p.command('scene.set-visibility')!.effect).toBe('commit');
     const config = DefaultSceneConfig();
     const q = await sceneTestPlugin({ config: { ...config, scene: { ...config.scene, visibilityUndoable: false } } });
-    expect(q.commands.get('scene.set-visibility')!.effect).toBe('view');
+    expect(q.command('scene.set-visibility')!.effect).toBe('view');
     q.dispose();
   });
 });
@@ -78,12 +78,27 @@ describe('scene.describe', () => {
     const hidden = (await p.run<string>('scene.describe', { hidden: true })).data!;
     expect(hidden).toContain('hidden cells: ');
     expect(hidden).toContain(one.model);
-    expect(p.commands.get('scene.describe')).toMatchObject({ effect: 'read', safe: true });
+    expect(p.command('scene.describe')).toMatchObject({ effect: 'read', safe: true });
   });
 
   it('says nothing is loaded on an empty scene', async () => {
     const q = await sceneTestPlugin();
     expect((await q.run<string>('scene.describe')).data).toBe('Nothing loaded.');
     q.dispose();
+  });
+});
+
+describe("the Components group's eye (F-SCENE-2)", () => {
+  it('hides the shown components and restores exactly those', async () => {
+    const water = (await p.run<{ ref: string }>('component.add', { target: 'water' })).data!.ref;
+    await p.run('component.set-visibility', { ref: water, visible: false });
+    const group = `${one.structure}/components`;
+    expect((await p.run('scene.set-visibility', { node: group, visible: false })).changed).toBe(true);
+    expect(p.models.scene.get(one.polymer)?.visible).toBe(false);
+    expect((await p.run('scene.set-visibility', { node: group, visible: false })).changed).toBe(false);
+    expect((await p.run('scene.set-visibility', { node: group, visible: true })).changed).toBe(true);
+    expect(p.models.scene.get(one.polymer)?.visible).toBe(true);
+    expect(p.models.scene.get(water)?.visible).toBe(false);
+    expect(p.models.scene.get(one.structure)?.tags).toEqual([]);
   });
 });

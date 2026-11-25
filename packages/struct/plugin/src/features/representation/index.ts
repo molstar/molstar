@@ -15,7 +15,7 @@ import { Cartoon } from '@molstar/plugin/registry/structure/cartoon';
 import { Spacefill } from '@molstar/plugin/registry/structure/spacefill';
 import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
 import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { codedError } from '../../engine/errors.js';
+import { codedError } from '../../reporting/errors.js';
 import {
   Changed,
   cellOf,
@@ -26,28 +26,41 @@ import {
   Unchanged,
   updateCellParams,
 } from '../../models/scene-edit.js';
-import {
-  optional,
-  type SceneCommand,
-  type SceneFeature,
-  type SceneFeatureContext,
-} from '../../models/scene-feature.js';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand } from '../../commands/types.js';
+import { optional } from '../../models/scene-edit.js';
+import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import type { Ref } from '../../models/scene-types.js';
 import { ensureComponents, type TargetInput } from '../component/index.js';
 
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    /** "Show [target] as [type]": the target's component, made if it is not there. */
+    'representation.set': Cmd<{ target: TargetInput; type: string; params?: object }>;
+    /** The changed path; a slider coalesces to one step by `ref` + `path`. */
+    'representation.update': Cmd<{ ref: Ref; path: string; value: unknown }>;
+    'representation.remove': Cmd<{ ref: Ref }>;
+    'representation.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+  }
+}
+
 type ReprParams = { type: { name: string; params: object } } & Record<string, unknown>;
 
-export function representationCommands(ctx: SceneFeatureContext): SceneCommand[] {
+export function representationCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;
   const scene = () => ctx.models.scene;
 
-  const set: SceneCommand<{ target: TargetInput; type: string; params?: object }> = {
+  const set: StructCommand<{ target: TargetInput; type: string; params?: object }> = {
     id: 'representation.set',
     title: 'Show as',
     category: 'Representation',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ target: PD.Text(''), type: PD.Text('cartoon'), params: optional(PD.Value<object>({})) }),
+    params: () => ({
+      target: PD.Value<TargetInput>(''),
+      type: PD.Text('cartoon'),
+      params: optional(PD.Value<object>({})),
+    }),
     async run(args) {
       if (!engine.representation.structure.registry.has(args.type)) {
         throw codedError('struct.representation.unknown-type', `No representation type '${args.type}'`);
@@ -87,7 +100,7 @@ export function representationCommands(ctx: SceneFeatureContext): SceneCommand[]
     },
   };
 
-  const update: SceneCommand<{ ref: Ref; path: string; value: unknown }> = {
+  const update: StructCommand<{ ref: Ref; path: string; value: unknown }> = {
     id: 'representation.update',
     title: 'Update representation',
     category: 'Representation',
@@ -103,7 +116,7 @@ export function representationCommands(ctx: SceneFeatureContext): SceneCommand[]
     },
   };
 
-  const remove: SceneCommand<{ ref: Ref }> = {
+  const remove: StructCommand<{ ref: Ref }> = {
     id: 'representation.remove',
     title: 'Remove representation',
     category: 'Representation',
@@ -117,7 +130,7 @@ export function representationCommands(ctx: SceneFeatureContext): SceneCommand[]
     },
   };
 
-  const setVisibility: SceneCommand<{ ref: Ref; visible: boolean }> = {
+  const setVisibility: StructCommand<{ ref: Ref; visible: boolean }> = {
     id: 'representation.set-visibility',
     title: 'Set representation visibility',
     category: 'Representation',
@@ -182,7 +195,7 @@ export interface RepresentationOptions {
   readonly types?: readonly PluginRegistryEntry[];
 }
 
-export function representationFeature(options: RepresentationOptions = {}): SceneFeature {
+export function representationFeature(options: RepresentationOptions = {}): StructFeature {
   return {
     id: 'representation',
     title: 'Representations',
@@ -192,7 +205,8 @@ export function representationFeature(options: RepresentationOptions = {}): Scen
   };
 }
 
-export const Representation: SceneFeature & { with(options: RepresentationOptions): SceneFeature } = {
-  ...representationFeature(),
-  with: representationFeature,
-};
+export const Representation: BuiltInFeature<RepresentationOptions> = featureWithOptions<RepresentationOptions>(
+  representationFeature(),
+  { types: optional(PD.Value<readonly PluginRegistryEntry[]>([])) },
+  (_, o) => representationFeature(o),
+);

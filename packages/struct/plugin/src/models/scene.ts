@@ -30,6 +30,20 @@ import type {
 /** Tags that start with this are the plugin's own (a component's target): kept off `SceneNode.tags`. */
 export const InternalTagPrefix = 'struct:';
 
+/** The contents hidden from a structure's components (`contents.set-visibility`), kept on the structure cell. */
+export const HiddenContentsTag = `${InternalTagPrefix}contents-hidden:`;
+
+/** A hidden content: its row's id when it is one (an entity, a chain) and what it selects. */
+export interface HiddenContent {
+  readonly id?: string;
+  readonly select: unknown;
+}
+
+export function hiddenContents(tags: readonly string[] | undefined): readonly HiddenContent[] {
+  const tag = tags?.find((t) => t.startsWith(HiddenContentsTag));
+  return tag ? (JSON.parse(tag.slice(HiddenContentsTag.length)) as HiddenContent[]) : [];
+}
+
 /** What the scene model reads: the engine's data tree and the bridge's writes. */
 export interface SceneModelSource {
   readonly state: EngineState;
@@ -448,7 +462,8 @@ export class StructSceneModel implements SceneModel {
     if (this.nodes.get(id)?.kind !== 'structure') return;
     this.groups.set(key, Pending);
     this.ensureSurvey(id, (survey, node) => {
-      const rows = entityRows(node, survey);
+      const hidden = hiddenContents(this.source.state.cells.get(id)?.transform.tags);
+      const rows = entityRows(node, survey, new Set(hidden.flatMap((h) => (h.id ? [h.id] : []))));
       batch(() => {
         this.lists.set(key, rows.entities);
         for (const [entity, chains] of rows.chains) this.lists.set(entity, chains);

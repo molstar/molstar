@@ -104,7 +104,11 @@ describe('rebased builder', () => {
 describe('untag', () => {
   it('removes tags with the params changed in the same edit; the tags it lacks are ignored', async () => {
     const state = State.create(new Root({}), { runTask: <T>(t: Task<T>) => t.run() });
-    await state.build().toRoot().apply(Node, { value: 1 }, { ref: 'a', tags: ['x', 'y'] }).commit();
+    await state
+      .build()
+      .toRoot()
+      .apply(Node, { value: 1 }, { ref: 'a', tags: ['x', 'y'] })
+      .commit();
 
     const b = state.build();
     b.to('a').update({ value: 2 }).to('a').untag(['x', 'z']).tag('w');
@@ -119,7 +123,11 @@ describe('untag', () => {
 
   it('is replayed when the builder is rebased onto a newer tree', async () => {
     const state = State.create(new Root({}), { runTask: <T>(t: Task<T>) => t.run() });
-    await state.build().toRoot().apply(Node, { value: 1 }, { ref: 'a', tags: ['x', 'y'] }).commit();
+    await state
+      .build()
+      .toRoot()
+      .apply(Node, { value: 1 }, { ref: 'a', tags: ['x', 'y'] })
+      .commit();
     const b = state.build();
     b.to('a').untag('x');
     await state.build().toRoot().apply(Node, { value: 3 }, { ref: 'c' }).commit();

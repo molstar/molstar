@@ -7,16 +7,20 @@
 // The `data` feature: the formats the engine reads (mmCIF and BinaryCIF by default). Its load commands are the
 // loading area's (`data.load-*`), added beside these entries.
 
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 import { Mmcif } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import type { SceneFeature } from '../../models/scene-feature.js';
+import { optional } from '../../models/scene-edit.js';
+import { type BuiltInFeature, featureWithOptions, type StructFeature } from '../../spec.js';
 
 export interface DataOptions {
   /** The formats' engine entries; default mmCIF (which reads BinaryCIF too). */
   readonly formats?: readonly PluginRegistryEntry[];
 }
 
-export function dataFeature(options: DataOptions = {}): SceneFeature {
+const DataParams = { formats: optional(PD.Value<readonly PluginRegistryEntry[]>([])) };
+
+export function dataFeature(options: DataOptions = {}): StructFeature {
   return {
     id: 'data',
     title: 'Data',
@@ -24,7 +28,6 @@ export function dataFeature(options: DataOptions = {}): SceneFeature {
   };
 }
 
-export const Data: SceneFeature & { with(options: DataOptions): SceneFeature } = {
-  ...dataFeature(),
-  with: dataFeature,
-};
+export const Data: BuiltInFeature<DataOptions> = featureWithOptions<DataOptions>(dataFeature(), DataParams, (_, o) =>
+  dataFeature(o),
+);

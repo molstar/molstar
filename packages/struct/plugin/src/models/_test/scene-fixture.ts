@@ -4,98 +4,72 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The scene features composed over the engine host, for these tests until the plugin's test composition takes them:
-// the models made, the commands by id, each run with its own signal; settle waits for the scene's lazy work too.
+// The scene's tests over `testStructPlugin()`: the minimal spec (the scene's features) and the camera, the engine
+// reached through the plugin's internals, a run whose failure throws its code (to assert with `rejects`).
 
 import { readFileSync } from 'node:fs';
+import type { CommandResult } from '@molstar/ui/commands/types';
 import type { PluginContext } from '@molstar/plugin/context';
-import { createEngineHost, type EngineHost } from '../../engine/host.js';
+import { definitionOf } from '../../commands/adapter.js';
+import type { StructCommand, StructModels } from '../../commands/types.js';
+import type { StructPluginConfigPatch } from '../../config.js';
 import { cif1cbs } from '../../engine/_test/fixture.js';
-import { CameraFeature } from '../../features/camera/index.js';
-import { Component } from '../../features/component/index.js';
-import { Data } from '../../features/data/index.js';
-import { Representation } from '../../features/representation/index.js';
-import { Scene } from '../../features/scene/index.js';
-import { Structure } from '../../features/structure/index.js';
-import { DefaultSceneConfig, type SceneConfig } from '../scene-config.js';
-import type {
-  SceneCommand,
-  SceneCommandResult,
-  SceneFeature,
-  SceneFeatureContext,
-  SceneModels,
-} from '../scene-feature.js';
-import type { SceneIssue } from '../scene-types.js';
+import { Camera } from '../../features/camera/index.js';
+import type { StructPluginInternals } from '../../plugin.js';
+import type { StructFeature } from '../../spec.js';
+import { MinimalStructPluginSpec } from '../../spec.js';
+import { testStructPlugin } from '../../testing.js';
 
-export const SceneFeatures: readonly SceneFeature[] = [
-  Data,
-  Scene,
-  Structure,
-  Component,
-  Representation,
-  CameraFeature,
-];
+/** The features these tests compose: the minimal spec's and the camera. */
+export function sceneFeatures(): StructFeature[] {
+  return [...(MinimalStructPluginSpec().features as StructFeature[]), Camera];
+}
 
 export interface SceneTestPlugin {
-  readonly host: EngineHost;
+  readonly plugin: StructPluginInternals;
   readonly engine: PluginContext;
-  readonly models: SceneModels;
-  readonly commands: ReadonlyMap<string, SceneCommand>;
-  readonly ctx: SceneFeatureContext;
-  readonly issues: SceneIssue[];
-  run<R = unknown>(id: string, args?: object): Promise<SceneCommandResult<R>>;
+  readonly models: StructModels;
+  /** A command's Struct* definition by id. */
+  command(id: string): StructCommand | undefined;
+  /** A run: its result with `data` its value; a failure throws an error with the specific code (or the run's). */
+  run<R = unknown>(id: string, args?: object): Promise<CommandResult & { data?: R }>;
   settle(): Promise<void>;
-  dispose(): void;
+  dispose(): Promise<void>;
 }
 
 export async function sceneTestPlugin(
-  options: { features?: readonly SceneFeature[]; config?: SceneConfig } = {},
+  options: { features?: readonly StructFeature[]; config?: StructPluginConfigPatch } = {},
 ): Promise<SceneTestPlugin> {
-  const features = options.features ?? SceneFeatures;
-  const host = await createEngineHost({ parts: features });
-  const issues: SceneIssue[] = [];
-  const models = {} as SceneModels;
-  const ctx: SceneFeatureContext = {
-    engine: host.engine,
-    data: host.bridge.data,
-    config: options.config ?? DefaultSceneConfig(),
-    models,
-    report: (issue) => issues.push(issue),
-  };
-  for (const f of features) Object.assign(models, f.models?.(ctx));
-  const commands = new Map<string, SceneCommand>();
-  for (const f of features) {
-    for (const c of f.commands?.(ctx) ?? []) {
-      if (commands.has(c.id)) throw new Error(`Duplicate command '${c.id}'`);
-      commands.set(c.id, c);
-    }
-  }
-  const disposers = features.map((f) => f.init?.(ctx)).filter((d) => d !== undefined);
-  const extra = () => [models.scene.settleSource, models.properties.settleSource];
-
+  const plugin = (await testStructPlugin({
+    features: [...(options.features ?? sceneFeatures())],
+    replace: true,
+    ...(options.config ? { config: options.config } : {}),
+  })) as StructPluginInternals;
   return {
-    host,
-    engine: host.engine,
-    models,
-    commands,
-    ctx,
-    issues,
+    plugin,
+    engine: plugin.host.engine,
+    models: plugin.models,
+    command(id) {
+      const def = plugin.commands.commands.value.find((c) => c.id === id);
+      return def && definitionOf(def);
+    },
     async run<R>(id: string, args: object = {}) {
-      const command = commands.get(id);
-      if (!command) throw new Error(`No command '${id}'`);
-      const ok = command.when?.(ctx) ?? true;
-      if (ok !== true) throw new Error(`blocked: ${ok}`);
-      const result = await command.run(args, ctx, new AbortController().signal, {});
-      await host.settle({ frames: false }, extra());
-      return result as SceneCommandResult<R>;
+      const r = await plugin.commands.run(id, args);
+      await plugin.settle({ frames: false });
+      if (!r.ok) {
+        throw Object.assign(new Error(r.message), {
+          code: r.detail?.code ?? r.code,
+          run: r.code,
+          data: r.detail?.data,
+          field: r.field,
+        });
+      }
+      return { ...r.result, data: r.value as R };
     },
     async settle() {
-      await host.settle({ frames: false }, extra());
+      await plugin.settle({ frames: false });
     },
-    dispose() {
-      for (const d of disposers.reverse()) d();
-      host.dispose();
-    },
+    dispose: () => plugin.dispose(),
   };
 }
 

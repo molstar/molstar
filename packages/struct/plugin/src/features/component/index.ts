@@ -10,24 +10,23 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
 import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
-import { codedError } from '../../engine/errors.js';
-import type { StructSceneModel } from '../../models/scene.js';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand } from '../../commands/types.js';
+import { type HiddenContent, HiddenContentsTag, hiddenContents, type StructSceneModel } from '../../models/scene.js';
 import {
   Changed,
   cellOf,
   nodeOf,
+  optional,
   removeCell,
   setCellVisible,
   Unchanged,
   updateCellParams,
 } from '../../models/scene-edit.js';
-import {
-  optional,
-  type SceneCommand,
-  type SceneFeature,
-  type SceneFeatureContext,
-} from '../../models/scene-feature.js';
-import type { Ref } from '../../models/scene-types.js';
+import { entityRows, surveyStructure } from '../../models/scene-facts.js';
+import type { Ref, SceneFacts } from '../../models/scene-types.js';
+import { codedError } from '../../reporting/errors.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import {
   type Address,
   type ComponentType,
@@ -43,6 +42,33 @@ import {
 } from './target.js';
 
 export { readTarget, type Address, type Target, type TargetInput } from './target.js';
+
+/** What `contents.get` answers: a structure's facts and its entities with their chains, each with its eye. */
+export interface StructureContents {
+  readonly facts: SceneFacts;
+  readonly entities: readonly {
+    readonly id: Ref;
+    readonly label: string;
+    readonly kind: string;
+    readonly visible: boolean;
+    readonly chains: readonly { readonly id: Ref; readonly label: string; readonly visible: boolean }[];
+  }[];
+}
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    /** A duplicate (the same structure and normalized target) returns the existing one, `changed: false`. */
+    'component.add': Cmd<{ target: TargetInput; label?: string; structures?: readonly Ref[] }, { ref: Ref }>;
+    'component.modify': Cmd<{ ref: Ref; by: 'union' | 'subtract' | 'intersect'; target?: TargetInput }>;
+    'component.rename': Cmd<{ ref: Ref; label: string }>;
+    'component.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+    'component.remove': Cmd<{ ref: Ref }>;
+    'component.list': Cmd<{ structure?: Ref }, readonly { ref: Ref; label: string; target: Target }[]>;
+    'contents.get': Cmd<{ structure: Ref }, StructureContents>;
+    /** An entity or chain hidden from the structure's components, not removed (F-COMP-5). */
+    'contents.set-visibility': Cmd<{ structure: Ref; target: TargetInput; visible: boolean }>;
+  }
+}
 
 interface ComponentParams {
   type: ComponentType;
@@ -70,12 +96,21 @@ function compile(engine: PluginContext, address: Address): ComponentType {
   return compileAddress(address, (ref) => componentTarget(engine, ref));
 }
 
+/** What a component selects: its target less the hidden contents (F-COMP-5). */
+function compileLess(engine: PluginContext, address: Address, hidden: readonly HiddenContent[]): ComponentType {
+  if (hidden.length === 0) return compile(engine, address);
+  return compile(engine, { combine: 'subtract', of: [address, ...hidden.map((h) => h.select as Address)] });
+}
+
+const hiddenIn = (engine: PluginContext, structure: Ref) =>
+  hiddenContents(engine.state.data.cells.get(structure)?.transform.tags);
+
 /**
  * The component of `target` in each structure: the existing one where the same normalized target is (F-COMP-1), else
  * a new one; a node target naming a component is that component.
  */
 export async function ensureComponents(
-  ctx: SceneFeatureContext,
+  ctx: StructFeatureContext,
   input: TargetInput,
   options: { label?: string; structures?: readonly Ref[]; tags?: readonly string[] } = {},
 ): Promise<{ refs: Ref[]; added: Ref[] }> {
@@ -89,21 +124,20 @@ export async function ensureComponents(
       return ensureComponents(ctx, { select: { all: true } }, { ...options, structures: [node.id] });
     throw codedError('struct.scene.not-found', `No component or structure '${target.select.node}'`);
   }
-  const type = compile(engine, target.select);
-  const key = componentKey(type);
+  const key = componentKey(compile(engine, target.select));
   const refs: Ref[] = [];
   const added: Ref[] = [];
   for (const structure of targetStructures(scene, target, options.structures)) {
     const existing = scene
       .children(structure, 'components')
-      .value.find((c) => componentKey((cellOf(engine, c.id).transform.params as ComponentParams).type) === key);
+      .value.find((c) => componentKey(compile(engine, componentTarget(engine, c.id)!.select)) === key);
     if (existing) {
       refs.push(existing.id);
       continue;
     }
     const tag = targetTag(target);
     const params: ComponentParams = {
-      type,
+      type: compileLess(engine, target.select, hiddenIn(engine, structure)),
       nullIfEmpty: ctx.config.scene.switch.emptyComponents === 'remove',
       label: options.label ?? '',
     };
@@ -135,17 +169,21 @@ export function componentParent(engine: PluginContext, structure: Ref): Ref {
   }
 }
 
-export function componentCommands(ctx: SceneFeatureContext): SceneCommand[] {
+export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;
   const scene = () => ctx.models.scene;
 
-  const add: SceneCommand<{ target: TargetInput; label?: string; structures?: readonly Ref[] }, { ref: Ref }> = {
+  const add: StructCommand<{ target: TargetInput; label?: string; structures?: readonly Ref[] }, { ref: Ref }> = {
     id: 'component.add',
     title: 'Add component',
     category: 'Component',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ target: PD.Text(''), label: optional(PD.Text('')) }),
+    params: () => ({
+      target: PD.Value<TargetInput>(''),
+      label: optional(PD.Text('')),
+      structures: optional(PD.Value<readonly Ref[]>([])),
+    }),
     async run(args) {
       const { refs, added } = await ensureComponents(ctx, args.target, {
         label: args.label,
@@ -157,7 +195,7 @@ export function componentCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const modify: SceneCommand<{ ref: Ref; by: 'union' | 'subtract' | 'intersect'; target?: TargetInput }> = {
+  const modify: StructCommand<{ ref: Ref; by: 'union' | 'subtract' | 'intersect'; target?: TargetInput }> = {
     id: 'component.modify',
     title: 'Modify component',
     category: 'Component',
@@ -165,7 +203,7 @@ export function componentCommands(ctx: SceneFeatureContext): SceneCommand[] {
     params: () => ({
       ref: PD.Text(''),
       by: PD.Select('union', PD.arrayToOptions(['union', 'subtract', 'intersect'] as const)),
-      target: optional(PD.Text('')),
+      target: optional(PD.Value<TargetInput>('')),
     }),
     async run(args) {
       nodeOf(scene(), args.ref, ['component'], 'component');
@@ -180,18 +218,19 @@ export function componentCommands(ctx: SceneFeatureContext): SceneCommand[] {
       const next = modifyTarget(current, args.by, by);
       if (!next) return Unchanged(`The component already ${args.by === 'union' ? 'includes' : 'excludes'} it`);
       const cell = cellOf(engine, args.ref);
-      const params = { ...(cell.transform.params as ComponentParams), type: compile(engine, next.select) };
+      const hidden = hiddenIn(engine, scene().structureOf(args.ref)!);
+      const params = { ...(cell.transform.params as ComponentParams), type: compileLess(engine, next.select, hidden) };
       const tag = targetTag(next);
-      const tags = [...withoutTargetTag(cell.transform.tags), ...(tag ? [tag] : [])];
+      // the params and the target's tag in one edit
       const b = engine.build();
-      // params and tags in one edit: the builder's tagged update (it has no public form for an existing cell)
-      (b.to(args.ref) as unknown as { updateTagged(p: object, t: string[]): void }).updateTagged(params, tags);
+      const to = b.to(args.ref).update(params).to(args.ref).untag(targetTags(cell.transform.tags));
+      if (tag) to.tag(tag);
       await b.commit();
       return Changed(`Modified the component (${args.by})`);
     },
   };
 
-  const rename: SceneCommand<{ ref: Ref; label: string }> = {
+  const rename: StructCommand<{ ref: Ref; label: string }> = {
     id: 'component.rename',
     title: 'Rename component',
     category: 'Component',
@@ -207,7 +246,7 @@ export function componentCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const setVisibility: SceneCommand<{ ref: Ref; visible: boolean }> = {
+  const setVisibility: StructCommand<{ ref: Ref; visible: boolean }> = {
     id: 'component.set-visibility',
     title: 'Set component visibility',
     category: 'Component',
@@ -222,7 +261,7 @@ export function componentCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const remove: SceneCommand<{ ref: Ref }> = {
+  const remove: StructCommand<{ ref: Ref }> = {
     id: 'component.remove',
     title: 'Remove component',
     category: 'Component',
@@ -236,7 +275,7 @@ export function componentCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const list: SceneCommand<{ structure?: Ref }, readonly { ref: Ref; label: string; target: Target }[]> = {
+  const list: StructCommand<{ structure?: Ref }, readonly { ref: Ref; label: string; target: Target }[]> = {
     id: 'component.list',
     title: 'List components',
     category: 'Component',
@@ -257,7 +296,89 @@ export function componentCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  return [add, modify, rename, setVisibility, remove, list];
+  const contentsGet: StructCommand<{ structure: Ref }, StructureContents> = {
+    id: 'contents.get',
+    title: 'Contents',
+    category: 'Contents',
+    effect: 'read',
+    safe: true,
+    params: () => ({ structure: PD.Text('') }),
+    async run(args) {
+      const node = nodeOf(scene(), args.structure, ['structure'], 'structure');
+      const survey = surveyStructure(scene().structureData(node.id)!);
+      const hidden = new Set(hiddenIn(engine, node.id).flatMap((h) => (h.id ? [h.id] : [])));
+      const rows = entityRows(node, survey, hidden);
+      const entities = rows.entities.map((e) => {
+        const kind = survey.facts.entities.find((x) => `${node.id}/entities/${x.id}` === e.id)?.kind ?? 'unknown';
+        const chains = (rows.chains.get(e.id) ?? []).map((c) => ({ id: c.id, label: c.label, visible: c.visible }));
+        return { id: e.id, label: e.label, kind, visible: e.visible, chains };
+      });
+      return { data: { facts: survey.facts, entities }, message: `${entities.length} entities` };
+    },
+  };
+
+  const contentsSetVisibility: StructCommand<{ structure: Ref; target: TargetInput; visible: boolean }> = {
+    id: 'contents.set-visibility',
+    title: 'Set contents visibility',
+    category: 'Contents',
+    effect: 'commit',
+    params: () => ({ structure: PD.Text(''), target: PD.Value<TargetInput>(''), visible: PD.Boolean(true) }),
+    async run(args) {
+      const node = nodeOf(scene(), args.structure, ['structure'], 'structure');
+      const content = contentOf(node.id, args.target);
+      const tags = cellOf(engine, node.id).transform.tags;
+      const hidden = hiddenContents(tags);
+      const key = JSON.stringify(content.select);
+      const has = hidden.some((h) => JSON.stringify(h.select) === key);
+      if (has !== args.visible) return Unchanged(`It is already ${args.visible ? 'shown' : 'hidden'}`);
+      const next = args.visible ? hidden.filter((h) => JSON.stringify(h.select) !== key) : [...hidden, content];
+      const b = engine.build();
+      const to = b.to(node.id).untag(tags?.filter((t) => t.startsWith(HiddenContentsTag)) ?? []);
+      if (next.length) to.tag(`${HiddenContentsTag}${JSON.stringify(next)}`);
+      // each component again, less what is hidden now: an emptied one comes back when shown
+      for (const c of scene().children(node.id, 'components').value) {
+        const params = cellOf(engine, c.id).transform.params as ComponentParams;
+        b.to(c.id).update({ ...params, type: compileLess(engine, componentTarget(engine, c.id)!.select, next) });
+      }
+      await b.commit();
+      return Changed(`${args.visible ? 'Shown' : 'Hidden'} in '${node.label}'`);
+    },
+  };
+
+  return [add, modify, rename, setVisibility, remove, list, contentsGet, contentsSetVisibility];
+}
+
+/** The target tags of a cell (a modify replaces them). */
+function targetTags(tags: readonly string[] | undefined): string[] {
+  const keep = new Set(withoutTargetTag(tags));
+  return (tags ?? []).filter((t) => !keep.has(t));
+}
+
+/**
+ * What `contents.set-visibility` hides: an Entities row (`@<structure>/entities/<entity>[/<chain>]`) as a query of its
+ * entity or chain, or any target a component reads.
+ */
+function contentOf(structure: Ref, input: TargetInput): HiddenContent {
+  const prefix = `@${structure}/entities/`;
+  if (typeof input === 'string' && input.startsWith(prefix)) {
+    const [entity, chain] = input.slice(prefix.length).split('/');
+    // an expression (plain JSON): the ids compared as strings, which a query's text would read as numbers
+    const eq = (property: string, value: string) => ({
+      head: { name: 'core.rel.eq' },
+      args: [{ head: { name: `structure-query.atom-property.macromolecular.${property}` } }, value],
+    });
+    const args: Record<string, unknown> = { 'entity-test': eq('label_entity_id', entity) };
+    if (chain) args['chain-test'] = eq('auth_asym_id', chain.split(' ')[0]);
+    return {
+      id: input.slice(1),
+      select: { expression: { head: { name: 'structure-query.generator.atom-groups' }, args } },
+    };
+  }
+  const target = readTarget(input);
+  if ('node' in target.select) {
+    throw codedError('struct.scene.not-found', `No entity or chain '${target.select.node}' in '${structure}'`);
+  }
+  return { select: target.select };
 }
 
 /**
@@ -281,7 +402,7 @@ export function modifyTarget(
   return { ...current, select: { combine: by, of: [sel, other.select] } };
 }
 
-export const Component: SceneFeature = {
+export const Component: StructFeature = {
   id: 'component',
   title: 'Components',
   depends: ['scene'],

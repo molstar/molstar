@@ -100,30 +100,33 @@ export function surveyStructure(structure: Structure): StructureSurvey {
 export function entityRows(
   structure: SceneNode,
   survey: StructureSurvey,
+  hidden: ReadonlySet<string> = new Set(),
 ): { entities: SceneNode[]; chains: Map<string, SceneNode[]> } {
   const entities: SceneNode[] = [];
   const chains = new Map<string, SceneNode[]>();
   for (const e of survey.facts.entities) {
     const id = `${structure.id}/entities/${e.id}`;
-    entities.push(row(id, 'entity', structure, structure.id, e.label, structure.version));
+    entities.push(row(id, 'entity', structure, structure.id, e.label, !hidden.has(id)));
     chains.set(id, []);
   }
   for (const c of survey.chains) {
     const parent = `${structure.id}/entities/${c.entity}`;
     const list = chains.get(parent);
     if (!list) continue;
-    list.push(row(`${parent}/${c.label}`, 'chain', structure, parent, c.label, structure.version));
+    const id = `${parent}/${c.label}`;
+    list.push(row(id, 'chain', structure, parent, c.label, !hidden.has(id) && !hidden.has(parent)));
   }
   return { entities, chains };
 }
 
+/** A row's `visible`: its contents not hidden (`contents.set-visibility`); the structure's eye is the structure's. */
 function row(
   id: string,
   kind: 'entity' | 'chain',
   structure: SceneNode,
   parent: string,
   label: string,
-  version: number,
+  visible: boolean,
 ): SceneNode {
-  return { id, kind, parent, group: 'entities', label, tags: [], visible: structure.visible, state: 'ok', version };
+  return { id, kind, parent, group: 'entities', label, tags: [], visible, state: 'ok', version: structure.version };
 }

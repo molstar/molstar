@@ -8,27 +8,59 @@
 // cell's params in place, so its id stays and what hangs from it (components, representations, looks) is derived
 // again by the engine; a transform, a removal, custom properties on demand.
 
+import { SpacegroupCell } from '@molstar/core/math/geometry';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import type { Model } from '@molstar/model/model/structure/model';
 import type { Trajectory } from '@molstar/model/model/structure/trajectory';
 import type { PluginContext } from '@molstar/plugin/context';
-import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
-import { codedError } from '../../engine/errors.js';
-import { EngineTransformers } from '../../models/scene-kinds.js';
-import { Changed, cellOf, nodeOf, removeCell, Unchanged, updateCellParams } from '../../models/scene-edit.js';
 import {
+  NoComputedBondsProvider,
+  PerUnitBondProvider,
+} from '@molstar/model/model/structure/structure/unit/bonds/providers';
+import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
+import { ModelUnitcell3D } from '@molstar/plugin/state/transforms/structure/unitcell';
+import type { Cmd } from '../../commands/table.js';
+import type { StructCommand } from '../../commands/types.js';
+import { EngineTransformers } from '../../models/scene-kinds.js';
+import {
+  Changed,
+  cellOf,
+  nodeOf,
   optional,
-  type SceneCommand,
-  type SceneFeature,
-  type SceneFeatureContext,
-} from '../../models/scene-feature.js';
+  removeCell,
+  setCellVisible,
+  Unchanged,
+  updateCellParams,
+} from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
+import { codedError } from '../../reporting/errors.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    'structure.set-assembly': Cmd<{ structure: Ref; assembly: string }>;
+    'structure.set-model': Cmd<{ structure: Ref; model: number }>;
+    'structure.set-symmetry': Cmd<{ structure: Ref; symmetry: string; params?: object }>;
+    'structure.set-bonds': Cmd<{ structure: Ref; provider: string; params?: object }>;
+    'structure.show-unit-cell': Cmd<{ structure: Ref; visible: boolean }>;
+    'structure.transform': Cmd<{ structure: Ref; matrix: Mat4 }>;
+    'structure.reset-transform': Cmd<{ structure: Ref }>;
+    'structure.remove': Cmd<{ structure: Ref }>;
+    'structure.compute-properties': Cmd<{ structure: Ref; properties: readonly string[] }>;
+  }
+}
+
+/** Where bonds come from besides the built-in computation: the format's only (`none`), per unit (F-STRUCT-3). */
+export const StructureBonds: PluginRegistryEntry = {
+  structure: { bondProviders: [NoComputedBondsProvider, PerUnitBondProvider] },
+};
 
 type RootParams = { type: { name: string; params?: Record<string, unknown> } };
 
-export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
+export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;
   const structure = (ref: Ref) => nodeOf(ctx.models.scene, ref, ['structure'], 'structure');
 
@@ -40,7 +72,7 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
     return updateCellParams(engine, ref, next);
   };
 
-  const setAssembly: SceneCommand<{ structure: Ref; assembly: string }> = {
+  const setAssembly: StructCommand<{ structure: Ref; assembly: string }> = {
     id: 'structure.set-assembly',
     title: 'Set assembly',
     category: 'Structure',
@@ -59,7 +91,9 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
         throw codedError(
           'struct.structure.no-assembly',
           `'${node.label}' has no assembly '${args.assembly}'`,
-          assemblies.length ? `Assemblies: ${assemblies.map((a) => a.id).join(', ')}` : 'It has none',
+          undefined,
+          undefined,
+          { assemblies: assemblies.map((a) => a.id) },
         );
       }
       // an assembly without an id is the first one
@@ -72,7 +106,7 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const setModel: SceneCommand<{ structure: Ref; model: number }> = {
+  const setModel: StructCommand<{ structure: Ref; model: number }> = {
     id: 'structure.set-model',
     title: 'Set model',
     category: 'Structure',
@@ -100,7 +134,7 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const setSymmetry: SceneCommand<{ structure: Ref; symmetry: string; params?: object }> = {
+  const setSymmetry: StructCommand<{ structure: Ref; symmetry: string; params?: object }> = {
     id: 'structure.set-symmetry',
     title: 'Set symmetry',
     category: 'Structure',
@@ -108,10 +142,8 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
     reshapesScene: true,
     params: () => ({
       structure: PD.Text(''),
-      symmetry: PD.Select(
-        'symmetry',
-        PD.arrayToOptions(['model', 'assembly', 'symmetry', 'symmetry-mates', 'symmetry-assembly'] as const),
-      ),
+      // the kinds its model offers (model, assembly, symmetry, symmetry mates, …), checked by the run
+      symmetry: PD.Text('symmetry'),
       params: optional(PD.Value<object>({})),
     }),
     async run(args) {
@@ -129,7 +161,7 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const transform: SceneCommand<{ structure: Ref; matrix: Mat4 }> = {
+  const transform: StructCommand<{ structure: Ref; matrix: Mat4 }> = {
     id: 'structure.transform',
     title: 'Transform structure',
     category: 'Structure',
@@ -143,7 +175,7 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const resetTransform: SceneCommand<{ structure: Ref }> = {
+  const resetTransform: StructCommand<{ structure: Ref }> = {
     id: 'structure.reset-transform',
     title: 'Reset transform',
     category: 'Structure',
@@ -158,7 +190,7 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const remove: SceneCommand<{ structure: Ref }> = {
+  const remove: StructCommand<{ structure: Ref }> = {
     id: 'structure.remove',
     title: 'Remove structure',
     category: 'Structure',
@@ -172,7 +204,7 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  const computeProperties: SceneCommand<{ structure: Ref; properties: readonly string[] }> = {
+  const computeProperties: StructCommand<{ structure: Ref; properties: readonly string[] }> = {
     id: 'structure.compute-properties',
     title: 'Compute properties',
     category: 'Structure',
@@ -190,7 +222,83 @@ export function structureCommands(ctx: SceneFeatureContext): SceneCommand[] {
     },
   };
 
-  return [setAssembly, setModel, setSymmetry, transform, resetTransform, remove, computeProperties];
+  const setBonds: StructCommand<{ structure: Ref; provider: string; params?: object }> = {
+    id: 'structure.set-bonds',
+    title: 'Set bonds',
+    category: 'Structure',
+    effect: 'commit',
+    params: () => ({ structure: PD.Text(''), provider: PD.Text('default'), params: optional(PD.Value<object>({})) }),
+    async run(args) {
+      const node = structure(args.structure);
+      const model = modelOf(engine, args.structure);
+      const choice = engine.bondProviders.getParam(model) as PD.Mapped<PD.NamedParams>;
+      const names = choice.select.options.map(([name]) => name as string);
+      if (!names.includes(args.provider)) {
+        throw codedError(
+          'struct.structure.no-bonds',
+          `No bonds '${args.provider}' for '${node.label}'`,
+          undefined,
+          undefined,
+          { providers: names },
+        );
+      }
+      const chosen = choice.map(args.provider);
+      const defaults = chosen.type === 'group' ? PD.getDefaultValues((chosen as PD.Group<PD.Params>).params) : {};
+      const bonds = { name: args.provider, params: { ...defaults, ...args.params } };
+      const current = (cellOf(engine, args.structure).transform.params as RootParams).type;
+      const now = (current.params?.bonds as { name: string } | undefined) ?? { name: 'default', params: {} };
+      if (now.name === bonds.name && args.params === undefined)
+        return Unchanged(`'${node.label}' already has these bonds`);
+      if (!(await setType(args.structure, current.name, { bonds }))) {
+        return Unchanged(`'${node.label}' already has these bonds`);
+      }
+      return Changed(`'${node.label}': bonds from '${args.provider}'`);
+    },
+  };
+
+  const showUnitCell: StructCommand<{ structure: Ref; visible: boolean }> = {
+    id: 'structure.show-unit-cell',
+    title: 'Show unit cell',
+    category: 'Structure',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({ structure: PD.Text(''), visible: PD.Boolean(true) }),
+    async run(args) {
+      const node = structure(args.structure);
+      const modelRef = cellOf(engine, args.structure).transform.parent;
+      const model = modelOf(engine, args.structure);
+      const symmetry = model && ModelSymmetry.Provider.get(model);
+      if (!symmetry || SpacegroupCell.isZero(symmetry.spacegroup.cell)) {
+        throw codedError('struct.structure.no-unit-cell', `'${node.label}' has no unit cell`);
+      }
+      const state = engine.state.data;
+      let cell: Ref | undefined;
+      for (const c of state.tree.children.get(modelRef)?.values() ?? []) {
+        if (state.cells.get(c)?.transform.transformer === ModelUnitcell3D) cell = c;
+      }
+      if (cell) {
+        if (!setCellVisible(engine, cell, args.visible)) {
+          return Unchanged(`The unit cell is already ${args.visible ? 'shown' : 'hidden'}`);
+        }
+      } else {
+        if (!args.visible) return Unchanged('The unit cell is already hidden');
+        await engine.build().to(modelRef).apply(ModelUnitcell3D).commit();
+      }
+      return Changed(`${args.visible ? 'Shown' : 'Hidden'} the unit cell of '${node.label}'`);
+    },
+  };
+
+  return [
+    setAssembly,
+    setModel,
+    setSymmetry,
+    setBonds,
+    showUnitCell,
+    transform,
+    resetTransform,
+    remove,
+    computeProperties,
+  ];
 }
 
 /** The model a structure was built from. */
@@ -244,9 +352,10 @@ function removalRoot(engine: PluginContext, structure: Ref): Ref {
   }
 }
 
-export const Structure: SceneFeature = {
+export const Structure: StructFeature = {
   id: 'structure',
   title: 'Structures',
   depends: ['scene'],
+  engine: { registry: [StructureBonds] },
   commands: structureCommands,
 };
