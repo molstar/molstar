@@ -40,7 +40,9 @@ are generated from the same definitions and run the same command.
 
 `StructCommand` is defined once, in [composition.md](composition.md) (A feature): a `@molstar/ui`
 `CommandDefinition` plus `effect`, `safe`, `cancellable`, `reshapesScene` (its result changes the scene's shape), `view`, `dryRun`, `coalesce`, `needs`, `record`.
-A run gets the plugin's context and an `AbortSignal` and returns a typed `StructResult<R>` (Results and errors, below).
+A run gets the plugin's context, an `AbortSignal` and its run's options (`origin`, `gesture`, `onProgress`: ui's
+`CommandRunOptions`, `run`'s fourth argument) and returns ui's `CommandResult`, its `data` the typed `R`; the caller
+gets ui's `RunOutcome<R>`, called `StructResult<R>` here (Results and errors, below).
 
 - **The plugin's definitions contain no views.** A command's own form, a field editor, an "open where it lives" card
   are the viewer's, mapped to command ids by the viewer spec ([composition.md](composition.md)). Why: the plugin runs
@@ -126,7 +128,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `help` | `show` | view | F-CMD-14 |
 | extensions | `anvil.*`, `assembly-symmetry.*`, `interactions.*`, `tunnels.*`, `connections.*`, `pae.read`, `pae.fetch`, `pae.show` (`{ structure, target? }`: the pane opened at a structure, a box at the target), `pae.set-strips` (`{ on }`: the confidence strips), `kinemage.*`, `volseg.*`, `meshes.*`, `geometry.export`, `models.export`, `video.export`, `script.run` (the Console's dialect, Clear and Import are its view state, not commands), `zenodo.list`, `zenodo.load` | as declared | F-EXT-* |
 
-`view.*`, `help.show` and `move.*` need the page (`needs: ['page']`); headless they are `unavailable` with the
+`view.*`, `help.show` and `move.*` need the page (`needs: ['page']`); headless they are `blocked` with the
 reason, and a key or override naming them does not fail creation headless (EC-242).
 
 **The shapes** of every command, the table's ids with their args and results (`Ref` is a scene node's ref, bare: the
@@ -533,24 +535,52 @@ plugin's target reader (F-SEL-7…9, EC-5):
 A target resolves per structure: in the **current structures** (F-STRUCT-8: the ones the person works on, by default
 all visible ones). A target that matches nothing is `not-found` with the hint of what was searched. One that resolves
 in two structures where one was meant: the target field's completion offers one row per structure; at run time it is
-`ambiguous` with a hint naming them (`config.targets.ambiguous`). Components hold targets, never atoms ([scene-model.md](scene-model.md), Components).
+`invalid` on the `target` field, its hint and `allowed` naming them (`config.targets.ambiguous`). Components hold targets, never atoms ([scene-model.md](scene-model.md), Components).
 
 ### Results and errors
 
-```ts
-type StructResult<T = unknown> =
-  | { ok: true; changed: boolean; value?: T; message?: string; warnings?: StructIssue[] }
-  | { ok: false; code: StructErrorCode; detail?: { code: string; data?: unknown }; message: string; hint?: string; field?: string; issues?: StructIssue[] };
+A Struct\* run returns `@molstar/ui`'s `RunOutcome<R>` (GATE 1, the author, 2026-11-25): no result type of its own,
+one ui addition.
 
-type StructErrorCode = 'invalid' | 'blocked' | 'unavailable' | 'not-found' | 'ambiguous' | 'confirm' | 'aborted' | 'failed';
+```ts
+type StructResult<T = unknown> = RunOutcome<T>;   // @molstar/ui's, as it is:
+//   | { ok: true; value?: T; message?: string; result: CommandResult }
+//   | { ok: false; code: RunErrorCode; message: string; hint?: string; detail?: { code: string; data?: unknown }; field?: string; allowed?: string[] }
+type RunErrorCode = 'not-found' | 'invalid' | 'blocked' | 'aborted' | 'failed';
+interface CommandResult { message?; detail?; ops?; undoable?; data?;   // @molstar/ui's
+  changed?: boolean;              // the addition (slice 1): false, nothing changed and no step was added (EC-9)
+}
+// The second ui addition (slice 1): `when` and `check` may return { message, code, data? } instead of a string; the
+// outcome carries it as `detail` on `blocked` (from `when`) or `invalid` (from `check`).
 ```
 
-- **Runs never throw** to the caller: a throw inside `run` becomes `failed` with its message, the checkpoint restored
-  (all or nothing, F-HIST-1). `field` names the param an error is about, so the sentence puts the caret there (EC-8).
-- **`blocked`**: `when` refused (nothing loaded, a run in flight) with its reason (EC-6). **`unavailable`**: a need
-  missing (no canvas, no page, no storage, no network). **`confirm`**: a destructive run (clearing a scene with unsaved
-  steps, an undo past a turn's later steps) asks first; the UI asks and runs again with `confirm: true`; a host passes
-  it. **`aborted`**: the signal was cancelled before the effect landed.
+- **`StructResult` is `RunOutcome`**; the mock writes it as `RunOutcome` with `result: StructCommandResult` (the
+  `changed` field standing in until it lands): the two agree once ui's `CommandResult` has `changed`.
+- **`changed` and `undoable`**: `changed: false` is never undoable (no step); changed but not undoable is a view
+  change (camera, live selection). It stays a boolean: `SceneDiff` is the dry run's value, and what a run changed is
+  read from the run's record or its events, by run id.
+- **Three meanings folded into ui's codes** carry a mandatory `detail.code`, in the catalog: a need missing is
+  `blocked` with `struct.command.needs-missing` (`data`: the needs); a target in several structures is `invalid` on
+  `target` with `struct.target.ambiguous` and `allowed`; a destructive run without `confirm` is `invalid` on
+  `confirm` with `struct.command.confirm-required`.
+
+- **Runs never throw** to the caller: a throw inside `run` becomes `failed` with its message, its error's `code` and
+  `data` as `detail`, the checkpoint restored (all or nothing, F-HIST-1). `field` names the param an error is about,
+  so the sentence puts the caret there (EC-8).
+- **`blocked`**: `when` refused (nothing loaded, a run in flight) or a need missing (no canvas, no page, no storage,
+  no network: `needs` is read as part of `when`), with its reason (EC-6). **`invalid`**: the args, a format or
+  `check` refused, with `field` and `allowed`; a target that resolves in several structures where one was meant is
+  `invalid` on its `target` field, `allowed` naming them. **`aborted`**: the signal was cancelled before the effect
+  landed.
+- **A destructive run asks first, as the command's own step**: a command that would lose work (clearing a scene with
+  unsaved steps, an undo past a turn's later steps) takes `confirm?: boolean` in its args; without it the run is
+  `invalid` on the `confirm` field (`struct.command.confirm-required`), its message saying what would be lost. The UI
+  draws that as the command's confirm card and runs again with `confirm: true`; a host passes it in its args.
+  `confirm` is a declared param kept out of the sentence, so `run`'s unknown-key check accepts it (EC-246), and the
+  assistant never fills it. Why not a run option, and why not the assistant: what a run would lose is about its args,
+  and one option, or one filled field, would let a caller skip every confirmation at once.
+- **Warnings are log entries**: what a run reports beside its result (a skipped part, a fallback) goes to the log with
+  the run's id as context ([reporting.md](reporting.md)); its `message` counts them ("Colored 8 residues; 2 skipped").
 - **Issue codes** are stable strings, namespaced `struct.<area>.<what>` (`struct.data.unknown-format`,
   `struct.session.v5.unknown-kind`), listed in the plugin's spec; a message is for people, a code for programs.
 - **What a run reports** (tasks, cancellation, the two code systems, the log): [reporting.md](reporting.md).
@@ -562,20 +592,26 @@ type StructErrorCode = 'invalid' | 'blocked' | 'unavailable' | 'not-found' | 'am
 ### Running from a host or a test
 
 `plugin.commands` is `@molstar/ui`'s `CommandManager` itself (plugin-context.md; its `describe` as it is), its `run`
-typed by the command table, with `group` (packages.md):
+typed by the command table, with `group` (packages.md; `group` and the run options' additions are slice 1's first lane,
+GATE 1):
 
 ```ts
 // Typed by the command table: required args where the command has a required field, the result by id, a dry run's
 // value (`SceneDiff`, or `ExportPlan` for `export.image`) when `{ dryRun: true }`; an extension's id is untyped.
 plugin.commands.run<K extends string, O extends StructRunOptions = StructRunOptions>(id: K, ...rest: RunRest<K, O>): Promise<StructResult<RunResult<K, O>>>;
-plugin.commands.group<R>(label: string, fn: () => Promise<R>): Promise<StructResult<R>>;   // one history step
-// @molstar/ui's CommandRunOptions: `signal` (the caller's cancellation, reporting.md) and `dryRun` (what would change,
-// changing nothing: commands with `dryRun`).
-interface StructRunOptions extends CommandRunOptions {
-  origin?: 'person' | 'host' | 'url' | 'file' | 'link' | 'script';   // security.md's origins
-  confirm?: boolean; gesture?: string;
+// Several runs as one history step (below); hooks default to the ones the plugin gave its manager (its checkpoint).
+plugin.commands.group<R>(label: string, fn: (scope: { signal: AbortSignal; run: StructCommandManager['run'] }) => Promise<R>,
+  hooks?: CommandGroupHooks, options?: { signal?: AbortSignal; origin?: StructOrigin }): Promise<StructResult<R>>;
+interface CommandGroupHooks { begin(label: string): void | Promise<void>; commit(): void | Promise<void>; rollback(): void | Promise<void> }
+// @molstar/ui's CommandRunOptions: `signal` (the caller's cancellation, reporting.md), `dryRun` (what would change,
+// changing nothing: commands with `dryRun`), and the additions, passed to the command as `run`'s fourth argument.
+interface CommandRunOptions {
+  signal?: AbortSignal; dryRun?: boolean;
+  origin?: string;          // who asked; Struct* narrows it to security.md's origins (StructRunOptions)
+  gesture?: string;         // runs with the same gesture and `coalesce` key are one step (History)
   onProgress?(p: { current: number; max: number; label?: string }): void;   // a long run's progress
 }
+interface StructRunOptions extends CommandRunOptions { origin?: 'person' | 'host' | 'url' | 'file' | 'link' | 'script' }
 ```
 
 - **Concurrency** follows the effect (Effects): `view`, `transient` and `read` runs go beside a running commit;
@@ -587,14 +623,26 @@ interface StructRunOptions extends CommandRunOptions {
   ([reporting.md](reporting.md)).
 - **A long run is a task**: a command run is one `StructTask` in `models.tasks` ([reporting.md](reporting.md)) whose
   `run` is the run's id (the same id `plugin.events.command` carries), its engine work its children; the command
-  reports through its run context, `ctx.progress({ current, max, label? })` (an export's tiles, a video's frames, a
-  fetch's bytes), and the caller hears the same through `onProgress`.
+  reports through its fourth argument's `onProgress({ current, max, label? })` (an export's tiles, a video's frames, a
+  fetch's bytes): the manager passes one that updates the run's task and calls the caller's own.
 - **A read checked before a press**: a view disables a command whose read the policy would refuse, with the reason,
   through the assets manager's `check(location, origin)` ([security.md](security.md)); the run itself is judged again.
 - **`run` checks what the menu checks**: params validated against the definition (an unknown key or a value out of
   range is `invalid` naming the allowed ones, EC-246), `when`, `needs`, the formats, `check`; then runs.
-- **`group`** runs several commands as one history step, all or nothing: a failure inside restores the checkpoint
-  taken at the start and returns that failure.
+- **`group(label, fn, hooks?, options?)`** runs several commands as one history step, all or nothing (GATE 1, the
+  author, 2026-11-25). It takes the lane as one `commit` run titled `label`; `fn` gets `{ signal, run }`, `run` bound
+  to the group: its runs pass the group's lane inline, never queued behind it, and take the group's signal and origin
+  (`options.origin`) unless they give their own. A `group` called with a running lane run's signal
+  (`options.signal`) joins that run instead of taking the lane: that is how a lane command (a preset, a loader)
+  composes others. `hooks.begin` takes the checkpoint before `fn`, `hooks.commit` makes
+  one step of it when `fn` resolves and every inner run succeeded, `hooks.rollback` restores it otherwise: the first
+  inner run that fails aborts the group's signal and becomes the group's result. One outcome for the group on
+  `outcomes`, none for its inner runs. A group inside a group joins the outer one. Why hooks: ui has no history; the
+  plugin installs its checkpoint once, when it makes its manager, so a host calls `group(label, fn)`.
+- **Any other nested lane run is refused**: a `commit` or `output` run asked for from inside a lane run that is not a
+  group is `blocked` ("X cannot run inside Y"), at once, never a wait; `view`, `transient` and `read` runs from inside
+  run beside, as anywhere. Why: a lane run awaiting another waits for itself; presets and loaders that compose commands
+  do it inside a group.
 - **Results are typed**: `plugin.api.<area>.<fn>` returns `StructResult<R>` with the command's own `R` (a load: the
   nodes it made; `selection.set`: the count and the target's normal form), so a custom UI reads results without casts.
 - **`plugin.api.<area>.<fn>(params)`** is generated from the definitions with typed params and results:
@@ -747,7 +795,7 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
 | `viewerSpec.menu.optionsOpen` | folded (closed) | the sentence first; the form on demand | open |
 | `viewerSpec.menu.placement` | `centred` (a modal) | a menu anchored to its button ends up too small | `anchored` (under its button, locked to its group) |
 | `viewerSpec.menu.groupMin` | 3 commands | a group of one or two is a detour | any number; 0 (every area a group) |
-| `config.targets.ambiguous` | `ask` (a row per structure in the completion; `ambiguous` at run time, naming them) | a target meant for one structure never silently changes two | `all` (every structure it resolves in) |
+| `config.targets.ambiguous` | `ask` (a row per structure in the completion; at run time `invalid` on `target`, naming them) | a target meant for one structure never silently changes two | `all` (every structure it resolves in) |
 | `config.security.linkCommands` ([security.md](security.md); the `safe` flag on each definition) | `camera.*`, `focus.set`, `focus.clear`, `snapshot.apply`, `selection.set`, `highlight.*` | a description's link must not destroy (view and read only) | narrower |
 
 ## Rejected alternatives
@@ -775,6 +823,10 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
      no editor claims; slice 1. The form already draws every type, nested.
   4. Several keys per command, the menu's group minimum and placement, a failed run's hint and `field`, per-choice
      `when`: with the slices that draw them (packages.md's table).
+  5. `CommandManager.group(label, fn, hooks?, options?)` with the nested-run rule; `changed` on `CommandResult`;
+     `origin`, `gesture` and `onProgress` on `CommandRunOptions`, passed to a command as `run`'s fourth argument;
+     `when` and `check` returning `{ message, code, data? }` as the outcome's `detail`: slice 1's first lane, before
+     presets and loaders compose commands (GATE 1).
 - The generated typed helpers come from the typed command map (`StructCommandTable`, above; a feature's own by
   `defineCommands` returning a typed record): `plugin.api.<area>.<camelCase verb>` is a mapped type, no build step.
 - Every feature's commands are tested headless: params validated, `when`, results, the effect checked against what

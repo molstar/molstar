@@ -45,7 +45,7 @@ interface StructPreset<P extends PD.Params = PD.Params> {
 interface PresetResult {
   nodes: readonly Node[];              // @molstar/core/repr nodes: components (a query, a label, tags) with their representations
   view?: { focus?: Target; camera?: 'reset' | 'keep' };     // what the view does after
-  issues?: readonly StructIssue[];     // "no ligand found": said, not failed
+  issues?: readonly StructIssue[];     // "no ligand found": said, not failed; written to the log with the run's id
 }
 
 // What a pure `build` writes with, from the plugin: a component node (its target a query) and a representation node.

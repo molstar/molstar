@@ -1,6 +1,9 @@
 # Drift: `group` and nested runs are not on `@molstar/ui`'s `CommandManager`
 
-**Level**: code-vs-design. **Proposed outcome**: undecided (a design is needed before slice-1 binds `run`).
+**Level**: code-vs-design. **Outcome**: closed at GATE 1 (G1-5, the author, 2026-11-25, "as recommended"): (a) with
+(c)'s rule, designed in commands.md (Running from a host) and plugin-context.md (Commands and undo); built as slice-1's
+first lane, with G1-6's run options, before presets and loaders compose commands; ui's `commands/_spec` (4.6, 4.7) takes
+its line with that lane.
 
 **What**: commands.md (Running from a host; Consequences) says `plugin.commands` is `@molstar/ui`'s `CommandManager`
 itself, with its `run` typed and `group`, and NAMES's answer (the author, "As recommended") put `group` and

@@ -54,8 +54,8 @@ interface StructPlugin {
 
 `plugin.engine` exists on the implementation and is not on the public type. Nothing public returns or accepts a
 `PluginContext`, a `StateObjectCell`, an rxjs observable or an immutable.js collection. `plugin.commands` is
-`@molstar/ui`'s `CommandManager` itself (with the `run` and concurrency additions, [packages.md](packages.md)), not a
-wrapper; `plugin.api` is generated from the same definitions. `StructEventKind` is every key of `StructEvents` but
+`@molstar/ui`'s `CommandManager` itself (with the `run` and concurrency additions, and slice 1's `group`, `changed`
+and run options, [packages.md](packages.md)), not a wrapper; `plugin.api` is generated from the same definitions. `StructEventKind` is every key of `StructEvents` but
 `ext` (extensions' events are read from `plugin.events.ext[id]`).
 
 ### The models
@@ -159,10 +159,14 @@ with no model of its own; "not used" means nothing of the plugin calls it and no
   built-in behaviors (state, representation, camera, misc) and its interactivity and label managers are always made by
   its `init()`; they are on in every composition.
 - The engine's managers are constructed with it (they are fields of the engine, not optional); "ignored" means no
-  plugin code calls them and no view shows them. Their subscriptions are a cost; slice 1 measures it.
+  plugin code calls them and no view shows them. Their cost, measured in slice 0: skipping layout, toast, the
+  hierarchies, component and measurement managers saves about 0.4 ms, 0.1 MB and 17 subscriptions; no engine change
+  (GATE 1, the author, 2026-11-25).
 - **Measured in slice 0** (the spike): a bare engine's startup and heap, the baseline. The budgets (Performance) are
-  set as fixed numbers before slice 1; the fallback's trigger is a separate threshold on the same measurement, so a
-  budget never moves to the measurement that would fire the fallback.
+  fixed numbers, set at GATE 1; each fallback's trigger is a separate threshold on the same measurement, so a budget
+  never moves to the measurement that would fire the fallback. Why two numbers: the budget bounds what Struct\* adds;
+  the trigger says when to act on the engine itself (lazy GPU backends, the canvas split) instead of squeezing the
+  plugin.
 
 ### Guardrail 4: one bridge file is the only rxjs
 
@@ -187,7 +191,7 @@ Each engine part the plugin leans on, with what would replace it and the trigger
 | Structure selection and focus managers | the plugin's models writing marks and the focus representation themselves | the engine's select and focus behaviors replaced (they re-apply marks from the managers) |
 | Behaviors for keys (camera controls, snapshot controls) | the plugin's keymap commands | slice 1, if the behaviors' bindings conflict with the keymap |
 | Builders and presets | kept | a session or command need they cannot meet |
-| The engine as a whole | a context implementing only what transforms and MolViewSpec read (registries, assets, bond providers, substructure parent, log, task runner) | startup or memory past the budget slice 1 sets, or the engine's managers getting in the way of a model |
+| The engine as a whole | a context implementing only what transforms and MolViewSpec read (registries, assets, bond providers, substructure parent, log, task runner) | a fallback trigger of Performance fired and the engine-side fixes (lazy GPU backends, the canvas split) not enough, or the engine's managers getting in the way of a model |
 
 ### Lifetime
 
@@ -312,6 +316,15 @@ Described once here; [commands.md](commands.md) and the other drafts refer to it
   `CommandManager` additions, packages.md).
 - **Every run takes an `AbortSignal`**; aborting it before the effect lands restores the checkpoint and returns
   `aborted`.
+- **A group is one checkpoint** (GATE 1, G1-5): `plugin.commands.group(label, fn)` is `@molstar/ui`'s `group` with the
+  plugin's checkpoint as its hooks, installed when the plugin makes its manager: `begin` takes the checkpoint, `commit`
+  makes it one undo step labelled `label`, `rollback` restores it. Runs inside it pass its lane; any other lane run
+  started inside a lane run is refused (`blocked`), never awaited; a lane command composes others through a `group`
+  given its own signal, which joins its run ([commands.md](commands.md), Running from a host).
+- **What a run returns and knows** (GATE 1, G1-6): `@molstar/ui`'s `RunOutcome<R>`, `value` the command's typed
+  result, `result.changed` whether it changed anything (no step when false); the command gets `origin` (the `safe`
+  check for links, the read policy), `gesture` (coalescing a drag) and `onProgress` as `run`'s fourth argument.
+  Confirming a destructive run is the command's own step (its args' `confirm`), not a run option.
 
 **Undo scope**, the one table:
 
@@ -332,21 +345,34 @@ Bounded by `config.history.limit` (steps) and `config.history.maxCheckpointBytes
 
 ### Performance
 
-From the principles (§performance-tested, §zero-alloc-hot-loops). Budgets are fixed numbers before slice 1, each with
-its lane and fixture; the fallbacks' triggers are separate thresholds (Guardrail 3).
+From the principles (§performance-tested, §zero-alloc-hot-loops). Budgets are fixed numbers (GATE 1, the author,
+2026-11-25), each with its lane and fixture; a budget fails the build. A fallback trigger is a separate threshold on the
+bare engine's own measurement (Guardrail 3): crossing it opens engine work, it fails nothing.
 
 | Representative | Budget | Lane | Fixture |
 |---|---|---|---|
-| startup (`createStructPlugin` resolved, default spec, Node) | ≤ 1.5× the bare engine's, and ≤ 400 ms | medium (bound in `itWithin`, heavy) | none |
+| startup, the cold process (module evaluation and `createStructPlugin` resolved, default spec, Node) | ≤ 1.5× the bare engine's, and ≤ 400 ms | medium (bound in `itWithin`, heavy) | none |
 | heap after startup (default spec) | ≤ bare engine + 15 MB | heavy (heap guard) | none |
-| bundle: `@molstar/struct-plugin` minimal / default, gzipped | ≤ 120 kB / ≤ 350 kB over the engine | medium (size check) | the built entries |
+| bundle: `@molstar/struct-plugin` minimal / default, gzipped | ≤ +120 kB / ≤ +350 kB over the engine | medium (size check) | the built entries |
 | hover, the plugin's part (from the engine's hover event to `models.hover` and label lines, lazily computed) | 0 B allocated in steady state with no listener; one event object with a listener | perf tier (`test:perf`), quick representative | 1cbs, a pointer path of 200 moves |
 | scene derivation after one change | proportional to the change: ≤ 1 ms at 10,000 cells | quick (10,000 cells), heavy (scaling to 100,000) | a generated tree |
 | the inspector's full form render (cartoon with chain-id, about 60 params) | one frame (≤ 16 ms), an edit re-renders the changed field only | medium (browser event order) | the form's story |
 | session open, 2,000 cells and 20 steps | ≤ 2 s (Node) | heavy | a generated session |
-| checkpoint at 10,000 cells | ≤ 50 ms, ≤ 20 MB | heavy | a generated tree |
+| checkpoint at 10,000 cells | ≤ 50 ms, ≤ 20 MB retained | heavy | a generated tree |
 | a pure preset's build on a 1,000,000-atom structure's facts | ≤ 16 ms | heavy; a 10,000-atom representative quick | generated facts |
 | bridge coalescing | one model write per engine state update | quick | 1cbs |
+
+The fallback triggers, and the bare engine at GATE 1 (Apple M4, Node, slice 0's measurements):
+
+| Budget | Trigger (the bare engine) | The bare engine now |
+|---|---|---|
+| startup | the bare process past 300 ms | 132–150 ms; construct and init 5.6–9.4 ms |
+| heap | the bare engine's growth at startup past 10 MB | 16.6–18.9 MB after GC; growth 0.6–1.1 MB |
+| bundle | the minimal engine past 1.2 MB gzipped | 1,031 kB minimal, 1,266 kB default |
+| checkpoint at 10,000 cells | the same numbers on retained heap | 3.1–3.2 ms snapshot, 28.5–29.6 ms restore, 0.86 MB |
+
+Both GPU backends are in the minimal bundle (the engine's context imports Canvas3D statically); the bundle trigger
+leaves 170 kB before that must move.
 
 The hover guard covers the plugin's part only: the engine's interaction events allocate per hover tick in
 `@molstar/graphics` (a new event, page position and loci); making that path allocation-free is graphics work in the
@@ -438,8 +464,8 @@ viewer spec), `options.<port>` (ports, per instance).
 | `config.views.max` | 1 | the engine has one Canvas3D | more once viewports of one scene are built (v6.x) |
 | `config.views.defaultId` | `'main'` | sessions and commands name it when no view is given | a host's id |
 | `config.engine.behaviors` | the dynamic behaviors the spec's features list | ignored engine parts cost startup | the engine's default behaviors |
-| `config.history.limit` | 10 steps (confirmed by slice 0's measurement) | a checkpoint holds the engine's tree; ten bound the memory | 1–100 |
-| `config.history.maxCheckpointBytes` | 200 MB in all (confirmed by slice 0's measurement) | checkpoints of a large scene cost with it | a host's |
+| `config.history.limit` | 10 steps (confirmed at GATE 1) | a checkpoint holds the engine's tree; ten bound the memory, and bind first (a 10,000-cell checkpoint retains 0.86 MB) | 1–100 |
+| `config.history.maxCheckpointBytes` | 200 MB in all, counted as retained heap, not JSON (confirmed at GATE 1) | checkpoints of a large scene cost with it; 200 MB is about 230 steps at 10,000 cells | a host's |
 | `config.preview.maxAtoms` | 500,000 | a preview past it costs more than it shows | a host's |
 | `options.persistKey` | none; the app's `struct-viewer` | namespaces every stored key; one plugin per key on a page | a host's |
 
@@ -466,15 +492,16 @@ viewer spec), `options.<port>` (ports, per instance).
 - **Slice 0, a spike before slice 1** (days, no UI): the engine wrapped headless with the minimal spec; save then open
   of every built-in transformer's params as a session (the ref ↔ id map, the non-JSON params listed with a serializer
   or "not saved" each); a bare engine's startup, heap and bundle measured as the baseline; the settle sources checked.
-  Its findings fix the budgets above before slice 1.
+  Its findings fixed the budgets above at GATE 1.
 - **Engine changes**, each a lane and an entry in `.v6/plans/breaking-v6-changes.md` where it breaks: attaching a canvas
   after load and detaching it (slice 1); a clock for the animation loop (when canvas.md's animations are built); tiled
   image export (the export slice, canvas.md); pending counters for settle where the engine has none.
 
 ## Tensions
 
-- **Engine managers constructed but unused** cost subscriptions and memory; if slice 0's measurement shows a real cost,
-  the engine's constructor needs a way to skip managers (a change to `@molstar/plugin`, the author's call).
+- **Engine managers constructed but unused**: closed at GATE 1 (the author, 2026-11-25). Skipping layout, toast, the
+  hierarchies, component and measurement managers saves about 0.4 ms of 5.6–9.4 ms, 0.1 MB of 16.6–18.9 MB and 17 of
+  51–71 subscriptions: no engine change; the replacement list's last row stays the answer if that changes.
 - **Checkpoints of the engine's tree** cost with the scene, where revisions of a repr tree would share structure;
   bounded by bytes, and the trigger of the session-tree row of the replacement list.
 

@@ -145,12 +145,12 @@ interface StructFeature {
 
 // A command: @molstar/ui's CommandDefinition plus what the plugin needs (commands.md has the semantics). One
 // definition per operation, no operation layer under it; `plugin.api` is generated from these. `CommandDefinition` is
-// generic in its context only and its `run` returns a `CommandResult`: a Struct* command has its own typed `run`, and
-// the plugin adapts it to the manager's result at registration. The base's `view` (open where it lives) is the
+// generic in its context only and its `run` returns an untyped `CommandResult`: a Struct* command types its args and
+// its result's `data` (the caller's `value`), and gets the run's options as a fourth argument (commands.md). The base's `view` (open where it lives) is the
 // viewer's, mapped by the viewer spec, never in a plugin definition.
 interface StructCommand<P extends object = object, R = unknown>
   extends Omit<CommandDefinition<StructCommandContext>, 'run' | 'view'> {
-  run(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<StructResult<R>>;
+  run(args: P, ctx: StructCommandContext, signal: AbortSignal, options: StructRunOptions): Promise<CommandResult & { data?: R }>;
   effect: CommandEffect;               // @molstar/ui's ('commit' | 'view' | 'transient' | 'read' | 'output' | 'history'):
                                       // decides undo and concurrency (plugin-context.md, Commands and undo)
   safe?: boolean;                     // may run from a link in a description (security.md); view and read only
@@ -162,6 +162,8 @@ interface StructCommand<P extends object = object, R = unknown>
   needs?: string[];                   // features or extensions the command needs (lazy ones load first)
   record?: boolean;                   // kept in the record of runs (default true)
 }
+// One registration adapter in the plugin makes each StructCommand ui's CommandDefinition: `needs` folded into `when`
+// (`struct.command.needs-missing`), the `safe` check on a `link` origin (ui cannot know `safe`), the typed args narrowed.
 
 // What `engineHook` gets: the engine and a registrar whose registrations are undone with the extension.
 interface StructEngineContext {
@@ -246,7 +248,7 @@ interface LazyStructViewerExtension {
 - **First use loads it**: a run of one of its commands, a file it owns, a session naming its kinds (EC-54, EC-140), a
   view of its tab. The load is a task in the status column; when it lands, what it brings is checked against the stub
   (a command or kind it did not declare fails the load), then the call that triggered it is replayed.
-- **A failed load is all or nothing** (EC-220): the stub stays, the call returns `unavailable` with "`<id>` could not
+- **A failed load is all or nothing** (EC-220): the stub stays, the call returns `failed` with "`<id>` could not
   load: <message>", a later call retries; a chunk that 404s after a deploy says "A newer version is available:
   reload".
 - `preload: true` loads it after `ready`, idle.
@@ -291,13 +293,14 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
 
 ```ts
 interface StructViewerSpec {
-  layout?: { mode?: 'auto' | 'desktop' | 'compact' | 'embedded'; start?: string; tabs?: Record<string, { dock?: string; order?: number }> };
+  layout?: { mode?: 'auto' | 'desktop' | 'compact' | 'embedded'; start?: string; tabs?: Record<string, { dock?: string }> };
   theme?: 'light' | 'dark' | 'auto';
   splash?: boolean;                   // the glass empty mark (the only splash); the URL's `splash=off` its only value
-  tabs: ViewerTab[];                  // Home, Scene, Selection, Snapshots, History, Settings, Help, …
-  cards: ViewerCard[];                // Export, Canvas, Story, Animation, …
-  toolbar: ToolbarItem[];             // command ids, grouped, with a face or a menu
-  places: PlaceContribution[];        // the built-ins' parts, in the one list of places an extension uses too (below)
+  places: PlaceContribution[];        // the one list of contributions: the built-ins' parts and extensions' (below)
+  tabs?: PlaceOrder;                  // which `rail-tab` entries show, in order: Home, Scene, Selection, Snapshots, '...'; History, Settings, Help
+  cards?: PlaceOrder;                 // which `card` entries: Export, Canvas, Story, Animation, '...'
+  toolbar?: PlaceOrder;               // which `canvas-toolbar` entries: the pill's items, '...'
+  // PlaceOrder = readonly string[]: ids; '...' every entry not named, in the places' order; omitted, ['...']
   editors: EditorContribution[];      // the one editor registry: by command, provider, field format, param type (commands.md)
   extensions?: (StructViewerExtension | LazyStructViewerExtension)[];
   overrides?: Record<string, null | object>;       // by part id
@@ -306,8 +309,16 @@ interface StructViewerSpec {
 
 - **Closed places**: one list, the places of [extensions.md](extensions.md) (The places), each a contract with an
   `id`, spelled once (`place: 'home-import'`). The viewer spec's `places` holds the built-ins' parts, an extension's viewer
-  part its own, in the same entries: the default UI has no place a custom one lacks. **Tabs and cards** may be added by
-  an extension (a console tab, a conditional tab shown only while its data is loaded, EC-209, a plot card). Why closed:
+  part its own, in the same entries: the default UI has no place a custom one lacks. **Tabs, cards and toolbar items**
+  are entries too (`rail-tab`, `card`, `canvas-toolbar`), added by an extension like any other (a console tab, a
+  conditional tab shown only while its data is loaded, EC-209, a plot card).
+- **One list of contributions, three lists of ids** (GATE 1, the author, 2026-11-25): `tabs`, `cards` and `toolbar`
+  say which entries of their place show and in what order, by id; `'...'` stands for every entry not named, in the
+  places' order, so an extension's tab shows without the host naming it; omitted, `['...']`. Every other place takes
+  the built-ins, then extensions' by order. Why: the rail, the cards and the pill are laid out by order and a host
+  rearranges them; a row or a section follows its context. A list holds at most one `'...'`. An id no entry has fails
+  creation (EC-221), except an id an override removes (`null` wins over a listing: the id is skipped, no error) and a
+  page-only part when headless (EC-242), both skipped; a lazy extension's id is checked against its stub. Why closed:
   the default UI stays laid out by us; an extension never places a button where nothing expects one.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.selection`, `anvil.row.membrane`); `overrides` removes
   (`null`) or patches any by id; an override of an id nobody registers fails creation naming it (EC-221), except a
@@ -344,14 +355,16 @@ export async function exampleCustomUi() {
   });
   await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] });
 
-  // Or keep the default viewer and replace one part.
+  // Or keep the default viewer: two parts removed, a host tab added to the one list and shown after Scene.
+  const defaults = DefaultStructViewerSpec();
   await createStructViewer(plugin, el, {
-    ...DefaultStructViewerSpec(),
+    ...defaults,
     overrides: { 'core.tab.snapshots': null, 'core.toolbar.xr': null },
-    tabs: [
-      ...DefaultStructViewerSpec().tabs,
-      { id: 'host.tab.notes', title: 'Notes', icon: 'pencil', view: domView(NotesView) },
+    places: [
+      ...defaults.places,
+      { place: 'rail-tab', id: 'host.tab.notes', label: 'Notes', icon: 'pencil', view: domView(NotesView) },
     ],
+    tabs: ['core.tab.home', 'core.tab.scene', 'host.tab.notes', '...'], // which show, in what order; '...' the rest
   });
 }
 ```

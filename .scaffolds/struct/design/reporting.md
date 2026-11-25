@@ -42,8 +42,8 @@ interface StructTask {
   command; the engine's runtime context is aborted by it. A run cancelled before its effect lands returns `aborted`
   and restores its checkpoint (all or nothing). A command that cannot be cancelled once started says so
   (`cancellable: false` on its definition); its task shows no Cancel.
-- **Progress from inside a run**: a command reports through its run context, `ctx.progress({ current, max, label? })`,
-  which updates the run's task; a long run's units are its own (an export's tiles, a video's frames, a fetch's bytes,
+- **Progress from inside a run**: a command reports through its run options' `onProgress({ current, max, label? })`
+  (`run`'s fourth argument), which updates the run's task and calls the caller's own; a long run's units are its own (an export's tiles, a video's frames, a fetch's bytes,
   'indeterminate' until a size is known). A host finds a run's task by `run`, and `plugin.events.command` carries the
   same id.
 - **A host's own work is a task too**: `plugin.runTask` (the author, 2026-11-25, asking for v5's `runTask`: "yes add
@@ -69,15 +69,18 @@ interface RunTaskOptions { signal?: AbortSignal; cancellable?: boolean; parent?:
 
 ### Two code systems, one meaning
 
-| | Result class (`StructErrorCode`) | Specific code (`struct.<area>.<what>`) |
+| | Result class (`@molstar/ui`'s `RunErrorCode`) | Specific code (`struct.<area>.<what>`) |
 |---|---|---|
 | what | how the run ended, for control flow | what exactly happened, for programs and people |
-| values | `invalid`, `blocked`, `unavailable`, `not-found`, `ambiguous`, `confirm`, `aborted`, `failed` | `struct.data.unknown-format`, `struct.session.v5.unknown-kind`, `struct.view.unsupported`, … |
-| where | `StructResult.code` | `StructResult.detail.code` on a failure; `Issue.code` on an issue |
+| values | `invalid`, `blocked`, `not-found`, `aborted`, `failed` | `struct.data.unknown-format`, `struct.session.v5.unknown-kind`, `struct.view.unsupported`, … |
+| where | `StructResult.code` (ui's `RunOutcome`) | `StructResult.detail.code` on a failure; `Issue.code` on an issue |
 
 - A failed result carries its class and, where one applies, a specific code with message and hint:
-  `{ ok: false, code: 'unavailable', detail: { code: 'struct.view.unsupported', … }, message, hint }`. A host branches
-  on the class and logs the specific code.
+  `{ ok: false, code: 'blocked', detail: { code: 'struct.view.unsupported', … }, message, hint }`. A host branches
+  on the class and logs the specific code. The classes are ui's (GATE 1): a need missing is `blocked`
+  (`struct.command.needs-missing`), a target in several structures and a destructive run without `confirm` are
+  `invalid` on their field (`struct.target.ambiguous`, `struct.command.confirm-required`; commands.md, Results and
+  errors).
 - **Cancellation is the `aborted` class** with no specific code; it is never logged as an error.
 - **The catalog**: every specific code is listed in the plugin's `_spec` by area (code, class, message template, hint,
   when), and an extension's in its own `_spec` under its id (`struct.ext.<id>.<what>`). A test checks that every code

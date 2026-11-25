@@ -46,9 +46,9 @@ export interface StructPluginConfig {
     behaviors: 'features' | 'engine-defaults';
   };
   history: {
-    /** 10 steps (confirmed by slice 0's measurement). */
+    /** 10 steps (confirmed by slice 0's measurement): binds before the bytes do. */
     limit: number;
-    /** 200 MB in all. */
+    /** 200 MB in all, counted as retained heap (not JSON). */
     maxCheckpointBytes: number;
     /** 500: a step that takes longer is said, undo stays on. */
     applyBudgetMs: number;
@@ -78,7 +78,7 @@ export interface StructPluginConfig {
     languages: readonly QueryLanguage[];
     /** 'pymol' (default composition), 'molscript' (minimal). */
     defaultLanguage: QueryLanguage;
-    /** 'ask': a row per structure in the completion; `ambiguous` at run time. */
+    /** 'ask': a row per structure in the completion; at run time `invalid` on `target`, naming them. */
     ambiguous: 'ask' | 'all';
     cache: {
       /** 256 resolved targets. */
@@ -244,8 +244,10 @@ export interface StructPluginConfig {
     stepForm: 'patch' | 'full';
     /** 'json'; MessagePack when a column exceeds 64 kB. */
     encoding: 'json' | 'msgpack';
-    /** 64 kB: past it, raw data, columns and bundles are assets. */
+    /** 64 kB: past it, columns and bundles are assets (raw data always is). */
     inlineMaxBytes: number;
+    /** 'asset': a non-serializable input's bytes saved as an asset when at hand; 'placeholder': "not saved", re-supplied. */
+    unsavedInputs: 'asset' | 'placeholder';
   };
   snapshot: {
     /** data, scene, camera; changed beside Add. */

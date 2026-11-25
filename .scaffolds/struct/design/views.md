@@ -86,8 +86,9 @@ desktop, something loaded                                         rail (the righ
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task
   (F-SHELL-12).
 
-**Views are entries.** `StructViewerSpec` lists the panels (by id, with their dock and order), the toolbar's items and
-each place's parts; the default composition lists every view below. A view marked _optional_ may be left out and
+**Views are entries.** `StructViewerSpec` lists every part in its one list of places (the panels' rail tabs, the
+cards, the toolbar's items, each place's parts), and the rail, the cards and the toolbar by id in `tabs`, `cards` and
+`toolbar` (which show, in what order; `'...'` the rest, composition.md); the default composition lists every view below. A view marked _optional_ may be left out and
 nothing else breaks (its commands stay; the palette opens them where they live, or runs them inline); _core_ views are
 the stage and its chrome, the scene panel and the command menu.
 
@@ -705,7 +706,7 @@ form, an update, a failed cell, a long tree).
 ### Extensions' places
 
 Where an extension's UI goes is [extensions.md](extensions.md)'s one place list; the views above offer them: Home
-import, Scene rows, inspector sections, the **stage pane** (in the panel's place, or floating), cards (in the panel's
+import, Scene other rows, inspector sections, the **stage pane** (in the panel's place, or floating), cards (in the panel's
 place), the **canvas overlay** (corners), **tool modes** (the toolbar), the **atom menu**'s rows, Selection and Export
 sections, Settings sections, conditional rail tabs, toolbar items, command prefixes, sequence tracks, editors and label
 lines.
@@ -813,9 +814,10 @@ stories for the layout.
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `viewerSpec.tabs` | Home, Scene, Selection, Snapshots; History, Settings, Help in the foot | the work at the top, the app at the bottom; a stable rail (they stay with nothing loaded) | any subset, order, dock |
-| `viewerSpec.toolbar` | one pill: spin, mode (with the picking level) · camera, expand · illumination, canvas settings · more (export, Measure, XR (auto), features' items) | the tools a person reaches for over the canvas, compact | per item off, added, or moved between the pill and More |
-| `viewerSpec.places` | the built-ins, then extensions' by order | one place per kind of task | any subset |
+| `viewerSpec.tabs` | ids: Home, Scene, Selection, Snapshots, `'...'` (extensions' tabs); History, Settings, Help in the foot | the work at the top, the app at the bottom; a stable rail (they stay with nothing loaded) | any subset and order of ids; a dock by `layout.tabs` |
+| `viewerSpec.cards` | ids: Export, Canvas, Story, Animation, `'...'` | every card a feature or an extension brings, the built-ins first | any subset and order of ids |
+| `viewerSpec.toolbar` | ids: one pill: spin, mode (with the picking level) · camera, expand · illumination, canvas settings · more (export, Measure, XR (auto), `'...'`: features' and extensions' items) | the tools a person reaches for over the canvas, compact | any subset and order of ids; an item's `where` moves it between the pill and More |
+| `viewerSpec.places` | the one list of contributions: the built-ins, then extensions' by order (tabs, cards and toolbar items ordered by the three lists above) | one place per kind of task | any subset |
 | `viewerSpec.home.atStart` | when nothing is loaded and the host loads nothing | an empty viewer says what to do | never, always |
 | `viewerSpec.layout.mode` | `auto`: desktop, or compact under the widths below | size gives compact; embedded is a host's choice, never a size's | `desktop`, `compact`, `embedded` |
 | `viewerSpec.layout.compactBelowPx` | 720 (of the viewer's own width) | the shell's rule for the sheet; cards and panes follow it | any |
