@@ -8,12 +8,11 @@
 // the default and the minimal spec, the built-in features. Follows the composition design (with the plugin-context design,
 // Guardrail 1, and the extensions design, Two entries).
 
-import type { ReactiveModel } from '@molstar/core/reactive';
 import type { StateTransformer } from '@molstar/core/state';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandGroup } from '@molstar/ui/commands/types';
-import type { StructCommand, StructCommandContext } from './commands.js';
-import type { StructPluginConfigPatch } from './config.js';
+import type { RunScope, StructCommand, StructCommandContext } from './commands.js';
+import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type {
   CustomPropertyEntry,
   EngineBehavior,
@@ -29,18 +28,59 @@ import type { LabelProvider } from './interaction.js';
 import type { LinkContribution } from './markdown.js';
 import type { StructModels } from './models.js';
 import type { StructPreset } from './presets.js';
-import type { StructIssue } from './reporting.js';
+import type { StructStorage } from './persistence.js';
+import type { LogContext, StructIssue } from './reporting.js';
+import type { StructOrigin } from './security.js';
 import type { SessionKind, V5Translator } from './session.js';
 import type { QueryLanguageEntry, TargetKeyword } from './target.js';
 
-/** What a feature's `models`, `commands` and `init` see. Built-in features also get the engine (never public). */
-export interface StructFeatureContext extends StructCommandContext {
-  readonly settings: Readonly<Record<string, unknown>>;
-  /** The issue log: what composition and loading report. */
-  report(issue: StructIssue): void;
+/**
+ * What an extension's `models`, `commands` and `init` see: the models, the composed features' settings, the issue log,
+ * the configuration, the storage port and its key, and the read scope of the run in flight. No engine: an extension
+ * reaches it through its `engineHook`.
+ */
+export interface StructExtensionContext extends StructCommandContext {
+  /** The composed features' settings by feature id, each its params' values. */
+  readonly settings: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** The issue log: what composition, loading and a run report (in the run in flight, if any). */
+  report(issue: StructIssue, context?: LogContext): void;
+  /** The composed configuration. */
+  readonly config: StructPluginConfig;
+  /** `options.storage`: what is kept between visits; in memory by default. */
+  readonly storage: StructStorage;
+  /** `options.persistKey`: namespaces what is stored. */
+  readonly persistKey?: string;
+  /** The read scope of the run in flight. */
+  readonly runs: { scope(): RunScope | undefined };
+}
+
+/**
+ * What a built-in feature's `models`, `commands` and `init` see: the extension's context, and also the engine (never
+ * public), a guard every run passes and the checkpoint's levels. Built-in features only.
+ */
+export interface StructFeatureContext extends StructExtensionContext {
   /** The internal engine handle: built-in features only. */
   readonly engine: EnginePluginContext;
+  readonly runs: {
+    guard(guard: RunGuard): () => void;
+    scope(): RunScope | undefined;
+  };
+  /** A level of the session the checkpoint saves and restores beside the engine's tree. */
+  readonly checkpoint: { add(level: CheckpointLevel): () => void };
 }
+
+/** A check every run passes before it starts (built-in features only); it throws a coded error to refuse. */
+export type RunGuard = (run: { command: string; origin: StructOrigin }) => void | Promise<void>;
+
+/** A level of the session the checkpoint saves and restores. */
+export interface CheckpointLevel {
+  readonly id: string;
+  capture(): unknown;
+  restore(state: unknown): void;
+}
+
+/** A feature's disposal: awaited, in reverse order, by the plugin's `dispose`. */
+export type FeatureDisposal = () => void | Promise<void>;
 
 /** What a feature needs in the wrapped engine, declared: registered and unregistered by the plugin. */
 export interface EngineEntries {
@@ -58,7 +98,7 @@ export interface StructFeature {
   depends?: readonly string[];
   engine?: EngineEntries;
   /** Joins `plugin.models` (an extension's under `plugin.models.ext[id]`). */
-  models?(ctx: StructFeatureContext): Record<string, ReactiveModel>;
+  models?(ctx: StructFeatureContext): Readonly<Record<string, object>>;
   /** Joins `plugin.commands`. */
   commands?(ctx: StructFeatureContext): StructCommand[];
   groups?: readonly CommandGroup[];
@@ -78,8 +118,8 @@ export interface StructFeature {
   events?: Readonly<Record<string, EventDeclaration>>;
   /** Custom properties it attaches on demand. */
   properties?: readonly CustomPropertyEntry[];
-  /** Wiring; returns its disposal. */
-  init?(ctx: StructFeatureContext): undefined | (() => void);
+  /** Wiring, awaited before the plugin resolves; returns its disposal. */
+  init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
 }
 
 /** The registrar of `engineHook`: what it registers is undone when the extension is unloaded. */
@@ -98,8 +138,14 @@ export interface StructEngineContext {
   readonly models: StructModels;
 }
 
-/** A feature from another package: the same shape, plus a version, the imperative hook and description links. */
+/**
+ * A feature from another package: the same shape, plus a version, the imperative hook and description links; its
+ * `models`, `commands` and `init` see the extension's context (no engine).
+ */
 export interface StructExtension extends StructFeature {
+  models?(ctx: StructExtensionContext): Readonly<Record<string, object>>;
+  commands?(ctx: StructExtensionContext): StructCommand[];
+  init?(ctx: StructExtensionContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
   /** Written in a session's `requires`. */
   version?: string;
   /** For what has no declarative form (MolViewSpec extensions, format providers with custom wiring). */

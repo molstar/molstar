@@ -55,7 +55,7 @@ export type CanvasHostFactory = (options?: { width?: number; height?: number }) 
 export interface StructPluginOptions {
   /** Default: a new `DefaultAssetManager` per plugin, wrapped by the read policy, disposed with the plugin. */
   assets?: AssetManagerProvider;
-  /** Default: in memory for the run. */
+  /** Default: an in-memory store for the run. */
   storage?: StructStorage;
   /** Default: a manual clock. */
   clock?: StructClock;
@@ -144,7 +144,8 @@ export interface StructPlugin {
   attachCanvas(host: CanvasHost, options?: { id?: string }): Promise<StructView>;
   /** The view, else every view; the scene stays. */
   detachCanvas(view?: StructView | string): void;
-  dispose(): void;
+  /** Stops what is in flight, then disposes creation backwards, awaiting each feature's disposal. */
+  dispose(): Promise<void>;
 }
 
 /** Composes the engine spec, makes the engine, registers features and extensions (all or nothing), resolves. */
@@ -153,7 +154,10 @@ export declare function createStructPlugin(
   options?: StructPluginOptions,
 ): Promise<StructPlugin>;
 
-/** The headless renderer as a canvas host (the `gl` backend), for images in Node. */
+/**
+ * The headless renderer as a canvas host (the `gl` backend), for images in Node. Imported from
+ * `@molstar/struct-plugin/engine/canvas-host`, not the root entry.
+ */
 export declare function headlessCanvasHost(size?: { width?: number; height?: number }): CanvasHost;
 
 // --- @molstar/struct-plugin/testing ---------------------------------------------------------------------------------

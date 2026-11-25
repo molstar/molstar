@@ -57,6 +57,10 @@ export interface StructPluginConfig {
     /** 500,000: past it, no preview, only the result on release. */
     maxAtoms: number;
   };
+  commands: {
+    /** A `view`, `transient`, `read` or `output` run checked against what it changed (`struct.command.effect`). */
+    checkEffects: boolean;
+  };
   /** The host's key layer over the commands' defaults; `null` removes a key. Default none. */
   keybindings: Readonly<Record<string, string | readonly string[] | null>>;
   /** The interaction matrix (the ux-principles design), keyed by surface, gesture, modifiers and click mode. */

@@ -38,6 +38,12 @@ import type { StructOrigin } from './security.js';
 import type { SavedFile, SessionOpenArgs, SessionOpenReport, SessionSaveArgs } from './session.js';
 import type { FocusOptions, Granularity, Ref, Target, TargetInput, TargetReader } from './target.js';
 
+/** The scope a run reads in: its origin, and what the read policy adds (allowed hosts). */
+export interface RunScope {
+  readonly origin: StructOrigin;
+  readonly [more: string]: unknown;
+}
+
 /** What a command's `run`, `when` and params see: the plugin's, the same for every run (a run's own is its options). */
 export interface StructCommandContext {
   readonly models: StructModels;
@@ -99,6 +105,8 @@ export declare function defineCommands<const T extends Record<string, StructComm
 export interface StructRunOptions extends CommandRunOptions {
   /** Who asked (the security design): a load runs its reads in a scope carrying it; a link runs only `safe` commands. */
   origin?: StructOrigin;
+  /** The read scope a run carries past its origin (a file's confirmed hosts); default `{ origin }`. */
+  scope?: RunScope;
 }
 
 /**
@@ -139,7 +147,8 @@ export type ParticleTargetSource = { file: string } | { pdb: string } | { url: s
 
 /**
  * Every built-in command id with its args and result. Extensions' commands are declared by their extensions (`<id>.*`)
- * and run through the untyped form of `run`.
+ * and run through the untyped form of `run`. Extended per area: each area adds its rows with `declare module` on this
+ * interface (`examples/composition.ts`), shown here as one table.
  */
 export interface StructCommandTable {
   // data: each load takes exactly one source; `copy` loads what is already loaded again.
