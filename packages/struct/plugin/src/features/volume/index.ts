@@ -333,13 +333,9 @@ export const Volume: StructFeature = {
     const { VolumeEngineEntries } = await import('./engine.js');
     const unregister = VolumeEngineEntries.map((entry) => ctx.engine.register(entry));
     formatsOf(ctx.config)?.refresh();
-    // the engine's own reads (the streaming header, the EMDB API) through the assets port (plugin › Security)
-    const { routeEngineFetch } = await import('./fetch.js');
-    const unroute = routeEngineFetch(ctx.engine);
     const sub = ctx.engineData.subscribe((change) => model.update(change));
     return () => {
       sub.unsubscribe();
-      unroute();
       for (const u of unregister) u();
       formatsOf(ctx.config)?.refresh();
       model.dispose();

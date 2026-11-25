@@ -5,6 +5,7 @@
  */
 
 import { Asset } from '@molstar/core/util/assets';
+import { fetchData } from '@molstar/core/util/data-source';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryStorageArea, memoryStorage } from '../../persistence/storage.js';
 import { createStructPlugin, type StructPluginInternals } from '../../plugin.js';
@@ -29,6 +30,25 @@ describe('F-SEC-1: the read seam on the engine', () => {
     });
     expect(plugin.issues.value.at(-1)).toMatchObject({ code: 'struct.security.location-refused', severity: 'warning' });
     expect(plugin.issues.value.at(-1)?.message).toBe('https://127.0.0.1/x.cif: 127.0.0.1 is on the private network');
+  });
+});
+
+describe("the engine's own fetch", () => {
+  it('goes through the read seam in every composition (no volume here), per plugin, put back on dispose', async () => {
+    const engine = plugin.host.engine;
+    // judged: a private address refused before anything is fetched
+    await expect(engine.fetch({ url: 'https://127.0.0.1/header', type: 'json' }).run()).rejects.toMatchObject({
+      code: 'struct.security.location-refused',
+    });
+    // a second plugin routes its own engine; its dispose puts its engine's back, the first stays routed
+    const other = (await testStructPlugin()) as StructPluginInternals;
+    expect(other.host.engine.fetch).not.toBe(fetchData);
+    expect(other.host.engine.fetch).not.toBe(engine.fetch);
+    await other.dispose();
+    expect(other.host.engine.fetch).toBe(fetchData);
+    await expect(engine.fetch({ url: 'https://127.0.0.1/header', type: 'json' }).run()).rejects.toMatchObject({
+      code: 'struct.security.location-refused',
+    });
   });
 });
 

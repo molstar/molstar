@@ -1456,9 +1456,9 @@ density streaming on a structure: off removes its streaming cells; on makes them
 `struct.volume.stream-failed`, nothing half-built; `retry: true` makes the cells again.
 
 - **Reads through the read policy**: the engine's own `fetch` (the server's header, the EMDB and PDBe APIs) is answered
-  by its asset manager while the feature is composed (`routeEngineFetch`), so the policy judges it as any read; the data
-  queries are the engine's `managers.asset` reads already. A query outside a run (a focus moving the box) is judged with
-  no scope.
+  by its asset manager in every composition (the security feature's `routeEngineFetch`, plugin › Security › Policy), so
+  the policy judges it as any read; the data queries are the engine's `managers.asset` reads already. A query outside a
+  run (a focus moving the box) is judged with no scope.
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
   behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
   fixture read and see `settle` wait for it.
@@ -1794,6 +1794,9 @@ TODO).
   with no scope.
 - **No body or headers** from `url`, `file` and `link` origins (or none): a file must not make its opener POST or send a
   header. Refused, `location-refused`.
+- **The engine's own `fetch`** (a density server's header, the EMDB and PDBe APIs, a state's snapshot) is answered by
+  the policy-checking manager (`routeEngineFetch`, by the security feature's `init`, per plugin; its disposal puts the
+  engine's own back only while the routed one is still there). Why: the engine never fetches unjudged.
 - **The inner manager's errors** are rethrown with their locations redacted (`redactText`), the original as `cause`.
 - **Redirects**: a redirect is a new read. A manager that follows by itself cannot re-judge a hop, so the grant says
   `follow` only where no hop could reach what the policy refuses (any host, private network allowed); elsewhere `error`,
