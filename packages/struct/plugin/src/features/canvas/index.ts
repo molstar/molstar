@@ -50,6 +50,8 @@ declare module '../../behaviors/types.js' {
 }
 
 const DefaultView = 'main';
+/** A snapshot step's look: the engine's custom state key. */
+const LookStateKey = 'struct:canvas-look';
 const Sections = new Set(Object.keys(engineLook()));
 const Models = new WeakMap<object, CanvasModel>();
 
@@ -239,6 +241,15 @@ export const CanvasFeature: StructFeature = {
         revision: () => model.revision,
         checkpoint: () => model.all(),
         restore: (saved) => model.restore(saved as Readonly<Record<string, CanvasLook>>),
+      }),
+    );
+    // a snapshot step keeps the look (never the device) and shows it through the model
+    offs.push(
+      engine.state.registerCustomState(LookStateKey, {
+        get: () => model.all(),
+        set: (saved) => {
+          if (saved && typeof saved === 'object') model.restore(saved as Readonly<Record<string, CanvasLook>>);
+        },
       }),
     );
     // the session's `look` per view: the look, never the device (plugin › Canvas › Look and device)

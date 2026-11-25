@@ -140,6 +140,25 @@ describe('the device: a preference, never in the session, never undone', () => {
   });
 });
 
+describe('snapshot steps keep the look, never the device', () => {
+  it('a step saved has no device props; showing it restores its look through the model', async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    await p.run('settings.set', { area: 'device', values: { pixelScale: 1.75 } });
+    await p.run('canvas.set', { look: { background: { color: 0x445566 } } });
+    const key = (await p.run<{ key: string }>('snapshot.add', { title: 'dark' })).data!.key;
+    await p.run('canvas.set', { look: { background: { color: 0x000000 } } });
+    const saved = (await p.run<SavedFile>('session.save', { form: 'tree' })).data!;
+    const tree = JSON.stringify(await treeOf(saved.bytes));
+    expect(tree).not.toMatch(/pixelScale|canvas3dContext|1\.75|trackball/);
+    await p.run('snapshot.apply', { key });
+    await p.settle();
+    expect(p.models.canvas.look().value.background.color).toBe(0x445566);
+    expect(standIn.props.renderer.backgroundColor).toBe(0x445566);
+    await p.run('snapshot.clear', { confirm: true }).catch(() => undefined);
+  });
+});
+
 describe('a background style', () => {
   it('of another name starts from its own defaults, the patch over them', async () => {
     const standIn = standInCanvasHost();

@@ -1036,8 +1036,9 @@ _HOVER writes this section._
   it. A second view starts with a copy of the first's.
 - **The session keeps the look per view, never the device**: the `scene` level's `look` nodes (`params.props`: the look
   by section). The canvas feature gives them (`provideLooks`, `session/looks.ts`, apart from the session's lazy code);
-  an engine props object (a v5 session's) is read as its look items, the device's dropped. Without the canvas feature
-  nothing of the canvas is saved.
+  an engine props object (a v5 session's) is read as its look items, the device's dropped. A snapshot step keeps the
+  look as the engine's custom state (`struct:canvas-look`), never Canvas3D's props or its context; showing a step
+  restores its look through the model. Without the canvas feature nothing of the canvas is saved.
 - **The shown background** (`canvas.set-shown-background { color | null }`, a view effect): drawn over the look's, never
   saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
   `light` (white) or `dark` (black) by `models.settings.uiTheme`; switched off, the look's shows again. An image is
