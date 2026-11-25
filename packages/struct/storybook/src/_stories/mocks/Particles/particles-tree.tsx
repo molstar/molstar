@@ -132,13 +132,16 @@ function UniformColor(props: { repr: ReadonlyState<Repr | undefined> }) {
 }
 
 export function addItems(m: ParticlesMock, l: ListData): ContextMenuItem[] {
-  return reprTypes.map((t) => ({
-    id: `add-${t.value}`,
-    label: t.label,
-    icon: t.icon,
-    disabled: m.unavailable(l, t.value),
-    run: () => m.run('particles.add-representation', { list: l.id, type: t.value }),
-  }));
+  // Orientation is listed only for a list with orientations (EC-375).
+  return reprTypes
+    .filter((t) => t.value !== 'orientation' || (l.orientations && !l.tiled))
+    .map((t) => ({
+      id: `add-${t.value}`,
+      label: t.label,
+      icon: t.icon,
+      disabled: m.unavailable(l, t.value),
+      run: () => m.run('particles.add-representation', { list: l.id, type: t.value }),
+    }));
 }
 
 export function listMenu(m: ParticlesMock, l: ListData): ContextMenuItem[] {
@@ -181,6 +184,10 @@ function rowView(m: ParticlesMock, d: RowDesc): TreeRowView {
     const repr = m.repr(d.id);
     const r0 = repr.value!;
     const visible = derive(repr, (r) => !!r?.visible);
+    // The Target representation draws spheres in place of a failed target: its row carries the mark too (EC-373).
+    const targetFailed = derive([repr, m.targets], (r, ts) =>
+      r?.type === 'target' ? (ts[r.list] ?? []).find((x) => x.state === 'failed') : undefined,
+    );
     return {
       // The icon follows the type (a type change keeps the row).
       icon: (
@@ -194,6 +201,7 @@ function rowView(m: ParticlesMock, d: RowDesc): TreeRowView {
       trailing: (
         <>
           <UniformColor repr={repr} />
+          <Show when={targetFailed}>{(f) => <Mark icon="triangle-alert" tip={`${f.name} did not load`} />}</Show>
           <Eye
             visible={visible}
             label={`Show or hide ${reprLabel(r0.type)}`}

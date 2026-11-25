@@ -142,16 +142,24 @@ function Targets(props: { mock: ParticlesMock; id: string }) {
   const limit = 8; // `viewerSpec.scene.showAllAfter`
   const shown = derive([all, showAll], (ts, s) => (s ? ts : ts.slice(0, limit)));
   const text = new State('');
+  // One target (not a pack's): only the source field, named by its source once set (F-PART-2).
+  const single = !l0.tiled && all.value.length === 1;
   const set = (raw: string) => {
     const v = raw.trim();
     if (!v) return;
     const source = /^[0-9][a-z0-9]{3}$/i.test(v) ? { pdb: v } : { url: v };
     m.run('particles.set-targets', { ref: id, targets: [{ target: picked.value, source }] });
-    text.set('');
+    if (!single) text.set('');
   };
+  // One target: the field holds its source once set, so the list names it ("4V4Q").
+  if (single) {
+    const name = () => (all.value[0].state === 'none' ? '' : all.value[0].source.label.split(' · ')[0]);
+    text.set(name());
+    watch([all], () => text.set(name()));
+  }
   return (
     <ViewStack gap="blocks">
-      <div role="listbox" aria-label="Targets">
+      <div role="listbox" aria-label="Targets" hidden={single}>
         <For each={shown} by={(t) => t.id}>
           {(t0) => {
             const t = derive(all, (ts) => ts.find((x) => x.id === t0.id) ?? t0);
@@ -206,7 +214,12 @@ function Targets(props: { mock: ParticlesMock; id: string }) {
       ) : (
         <ViewRow
           plain
-          label="Source of the picked target"
+          label={
+            single
+              ? derive(all, (ts) => (ts[0].state === 'none' ? 'Source' : ts[0].source.label.split(' · ')[0]))
+              : 'Source of the picked target'
+          }
+          description={derive(all, (ts) => (single && ts[0].state === 'failed' ? 'failed' : ''))}
           content={
             <TextInput
               size="sm"
@@ -304,7 +317,7 @@ function ListInspector(props: { mock: ParticlesMock; id: string }) {
   return (
     <ViewStack>
       <Facts mock={m} id={id} />
-      <ViewHeading>Targets</ViewHeading>
+      <ViewHeading>{(m.targets.value[id] ?? []).length === 1 ? 'Target' : 'Targets'}</ViewHeading>
       <Targets mock={m} id={id} />
       <ViewHeading>Source</ViewHeading>
       <SourceForm mock={m} id={id} />
@@ -471,12 +484,15 @@ function ReprInspector(props: { mock: ParticlesMock; id: string; narrow?: boolea
         <Block>
           <Segmented
             label="Type"
-            options={reprTypes.map((t) => ({
-              value: t.value as string,
-              label: t.label,
-              icon: t.icon,
-              disabled: m.unavailable(l, t.value),
-            }))}
+            options={reprTypes
+              // Orientation is listed only for a list with orientations (EC-375); the others are disabled with why.
+              .filter((t) => t.value !== 'orientation' || l.orientations)
+              .map((t) => ({
+                value: t.value as string,
+                label: t.label,
+                icon: t.icon,
+                disabled: m.unavailable(l, t.value),
+              }))}
             value={type}
             iconOnly
             size={props.narrow ? 'md' : 'lg'}

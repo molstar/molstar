@@ -141,6 +141,10 @@ per step, as in Seq\*:
 - **a patch** over the levels it includes (no base): small when a step changes little;
 - **a full state** of those levels: for a step that must not move when the base changes.
 
+A step that includes the camera also keeps the frame each trajectory and particle list is on, so applying it shows the
+moment it was taken (the author, 2026-11-25, particles "as recommended"); the frame is viewing, never undone and never in
+the session's own `view` (F-TRAJ-2, F-PART-4).
+
 A **transition** is a list of frames, each a patch over the step and a camera, with durations; frames played by
 interpolation apply their patch as a preview (transient), never a commit. Applying a step is viewing: the current step
 is `view`'s, never an undo step (the saved-view row above). Retake replaces a step's content (and its picture, when it

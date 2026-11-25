@@ -83,7 +83,9 @@ F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-14
   inspector shows them as its **source form** after the load (`particles.set-source`, F-PART-7). Every rotation is
   read into one form, so the representations never see a convention. Files dropped together with a list are its
   targets when their names match the list's target names (a STAR with `ribosome.pdb`); a target is otherwise set
-  after the load (`particles.set-targets`, F-PART-2).
+  after the load (`particles.set-targets`, F-PART-2). A STAR file with several tomograms opens the first, by
+  `config.particles.star.tomograms` (`first`, `all`, `ask`: Open files shows the tomograms once the format is known); the
+  source form changes it after the load.
 
 ### MolViewSpec
 

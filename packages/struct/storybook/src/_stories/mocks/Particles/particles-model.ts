@@ -432,7 +432,7 @@ export class ParticlesMock {
   /** The row's facts: count and targets; a tiled list what is drawn of how many (F-PART-1, F-PART-10). */
   listFacts(l: ListData): string {
     if (l.state === 'reading') return 'Reading…';
-    if (l.tiled) return `${big(this.tiles.value.drawn)} of ${big(l.tiled.total)} drawn`;
+    if (l.tiled) return `${big(this.tiles.value.drawn)} drawn of ${big(l.tiled.total)}`;
     const n = (this.targets.value[l.id] ?? []).length;
     return `${plural(this.countOf(l), 'particle')} · ${plural(n, 'target')}`;
   }

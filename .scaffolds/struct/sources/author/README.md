@@ -222,3 +222,4 @@ more submodules will follow. Its first is the viewer, a new implementation built
   - "also i don't see anything about the "particles" support in the mocks."
   - On v5's `runTask`: "yes add runTask."; on the slicing plan: "can we batch things more effectively?"
   - On lanes at once for the slices: "Three at once".
+  - On the eight particle questions: "As recommended".

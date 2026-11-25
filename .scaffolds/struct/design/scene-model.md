@@ -182,11 +182,14 @@ eye.
   entities, compartments, fibers, each attribute's range, the cell; for a list read by tiles the tiles in view, loaded
   and drawn. Computed once per list version, lazily like a structure's facts.
 - **Targets are facts of the list, not nodes**: a target is never drawn on its own (the Target representation places it
-  at each particle), and an assembly has one per chain, hundreds of them; the inspector lists them with Show all, as a
-  crowded group. A target that fails leaves the list `ok` with that target's state `failed` and its issue (EC-373).
+  at each particle), and an assembly has one per chain, hundreds of them; rows would crowd the tree, so a target is
+  acted on through its list: the inspector lists them with Show all, as a crowded group, and a list with one target
+  shows only its source field, named by that source once set. A target that fails leaves the list `ok` with that target's state `failed` and its issue (EC-373); the warning mark is on the list's row and on its Target representation's row, the one drawing spheres in its place.
 - **Frames**: a list read from a trajectory (Simularium) has a frame row first under it, as a structure's (F-PART-4);
   the frame is view state (`models.particles` holds it per list), the list cell's frame param written by
-  `particles.set-frame`. One request in flight, the latest wins (EC-111's rule).
+  `particles.set-frame`. One request in flight, the latest wins (EC-111's rule). The frame is viewing, never an undo
+  step, as a trajectory's (session.md: transient, so not in the session's own state); a snapshot carries it, so
+  applying the snapshot shows the frame it was taken at.
 - **Not a selection target**: a `Target` addresses atoms of structures (selection.md), and a particle is an instance of
   its target, not atoms. Hovering a particle is a hover of its own kind (interaction.md, Label lines: `core.particle`), a
   click focuses the camera on that particle (`particles.focus { ref, particle }`), and the selection is untouched. A

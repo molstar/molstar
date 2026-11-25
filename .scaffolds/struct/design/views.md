@@ -451,11 +451,12 @@ that fails marks the Density row (its facts say why) and posts once to the statu
 ### Particles (optional with the particles feature)
 
 A particle list is a root row of the scene tree after the volumes (scene-model.md, Particle lists): its icon, its label
-(the file's name, renamable), its facts on the label's line ("12,480 particles · 1 target"; a list read by tiles "1.2 M
-of 48 M drawn"), the eye and "…" (Add representation › Spacefill, Orientation, Fibers, Target; Focus; Move; Remove).
+(the file's name, renamable), its facts on the label's line ("12,480 particles · 1 target"; a list drawn by tiles "1.2 M
+drawn of 48 M": the tile count is a fact in its inspector, not on the row), the eye and "…" (Add representation ›
+Spacefill, Orientation (only for a list with orientations), Fibers, Target; Focus; Move; Remove).
 Under it, in order: the frame row when it has frames (as a structure's trajectory row: "Frame 3 of 40", scrubber,
 previous, next, play: F-PART-4), each representation as a row (its type as the label, its color theme as the facts, its
-uniform color as a mark, the eye, "…" with Remove), and the Unit cell row when it has a cell (eye; its inspector color
+uniform color as a mark, the eye, "…" with Remove; a Target row carries the warning mark of a failed target, EC-373), and the Unit cell row when it has a cell (eye; its inspector color
 and opacity). Binds `models.particles`, `particles.*`.
 
 **The list's inspector** follows the inspector's pattern (visual-language.md, B3): identity (the list's name, its kind
@@ -463,7 +464,9 @@ and opacity). Binds `models.particles`, `particles.*`.
 Fibers, each attribute's range, Cell; F-PART-8); the quick section: **Targets**, each target a row (its name, its
 source muted: "from the file", "4V4Q · PDB", "ribosome.pdb"; a spinner while it loads, a warning mark when it failed,
 its why in the tooltip) and under them the picked target's source: a field for a PDB id or a URL with Set, and Open
-file… (`particles.set-targets`; F-PART-2): the control a person reaches for first, since a list of picks is drawn as
+file… (`particles.set-targets`; F-PART-2): the control a person reaches for first. The targets are facts of the list,
+never scene rows (rows would crowd the tree; a target is acted on through its list). A list with one target shows only
+the source field, and names the target by its source once set ("4V4Q"), since a list of picks is drawn as
 spheres until its target is set; then the full form: the **source form** (the format's read params, the one form:
 `particles.set-source`, a change reads the list again as one step; F-PART-7), and for a list read by tiles its
 **tiles** (follow the camera, particles per step, the cap drawn, occlusion: `particles.set-tiles`; F-PART-10); for a
@@ -471,8 +474,8 @@ list with frames its **playback** (mode, seconds per pass: `particles.set-option
 
 **A representation's inspector** is a structure representation's (B3): the title is its list's name (a representation
 has no name of its own), its kind "Particle representation" with the eye; the quick section: the type strip (Spacefill,
-Orientation, Fibers, Target, with icons; a type the list cannot have is disabled with why: "No orientations in this
-list", EC-375), the color swatches (the common particle themes, `viewerSpec.inspector.particles.commonThemes`: a
+Orientation, Fibers, Target, with icons; Orientation is listed only for a list with orientations, a list without does
+not list it, not greyed; another type the list cannot have is disabled with why: "No fibers in this list", EC-375), the color swatches (the common particle themes, `viewerSpec.inspector.particles.commonThemes`: a
 single-color theme dotted, opening the picker in place), Opacity and Size (the size theme's scale); then the full form
 (Type, Color theme, Size theme, each with its params button: the engine's params, a Target's structure, volume and
 shape groups among them). An attribute theme's quick view is its column and its range as a legend.
@@ -486,9 +489,8 @@ shape groups among them). An attribute theme's quick view is its column and its 
 │ Particles      12,480                  │
 │ Orientations   yes                     │
 │ class          1 – 4                   │
-│ Targets                                │
-│ ◉ Target 1     4V4Q · PDB          ⟳   │
-│ [ PDB id or URL       ] Set  Open file…│
+│ Target                                 │
+│ 4V4Q  [ PDB id or URL ] Set  Open file…│
 │ Tomograms   [TS_01 ▾]                  │
 │ Pixel size  [ 0 ] Å   (from the file)  │
 │ Particle radius [ 0 ] Å                │
@@ -498,8 +500,9 @@ shape groups among them). An attribute theme's quick view is its column and its 
 assemblies, Simularium and packs Target where targets resolve, Spacefill for the rest, and Fibers; colored by what the
 list carries (hierarchy, entity, compartment, else index; F-PART-6). Loading: the row's Loading state until the list is
 read, a target's spinner on its line until it is. A huge list (EC-374): the row's facts say what is drawn of how many,
-coarse first; the tiles' form shows what is in view, loaded and drawn as its facts. A failed target (EC-373): its line
-says failed with a warning mark (why in the tooltip), its particles stay spheres, and the failure is posted once to the
+coarse first; the inspector's facts hold the tile count and the tiles' form shows what is in view, loaded and drawn. A
+failed target (EC-373): its line says failed with a warning mark (why in the tooltip), the list's row and its Target
+representation's row carry the mark too, its particles stay spheres, and the failure is posted once to the
 status line with Retry and Show. Frames: the row and the canvas bar as a trajectory's (F-TRAJ-3: a chip while the row is
 on screen, the full bar otherwise). Narrow: the strip steps down to `md`, the target's field takes the row and its
 buttons wrap under it. **Mock**: `Mocks/Particles` (one list of ribosome picks with a PDB target, the representations,
@@ -844,7 +847,8 @@ stories for the layout.
 | `config.volume.streaming.levels` | X-ray: 2Fo-Fc 1.5 σ; Fo-Fc ±3 σ (green, red). EM: the entry's recommended level | the levels a crystallographer and a microscopist start from | any per channel |
 | `viewerSpec.inspector.particles.commonThemes` | particle index, entity, compartment, attribute, uniform | a particle list's swatches: what a list carries; every theme stays in the Color theme select | any list; empty: no swatches |
 | `config.particles.visuals` | by format: picks (STAR, TBL, NDJSON, EM) Spacefill and the unit cell; assemblies, Simularium and packs Target, Spacefill for untargeted particles, Fibers | picks have no target until a person sets one; an assembly is drawn by its targets | per format |
-| `config.particles.tiles.fromCount` | 2,000,000 particles | past it a list loaded whole is drawn by tiles, so a frame draws what the camera sees | any; 0: never |
+| `config.particles.tiles.fromCount` | 2,000,000 particles | past it a plain (whole-loaded) list is drawn by tiles, so a frame draws what the camera sees; a pack is always drawn by tiles, whatever this is | any; 0: never |
+| `config.particles.star.tomograms` | `first` | a STAR file with several tomograms opens the first (the engine's default: one tomogram's picks, not a heap of tomograms); `all` reads every one; `ask` shows the tomograms at load, in Open files | `first`, `all`, `ask`; the source form's tomograms after the load |
 | `config.particles.tiles.budget` | 1,000,000 particles per step | the engine's; a step stays within a frame's time | any |
 | `config.particles.tiles.maxParticles` | 0 (no cap) | the budget bounds the work per step; a host on a weak device sets a cap | any |
 | `config.particles.tiles.follow` | on | tiles follow the camera; off keeps what is drawn | off |
