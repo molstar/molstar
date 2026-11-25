@@ -12,12 +12,14 @@ SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` k
 
 - NAMES round 2 (`struct/names-2`, strong): the author's "As recommended" applied to the designs, the code mocks and
   `code.mdx`; drift note 1 (`group`) left for GATE 1.
-- UI-FLAKE (`struct/ui-flake`, fast): `@molstar/ui`'s quick lane fails by file order in 1–3 of 6 full runs, on the tree
-  before UI-NOW too (axe over the body, help-view, playback, expand); the cause and its fix, 10 green runs.
+- NAMES round 2's fix round: the strong review's blocking item (the typed `run` never picked) and six should-fix.
+  UI-FLAKE merged (`e03b20339`).
 
 ## Next
 
-1. Review NAMES round 2 (strong) and UI-FLAKE (fast); one fix round each; merge.
+1. Merge NAMES round 2 after its fix round. GATE 1 gains the review's questions: `run`'s result (ui's `RunOutcome` or
+   `StructResult`, and how origin, gesture, confirm and progress reach a run); the pairs `toolbar`/`canvas-toolbar`,
+   `cards`/`card`, `tabs`/`rail-tab`; `scene-row`/`scene-row-part`; the places the lane added.
 2. SPIKE's timings re-run alone on a quiet machine (load under 2); [measurements.md](measurements.md) updated.
 3. GATE 1, one sheet: the budgets with their fallback triggers; the history bounds (confirmed); the non-JSON params; the
    unused managers (not worth an engine change); the API's shape frozen; `drift/command-group.md`.
@@ -30,6 +32,8 @@ SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` k
 
 ## Followups
 
+- `@molstar/ui`: region-view's axe test fails on `aria-tooltip-name` under load (the shell's tooltip shown during a
+  slow axe run, suspected); a dismiss layer whose element is gone still claims keys (the app too).
 - Validating `mapped`, `conditioned`, color, vector and list params in `@molstar/ui`'s params form.
 - The seq viewer's size check (1 kB over at CORE-POLICY's base).
 - `visual-language.stories.tsx` past the module-size bound (1,286 lines).
