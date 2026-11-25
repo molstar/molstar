@@ -28,6 +28,7 @@ import {
   sentenceFields,
 } from './sentence.js';
 import { readTail } from './tail.js';
+import { refusalOf } from './validate.js';
 import type { CommandArgs, CommandDefinition, CommandFormat, CommandValues } from './types.js';
 
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -280,8 +281,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
 
   protected blockedReason(): string | undefined {
     try {
-      const w = this.command.when?.(this.init.context.value);
-      return typeof w === 'string' ? w : undefined;
+      return refusalOf(this.command.when?.(this.init.context.value))?.message;
     } catch (e) {
       return errorMessage(e);
     }

@@ -26,6 +26,11 @@ export interface CommandResult {
   ops?: string;
   /** It changed something Undo can take back. */
   undoable?: boolean;
+  /**
+   * Whether it changed anything (commands §4.6): `false` is never a history step; absent, the command does not say. A
+   * group's is true when any inner run's was.
+   */
+  changed?: boolean;
   /** Anything else for the host. */
   data?: unknown;
 }
@@ -52,12 +57,34 @@ export type CommandOutcome<Ctx> =
  */
 export type CommandEffect = 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';
 
-/** How a host or a test runs a command without an invocation (commands §4.6). */
+/**
+ * How a host or a test runs a command without an invocation (commands §4.6); the command gets them as `run`'s fourth
+ * argument, its `signal` the run's own and its `onProgress` the manager's.
+ */
 export interface CommandRunOptions {
   /** The caller's cancellation: a run aborted before its effect lands ends `aborted`. */
   signal?: AbortSignal;
   /** What would change, changing nothing: the command's `dryRun`, beside every other run. */
   dryRun?: boolean;
+  /**
+   * Who asked (a host's names: a link, a script); the command reads it, the manager does not. Absent: the menu's or a
+   * key's run, a person's.
+   */
+  origin?: string;
+  /** The gesture the run is part of (a slider drag): a host makes runs with the same gesture one history step. */
+  gesture?: string;
+  /** A long run's progress, from the command: the manager writes it to the run's `progress` in `runs`, then calls this. */
+  onProgress?(p: { current: number; max: number; label?: string }): void;
+}
+
+/**
+ * A group's checkpoint (commands §4.6, `group`): the host's, as ui has no history. `begin` before the group's `fn`,
+ * `commit` when it resolved and every inner run succeeded (one step), `rollback` otherwise (restore).
+ */
+export interface CommandGroupHooks {
+  begin(label: string): void | Promise<void>;
+  commit(): void | Promise<void>;
+  rollback(): void | Promise<void>;
 }
 
 /**
@@ -91,6 +118,16 @@ export type RunOutcome<T = unknown> =
     };
 
 export type RunErrorCode = 'not-found' | 'invalid' | 'blocked' | 'aborted' | 'failed';
+
+/**
+ * Why a command cannot run, for a person and a program (commands §2): `when` and `check` may answer it instead of a
+ * string. `message` is shown; `code` (stable, namespaced) and `data` reach a host as the outcome's `detail`.
+ */
+export interface CommandRefusal {
+  message: string;
+  code: string;
+  data?: unknown;
+}
 
 /** A key chord that runs a command without the menu, e.g. { key: 't', alt: true }. */
 export interface KeyChord {
@@ -127,8 +164,11 @@ export interface CommandDefinition<Ctx> {
    * that an element around the focus names with `data-msui-scope`. Inside its scope it wins over a global command.
    */
   scope?: string;
-  /** Can it run now? A string says why not; the command stays listed, greyed. */
-  when?(ctx: Ctx): true | string;
+  /**
+   * Can it run now? A string says why not; the command stays listed, greyed. `{ message, code, data? }` says why for a
+   * program too: the menu shows `message`, a host's run is `blocked` with `detail` `{ code, data }` (commands §4.6).
+   */
+  when?(ctx: Ctx): true | string | CommandRefusal;
   /**
    * The arguments, as params. Without them, picking runs the command. Text, string selects, booleans and numbers read
    * inline as a sentence; the rest are its options (commands §3.4). They may follow the values: see `reshapes`.
@@ -154,8 +194,11 @@ export interface CommandDefinition<Ctx> {
    * `signal` aborts when the highlight moves (commands §4.5). Commands without params only.
    */
   count?(args: CommandArgs, ctx: Ctx, signal: AbortSignal): string | undefined | Promise<string | undefined>;
-  /** A last check across fields before running; a message blocks the run. */
-  check?(args: CommandArgs, ctx: Ctx): string | undefined;
+  /**
+   * A last check across fields before running; a message blocks the run. `{ message, code, data? }` as for `when`: a
+   * host's run is `invalid` with `detail` `{ code, data }` (commands §4.6).
+   */
+  check?(args: CommandArgs, ctx: Ctx): string | undefined | CommandRefusal;
   /** What a run may change, which decides what runs beside it (commands §2.4; default `commit`). */
   effect?: CommandEffect;
   /**
@@ -163,9 +206,17 @@ export interface CommandDefinition<Ctx> {
    * the command's own (a diff, an export's plan). In `run`'s order; `args` are a `CommandArgs`, typed `object` so a
    * definition may name its own args type.
    */
-  dryRun?(args: object, ctx: Ctx, signal: AbortSignal): unknown;
-  /** Runs it. Once `signal` aborts (an explicit cancel), settle promptly: reject, or finish if the effect landed. */
-  run(args: CommandArgs, ctx: Ctx, signal: AbortSignal): CommandResult | Promise<CommandResult>;
+  dryRun?(args: object, ctx: Ctx, signal: AbortSignal, options?: CommandRunOptions): unknown;
+  /**
+   * Runs it. Once `signal` aborts (an explicit cancel), settle promptly: reject, or finish if the effect landed. The
+   * manager passes `options` on every path (§4.6): the caller's `origin` and `gesture`, and an `onProgress` to report to.
+   */
+  run(
+    args: CommandArgs,
+    ctx: Ctx,
+    signal: AbortSignal,
+    options?: CommandRunOptions,
+  ): CommandResult | Promise<CommandResult>;
   /** An assistant may fill this command in from words; the instruction says what the values mean. */
   assist?: { instruction: string; answers?: boolean };
   /**

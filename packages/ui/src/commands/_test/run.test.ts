@@ -10,7 +10,14 @@ import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { State } from '@molstar/core/reactive';
 import { CommandManager } from '../manager.js';
-import type { CommandDefinition, CommandEffect, CommandFormats, CommandOutcome, CommandResult } from '../types.js';
+import type {
+  CommandDefinition,
+  CommandEffect,
+  CommandFormats,
+  CommandOutcome,
+  CommandResult,
+  CommandRunOptions,
+} from '../types.js';
 
 interface Ctx {
   log: string[];
@@ -118,6 +125,76 @@ describe('run(id, args, options)', () => {
     });
   });
 
+  it("a result's changed reaches the caller: false is nothing changed", async () => {
+    const { manager } = make([
+      { id: 't.same', title: 'Same', category: 'T', run: () => ({ changed: false }) },
+      { id: 't.new', title: 'New', category: 'T', run: () => ({ changed: true, undoable: true }) },
+    ]);
+    expect(await manager.run('t.same')).toEqual({ ok: true, result: { changed: false } });
+    expect(await manager.run('t.new')).toMatchObject({ ok: true, result: { changed: true, undoable: true } });
+  });
+
+  it('a command reads its origin', async () => {
+    let got: CommandRunOptions | undefined;
+    const { manager } = make([
+      {
+        id: 't.origin',
+        title: 'Origin',
+        category: 'T',
+        run: (_a, _c, signal, options) => {
+          got = options;
+          expect(options?.signal).toBe(signal);
+          return {};
+        },
+      },
+    ]);
+    await manager.run('t.origin', {}, { origin: 'link', gesture: 'drag-1' });
+    expect(got).toMatchObject({ origin: 'link', gesture: 'drag-1' });
+    expect(got?.dryRun).toBeUndefined();
+    // Every path passes options: a run without them still gets the manager's onProgress.
+    await manager.run('t.origin');
+    expect(got?.origin).toBeUndefined();
+    expect(typeof got?.onProgress).toBe('function');
+  });
+
+  it('progress reaches the caller and `runs`', async () => {
+    const { manager } = make([]);
+    let report: ((p: { current: number; max: number; label?: string }) => void) | undefined;
+    let finish = () => {};
+    manager.register([
+      {
+        id: 't.export',
+        title: 'Export',
+        category: 'T',
+        effect: 'output',
+        params: () => ({ tiles: PD.Numeric(4) }),
+        run: (_a, _c, _s, options) =>
+          new Promise<CommandResult>((resolve) => {
+            report = options?.onProgress;
+            finish = () => resolve({});
+          }),
+      },
+    ]);
+    const seen: unknown[] = [];
+    const r = manager.run('t.export', {}, { onProgress: (p) => seen.push(p) });
+    await tick();
+    report?.({ current: 1, max: 4, label: 'Tiles' });
+    expect(seen).toEqual([{ current: 1, max: 4, label: 'Tiles' }]);
+    expect(manager.runs.value[0].progress).toEqual({ current: 1, max: 4, label: 'Tiles' });
+    finish();
+    await r;
+    expect(manager.runs.value).toEqual([]);
+    // The menu's run reports to `runs` too.
+    const opened = manager.open('t.export', undefined, { tiles: 4 });
+    if (opened.kind !== 'form') throw new Error('expected a form');
+    const confirmed = opened.invocation.confirm();
+    await tick();
+    report?.({ current: 2, max: 4 });
+    expect(manager.runs.value[0].progress).toEqual({ current: 2, max: 4 });
+    finish();
+    await confirmed;
+  });
+
   it('an unknown command is not-found', async () => {
     const { manager } = make([load]);
     expect(await manager.run('data.nope')).toMatchObject({ ok: false, code: 'not-found' });
@@ -163,6 +240,59 @@ describe('run(id, args, options)', () => {
     expect(log()).toEqual([]);
   });
 
+  it("when and check may say why for a program: the outcome's detail, the menu's message", async () => {
+    const needs = { message: 'Needs a canvas.', code: 'app.command.needs-missing', data: { needs: ['canvas'] } };
+    const confirm = { message: 'Clearing loses 3 steps.', code: 'app.command.confirm-required' };
+    const { manager } = make([
+      { id: 't.image', title: 'Image', category: 'T', when: () => needs, run: () => ({}) },
+      {
+        id: 't.clear',
+        title: 'Clear…',
+        category: 'T',
+        params: () => ({ confirm: PD.Boolean(false) }),
+        check: (args) => (args.confirm ? undefined : confirm),
+        run: () => ({ message: 'Cleared' }),
+      },
+    ]);
+    // run: `when`'s object is `blocked`, `check`'s is `invalid`, each with its detail.
+    expect(await manager.run('t.image')).toEqual({
+      ok: false,
+      code: 'blocked',
+      message: 'Needs a canvas.',
+      detail: { code: 'app.command.needs-missing', data: { needs: ['canvas'] } },
+    });
+    expect(await manager.run('t.clear')).toEqual({
+      ok: false,
+      code: 'invalid',
+      message: 'Clearing loses 3 steps.',
+      detail: { code: 'app.command.confirm-required' },
+    });
+    expect(await manager.run('t.clear', { confirm: true })).toMatchObject({ ok: true, message: 'Cleared' });
+    // describe: the message as the reason, the object as the detail.
+    expect(manager.describe('t.image')).toEqual({ available: false, reason: 'Needs a canvas.', detail: needs });
+    // The menu greys and explains with the message.
+    expect(manager.blocked(manager.get('t.image')!)).toBe('Needs a canvas.');
+    expect(manager.query('image').matches[0]).toMatchObject({ blocked: 'Needs a canvas.' });
+    expect(manager.open('t.image')).toEqual({ kind: 'blocked', reason: 'Needs a canvas.' });
+    // The invocation shows check's message.
+    const opened = manager.open('t.clear', undefined, { confirm: false });
+    if (opened.kind !== 'form') throw new Error('expected a form');
+    await opened.invocation.confirm();
+    expect(opened.invocation.state.value.error?.message).toBe('Clearing loses 3 steps.');
+  });
+
+  it('when returning a bare object without a message does not compile', () => {
+    const bad: CommandDefinition<Ctx> = {
+      id: 't.bad',
+      title: 'Bad',
+      category: 'T',
+      // @ts-expect-error `when` answers true, a string or { message, code, data? }
+      when: () => ({ code: 'x' }),
+      run: () => ({}),
+    };
+    expect(bad.id).toBe('t.bad');
+  });
+
   it('a dry run returns what would change and changes nothing', async () => {
     const { manager, outcomes, log } = make([load]);
     const r = await manager.run('data.load', { entry: '4hhb' }, { dryRun: true });
@@ -172,6 +302,26 @@ describe('run(id, args, options)', () => {
     const plain: CommandDefinition<Ctx> = { id: 't.plain', title: 'Plain', category: 'T', run: () => ({}) };
     manager.register([plain]);
     expect(await manager.run('t.plain', {}, { dryRun: true })).toMatchObject({ code: 'invalid' });
+  });
+
+  it('a dry run reads the origin from its options', async () => {
+    let got: CommandRunOptions | undefined;
+    const { manager } = make([
+      {
+        id: 't.plan',
+        title: 'Plan',
+        category: 'T',
+        dryRun: (_a, _c, signal, options) => {
+          got = options;
+          expect(options?.signal).toBe(signal);
+          return 'plan';
+        },
+        run: () => ({}),
+      },
+    ]);
+    expect(await manager.run('t.plan', {}, { dryRun: true, origin: 'link' })).toMatchObject({ value: 'plan' });
+    expect(got?.origin).toBe('link');
+    expect(got?.dryRun).toBeUndefined();
   });
 
   it('aborting the signal before the effect lands returns aborted', async () => {
@@ -555,6 +705,95 @@ describe('args', () => {
     expect(await manager.run('t.view', { camera: { radius: 30 } })).toMatchObject({
       code: 'invalid',
       field: 'camera.radius',
+    });
+  });
+});
+
+describe('args of every kind (EC-246)', () => {
+  const kinds = {
+    color: PD.Color(0xff0000 as never),
+    position: PD.Vec3([0, 0, 0] as never, { min: -10, max: 10 }),
+    range: PD.Interval([0, 1], { min: 0, max: 5 }),
+    transform: PD.Mat4(new Array(16).fill(0) as never),
+    theme: PD.MappedStatic('uniform', {
+      uniform: PD.Group({ value: PD.Numeric(1, { min: 0, max: 1 }) }),
+      scale: PD.Group({ steps: PD.Numeric(3, { min: 2, max: 9 }) }),
+    }),
+    size: PD.Conditioned(
+      1,
+      { small: PD.Numeric(1, { min: 0, max: 2 }), large: PD.Numeric(5, { min: 2, max: 10 }) },
+      (v) => (v < 2 ? 'small' : 'large'),
+      (v) => v,
+    ),
+    marks: PD.ObjectList({ label: PD.Text('a'), weight: PD.Numeric(1, { min: 0, max: 3 }) }, (e) => e.label),
+    palette: PD.ColorList({ kind: 'interpolate', colors: [0x000000 as never, 0xffffff as never] }),
+    grp: PD.Group({ n: PD.Numeric(1) }),
+  };
+  let got: Record<string, unknown> | undefined;
+  const command: CommandDefinition<Ctx> = {
+    id: 't.kinds',
+    title: 'Kinds',
+    category: 'T',
+    params: () => kinds,
+    run: (args) => {
+      got = args as Record<string, unknown>;
+      return {};
+    },
+  };
+
+  it('values that fit run: colors, vectors, a mapped union, a conditioned value, lists', async () => {
+    const { manager } = make([command]);
+    const args = {
+      color: 0x00ff00,
+      position: [1, 2, 3],
+      range: [1, 4],
+      transform: new Array(16).fill(1),
+      theme: { name: 'scale', params: { steps: 5 } },
+      size: 7,
+      marks: [{ label: 'x', weight: 2 }],
+      palette: { kind: 'set', colors: [0x112233, [0x445566, 0.5]] },
+    };
+    expect(await manager.run('t.kinds', args)).toMatchObject({ ok: true });
+    expect(got).toMatchObject(args);
+  });
+
+  it.each([
+    ['a color out of range', { color: 0x1000000 }, 'color'],
+    ['a color as text', { color: 'red' }, 'color'],
+    ['a vector of two', { position: [1, 2] }, 'position'],
+    ['a vector out of its range', { position: [1, 2, 30] }, 'position'],
+    ['an interval out of its range', { range: [0, 9] }, 'range'],
+    ['a matrix of the wrong size', { transform: [1, 0, 0, 1] }, 'transform'],
+    ['a mapped name not among its options', { theme: { name: 'rainbow', params: {} } }, 'theme.name'],
+    ["a mapped name's params out of range", { theme: { name: 'scale', params: { steps: 1 } } }, 'theme.params.steps'],
+    ["a mapped param's unknown key", { theme: { name: 'uniform', params: { steps: 1 } } }, 'theme.params.steps'],
+    ['a mapped value with an unknown key', { theme: { name: 'uniform', value: 1 } }, 'theme.value'],
+    ['a conditioned value out of its condition', { size: 20 }, 'size'],
+    ['a list that is not one', { marks: { label: 'x' } }, 'marks'],
+    ["a list item's value out of range", { marks: [{ label: 'x', weight: 9 }] }, 'marks[0].weight'],
+    ["a list item's unknown key", { marks: [{ label: 'x', colour: 1 }] }, 'marks[0].colour'],
+    ['a color list of another kind', { palette: { kind: 'ramp', colors: [] } }, 'palette.kind'],
+    ['a color list with a bad entry', { palette: { kind: 'set', colors: [0x112233, 'red'] } }, 'palette.colors[1]'],
+    ['a group given a number', { grp: 5 }, 'grp'],
+    ['a group given a list', { grp: [1] }, 'grp'],
+  ])('%s is invalid, naming its field and what it takes (EC-246)', async (_title, args, field) => {
+    const { manager } = make([command]);
+    const r = await manager.run('t.kinds', args);
+    expect(r).toMatchObject({ ok: false, code: 'invalid', field });
+    expect(r.ok ? 0 : r.allowed?.length).toBeGreaterThan(0);
+  });
+
+  it("a mapped value without params takes its name's defaults; partial params merge over them", async () => {
+    const { manager } = make([command]);
+    await manager.run('t.kinds', { theme: { name: 'scale' } });
+    expect(got?.theme).toEqual({ name: 'scale', params: { steps: 3 } });
+    await manager.run('t.kinds', { theme: { params: {} } });
+    expect(got?.theme).toEqual({ name: 'uniform', params: { value: 1 } });
+    await manager.run('t.kinds', { theme: { name: 'scale', params: {} } });
+    expect(got?.theme).toEqual({ name: 'scale', params: { steps: 3 } });
+    expect(await manager.run('t.kinds', { theme: { params: { steps: 4 } } })).toMatchObject({
+      code: 'invalid',
+      field: 'theme.params.steps',
     });
   });
 });

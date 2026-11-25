@@ -13,6 +13,7 @@ import { checkFormat } from './format.js';
 import { errorMessage, InvocationModel } from './invocation-model.js';
 import { isNumeric, isReadable, nextEmpty, readNumber } from './sentence.js';
 import type { CommandFormat, CommandResult } from './types.js';
+import { refusalOf } from './validate.js';
 
 export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
   /** Stops a running assist. */
@@ -167,7 +168,11 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       // A lane run waits for its turn (commands §4.7); it then runs with the context as it is.
       const turn = this.init.onRun?.(run.signal);
       if (turn) await turn;
-      result = (await this.command.run(this.args(), turn ? this.init.context.value : ctx, run.signal)) ?? {};
+      result =
+        (await this.command.run(this.args(), turn ? this.init.context.value : ctx, run.signal, {
+          ...this.init.runOptions,
+          signal: run.signal,
+        })) ?? {};
     } catch (e) {
       failed = true;
       failure = e;
@@ -283,8 +288,8 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       }
     }
     try {
-      const problem = this.command.check?.(this.args(), ctx);
-      return problem ? { message: problem } : undefined;
+      const problem = refusalOf(this.command.check?.(this.args(), ctx));
+      return problem ? { message: problem.message } : undefined;
     } catch (e) {
       return { message: errorMessage(e) };
     }
