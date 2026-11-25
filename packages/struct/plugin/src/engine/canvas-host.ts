@@ -1,0 +1,74 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import type { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
+import type { ExternalModules, HeadlessScreenshotHelper } from '@molstar/plugin-headless/screenshot';
+
+/**
+ * A canvas host (plugin › Ports, `options.canvas`): what `attachCanvas` is given, the DOM canvas the viewer mounts or
+ * the headless renderer in Node. It makes the engine's canvas when a view is attached; the view disposes it.
+ */
+export interface CanvasHost {
+  readonly kind: 'dom' | 'headless';
+  readonly size: ReadonlyState<readonly [w: number, h: number]>;
+  /** Makes the canvas the engine draws on. */
+  create(): Promise<HostedCanvas>;
+}
+
+export interface HostedCanvas {
+  readonly canvas3d: Canvas3D;
+  readonly context: Canvas3DContext;
+  /** The headless renderer, for images (the image path). */
+  readonly renderer?: HeadlessScreenshotHelper;
+  dispose(): void;
+}
+
+export interface HeadlessCanvasHostOptions {
+  readonly width?: number;
+  readonly height?: number;
+  /**
+   * The native modules (`gl`; `webgpu` for that backend). Default: `gl` loaded on `create` (the optional peer of
+   * `@molstar/plugin-headless`); its absence rejects with the module's install hint.
+   */
+  readonly modules?: ExternalModules;
+  readonly backend?: 'webgl' | 'webgpu';
+}
+
+/**
+ * The headless renderer as a canvas host, for images in Node: nothing of it is imported until a view is attached, so
+ * a plugin that never asks for it never loads `gl`.
+ */
+export function headlessCanvasHost(options?: HeadlessCanvasHostOptions): CanvasHost {
+  const width = options?.width ?? 640;
+  const height = options?.height ?? 480;
+  return {
+    kind: 'headless',
+    size: new State<readonly [number, number]>([width, height]).asReadonly,
+    async create() {
+      const [{ HeadlessScreenshotHelper }, { loadNativeModule }] = await Promise.all([
+        import('@molstar/plugin-headless/screenshot'),
+        import('@molstar/plugin-headless/native'),
+      ]);
+      const modules: ExternalModules = options?.modules ?? { gl: loadNativeModule('gl') };
+      const renderer = await HeadlessScreenshotHelper.create(
+        modules,
+        { width, height },
+        { backend: options?.backend ?? 'webgl' },
+      );
+      const context = renderer.canvas3dContext!;
+      return {
+        canvas3d: renderer.canvas3d,
+        context,
+        renderer,
+        dispose() {
+          renderer.canvas3d.dispose();
+          context.dispose();
+        },
+      };
+    },
+  };
+}
