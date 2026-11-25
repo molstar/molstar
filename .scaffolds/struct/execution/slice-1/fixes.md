@@ -19,5 +19,8 @@
   anchor's tip shows at once (kind: look). The rule: ux-principles.md, section 6. Done when: tests with fake timers, "a
   tip shown moves to the next item at once", "after the grace the first tip waits again", "focus from the keyboard keeps
   its own rule"; the tooltip stories checked in a visible pane.
+- **plugin.api's count depends on order** (SECSTORE's shuffled run, 2026-11-25, `packages/struct/plugin`).
+  `src/_test/api.test.ts` expects `count: 1`, which holds only in file order; fails with `--sequence.shuffle
+  --sequence.seed=1795632797636` (CORE's test, untouched by the lane). Done when: green under that seed and three more.
 
 ## Fixed
