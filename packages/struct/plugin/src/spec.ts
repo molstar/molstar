@@ -19,6 +19,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { EngineDataChange } from './engine/bridge.js';
 import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
+import type { StructMenuContribution } from './commands/menu-formats.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
@@ -189,6 +190,8 @@ export interface StructFeature {
   readonly formats?: readonly StructFormat[];
   /** Its load actions (plugin › Loading › Actions): Home's wells after the built-ins, in composition order. */
   readonly loadActions?: readonly LoadAction[];
+  /** Its command menu contributions (plugin › Commands › Menu): field formats, prefixes. */
+  readonly menu?: StructMenuContribution;
 }
 
 /**

@@ -19,6 +19,8 @@ import { BehaviorRegistry, paramsProblem } from './behaviors/registry.js';
 import type { CommandRunEvent, StructBehaviors } from './behaviors/types.js';
 import { toDefinition } from './commands/adapter.js';
 import { createApi } from './commands/api.js';
+import { menuFormats } from './commands/menu-formats.js';
+import { MenuGroups } from './commands/menu-groups.js';
 import { CommandRunner, type RunFrame, type RunObserver } from './commands/runner.js';
 import type { StructApi, StructCommandManager } from './commands/table.js';
 import type { RunScope, StructCommand, StructCommandContext, StructModels } from './commands/types.js';
@@ -117,6 +119,8 @@ export interface StructPluginInternals extends StructPlugin {
   /** The pointer and key input: the viewer forwards its surfaces' gestures and keys here. */
   readonly input: StructInput;
   readonly streams: StructEventStreams;
+  /** The command menu's groups: shown from `min` commands (the menu model sets it, plugin › Commands › Menu). */
+  readonly menuGroups: MenuGroups;
 }
 
 function featureFailed(part: StructFeature, e: unknown): never {
@@ -261,7 +265,8 @@ export async function createStructPlugin(
     const context = new State<StructCommandContext>({ models: models as unknown as StructModels, targets });
     const manager = new CommandManager<StructCommandContext>({
       context,
-      formats: { get: () => undefined },
+      // the command menu's formats port (plugin › Commands › Menu): `target`, then the parts'
+      formats: menuFormats(eager),
       groupHooks: runner.groupHooks,
     });
     // `context` and `views` are plain states: nothing to stop once what feeds them is (a core `State` has no dispose).
@@ -472,7 +477,6 @@ export async function createStructPlugin(
     }
     // Kept past `dispose`: a run of a disposed plugin is refused with `struct.plugin.disposed` (the runner's).
     manager.register(definitions);
-    for (const part of eager) if (part.groups?.length) undo.push(manager.registerGroups(part.groups));
 
     for (const part of eager) {
       let dispose: undefined | FeatureDisposal;
@@ -483,6 +487,11 @@ export async function createStructPlugin(
       }
       if (dispose) undo.push(dispose);
     }
+
+    // The menu's groups (plugin › Commands › Menu), after every part's own lazy commands, so a read makes those first.
+    const menuGroups = new MenuGroups(manager);
+    undo.push(() => menuGroups.dispose());
+    menuGroups.set(eager.flatMap((part) => part.groups ?? []));
 
     // The composed behaviors, after every feature's wiring (plugin › Behaviors › Composed): the person's kept layer
     // read first, then each in order; one whose override's params its params refuse fails creation.
@@ -565,6 +574,7 @@ export async function createStructPlugin(
       registry,
       input,
       streams,
+      menuGroups,
     };
     return plugin;
   } catch (e) {

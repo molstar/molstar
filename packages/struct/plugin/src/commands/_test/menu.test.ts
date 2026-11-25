@@ -1,0 +1,183 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { CommandFormat, CommandMenuPrefix } from '@molstar/ui/commands/types';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { StructPluginInternals } from '../../plugin.js';
+import type { StructFeature } from '../../spec.js';
+import { testStructPlugin } from '../../testing.js';
+import { createStructMenu } from '../menu.js';
+import { TargetFormat } from '../menu-formats.js';
+import type { StructCommand, StructCommandContext } from '../types.js';
+
+// The command menu's model (plugin › Commands › Menu): the formats port, the groups from `groupMin`, the prefixes and
+// the forms by id. One plugin for the file.
+
+const command = (id: string, group?: string, extra: Partial<StructCommand> = {}): StructCommand => ({
+  id,
+  title: id,
+  category: 'Test',
+  effect: 'read',
+  ...(group ? { group } : {}),
+  run: async (args) => ({ data: args }),
+  ...extra,
+});
+
+const color: CommandFormat<StructCommandContext> = {
+  check: (text) => (/^#[0-9a-f]{6}$/i.test(text) ? { ok: true, value: text } : { ok: false, message: 'Not a color' }),
+  complete: () => [{ value: '#ff0000', label: 'red' }],
+};
+
+const prefix = (char: string, title: string): CommandMenuPrefix => ({ char, title, items: () => [] });
+
+const Menus: StructFeature = {
+  id: 'menu-test',
+  title: 'Menu test',
+  commands: () => [
+    command('menu-test.pick', undefined, {
+      params: () => ({ target: PD.Text(''), color: PD.Text('#000000') }),
+      fields: { target: { format: 'target' }, color: { format: 'color' } },
+    }),
+    command('menu-test.a', 'menu-test.big'),
+    command('menu-test.b', 'menu-test.big'),
+    command('menu-test.c', 'menu-test.inner'),
+    command('menu-test.d', 'menu-test.small'),
+    command('menu-test.e', 'menu-test.small'),
+  ],
+  groups: [
+    { id: 'menu-test.big', title: 'Big' },
+    // a subgroup's commands count for its parent too
+    { id: 'menu-test.inner', title: 'Inner', parent: 'menu-test.big' },
+    { id: 'menu-test.small', title: 'Small' },
+    {
+      id: 'menu-test.mode',
+      title: 'Mode',
+      shared: { name: 'mode', title: 'Mode', options: [['a', 'A']], default: 'a' },
+    },
+  ],
+  menu: {
+    formats: { color },
+    prefixes: () => [prefix('@', 'Nodes')],
+  },
+};
+
+const Second: StructFeature = {
+  id: 'menu-second',
+  title: 'Second',
+  menu: { prefixes: () => [prefix('@', 'Other nodes'), prefix('#', 'Snapshots')] },
+};
+
+const Throwing: StructFeature = {
+  id: 'menu-throwing',
+  title: 'Throwing',
+  menu: {
+    prefixes: () => {
+      throw new Error('no list');
+    },
+  },
+};
+
+let plugin: StructPluginInternals;
+beforeAll(async () => {
+  plugin = (await testStructPlugin({ features: [Menus, Second, Throwing] })) as StructPluginInternals;
+});
+afterAll(() => plugin.dispose());
+
+const ctx = () => plugin.commands.context.value;
+// a read through the manager makes the lazy groups (`@molstar/ui` commands §4.2), as the menu's browsing does
+const groupIds = () => {
+  plugin.commands.children(undefined);
+  return plugin.commands.groups.value.map((g) => g.id);
+};
+/** The sources of the issues `which` keeps (the issues of creation's open: a repeated one listed once). */
+const said = (which: (code: string) => boolean) =>
+  plugin.issues.value
+    .filter((e) => which(e.code))
+    .map((e) => e.source)
+    .sort();
+
+describe('the formats port', () => {
+  it('F-CMD-8: `run` reads a target field through the target reader; a broken query is `invalid` on its field', async () => {
+    expect(await plugin.commands.run('menu-test.pick', { target: 'protein' })).toMatchObject({ ok: true });
+    expect(await plugin.commands.run('menu-test.pick', { target: 'A:12-40' })).toMatchObject({ ok: true });
+    const broken = await plugin.commands.run('menu-test.pick', { target: '(sel.atom.atoms' });
+    expect(broken).toMatchObject({ ok: false, code: 'invalid', field: 'target' });
+  });
+
+  it("a part's format is the same port: `run` checks it, the sentence completes it", async () => {
+    expect(await plugin.commands.run('menu-test.pick', { target: 'all', color: 'blue' })).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      field: 'color',
+      message: 'Not a color',
+    });
+    const invocation = plugin.commands.open('menu-test.pick');
+    expect(invocation.kind).toBe('form');
+    if (invocation.kind !== 'form') return;
+    invocation.invocation.focus('color');
+    expect(invocation.invocation.choices.value?.items.map((c) => c.value)).toContain('#ff0000');
+    plugin.commands.close();
+  });
+
+  it('target completions: the live words, the keywords, examples to fill on an empty field', () => {
+    const empty = TargetFormat.complete('', ctx());
+    expect(empty.map((c) => c.value).slice(0, 3)).toEqual(['selection', 'focus', 'all']);
+    expect(empty.filter((c) => c.fill).map((c) => c.value)).toEqual(['A:12-40', 'A:12-40.CA']);
+    const lig = TargetFormat.complete('lig', ctx());
+    expect(lig[0]).toMatchObject({ value: 'ligand' });
+    expect(TargetFormat.complete('zzzz', ctx())).toEqual([]);
+    expect(TargetFormat.hint?.(ctx())).toContain('A:12-40');
+  });
+
+  it('a target check: a reading is ok as typed, an empty text and a broken query say why', () => {
+    expect(TargetFormat.check(' ligand ', ctx())).toEqual({ ok: true, value: 'ligand' });
+    expect(TargetFormat.check('', ctx())).toMatchObject({ ok: false });
+    expect(TargetFormat.check('(sel.atom.atoms', ctx())).toMatchObject({ ok: false });
+  });
+
+  it('a format named twice fails creation, naming both owners', async () => {
+    const twice: StructFeature = { id: 'menu-twice', title: 'Twice', menu: { formats: { target: color } } };
+    await expect(testStructPlugin({ features: [twice] })).rejects.toMatchObject({
+      code: 'struct.compose.duplicate-format',
+      data: { name: 'target', owners: ['core', 'menu-twice'] },
+    });
+  });
+});
+
+describe('groups, prefixes and forms', () => {
+  it('F-CMD-2: a group only for three or more commands at any depth (a shared argument keeps its group)', () => {
+    expect(groupIds()).toEqual(['menu-test.big', 'menu-test.mode']);
+    const top = plugin.commands.children(undefined).commands.map((m) => m.command.id);
+    // a group too small to show: its commands browse as ungrouped ones
+    expect(top).toEqual(expect.arrayContaining(['menu-test.d', 'menu-test.e']));
+    expect(top).not.toContain('menu-test.a');
+  });
+
+  it('the menu model sets the minimum and puts it back when disposed', () => {
+    const menu = createStructMenu(plugin, { groupMin: 0 });
+    expect(groupIds()).toEqual(['menu-test.big', 'menu-test.inner', 'menu-test.small', 'menu-test.mode']);
+    menu.dispose();
+    expect(groupIds()).toEqual(['menu-test.big', 'menu-test.mode']);
+  });
+
+  it("F-CMD-9: prefixes are the parts' then the host's; a taken char is said and left out, a throw too", () => {
+    const menu = createStructMenu(plugin, { prefixes: [prefix('#', 'Host snapshots'), prefix('pymol ', 'PyMOL')] });
+    expect(menu.prefixes.map((p) => `${p.char} ${p.title}`)).toEqual(['@ Nodes', '# Snapshots', 'pymol  PyMOL']);
+    expect(said((c) => c === 'struct.menu.prefix-taken')).toEqual(['host', 'menu-second']);
+    expect(said((c) => c === 'struct.menu.prefix-failed')).toEqual(['menu-throwing']);
+    menu.dispose();
+  });
+
+  it('F-CMD-4: a command’s own form by id, found only while the command is registered', () => {
+    const menu = createStructMenu(plugin, { forms: { 'menu-test.pick': 'pick-form', 'gone.command': 'nothing' } });
+    expect(menu.formOf('menu-test.pick')).toBe('pick-form');
+    expect(menu.formOf('gone.command')).toBeUndefined();
+    expect(menu.formOf('toString')).toBeUndefined();
+    expect(menu.formIds()).toEqual(['menu-test.pick']);
+    menu.dispose();
+  });
+});

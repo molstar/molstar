@@ -371,6 +371,24 @@ A run returns ui's `RunOutcome` (`StructResult`), never thrown; a failure's spec
 coded error's `code`, with its `data`), cataloged in plugin › Codes. A need missing is `blocked`
 (`struct.command.needs-missing`). _CMD completes this section._
 
+### Menu
+
+The command menu's model, DOM-free; `@molstar/ui`'s `CommandMenu` draws it (`src/commands/menu*.ts`).
+
+- **The formats port** is the manager's (`menuFormats`): `target` built in (the target reader: the live words, named
+  selections, the composed keywords by fuzzy match, two addresses to fill on an empty field; a text the reader refuses,
+  a broken query with its position, is `invalid` on its field, for `run` and the sentence alike), then each part's
+  `menu.formats`; a name twice fails creation (`struct.compose.duplicate-format`). Why one port: `run` checks what the
+  sentence completes.
+- **Groups** are the parts' `groups`, registered as a lazy contribution (`MenuGroups`) after every part's own: a group
+  is shown only while it holds `groupMin` commands at any depth (3, the viewer's `menu.groupMin`; 0 shows all), made
+  again on the next read after the commands change; a smaller group's commands browse as ungrouped ones. A group with a
+  shared argument always stays (its argument needs it).
+- **`createStructMenu(plugin, { groupMin?, prefixes?, forms? })`** (`@molstar/struct-plugin/commands/menu`, apart from
+  the main entry): the prefixes, the parts' `menu.prefixes(ctx)` then the host's, a char once (a later one
+  `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out); a command's own form by id, opaque
+  (the viewer's view), found only while its command is registered; `dispose` puts the groups' minimum back.
+
 ### Links
 
 - A link and a snapshot's on-load commands run as origin `link`; only commands flagged `safe` run, and
@@ -665,6 +683,9 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.label.slow`                     | issue     | Label line "{id}" over {budget} ms {times} times: off for this session  | a label provider past `config.interaction.labels.budgetMs` three hovers in a row                                               |
 | `struct.pointer.hover-taken`            | issue     | "{owner}" cannot take the hover: "{by}" has it                          | a second hover sink registered with the pointer input: refused, the first keeps it                                             |
 | `struct.label.threw`                    | issue     | The label line "{id}" failed: {message}                                 | a label provider threw: its line is left out of that hover, said once per provider                                             |
+| `struct.compose.duplicate-format`       | error     | The field format "{name}" is given by "{a}" and "{b}"                   | creation: two parts' `menu.formats` (or a part's and the built-in `target`) name one format                                    |
+| `struct.menu.prefix-taken`              | issue     | The menu prefix "{char}" of "{owner}" is left out: "{by}" has it        | the menu model made with a part's or the host's prefix whose char an earlier one took                                          |
+| `struct.menu.prefix-failed`             | issue     | The menu prefixes of "{owner}" failed: {message}                        | a part's `menu.prefixes` threw while the menu model was made: its prefixes are left out                                        |
 
 ## Errors
 

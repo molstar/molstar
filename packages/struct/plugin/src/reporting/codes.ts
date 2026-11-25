@@ -876,6 +876,25 @@ export const InteractionCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The command menu, keys and tasks (plugin › Commands › Menu, plugin › Keys, plugin › Reporting › Tasks). */
+export const CommandSurfaceCodes = {
+  'struct.compose.duplicate-format': {
+    class: 'error',
+    message: 'The field format "{name}" is given by "{a}" and "{b}"',
+    when: "creation: two parts' `menu.formats` (or a part's and the built-in `target`) name one format",
+  },
+  'struct.menu.prefix-taken': {
+    class: 'issue',
+    message: 'The menu prefix "{char}" of "{owner}" is left out: "{by}" has it',
+    when: "the menu model made with a part's or the host's prefix whose char an earlier one took",
+  },
+  'struct.menu.prefix-failed': {
+    class: 'issue',
+    message: 'The menu prefixes of "{owner}" failed: {message}',
+    when: "a part's `menu.prefixes` threw while the menu model was made: its prefixes are left out",
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -892,6 +911,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...BehaviorCodes,
   ...DataCodes,
   ...InteractionCodes,
+  ...CommandSurfaceCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */
