@@ -1,0 +1,213 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { checkConformance } from '../../../commands/conformance.js';
+import type { ManualClock } from '../../../engine/ports.js';
+import { clearScene, load1cbs, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { type SavedFile, sessionCodecs } from '../../../session/index.js';
+import { sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
+
+// The story (plugin › Session › Snapshots): its list edits are saved, not undone; applying and playing are viewing,
+// on the clock port.
+let p: SceneTestPlugin;
+let clock: ManualClock;
+let one: Awaited<ReturnType<typeof load1cbs>>;
+beforeAll(async () => {
+  p = await sessionTestPlugin();
+  clock = p.plugin.host.clock as ManualClock;
+});
+afterAll(() => p.dispose());
+beforeEach(async () => {
+  await p.run('snapshot.stop');
+  await p.run('session.clear', { confirm: true });
+  await clearScene(p.engine);
+  one = await load1cbs(p.engine);
+});
+
+const keys = () => p.models.snapshots.steps.value.map((s) => s.key);
+const hidden = () => !!p.engine.state.data.cells.get(one.cartoon)?.state.isHidden;
+
+describe('the story', () => {
+  it('add keys a step from its title, includes data, scene and camera, and is no undo step', async () => {
+    const steps = p.models.history.steps.value.length;
+    const r = await p.run<{ key: string }>('snapshot.add', { title: 'Binding site' });
+    expect(r.data).toEqual({ key: 'binding-site' });
+    await p.run('snapshot.add', { title: 'Binding site' });
+    expect(keys()).toEqual(['binding-site', 'binding-site-2']);
+    expect(p.models.snapshots.steps.value[0]).toMatchObject({ title: 'Binding site', include: ['data', 'scene', 'camera'] });
+    expect(p.models.history.steps.value.length).toBe(steps);
+  });
+
+  it('apply shows a step: viewing (no undo step), the step current', async () => {
+    await p.run('snapshot.add', { title: 'shown' });
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
+    await p.run('snapshot.add', { title: 'hidden' });
+    const steps = p.models.history.steps.value.length;
+    await p.run('snapshot.apply', { key: 'shown' });
+    expect(hidden()).toBe(false);
+    expect(p.models.snapshots.current.value).toBe('shown');
+    await p.run('snapshot.next');
+    expect(hidden()).toBe(true);
+    await p.run('snapshot.previous');
+    expect(hidden()).toBe(false);
+    expect(p.models.history.steps.value.length).toBe(steps);
+    await expect(p.run('snapshot.apply', { key: 'nope' })).rejects.toMatchObject({ code: 'struct.snapshot.not-found' });
+  });
+
+  it('remove, then restore within config.snapshot.restoreMs puts it back where it was', async () => {
+    for (const t of ['a', 'b', 'c']) await p.run('snapshot.add', { title: t });
+    await p.run('snapshot.remove', { key: 'b' });
+    expect(keys()).toEqual(['a', 'c']);
+    expect(p.models.snapshots.lastRemoved.value?.key).toBe('b');
+    await p.run('snapshot.restore-removed');
+    expect(keys()).toEqual(['a', 'b', 'c']);
+    await expect(p.run('snapshot.restore-removed')).rejects.toMatchObject({ code: 'struct.snapshot.nothing-removed' });
+  });
+
+  it('move, rename, describe, set a duration; a key renamed with its links in every description', async () => {
+    await p.run('snapshot.add', { title: 'a', description: 'Go to [b](#b) or [b again](!apply-snapshot=b)' });
+    await p.run('snapshot.add', { title: 'b' });
+    await p.run('snapshot.move', { key: 'b', to: 0 });
+    expect(keys()).toEqual(['b', 'a']);
+    expect((await p.run('snapshot.move', { key: 'b', to: 0 })).changed).toBe(false);
+    await p.run('snapshot.rename', { key: 'a', title: 'First' });
+    await p.run('snapshot.set-key', { key: 'b', to: 'site' });
+    expect(keys()).toEqual(['site', 'a']);
+    expect(p.models.snapshots.steps.value[1]).toMatchObject({
+      title: 'First',
+      description: 'Go to [b](#site) or [b again](!apply-snapshot=site)',
+    });
+    await expect(p.run('snapshot.set-key', { key: 'site', to: 'a' })).rejects.toMatchObject({ code: 'struct.snapshot.key-taken' });
+    await expect(p.run('snapshot.set-key', { key: 'site', to: 'a b' })).rejects.toMatchObject({ code: 'struct.snapshot.invalid-key' });
+    await p.run('snapshot.set-description', { key: 'site', description: 'The site' });
+    await p.run('snapshot.set-duration', { key: 'site', ms: 400 });
+    expect(p.models.snapshots.steps.value[0]).toMatchObject({ description: 'The site', durationMs: 400 });
+    await expect(p.run('snapshot.set-duration', { ms: -1 })).rejects.toMatchObject({ code: 'struct.snapshot.invalid-duration' });
+  });
+
+  it('play steps on the clock: each step shows for its duration, then the next; stop ends it', async () => {
+    await p.run('snapshot.add', { title: 'shown' });
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
+    await p.run('snapshot.add', { title: 'hidden' });
+    await p.run('snapshot.set-duration', { key: 'shown', ms: 100 });
+    await p.run('snapshot.play', { restart: true });
+    expect(p.models.snapshots.playing.value).toBe(true);
+    expect(p.models.snapshots.current.value).toBe('shown');
+    clock.step(16);
+    clock.step(50);
+    await p.settle();
+    expect(p.models.snapshots.current.value).toBe('shown');
+    clock.step(60);
+    await p.settle();
+    expect(p.models.snapshots.current.value).toBe('hidden');
+    expect(hidden()).toBe(true);
+    await p.run('snapshot.stop');
+    expect(p.models.snapshots.playing.value).toBe(false);
+    expect(clock.pendingFrames).toBe(0);
+  });
+
+  it('a transition plays its frames on the clock and ends', async () => {
+    await p.run('snapshot.add', { title: 't' });
+    const data = p.engine.state.data.getSnapshot();
+    await p.run('snapshot.set-transition', { key: 't', transition: { frames: [{ durationInMs: 50, data }, { durationInMs: 50, data }] } });
+    expect(p.models.snapshots.steps.value[0].transition).toBe(true);
+    expect((await p.run('snapshot.play-transition', { key: 't' })).changed).not.toBe(false);
+    expect(p.models.snapshots.transitionPlaying.value).toBe(true);
+    clock.step(16);
+    clock.step(200);
+    await p.settle();
+    expect(p.models.snapshots.transitionPlaying.value).toBe(false);
+  });
+
+  it('clear asks first; a command needing a step is blocked without one', async () => {
+    await expect(p.run('snapshot.next')).rejects.toMatchObject({ code: 'struct.snapshot.none' });
+    await p.run('snapshot.add', { title: 'a' });
+    await expect(p.run('snapshot.clear')).rejects.toMatchObject({ code: 'struct.snapshot.confirm-required' });
+    await p.run('snapshot.clear', { confirm: true });
+    expect(keys()).toEqual([]);
+  });
+
+  it('steps are saved as patches over the data level and open again, the current step with them', async () => {
+    await p.run('snapshot.add', { title: 'shown' });
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
+    await p.run('snapshot.add', { title: 'hidden', include: ['data'] });
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: true });
+    const file = (await p.run<SavedFile>('session.save')).data!;
+    const text = sessionCodecs.sexpr.print(await treeOf(file.bytes));
+    expect(text).toContain('(step hidden');
+    expect(text).toContain(':form patch');
+    await p.run('session.clear', { confirm: true });
+    expect(keys()).toEqual([]);
+    await p.run('session.open', { file: { name: file.name, bytes: file.bytes } });
+    expect(keys()).toEqual(['shown', 'hidden']);
+    expect(p.models.snapshots.steps.value[1].include).toEqual(['data']);
+    expect(p.models.snapshots.current.value).toBe('hidden');
+    await p.run('snapshot.apply', { key: 'hidden' });
+    expect(hidden()).toBe(true);
+  });
+
+  it('a step whose patch no longer applies to its base is said stale', async () => {
+    await p.run('snapshot.add', { title: 's' });
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
+    await p.run('snapshot.add', { title: 't' });
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: true });
+    const tree = await treeOf((await p.run<SavedFile>('session.save')).data!.bytes);
+    const json = JSON.parse(sessionCodecs.json.encode(tree));
+    const t = json.children.find((c: { kind: string }) => c.kind === 'snapshots').children[1];
+    t.params.patch.params.base = 'not-the-base';
+    const r = await p.run<{ issues: { code: string }[] }>('session.open', {
+      file: { name: 's.molsx', bytes: await rezip(p, (await p.run<SavedFile>('session.save')).data!, JSON.stringify(json)) },
+    });
+    expect(r.data!.issues.map((i) => i.code)).toContain('struct.session.stale-step');
+  });
+
+  it('every snapshot and session command conforms: params, when, results, effect, undo', async () => {
+    await p.run('snapshot.add', { title: 'a' });
+    await p.run('snapshot.add', { title: 'b' });
+    const file = (await p.run<SavedFile>('session.save')).data!;
+    const cases: Record<string, object> = {
+      'snapshot.add': { title: 'c' },
+      'snapshot.retake': { key: 'a' },
+      'snapshot.remove': { key: 'c' },
+      'snapshot.move': { key: 'b', to: 0 },
+      'snapshot.rename': { key: 'a', title: 'A' },
+      'snapshot.set-key': { key: 'a', to: 'aa' },
+      'snapshot.set-description': { key: 'aa', description: 'x' },
+      'snapshot.set-duration': { key: 'aa', ms: 10 },
+      'snapshot.set-transition': { key: 'aa', transition: null },
+      'snapshot.apply': { key: 'b' },
+      'snapshot.seek': { key: 'b' },
+      'snapshot.clear': {},
+      'session.save': {},
+      'session.open': { file: { name: file.name, bytes: file.bytes } },
+      'session.clear': { confirm: true },
+    };
+    const skip = Object.fromEntries(
+      p.plugin.commands.commands.value
+        .filter((c) => !c.id.startsWith('snapshot.') && !c.id.startsWith('session.'))
+        .map((c) => [c.id, 'not this feature']),
+    );
+    // playback runs on: its own test steps the clock
+    skip['snapshot.play'] = 'plays on the clock';
+    const findings = await checkConformance(p.plugin, { cases, skip });
+    await p.run('snapshot.stop');
+    expect(findings).toEqual([]);
+  });
+});
+
+/** A saved archive with its session text replaced. */
+async function rezip(plugin: SceneTestPlugin, file: SavedFile, json: string): Promise<Uint8Array> {
+  const { unzip, zip } = await import('@molstar/core/util/zip/zip');
+  const { Task } = await import('@molstar/core/task');
+  return plugin.engine.runTask(
+    Task.create('rezip', async (ctx) => {
+      const entries = (await unzip(ctx, file.bytes.slice().buffer)) as Record<string, Uint8Array<ArrayBuffer>>;
+      entries['session.json'] = new TextEncoder().encode(json);
+      return new Uint8Array(await zip(ctx, entries));
+    }),
+  );
+}

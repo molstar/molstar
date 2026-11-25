@@ -368,9 +368,7 @@ export async function openSession(
   const applied = await applySession(engine, root, lang, reader, (i) => issues.push(i));
   issues.push(...reader.issues);
   part.setPlaceholders(applied.placeholders);
-  let failed = 0;
-  for (const i of issues) if (i.code === 'struct.session.cell-failed') failed++;
-  const placeholders = applied.placeholders.length + failed;
+  const placeholders = applied.placeholders.length;
   if (applied.cells === 0 && placeholders > 0)
     throw codedError(
       'struct.session.nothing-made',
@@ -379,7 +377,7 @@ export async function openSession(
       undefined,
       { issues },
     );
-  return { opened: true, cells: applied.cells - failed, placeholders, issues };
+  return { opened: true, cells: applied.cells, placeholders, issues };
 }
 
 /** One plugin's session part: its language, its placeholders (a checkpoint level: an undone open takes them back). */

@@ -123,6 +123,8 @@ export interface ReadCells {
   /** The engine's serialized transforms in pre-order, the root's first. */
   readonly transforms: StateTransform.Serialized[];
   readonly placeholders: Placeholder[];
+  /** Each cell's node and its parent's ref: what a cell that fails to build is kept as. */
+  readonly nodes: Map<string, { readonly node: Node; readonly parent: string }>;
 }
 
 /** A `data` level as engine transforms under `root` (the engine's own root transform, serialized). */
@@ -134,6 +136,7 @@ export function readCells(
 ): ReadCells {
   const transforms: StateTransform.Serialized[] = [root];
   const placeholders: Placeholder[] = [];
+  const nodes = new Map<string, { node: Node; parent: string }>();
   const visit = (node: Node, parent: string) => {
     const t = lang.transformers.get(node.kind);
     if (!t || node.id === undefined) {
@@ -158,6 +161,7 @@ export function readCells(
       return;
     }
     const ref = reader.ref(node.id);
+    nodes.set(ref, { node, parent });
     const p = node.params ?? {};
     const state: StateTransform.State = {};
     if (p['cell:hidden'] === true) state.isHidden = true;
@@ -181,5 +185,5 @@ export function readCells(
     for (const c of node.children ?? []) visit(c, ref);
   };
   for (const c of data?.children ?? []) visit(c, root.ref);
-  return { transforms, placeholders };
+  return { transforms, placeholders, nodes };
 }

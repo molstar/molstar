@@ -171,19 +171,32 @@ export async function applySession(
   if (data) {
     const read = readCells(data, lang, reader, rootTransform);
     placeholders.push(...read.placeholders);
-    await engine.runTask(engine.state.data.setSnapshot({ tree: { transforms: read.transforms } }));
-    cells = read.transforms.length - 1;
-    // a cell that failed to build: its row says so; the open goes on (plugin › Session › Opening)
-    for (const t of read.transforms) {
-      const cell = engine.state.data.cells.get(t.ref);
-      if (cell?.status !== 'error') continue;
-      report({
-        code: 'struct.session.cell-failed',
-        severity: 'warning',
-        message: `'${cell.transform.transformer.definition.display.name}' could not be made: ${cell.errorText ?? ''}`.trim(),
-        source: refToId(t.ref),
-      });
+    const state = engine.state.data;
+    await engine.runTask(state.setSnapshot({ tree: { transforms: read.transforms } }));
+    // a cell that failed to build leaves its subtree as placeholders; the open goes on (plugin › Session › Opening)
+    const failed = read.transforms.filter((t) => {
+      if (state.cells.get(t.ref)?.status !== 'error') return false;
+      return state.cells.get(t.parent)?.status !== 'error';
+    });
+    if (failed.length) {
+      const b = state.build();
+      for (const t of failed) {
+        const cell = state.cells.get(t.ref)!;
+        const at = read.nodes.get(t.ref)!;
+        placeholders.push({ parent: at.parent, node: at.node, reason: cell.errorText ?? 'it failed' });
+        report({
+          code: 'struct.session.cell-failed',
+          severity: 'warning',
+          message: `'${cell.transform.transformer.definition.display.name}' could not be made: ${cell.errorText ?? ''}`.trim(),
+          source: refToId(t.ref),
+        });
+        b.delete(t.ref);
+      }
+      await engine.runTask(state.updateTree(b));
+      // the engine's transaction reverts on any failed cell; an open keeps what it made (a partial update accepted)
+      (state as unknown as { inTransactionError: boolean }).inTransactionError = false;
     }
+    cells = state.cells.size - 1;
   }
 
   const snapshots = child(root, 'snapshots');

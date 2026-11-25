@@ -153,4 +153,51 @@ describe('save and open', () => {
     expect(text).toContain('(anvil:membrane m1 :radius 3)');
     expect(text).toContain('(create-group r_h_20_i');
   });
+
+  it('what an open cannot make: a missing held file, a failing cell, an unknown behavior; the rest opens', async () => {
+    const data = JSON.stringify({
+      kind: 'session',
+      params: { version: '1.0.0' },
+      children: [
+        {
+          kind: 'data',
+          children: [
+            { kind: 'raw-data', id: 'raw', params: { data: { _asset: 'a1' } } },
+            { kind: 'download', id: 'dl', params: { url: 'https://example.org/none.cif', isBinary: false } },
+            { kind: 'create-group', id: 'g', params: { label: 'A' } },
+          ],
+        },
+        { kind: 'behaviors', children: [{ kind: 'behavior', id: 'nobody', params: { params: { x: 1 } } }] },
+        { kind: 'assets', children: [{ kind: 'asset', id: 'a1', params: { source: 'file', encoding: 'text', held: false } }] },
+      ],
+    });
+    const r = (await a.run<SessionOpenReport>('session.open', { data })).data!;
+    const codes = r.issues.map((i) => i.code);
+    expect(codes).toContain('struct.session.missing-asset');
+    expect(codes).toContain('struct.session.cell-failed');
+    expect(codes).toContain('struct.session.unknown-behavior');
+    expect(r).toMatchObject({ opened: true, cells: 1, placeholders: 2 });
+    expect(a.engine.state.data.cells.get('g')?.status).toBe('ok');
+  });
+
+  it('a save names only what it can: its levels, and a file (storage is not here yet)', async () => {
+    await expect(a.run('session.save', { include: ['nope'] })).rejects.toMatchObject({
+      code: 'struct.session.unknown-level',
+    });
+    await expect(a.run('session.save', { to: 'storage' })).rejects.toMatchObject({ code: 'struct.session.unsupported' });
+  });
+});
+
+describe('the held bytes bound', () => {
+  it('an archive past config.session.maxHeldBytes fails naming its largest files', async () => {
+    const p = await sessionTestPlugin({ config: { session: { maxHeldBytes: 1000 } } });
+    try {
+      await load1cbs(p.engine);
+      await expect(p.run('session.save', { form: 'archive' })).rejects.toMatchObject({ code: 'struct.session.too-large' });
+      // the tree form is offered instead
+      expect((await p.run<SavedFile>('session.save', { form: 'tree' })).data!.name).toBe('session.molsj');
+    } finally {
+      await p.dispose();
+    }
+  });
 });

@@ -62,6 +62,7 @@ describe('the v5 translator', () => {
       'Cells of transformers this composition lacks were dropped: ms-plugin.trajectory-from-pdb (1)',
     ]);
     expect(issues.map((i) => i[0])).toContain('struct.session.v5.dropped');
+    expect(issues.map((i) => i[0])).toContain('struct.session.v5.unknown-transformer');
   });
 
   it('the same archive as a .molj: its file asset is missing, said once', () => {

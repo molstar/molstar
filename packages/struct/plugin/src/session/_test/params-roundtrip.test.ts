@@ -104,7 +104,10 @@ describe('save then open over every built-in transformer', () => {
     cellNode({ ref: 'b', parent: 'r', transformer: 'ms-plugin.create-group', params: { label: 'a', f: () => 1 } }, w);
     return w.done().then(() => {
       expect([...w.assets.values()][0].params).toMatchObject({ source: 'file', held: false });
-      expect(w.issues.map((i) => i.code)).toEqual(['struct.session.param-dropped', 'struct.session.unsaved-input']);
+      const codes = w.issues.map((i) => i.code);
+      expect(codes).toContain('struct.session.param-dropped');
+      expect(codes).toContain('struct.session.unsaved-input');
+      expect(codes.length).toBe(2);
     });
   });
 });
