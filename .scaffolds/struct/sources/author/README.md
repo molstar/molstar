@@ -197,3 +197,4 @@ more submodules will follow. Its first is the viewer, a new implementation built
   - Asked whether a snapshot row without a picture keeps an empty slot so the names line up, or no slot, and told that
     at 16 px the thumbnails are too small to read: "maybe we have two views of the snapshots? "compact" and "expanded"
     that show bigger thumbnail where available?"
+  - On the file-size notes for two mock files over 800 lines: "we don't need to split mocks."

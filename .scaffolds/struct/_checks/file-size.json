@@ -1,4 +1,4 @@
 {
-  "why": "The folders the module-size bound governs here: Struct*'s packages and app.",
-  "checked": "^(packages/struct/|apps/struct-viewer/).*\\.(ts|tsx|mts|mjs|js)$"
+  "why": "The folders the module-size bound governs here: Struct*'s packages and app. Not the Storybook mocks: a mock is a reference, one file per view, and the author: \"we don't need to split mocks.\"",
+  "checked": "^(packages/struct/(?!storybook/src/_stories/mocks/)|apps/struct-viewer/).*\\.(ts|tsx|mts|mjs|js)$"
 }
