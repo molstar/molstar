@@ -138,14 +138,25 @@ describe('the v5 translator', () => {
           tree: {
             transforms: [
               { parent: '-=root=-', transformer: 'build-in.root', params: {}, ref: '-=root=-', version: '' },
-              { parent: '-=root=-', transformer: 'ms-plugin.membrane-orientation-3d', params: { r: 1 }, ref: 'm', version: '' },
+              {
+                parent: '-=root=-',
+                transformer: 'ms-plugin.membrane-orientation-3d',
+                params: { r: 1 },
+                ref: 'm',
+                version: '',
+              },
             ],
           },
         },
       },
       {
         transformers,
-        translators: [{ v5: 'ms-plugin.membrane-orientation-3d', to: (cell, ctx) => ctx.node('anvil:membrane-orientation', cell.params) }],
+        translators: [
+          {
+            v5: 'ms-plugin.membrane-orientation-3d',
+            to: (cell, ctx) => ctx.node('anvil:membrane-orientation', cell.params),
+          },
+        ],
       },
     );
     expect(sessionCodecs.sexpr.print(level(t.session, 'data'))).toBe('(data (anvil:membrane-orientation m :r 1))');

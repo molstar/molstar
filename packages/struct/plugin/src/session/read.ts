@@ -50,7 +50,8 @@ export class SessionReader {
   /** The URL assets: what an open reads again (asked once for their hosts). */
   get urls(): { id: string; url: string }[] {
     const out: { id: string; url: string }[] = [];
-    for (const [id, p] of this.#index) if (p.source === 'url' && typeof p.url === 'string') out.push({ id, url: p.url });
+    for (const [id, p] of this.#index)
+      if (p.source === 'url' && typeof p.url === 'string') out.push({ id, url: p.url });
     return out;
   }
 

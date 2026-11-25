@@ -27,8 +27,14 @@ async function generated(p: SceneTestPlugin, groups: number, each: number, steps
   const v5: object[] = [];
   for (let s = 0; s < steps; s++) {
     await p.run('snapshot.add', { title: `step ${s}`, include: ['data'] });
-    v5.push({ timestamp: s, snapshot: engine.state.getSnapshot({ camera: false, canvas3d: false, canvas3dContext: false }) });
-    const u = engine.state.data.build().to(`g${s % groups}`).update({ label: `changed ${s}` });
+    v5.push({
+      timestamp: s,
+      snapshot: engine.state.getSnapshot({ camera: false, canvas3d: false, canvas3dContext: false }),
+    });
+    const u = engine.state.data
+      .build()
+      .to(`g${s % groups}`)
+      .update({ label: `changed ${s}` });
     await engine.runTask(engine.state.data.updateTree(u, { doNotLogTiming: true }));
   }
   return { entries: v5 };
@@ -49,8 +55,10 @@ describe('the session at size', () => {
         const file = await within(BudgetMs, async () => (await a.run<SavedFile>('session.save')).data!);
         const saveMs = performance.now() - t0;
         const t1 = performance.now();
-        const report = await within(BudgetMs, async () =>
-          (await b.run<SessionOpenReport>('session.open', { file: { name: file.name, bytes: file.bytes } })).data!,
+        const report = await within(
+          BudgetMs,
+          async () =>
+            (await b.run<SessionOpenReport>('session.open', { file: { name: file.name, bytes: file.bytes } })).data!,
         );
         const openMs = performance.now() - t1;
         expect(report).toMatchObject({ opened: true, cells: groups * each, placeholders: 0 });

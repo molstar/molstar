@@ -138,7 +138,10 @@ export function readLink(href: string, ctx: LinkContext = {}): LinkReading {
 }
 
 /** A snapshot's on-load commands (v5's `onLoadMarkdownCommands`) through the same table: what a host runs as `link`. */
-export function readOnLoad(commands: Readonly<Record<string, unknown>> | undefined, ctx: LinkContext = {}): LinkCommand[] {
+export function readOnLoad(
+  commands: Readonly<Record<string, unknown>> | undefined,
+  ctx: LinkContext = {},
+): LinkCommand[] {
   if (!commands || !Object.keys(commands).length) return [];
   const args = new Map(Object.entries(commands).map(([k, v]) => [k, v === true ? '' : String(v)]));
   const href = `!${[...args].map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}`;

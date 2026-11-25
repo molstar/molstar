@@ -47,7 +47,9 @@ export function isV5(file: unknown): boolean {
   if (!file || typeof file !== 'object' || Array.isArray(file)) return false;
   const f = file as Record<string, unknown>;
   if (Array.isArray(f.entries)) return true;
-  return 'kind' in f ? false : typeof f.data === 'object' || typeof f.behaviour === 'object' || typeof f.camera === 'object';
+  return 'kind' in f
+    ? false
+    : typeof f.data === 'object' || typeof f.behaviour === 'object' || typeof f.camera === 'object';
 }
 
 function entriesOf(file: Record<string, unknown>): { entries: V5Entry[]; current?: string; delay?: number } {
@@ -76,7 +78,9 @@ export function translateV5(file: unknown, options: TranslateV5Options = {}): Tr
   if (!isV5(file)) {
     return {
       session: { kind: 'session', params: { version: SessionVersion } },
-      issues: [{ code: 'struct.session.not-a-session', severity: 'error', message: 'Not a Mol* 5 session', source: 'v5' }],
+      issues: [
+        { code: 'struct.session.not-a-session', severity: 'error', message: 'Not a Mol* 5 session', source: 'v5' },
+      ],
       held: new Map(),
     };
   }
@@ -88,7 +92,11 @@ export function translateV5(file: unknown, options: TranslateV5Options = {}): Tr
     const t = translators.get(cell.transformer);
     if (t) {
       const node = t.to(
-        { transformer: cell.transformer, ref: cell.ref, params: (encodeValue(cell.params, { asset: (a) => w.engineAsset(a), dropped: () => {} }) ?? {}) as never },
+        {
+          transformer: cell.transformer,
+          ref: cell.ref,
+          params: (encodeValue(cell.params, { asset: (a) => w.engineAsset(a), dropped: () => {} }) ?? {}) as never,
+        },
         {
           node: (kind, params) => ({ kind, ...(params ? { params } : {}) }),
           issue: (i) => issues.push(i),
@@ -96,7 +104,9 @@ export function translateV5(file: unknown, options: TranslateV5Options = {}): Tr
       );
       return node ? { ...node, id: refToId(cell.ref) } : null;
     }
-    const known = options.transformers ? options.transformers.has(cell.transformer) : !!kindOfTransformer(cell.transformer);
+    const known = options.transformers
+      ? options.transformers.has(cell.transformer)
+      : !!kindOfTransformer(cell.transformer);
     if (known) {
       // a v5 read gave the data itself, not a response: written explicitly so the cell reads as it did
       const p = cell.params as Record<string, unknown> | undefined;
@@ -149,7 +159,8 @@ export function translateV5(file: unknown, options: TranslateV5Options = {}): Tr
   const camera = s?.camera?.current;
   if (camera) {
     const missing = CameraFields.filter((f) => camera[f] === undefined);
-    if (missing.length) say('struct.session.v5.partial-camera', `The camera lacks ${missing.join(', ')}: the defaults used`);
+    if (missing.length)
+      say('struct.session.v5.partial-camera', `The camera lacks ${missing.join(', ')}: the defaults used`);
     const snapshot = encodeValue(camera, ctx);
     if (snapshot !== undefined) view.push({ kind: 'camera', id: MainView, params: { snapshot } });
   }
@@ -171,14 +182,19 @@ export function translateV5(file: unknown, options: TranslateV5Options = {}): Tr
 
   if (s?.structureFocus) say('struct.session.v5.dropped', 'The focus is not kept: it is transient');
   if (s?.structureSelection) say('struct.session.v5.dropped', 'The selection is not kept: name it to keep it');
-  if (s?.custom && Object.keys(s.custom).length) say('struct.session.v5.dropped', 'Host state no translator reads is dropped');
+  if (s?.custom && Object.keys(s.custom).length)
+    say('struct.session.v5.dropped', 'Host state no translator reads is dropped');
   if (dropped.size) {
     const list = [...dropped].map(([id, n]) => `${id} (${n})`).join(', ');
     say('struct.session.v5.unknown-transformer', `Cells of transformers this composition lacks were dropped: ${list}`);
   }
   for (const a of w.assets.values()) {
     if (a.params.held === false && a.params.source === 'file')
-      say('struct.session.v5.missing-asset', `The file "${String(a.params.name ?? a.id)}" is not in this session: re-supply it`, a.id);
+      say(
+        'struct.session.v5.missing-asset',
+        `The file "${String(a.params.name ?? a.id)}" is not in this session: re-supply it`,
+        a.id,
+      );
   }
   const held = new Map<string, Uint8Array>();
   for (const a of w.assets.values()) if (a.bytes) held.set(a.id, a.bytes);

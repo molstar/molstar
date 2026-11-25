@@ -106,7 +106,8 @@ export function buildSessionLanguage(
     let params: Fields | undefined;
     try {
       const def = t.definition.params;
-      const pd: PD.Params = typeof def === 'function' ? (def as (a: unknown, c: unknown) => PD.Params)(undefined, context) : (def ?? {});
+      const pd: PD.Params =
+        typeof def === 'function' ? (def as (a: unknown, c: unknown) => PD.Params)(undefined, context) : (def ?? {});
       const fields: Record<string, { type: 'any'; doc: string }> = {};
       for (const name of Object.keys(pd)) {
         const key = paramKey(name);
@@ -156,7 +157,12 @@ export function buildSessionLanguage(
       sequences: level('The sequence view', ['session'], { spec: any('A SeqViewSpec') }),
       selections: level('Named selections', ['session'], { items: any('Named selections as queries') }),
       view: level('Cameras by view and the current step', ['session'], { current: str('The current step key') }),
-      camera: level('A camera', ['view', 'step'], { snapshot: any('The camera'), transition: any('How it moves') }, 'required'),
+      camera: level(
+        'A camera',
+        ['view', 'step'],
+        { snapshot: any('The camera'), transition: any('How it moves') },
+        'required',
+      ),
       snapshots: level('The story', ['session'], { 'delay-ms': { type: 'number', doc: 'A step without a duration' } }),
       step: level(
         'A step of the story',
@@ -223,7 +229,14 @@ export function checkSession(lang: SessionLanguage, root: Node, maxIssues = 100)
         if (v === undefined) continue;
         const ok =
           type === 'boolean' ? typeof v === 'boolean' : Array.isArray(v) && v.every((x) => typeof x === 'string');
-        if (!ok) issues.push(issue('repr.schema.param.type', `${k} is not ${type === 'boolean' ? 'true or false' : 'a list of words'}`, n.id));
+        if (!ok)
+          issues.push(
+            issue(
+              'repr.schema.param.type',
+              `${k} is not ${type === 'boolean' ? 'true or false' : 'a list of words'}`,
+              n.id,
+            ),
+          );
       }
     });
   }
@@ -235,7 +248,8 @@ export function dataLevels(root: Node): Node[] {
   const out: Node[] = [];
   for (const c of root.children ?? []) {
     if (c.kind === 'data') out.push(c);
-    if (c.kind === 'snapshots') for (const s of c.children ?? []) for (const d of s.children ?? []) if (d.kind === 'data') out.push(d);
+    if (c.kind === 'snapshots')
+      for (const s of c.children ?? []) for (const d of s.children ?? []) if (d.kind === 'data') out.push(d);
   }
   return out;
 }

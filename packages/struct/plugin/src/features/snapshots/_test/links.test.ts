@@ -80,7 +80,10 @@ describe('links against a plugin: only safe commands run (EC-284)', () => {
       reason: 'runs `session.clear`: not allowed from a description',
     });
     expect(readLink('!cmd=snapshot.remove&key=a', ctx()).kind).toBe('blocked');
-    expect(readLink('!cmd=nothing.here', ctx())).toMatchObject({ kind: 'blocked', reason: 'runs `nothing.here`: no such command' });
+    expect(readLink('!cmd=nothing.here', ctx())).toMatchObject({
+      kind: 'blocked',
+      reason: 'runs `nothing.here`: no such command',
+    });
   });
 
   it('a link run as `link` is refused by the plugin for an unsafe command whatever reads it', async () => {

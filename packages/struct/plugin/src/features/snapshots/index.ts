@@ -61,7 +61,10 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
   const steps = () => model.steps.value;
   const some = () => (steps().length ? true : { message: 'No steps in the story', code: 'struct.snapshot.none' });
 
-  const add: StructCommand<{ title?: string; description?: string; include?: readonly SessionLevel[] }, { key: string }> = {
+  const add: StructCommand<
+    { title?: string; description?: string; include?: readonly SessionLevel[] },
+    { key: string }
+  > = {
     ...view,
     id: 'snapshot.add',
     title: 'Add step',
@@ -72,7 +75,9 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     }),
     check: (args: { include?: readonly SessionLevel[] }) => {
       const bad = args.include?.find((l) => !SessionLevels.includes(l));
-      return bad === undefined ? undefined : { message: `No level "${bad}"`, code: 'struct.session.unknown-level', field: 'include' };
+      return bad === undefined
+        ? undefined
+        : { message: `No level "${bad}"`, code: 'struct.session.unknown-level', field: 'include' };
     },
     async run(args) {
       const k = model.add(args);
@@ -94,36 +99,60 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       return run(args);
     },
   });
-  const retake = byKey<{ key: string }>('snapshot.retake', 'Retake step', () => ({}), ({ key }) => {
-    model.retake(key);
-    return { message: `Retook "${key}"` };
-  });
-  const remove = byKey<{ key: string }>('snapshot.remove', 'Remove step', () => ({}), ({ key }) => {
-    model.remove(key);
-    return { message: `Removed "${key}"` };
-  });
+  const retake = byKey<{ key: string }>(
+    'snapshot.retake',
+    'Retake step',
+    () => ({}),
+    ({ key }) => {
+      model.retake(key);
+      return { message: `Retook "${key}"` };
+    },
+  );
+  const remove = byKey<{ key: string }>(
+    'snapshot.remove',
+    'Remove step',
+    () => ({}),
+    ({ key }) => {
+      model.remove(key);
+      return { message: `Removed "${key}"` };
+    },
+  );
   const restore: StructCommand = {
     ...view,
     id: 'snapshot.restore-removed',
     title: 'Restore step',
-    when: () => (model.lastRemoved.value ? true : { message: 'Nothing to restore', code: 'struct.snapshot.nothing-removed' }),
+    when: () =>
+      model.lastRemoved.value ? true : { message: 'Nothing to restore', code: 'struct.snapshot.nothing-removed' },
     async run() {
       if (!model.restoreRemoved()) return Unchanged('Too late to restore it');
       return { message: 'Restored' };
     },
   };
-  const move = byKey<{ key: string; to: number }>('snapshot.move', 'Move step', () => ({ to: PD.Numeric(0, { min: 0 }) }), (a) =>
-    model.move(a.key, a.to) ? { message: `Moved "${a.key}"` } : Unchanged(`"${a.key}" is there already`),
+  const move = byKey<{ key: string; to: number }>(
+    'snapshot.move',
+    'Move step',
+    () => ({ to: PD.Numeric(0, { min: 0 }) }),
+    (a) => (model.move(a.key, a.to) ? { message: `Moved "${a.key}"` } : Unchanged(`"${a.key}" is there already`)),
   );
-  const rename = byKey<{ key: string; title: string }>('snapshot.rename', 'Rename step', () => ({ title: PD.Text('') }), (a) => {
-    model.rename(a.key, a.title);
-    return { message: `Renamed "${a.key}"` };
-  });
-  const setKey = byKey<{ key: string; to: string }>('snapshot.set-key', 'Set step key', () => ({ to: PD.Text('') }), (a) => {
-    if (a.key === a.to) return Unchanged(`The key is "${a.to}" already`);
-    model.setKey(a.key, a.to);
-    return { message: `"${a.key}" is "${a.to}"` };
-  });
+  const rename = byKey<{ key: string; title: string }>(
+    'snapshot.rename',
+    'Rename step',
+    () => ({ title: PD.Text('') }),
+    (a) => {
+      model.rename(a.key, a.title);
+      return { message: `Renamed "${a.key}"` };
+    },
+  );
+  const setKey = byKey<{ key: string; to: string }>(
+    'snapshot.set-key',
+    'Set step key',
+    () => ({ to: PD.Text('') }),
+    (a) => {
+      if (a.key === a.to) return Unchanged(`The key is "${a.to}" already`);
+      model.setKey(a.key, a.to);
+      return { message: `"${a.key}" is "${a.to}"` };
+    },
+  );
   const setDescription = byKey<{ key: string; description: string }>(
     'snapshot.set-description',
     'Set step description',
@@ -141,7 +170,11 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     check: (args: { ms?: number | null }) =>
       args.ms === null || args.ms === undefined || (typeof args.ms === 'number' && args.ms >= 0)
         ? undefined
-        : { message: 'A duration is a number of milliseconds, or null', code: 'struct.snapshot.invalid-duration', field: 'ms' },
+        : {
+            message: 'A duration is a number of milliseconds, or null',
+            code: 'struct.snapshot.invalid-duration',
+            field: 'ms',
+          },
     async run(args) {
       model.setDuration(args.key, args.ms ?? null);
       return { message: 'Duration set' };
@@ -164,7 +197,11 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     check: (args: { confirm?: boolean }) =>
       args.confirm || !steps().length
         ? undefined
-        : { message: 'Clearing the story removes every step: run it with confirm', code: 'struct.snapshot.confirm-required', field: 'confirm' },
+        : {
+            message: 'Clearing the story removes every step: run it with confirm',
+            code: 'struct.snapshot.confirm-required',
+            field: 'confirm',
+          },
     async run() {
       if (!steps().length) return Unchanged('No steps');
       model.clear();
@@ -182,7 +219,10 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       return { data: { onLoad: await model.apply(args.key) }, message: `Showing "${args.key}"` };
     },
   };
-  const step = (id: 'snapshot.next' | 'snapshot.previous', dir: 1 | -1): StructCommand<NoArgs, { onLoad: readonly LinkCommand[] }> => ({
+  const step = (
+    id: 'snapshot.next' | 'snapshot.previous',
+    dir: 1 | -1,
+  ): StructCommand<NoArgs, { onLoad: readonly LinkCommand[] }> => ({
     ...view,
     id,
     title: dir === 1 ? 'Next step' : 'Previous step',
@@ -199,7 +239,10 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     title: 'Play the story',
     safe: true,
     when: some,
-    params: () => ({ restart: optional(PD.Boolean(false)), delayMs: optional(PD.Numeric(ctx.config.snapshot.playDelayMs, { min: 0 })) }),
+    params: () => ({
+      restart: optional(PD.Boolean(false)),
+      delayMs: optional(PD.Numeric(ctx.config.snapshot.playDelayMs, { min: 0 })),
+    }),
     async run(args) {
       return (await model.play(args)) ? { message: 'Playing' } : Unchanged('Playing already');
     },
@@ -234,7 +277,9 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     when: some,
     params: () => ({ key: optional(key()) }),
     async run(args) {
-      return (await model.playTransition(args.key)) ? { message: 'Playing the transition' } : Unchanged('No transition');
+      return (await model.playTransition(args.key))
+        ? { message: 'Playing the transition' }
+        : Unchanged('No transition');
     },
   };
   return [
@@ -293,4 +338,3 @@ export const Snapshots: StructFeature = {
     };
   },
 };
-

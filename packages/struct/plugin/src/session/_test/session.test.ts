@@ -93,12 +93,18 @@ describe('save and open', () => {
     const r = await a.plugin.commands.run('session.open', {});
     expect(r.ok ? undefined : r.code).toBe('invalid');
     expect(r.ok ? undefined : r.detail?.code).toBe('struct.session.source');
-    await expect(a.run('session.open', { data: 'x', url: 'y' })).rejects.toMatchObject({ code: 'struct.session.source' });
+    await expect(a.run('session.open', { data: 'x', url: 'y' })).rejects.toMatchObject({
+      code: 'struct.session.source',
+    });
   });
 
   it('bytes that are not a session change nothing', async () => {
-    await expect(a.run('session.open', { data: '{"hello": 1}' })).rejects.toMatchObject({ code: 'struct.session.not-a-session' });
-    await expect(a.run('session.open', { data: 'not json' })).rejects.toMatchObject({ code: 'struct.session.not-a-session' });
+    await expect(a.run('session.open', { data: '{"hello": 1}' })).rejects.toMatchObject({
+      code: 'struct.session.not-a-session',
+    });
+    await expect(a.run('session.open', { data: 'not json' })).rejects.toMatchObject({
+      code: 'struct.session.not-a-session',
+    });
   });
 
   it('a newer major version is refused before anything changes', async () => {
@@ -168,7 +174,10 @@ describe('save and open', () => {
           ],
         },
         { kind: 'behaviors', children: [{ kind: 'behavior', id: 'nobody', params: { params: { x: 1 } } }] },
-        { kind: 'assets', children: [{ kind: 'asset', id: 'a1', params: { source: 'file', encoding: 'text', held: false } }] },
+        {
+          kind: 'assets',
+          children: [{ kind: 'asset', id: 'a1', params: { source: 'file', encoding: 'text', held: false } }],
+        },
       ],
     });
     const r = (await a.run<SessionOpenReport>('session.open', { data })).data!;
@@ -184,7 +193,9 @@ describe('save and open', () => {
     await expect(a.run('session.save', { include: ['nope'] })).rejects.toMatchObject({
       code: 'struct.session.unknown-level',
     });
-    await expect(a.run('session.save', { to: 'storage' })).rejects.toMatchObject({ code: 'struct.session.unsupported' });
+    await expect(a.run('session.save', { to: 'storage' })).rejects.toMatchObject({
+      code: 'struct.session.unsupported',
+    });
   });
 });
 
@@ -193,7 +204,9 @@ describe('the held bytes bound', () => {
     const p = await sessionTestPlugin({ config: { session: { maxHeldBytes: 1000 } } });
     try {
       await load1cbs(p.engine);
-      await expect(p.run('session.save', { form: 'archive' })).rejects.toMatchObject({ code: 'struct.session.too-large' });
+      await expect(p.run('session.save', { form: 'archive' })).rejects.toMatchObject({
+        code: 'struct.session.too-large',
+      });
       // the tree form is offered instead
       expect((await p.run<SavedFile>('session.save', { form: 'tree' })).data!.name).toBe('session.molsj');
     } finally {

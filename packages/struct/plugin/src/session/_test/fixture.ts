@@ -21,7 +21,10 @@ export function sessionFeatures(base: readonly StructFeature[] = sceneFeatures()
 export function sessionTestPlugin(
   options: { features?: readonly StructFeature[]; config?: StructPluginConfigPatch } = {},
 ): Promise<SceneTestPlugin> {
-  return sceneTestPlugin({ features: options.features ?? sessionFeatures(), ...(options.config ? { config: options.config } : {}) });
+  return sceneTestPlugin({
+    features: options.features ?? sessionFeatures(),
+    ...(options.config ? { config: options.config } : {}),
+  });
 }
 
 /** A saved file's session tree. */

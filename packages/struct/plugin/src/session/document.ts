@@ -36,7 +36,10 @@ function behaviorsLevel(engine: PluginContext, w: SessionWriter): Node {
     if (t.ref === StateTransform.RootRef || !t.params) continue;
     let defaults: unknown;
     try {
-      defaults = t.transformer.createDefaultParams((cell.sourceRef ? state.cells.get(cell.sourceRef)?.obj : undefined) as never, engine);
+      defaults = t.transformer.createDefaultParams(
+        (cell.sourceRef ? state.cells.get(cell.sourceRef)?.obj : undefined) as never,
+        engine,
+      );
     } catch {
       defaults = undefined;
     }
@@ -79,7 +82,10 @@ export function writeSession(engine: PluginContext, w: SessionWriter, o: WriteOp
   const entries = manager.state.entries.toArray();
   const keys = stepKeys(entries);
   const view: Node[] = [];
-  const camera = has('camera') && engine.canvas3d ? encodeValue(engine.canvas3d.camera.getSnapshot(), { asset: (a) => w.engineAsset(a), dropped: () => {} }) : undefined;
+  const camera =
+    has('camera') && engine.canvas3d
+      ? encodeValue(engine.canvas3d.camera.getSnapshot(), { asset: (a) => w.engineAsset(a), dropped: () => {} })
+      : undefined;
   if (camera !== undefined) view.push({ kind: 'camera', id: MainView, params: { snapshot: camera } });
   const current = entries.findIndex((e) => e.snapshot.id === manager.state.current);
   children.push({
@@ -141,7 +147,8 @@ export async function applySession(
   if (scene?.params?.components) {
     engine.managers.structure.component._setSnapshotState(decodeValue(scene.params.components, ctx) as never);
   }
-  if (scene?.params?.interactivity) engine.managers.interactivity.setProps(decodeValue(scene.params.interactivity, ctx) as never);
+  if (scene?.params?.interactivity)
+    engine.managers.interactivity.setProps(decodeValue(scene.params.interactivity, ctx) as never);
   const look = scene?.children?.find((c) => c.kind === 'look' && c.id === MainView);
   if (look?.params?.props && engine.canvas3d) engine.canvas3d.setProps(decodeValue(look.params.props, ctx) as never);
 
@@ -187,7 +194,8 @@ export async function applySession(
         report({
           code: 'struct.session.cell-failed',
           severity: 'warning',
-          message: `'${cell.transform.transformer.definition.display.name}' could not be made: ${cell.errorText ?? ''}`.trim(),
+          message:
+            `'${cell.transform.transformer.definition.display.name}' could not be made: ${cell.errorText ?? ''}`.trim(),
           source: refToId(t.ref),
         });
         b.delete(t.ref);
@@ -224,7 +232,8 @@ export async function applySession(
     (manager as unknown as { updateState(s: object): void }).updateState({ nextSnapshotDelayInMs: delay });
   const view = child(root, 'view');
   const current = view?.params?.current;
-  if (typeof current === 'string' && keys.has(reader.stepKey(current))) manager.setCurrent(keys.get(reader.stepKey(current))!);
+  if (typeof current === 'string' && keys.has(reader.stepKey(current)))
+    manager.setCurrent(keys.get(reader.stepKey(current))!);
   else manager.clearCurrent();
   const camera = view?.children?.find((c) => c.kind === 'camera' && c.id === MainView);
   if (camera?.params?.snapshot && engine.canvas3d) {

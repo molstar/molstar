@@ -15,7 +15,14 @@ import type { StructIssue } from '../reporting/log.js';
 /** The session's levels by name; `camera` is the `view` level's cameras. */
 export type SessionLevel = 'data' | 'scene' | 'behaviors' | 'sequences' | 'selections' | 'camera';
 
-export const SessionLevels: readonly SessionLevel[] = ['data', 'scene', 'behaviors', 'sequences', 'selections', 'camera'];
+export const SessionLevels: readonly SessionLevel[] = [
+  'data',
+  'scene',
+  'behaviors',
+  'sequences',
+  'selections',
+  'camera',
+];
 
 /** A session tree's node: `@molstar/core/repr`'s. */
 export type SessionNode = Node;

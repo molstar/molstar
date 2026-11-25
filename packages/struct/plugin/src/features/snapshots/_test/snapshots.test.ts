@@ -38,7 +38,10 @@ describe('the story', () => {
     expect(r.data).toEqual({ key: 'binding-site' });
     await p.run('snapshot.add', { title: 'Binding site' });
     expect(keys()).toEqual(['binding-site', 'binding-site-2']);
-    expect(p.models.snapshots.steps.value[0]).toMatchObject({ title: 'Binding site', include: ['data', 'scene', 'camera'] });
+    expect(p.models.snapshots.steps.value[0]).toMatchObject({
+      title: 'Binding site',
+      include: ['data', 'scene', 'camera'],
+    });
     expect(p.models.history.steps.value.length).toBe(steps);
   });
 
@@ -81,12 +84,18 @@ describe('the story', () => {
       title: 'First',
       description: 'Go to [b](#site) or [b again](!apply-snapshot=site)',
     });
-    await expect(p.run('snapshot.set-key', { key: 'site', to: 'a' })).rejects.toMatchObject({ code: 'struct.snapshot.key-taken' });
-    await expect(p.run('snapshot.set-key', { key: 'site', to: 'a b' })).rejects.toMatchObject({ code: 'struct.snapshot.invalid-key' });
+    await expect(p.run('snapshot.set-key', { key: 'site', to: 'a' })).rejects.toMatchObject({
+      code: 'struct.snapshot.key-taken',
+    });
+    await expect(p.run('snapshot.set-key', { key: 'site', to: 'a b' })).rejects.toMatchObject({
+      code: 'struct.snapshot.invalid-key',
+    });
     await p.run('snapshot.set-description', { key: 'site', description: 'The site' });
     await p.run('snapshot.set-duration', { key: 'site', ms: 400 });
     expect(p.models.snapshots.steps.value[0]).toMatchObject({ description: 'The site', durationMs: 400 });
-    await expect(p.run('snapshot.set-duration', { ms: -1 })).rejects.toMatchObject({ code: 'struct.snapshot.invalid-duration' });
+    await expect(p.run('snapshot.set-duration', { ms: -1 })).rejects.toMatchObject({
+      code: 'struct.snapshot.invalid-duration',
+    });
   });
 
   it('play steps on the clock: each step shows for its duration, then the next; stop ends it', async () => {
@@ -113,7 +122,15 @@ describe('the story', () => {
   it('a transition plays its frames on the clock and ends', async () => {
     await p.run('snapshot.add', { title: 't' });
     const data = p.engine.state.data.getSnapshot();
-    await p.run('snapshot.set-transition', { key: 't', transition: { frames: [{ durationInMs: 50, data }, { durationInMs: 50, data }] } });
+    await p.run('snapshot.set-transition', {
+      key: 't',
+      transition: {
+        frames: [
+          { durationInMs: 50, data },
+          { durationInMs: 50, data },
+        ],
+      },
+    });
     expect(p.models.snapshots.steps.value[0].transition).toBe(true);
     expect((await p.run('snapshot.play-transition', { key: 't' })).changed).not.toBe(false);
     expect(p.models.snapshots.transitionPlaying.value).toBe(true);
@@ -160,7 +177,10 @@ describe('the story', () => {
     const t = json.children.find((c: { kind: string }) => c.kind === 'snapshots').children[1];
     t.params.patch.params.base = 'not-the-base';
     const r = await p.run<{ issues: { code: string }[] }>('session.open', {
-      file: { name: 's.molsx', bytes: await rezip(p, (await p.run<SavedFile>('session.save')).data!, JSON.stringify(json)) },
+      file: {
+        name: 's.molsx',
+        bytes: await rezip(p, (await p.run<SavedFile>('session.save')).data!, JSON.stringify(json)),
+      },
     });
     expect(r.data!.issues.map((i) => i.code)).toContain('struct.session.stale-step');
   });

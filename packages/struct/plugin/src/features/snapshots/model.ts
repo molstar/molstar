@@ -84,7 +84,8 @@ export class SnapshotsModel {
     const entries = m.state.entries.toArray();
     const keys = stepKeys(entries);
     entries.forEach((e, i) => {
-      if (e.key !== keys[i]) m.update(e, { key: keys[i], name: e.name, description: e.description, descriptionFormat: e.descriptionFormat });
+      if (e.key !== keys[i])
+        m.update(e, { key: keys[i], name: e.name, description: e.description, descriptionFormat: e.descriptionFormat });
     });
     const steps = m.state.entries.toArray().map((e) => this.#stepOf(e));
     this.#steps.set(steps);
@@ -163,7 +164,12 @@ export class SnapshotsModel {
     const snapshot = this.#snapshot(meta.include);
     snapshot.durationInMs = e.snapshot.durationInMs;
     if (e.snapshot.transition) snapshot.transition = e.snapshot.transition;
-    this.#manager.replace(e.snapshot.id, snapshot, { key: e.key, name: e.name, description: e.description, descriptionFormat: e.descriptionFormat });
+    this.#manager.replace(e.snapshot.id, snapshot, {
+      key: e.key,
+      name: e.name,
+      description: e.description,
+      descriptionFormat: e.descriptionFormat,
+    });
     const made = this.#manager.getEntry(snapshot.id);
     if (made) made._transientData = { step: meta };
     this.sync();
@@ -240,9 +246,17 @@ export class SnapshotsModel {
   setKey(key: string, to: string) {
     const e = this.entry(key);
     if (refToId(to) !== to || to.startsWith('r_'))
-      throw codedError('struct.snapshot.invalid-key', `"${to}" is not a key: letters, digits, _, ., + or -`, undefined, undefined, { key: to });
+      throw codedError(
+        'struct.snapshot.invalid-key',
+        `"${to}" is not a key: letters, digits, _, ., + or -`,
+        undefined,
+        undefined,
+        { key: to },
+      );
     if (to !== key && this.#manager.state.entries.some((x) => x.key === to))
-      throw codedError('struct.snapshot.key-taken', `A step "${to}" is there already`, undefined, undefined, { key: to });
+      throw codedError('struct.snapshot.key-taken', `A step "${to}" is there already`, undefined, undefined, {
+        key: to,
+      });
     const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const link = new RegExp(`(\\]\\(#|apply-snapshot=)${esc}(?=[)&\\s])`, 'g');
     for (const x of this.#manager.state.entries.toArray()) {

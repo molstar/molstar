@@ -158,14 +158,25 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
     category: 'Session',
     effect: 'output',
     params: () => ({
-      form: optional(PD.Select<'archive' | 'tree'>('archive', [['archive', 'Archive'], ['tree', 'Tree']])),
+      form: optional(
+        PD.Select<'archive' | 'tree'>('archive', [
+          ['archive', 'Archive'],
+          ['tree', 'Tree'],
+        ]),
+      ),
       include: optional(LevelParam()),
-      to: optional(PD.Select<'file' | 'storage'>('file', [['file', 'File'], ['storage', 'Storage']])),
+      to: optional(
+        PD.Select<'file' | 'storage'>('file', [
+          ['file', 'File'],
+          ['storage', 'Storage'],
+        ]),
+      ),
       title: optional(PD.Text('')),
     }),
     check: (args: SessionSaveArgs) => {
       const bad = args.include?.find((l) => !SessionLevels.includes(l));
-      if (bad !== undefined) return { message: `No level "${bad}"`, code: 'struct.session.unknown-level', field: 'include' };
+      if (bad !== undefined)
+        return { message: `No level "${bad}"`, code: 'struct.session.unknown-level', field: 'include' };
       if (args.to === 'storage')
         return { message: 'Saving to storage is not here yet', code: 'struct.session.unsupported', field: 'to' };
       return undefined;
@@ -187,7 +198,12 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       file: optional(PD.Value<{ name: string; bytes: Uint8Array } | undefined>(undefined)),
       data: optional(PD.Value<string | Uint8Array | undefined>(undefined)),
       url: optional(PD.Text('')),
-      from: optional(PD.Select<'storage' | 'server'>('storage', [['storage', 'Storage'], ['server', 'Server']])),
+      from: optional(
+        PD.Select<'storage' | 'server'>('storage', [
+          ['storage', 'Storage'],
+          ['server', 'Server'],
+        ]),
+      ),
       id: optional(PD.Text('')),
       confirm: optional(PD.Boolean(false)),
     }),
@@ -195,12 +211,18 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       const sources = (['file', 'data', 'url', 'from'] as const).filter((k) => args[k] !== undefined && args[k] !== '');
       if (sources.length !== 1)
         return {
-          message: sources.length ? `One source, not ${sources.join(' and ')}` : 'Nothing to open: a file, data or a URL',
+          message: sources.length
+            ? `One source, not ${sources.join(' and ')}`
+            : 'Nothing to open: a file, data or a URL',
           code: 'struct.session.source',
           field: sources[1] ?? 'file',
         };
       if (args.from !== undefined)
-        return { message: 'Opening from storage or a server is not here yet', code: 'struct.session.unsupported', field: 'from' };
+        return {
+          message: 'Opening from storage or a server is not here yet',
+          code: 'struct.session.unsupported',
+          field: 'from',
+        };
       return undefined;
     },
     async run(args, runCtx, signal) {
@@ -243,7 +265,8 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
           },
     async run(args) {
       if (isEmpty(engine, part)) return { changed: false, message: 'Nothing to clear' };
-      if (!args.confirm) throw codedError('struct.session.confirm-required', 'Clearing asks first: run it with confirm');
+      if (!args.confirm)
+        throw codedError('struct.session.confirm-required', 'Clearing asks first: run it with confirm');
       await clearSession(engine, part);
       return { changed: true, message: 'Cleared' };
     },
@@ -292,7 +315,8 @@ export async function saveSession(
         ? 'msgpack'
         : 'json'
       : config.session.encoding;
-  const tree = encoding === 'msgpack' ? sessionCodecs.msgpack.encode(root) : encoder.encode(sessionCodecs.json.encode(root));
+  const tree =
+    encoding === 'msgpack' ? sessionCodecs.msgpack.encode(root) : encoder.encode(sessionCodecs.json.encode(root));
   if (form === 'tree') {
     if (held > 0)
       issues.push({
@@ -329,7 +353,9 @@ export async function openSession(
   options: { signal?: AbortSignal; file?: string } = {},
 ): Promise<SessionOpenReport> {
   const lang = part.language;
-  const read = await readSession(bytes, config, { transformers: new Set([...lang.transformers.values()].map((t) => t.id)) });
+  const read = await readSession(bytes, config, {
+    transformers: new Set([...lang.transformers.values()].map((t) => t.id)),
+  });
   if ('refused' in read) throw read.refused;
   const { root, held } = read;
   const bounds = config.security.bounds;
@@ -340,7 +366,10 @@ export async function openSession(
   if (many) throw refusal(many);
   const version = String(root.params?.version ?? '');
   if (Number.parseInt(version, 10) > Number.parseInt(SessionVersion, 10) || !/^\d+\./.test(version))
-    throw codedError('struct.session.newer', `A session of version ${version || 'none'}: this viewer reads ${SessionVersion}`);
+    throw codedError(
+      'struct.session.newer',
+      `A session of version ${version || 'none'}: this viewer reads ${SessionVersion}`,
+    );
   // every unknown kind is found before anything changes; any other error refuses the open
   const problems = checkSession(lang, root).filter(
     (i) => i.severity === 'error' && i.code !== 'repr.schema.kind.unknown' && i.code !== 'repr.schema.parent.invalid',
@@ -362,7 +391,8 @@ export async function openSession(
       reader.urls.map((u) => ({ location: u.url, what: 'file' })),
       { ...(options.file ? { file: options.file } : {}), ...(options.signal ? { signal: options.signal } : {}) },
     );
-    if ('cancelled' in scope) throw codedError('struct.security.host-unconfirmed', 'Nothing opened: its hosts were not allowed');
+    if ('cancelled' in scope)
+      throw codedError('struct.security.host-unconfirmed', 'Nothing opened: its hosts were not allowed');
   }
   const issues: StructIssue[] = [...read.issues];
   const applied = await applySession(engine, root, lang, reader, (i) => issues.push(i));

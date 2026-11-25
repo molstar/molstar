@@ -34,7 +34,8 @@ export interface DecodeContext {
   ref(id: string): string;
 }
 
-const escapeKey = (k: string) => (k.startsWith('_') || k === 'kind' || k === '__proto__' || k.startsWith('$') ? `_${k}` : k);
+const escapeKey = (k: string) =>
+  k.startsWith('_') || k === 'kind' || k === '__proto__' || k.startsWith('$') ? `_${k}` : k;
 const unescapeKey = (k: string) => (k.startsWith('_') ? k.slice(1) : k);
 
 export function isAsset(v: unknown): v is Asset {

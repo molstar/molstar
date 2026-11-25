@@ -47,7 +47,9 @@ function defaultsOf(t: ReturnType<typeof builtInTransformers>[number], engine: u
   } catch {
     const d = t.definition.params;
     try {
-      return PD.getDefaultValues(typeof d === 'function' ? (d as (a: unknown, c: unknown) => PD.Params)(undefined, engine) : (d ?? {}));
+      return PD.getDefaultValues(
+        typeof d === 'function' ? (d as (a: unknown, c: unknown) => PD.Params)(undefined, engine) : (d ?? {}),
+      );
     } catch {
       return undefined;
     }
@@ -57,7 +59,10 @@ function defaultsOf(t: ReturnType<typeof builtInTransformers>[number], engine: u
 function roundTrip(transformer: string, params: unknown): unknown {
   const w = new SessionWriter(SessionConfigDefaults().session);
   const node = cellNode({ ref: 'cell-1', parent: 'root', transformer, params }, w)!;
-  const assets: Node = { kind: 'assets', children: [...w.assets.values()].map((a) => ({ kind: 'asset', id: a.id, params: a.params })) };
+  const assets: Node = {
+    kind: 'assets',
+    children: [...w.assets.values()].map((a) => ({ kind: 'asset', id: a.id, params: a.params })),
+  };
   const held = new Map([...w.assets.values()].filter((a) => a.bytes).map((a) => [a.id, a.bytes!]));
   const decoded = sessionCodecs.json.decode(sessionCodecs.json.encode(node)).node!;
   return new SessionReader(assets, held).params(decoded).params;
@@ -80,11 +85,16 @@ describe('save then open over every built-in transformer', () => {
   });
 
   it('the params that are not JSON: raw data as an asset, a value reference as { ref }, an asset as itself', () => {
-    expect(roundTrip('ms-plugin.raw-data', { data: 'data_1cbs', label: 'x' })).toEqual({ data: 'data_1cbs', label: 'x' });
+    expect(roundTrip('ms-plugin.raw-data', { data: 'data_1cbs', label: 'x' })).toEqual({
+      data: 'data_1cbs',
+      label: 'x',
+    });
     const bytes = new Uint8Array([1, 2, 3]);
     expect(roundTrip('ms-plugin.raw-data', { data: bytes })).toEqual({ data: bytes });
     const ref = { ref: '-=x=-', getValue: () => 1 };
-    expect(roundTrip('ms-plugin.structure-representation-3d', { colorTheme: { name: 'x', params: { structure: ref } } })).toEqual({
+    expect(
+      roundTrip('ms-plugin.structure-representation-3d', { colorTheme: { name: 'x', params: { structure: ref } } }),
+    ).toEqual({
       colorTheme: { name: 'x', params: { structure: { ref: '-=x=-' } } },
     });
     const url = roundTrip('ms-plugin.download', { url: Asset.Url('https://example.org/a.cif'), isBinary: false }) as {

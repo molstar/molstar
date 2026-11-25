@@ -147,7 +147,8 @@ function rawBytes(v: unknown): { bytes: Uint8Array; encoding: 'text' | 'binary' 
   if (typeof v === 'string') return { bytes: encoder.encode(v), encoding: 'text' };
   if (v instanceof Uint8Array) return { bytes: v, encoding: 'binary' };
   if (v instanceof ArrayBuffer) return { bytes: new Uint8Array(v), encoding: 'binary' };
-  if (Array.isArray(v) && v.every((x) => typeof x === 'number')) return { bytes: Uint8Array.from(v), encoding: 'binary' };
+  if (Array.isArray(v) && v.every((x) => typeof x === 'number'))
+    return { bytes: Uint8Array.from(v), encoding: 'binary' };
   if (v !== undefined) return { bytes: encoder.encode(JSON.stringify(v)), encoding: 'json' };
   return undefined;
 }

@@ -50,7 +50,9 @@ describe('the security bounds on the largest fixture sessions', () => {
       const value = JSON.parse(text);
       expect(checkTree(value, b, { what: 'a MolViewSpec file' }), f).toBeUndefined();
       const m = measure(value);
-      process.stdout.write(`${f}: ${text.length} bytes, depth ${m.depth}, ${m.nodes} objects, longest string ${m.longest}\n`);
+      process.stdout.write(
+        `${f}: ${text.length} bytes, depth ${m.depth}, ${m.nodes} objects, longest string ${m.longest}\n`,
+      );
       expect(text.length * 100).toBeLessThan(b.sessionBytes);
       expect(m.depth * 4).toBeLessThan(b.treeDepth);
       expect(m.nodes * 100).toBeLessThan(b.nodes);
@@ -73,7 +75,10 @@ describe('the security bounds on the largest fixture sessions', () => {
 
   it('a session past a bound is refused before it is decoded, naming the bound', async () => {
     const config = DefaultStructPluginConfig();
-    const tight = { ...config, security: { ...config.security, bounds: { ...config.security.bounds, sessionBytes: 100 } } };
+    const tight = {
+      ...config,
+      security: { ...config.security, bounds: { ...config.security.bounds, sessionBytes: 100 } },
+    };
     const text = readFileSync(new URL(Fixtures[0], repo), 'utf8');
     const r = await readSession(new TextEncoder().encode(text), tight);
     expect('refused' in r && (r.refused as { code?: string }).code).toBe('struct.security.bound-exceeded');
