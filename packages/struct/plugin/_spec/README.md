@@ -6,10 +6,11 @@ for how. Every section a design names has its heading here; a section its area h
 
 ## The plugin
 
-- **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`, `models`,
-  `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`; the areas add theirs (`events`, `targets`,
-  `on`, `runTask`). Nothing public returns or accepts the engine, a cell, an rxjs observable or an immutable.js value;
-  the implementation's internals (`host`, `runner`, `log`) are the plugin's own modules' and its tests'.
+- **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`,
+  `behaviors` (plugin › Behaviors), `models`, `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`;
+  the areas add theirs (`events`, `targets`, `on`, `runTask`). Nothing public returns or accepts the engine, a cell, an
+  rxjs observable or an immutable.js value; the implementation's internals (`host`, `runner`, `log`) are the plugin's
+  own modules' and its tests'.
 - **Entries**: `@molstar/struct-plugin` (the public surface, `src/index.ts`), `@molstar/struct-plugin/testing` (Node:
   `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/engine/canvas-host`
   (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules).
@@ -68,12 +69,121 @@ context lists the composed built-ins (`composed`): the settings areas are their 
 - **Dependencies by id**: one absent fails `struct.compose.missing-dependency` naming the feature and what it needs; a
   cycle fails `struct.compose.cycle` naming the ids around it; one later in the list is moved before its dependent, the
   list's order kept otherwise, with the warning `struct.compose.dependency-order` (an issue of the creation).
-- **Overrides by part id**: a feature's id (`null` takes it out, an object patches its fields) or
-  `<feature>.command.<command id>` (`null` leaves the command out, an object patches its definition: a title, a key); a
-  lazy part's command is checked against its stub. An id nothing registers fails `struct.compose.unknown-override`
-  (EC-221); one command overridden under two parts fails `struct.compose.override-conflict`. Why: a host trims or
-  renames the default composition without copying it.
+- **Overrides by part id**: a feature's id (`null` takes it out, an object patches its fields),
+  `<feature>.command.<command id>` (`null` leaves the command out, an object patches its definition: a title, a key; a
+  lazy part's command is checked against its stub) or a behavior's id (plugin › Behaviors › Composed). An id nothing
+  registers fails `struct.compose.unknown-override` (EC-221); one command overridden under two parts fails
+  `struct.compose.override-conflict`. Why: a host trims or renames the default composition without copying it.
 - **Every feature left out once still creates** (with what depends on it): tested over the default spec.
+
+## Behaviors
+
+What the plugin does on its own (`src/behaviors/`): a behavior (`StructBehavior`) wires declared triggers (`event`,
+`state`, `gesture`, `key`) to commands, with params (`PD`, each with its default); registered, updated, switched off,
+replaced and unregistered by id at run time, listed in `plugin.models.behaviors` (`BehaviorInfo`: owner, triggers,
+on/off, params, the composition's defaults, `on`/`off`/`failed`, its issue, its last run's outcome). Why: a host sees,
+switches and replaces every reaction the same way; nothing the plugin does on its own is hardcoded.
+
+- **Effects are commands**, run through the context (`ctx.run`, `ctx.group`): recorded, undone or not by their effect,
+  refused as any run. A behavior never writes a model or the engine. A feature's `init` only wires; every reaction that
+  runs a command a person could run is a behavior in its `behaviors`.
+- **Declared triggers only**: a context call for a trigger it did not declare fails it with
+  `struct.behavior.undeclared-trigger` (EC-389). The plugin owns each subscription: `unregister` (or off) ends them,
+  aborts its runs in flight through its signal, and nothing it opened calls it after (EC-386).
+- **A throw** in `register`, `update` or a handler unregisters it, listed `failed` with `struct.behavior.threw`; the
+  occurrence's other behaviors and listeners still run; on again registers it (EC-382). A refused or failed effect is
+  its `last` outcome, logged as any run's; no retry (EC-384).
+- **Ids** are `<owner>.behavior.<name>`, one namespace with features and commands; their params are
+  `StructBehaviorTable`'s, which each area extends where it defines a behavior (`declare module`), so `update` and
+  `overrides` are typed by id.
+
+### Events
+
+The occurrences an `event` trigger hears (`StructEventTable`, extended by the areas that emit theirs): `command` (every
+run the runner ran: id, args, origin, outcome, duration; a run refused before it starts is none) and `history`
+(`committed` for a step a lane run or a group recorded, a gesture's coalesced runs once when the gesture ends; `undone`,
+`redone`). An event object is made only when something hears it.
+
+- **Delivery** is synchronous, after the plugin's own reaction: the behaviors in registration order, then the host's
+  listeners (`registry.listen`, what `plugin.events` builds on); a listener that throws is
+  `struct.behavior.listener-threw` and the others still hear (EC-383).
+- **Held inside a group only**: the occurrences of the group's own runs and the state changes they make reach the
+  behaviors when it commits, in order, a state once with its value then and the narrowest scope it changed in; on a
+  rollback none (EC-391). A beside run's (one that does not carry the group's scope) go out at once, and stay on a
+  rollback. Host listeners hear the group's as they come. A commit run holds nothing: what its behaviors run queues
+  behind it as its own step. Why: a behavior never acts on a group's change undone before it was seen; a group's runs
+  are told apart by the scope they carry (every group has one: `@molstar/ui`'s group `scope`, a `{ origin }` by
+  default).
+- **A state trigger** runs once at register with its value (EC-385), then on each change; `event`, `gesture` and `key`
+  wait for the next occurrence.
+- **Gestures and keys** (`registry.gesture`, `registry.key`: the viewer forwards them): every gesture behavior whose
+  pattern matches runs, two taking one gesture said once (`struct.behavior.conflict`); a key goes to the nearest scope
+  (its own, `global`, `*`), the first taker wins, a shadowed one said once (`struct.behavior.shadowed`).
+
+### Origin
+
+A behavior's run carries its trigger's origin and the chain's depth in its scope (`scope.depth`): an event of a run,
+that run's scope; a state's, the narrowest of the lane run's scope (narrowed: an open's `file`) and every run in flight,
+a tie the deepest, else `host` (a change outside any run: the UI theme, a port); a gesture's and a key's, `person`
+(another tab's write of the person's layer too). A run its handler starts at once takes the trigger being delivered; a
+later one (after an await, a debounce) the narrowest trigger the behavior was given, never the last. Never wider than
+what triggered it: a `link` run that changes a state makes a behavior run as `link`. A run is one deeper than its
+trigger, a group's runs through the group's scope (`ctx.group`); past `config.behaviors.maxDepth` (8) the chain stops
+with one `struct.behavior.depth` naming the behaviors (EC-387).
+
+### Layers
+
+On/off and params in three layers, last wins: the composition's (its defaults patched by `overrides[id]`), the host's (a
+`behavior.*` run of any origin but `person`: held for the run, never kept; `plugin.behaviors` runs as `host`), the
+person's (a run of origin `person`: kept in the `settings` store under `behaviors.<id>`, the Settings area `behaviors`,
+read before the first register and again when another tab writes it; never in a session). A kept layer its params refuse
+is dropped with `struct.settings.dropped` (EC-388). Off is not gone: listed with its params, an update while off only
+stores them; `unregister` removes it (its kept layer stays for the next start); `reset` forgets the person's.
+
+### Params
+
+An update merges into the layer below key by key; an object param (a table: bindings, keys) merges by entry, an entry's
+`null` kept as its value (the gesture runs nothing). Checked against the params before anything changes (`invalid`,
+`struct.behavior.invalid`, naming `params.<name>`).
+
+### Commands
+
+`behavior.list` (read), `behavior.register` (`{ behavior, params? }`: a host's code, owner `host`, never `safe`; a taken
+id `struct.behavior.duplicate-id`), `behavior.update`, `behavior.set-enabled`, `behavior.unregister`, `behavior.reset`
+(`{ id? }`); an unknown id `struct.behavior.unknown` (`field: id`). Each a `view` run, never undone, the core's;
+`plugin.behaviors` runs them as `host`. `models.settings.uiTheme` (`light` headless; the viewer's `setUiTheme`, a change
+outside any run) is a state a behavior may follow.
+
+### Composed
+
+The composed list is each part's `behaviors` in the composed order (features, then extensions), then those a part's
+`init` registers through its context (`ctx.behaviors.register`, owner the part), then a host's at run time; that order
+is every trigger's. `overrides[id]`: `null` removes it (not listed), a behavior with the id replaces it in place (the
+same id and params' names, else `struct.compose.invalid-options`: other params are another behavior),
+`{ enabled?, params? }` patches its defaults (params its params refuse: `struct.compose.invalid-options`). An id twice
+fails `struct.compose.duplicate-id`; an override of an id nobody registers, `struct.compose.unknown-override` (EC-221; a
+lazy part's checked against its stub's `behaviors`). `StructOverrides` is a closed set: behavior ids, built-in feature
+ids, `*.command.*`.
+
+### What is not a behavior
+
+A model keeping itself true (the scene following the engine, the selection following its structures, the engine's marks
+of the selection, the current structures, the focus cleared when its structure goes or changes, the snapshots' list,
+properties dropped with their structure) runs no command a person could run and has no off switch; nor does a rule of
+the runner (`runs.finish`: the style layers' cells) or a command's own continuation (playback's and a transition's
+frames, a step's on-load links run by `snapshot.apply`). Why: switching one off would leave the plugin inconsistent, not
+behaving differently.
+
+### Default behaviors
+
+| Id                                  | Trigger                                                                                                                                        | Effect                                                                                              | Params (default)   | On  |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------ | --- |
+| `core.behavior.keep-light`          | event `history`; steps while a keep runs kept once after it, when it read an older history                                                     | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none               | off |
+| `scene.behavior.properties-on-load` | state `scene`: a structure never seen before, not brought back by a history replay (`history.restoring`); to the `loaded` event with the loads | `structure.compute-properties` (a commit)                                                           | `properties`: none | off |
+| `focus.behavior.on-switch`          | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                | `focus.set` of `focus.lost`                                                                         | none               | off |
+
+The rest (frame on load, pointer bindings, keys, tiles, the background following the UI, audio, annotations) register
+with their features.
 
 ## Lifecycle
 
@@ -81,7 +191,8 @@ context lists the composed built-ins (`composed`): the settings areas are their 
   (Composition › Parts); the engine host made (plugin › Engine; `options.assets`, `clock`, `readSeam`); the runner, the
   history and the manager (its `groupHooks` the runner's); each feature's `models`, then every feature's `commands`
   (overridden, adapted, registered at once), its `groups`, then each feature's `init` (awaited: it may be async), all in
-  the composed order; then it resolves. No canvas until `attachCanvas`.
+  the composed order; then the composed behaviors (plugin › Behaviors › Composed); then it resolves. No canvas until
+  `attachCanvas`.
 - **All or nothing** (EC-241): a throw in a feature's `models`, `commands` or `init` disposes what was made, in reverse,
   and rejects with `struct.compose.feature-failed` (`data.id` the feature, `detail` its message); a coded composition
   error passes as it is.
@@ -173,9 +284,9 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 ## Models
 
 `plugin.models` is one object, read-only from outside: `history` (`@molstar/ui`'s `HistoryModel`, plugin › History),
-`log` (`@molstar/ui`'s `LogModel`, plugin › Reporting › Log), `ext` (extensions' models by id), and each feature's
-models by name (an extension's under `ext[id]`). Each area adds its names to `StructModels` where it defines them
-(`declare module` on `commands/types.ts`).
+`log` (`@molstar/ui`'s `LogModel`, plugin › Reporting › Log), `behaviors` (plugin › Behaviors), `ext` (extensions'
+models by id), and each feature's models by name (an extension's under `ext[id]`). Each area adds its names to
+`StructModels` where it defines them (`declare module` on `commands/types.ts`).
 
 ### Audio
 
@@ -389,7 +500,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.compose.dependency-order`       | issue     | "{dependency}" was moved before "{id}", which needs it                  | creation: a dependency later in the list (a warning)                                                                           |
 | `struct.compose.unknown-override`       | error     | No part "{id}" to override                                              | creation: an override of an id nothing registers (EC-221)                                                                      |
 | `struct.compose.override-conflict`      | error     | The command "{id}" is overridden through "{a}" and "{b}"                | creation: two overrides name one command under two parts                                                                       |
-| `struct.compose.invalid-options`        | error     | "{id}" options: {problem}                                               | `Feature.with(options)`: options its params refuse                                                                             |
+| `struct.compose.invalid-options`        | error     | "{id}" options: {problem}                                               | `Feature.with(options)`: options its params refuse; a behavior's override with params its params refuse                        |
 | `struct.compose.duplicate-model`        | error     | Two features give the model "{name}"                                    | creation: a model name twice                                                                                                   |
 | `struct.compose.duplicate-command`      | error     | The command "{id}" is registered by "{a}" and "{b}"                     | creation: a command id twice, naming both owners (EC-12)                                                                       |
 | `struct.compose.feature-failed`         | error     | "{id}" could not be created: {message}                                  | creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)                                       |
@@ -510,6 +621,15 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.layer.not-found`                | not-found | No style layer "{ref}"                                                  | a layer command naming a layer that is not there                                                                               |
 | `struct.layer.many`                     | issue     | {count} style layers on "{label}": many layers slow updates             | past `config.themes.layers.maxPerStructure` (a warning, never a refusal)                                                       |
 | `struct.look.bad-value`                 | invalid   | {problem}                                                               | `look.set` with an unknown key or a value its param refuses (`data.field`)                                                     |
+| `struct.behavior.threw`                 | issue     | "{id}" stopped: {message}                                               | a behavior threw in `register`, `update` or a handler: unregistered, listed `failed` (EC-382)                                  |
+| `struct.behavior.undeclared-trigger`    | issue     | "{id}" opened {trigger}, which it does not declare                      | a behavior opened a trigger it did not declare: listed `failed` (EC-389)                                                       |
+| `struct.behavior.duplicate-id`          | invalid   | A behavior "{id}" is registered already (by {owner})                    | `behavior.register` of an id registered (EC-388)                                                                               |
+| `struct.behavior.unknown`               | invalid   | No behavior "{id}"                                                      | `behavior.update`, `.set-enabled`, `.unregister` or `.reset` of an id not registered (`field: id`)                             |
+| `struct.behavior.invalid`               | invalid   | The params of "{id}": {problem}                                         | `behavior.update` or `.register` with params its params refuse, naming the field (EC-388)                                      |
+| `struct.behavior.depth`                 | issue     | Behaviors stopped {depth} runs deep from one occurrence: {ids}          | a chain of behaviors past `config.behaviors.maxDepth` (EC-387)                                                                 |
+| `struct.behavior.conflict`              | issue     | Behaviors {ids} all took {what}                                         | two gesture behaviors took one gesture: both ran, said once (EC-383)                                                           |
+| `struct.behavior.shadowed`              | issue     | "{id}" does not get {key}: "{by}" takes it first                        | a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)                                                |
+| `struct.behavior.listener-threw`        | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
 
 ## Errors
 
@@ -573,67 +693,67 @@ The core's `config.<area>.<item>` (`CoreConfig`, `src/config.ts`); each area's t
 defaults `DefaultStructPluginConfig()` at its merge. A spec's patch is applied by item at any depth (lists and functions
 whole).
 
-| Item                                                         | Default                                                                                 |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`     | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                            |
-| `config.views.max`, `defaultId`                              | 1; `'main'`                                                                             |
-| `config.engine.behaviors`                                    | `'features'`                                                                            |
-| `config.history.limit`                                       | 10 steps keep their checkpoint                                                          |
-| `config.history.maxCheckpointBytes`                          | 200 MB, estimated retained heap                                                         |
-| `config.history.applyBudgetMs`                               | 500                                                                                     |
-| `config.preview.maxAtoms`                                    | 500,000                                                                                 |
-| `config.keybindings`                                         | none                                                                                    |
-| `config.commands.checkEffects`                               | on, unless a production build                                                           |
-| `config.reporting.tasks.showAfterMs`                         | 500                                                                                     |
-| `config.reporting.log.max`, `debug`, `mergeRepeats`          | 1,000; off; `'per-run'`                                                                 |
-| `config.reporting.toast.minSeverity`, `holdMs`               | `'warning'`; 4,000                                                                      |
-| `config.scene.current.rule`                                  | `named`, `focused`, `selection`, `visible`                                              |
-| `config.scene.facts.lazy`                                    | true                                                                                    |
-| `config.scene.visibilityUndoable`                            | true                                                                                    |
-| `config.scene.switch.focus`                                  | `clear`                                                                                 |
-| `config.scene.switch.emptyComponents`                        | `keep`                                                                                  |
-| `config.component.fromSelection.maxRanges`                   | 1,000                                                                                   |
-| `config.component.reresolveOnFrame`                          | false                                                                                   |
-| `config.properties.autoAttach`                               | none                                                                                    |
-| `config.camera.historySize`                                  | 20                                                                                      |
-| `config.camera.durationMs`                                   | 250                                                                                     |
-| `config.security.host`                                       | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                |
-| `config.security.app`, `embedded`, `node`, `test`            | plugin › Security › Defaults                                                            |
-| `config.security.base`, `root`, `dataUrlMaxBytes`            | none; none; 16 MB                                                                       |
-| `config.security.bounds.*`, `linkCommands`                   | plugin › Security › Bounds; `'safe'`                                                    |
-| `config.persist.*`                                           | plugin › Persistence › Stores (sessions off, restore off, `crossTab: 'reread'`, 500 ms) |
-| `config.targets.numbering`, `defaultLanguage`                | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                             |
-| `config.targets.ambiguous`, `cache.size`                     | `'ask'`; 256 resolved targets                                                           |
-| `config.selection.historySize`, `additions.limit`            | 10; 64                                                                                  |
-| `config.selection.saveNamed.onExisting`, `measureFrom`       | `'replace'`; `'additions'`                                                              |
-| `config.selection.aroundRadius`                              | 5 Å                                                                                     |
-| `config.interaction.clickMode`, `granularity.select`         | `'interact'`; `'residue'` (the interaction feature owns the rest of `interaction`)      |
-| `config.focus.history.limit`, `radius`, `frame`              | 10; 5 Å; on                                                                             |
-| `config.session.form`, `maxHeldBytes`, `include`             | `'auto'` (an archive when a file is held); 1 GiB; every level                           |
-| `config.session.stepForm`, `fullRatio`                       | `'patch'`; 0.5 of the base's nodes                                                      |
-| `config.session.encoding`, `inlineMaxBytes`                  | `'auto'` (MessagePack past it); 64 kB                                                   |
-| `config.session.unsavedInputs`, `keepRequestHeaders`         | `'asset'` (`'placeholder'`: saved "not saved"); false                                   |
-| `config.snapshot.include`, `playDelayMs`, `restoreMs`        | data, scene, camera; 1,500; 5,000                                                       |
-| `config.presets.defaultRepresentation`, `defaultHierarchy`   | `'auto'`; `'default'` (a load's)                                                        |
-| `config.presets.auto.sizeThresholds`, `gapRatio`             | `'engine'`; 3 residues per gap                                                          |
-| `config.presets.auto.qualityTheme`, `qualityThemeName`       | on; `'plddt-confidence'`                                                                |
-| `config.presets.applyMode`, `preview`                        | `'keep-mine'`; on                                                                       |
-| `config.presets.saved`, `omit`                               | none; none                                                                              |
-| `config.themes.palette.default`, `legacy`                    | `'default'`; `'standard'`                                                               |
-| `config.themes.swatches.extra`                               | white, light grey, grey, dark grey, black                                               |
-| `config.themes.preview.maxElements`, `budgetMs`, `cacheSize` | 512; 4; 256                                                                             |
-| `config.themes.layers.maxPerStructure`, `samePlace`          | 64 (a warning); `'replace'`                                                             |
-| `config.themes.someApplicable`, `annotations`                | `'listed'`; uncertainty, secondary structure, sequence, residue name                    |
+| Item                                                         | Default                                                                                                                     |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`     | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                                                                |
+| `config.views.max`, `defaultId`                              | 1; `'main'`                                                                                                                 |
+| `config.engine.behaviors`                                    | `'features'`                                                                                                                |
+| `config.history.limit`                                       | 10 steps keep their checkpoint                                                                                              |
+| `config.history.maxCheckpointBytes`                          | 200 MB, estimated retained heap                                                                                             |
+| `config.history.applyBudgetMs`                               | 500                                                                                                                         |
+| `config.preview.maxAtoms`                                    | 500,000                                                                                                                     |
+| `config.keybindings`                                         | none                                                                                                                        |
+| `config.commands.checkEffects`                               | on, unless a production build                                                                                               |
+| `config.behaviors.maxDepth`                                  | 8 runs deep from one occurrence (plugin › Behaviors › Origin)                                                               |
+| `config.reporting.tasks.showAfterMs`                         | 500                                                                                                                         |
+| `config.reporting.log.max`, `debug`, `mergeRepeats`          | 1,000; off; `'per-run'`                                                                                                     |
+| `config.reporting.toast.minSeverity`, `holdMs`               | `'warning'`; 4,000                                                                                                          |
+| `config.scene.current.rule`                                  | `named`, `focused`, `selection`, `visible`                                                                                  |
+| `config.scene.facts.lazy`                                    | true                                                                                                                        |
+| `config.scene.visibilityUndoable`                            | true                                                                                                                        |
+| `config.scene.switch.emptyComponents`                        | `keep`                                                                                                                      |
+| `config.component.fromSelection.maxRanges`                   | 1,000                                                                                                                       |
+| `config.component.reresolveOnFrame`                          | false                                                                                                                       |
+| `config.camera.historySize`                                  | 20                                                                                                                          |
+| `config.camera.durationMs`                                   | 250                                                                                                                         |
+| `config.security.host`                                       | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                    |
+| `config.security.app`, `embedded`, `node`, `test`            | plugin › Security › Defaults                                                                                                |
+| `config.security.base`, `root`, `dataUrlMaxBytes`            | none; none; 16 MB                                                                                                           |
+| `config.security.bounds.*`, `linkCommands`                   | plugin › Security › Bounds; `'safe'`                                                                                        |
+| `config.persist.*`                                           | plugin › Persistence › Stores (sessions off, the restore's switch `core.behavior.keep-light`, `crossTab: 'reread'`, 500 ms) |
+| `config.targets.numbering`, `defaultLanguage`                | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                                                                 |
+| `config.targets.ambiguous`, `cache.size`                     | `'ask'`; 256 resolved targets                                                                                               |
+| `config.selection.historySize`, `additions.limit`            | 10; 64                                                                                                                      |
+| `config.selection.saveNamed.onExisting`, `measureFrom`       | `'replace'`; `'additions'`                                                                                                  |
+| `config.selection.aroundRadius`                              | 5 Å                                                                                                                         |
+| `config.interaction.clickMode`, `granularity.select`         | `'interact'`; `'residue'` (the interaction feature owns the rest of `interaction`)                                          |
+| `config.focus.history.limit`, `radius`, `frame`              | 10; 5 Å; on                                                                                                                 |
+| `config.session.form`, `maxHeldBytes`, `include`             | `'auto'` (an archive when a file is held); 1 GiB; every level                                                               |
+| `config.session.stepForm`, `fullRatio`                       | `'patch'`; 0.5 of the base's nodes                                                                                          |
+| `config.session.encoding`, `inlineMaxBytes`                  | `'auto'` (MessagePack past it); 64 kB                                                                                       |
+| `config.session.unsavedInputs`, `keepRequestHeaders`         | `'asset'` (`'placeholder'`: saved "not saved"); false                                                                       |
+| `config.snapshot.include`, `playDelayMs`, `restoreMs`        | data, scene, camera; 1,500; 5,000                                                                                           |
+| `config.presets.defaultRepresentation`, `defaultHierarchy`   | `'auto'`; `'default'` (a load's)                                                                                            |
+| `config.presets.auto.sizeThresholds`, `gapRatio`             | `'engine'`; 3 residues per gap                                                                                              |
+| `config.presets.auto.qualityTheme`, `qualityThemeName`       | on; `'plddt-confidence'`                                                                                                    |
+| `config.presets.applyMode`, `preview`                        | `'keep-mine'`; on                                                                                                           |
+| `config.presets.saved`, `omit`                               | none; none                                                                                                                  |
+| `config.themes.palette.default`, `legacy`                    | `'default'`; `'standard'`                                                                                                   |
+| `config.themes.swatches.extra`                               | white, light grey, grey, dark grey, black                                                                                   |
+| `config.themes.preview.maxElements`, `budgetMs`, `cacheSize` | 512; 4; 256                                                                                                                 |
+| `config.themes.layers.maxPerStructure`, `samePlace`          | 64 (a warning); `'replace'`                                                                                                 |
+| `config.themes.someApplicable`, `annotations`                | `'listed'`; uncertainty, secondary structure, sequence, residue name                                                        |
 
-`config.scene.switch.focus` and `config.component.fromSelection.maxRanges` are read by the selection model (focus on a
-switch, components from the selection), `config.component.reresolveOnFrame` by trajectory playback; the scene model
-reads the rest.
+`config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
+`config.component.reresolveOnFrame` by trajectory playback; the scene model reads the rest. A behavior's on/off and
+params are not config items (plugin › Behaviors › Layers).
 
 ## Testing
 
 - **`testStructPlugin(options)`** (`@molstar/struct-plugin/testing`): the minimal spec plus the features a test names
-  (or `replace`), its config and overrides, a fixture asset manager, a manual clock. Every test of the package uses it,
-  never a hand-built plugin; one plugin per quick-lane file where the tests can share it.
+  (or `replace`), its config and overrides, a fixture asset manager, a manual clock, a `storage` (one area shared by
+  plugins made in turn). Every test of the package uses it, never a hand-built plugin; one plugin per quick-lane file
+  where the tests can share it.
 - **`fixtureAssets(...names)`**: reads `data/examples/<name>` for a URL whose last segment (or `fixture:<name>`) names
   one; any other URL fails at once ("Not a fixture"). Tests never reach the network.
 - Module state: the quick lane runs three times, one shuffled (`--sequence.shuffle`).
@@ -753,7 +873,7 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 the lifecycle.
 
 - **On demand**: `ensure(structure, property)` attaches through the engine's task (a settle source, `property`); nothing
-  attaches on load but `config.properties.autoAttach`.
+  attaches on load unless `scene.behavior.properties-on-load` is on (plugin › Behaviors).
 - **A status per structure**: `absent`, `computing`, `ready`, `failed` with its issue (`struct.properties.failed`,
   `.unknown`, `.not-applicable`, `.no-structure`).
 - **Cancellable** (EC-263): `cancel`, or the signal of `ensure`, sets it absent at once and aborts the task; a result
@@ -826,8 +946,9 @@ story step keeps the camera and a component instead).
 - The focused structure is the current rule's `focused` (plugin › Scene › Current structures).
 - **History**: recent foci newest first, deduplicated, bounded (`config.focus.history.limit`, 10);
   `focus.again { index }`, `focus.history`.
-- **On a structure change** (EC-276): gone, the focus clears; switched, it clears (`config.scene.switch.focus`: `clear`)
-  or re-resolves (`reresolve`), clearing when it selects nothing; its history entry stays.
+- **On a structure change** (EC-276): gone or switched, the focus clears (the model's), its history entry kept; a switch
+  keeps its target as `focus.lost`, which `focus.behavior.on-switch` (off) focuses again after the switch and after its
+  undo or redo.
 - `focus.keep` makes the focus a component (its surroundings as an `around` target), a `commit`.
 - The surroundings' drawing is the view's: the engine's focus representation behavior writes into the data tree, so it
   is not composed by the plugin.

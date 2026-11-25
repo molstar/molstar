@@ -5,10 +5,11 @@
  */
 
 // The `scene` feature: `plugin.models.scene` and `plugin.models.properties`, the eye of any node and of a structure's
-// Components group, the scene in words.
+// Components group, the scene in words; `scene.behavior.properties-on-load` (off) attaches properties on load.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
+import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { InternalTagPrefix, StructSceneModel } from '../../models/scene.js';
@@ -155,15 +156,59 @@ function hiddenCells(ctx: StructFeatureContext) {
   return out;
 }
 
+declare module '../../behaviors/types.js' {
+  interface StructBehaviorTable {
+    /** Off: each structure made while it is on runs `structure.compute-properties` with `properties`. */
+    'scene.behavior.properties-on-load': { properties: readonly string[] };
+  }
+}
+
+/**
+ * `scene.behavior.properties-on-load` (off): each structure that appears while it is on gets `properties` attached,
+ * through `structure.compute-properties` (a step of its own). Not new: the structures there when it is switched on, one
+ * seen before (a removal undone), and whatever a history replay brings back (an undo, a redo: a run then would drop the
+ * redo list). Moves to the `loaded` event with the loads.
+ */
+export const PropertiesOnLoad: StructBehavior<BehaviorParams<'scene.behavior.properties-on-load'>> = {
+  id: 'scene.behavior.properties-on-load',
+  label: 'Compute properties on load',
+  description: 'Attach these custom properties to each structure as it is loaded',
+  params: { properties: PD.Value<readonly string[]>([]) },
+  enabled: false,
+  triggers: [{ state: 'scene' }],
+  register(ctx, params) {
+    let properties = params.properties;
+    // every structure ever seen (one that comes back is not new); the first call is the replay at register
+    const seen = new Set<string>();
+    let first = true;
+    ctx.state(
+      'scene',
+      (m) => m.scene.roots,
+      (roots) => {
+        const replay = first || ctx.models.history.restoring;
+        first = false;
+        for (const n of roots) {
+          if (n.kind !== 'structure' || seen.has(n.id)) continue;
+          seen.add(n.id);
+          if (!replay && properties.length)
+            void ctx.run('structure.compute-properties', { structure: n.id, properties });
+        }
+      },
+    );
+    return { update: (p) => (properties = p.properties), unregister: () => {} };
+  },
+};
+
 export const Scene: StructFeature = {
   id: 'scene',
   title: 'Scene',
   models(ctx) {
     const scene = new StructSceneModel({ state: ctx.engine.state.data, data: ctx.engineData }, { config: ctx.config });
-    const properties = new StructPropertiesModel(ctx.engine, scene, ctx.config);
+    const properties = new StructPropertiesModel(ctx.engine, scene);
     return { scene, properties };
   },
   commands: sceneCommands,
+  behaviors: [PropertiesOnLoad],
   init(ctx) {
     const { scene, properties } = ctx.models;
     const offs = [

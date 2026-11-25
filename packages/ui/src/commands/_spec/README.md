@@ -272,18 +272,19 @@ by id narrows it.
 - **`group(label, fn, hooks?, options?)`** runs several commands as one step, all or nothing, and returns a `RunOutcome`
   (never thrown). It takes the lane as one `commit` run titled `label` (`id` `group` in `runs` and on `outcomes`); `fn`
   gets a `GroupScope`, `{ signal, run, group }`: `run` bound to the group, its runs passing the group's lane inline
-  (§4.7) and taking the group's `signal` and `options.origin` unless they give their own (a run's own signal is chained
-  with the group's: the group's first failure aborts it too); `group(label, fn, options?)` a group inside this one,
-  joined without passing the signal. The group ends after every inner run it started, awaited by `fn` or not: `commit`
-  or `rollback` come only once they all settled, so a fired run never outlives its step. Whether `fn` runs its inner
-  runs one after another or at once is the caller's choice. `hooks` (`CommandGroupHooks`; else the manager's
-  `groupHooks`, its constructor option, read at each call): `begin(label, { origin? })` before `fn` (the group's own
-  origin: the host's checkpoint knows who asked), `commit()` when `fn` resolved and every inner run succeeded,
-  `rollback()` otherwise. The first inner run that fails (any `ok: false`, a refusal included) aborts the group's signal
-  and is the group's result; a throw of `fn` is `failed`, an abort `aborted`. One outcome for the group (`done`,
-  `failed`, `cancelled`), none for its runs; the result's `data` and `value` are what `fn` returned, `changed` as above.
-  A `begin` that throws fails the group with nothing to restore; a `rollback` that throws leaves the first failure as
-  the result. Why hooks: ui has no history; the host installs its checkpoint once, when it makes its manager.
+  (§4.7) and taking the group's `signal`, `options.origin` and `options.scope` (a host's run scope, carried as the
+  origin is; the manager never reads it) unless they give their own (a run's own signal is chained with the group's: the
+  group's first failure aborts it too); `group(label, fn, options?)` a group inside this one, joined without passing the
+  signal. The group ends after every inner run it started, awaited by `fn` or not: `commit` or `rollback` come only once
+  they all settled, so a fired run never outlives its step. Whether `fn` runs its inner runs one after another or at
+  once is the caller's choice. `hooks` (`CommandGroupHooks`; else the manager's `groupHooks`, its constructor option,
+  read at each call): `begin(label, { origin?, scope? })` before `fn` (the group's own origin and scope: the host's
+  checkpoint knows who asked), `commit()` when `fn` resolved and every inner run succeeded, `rollback()` otherwise. The
+  first inner run that fails (any `ok: false`, a refusal included) aborts the group's signal and is the group's result;
+  a throw of `fn` is `failed`, an abort `aborted`. One outcome for the group (`done`, `failed`, `cancelled`), none for
+  its runs; the result's `data` and `value` are what `fn` returned, `changed` as above. A `begin` that throws fails the
+  group with nothing to restore; a `rollback` that throws leaves the first failure as the result. Why hooks: ui has no
+  history; the host installs its checkpoint once, when it makes its manager.
 - **Joining**: a group given a running lane run's signal (`options.signal`) joins that run instead of taking the lane:
   no lane, no hooks, no outcome. Given a group's signal (a group inside a group), or the signal of any run inside a
   group (a preset run by a group composing others, a view run inside one), it joins that group: its runs are the

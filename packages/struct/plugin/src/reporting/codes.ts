@@ -70,7 +70,7 @@ export const ComposeCodes = {
   'struct.compose.invalid-options': {
     class: 'error',
     message: '"{id}" options: {problem}',
-    when: '`Feature.with(options)`: options its params refuse',
+    when: "`Feature.with(options)`: options its params refuse; a behavior's override with params its params refuse",
   },
   'struct.compose.duplicate-model': {
     class: 'error',
@@ -699,6 +699,55 @@ export const SelectionCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** Behaviors (plugin › Behaviors). */
+export const BehaviorCodes = {
+  'struct.behavior.threw': {
+    class: 'issue',
+    message: '"{id}" stopped: {message}',
+    when: 'a behavior threw in `register`, `update` or a handler: unregistered, listed `failed` (EC-382)',
+  },
+  'struct.behavior.undeclared-trigger': {
+    class: 'issue',
+    message: '"{id}" opened {trigger}, which it does not declare',
+    when: 'a behavior opened a trigger it did not declare: listed `failed` (EC-389)',
+  },
+  'struct.behavior.duplicate-id': {
+    class: 'invalid',
+    message: 'A behavior "{id}" is registered already (by {owner})',
+    when: '`behavior.register` of an id registered (EC-388)',
+  },
+  'struct.behavior.unknown': {
+    class: 'invalid',
+    message: 'No behavior "{id}"',
+    when: '`behavior.update`, `.set-enabled`, `.unregister` or `.reset` of an id not registered (`field: id`)',
+  },
+  'struct.behavior.invalid': {
+    class: 'invalid',
+    message: 'The params of "{id}": {problem}',
+    when: '`behavior.update` or `.register` with params its params refuse, naming the field (EC-388)',
+  },
+  'struct.behavior.depth': {
+    class: 'issue',
+    message: 'Behaviors stopped {depth} runs deep from one occurrence: {ids}',
+    when: 'a chain of behaviors past `config.behaviors.maxDepth` (EC-387)',
+  },
+  'struct.behavior.conflict': {
+    class: 'issue',
+    message: 'Behaviors {ids} all took {what}',
+    when: 'two gesture behaviors took one gesture: both ran, said once (EC-383)',
+  },
+  'struct.behavior.shadowed': {
+    class: 'issue',
+    message: '"{id}" does not get {key}: "{by}" takes it first',
+    when: 'a key behavior shadowed by one in a nearer scope or earlier, said once (EC-383)',
+  },
+  'struct.behavior.listener-threw': {
+    class: 'issue',
+    message: 'A listener of {kind} threw: {message}',
+    when: "a host's listener threw: the others still hear it",
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -712,6 +761,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...SelectionCodes,
   ...SessionCodes,
   ...LookCodes,
+  ...BehaviorCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

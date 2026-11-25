@@ -73,6 +73,11 @@ export interface CommandRunOptions {
   origin?: string;
   /** The gesture the run is part of (a slider drag): a host makes runs with the same gesture one history step. */
   gesture?: string;
+  /**
+   * A host's run scope, carried as `origin` is (what its reads are judged in, a chain's depth); the manager never reads
+   * it. A group's runs take the group's unless they give their own.
+   */
+  scope?: Readonly<Record<string, unknown>>;
   /** A long run's progress, from the command: the manager writes it to the run's `progress` in `runs`, then calls this. */
   onProgress?(p: { current: number; max: number; label?: string }): void;
   /**
@@ -87,8 +92,11 @@ export interface CommandRunOptions {
  * `commit` when it resolved and every inner run succeeded (one step), `rollback` otherwise (restore).
  */
 export interface CommandGroupHooks {
-  /** `options.origin`: the group's own origin, else its caller's (who asked for the group, for the host's checkpoint). */
-  begin(label: string, options?: { origin?: string }): void | Promise<void>;
+  /**
+   * `options.origin`: the group's own origin, else its caller's (who asked for the group, for the host's checkpoint);
+   * `options.scope`: the group's scope, the one its runs carry.
+   */
+  begin(label: string, options?: { origin?: string; scope?: Readonly<Record<string, unknown>> }): void | Promise<void>;
   commit(): void | Promise<void>;
   rollback(): void | Promise<void>;
 }

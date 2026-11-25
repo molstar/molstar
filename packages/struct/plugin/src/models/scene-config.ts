@@ -19,8 +19,6 @@ export interface SceneConfig {
     /** Hiding is an edit of the picture (an undo step, coalesced per gesture); false: visibility as view state. */
     readonly visibilityUndoable: boolean;
     readonly switch: {
-      /** What an assembly or model switch does with the focus. */
-      readonly focus: 'clear' | 'reresolve';
       /** A component that resolves to nothing after a switch is kept (says "empty") or removed. */
       readonly emptyComponents: 'keep' | 'remove';
     };
@@ -30,10 +28,6 @@ export interface SceneConfig {
     readonly fromSelection: { readonly maxRanges: number };
     /** Re-resolve components on each trajectory frame. */
     readonly reresolveOnFrame: boolean;
-  };
-  readonly properties: {
-    /** Property ids attached to each structure as it is made. */
-    readonly autoAttach: readonly string[];
   };
   readonly camera: {
     /** The camera history `camera.back` steps through. */
@@ -49,10 +43,9 @@ export function DefaultSceneConfig(): SceneConfig {
       current: { rule: ['named', 'focused', 'selection', 'visible'] },
       facts: { lazy: true },
       visibilityUndoable: true,
-      switch: { focus: 'clear', emptyComponents: 'keep' },
+      switch: { emptyComponents: 'keep' },
     },
     component: { fromSelection: { maxRanges: 1000 }, reresolveOnFrame: false },
-    properties: { autoAttach: [] },
     camera: { historySize: 20, durationMs: 250 },
   };
 }

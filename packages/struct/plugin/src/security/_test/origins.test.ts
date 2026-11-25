@@ -193,7 +193,7 @@ describe('a failed creation leaves nothing claimed', () => {
       code: 'struct.compose.feature-failed',
     });
     const again = await createStructPlugin({ features: [Core, Security, Settings] }, options);
-    expect(again.models.settings.ids).toEqual(['keys', 'layout']);
+    expect(again.models.settings.ids).toEqual(['keys', 'layout', 'behaviors']);
     await again.dispose();
   });
 

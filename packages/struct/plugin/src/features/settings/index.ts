@@ -5,13 +5,15 @@
  */
 
 // Settings and storage, as the always-on part of the composition wires them: the stores over the storage port, the
-// settings model over the composed areas (each feature's `settings` params, the device's, keys, layout), and their
-// commands. Creation awaits `load` before the plugin resolves; disposal lets go of the persist key.
+// settings model over the composed areas (each feature's `settings` params, the device's, keys, layout, the behaviors'
+// person layer: plugin › Behaviors › Layers), and their commands. Creation awaits `load` before the plugin resolves;
+// disposal lets go of the persist key.
 
 import type { StructPluginConfig } from '../../config.js';
 import type { StructStorage } from '../../persistence/storage.js';
 import type { StructFeature } from '../../spec.js';
 import { type PersistConfig, type StorageIssue, StructStores } from '../../persistence/stores.js';
+import { BehaviorsArea } from '../../behaviors/commands.js';
 import { settingsCommands } from './commands.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructIssue } from '../../reporting/log.js';
@@ -48,7 +50,11 @@ export function createSettings(options: {
     ...(options.now ? { now: options.now } : {}),
     ...(options.schedule ? { schedule: options.schedule } : {}),
   });
-  const settings = new SettingsModel([...(options.areas ?? []), KeysArea, LayoutArea], stores, options.report);
+  const settings = new SettingsModel(
+    [...(options.areas ?? []), KeysArea, LayoutArea, BehaviorsArea],
+    stores,
+    options.report,
+  );
   return {
     stores,
     settings,

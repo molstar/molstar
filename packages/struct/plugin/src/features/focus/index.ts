@@ -6,7 +6,8 @@
 
 // The `focus` feature (plugin › Focus): what is looked at closely, transient (never saved, never undone), with a short
 // history for "Focus again". `focus.set` writes the engine's focus (its surroundings are drawn by the view) and frames
-// the camera when asked; `focus.keep` makes the focus a component, so a session keeps it.
+// the camera when asked; `focus.keep` makes the focus a component, so a session keeps it. A focus whose structure
+// changes is cleared by the model; `focus.behavior.on-switch` (off) focuses it again after a switch.
 
 import { State, derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -15,6 +16,7 @@ import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
+import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { currentFollowsSelection, focusFollowsStructures } from '../../selection/reactions.js';
 import type { Ref, Target, TargetInput } from '../../selection/types.js';
@@ -46,12 +48,18 @@ export class StructFocusModel {
   /** Recent foci, newest first, bounded by `config.focus.history.limit`. */
   readonly history: ReadonlyState<readonly Target[]> = this.#history.asReadonly;
   readonly structure: ReadonlyState<Ref | undefined> = derive(this.#current, (c) => c?.structure);
+  /**
+   * A focus the model cleared because its structure changed (a switch), until the next set or clear: a new object each
+   * time, so a reader tells this clearing from an earlier one.
+   */
+  lost: { readonly target: Target } | undefined;
 
   constructor(private readonly limit: () => number) {}
 
   set(state: FocusState, key: (t: Target) => string) {
     const k = key(state.target);
     const rest = this.#history.value.filter((t) => key(t) !== k);
+    this.lost = undefined;
     this.#current.set(state);
     this.#history.set([state.target, ...rest].slice(0, Math.max(0, this.limit())));
   }
@@ -62,7 +70,8 @@ export class StructFocusModel {
     if (s) this.#current.set({ ...s, version });
   }
 
-  clear(): boolean {
+  clear(lost?: Target): boolean {
+    this.lost = lost ? { target: lost } : undefined;
     if (!this.#current.value) return false;
     this.#current.set(undefined);
     return true;
@@ -224,8 +233,9 @@ function sameOptions(a: FocusOptions, b: FocusOptions) {
 }
 
 /**
- * The focus's check on an engine update: its structure gone, or switched (`config.scene.switch.focus`: `clear`), or its
- * target selecting nothing now, clears it; its history entry stays (EC-276).
+ * The focus's check on an engine update (the model keeping itself true, never a behavior): its structure gone or
+ * changed (a switch) clears it, its history entry kept (EC-276); a switch keeps its target as `lost`, what
+ * `focus.behavior.on-switch` focuses again.
  */
 export function focusStillThere(ctx: StructFeatureContext): () => void {
   return () => {
@@ -233,22 +243,46 @@ export function focusStillThere(ctx: StructFeatureContext): () => void {
     if (!s) return;
     const data = ctx.models.scene.structureData(s.structure);
     if (data === s.version) return;
-    let keep = !!data && ctx.config.scene.switch.focus === 'reresolve';
-    if (keep) {
-      try {
-        keep = !isEmptyResolution(ctx.targets.resolveLoci({ structures: [s.structure], select: s.target.select }));
-      } catch {
-        keep = false;
-      }
-    }
-    if (keep) {
-      ctx.models.focus.moved(data!);
-      return;
-    }
-    ctx.models.focus.clear();
+    ctx.models.focus.clear(data ? s.target : undefined);
     ctx.engine.managers.structure.focus.clear();
   };
 }
+
+/** The commands that switch what a structure shows: a focus on it is cleared, and focused again when this is on. */
+const Switches = new Set(['structure.set-assembly', 'structure.set-model', 'structure.set-symmetry']);
+
+declare module '../../behaviors/types.js' {
+  interface StructBehaviorTable {
+    /** Off: after an assembly, model or symmetry switch (or its undo, redo), `focus.set` with the cleared target. */
+    'focus.behavior.on-switch': Record<never, never>;
+  }
+}
+
+/** `focus.behavior.on-switch`: a switch that cleared the focus (its undo and redo too) focuses its target again. */
+export const FocusOnSwitch: StructBehavior<BehaviorParams<'focus.behavior.on-switch'>> = {
+  id: 'focus.behavior.on-switch',
+  label: 'Focus again after a switch',
+  description: 'After an assembly, model or symmetry switch clears the focus, focus its target in the new one',
+  params: {},
+  enabled: false,
+  triggers: [{ event: 'command' }, { event: 'history' }],
+  register(ctx) {
+    // only a clearing this move made: one from before (an earlier switch, one while it was off) is not refocused by an
+    // unrelated undo
+    let handled = ctx.models.focus.lost;
+    const again = () => {
+      const lost = ctx.models.focus.lost;
+      if (!lost || lost === handled || ctx.models.focus.state) return;
+      handled = lost;
+      void ctx.run('focus.set', { target: lost.target });
+    };
+    ctx.event('command', (e) => {
+      if (Switches.has(e.id) && e.result.ok && e.result.result.changed !== false) again();
+    });
+    ctx.event('history', (e) => e.kind !== 'committed' && again());
+    return { update: () => {}, unregister: () => {} };
+  },
+};
 
 export const Focus: StructFeature = {
   id: 'focus',
@@ -256,6 +290,7 @@ export const Focus: StructFeature = {
   depends: ['selection'],
   models: (ctx) => ({ focus: new StructFocusModel(() => ctx.config.focus.history.limit) }),
   commands: focusCommands,
+  behaviors: [FocusOnSwitch],
   init(ctx) {
     const focus = ctx.models.focus;
     const offs = [

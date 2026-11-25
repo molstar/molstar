@@ -43,6 +43,13 @@ import { Selection } from './features/selection/index.js';
 import { QueryLanguages } from './selection/languages.js';
 import { Snapshots } from './features/snapshots/index.js';
 import { Session } from './session/index.js';
+import type {
+  BehaviorId,
+  BehaviorOverride,
+  BehaviorParams,
+  StructBehavior,
+  StructBehaviors,
+} from './behaviors/types.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
@@ -65,6 +72,8 @@ export interface StructExtensionContext extends StructCommandContext {
   readonly persistKey?: string;
   /** The read scope of the run in flight (plugin › Commands › Runner). */
   readonly runs: { scope(): RunScope | undefined };
+  /** Its own behaviors at run time (owner: the part, gone with the plugin), and the list (plugin › Behaviors). */
+  readonly behaviors: Pick<StructBehaviors, 'register' | 'list'>;
 }
 
 /**
@@ -87,6 +96,8 @@ export interface StructFeatureContext extends StructExtensionContext {
     finish(work: (signal: AbortSignal) => Promise<void>): () => void;
     /** Runs `work` with the lane run's reads judged in a narrower scope (an open's: its file's), never a wider one. */
     narrow<T>(scope: RunScope, work: () => Promise<T>): Promise<T>;
+    /** Resolves once no lane run or group is open (its transaction applied): what reads the whole document waits. */
+    idle(): Promise<void>;
   };
   /**
    * The plugin's commands: what a feature runs on a person's or a link's behalf (a step's on-load links), and how a lane
@@ -142,7 +153,9 @@ export interface StructFeature {
   readonly settings?: PD.Params;
   /** Presets it adds to the registry (plugin › Presets): the look feature reads them from the composed features. */
   readonly presets?: readonly StructPreset[];
-  /** Wiring, awaited before creation resolves; returns its disposal. */
+  /** What it does on its own, registered by default in this order after every `init` (plugin › Behaviors). */
+  readonly behaviors?: readonly StructBehavior<any>[];
+  /** Wiring, never a reaction (a reaction is a behavior); awaited before creation resolves; returns its disposal. */
   init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
   /** What it brings to the session (plugin › Session): the transformers it builds through, its kinds, v5 translators. */
   readonly session?: FeatureSession;
@@ -165,6 +178,8 @@ export interface LazyStructExtension {
   readonly title: string;
   readonly stub: {
     readonly commands?: readonly Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>[];
+    /** Registered when it loads; overrides are checked against these. */
+    readonly behaviors?: readonly Pick<StructBehavior, 'id' | 'label'>[];
   };
   load(): Promise<StructExtension>;
   /** Off: a chunk is loaded when used. */
@@ -178,11 +193,38 @@ export interface StructPluginSpec {
   extensions?: (StructExtension | LazyStructExtension)[];
   /** `config.<area>.<item>`: a patch over `DefaultStructPluginConfig()`. */
   config?: StructPluginConfigPatch;
-  /** By part id (a feature's id, `<feature>.command.<command id>`): `null` removes, an object patches. */
-  overrides?: Readonly<Record<string, null | object>>;
+  /** By part id (a built-in feature's, `<feature>.command.<command id>`, a behavior's): `null` removes, an object patches. */
+  overrides?: StructOverrides;
   /** The last word on the composed engine spec. */
   finalize?(engine: PluginSpec): PluginSpec;
 }
+
+/** The built-in features' ids: what `overrides` may name besides commands and behaviors. */
+export type BuiltInFeatureId =
+  | 'core'
+  | 'security'
+  | 'settings'
+  | 'data'
+  | 'scene'
+  | 'structure'
+  | 'component'
+  | 'representation'
+  | 'camera'
+  | 'query-languages'
+  | 'selection'
+  | 'focus'
+  | 'measurement'
+  | 'session'
+  | 'snapshots'
+  | 'look';
+
+/**
+ * `overrides`, a closed set typed by the ids the composition can have (plugin › Composition › Parts): the behaviors'
+ * (the behavior table), the built-in features', the commands'. An unknown key does not compile, and fails creation.
+ */
+export type StructOverrides = { readonly [K in BehaviorId]?: BehaviorOverride<BehaviorParams<K>> } & {
+  readonly [K in BuiltInFeatureId]?: null | Partial<StructFeature>;
+} & { readonly [K in `${string}.command.${string}`]?: null | Partial<StructCommand> };
 
 /** A built-in feature, narrowed by its own options (its PD params, checked). */
 export interface BuiltInFeature<O extends object = object> extends StructFeature {

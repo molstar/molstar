@@ -11,7 +11,14 @@
 
 import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandGroupHooks } from '@molstar/ui/commands/types';
-import type { SceneDiff, StructCommandContext, StructOrigin, StructResult, StructRunOptions } from './types.js';
+import type {
+  RunScope,
+  SceneDiff,
+  StructCommandContext,
+  StructOrigin,
+  StructResult,
+  StructRunOptions,
+} from './types.js';
 
 export type Cmd<A, R = void> = { args: A; result: R };
 export type NoArgs = Record<never, never>;
@@ -70,7 +77,7 @@ export type StructCommandManager = Omit<CommandManager<StructCommandContext>, 'r
     label: string,
     fn: (scope: StructGroupScope) => Promise<R>,
     hooks?: CommandGroupHooks,
-    options?: { signal?: AbortSignal; origin?: StructOrigin },
+    options?: { signal?: AbortSignal; origin?: StructOrigin; scope?: RunScope },
   ): Promise<StructResult<R>>;
 };
 

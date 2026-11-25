@@ -6,11 +6,13 @@
 
 // The core feature (plugin › Composition, Built-in features): always first, never removed. The plugin makes what it
 // stands for (the context, the commands, the history, the log); its commands are undo, redo and the move to a step,
-// refused with their reason and code (`when`) while there is nothing to move (plugin › History).
+// refused with their reason and code (`when`) while there is nothing to move (plugin › History). Its behavior
+// `core.behavior.keep-light` (off) keeps the scene for the next visit after each step.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import type { HistoryModel, HistoryRefusal, UndoResult } from '@molstar/ui/history/history-model';
+import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Checkpoint } from '../../commands/checkpoint.js';
 import type { StructCommand, StructCommandReturn } from '../../commands/types.js';
 import { codedError, type StructCode } from '../../reporting/errors.js';
@@ -79,9 +81,57 @@ export function historyCommands(history: HistoryModel<Checkpoint>): StructComman
   return [undo, redo, go];
 }
 
+declare module '../../behaviors/types.js' {
+  interface StructBehaviorTable {
+    /** Off (the app's `?restore` on): each history step runs `session.keep-light` (safe). */
+    'core.behavior.keep-light': Record<never, never>;
+  }
+}
+
+/** Where the history stands (its newest step, how many): a keep that read it need not run again while it holds. */
+export function historyMark(history: HistoryModel<Checkpoint>): string {
+  const steps = history.steps.value;
+  return `${steps[0]?.id ?? ''}:${steps.length}`;
+}
+
+/**
+ * `core.behavior.keep-light` (off): each step committed, undone or redone runs `session.keep-light`, as the step's
+ * origin (the command is `safe`, so a link's step is kept too).
+ */
+export const KeepLight: StructBehavior<BehaviorParams<'core.behavior.keep-light'>> = {
+  id: 'core.behavior.keep-light',
+  label: 'Keep the scene for the next visit',
+  description: 'After each step, keep the scene (without held files) to restore on the next visit',
+  params: {},
+  enabled: false,
+  triggers: [{ event: 'history' }],
+  register(ctx) {
+    // debounced: steps while a keep runs are kept once after it, and only when the keep read an older history (as the
+    // narrowest step's origin); the command itself waits for the lane before it reads
+    let running = false;
+    let again = false;
+    const keep = () => {
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      again = false;
+      void ctx.run('session.keep-light').then((r) => {
+        running = false;
+        const read = r.ok ? (r.value as { read?: string } | undefined)?.read : undefined;
+        if (again && read !== undefined && read !== historyMark(ctx.models.history) && !ctx.signal.aborted) keep();
+      });
+    };
+    ctx.event('history', keep);
+    return { update: () => {}, unregister: () => {} };
+  },
+};
+
 /** Always: context, commands, history, log (the areas add the settings, the session, the target reader). */
 export const Core: StructFeature = {
   id: 'core',
   title: 'Core',
   commands: (ctx) => historyCommands(ctx.models.history),
+  behaviors: [KeepLight],
 };

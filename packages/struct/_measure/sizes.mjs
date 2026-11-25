@@ -157,7 +157,7 @@ for (const c of all) {
   } else {
     const base = measured.get(c.over);
     const growth = m.gzip - base.gzip;
-    bound = `+${kB(growth)} <= +${kB(c.growth)}`;
+    bound = `${growth < 0 ? '-' : '+'}${kB(Math.abs(growth))} <= +${kB(c.growth)}`;
     ok = growth <= c.growth;
   }
   if (!ok) failed = true;

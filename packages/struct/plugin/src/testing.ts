@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import { Task } from '@molstar/core/task';
 import type { DataType } from '@molstar/core/util/data-source';
-import { type AssetManagerProvider, type ManualClock, manualClock } from './engine/ports.js';
+import { type AssetManagerProvider, type ManualClock, manualClock, type StructStorage } from './engine/ports.js';
 import { createStructPlugin, type StructPlugin } from './plugin.js';
 import { MinimalStructPluginSpec, type StructPluginSpec } from './spec.js';
 
@@ -73,6 +73,8 @@ export interface TestStructPluginOptions {
   /** The fixtures its URLs may read. */
   readonly fixtures?: readonly string[];
   readonly clock?: ManualClock;
+  /** What is kept between plugins (one `MemoryStorageArea` shared by several): in memory for the run by default. */
+  readonly storage?: StructStorage;
 }
 
 /** The minimal spec plus what a test names, Node-safe ports, fixture assets, a manual clock. */
@@ -87,6 +89,10 @@ export function testStructPlugin(options: TestStructPluginOptions = {}): Promise
       config: { ...options.config, security: { host: 'test', ...options.config?.security } },
       ...(options.overrides ? { overrides: options.overrides } : {}),
     },
-    { assets: fixtureAssets(...(options.fixtures ?? [])), clock: options.clock ?? manualClock() },
+    {
+      assets: fixtureAssets(...(options.fixtures ?? [])),
+      clock: options.clock ?? manualClock(),
+      ...(options.storage ? { storage: options.storage } : {}),
+    },
   );
 }

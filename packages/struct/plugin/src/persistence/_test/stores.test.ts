@@ -136,7 +136,7 @@ describe('each store round-trips', () => {
   it('F-SESS-9: the light restore is kept and replaced when on', async () => {
     const p = part({
       storage: memoryStorage(),
-      config: { ...DefaultPersistConfig, restore: { enabled: true, maxBytes: 100 } },
+      config: { ...DefaultPersistConfig, restore: { maxBytes: 100 } },
     });
     expect(await p.stores.writeRestore({ scene: 1 })).toBe(true);
     expect(await p.stores.writeRestore({ scene: 2 })).toBe(true);
@@ -299,7 +299,7 @@ describe('failures', () => {
 
   it('EC-295: the light restore past its budget is not kept, said once, and the previous one removed', async () => {
     const storage = memoryStorage();
-    const p = part({ storage, config: { ...DefaultPersistConfig, restore: { enabled: true, maxBytes: 20 } } });
+    const p = part({ storage, config: { ...DefaultPersistConfig, restore: { maxBytes: 20 } } });
     await p.stores.writeRestore({ a: 1 });
     expect(await p.stores.writeRestore({ a: 'x'.repeat(30) })).toBe(false);
     expect(await p.stores.writeRestore({ a: 'x'.repeat(30) })).toBe(false);
@@ -447,7 +447,9 @@ describe('the settings commands', () => {
       '"viewer.canvas.pixelScale" takes a number in 0.1–4.',
     );
     expect(msg(set, { area: 'viewer', values: { theme: 'blue' } })).toContain('Allowed: light, dark');
-    expect(msg(set, { area: 'nope', values: {} })).toBe('Unknown settings area "nope". Allowed: viewer, keys, layout.');
+    expect(msg(set, { area: 'nope', values: {} })).toBe(
+      'Unknown settings area "nope". Allowed: viewer, keys, layout, behaviors.',
+    );
     expect(msg(set, { area: 'keys', values: { 'camera.reset': 3 } })).toContain('takes a key');
   });
 
@@ -469,7 +471,7 @@ describe('the settings commands', () => {
   it('F-SET-3: settings.get returns one area or all of them', async () => {
     const p = part();
     expect((await run(p, 'settings.get', { area: 'viewer' })).data).toMatchObject({ theme: 'light' });
-    expect(Object.keys((await run(p, 'settings.get')).data)).toEqual(['viewer', 'keys', 'layout']);
+    expect(Object.keys((await run(p, 'settings.get')).data)).toEqual(['viewer', 'keys', 'layout', 'behaviors']);
     expect(p.settings.device.value).toEqual({});
   });
 });

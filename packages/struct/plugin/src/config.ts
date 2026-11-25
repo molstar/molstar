@@ -27,7 +27,7 @@ export type ConfigPatch<T> = {
         : T[K];
 };
 
-/** The core's areas: settle, views, the engine, history, previews, keys, commands, reporting. */
+/** The core's areas: settle, views, the engine, history, previews, keys, commands, behaviors, reporting. */
 export interface CoreConfig {
   settle: {
     /** 30,000; `Infinity` waits for ever. */
@@ -66,6 +66,10 @@ export interface CoreConfig {
   commands: {
     /** A `view`, `transient`, `read` or `output` run checked against what it changed (`struct.command.effect`). */
     checkEffects: boolean;
+  };
+  behaviors: {
+    /** 8: a chain of behaviors' runs stops this deep from one occurrence (EC-387). */
+    maxDepth: number;
   };
   reporting: {
     tasks: {
@@ -110,6 +114,7 @@ export function CoreConfigDefaults(): CoreConfig {
     preview: { maxAtoms: 500_000 },
     keybindings: {},
     commands: { checkEffects: !isProductionMode },
+    behaviors: { maxDepth: 8 },
     reporting: {
       tasks: { showAfterMs: 500 },
       log: { max: 1000, debug: false, mergeRepeats: 'per-run' },
