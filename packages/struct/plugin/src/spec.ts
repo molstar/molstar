@@ -62,6 +62,7 @@ import { DataLoads } from './features/data-loads/index.js';
 import { Trajectory } from './features/trajectory/index.js';
 import { Mvs } from './features/mvs/index.js';
 import { Volume } from './features/volume/index.js';
+import { Particles } from './features/particles/index.js';
 import type { LoadAction, StructFormat } from './load/types.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
@@ -265,7 +266,8 @@ export type BuiltInFeatureId =
   | 'snapshots'
   | 'look'
   | 'hover'
-  | 'volume';
+  | 'volume'
+  | 'particles';
 
 /**
  * `overrides`, a closed set typed by the ids the composition can have (plugin › Composition › Parts): the behaviors'
@@ -341,6 +343,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Mvs,
       Hover,
       Volume,
+      Particles,
     ],
     extensions: [],
   };
@@ -372,4 +375,4 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
 
 export { Core, Focus, Hover, Measurement, QueryLanguages, Security, Selection, Settings };
 export { DataLoads, Mvs, Trajectory };
-export { Volume };
+export { Particles, Volume };

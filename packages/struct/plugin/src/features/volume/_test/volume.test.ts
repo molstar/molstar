@@ -32,7 +32,10 @@ const steps = () => p.models.history.steps.value.length;
 const load = (name = 'blob.ccp4', more: object = {}) =>
   value<LoadResult>(p.api.data.loadVolume({ file: ccp4Map(name), ...more }));
 
-type Repr = { type: { name: string; params: { isoValue?: unknown } }; colorTheme: { name: string; params: { volume?: { ref?: string } } } };
+type Repr = {
+  type: { name: string; params: { isoValue?: unknown } };
+  colorTheme: { name: string; params: { volume?: { ref?: string } } };
+};
 const params = (ref: string) => p.host.engine.state.data.cells.get(ref)!.transform.params as Repr;
 const reprOf = (r: LoadResult) => r.made.find((m) => m.kind === 'volume-representation')!.ref;
 const volumeOf = (r: LoadResult) => r.made.find((m) => m.kind === 'volume')!.ref;
@@ -47,7 +50,10 @@ describe('data.load-volume', () => {
     await p.settle();
     expect(r.made.map((m) => m.kind)).toEqual(['volume', 'volume-representation']);
     expect(steps()).toBe(before + 1);
-    expect(params(reprOf(r)).type).toMatchObject({ name: 'isosurface', params: { isoValue: { kind: 'relative', relativeValue: 1.5 } } });
+    expect(params(reprOf(r)).type).toMatchObject({
+      name: 'isosurface',
+      params: { isoValue: { kind: 'relative', relativeValue: 1.5 } },
+    });
     // one scene root for the map: its custom properties are plumbing, not a second volume
     expect(p.models.scene.roots.value.map((n) => n.kind)).toEqual(['volume']);
     const [row] = p.models.volumes.value;
@@ -92,7 +98,10 @@ describe('data.load-volume', () => {
 
   it('what is not a map fails, nothing made; an entry past the file fails', async () => {
     const before = steps();
-    const pdb = await p.api.data.loadVolume({ data: 'ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N\n', format: 'pdb' });
+    const pdb = await p.api.data.loadVolume({
+      data: 'ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N\n',
+      format: 'pdb',
+    });
     expect(pdb).toMatchObject({ ok: false, detail: { code: 'struct.volume.not-a-volume' } });
     const entry = await p.api.data.loadVolume({ file: ccp4Map('one.ccp4'), entry: 3 });
     expect(entry).toMatchObject({ ok: false, detail: { code: 'struct.volume.no-entry' } });

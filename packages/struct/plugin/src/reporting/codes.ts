@@ -925,7 +925,7 @@ export const InteractionCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
-/** The volumes' (plugin › Volumes). */
+/** The volumes' and the particle lists' (plugin › Volumes, plugin › Particles). */
 export const VolumeCodes = {
   'struct.volume.too-large': {
     class: 'failed',
@@ -966,6 +966,26 @@ export const VolumeCodes = {
     class: 'failed',
     message: "{label}'s density could not be read: {message}",
     when: "`volume.set-streaming` whose server's header failed (Retry: `retry: true`)",
+  },
+  'struct.particles.no-frames': {
+    class: 'failed',
+    message: '{label} has no frames',
+    when: '`particles.set-frame` or `particles.play` on a list read without frames',
+  },
+  'struct.particles.no-frame': {
+    class: 'failed',
+    message: '{label} has no frame {frame}',
+    when: '`particles.set-frame` past the frames',
+  },
+  'struct.particles.no-tiles': {
+    class: 'failed',
+    message: '{label} is not read by tiles',
+    when: '`particles.set-tiles` on a list loaded whole',
+  },
+  'struct.particles.no-particle': {
+    class: 'failed',
+    message: '{label} has no particle {particle}',
+    when: '`particles.focus` with a particle index past the list',
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 

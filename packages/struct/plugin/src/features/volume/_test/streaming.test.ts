@@ -162,7 +162,10 @@ describe('volume.set-streaming', () => {
     await none.q.dispose();
 
     const gro = await make();
-    const r = await gro.q.api.data.loadData({ data: readFileSync(new URL('test.gro', Examples), 'utf8'), format: 'gro' });
+    const r = await gro.q.api.data.loadData({
+      data: readFileSync(new URL('test.gro', Examples), 'utf8'),
+      format: 'gro',
+    });
     const g = (r.value as LoadResult).structures[0];
     const nothing = await gro.q.api.volume.setStreaming({ structure: g });
     expect(nothing).toMatchObject({ ok: false, detail: { code: 'struct.volume.no-density' } });

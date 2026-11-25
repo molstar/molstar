@@ -502,7 +502,10 @@ export async function setStreaming(ctx: StructFeatureContext, args: SetStreaming
       const code = 'struct.volume.stream-failed';
       throw codedError(
         code,
-        codeMessage(code, { label: `'${structure.label}'`, message: redactText(failure ?? info?.errorText ?? 'no header') }),
+        codeMessage(code, {
+          label: `'${structure.label}'`,
+          message: redactText(failure ?? info?.errorText ?? 'no header'),
+        }),
         'Retry',
       );
     }
