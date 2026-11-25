@@ -13,6 +13,8 @@ import type { StructOrigin } from '../commands/types.js';
 import { EngineObjectTypes, EngineTransformers } from '../models/scene-kinds.js';
 import type { Ref } from '../models/scene-types.js';
 import type { StructIssue } from '../reporting/log.js';
+import { codeMessage } from '../reporting/codes.js';
+import { codedError } from '../reporting/errors.js';
 import type { LoadEvent, LoadResult } from './types.js';
 
 /** The engine cells now, by ref: what a load made is what is new after it. */
@@ -65,4 +67,19 @@ export function loadEvent(
     skipped: result.skipped,
     issues: result.issues,
   };
+}
+
+/**
+ * A lazy chunk: loaded at its first use and kept; a failed load is `struct.data.chunk-failed` and is not kept, so the
+ * next use fetches it again.
+ */
+export function lazyChunk<T>(load: () => Promise<T>): () => Promise<T> {
+  let loaded: Promise<T> | undefined;
+  return () =>
+    (loaded ??= load().catch((e: unknown) => {
+      loaded = undefined;
+      const code = 'struct.data.chunk-failed';
+      const message = e instanceof Error ? e.message : String(e);
+      throw codedError(code, codeMessage(code, { message }), undefined, e);
+    }));
 }

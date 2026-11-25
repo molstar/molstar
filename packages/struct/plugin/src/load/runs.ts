@@ -40,6 +40,7 @@ const Empty: LoadResult = { made: [], structures: [], skipped: [], issues: [] };
 function loadContext(h: LoadHost, signal: AbortSignal, options: StructRunOptions): LoadContext {
   const { ctx } = h;
   return {
+    announced: new Set(),
     engine: ctx.engine,
     config: ctx.config,
     formats: h.formats,
@@ -74,21 +75,32 @@ async function asStep<R extends LoadResult>(
   label: string,
   signal: AbortSignal,
   options: StructRunOptions,
-  work: (scope: StructGroupScope) => Promise<R>,
+  work: (scope: StructGroupScope, lc: LoadContext) => Promise<R>,
   camera = false,
 ): Return<R> {
   const { ctx } = h;
   const first = sceneEmpty(ctx.engine);
-  const r = await ctx.commands.group(label, work, undefined, { signal: options.signal ?? signal });
+  const lc = loadContext(h, signal, options);
+  const r = await ctx.commands.group(label, (scope) => work(scope, lc), undefined, {
+    signal: options.signal ?? signal,
+  });
   if (!r.ok) {
     const detail = (r as { detail?: { code?: string; data?: unknown } }).detail;
     throw codedError(detail?.code ?? 'struct.data.load-failed', r.message, undefined, undefined, detail?.data);
   }
   const result = r.value!;
   for (const i of result.issues) ctx.report(i);
-  if (result.made.length && ctx.events.wants('loaded')) {
+  // what a composed command made it announced itself (a session's open, a MolViewSpec's): left out here
+  const own = lc.announced.size
+    ? {
+        ...result,
+        made: result.made.filter((m) => !lc.announced.has(m.ref)),
+        structures: result.structures.filter((s) => !lc.announced.has(s)),
+      }
+    : result;
+  if (own.made.length && ctx.events.wants('loaded')) {
     const origin = options.scope?.origin ?? options.origin ?? 'person';
-    ctx.events.emit('loaded', loadEvent(result, { origin, first, camera }));
+    ctx.events.emit('loaded', loadEvent(own, { origin, first, camera }));
   }
   return { data: result, changed: result.made.length > 0, message: messageOf(result, label), label };
 }
@@ -107,8 +119,8 @@ function merge<R extends LoadResult>(base: R, more: LoadResult): R {
 export async function runEntry(h: LoadHost, args: LoadEntryArgs, signal: AbortSignal, options: StructRunOptions) {
   const { config, engine } = h.ctx;
   const source = config.data.entries[args.source ?? 'pdb'];
-  const provider = args.provider || config.data.providers.pdb;
-  const template = typeof source.url === 'string' ? source.url : (source.url[provider] ?? Object.values(source.url)[0]);
+  // the check refused an unknown provider: a template by provider has it
+  const template = typeof source.url === 'string' ? source.url : source.url[args.provider || config.data.providers.pdb];
   const { ids, dropped } = entryIds(args.ids, config.data.minIdLength);
   const skipped = dropped.map((what) => ({ what, reason: `shorter than ${config.data.minIdLength} characters` }));
   const todo: { id: string; url: string }[] = [];
@@ -123,14 +135,11 @@ export async function runEntry(h: LoadHost, args: LoadEntryArgs, signal: AbortSi
     return nothing(skipped, ids.join(', '));
   }
   const label = todo.map((t) => t.id.toUpperCase()).join(', ');
-  return asStep(h, label, signal, options, async (scope) => {
+  return asStep(h, label, signal, options, async (scope, lc) => {
     let out: LoadResult = { ...Empty, skipped };
     for (const t of todo) {
       const o = { ...args, format: source.format, label: args.label || t.id.toUpperCase() };
-      out = merge(
-        out,
-        await loadSource(loadContext(h, signal, options), scope, { url: t.url, binary: source.binary }, o),
-      );
+      out = merge(out, await loadSource(lc, scope, { url: t.url, binary: source.binary }, o));
     }
     return out;
   });
@@ -142,16 +151,14 @@ export async function runUrl(h: LoadHost, args: LoadUrlArgs, signal: AbortSignal
     return nothing([{ what: args.url, reason: 'loaded already' }], args.url);
   }
   const name = args.label || args.url.split(/[?#]/)[0].split('/').pop() || args.url;
-  return asStep(h, name, signal, options, (scope) =>
-    loadSource(loadContext(h, signal, options), scope, { url: args.url, binary: args.binary ?? 'auto' }, args),
+  return asStep(h, name, signal, options, (scope, lc) =>
+    loadSource(lc, scope, { url: args.url, binary: args.binary ?? 'auto' }, args),
   );
 }
 
 export function runData(h: LoadHost, args: LoadDataArgs, signal: AbortSignal, options: StructRunOptions) {
   const source = { data: args.data, ...(args.binary !== undefined ? { binary: args.binary } : {}) };
-  return asStep(h, args.label || 'data', signal, options, (scope) =>
-    loadSource(loadContext(h, signal, options), scope, source, args),
-  );
+  return asStep(h, args.label || 'data', signal, options, (scope, lc) => loadSource(lc, scope, source, args));
 }
 
 /** The one files dispatcher: sorted first, then run in one step; a session sets the camera itself. */
@@ -164,16 +171,15 @@ export async function runFiles(
   const { ctx } = h;
   const files = await import('./files.js');
   const has = (id: string) => ctx.commands.commands.value.some((c) => c.id === id);
-  const plan = await files.planFiles(h.formats, args.files, args.format, ctx.config.files.mvsMultiple, has);
+  const plan = await files.planFiles(h.formats, args.files, args.format, ctx.config, has);
   const label = args.files.length === 1 ? args.files[0].name : `${args.files.length} files`;
-  const work = (scope: StructGroupScope) => files.runFiles(loadContext(h, signal, options), scope, plan, args);
-  return asStep(h, label, signal, options, work, plan.session !== undefined);
+  // a session or a MolViewSpec announces itself (its own camera); the data files' event is the dispatcher's
+  const work = (scope: StructGroupScope, lc: LoadContext) => files.runFiles(lc, scope, plan, args);
+  return asStep(h, label, signal, options, work);
 }
 
 export function runTrajectory(h: LoadHost, args: LoadTrajectoryArgs, signal: AbortSignal, options: StructRunOptions) {
-  return asStep(h, args.label || 'Trajectory', signal, options, (scope) =>
-    loadTrajectory(loadContext(h, signal, options), scope, args),
-  );
+  return asStep(h, args.label || 'Trajectory', signal, options, (scope, lc) => loadTrajectory(lc, scope, args));
 }
 
 /** `data.run-action`: an engine action of the tree's root, by its id or name, with its defaults under `params`. */
@@ -184,6 +190,12 @@ export function runAction(
   options: StructRunOptions,
 ) {
   const { engine } = h.ctx;
+  const origin = options.scope?.origin ?? options.origin ?? 'person';
+  if (origin !== 'person' && origin !== 'host' && origin !== 'script') {
+    // an engine action may read around the asset manager (plugin › Security › Origins): never a file's or a link's
+    const code = 'struct.data.origin-refused';
+    throw codedError(code, codeMessage(code, { origin }), undefined, undefined, { origin });
+  }
   const state = engine.state.data;
   const actions = state.actions.fromCell(state.cells.get(state.tree.root.ref)!, engine);
   const action = actions.find((a) => a.id === args.action || a.definition.display.name === args.action);

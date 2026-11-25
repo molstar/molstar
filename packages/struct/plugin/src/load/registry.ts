@@ -163,6 +163,12 @@ export class FormatRegistry {
     throw this.unknown(input.name ? `"${input.name}"` : 'the data');
   }
 
+  /** The format the name alone tells (one format reads its extension), else none: the first bytes decide. */
+  detectByName(name: string): RegisteredFormat | undefined {
+    const candidates = this.byExtension(this.extensionOf(name));
+    return candidates.length === 1 ? candidates[0] : undefined;
+  }
+
   /** The extension detection reads: `.gz` and `.zip` looked through, lower case. */
   extensionOf(name: string): string {
     return getFileNameInfo(name).ext;

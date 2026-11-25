@@ -646,6 +646,10 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.data.not-coordinates`           | failed    | {format} is not coordinates                                             | `data.load-trajectory` whose coordinates' format is not a coordinates format                                                   |
 | `struct.data.load-failed`               | failed    | The load failed: {message}                                              | a command a load composes failed without a specific code                                                                       |
 | `struct.data.unknown-action`            | failed    | No load action "{action}": {known}                                      | `data.run-action` naming no engine action of the tree's root                                                                   |
+| `struct.data.unknown-provider`          | invalid   | No provider "{provider}": {known}                                       | `data.load-entry` with a provider its source's templates lack (`field: provider`)                                              |
+| `struct.data.bad-id`                    | invalid   | Not an entry id: "{id}" (letters, digits, \_ . - only)                  | `data.load-entry` with an id that would change the template's path, query or host (`field: ids`)                               |
+| `struct.data.origin-refused`            | failed    | An engine load action is not offered to a {origin} run                  | `data.run-action` from a `url`, `file` or `link` origin: an engine action may read around the read policy                      |
+| `struct.data.chunk-failed`              | failed    | The loader could not be fetched: {message}                              | the loads' lazy chunk failed to load; the next load fetches it again                                                           |
 | `struct.data.unsupported-file`          | issue     | {name}: {format} files do not open here yet                             | `data.load-files` with a SeqViewSpec, a script, or a format whose command is not composed; the rest load                       |
 | `struct.data.sessions-dropped`          | issue     | Opened {name} only: a session replaces what is loaded                   | `data.load-files` with several sessions: the first opens (EC-56)                                                               |
 | `struct.data.mvs-dropped`               | issue     | Opened {name} only: {count} more MolViewSpec files not opened           | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`                                         |
@@ -1074,15 +1078,27 @@ name). Why: the UI, a host and a link load by one path, with one undo step and o
   (`StructSceneModel.deriveNow`).
 - **Entries**: ids in one text or a list, commas or white space, shorter than `config.data.minIdLength` dropped unless
   numeric (EC-53); each read by its source's URL template (`config.data.entries`; `{id}`, `{ID}`, `{id_lower}`) and
-  provider (`config.data.providers.pdb`).
+  provider (`config.data.providers.pdb`; one the source lacks is `struct.data.unknown-provider`, never a fallback). An
+  id is letters, digits, `_`, `.`, `-`, never `..` (`struct.data.bad-id`, `field: ids`). Why: an id must never change
+  the template's path, query or host.
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD
   `.xsc`), one step. Its readers (PDB, GRO, PSF, PRMTOP, TOP, DCD, XTC, TRR, NetCDF, LAMMPS, XSC) come from a chunk of
   their own, registered with the engine by `init`, so the minimal composition carries none. `trajectory.set-frame`
   (viewing that rebuilds the frame's data: `replacesData`), `play`, `stop`, `set-options` (`loop`, `palindrome`, `once`;
   seconds per pass), `get` (read), `set-periodic` (a commit: whole, box, no jumps, off; no box:
-  `struct.trajectory.no-box`). Playback steps on the clock port, outside a command; one frame update in flight, the
-  latest asked wins (EC-111); one frame has nothing to play (EC-110). `plugin.models.trajectory` says what plays.
-- **`loaded`** (plugin › Behaviors › Events) after a load that made something.
+  `struct.trajectory.no-box`). Playback steps on the clock port, outside a command, and skips a tick while a lane run or
+  group is open (its frame would join that step); one frame update in flight, the latest asked wins (EC-111); one frame
+  has nothing to play (EC-110). `plugin.models.trajectory` says what plays.
+- **`loaded`** (plugin › Behaviors › Events) after a load that made something. A load that composes an open (a session,
+  a MolViewSpec) leaves out what that open made: the open announced it with its own camera. Why: one event a thing made,
+  so frame-on-load and properties-on-load run once.
+- **Sizes before reads**: a file's `size` and base64's decoded length are checked against
+  `config.security.bounds.dataFileBytes` (1 GB) before anything is read or decoded; detection sniffs a file's first 64
+  KiB only; the dispatcher reads one file at a time.
+- **`data.run-action`** runs engine actions, which may read around the asset manager: offered to `person` and `host`
+  runs only (`struct.data.origin-refused`).
+- **The chunk** of the runs is fetched at the first load; a failed fetch is `struct.data.chunk-failed` and is fetched
+  again by the next load (`lazyChunk`).
 - **Load actions** (`plugin.models.loadActions`, Home's wells): the built-ins whose command is composed (Download
   structure, Open files, Download density, Download file, Load trajectory, Download), then the features' `loadActions`
   in composition order.

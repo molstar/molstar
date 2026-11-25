@@ -5,10 +5,11 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructCommand } from '../../../commands/types.js';
 import type { StructPluginConfigPatch } from '../../../config.js';
+import { lazyChunk } from '../../../load/made.js';
 import type { LoadFilesResult, LoadResult, StructFormat } from '../../../load/types.js';
 import type { StructPlugin, StructPluginInternals } from '../../../plugin.js';
 import { testSecurityDefaults } from '../../../security/policy.js';
@@ -299,5 +300,85 @@ describe('`plugin.models.loadActions`', () => {
       'Download',
       'Membrane',
     ]);
+  });
+});
+
+describe('entry ids never change the template’s URL', () => {
+  it('an id with `..`, `?`, `#`, `@` or `/` is refused naming `ids`; an unknown provider names `provider`', async () => {
+    const path = { label: 'P', url: 'https://files.test/{id}/x.cif', format: 'mmcif', binary: false };
+    const q = await make({ config: { data: { entries: { path } } } });
+    for (const id of ['../../../x', '1crn?x=', '1crn#', '1crn@evil.test', '1c/rn']) {
+      const r = await q.api.data.loadEntry({ ids: [id], source: 'path' });
+      expect(r).toMatchObject({ ok: false, code: 'invalid', field: 'ids', detail: { code: 'struct.data.bad-id' } });
+    }
+    const p2 = await q.api.data.loadEntry({ ids: '1cbs', provider: 'nowhere' });
+    expect(p2).toMatchObject({ ok: false, field: 'provider', detail: { code: 'struct.data.unknown-provider' } });
+    expect(q.models.history.steps.value).toHaveLength(0);
+  });
+});
+
+describe('`data.run-action` reads around the policy: a person’s or a host’s only', () => {
+  it('a `url`, `file` or `link` run is refused; a person’s reaches the actions', async () => {
+    const q = await make();
+    for (const origin of ['url', 'file'] as const) {
+      const r = await q.api.data.runAction({ action: 'Download Structure' }, { origin });
+      expect(r).toMatchObject({ ok: false, detail: { code: 'struct.data.origin-refused' } });
+    }
+    expect((await q.api.data.runAction({ action: 'Download Structure' }, { origin: 'link' })).ok).toBe(false);
+    const person = await q.api.data.runAction({ action: 'Download Structure' });
+    expect(person).toMatchObject({ ok: false, detail: { code: 'struct.data.unknown-action' } });
+  });
+});
+
+describe('a format another command opens gets what it reads', () => {
+  it('a session as base64 through `load-data` opens decoded; a copy load of a session passes no `copy`', async () => {
+    const source = await make();
+    await ok(source.api.data.loadData({ data: text('1crn.cif'), format: 'mmcif' }));
+    const saved = await ok<{ bytes: Uint8Array }>(source.api.session.save({ form: 'archive' }));
+    await source.dispose();
+    const q = await make();
+    const data = Buffer.from(saved.value.bytes).toString('base64');
+    await ok(q.api.data.loadData({ data, format: 'molsx', binary: true }));
+    await ok(q.api.data.loadData({ data, format: 'molsx', binary: true, copy: true }));
+    await q.settle();
+    expect(structures(q)).toHaveLength(1);
+  });
+});
+
+describe('sizes are bounded before anything is read', () => {
+  it('an oversize file and oversize base64 are refused before they are read or decoded', async () => {
+    const q = await make({ config: { security: { bounds: { dataFileBytes: 1000 } } } });
+    const file = new File([new Uint8Array(2000)], 'big.cif');
+    const read = vi.spyOn(file, 'arrayBuffer');
+    const slice = vi.spyOn(file, 'slice');
+    const r = await q.api.data.loadFiles({ files: [file] });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.security.bound-exceeded' } });
+    expect(read).not.toHaveBeenCalled();
+    expect(slice).not.toHaveBeenCalled();
+    const atob = vi.spyOn(globalThis, 'atob');
+    const b64 = await q.api.data.loadData({ data: 'A'.repeat(2000), format: 'mmcif', binary: true });
+    expect(b64).toMatchObject({ ok: false, detail: { code: 'struct.security.bound-exceeded' } });
+    expect(atob).not.toHaveBeenCalled();
+    await q.dispose();
+    // a file within the bound is sniffed from its first bytes only, then read whole when it loads
+    const small = new File([text('1crn.cif')], 'crambin');
+    const head = vi.spyOn(small, 'slice');
+    const within = await make();
+    await ok(within.api.data.loadFiles({ files: [small] }));
+    expect(head).toHaveBeenCalledWith(0, 1 << 16);
+  });
+});
+
+describe('the loads’ chunk', () => {
+  it('a failed fetch is `struct.data.chunk-failed` and is fetched again next time', async () => {
+    let calls = 0;
+    const chunk = lazyChunk(async () => {
+      if (++calls === 1) throw new Error('offline');
+      return 'loaded';
+    });
+    await expect(chunk()).rejects.toMatchObject({ code: 'struct.data.chunk-failed' });
+    await expect(chunk()).resolves.toBe('loaded');
+    await expect(chunk()).resolves.toBe('loaded');
+    expect(calls).toBe(2);
   });
 });

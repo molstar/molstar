@@ -104,6 +104,8 @@ export class TrajectoryPlayback {
     private readonly engine: PluginContext,
     private readonly clock: StructClock,
     defaults: { mode: PlaybackMode; secondsPerPass: number },
+    /** A lane run or group is open: a frame written now would join its transaction and its undo step. */
+    private readonly laneOpen: () => boolean = () => false,
   ) {
     this.#state = new State<TrajectoryState>({ ...defaults });
   }
@@ -162,7 +164,8 @@ export class TrajectoryPlayback {
     const f = framesOf(this.engine, playing);
     if (!f) return this.stop();
     this.#shownAt ??= time;
-    if (!this.#inFlight && time - this.#shownAt >= (secondsPerPass * 1000) / f.frames) {
+    // never inside a lane run's transaction (a load, an edit): the frame waits for the next tick
+    if (!this.#inFlight && !this.laneOpen() && time - this.#shownAt >= (secondsPerPass * 1000) / f.frames) {
       const next = nextFrame(f.frame, f.frames, mode, this.#dir);
       if (!next) return this.stop();
       this.#dir = next[1];
@@ -314,10 +317,12 @@ export const Trajectory: StructFeature = {
   title: 'Trajectories',
   depends: ['data', 'scene'],
   models(ctx) {
-    const playback = new TrajectoryPlayback(ctx.engine, ctx.clock, {
-      mode: ctx.config.trajectory.mode,
-      secondsPerPass: ctx.config.trajectory.secondsPerPass,
-    });
+    const playback = new TrajectoryPlayback(
+      ctx.engine,
+      ctx.clock,
+      { mode: ctx.config.trajectory.mode, secondsPerPass: ctx.config.trajectory.secondsPerPass },
+      () => ctx.runs.scope() !== undefined,
+    );
     Parts.set(ctx.config, playback);
     return { trajectory: playback.state };
   },

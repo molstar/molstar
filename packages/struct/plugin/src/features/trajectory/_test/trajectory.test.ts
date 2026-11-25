@@ -131,6 +131,25 @@ describe('frames and playback', () => {
     expect((await value<{ frame: number }>(q.api.trajectory.get({ structure: s }))).frame).toBe(stopped);
   });
 
+  it('a tick while a lane run is open writes nothing: no frame joins that run’s step', async () => {
+    const q = await make();
+    const [s] = (await loadProtein(q)).structures;
+    const { frames } = await value<{ frames: number }>(q.api.trajectory.get({ structure: s }));
+    await value(q.api.trajectory.setOptions({ secondsPerPass: frames / 10 }));
+    await value(q.api.trajectory.play({ structure: s }));
+    clock.step(100);
+    await q.settle({ frames: false });
+    const before = (await value<{ frame: number }>(q.api.trajectory.get({ structure: s }))).frame;
+    await q.commands.group('An edit', async () => {
+      for (let i = 0; i < 3; i++) clock.step(100);
+      const inside = await value<{ frame: number }>(q.api.trajectory.get({ structure: s }));
+      expect(inside.frame).toBe(before);
+    });
+    clock.step(100);
+    await q.settle({ frames: false });
+    expect((await value<{ frame: number }>(q.api.trajectory.get({ structure: s }))).frame).not.toBe(before);
+  });
+
   it('EC-110: a structure with one frame has nothing to play', async () => {
     const q = await make();
     const one = await value<LoadResult>(q.api.data.loadFiles({ files: [file('1crn.cif')] }));

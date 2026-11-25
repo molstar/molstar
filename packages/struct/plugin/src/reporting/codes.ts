@@ -790,6 +790,26 @@ export const DataCodes = {
     message: 'The load failed: {message}',
     when: 'a command a load composes failed without a specific code',
   },
+  'struct.data.unknown-provider': {
+    class: 'invalid',
+    message: 'No provider "{provider}": {known}',
+    when: "`data.load-entry` with a provider its source's templates lack (`field: provider`)",
+  },
+  'struct.data.bad-id': {
+    class: 'invalid',
+    message: 'Not an entry id: "{id}" (letters, digits, _ . - only)',
+    when: "`data.load-entry` with an id that would change the template's path, query or host (`field: ids`)",
+  },
+  'struct.data.origin-refused': {
+    class: 'failed',
+    message: 'An engine load action is not offered to a {origin} run',
+    when: '`data.run-action` from a `url`, `file` or `link` origin: an engine action may read around the read policy',
+  },
+  'struct.data.chunk-failed': {
+    class: 'failed',
+    message: 'The loader could not be fetched: {message}',
+    when: "the loads' lazy chunk failed to load; the next load fetches it again",
+  },
   'struct.data.unknown-action': {
     class: 'failed',
     message: 'No load action "{action}": {known}',

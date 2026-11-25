@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StructBehavior } from '../../../behaviors/types.js';
 import type { LoadEvent } from '../../../load/types.js';
+import { countingProperty } from '../../../models/_test/property-fixture.js';
 import type { StructPlugin, StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
 
@@ -80,6 +81,49 @@ describe('the `loaded` event', () => {
       expect(heard).toHaveLength(0);
     });
     expect(heard).toHaveLength(1);
+  });
+});
+
+describe('a load that composes an open counts only what it made itself', () => {
+  async function savedSession() {
+    const source = await make();
+    await load(source);
+    const saved = await source.commands.run('session.save', { form: 'archive' });
+    await source.dispose();
+    return (saved as { value: { bytes: Uint8Array } }).value.bytes;
+  }
+
+  it('one session dropped is one `loaded` (the open’s, with its camera)', async () => {
+    const bytes = await savedSession();
+    const q = await make();
+    const heard: LoadEvent[] = [];
+    q.registry.listen('loaded', (e) => heard.push(e as LoadEvent));
+    await q.commands.run('data.load-files', { files: [{ name: 'a.molsx', bytes }] });
+    await q.settle();
+    expect(heard).toMatchObject([{ camera: true }]);
+  });
+
+  it('a session dropped with a .cif: the .cif’s event has no camera and is framed; properties once a structure', async () => {
+    const bytes = await savedSession();
+    const q = await make();
+    const prop = countingProperty('p-drop');
+    q.host.engine.customStructureProperties.register(prop.provider, false);
+    await q.behaviors.update('scene.behavior.properties-on-load', { properties: ['p-drop'] });
+    await q.behaviors.setEnabled('scene.behavior.properties-on-load', true);
+    const heard: LoadEvent[] = [];
+    q.registry.listen('loaded', (e) => heard.push(e as LoadEvent));
+    const files = [
+      { name: 'a.molsx', bytes },
+      { name: '1cbs.cif', bytes: new TextEncoder().encode(cif('1cbs_updated.cif')) },
+    ];
+    await q.commands.run('data.load-files', { files });
+    await q.settle();
+    expect(heard.map((e) => [e.camera, e.structures.length])).toEqual([
+      [true, 1],
+      [false, 1],
+    ]);
+    expect(lastFrame(q)?.command).toBe('camera.frame');
+    expect(prop.computed()).toBe(2);
   });
 });
 

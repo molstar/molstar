@@ -14,6 +14,7 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
+import { lazyChunk } from '../../load/made.js';
 import { FormatRegistry } from '../../load/registry.js';
 import type { LoadHost } from '../../load/runs.js';
 import type {
@@ -33,7 +34,7 @@ import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 
 /** What a load runs: loaded at the first load. */
-const runs = () => import('../../load/runs.js');
+const runs = lazyChunk(() => import('../../load/runs.js'));
 
 declare module '../../commands/types.js' {
   interface StructModels {
@@ -135,14 +136,29 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
         }),
         check: checks<LoadEntryArgs>((args) => {
           const source = args.source ?? 'pdb';
-          if (!config.data.entries[source]) {
+          const entries = config.data.entries;
+          if (!Object.hasOwn(entries, source)) {
             const code = 'struct.data.unknown-source';
-            const known = Object.keys(config.data.entries);
+            const known = Object.keys(entries);
             const message = codeMessage(code, { source, known: known.join(', ') });
             return { message, code, field: 'source', allowed: known };
           }
-          const ids = typeof args.ids === 'string' ? args.ids.trim() : args.ids.join('');
-          return ids ? undefined : sourceProblem('ids', 'no ids to load');
+          // a provider names one of the source's templates, never a silent fallback
+          const urls = entries[source].url;
+          const provider = args.provider || config.data.providers.pdb;
+          if (typeof urls !== 'string' && !Object.hasOwn(urls, provider)) {
+            const code = 'struct.data.unknown-provider';
+            const known = Object.keys(urls);
+            const message = codeMessage(code, { provider, known: known.join(', ') });
+            return { message, code, field: 'provider', allowed: known };
+          }
+          const all = (typeof args.ids === 'string' ? [args.ids] : args.ids).flatMap((t) => t.split(/[\s,;]+/));
+          const ids = all.filter(Boolean);
+          if (!ids.length) return sourceProblem('ids', 'no ids to load');
+          // an id never changes the template's path, query or host (letters, digits, `_`, `.`, `-`; never `..`)
+          const bad = ids.find((id) => !/^[A-Za-z0-9_.-]+$/.test(id) || id.includes('..'));
+          if (bad === undefined) return undefined;
+          return { message: codeMessage('struct.data.bad-id', { id: bad }), code: 'struct.data.bad-id', field: 'ids' };
         }),
       },
       (m) => m.runEntry,

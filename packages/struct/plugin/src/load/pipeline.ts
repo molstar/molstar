@@ -24,6 +24,7 @@ import type { StructSceneModel } from '../models/scene.js';
 import type { Ref } from '../models/scene-types.js';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
+import { checkBound } from '../security/bounds.js';
 import type { StructIssue } from '../reporting/log.js';
 import { securityPartOf } from '../features/security/index.js';
 import { redactLocation, redactText } from '../security/text.js';
@@ -48,6 +49,11 @@ export interface LoadContext {
   readonly scene?: StructSceneModel;
   readonly signal: AbortSignal;
   readonly options: StructRunOptions;
+  /**
+   * The cells a command the load composed made (a session's open, a MolViewSpec's): that command emitted its own
+   * `loaded`, so the load's leaves them out of its own.
+   */
+  readonly announced: Set<Ref>;
 }
 
 /** A source, one of three (EC-244). */
@@ -58,11 +64,30 @@ export type Source =
 
 const DownloadId = 'ms-plugin.download';
 
-/** A file's name and bytes, a DOM `File` read once. */
-export async function fileBytes(file: LoadFile): Promise<{ name: string; bytes: Uint8Array }> {
-  // a DOM `File` has a `bytes()` method of its own: told apart by the bytes being there
+/** A file's size, before anything of it is read. */
+const sizeOf = (file: LoadFile) => (file.bytes instanceof Uint8Array ? file.bytes.length : (file as File).size);
+
+/** `size` past `config.security.bounds.dataFileBytes`: refused before anything is allocated (plugin › Security › Bounds). */
+export function checkFileSize(what: string, size: number, maxBytes: number) {
+  const refused = checkBound(what, size, maxBytes);
+  if (refused) throw refused;
+}
+
+/**
+ * A file's name and bytes, its size checked first; a DOM `File` read once. A DOM `File` has a `bytes()` method of its
+ * own: told apart by the bytes being there.
+ */
+export async function fileBytes(file: LoadFile, maxBytes: number): Promise<{ name: string; bytes: Uint8Array }> {
+  checkFileSize(file.name, sizeOf(file), maxBytes);
   if (file.bytes instanceof Uint8Array) return { name: file.name, bytes: file.bytes };
   return { name: file.name, bytes: new Uint8Array(await (file as File).arrayBuffer()) };
+}
+
+/** A file's first `n` bytes only (what detection sniffs), its size checked first. */
+export async function fileHead(file: LoadFile, n: number, maxBytes: number): Promise<Uint8Array> {
+  checkFileSize(file.name, sizeOf(file), maxBytes);
+  if (file.bytes instanceof Uint8Array) return file.bytes.subarray(0, n);
+  return new Uint8Array(await (file as File).slice(0, n).arrayBuffer());
 }
 
 /** The name detection reads: a URL's path, a file's name, data's given name. */
@@ -72,8 +97,9 @@ function nameOf(source: Source): string | undefined {
   return source.name;
 }
 
-/** Base64 text to bytes (`data.load-data` with `binary: true`). */
-function fromBase64(text: string): Uint8Array {
+/** Base64 text to bytes (`data.load-data` with `binary: true`), its decoded size checked before decoding. */
+export function fromBase64(text: string, maxBytes: number): Uint8Array {
+  checkFileSize('base64 data', Math.floor((text.length * 3) / 4), maxBytes);
   const bin = atob(text.replace(/\s+/g, ''));
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -108,6 +134,15 @@ function checked<S extends StateObjectSelector>(s: S | undefined): S {
   throw codedError(code, codeMessage(code, { message: redactText(cell?.errorText ?? 'nothing was read') }));
 }
 
+const maxBytesOf = (ctx: LoadContext) => ctx.config.security.bounds.dataFileBytes;
+
+/** Data as given, its size checked: base64 decoded once (`binary: true`). */
+function dataOf(ctx: LoadContext, source: { data: string | Uint8Array; binary?: boolean }): string | Uint8Array {
+  if (typeof source.data === 'string' && source.binary) return fromBase64(source.data, maxBytesOf(ctx));
+  checkFileSize('data', source.data.length, maxBytesOf(ctx));
+  return source.data;
+}
+
 /** The data cell of a source, read through the engine (its asset manager, judged by the lane run's scope). */
 async function dataCell(
   ctx: LoadContext,
@@ -131,10 +166,10 @@ async function dataCell(
     );
   }
   if ('file' in source) {
-    const { name, bytes } = await fileBytes(source.file);
+    const { name, bytes } = await fileBytes(source.file, maxBytesOf(ctx));
     return engine.builders.data.rawData({ data: bytes as Uint8Array<ArrayBuffer>, label: label ?? name });
   }
-  const data = typeof source.data === 'string' && source.binary ? fromBase64(source.data) : source.data;
+  const data = dataOf(ctx, source);
   return engine.builders.data.rawData({
     data: data as string | Uint8Array<ArrayBuffer>,
     ...(label !== undefined || source.name ? { label: label ?? source.name } : {}),
@@ -167,22 +202,33 @@ function readerOf(ctx: LoadContext, format: RegisteredFormat): DataFormatProvide
   return ctx.engine.dataFormats.get(format.id)!;
 }
 
-/** A format another command opens: its source passed on, the command run in the load's group. */
-async function openWith(
+/**
+ * A format another command opens: its source passed on (a file read, base64 decoded), the command run in the load's
+ * group. What it made it announced itself (`announced`); its issues it reported itself. `copy` only to a command that
+ * takes it (a session open replaces the scene: nothing to copy).
+ */
+export async function openWith(
+  ctx: LoadContext,
   scope: StructGroupScope,
   format: RegisteredFormat,
-  source: { url: string } | { data: string | Uint8Array } | { file: LoadFile },
+  source: Source,
   copy: boolean | undefined,
+  extra?: object,
 ): Promise<LoadResult> {
-  const r = await scope.run(format.command!, { ...source, ...(copy ? { copy } : {}) });
-  if (!r.ok) throw codedError(r.detail?.code ?? 'struct.data.load-failed', r.message);
-  return asLoadResult(r.value);
-}
-
-/** Another command's result read as a load's (a session's report has no `made`); its issues it reported itself. */
-function asLoadResult(value: unknown): LoadResult {
-  const v = (value ?? {}) as Partial<LoadResult>;
-  return { made: v.made ?? [], structures: v.structures ?? [], skipped: v.skipped ?? [], issues: [] };
+  const passed =
+    'url' in source
+      ? { url: source.url }
+      : 'file' in source
+        ? { file: await fileBytes(source.file, maxBytesOf(ctx)) }
+        : { data: dataOf(ctx, source) };
+  const before = cellRefs(ctx.engine);
+  const copied = copy && format.category !== 'session' ? { copy } : {};
+  const r = await scope.run(format.command!, { ...passed, ...copied, ...extra });
+  if (!r.ok)
+    throw codedError(r.detail?.code ?? 'struct.data.load-failed', r.message, undefined, undefined, r.detail?.data);
+  const made = madeSince(ctx.engine, before);
+  for (const m of made.made) ctx.announced.add(m.ref);
+  return { ...made, skipped: (r.value as Partial<LoadResult> | undefined)?.skipped ?? [], issues: [] };
 }
 
 function presetId(choice: PresetChoice | undefined): { id: string; params?: object } | undefined {
@@ -279,11 +325,7 @@ export async function loadSource(
   } catch (e) {
     if (options.format && options.format !== 'auto') throw e;
   }
-  if (format?.command) {
-    const passed =
-      'url' in source ? { url: source.url } : 'file' in source ? { file: source.file } : { data: source.data };
-    return openWith(scope, format, passed, options.copy);
-  }
+  if (format?.command) return openWith(ctx, scope, format, source, options.copy);
   const before = cellRefs(ctx.engine);
   const data = await dataCell(ctx, source, format, options.label);
   if (!format) format = ctx.formats.detect({ head: headOf(data) });
@@ -291,7 +333,7 @@ export async function loadSource(
     // sniffed as a format another command opens: its bytes go there, the cell read for it goes
     const bytes = bytesOf(data);
     await ctx.engine.build().delete(data.ref).commit();
-    return openWith(scope, format, { data: bytes }, options.copy);
+    return openWith(ctx, scope, format, { data: bytes }, options.copy);
   }
   const reader = readerOf(ctx, format);
   const issues: StructIssue[] = [];
@@ -320,12 +362,22 @@ export function entryIds(ids: string | readonly string[], minLength: number): { 
   return { ids: out, dropped };
 }
 
+/** An id an entry template may hold: letters, digits, `_`, `.`, `-`, never `..` (it would change the path). */
+export const EntryId = /^(?!.*\.\.)[A-Za-z0-9_.-]+$/;
+
 /** An entry's URL by its source's template: `{id}` as given, `{ID}` upper case, `{id_lower}` lower case. */
 export function entryUrl(template: string, id: string): string {
+  if (!EntryId.test(id)) throw badId(id);
   return template
     .replaceAll('{ID}', id.toUpperCase())
     .replaceAll('{id_lower}', id.toLowerCase())
     .replaceAll('{id}', id);
+}
+
+/** `struct.data.bad-id`: an id that would change the entry URL's path, query or host. */
+export function badId(id: string) {
+  const code = 'struct.data.bad-id';
+  return codedError(code, codeMessage(code, { id }), undefined, undefined, { field: 'ids' });
 }
 
 /** One part of a trajectory: its data cell, detected (a model or topology, coordinates, boxes) and parsed. */
