@@ -166,7 +166,10 @@ mode is read when the gesture comes (`models.selection.mode`), not a trigger. Ke
 - `frame` is driven only while observed; `hover` from the canvas is coalesced to one per frame
   (`config.events.hoverPerFrame`, on).
 - Delivery is synchronous, after the plugin's own reaction to the occurrence (the state updated, the command run), so a
-  listener reads consistent models. A listener that throws is reported to the plugin's log (per plugin, not
+  listener reads consistent models. The behaviors get each occurrence first, in one pass, then the host's listeners
+  ([composition.md](composition.md), Behaviors). Occurrences of runs inside a `group` reach the behaviors only when the
+  group commits, and none if it rolls back (EC-391); host listeners hear them as they come (observe-only: nothing they
+  run joins the group). A listener that throws is reported to the plugin's log (per plugin, not
   `ReactiveConfig`'s process-wide handler) and does not stop the others.
 
 ### The engine and rxjs

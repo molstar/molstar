@@ -181,6 +181,8 @@ export interface StructCommandTable {
   'session.export-mvs': Cmd<NoArgs, SavedFile>;
   'session.clear': Cmd<{ confirm?: boolean }>;
   'session.restore-light': Cmd<NoArgs, SessionOpenReport>;
+  /** The light restore's slot only (safe, view; debounced by the store): what `core.behavior.keep-light` runs. */
+  'session.keep-light': Cmd<NoArgs>;
   'session.share-link': Cmd<{ entry?: string; view?: boolean }, { url: string }>;
   'session.open-remote': Cmd<{ server?: string; id: string }, SessionOpenReport>;
   'session.save-remote': Cmd<{ server?: string; title?: string }, { id: string }>;
@@ -483,6 +485,8 @@ export interface StructCommandTable {
 
   // canvas: `set` is the look (commit); backend and XR are the device's.
   'canvas.set': Cmd<{ view?: string; look: CanvasLookPatch }>;
+  /** Drawn over the look's background, never saved, no undo step; `null` draws the look's own. */
+  'canvas.set-shown-background': Cmd<{ view?: string; color: ColorInput | null }>;
   'canvas.set-backend': Cmd<{ backend: 'auto' | 'webgpu' | 'webgl2' | 'webgl1' }>;
   'canvas.toggle-xr': Cmd<{ on: boolean }>;
 

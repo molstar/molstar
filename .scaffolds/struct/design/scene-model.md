@@ -141,7 +141,7 @@ does not change, and what hangs from it is re-derived:
 
 | On a switch of | Components | Representations, looks | Selection | Focus | Measurements |
 |---|---|---|---|---|---|
-| assembly, symmetry, model index | re-resolved from their targets; one that resolves to nothing says "empty" (or is removed with `nullIfEmpty`) | kept: params, themes, style layers (queries, themes.md) | re-resolved from its target (selection.md) | cleared, after the step, by `focus.behavior.on-switch` (`mode`: `clear`, or `reresolve` from its target) | re-mapped by atom identity, else dropped with an issue (EC-261) |
+| assembly, symmetry, model index | re-resolved from their targets; one that resolves to nothing says "empty" (or is removed with `nullIfEmpty`) | kept: params, themes, style layers (queries, themes.md) | re-resolved from its target (selection.md) | cleared (the model's: its atoms may be gone); `focus.behavior.on-switch`, off, focuses its target again after the step | re-mapped by atom identity, else dropped with an issue (EC-261) |
 | trajectory frame | unchanged (same topology) | unchanged; positions update | unchanged | kept, camera follows only if asked | unchanged |
 
 One switch is one commit and one undo step; re-resolution is part of it.
@@ -290,7 +290,7 @@ names; lazy expand; an extension row with a fetch). **Precedent**: a 3D editor's
 | `scene.behavior.properties-on-load` | off; `properties`: none | properties cost time; attach when something needs them | on, with ids to attach on load |
 | `config.scene.facts.lazy` | on | counts of a huge structure cost time nobody asked for | eager |
 | `config.scene.visibilityUndoable` | on (coalesced per gesture) | hiding is an edit of the picture | off: visibility as view state |
-| `focus.behavior.on-switch` | on; `mode`: `clear` | the focused atoms may not exist after an assembly or model switch | `reresolve` (from its target); off (the focus kept as it was) |
+| `focus.behavior.on-switch` | off (the focus stays cleared) | the focused atoms may not exist after a switch; focusing again moves the camera unasked | on: the cleared focus's target focused again, re-resolved |
 | `config.scene.switch.emptyComponents` | `keep` (says "empty") | a component may fill again on the next switch | `remove` (as `nullIfEmpty`) |
 
 ## Rejected alternatives

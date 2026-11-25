@@ -61,7 +61,7 @@ interface StructStorage {
 | `layout` | docks, sizes, pins, open tabs; each stage pane's place (docked or floating) and floating box; the snapshot list's view (compact or expanded) (not in the embedded layout) | on change, debounced | 16 KB | none |
 | `presets` | saved looks (presets.md, data presets); removed and exported in Settings › Storage (`preset.remove-saved`, `preset.export`) | by the person's command | 100 items, 2 MB | none (fails with a code) |
 | `sessions` | sessions saved in the browser (the tree form, held files included up to the budget) | by `session.save({ to: 'storage' })` | 20 items, 500 MB | none (fails with a code, the hint to download) |
-| `restore` | the light restore (F-SESS-9): the session serialized without held files (session.md), after each step | by `core.behavior.keep-light` (on each history step: `session.save { to: 'restore' }`), debounced, only when on | one, 10 MB | replaced |
+| `restore` | the light restore (F-SESS-9): the session serialized without held files (session.md), after each step | by `core.behavior.keep-light` (on each history step: `session.keep-light`, `safe`, so a link's commit keeps it too), debounced, only when on | one, 10 MB | replaced |
 
 **Deferred**: a `recents` store (ids, URLs, file names a person loaded) and F-STORE-4, until a view reads them (Home
 shows no Recent); the command menu's Recent is the command manager's own, in memory.
@@ -93,9 +93,10 @@ valid, its default used). A destructive storage command without `confirm` is `in
 
 ### Commands
 
-`storage.list` (read), `storage.forget`, `storage.clear`, `session.save({ to: 'storage' })`, `session.save({ to:
-'restore' })` (what `core.behavior.keep-light` runs), `session.open({ from: 'storage', id })`, `session.restore-light`;
-all through the port, all headless.
+`storage.list` (read), `storage.forget`, `storage.clear`, `session.save({ to: 'storage' })`, `session.keep-light`
+(what `core.behavior.keep-light` runs), `session.open({ from: 'storage', id })`, `session.restore-light`; all through
+the port, all headless. A behavior's on/off and params are kept only from runs of origin `person`; a host's are held
+for the run (composition.md, Behaviors).
 
 ## Defaults
 

@@ -243,8 +243,9 @@ export const InspectOnClick: StructBehavior<BehaviorParams<'core.behavior.pointe
   label: 'A click inspects',
   params: { table: PD.Value<Bindings>({}) },
   triggers: [{ gesture: 'canvas.click' }],
+  explain: () => [{ trigger: 'canvas.click', label: 'Inspect' }], // what Help lists for a click
   register(ctx) {
-    ctx.gesture((g) => {
+    ctx.gesture('canvas.click', (g) => {
       if (g.gesture !== 'click' || !g.target) return undefined;
       void ctx.run('my-ext.inspect', { target: g.target });
       return 'my-ext.inspect';
@@ -257,7 +258,7 @@ export async function exampleBehaviors() {
   const plugin = await createStructPlugin({
     ...DefaultStructPluginSpec(),
     overrides: {
-      'camera.behavior.frame-on-load': { params: { when: 'every-load' } }, // a patch of its defaults
+      'camera.behavior.frame-on-load': { params: { when: 'every-load' } }, // merged into its defaults
       'focus.behavior.on-switch': null, // removed: never registered, not listed
       'core.behavior.pointer-bindings': InspectOnClick, // replaced in its place
       // @ts-expect-error an unknown id does not compile: overrides are typed by the ids the composition can have.
@@ -273,7 +274,8 @@ export async function exampleBehaviors() {
   if (plugin.behaviors.enabled('camera.behavior.frame-on-load'))
     await plugin.behaviors.setEnabled('camera.behavior.frame-on-load', false);
 
-  // A key remap is an update of the keys behavior's table.
+  // A key remap is an update of the keys behavior's table, merged by entry (origin `host`: held for the run only).
+  // A person's remap from Help is the same update with origin `person`, kept as a preference.
   await plugin.behaviors.update('core.behavior.keys', { table: { 'camera.reset': 'home' } });
 
   // @ts-expect-error a behavior's params are typed: `when` is 'first-load' or 'every-load'.

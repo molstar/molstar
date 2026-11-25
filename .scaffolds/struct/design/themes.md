@@ -158,7 +158,10 @@ color, symmetry color, focus theme) are drawn by each theme's provider editor; c
 - **The canvas background** is the look (canvas.md), saved in the session: a figure's colors never change with the
   reader's UI theme. A host may switch on `look.behavior.background-follows-ui` (off by default; [composition.md](composition.md),
   Behaviors) for an app where the canvas should follow: on the UI theme (`models.settings.uiTheme`) it runs `canvas.set`
-  with its `light` or `dark` color, a commit, one undo step each change.
+  `canvas.set-shown-background` with its `light` or `dark` color: **a `view` effect** (the author, 2026-11-25, B-4): the
+  color is drawn over the look's own background, never saved and never an undo step, so an OS theme flip changes no
+  document; the session and an export keep the look's background unless the export asks for the shown one. Off again,
+  the look's own is drawn.
 - **Chrome over the canvas** follows the canvas's luminance, not the UI theme (`@molstar/ui`'s canvas ink).
 - **Theme colors never change with dark mode**; legends and swatches draw on a neutral raised surface in both.
 

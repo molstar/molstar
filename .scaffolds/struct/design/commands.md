@@ -91,7 +91,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | Area | Commands | Effect | Features |
 |---|---|---|---|
 | `data` | `load-entry` (sentence: "Load [ids] from [source]"), `load-url`, `load-data`, `load-files`, `load-trajectory`, `load-volume`, `load-mvs`, `load-svs`, `run-action` (a registry load action); each takes `copy?: boolean`: what is already loaded is said and nothing changes (EC-50) unless `copy: true`, which the result's status line offers ("Load a copy") | commit | F-LOAD-1…9 |
-| `session` | `open` (a file, a URL, or `{ from: 'storage', id }`), `save` (output: a file, or `{ to: 'storage' }`, or `{ to: 'restore' }`: the light restore, held files left out, persistence.md), `export-mvs` (output: the scene as a MolViewSpec file, lossy, what it cannot say listed in the report; deferred, F-SESS-11), `clear`, `restore-light` (the light restore: persistence.md), `share-link` (output: a link to an entry and a view; F-SESS-10), `open-remote`, `save-remote`, `list-remote` (read), `remove-remote` | commit (open, clear: one undo step) / output | F-SESS-2…10 |
+| `session` | `open` (a file, a URL, or `{ from: 'storage', id }`), `save` (output: a file, or `{ to: 'storage' }`), `keep-light` (`safe`, view: the light restore's slot only, held files left out; `core.behavior.keep-light` runs it, persistence.md), `export-mvs` (output: the scene as a MolViewSpec file, lossy, what it cannot say listed in the report; deferred, F-SESS-11), `clear`, `restore-light` (the light restore: persistence.md), `share-link` (output: a link to an entry and a view; F-SESS-10), `open-remote`, `save-remote`, `list-remote` (read), `remove-remote` | commit (open, clear: one undo step) / output | F-SESS-2…10 |
 | `snapshot` | `add` (`include`: data, scene, camera by default), `retake`, `remove`, `restore-removed`, `move` (drag to reorder), `rename`, `set-key` (`{ key, to }`: the `#key` links in other descriptions renamed with it), `set-description`, `set-duration` (`{ key?, ms }`: no `key` sets the list's delay; `ms: null` returns a step to it), `clear` (the command menu only; asks), `apply`, `next`, `previous`, `play`, `stop`, `seek`, `set-transition`, `play-transition` | view (list edits: saved, not undone; apply, play, seek: viewing) | F-SNAP-1…5 |
 | `scene` | `set-visibility` (any scene node by ref: the rows' eye), `describe` (read: the scene in words) | commit / read | F-SCENE-6, F-SCENE-9 |
 | `structure` | `apply-preset` (`{ target, preset, params?, mode }`, `mode`: `keep-mine` (`config.presets.applyMode`), replace, add; [presets.md](presets.md); a preset with params applies at its defaults; the hierarchy presets `default`, `all-models`, `unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry` are the structure menu's rows, not the Preset menu's), `apply-style` (quick styles), `set-assembly`, `set-symmetry`, `set-bonds`, `show-unit-cell`, `transform`, `reset-transform`, `remove`, `compute-properties` | commit | F-STRUCT-1…9 |
@@ -119,7 +119,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `move` | `start`, `end` (the handles; the transform itself is `structure.transform`, `volume.transform`) | view | F-MOVE-1 |
 | `animation` | `play`, `stop`, `set` | view | F-ANIM-1 |
 | `sequence` | `set-chains` (`{ structure, chains, apart }`: the Sequence node's chain checklist and search), `follow` (`{ on }`), `set-legend` (`{ visible }`), `set-style` (none, text, tracks), `add-track`, `remove-track`, `set-colors`; the node's eye is `scene.set-visibility`; its follow and legend are in the node's inspector | commit (chains, tracks, colors) / view (follow, legend, style) | F-SEQ-2…5 |
-| `canvas` | `set` (the look of a view: lighting, background, quality, …: one command over the look's sections), `set-backend`, `toggle-xr` | commit (`set`: the look) / view (backend, XR: device) | F-CANVAS-5…7, F-CANVAS-12 |
+| `canvas` | `set` (the look of a view: lighting, background, quality, …: one command over the look's sections), `set-shown-background` (`{ view?, color: Color \| null }`: drawn over the look's background, never saved; `look.behavior.background-follows-ui` runs it), `set-backend`, `toggle-xr` | commit (`set`: the look) / view (shown background, backend, XR: device) | F-CANVAS-5…7, F-CANVAS-12 |
 | `view` | `open` (`{ view, section?, context? }`: a tab, a card or a stage pane, at a section; the rail's presses), `show-section` (`{ view, section }`: a section expanded, the selection bar's Color), `back` (`{}`: a card or a pane in the panel's place returns to the panel), `close` (`{ pane }`: its marks cleared), `pop-out` (`{ pane }`), `dock` (`{ pane }`: a stage pane floating over the canvas, or back in the panel's place), `expand`, `fullscreen`, `reset-layout`, `show-tabs`, `next-theme`; every caller (the rail, Back, a host's own rail) runs these, never a step | view | F-SHELL-5…8, F-SHELL-17, F-CMD-6, F-THEME-1 |
 | `export` | `image` (an `ImageRequest`, [canvas.md](canvas.md): `size` a preset or `{ width, height, unit?: 'px' \| 'mm' \| 'in', dpi? }`, `crop`, `overlays: { axes?, scale?, legend? }`; `dryRun` answers the size, the tiles and the frame without rendering), `copy-image`, `viewport` (output), `load-viewport` (view) | output | F-EXPORT-2…12 |
 | `history` | `undo`, `redo`, `go` (`{ step }`: History's Undo to and Redo to) | history | F-HIST-1 |
@@ -158,6 +158,8 @@ interface StructCommandTable {
   'session.export-mvs': Cmd<NoArgs, SavedFile>;
   'session.clear': Cmd<{ confirm?: boolean }>;
   'session.restore-light': Cmd<NoArgs, SessionOpenReport>;
+  /** The light restore's slot only (safe, view; debounced by the store): what `core.behavior.keep-light` runs. */
+  'session.keep-light': Cmd<NoArgs>;
   'session.share-link': Cmd<{ entry?: string; view?: boolean }, { url: string }>;
   'session.open-remote': Cmd<{ server?: string; id: string }, SessionOpenReport>;
   'session.save-remote': Cmd<{ server?: string; title?: string }, { id: string }>;
@@ -450,6 +452,8 @@ interface StructCommandTable {
 
   // canvas: `set` is the look (commit); backend and XR are the device's.
   'canvas.set': Cmd<{ view?: string; look: CanvasLookPatch }>;
+  /** Drawn over the look's background, never saved, no undo step; `null` draws the look's own. */
+  'canvas.set-shown-background': Cmd<{ view?: string; color: ColorInput | null }>;
   'canvas.set-backend': Cmd<{ backend: 'auto' | 'webgpu' | 'webgl2' | 'webgl1' }>;
   'canvas.toggle-xr': Cmd<{ on: boolean }>;
 

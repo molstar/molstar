@@ -656,8 +656,9 @@ reset, give a key, conflicts listed first), the canvas bindings as a table by mo
 the view's toolbar (a fill view with `ViewToolbar` over its scroll) matches the keys and the Basics (titles, aliases,
 keys as shown). A conflict names the command that runs ("only the first that can run takes it"). A remap is
 `behavior.update` of the keys behavior's table and the keymap follows it, so a remap is kept like any preference. The
-canvas's camera gestures are read from the engine, never written by hand, and are not remappable; the click bindings by
-mode are read from the bindings behavior's table (a host changes them; Help does not). **Mock**: `Mocks/Help` (keys, search, a conflict,
+canvas's camera gestures are read from the engine, never written by hand, and are not remappable; what a click does,
+by mode, is listed from the active gesture behaviors' `explain` (the bindings behavior's table, or a replacement's own
+lines), never from the table alone; a host changes them, Help does not. **Mock**: `Mocks/Help` (keys, search, a conflict,
 remapping, canvas bindings).
 
 ### History and Log (optional)

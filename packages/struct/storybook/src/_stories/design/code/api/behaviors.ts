@@ -55,13 +55,19 @@ export interface StructBehaviorContext {
   readonly models: StructModels;
   /** Aborted by `unregister`: its runs in flight end `aborted`. */
   readonly signal: AbortSignal;
+  /** A declared event, built-in or an extension's (`ext.<id>.<event>`). */
   event<K extends StructEventKind>(kind: K, fn: (e: EventOf<K>) => void): void;
+  event(kind: `ext.${string}.${string}`, fn: (e: unknown) => void): void;
+  /** A declared model; `select` reads a state within it. */
   state<T>(model: keyof StructModels, select: (models: StructModels) => ReadonlyState<T>, fn: (value: T) => void): void;
-  /** Returns the command it started when it took the gesture. */
-  gesture(fn: (g: GestureInput) => string | undefined): void;
-  /** Returns the command it started when it took the key. */
-  key(fn: (k: KeyInput) => string | undefined): void;
-  /** Its effects: commands, with the trigger's origin (a gesture's and a key's `person`, a run's own, a state's `host`). */
+  /** A declared gesture pattern (the plugin filters by it); returns the command it started when it took the gesture. */
+  gesture(pattern: string, fn: (g: GestureInput) => string | undefined): void;
+  /** A declared key scope (the plugin filters by it); returns the command it started when it took the key. */
+  key(scope: string, fn: (k: KeyInput) => string | undefined): void;
+  /**
+   * Its effects: commands, with the trigger's origin (a gesture's and a key's `person`; a run's own; a state's, the run
+   * that changed it, `host` outside any run) and the chain's depth in the run's scope.
+   */
   readonly run: StructCommandManager['run'];
   readonly group: StructCommandManager['group'];
   report(issue: StructIssue): void;
@@ -86,6 +92,8 @@ export interface StructBehavior<P extends object = object> {
   /** Its default on/off; on when omitted. */
   readonly enabled?: boolean;
   readonly triggers: readonly BehaviorTrigger[];
+  /** What it does per trigger, for Help (`canvas.click` in Interact: Focus); a replacement gives its own. */
+  explain?(params: P): readonly { trigger: string; label: string }[];
   register(ctx: StructBehaviorContext, params: P): BehaviorHandle<P>;
 }
 
@@ -99,7 +107,7 @@ export interface BehaviorInfo {
   readonly triggers: readonly BehaviorTrigger[];
   readonly enabled: boolean;
   readonly params: object;
-  /** The composition's: what `behavior.reset` returns to. */
+  /** The composition's, under the host's layer and the person's (kept) one; `behavior.reset` drops the person's. */
   readonly defaults: { readonly enabled: boolean; readonly params: object };
   /** `failed`: it threw and was unregistered; on again registers it. */
   readonly state: 'on' | 'off' | 'failed';
@@ -119,8 +127,8 @@ export interface StructBehaviorTable {
   'camera.behavior.frame-on-load': { when: 'first-load' | 'every-load' };
   /** Off: each structure a load made runs `structure.compute-properties`. */
   'scene.behavior.properties-on-load': { properties: readonly string[] };
-  /** On: an assembly, model or symmetry switch runs `focus.clear` (or `focus.set`, re-resolved). */
-  'focus.behavior.on-switch': { mode: 'clear' | 'reresolve' };
+  /** Off: after an assembly, model or symmetry switch, `focus.set` with the cleared focus's target, re-resolved. */
+  'focus.behavior.on-switch': Record<never, never>;
   /** On: each view's camera, at most once a frame, runs `particles.stream-tiles`. */
   'particles.behavior.tiles-follow-camera': Record<never, never>;
   /** Off: the UI theme runs `canvas.set` of the background (a commit). */
@@ -129,7 +137,7 @@ export interface StructBehaviorTable {
   'snapshots.behavior.stop-audio-on-step': Record<never, never>;
   /** On: a person's load runs `annotation.offer` per structure. */
   'annotation.behavior.offer-on-load': Record<never, never>;
-  /** Off (the app's `?restore` on): each history step runs `session.save { to: 'restore' }`. */
+  /** Off (the app's `?restore` on): each history step runs `session.keep-light` (safe). */
   'core.behavior.keep-light': Record<never, never>;
   /** On: each pointer gesture, on every surface, runs the table's command. */
   'core.behavior.pointer-bindings': { table: Bindings };
@@ -163,6 +171,7 @@ export interface StructBehaviors {
   /** Also `plugin.models.behaviors`, reactive. */
   list(): readonly BehaviorInfo[];
   register<P extends object>(behavior: StructBehavior<P>, params?: Partial<P>): Promise<StructResult>;
+  /** Merged into the params below, key by key; a table by entry, `null` removing what an entry maps to. */
   update<K extends BehaviorId>(id: K, params: Partial<BehaviorParams<K>>): Promise<StructResult>;
   unregister(id: BehaviorId): Promise<StructResult>;
   enabled(id: BehaviorId): boolean;

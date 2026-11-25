@@ -32,8 +32,8 @@ export interface SessionSaveArgs {
   form?: 'archive' | 'tree';
   /** Default `config.session.include`. */
   include?: readonly SessionLevel[];
-  /** A file (the `files` port), the browser's store, or the light restore (held files left out). */
-  to?: 'file' | 'storage' | 'restore';
+  /** A file (the `files` port), or the browser's store. */
+  to?: 'file' | 'storage';
   title?: string;
 }
 
