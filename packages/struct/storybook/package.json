@@ -18,6 +18,9 @@
   },
   "dependencies": {
     "@molstar/core": "workspace:*",
+    "@molstar/graphics": "workspace:*",
+    "@molstar/mvs-stories-example": "workspace:*",
+    "@molstar/struct-plugin": "workspace:*",
     "@molstar/ui": "workspace:*"
   },
   "devDependencies": {

@@ -3832,6 +3832,15 @@ importers:
       '@molstar/core':
         specifier: workspace:*
         version: link:../../core
+      '@molstar/graphics':
+        specifier: workspace:*
+        version: link:../../graphics
+      '@molstar/mvs-stories-example':
+        specifier: workspace:*
+        version: link:../../../examples/mvs-stories
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../plugin
       '@molstar/ui':
         specifier: workspace:*
         version: link:../../ui
