@@ -91,7 +91,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | Area | Commands | Effect | Features |
 |---|---|---|---|
 | `data` | `load-entry` (sentence: "Load [ids] from [source]"), `load-url`, `load-data`, `load-files`, `load-trajectory`, `load-volume`, `load-mvs`, `load-svs`, `run-action` (a registry load action); each takes `copy?: boolean`: what is already loaded is said and nothing changes (EC-50) unless `copy: true`, which the result's status line offers ("Load a copy") | commit | F-LOAD-1…9 |
-| `session` | `open` (a file, a URL, or `{ from: 'storage', id }`), `save` (output: a file, or `{ to: 'storage' }`), `export-mvs` (output: the scene as a MolViewSpec file, lossy, what it cannot say listed in the report; deferred, F-SESS-11), `clear`, `restore-light` (the light restore: persistence.md), `share-link` (output: a link to an entry and a view; F-SESS-10), `open-remote`, `save-remote`, `list-remote` (read), `remove-remote` | commit (open, clear: one undo step) / output | F-SESS-2…10 |
+| `session` | `open` (a file, a URL, or `{ from: 'storage', id }`), `save` (output: a file, or `{ to: 'storage' }`), `keep-light` (`safe`, view: the light restore's slot only, held files left out; `core.behavior.keep-light` runs it, persistence.md), `export-mvs` (output: the scene as a MolViewSpec file, lossy, what it cannot say listed in the report; deferred, F-SESS-11), `clear`, `restore-light` (the light restore: persistence.md), `share-link` (output: a link to an entry and a view; F-SESS-10), `open-remote`, `save-remote`, `list-remote` (read), `remove-remote` | commit (open, clear: one undo step) / output | F-SESS-2…10 |
 | `snapshot` | `add` (`include`: data, scene, camera by default), `retake`, `remove`, `restore-removed`, `move` (drag to reorder), `rename`, `set-key` (`{ key, to }`: the `#key` links in other descriptions renamed with it), `set-description`, `set-duration` (`{ key?, ms }`: no `key` sets the list's delay; `ms: null` returns a step to it), `clear` (the command menu only; asks), `apply`, `next`, `previous`, `play`, `stop`, `seek`, `set-transition`, `play-transition` | view (list edits: saved, not undone; apply, play, seek: viewing) | F-SNAP-1…5 |
 | `scene` | `set-visibility` (any scene node by ref: the rows' eye), `describe` (read: the scene in words) | commit / read | F-SCENE-6, F-SCENE-9 |
 | `structure` | `apply-preset` (`{ target, preset, params?, mode }`, `mode`: `keep-mine` (`config.presets.applyMode`), replace, add; [presets.md](presets.md); a preset with params applies at its defaults; the hierarchy presets `default`, `all-models`, `unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry` are the structure menu's rows, not the Preset menu's), `apply-style` (quick styles), `set-assembly`, `set-symmetry`, `set-bonds`, `show-unit-cell`, `transform`, `reset-transform`, `remove`, `compute-properties` | commit | F-STRUCT-1…9 |
@@ -100,7 +100,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `contents` | `get` (read), `set-visibility` (entities, chains, hidden contents) | commit | F-SCENE-7, F-COMP-5 |
 | `representation` | `set` (own form: "Show [target] as [type]"), `update` (`{ ref, path, value }`: the changed path), `remove`, `set-visibility`, `color` (own form: "Color [target] [color]": the sentence, compiled into a color layer; the selection bar and the Selection section run it), `color-by` (own form: themes with legends), `set-palette`, `add-layer`, `update-layer`, `move-layer` (`{ ref, to }`: a layer's order in its stack), `remove-layer`, `clear-layers` (`{ target? }`: every layer of a structure or over a target), `wiggle`, `hide` (the selection bar's Hide: the selection's part made invisible as a transparency layer). A layer of the same place and kind is replaced (a second color on the same atoms); other kinds stack ([themes.md](themes.md)) | commit | F-REPR-1…8 |
 | `look` | `set`, `reset`, `get` (read) | commit | F-LOOK-1, 2 |
-| `annotation` | `list` (read), `apply` | commit | F-ANNOT-1, F-LOAD-12 |
+| `annotation` | `list` (read), `apply`, `offer` (`{ structure }`: the offer once per structure in the run, `models.annotations`; view) | commit / view (`offer`) | F-ANNOT-1, F-LOAD-12 |
 | `selection` | `set` (the group argument: set, add, remove, intersect), `add`, `remove`, `toggle` (a gesture's Cmd/Ctrl+click), `extend` (Shift+click: from the last picked; a plain add with none), `all`, `clear` (offers Restore), `previous` (the selection history), `restore` (`{ index }`: an entry of the selection history; Restore is `0`), `invert`, `around`, `expand`, `set-mode` (interact, select), `set-granularity`, `save-named` (an existing name is replaced), `apply-named`, `remove-named` | view (live selection) / commit (named) | F-SEL-1…16 |
 | `focus` | `set`, `clear`, `again`, `history` (read), `keep` ("Keep this view": the focus made a component with its look, so a session keeps it) | view / commit (`keep`) | F-FOCUS-1, 2, 8 |
 | `highlight` | `set` (`{ channel, target }`), `clear` (`{ channel? }`), `mark` (`{ owner, target, tone?: 'primary' \| 'secondary', dim? }`: a plot's box), `unmark` (`{ owner, target? }`: closing a pane clears its owner's marks) | transient | F-FOCUS-4, 5 |
@@ -112,18 +112,19 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `superposition` | `by-chains`, `by-tm-align`, `by-database`, `by-ligands`, `by-atoms`, `remove`, `list` (read) | commit | F-SUP-1, 2 |
 | `trajectory` | `set-frame`, `play`, `stop`, `set-options` (`{ mode: 'loop' \| 'palindrome' \| 'once', secondsPerPass }`, outside `play`), `get` (read), `set-periodic` | view (frame, playback, options) / commit (periodic boxes) | F-TRAJ-1…4 |
 | `volume` | `add-representation`, `set-representation`, `set-isovalue`, `set-visibility`, `remove`, `set-streaming`, `color-from`, `transform`, `list` (read); shapes below | commit | F-VOL-1…7 |
-| `particles` | a list loads through `data.load-*` (its source form as the load's `params`); `add-representation` (`{ list, type }`: the list's "…" Add representation), `set-representation` (`{ ref, type?, params? }`: the type, the color and size themes, any param; a type change keeps what carries over), `set-targets` (`{ ref, targets }`: each target, by id or name, given a file, a PDB id or a URL, or `null` for the format's own), `set-source` (`{ ref, params }`: the format's read params; the list is read again, its representations kept), `set-frame`, `play`, `stop`, `set-options` (`{ ref, mode?, secondsPerPass? }`, as `trajectory.set-options`), `set-unit-cell` (`{ ref, visible?, color?, opacity? }`), `set-tiles` (`{ ref, follow?, budget?, maxParticles?, occlusion? }`), `focus` (`{ ref, particle? }`: the camera on the list or one particle), `transform`, `reset-transform`, `set-visibility`, `remove`, `list` (read) | commit (representations, targets, source, cell, tiles, transform, visibility) / view (frame, playback, options, focus) | F-PART-1…13 |
+| `particles` | a list loads through `data.load-*` (its source form as the load's `params`); `add-representation` (`{ list, type }`: the list's "…" Add representation), `set-representation` (`{ ref, type?, params? }`: the type, the color and size themes, any param; a type change keeps what carries over), `set-targets` (`{ ref, targets }`: each target, by id or name, given a file, a PDB id or a URL, or `null` for the format's own), `set-source` (`{ ref, params }`: the format's read params; the list is read again, its representations kept), `set-frame`, `play`, `stop`, `set-options` (`{ ref, mode?, secondsPerPass? }`, as `trajectory.set-options`), `set-unit-cell` (`{ ref, visible?, color?, opacity? }`), `set-tiles` (`{ ref, follow?, budget?, maxParticles?, occlusion? }`), `stream-tiles` (`{ view? }`: each following list's tiles in the view's camera within the budget; transient, unrecorded: `particles.behavior.tiles-follow-camera` runs it), `focus` (`{ ref, particle? }`: the camera on the list or one particle), `transform`, `reset-transform`, `set-visibility`, `remove`, `list` (read) | commit (representations, targets, source, cell, tiles, transform, visibility) / view (frame, playback, options, focus) | F-PART-1…13 |
 | `shape` | `set-visibility`, `update`, `remove` | commit | F-SHAPE-1 |
 | `state` | `get` (read), `update` (`{ ref, path?, params, force? }`: the state tree page's Update is one step; `force: true` retries a failed cell, not a step; an Update of a failed cell is refused and the cell keeps its values), `apply`, `run-action`, `remove`, `set-visibility` (the raw state tree, by node selector) | commit | F-TREE-1, 2 |
 | `clipping` | `add`, `update`, `remove`, `clear`, `list` (read), `keep-whole`, `release`, `show-cut` | commit | F-CLIP-1…6 |
 | `move` | `start`, `end` (the handles; the transform itself is `structure.transform`, `volume.transform`) | view | F-MOVE-1 |
 | `animation` | `play`, `stop`, `set` | view | F-ANIM-1 |
 | `sequence` | `set-chains` (`{ structure, chains, apart }`: the Sequence node's chain checklist and search), `follow` (`{ on }`), `set-legend` (`{ visible }`), `set-style` (none, text, tracks), `add-track`, `remove-track`, `set-colors`; the node's eye is `scene.set-visibility`; its follow and legend are in the node's inspector | commit (chains, tracks, colors) / view (follow, legend, style) | F-SEQ-2…5 |
-| `canvas` | `set` (the look of a view: lighting, background, quality, …: one command over the look's sections), `set-backend`, `toggle-xr` | commit (`set`: the look) / view (backend, XR: device) | F-CANVAS-5…7, F-CANVAS-12 |
+| `canvas` | `set` (the look of a view: lighting, background, quality, …: one command over the look's sections), `set-shown-background` (`{ view?, color: Color \| null }`: drawn over the look's background, never saved; `look.behavior.background-follows-ui` runs it), `set-backend`, `toggle-xr` | commit (`set`: the look) / view (shown background, backend, XR: device) | F-CANVAS-5…7, F-CANVAS-12 |
 | `view` | `open` (`{ view, section?, context? }`: a tab, a card or a stage pane, at a section; the rail's presses), `show-section` (`{ view, section }`: a section expanded, the selection bar's Color), `back` (`{}`: a card or a pane in the panel's place returns to the panel), `close` (`{ pane }`: its marks cleared), `pop-out` (`{ pane }`), `dock` (`{ pane }`: a stage pane floating over the canvas, or back in the panel's place), `expand`, `fullscreen`, `reset-layout`, `show-tabs`, `next-theme`; every caller (the rail, Back, a host's own rail) runs these, never a step | view | F-SHELL-5…8, F-SHELL-17, F-CMD-6, F-THEME-1 |
 | `export` | `image` (an `ImageRequest`, [canvas.md](canvas.md): `size` a preset or `{ width, height, unit?: 'px' \| 'mm' \| 'in', dpi? }`, `crop`, `overlays: { axes?, scale?, legend? }`; `dryRun` answers the size, the tiles and the frame without rendering), `copy-image`, `viewport` (output), `load-viewport` (view) | output | F-EXPORT-2…12 |
 | `history` | `undo`, `redo`, `go` (`{ step }`: History's Undo to and Redo to) | history | F-HIST-1 |
-| `settings` | `get` (read), `set` (`{ area, values }`, an area per group of the Settings page: device preferences, layout, keys; a key remap is a `set` of `keys` and the keymap follows; no undo step; the look of a view is `canvas.set`, representation quality the scene's look) | view | F-SET-1…3 |
+| `settings` | `get` (read), `set` (`{ area, values }`, an area per group of the Settings page: device preferences, layout, a feature's group; a key remap is `behavior.update` of `core.behavior.keys`; no undo step; the look of a view is `canvas.set`, representation quality the scene's look) | view | F-SET-1…3 |
+| `behavior` | `list` (read), `register` (`{ behavior, params? }`: a host's code, never `safe`), `update` (`{ id, params }`: checked by its params), `set-enabled` (`{ id, on }`), `unregister` (`{ id }`), `reset` (`{ id? }`: the composition's on/off and params, the kept preference forgotten); [composition.md](composition.md), Behaviors | view (preferences; no undo step) | F-COMPOSE-9 |
 | `storage` | `list` (read), `forget` (one kept item; forgetting Settings resets the running values), `clear` (Forget everything: the only one that asks) | view | F-STORE-1…7 |
 | `help` | `show` | view | F-CMD-14 |
 | extensions | `anvil.*`, `assembly-symmetry.*`, `interactions.*`, `tunnels.*`, `connections.*`, `pae.read`, `pae.fetch`, `pae.show` (`{ structure, target? }`: the pane opened at a structure, a box at the target), `pae.set-strips` (`{ on }`: the confidence strips), `kinemage.*`, `volseg.*`, `meshes.*`, `geometry.export`, `models.export`, `video.export`, `script.run` (the Console's dialect, Clear and Import are its view state, not commands), `zenodo.list`, `zenodo.load` | as declared | F-EXT-* |
@@ -157,6 +158,8 @@ interface StructCommandTable {
   'session.export-mvs': Cmd<NoArgs, SavedFile>;
   'session.clear': Cmd<{ confirm?: boolean }>;
   'session.restore-light': Cmd<NoArgs, SessionOpenReport>;
+  /** The light restore's slot only (safe, view; debounced by the store): what `core.behavior.keep-light` runs. */
+  'session.keep-light': Cmd<NoArgs>;
   'session.share-link': Cmd<{ entry?: string; view?: boolean }, { url: string }>;
   'session.open-remote': Cmd<{ server?: string; id: string }, SessionOpenReport>;
   'session.save-remote': Cmd<{ server?: string; title?: string }, { id: string }>;
@@ -254,6 +257,8 @@ interface StructCommandTable {
   // annotation
   'annotation.list': Cmd<{ structure: Ref }, readonly { id: string; title: string }[]>;
   'annotation.apply': Cmd<{ structure: Ref; id: string }>;
+  /** The offer once per structure in the run (`annotation.behavior.offer-on-load` runs it); view. */
+  'annotation.offer': Cmd<{ structure: Ref }>;
 
   // selection: the live selection is view; named selections commit.
   /** The group argument: set, add, remove, intersect. */
@@ -393,6 +398,8 @@ interface StructCommandTable {
   'particles.set-unit-cell': Cmd<{ ref: Ref; visible?: boolean; color?: ColorInput; opacity?: number }>;
   /** A list read by tiles: follow the camera, particles per step, the cap drawn (0: none), occlusion culling. */
   'particles.set-tiles': Cmd<{ ref: Ref; follow?: boolean; budget?: number; maxParticles?: number; occlusion?: boolean }>;
+  /** Each following list's tiles in the view's camera, within the budget; transient, unrecorded. */
+  'particles.stream-tiles': Cmd<{ view?: string }>;
   /** The camera on the list, or on one particle (its index; a nested one by its path). */
   'particles.focus': Cmd<{ ref: Ref; particle?: number | readonly number[] }>;
   'particles.transform': Cmd<{ ref: Ref; matrix: Mat4 }>;
@@ -445,6 +452,8 @@ interface StructCommandTable {
 
   // canvas: `set` is the look (commit); backend and XR are the device's.
   'canvas.set': Cmd<{ view?: string; look: CanvasLookPatch }>;
+  /** Drawn over the look's background, never saved, no undo step; `null` draws the look's own. */
+  'canvas.set-shown-background': Cmd<{ view?: string; color: ColorInput | null }>;
   'canvas.set-backend': Cmd<{ backend: 'auto' | 'webgpu' | 'webgl2' | 'webgl1' }>;
   'canvas.toggle-xr': Cmd<{ on: boolean }>;
 
@@ -476,8 +485,18 @@ interface StructCommandTable {
 
   // settings (preferences; no undo step)
   'settings.get': Cmd<{ area?: string }, object>;
-  /** An area per group of the Settings page: `device`, `layout`, `keys`, a feature's group. */
-  'settings.set': Cmd<{ area: 'device' | 'layout' | 'keys' | (string & {}); values: object }>;
+  /** An area per group of the Settings page: `device`, `layout`, a feature's group (keys: `behavior.update`). */
+  'settings.set': Cmd<{ area: 'device' | 'layout' | (string & {}); values: object }>;
+
+  // behavior (preferences; no undo step): composition.md, Behaviors
+  'behavior.list': Cmd<NoArgs, readonly BehaviorInfo[]>;
+  /** A host's behavior (code): never from a link or a session; its log line names the id. */
+  'behavior.register': Cmd<{ behavior: StructBehavior; params?: object }>;
+  'behavior.update': Cmd<{ id: string; params: object }>;
+  'behavior.set-enabled': Cmd<{ id: string; on: boolean }>;
+  'behavior.unregister': Cmd<{ id: string }>;
+  /** Back to the composition's on/off and params; no `id`: every behavior. */
+  'behavior.reset': Cmd<{ id?: string }>;
 
   // storage
   'storage.list': Cmd<NoArgs, readonly { store: string; id?: string; bytes: number; time: number }[]>;
@@ -685,10 +704,14 @@ size), result, timing (F-LOG-1). The kept record of runs (F-HIST-6) is deferred;
 - **On the command**: `shortcut` (one key or a list: the menu's mod+K and shift+mod+P, `camera.back`'s B and alt+←)
   and `scope` (`@molstar/ui`'s keymap and scopes). Scopes here: `global`, `canvas` (the stage has focus),
   `panel:<tab id>`; the nearest scope wins, and one that cannot run never swallows the global one (EC-20).
-- **Three layers**, last wins: the command's default, the host's (`StructPluginSpec.config.keybindings`, `null` removes
-  a key), the person's remaps (a remap is `settings.set` of the `keys` area, kept through the storage port, and the
-  keymap follows; garbage or a throwing store keeps nothing, EC-22). Keys are the plugin's (DOM-free); the viewer
-  forwards keydowns to `manager.handleKey`. Only the focused viewer reacts (EC-240).
+- **The keys are a behavior**, `core.behavior.keys` ([composition.md](composition.md), Behaviors): triggered by every
+  key in the plugin's scopes, it runs the command the keymap gives (the nearest scope's); its params are the table
+  (`table`: command id → a key, a list of keys or `null`), what differs from the commands' `shortcut`s. **Three layers**,
+  last wins: the command's default (`shortcut`), the host's (a patch of the table in `overrides`, or an `update`;
+  `null` removes a key), the person's remaps (a remap is `behavior.update` of the table, kept in the `keymap` store,
+  and the keymap follows; garbage or a throwing store keeps nothing, EC-22). Keys are the plugin's (DOM-free); the
+  viewer forwards keydowns to the plugin's key stream. Only the focused viewer reacts (EC-240). A key the behavior did
+  not take is a `key` event (events.md).
 - **A conflict names the command that runs** (the nearest scope, then the last layer), in Help and at the remap.
 - **Help** lists the keys by area and scope with a search over keys and titles; the engine's camera bindings are read
   from the engine, never copied (`Mocks/Help`).
@@ -795,7 +818,7 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `config.keybindings` | none | the host's layer over the defaults | — |
+| `core.behavior.keys` | on; `table`: none (the commands' `shortcut`s) | the host's layer and the person's remaps over the defaults, one `update` each | a host's table (`update`, or a patch in `overrides`); a key `null`; off (no keys) |
 | `config.history.limit`, `config.history.maxCheckpointBytes` | plugin-context.md's | one owner | — |
 | `config.targets.languages` and the default language | [selection.md](selection.md)'s | target fields read queries in these | — |
 | `viewerSpec.menu.browseDelayMs` | 80 ms (`@molstar/ui`) | preview where the highlight rests | any |

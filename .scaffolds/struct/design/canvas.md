@@ -93,9 +93,11 @@ after the fact (review 1). A command during a gesture interrupts the gesture.
 - **Reset** (`camera.reset`) frames the visible scene: the bounding sphere of every visible representation, padded by
   `config.camera.framePadding`; with a `target`, that target. **Frame** (`camera.frame`) frames the selection, else
   everything. **Orient** aligns the principal axes of the target to the screen.
-- **On load**: the first load into an empty scene frames it (`config.camera.autoFrame`: `first-load`); later loads leave the
-  camera (`every-load` and `never` are the alternatives). A session open applies its saved camera instead; a
-  MolViewSpec file applies its own unless asked to keep the camera (formats.md).
+- **On load**: the first load into an empty scene frames it; later loads leave the camera. It is a behavior,
+  `camera.behavior.frame-on-load` ([composition.md](composition.md), Behaviors: on the `loaded` event, runs
+  `camera.frame`; `when`: `first-load` or `every-load`; off is never), so a host patches, switches or replaces it. A
+  session open applies its saved camera instead; a MolViewSpec file applies its own unless asked to keep the camera
+  (formats.md): such a load says it set the camera (`LoadEvent.camera`), and the behavior leaves it.
 - **Transitions**: every camera move a command makes is animated over `config.camera.transition.durationMs` with
   `config.camera.transition.easing`; under reduced motion (the person's setting or the platform's) it is a cut. A transition
   is interrupted by a gesture or by the next move, never queued.
@@ -290,7 +292,7 @@ tiles).
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `config.camera.autoFrame` | `first-load` | a new scene is seen whole; later loads don't yank the view | `every-load`, `never`; per load |
+| `camera.behavior.frame-on-load` | on; `when`: `first-load` | a new scene is seen whole; later loads don't yank the view | `every-load`; off (never) |
 | `config.camera.framePadding` | 0.1 of the radius | the frame's edge is not the molecule's | any |
 | `config.camera.transition.durationMs` | 250 ms | long enough to follow, short enough not to wait | 0 (cut); per command (`durationMs`) |
 | `config.camera.transition.easing` | `cubic-in-out` | moves start and stop softly; the engine's own default (linear) is never used | any easing of `@molstar/core/math/easing` |
@@ -358,7 +360,7 @@ In [features.md](features.md): F-CANVAS-12 to F-CANVAS-13, F-EXPORT-11, F-ANIM-3
 - **Illumination's look vs its budget**: progressive illumination's result depends on iterations; an export waits for
   `config.illumination.exportIterations` (a device setting) so two machines agree only to within noise.
 - **Background "follow the UI theme"**: tempting for dark UIs, but the picture would differ by viewer; never in the
-  default composition, a host's option only (`config.canvas.background.followUi`, off; themes.md, dark mode).
+  default composition, a host's option only (`look.behavior.background-follows-ui`, off; themes.md, dark mode).
 
 ## Self-check
 

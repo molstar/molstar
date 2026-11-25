@@ -206,7 +206,8 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
   annotation beyond the built-ins (a confidence score, validation, an extension's provider whose `applies` holds) is
   offered once per structure in the run: "1CBS has validation data" with Show (`annotation.apply`, one step) and
   Dismiss, in the status line and on Home's line until answered. Never for a `url`, `file` or `host` load, never kept
-  in the session (`config.annotations.offer`: on).
+  in the session. It is a behavior, `annotation.behavior.offer-on-load` (on; on a `loaded` event of origin `person`, it
+  runs `annotation.offer { structure }`, a `view` run writing the offer).
 
 ## Defaults
 
@@ -232,7 +233,7 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 | `config.sequence.syncLimits` | Seq\*'s `DefaultSyncLimits` (hover 2,000 runs, 20,000 positions; select 20,000 runs, 200,000 positions) and `residues`: 50,000 (past it whole chains light; measured in the sequence slice) | one rule for both modules and for the band's per-residue links; a frame stays cheap | a host's; per call |
 | `config.sequence.ensemble` | `group` (one Sequence node for an ensemble) | one band for one molecule's models | `model` |
 | `config.files.mvsMultiple` | `merge` (snapshots appended) | a story split over files opens whole | `first` |
-| `config.annotations.offer` | on | a person learns what their data carries | off |
+| `annotation.behavior.offer-on-load` | on | a person learns what their data carries | off |
 | `config.sequence.maxChains` | 500 | past it the band lists entities and opens one chain at a time (EC-350) | any |
 | `config.data.fetch.slowMs` | 2,000 ms | past it a fetch is a task with Cancel (EC-351) | any |
 | `config.data.volume.maxBytes` | 512 MB | a larger map is offered streamed or downsampled, never loaded whole silently (EC-352) | any |

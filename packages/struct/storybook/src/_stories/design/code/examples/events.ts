@@ -24,11 +24,15 @@ export async function exampleEvents(plugin: StructPlugin) {
     .pipe(filter((e) => e.surface === 'canvas' && !!e.target))
     .subscribe((e) => e.target && myPanel.open(e.target));
 
-  // Replacing what a click does: bindings, then listen.
+  // Replacing what a click does: the bindings behavior's table patched in the spec, then listen.
   const plugin2 = await createStructPlugin({
     ...DefaultStructPluginSpec(),
-    config: {
-      bindings: { 'canvas.click@interact': null, 'canvas.click@select': null, 'canvas.dblclick': 'focus.set' },
+    overrides: {
+      'core.behavior.pointer-bindings': {
+        params: {
+          table: { 'canvas.click@interact': null, 'canvas.click@select': null, 'canvas.dblclick': 'focus.set' },
+        },
+      },
     },
   });
   plugin2.on('click', (e) => e.target && plugin2.commands.run('my-ext.inspect', { target: e.target }));
