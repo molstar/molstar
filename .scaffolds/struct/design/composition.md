@@ -162,6 +162,8 @@ interface StructCommand<P extends object = object, R = unknown>
   needs?: string[];                   // features or extensions the command needs (lazy ones load first)
   record?: boolean;                   // kept in the record of runs (default true)
 }
+// One registration adapter in the plugin makes each StructCommand ui's CommandDefinition: `needs` folded into `when`
+// (`struct.command.needs-missing`), the `safe` check on a `link` origin (ui cannot know `safe`), the typed args narrowed.
 
 // What `engineHook` gets: the engine and a registrar whose registrations are undone with the extension.
 interface StructEngineContext {
@@ -314,7 +316,9 @@ interface StructViewerSpec {
   say which entries of their place show and in what order, by id; `'...'` stands for every entry not named, in the
   places' order, so an extension's tab shows without the host naming it; omitted, `['...']`. Every other place takes
   the built-ins, then extensions' by order. Why: the rail, the cards and the pill are laid out by order and a host
-  rearranges them; a row or a section follows its context. An id no entry has fails creation (EC-221). Why closed:
+  rearranges them; a row or a section follows its context. A list holds at most one `'...'`. An id no entry has fails
+  creation (EC-221), except an id an override removes (`null` wins over a listing: the id is skipped, no error) and a
+  page-only part when headless (EC-242), both skipped; a lazy extension's id is checked against its stub. Why closed:
   the default UI stays laid out by us; an extension never places a button where nothing expects one.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.selection`, `anvil.row.membrane`); `overrides` removes
   (`null`) or patches any by id; an override of an id nobody registers fails creation naming it (EC-221), except a

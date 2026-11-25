@@ -24,9 +24,10 @@ import type { StructOrigin } from './security.js';
 import type { Ref, TargetInput } from './target.js';
 
 /**
- * Which entries of one place show and in what order, by id: `'...'` stands for every entry not named, in the places'
- * order (the built-ins, then extensions'); without it only the named ones show. An id no entry has fails creation,
- * a lazy extension's checked against its stub.
+ * Which entries of one place show and in what order, by id: `'...'` (at most one) stands for every entry not named, in
+ * the places' order (the built-ins, then extensions'); without it only the named ones show. An id no entry has fails
+ * creation, except one an override removes (`null` wins over a listing) and a page-only part when headless, both
+ * skipped; a lazy extension's is checked against its stub.
  */
 export type PlaceOrder = readonly string[];
 

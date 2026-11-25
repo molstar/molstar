@@ -319,7 +319,8 @@ Described once here; [commands.md](commands.md) and the other drafts refer to it
 - **A group is one checkpoint** (GATE 1, G1-5): `plugin.commands.group(label, fn)` is `@molstar/ui`'s `group` with the
   plugin's checkpoint as its hooks, installed when the plugin makes its manager: `begin` takes the checkpoint, `commit`
   makes it one undo step labelled `label`, `rollback` restores it. Runs inside it pass its lane; any other lane run
-  started inside a lane run is refused (`blocked`), never awaited ([commands.md](commands.md), Running from a host).
+  started inside a lane run is refused (`blocked`), never awaited; a lane command composes others through a `group`
+  given its own signal, which joins its run ([commands.md](commands.md), Running from a host).
 - **What a run returns and knows** (GATE 1, G1-6): `@molstar/ui`'s `RunOutcome<R>`, `value` the command's typed
   result, `result.changed` whether it changed anything (no step when false); the command gets `origin` (the `safe`
   check for links, the read policy), `gesture` (coalescing a drag) and `onProgress` as `run`'s fourth argument.

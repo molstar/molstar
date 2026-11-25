@@ -76,9 +76,10 @@ interface RunTaskOptions { signal?: AbortSignal; cancellable?: boolean; parent?:
 | where | `StructResult.code` (ui's `RunOutcome`) | `StructResult.detail.code` on a failure; `Issue.code` on an issue |
 
 - A failed result carries its class and, where one applies, a specific code with message and hint:
-  `{ ok: false, code: 'failed', detail: { code: 'struct.view.unsupported', … }, message, hint }`. A host branches
-  on the class and logs the specific code. The classes are ui's (GATE 1): a need missing is `blocked`, a target in
-  several structures and a destructive run without `confirm` are `invalid` on their field (commands.md, Results and
+  `{ ok: false, code: 'blocked', detail: { code: 'struct.view.unsupported', … }, message, hint }`. A host branches
+  on the class and logs the specific code. The classes are ui's (GATE 1): a need missing is `blocked`
+  (`struct.command.needs-missing`), a target in several structures and a destructive run without `confirm` are
+  `invalid` on their field (`struct.target.ambiguous`, `struct.command.confirm-required`; commands.md, Results and
   errors).
 - **Cancellation is the `aborted` class** with no specific code; it is never logged as an error.
 - **The catalog**: every specific code is listed in the plugin's `_spec` by area (code, class, message template, hint,

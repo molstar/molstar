@@ -37,11 +37,17 @@ export async function examplePluginInNode() {
   if (loaded.ok) loaded.value?.structures; // a `LoadResult`, not `unknown`
   if (loaded.ok && loaded.result.changed === false) console.log('already loaded: no step');
 
-  // Several runs as one undo step: runs inside pass the group's signal and run in its lane; one fails, all are undone.
-  const both = await plugin.commands.group('Load and color', async (signal) => {
-    await plugin.commands.run('data.load-entry', { ids: ['4hhb'] }, { signal, origin: 'host' });
-    return plugin.commands.run('representation.color', { target: 'ligand', color: 'orange' }, { signal });
-  });
+  // Several runs as one undo step: the group's own `run` passes its lane with its signal and origin; one fails, all
+  // are undone.
+  const both = await plugin.commands.group(
+    'Load and color',
+    async ({ run }) => {
+      await run('data.load-entry', { ids: ['4hhb'] });
+      return run('representation.color', { target: 'ligand', color: 'orange' });
+    },
+    undefined,
+    { origin: 'host' },
+  );
   if (!both.ok) console.error(both.code, both.message); // the failing run's outcome; the checkpoint restored
 
   // The same through the typed API.

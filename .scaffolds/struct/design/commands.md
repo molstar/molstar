@@ -550,7 +550,19 @@ type RunErrorCode = 'not-found' | 'invalid' | 'blocked' | 'aborted' | 'failed';
 interface CommandResult { message?; detail?; ops?; undoable?; data?;   // @molstar/ui's
   changed?: boolean;              // the addition (slice 1): false, nothing changed and no step was added (EC-9)
 }
+// The second ui addition (slice 1): `when` and `check` may return { message, code, data? } instead of a string; the
+// outcome carries it as `detail` on `blocked` (from `when`) or `invalid` (from `check`).
 ```
+
+- **`StructResult` is `RunOutcome`**; the mock writes it as `RunOutcome` with `result: StructCommandResult` (the
+  `changed` field standing in until it lands): the two agree once ui's `CommandResult` has `changed`.
+- **`changed` and `undoable`**: `changed: false` is never undoable (no step); changed but not undoable is a view
+  change (camera, live selection). It stays a boolean: `SceneDiff` is the dry run's value, and what a run changed is
+  read from the run's record or its events, by run id.
+- **Three meanings folded into ui's codes** carry a mandatory `detail.code`, in the catalog: a need missing is
+  `blocked` with `struct.command.needs-missing` (`data`: the needs); a target in several structures is `invalid` on
+  `target` with `struct.target.ambiguous` and `allowed`; a destructive run without `confirm` is `invalid` on
+  `confirm` with `struct.command.confirm-required`.
 
 - **Runs never throw** to the caller: a throw inside `run` becomes `failed` with its message, its error's `code` and
   `data` as `detail`, the checkpoint restored (all or nothing, F-HIST-1). `field` names the param an error is about,
@@ -562,9 +574,11 @@ interface CommandResult { message?; detail?; ops?; undoable?; data?;   // @molst
   landed.
 - **A destructive run asks first, as the command's own step**: a command that would lose work (clearing a scene with
   unsaved steps, an undo past a turn's later steps) takes `confirm?: boolean` in its args; without it the run is
-  `invalid` on the `confirm` field, its message saying what would be lost. The UI draws that as the command's confirm
-  card and runs again with `confirm: true`; a host passes it in its args. Why not a run option: what a run would lose
-  is about its args, and one option would let a caller skip every confirmation at once.
+  `invalid` on the `confirm` field (`struct.command.confirm-required`), its message saying what would be lost. The UI
+  draws that as the command's confirm card and runs again with `confirm: true`; a host passes it in its args.
+  `confirm` is a declared param kept out of the sentence, so `run`'s unknown-key check accepts it (EC-246), and the
+  assistant never fills it. Why not a run option, and why not the assistant: what a run would lose is about its args,
+  and one option, or one filled field, would let a caller skip every confirmation at once.
 - **Warnings are log entries**: what a run reports beside its result (a skipped part, a fallback) goes to the log with
   the run's id as context ([reporting.md](reporting.md)); its `message` counts them ("Colored 8 residues; 2 skipped").
 - **Issue codes** are stable strings, namespaced `struct.<area>.<what>` (`struct.data.unknown-format`,
@@ -586,7 +600,8 @@ GATE 1):
 // value (`SceneDiff`, or `ExportPlan` for `export.image`) when `{ dryRun: true }`; an extension's id is untyped.
 plugin.commands.run<K extends string, O extends StructRunOptions = StructRunOptions>(id: K, ...rest: RunRest<K, O>): Promise<StructResult<RunResult<K, O>>>;
 // Several runs as one history step (below); hooks default to the ones the plugin gave its manager (its checkpoint).
-plugin.commands.group<R>(label: string, fn: (signal: AbortSignal) => Promise<R>, hooks?: CommandGroupHooks): Promise<StructResult<R>>;
+plugin.commands.group<R>(label: string, fn: (scope: { signal: AbortSignal; run: StructCommandManager['run'] }) => Promise<R>,
+  hooks?: CommandGroupHooks, options?: { signal?: AbortSignal; origin?: StructOrigin }): Promise<StructResult<R>>;
 interface CommandGroupHooks { begin(label: string): void | Promise<void>; commit(): void | Promise<void>; rollback(): void | Promise<void> }
 // @molstar/ui's CommandRunOptions: `signal` (the caller's cancellation, reporting.md), `dryRun` (what would change,
 // changing nothing: commands with `dryRun`), and the additions, passed to the command as `run`'s fourth argument.
@@ -614,9 +629,12 @@ interface StructRunOptions extends CommandRunOptions { origin?: 'person' | 'host
   through the assets manager's `check(location, origin)` ([security.md](security.md)); the run itself is judged again.
 - **`run` checks what the menu checks**: params validated against the definition (an unknown key or a value out of
   range is `invalid` naming the allowed ones, EC-246), `when`, `needs`, the formats, `check`; then runs.
-- **`group(label, fn, hooks?)`** runs several commands as one history step, all or nothing (GATE 1, the author,
-  2026-11-25). It takes the lane as one `commit` run titled `label`; runs started inside `fn` that pass its `signal`
-  run inline in its lane, never queued behind it. `hooks.begin` takes the checkpoint before `fn`, `hooks.commit` makes
+- **`group(label, fn, hooks?, options?)`** runs several commands as one history step, all or nothing (GATE 1, the
+  author, 2026-11-25). It takes the lane as one `commit` run titled `label`; `fn` gets `{ signal, run }`, `run` bound
+  to the group: its runs pass the group's lane inline, never queued behind it, and take the group's signal and origin
+  (`options.origin`) unless they give their own. A `group` called with a running lane run's signal
+  (`options.signal`) joins that run instead of taking the lane: that is how a lane command (a preset, a loader)
+  composes others. `hooks.begin` takes the checkpoint before `fn`, `hooks.commit` makes
   one step of it when `fn` resolves and every inner run succeeded, `hooks.rollback` restores it otherwise: the first
   inner run that fails aborts the group's signal and becomes the group's result. One outcome for the group on
   `outcomes`, none for its inner runs. A group inside a group joins the outer one. Why hooks: ui has no history; the
@@ -805,9 +823,10 @@ real `@molstar/ui` menu. **Precedent**: editor command palettes.
      no editor claims; slice 1. The form already draws every type, nested.
   4. Several keys per command, the menu's group minimum and placement, a failed run's hint and `field`, per-choice
      `when`: with the slices that draw them (packages.md's table).
-  5. `CommandManager.group(label, fn, hooks?)` with the nested-run rule; `changed` on `CommandResult`; `origin`,
-     `gesture` and `onProgress` on `CommandRunOptions`, passed to a command as `run`'s fourth argument: slice 1's first
-     lane, before presets and loaders compose commands (GATE 1).
+  5. `CommandManager.group(label, fn, hooks?, options?)` with the nested-run rule; `changed` on `CommandResult`;
+     `origin`, `gesture` and `onProgress` on `CommandRunOptions`, passed to a command as `run`'s fourth argument;
+     `when` and `check` returning `{ message, code, data? }` as the outcome's `detail`: slice 1's first lane, before
+     presets and loaders compose commands (GATE 1).
 - The generated typed helpers come from the typed command map (`StructCommandTable`, above; a feature's own by
   `defineCommands` returning a typed record): `plugin.api.<area>.<camelCase verb>` is a mapped type, no build step.
 - Every feature's commands are tested headless: params validated, `when`, results, the effect checked against what

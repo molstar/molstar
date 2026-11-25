@@ -101,6 +101,18 @@ export interface StructRunOptions extends CommandRunOptions {
   onProgress?(p: { current: number; max: number; label?: string }): void;
 }
 
+/**
+ * What a group's `fn` gets: its signal, and a `run` bound to the group (its runs pass the group's lane and take its
+ * signal and origin unless they give their own).
+ */
+export interface StructGroupScope {
+  readonly signal: AbortSignal;
+  run<K extends string, O extends StructRunOptions = StructRunOptions>(
+    id: K,
+    ...rest: RunRest<K, O>
+  ): Promise<StructResult<RunResult<K, O>>>;
+}
+
 /** A group's checkpoint, the host's (`@molstar/ui` has no history): a slice 1 `@molstar/ui` addition. */
 export interface CommandGroupHooks {
   /** Before `fn`: take the checkpoint. */
@@ -541,11 +553,17 @@ export type StructCommandManager = Omit<CommandManager<StructCommandContext>, 'r
     ...rest: RunRest<K, O>
   ): Promise<StructResult<RunResult<K, O>>>;
   /**
-   * Several runs as one history step, all or nothing, one outcome: the group takes the lane; runs inside that pass its
-   * `signal` run inline in it; any other lane run from inside a lane run is `blocked`. `hooks` default to the
-   * plugin's checkpoint, installed when it makes its manager.
+   * Several runs as one history step, all or nothing, one outcome: the group takes the lane; runs through its bound
+   * `run` pass it inline; given a running lane run's signal (`options.signal`) it joins that run instead (a preset
+   * composing others). Any other lane run from inside a lane run is `blocked`. `hooks` default to the plugin's
+   * checkpoint, installed when it makes its manager.
    */
-  group<R>(label: string, fn: (signal: AbortSignal) => Promise<R>, hooks?: CommandGroupHooks): Promise<StructResult<R>>;
+  group<R>(
+    label: string,
+    fn: (scope: StructGroupScope) => Promise<R>,
+    hooks?: CommandGroupHooks,
+    options?: { signal?: AbortSignal; origin?: StructOrigin },
+  ): Promise<StructResult<R>>;
 };
 
 // --- plugin.api: generated from the table ---------------------------------------------------------------------------
