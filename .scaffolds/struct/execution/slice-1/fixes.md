@@ -2,6 +2,10 @@
 
 ## Open
 
+- **Seq\* tests fail by order** (SEQ and its review, 2026-11-26, `packages/seq`). Shuffle seed 1795648876950 fails
+  `names.test.ts` "delayed source" and `structure-link-stories.test.ts` "Color by this track", with Seq\*'s files alone;
+  another shuffled run fails 3 tests in `packages/seq/core/src/structure/_test/colors.test.ts`. Red at SEQ's base (B5).
+  Kind: bug (a test's isolation). Done when: green under those seeds and three more.
 - **A MolViewSpec story's steps change the markdown, not the scene** (the orchestrator's look at ADAPTER's merge,
   2026-11-25, `Struct*/Viewer/MolViewSpec stories/Kinase`). Next goes 1/11 → 2/11 and the step's markdown shows, but
   the 3D view is step 1's (its "ABL Kinase" label still drawn): `snapshot.next` on a `data.load-mvs` load does not
