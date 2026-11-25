@@ -57,7 +57,8 @@ export async function examplePluginInNode() {
   // Read state as values; subscribe through reactive states (a state replays its current value first).
   const stop = plugin.models.selection.summary.subscribe((s) => console.log(s.label));
 
-  // Attach a canvas (browser; `domCanvasHost` is @molstar/struct-viewer's), or an offscreen renderer (Node, for images):
+  // Attach a canvas (browser; `domCanvasHost` is @molstar/struct-viewer's), or an offscreen renderer (Node, for images;
+  // `headlessCanvasHost`, imported from `@molstar/struct-plugin/engine/canvas-host`, not the root entry):
   // a view, 'main'. Before the first load until the engine's attach-after-load lands (Lifetime).
   const view = await plugin.attachCanvas(domCanvasHost(canvasElement));
   await plugin.commands.run('camera.reset', { view: view.id }); // `view` optional: the only one in v6
@@ -67,7 +68,7 @@ export async function examplePluginInNode() {
   const tiny = await createStructPlugin(MinimalStructPluginSpec());
 
   stop.unsubscribe();
-  plugin.dispose();
+  await plugin.dispose(); // in-flight work stops, then each feature's disposal is awaited
   return { png, tiny };
 }
 

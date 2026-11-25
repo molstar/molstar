@@ -16,7 +16,7 @@ import {
   type SessionKind,
   type StructCommand,
   type StructExtension,
-  type StructFeatureContext,
+  type StructExtensionContext,
   type StructViewerExtension,
   sceneOtherRow,
   type V5Translator,
@@ -32,7 +32,7 @@ declare const anvilHide: StructCommand;
 declare const anvilFit: StructCommand;
 declare const anvilLook: StructCommand;
 declare const anvilInfo: StructCommand;
-declare function createMembraneModel(ctx: StructFeatureContext): MembraneModel;
+declare function createMembraneModel(ctx: StructExtensionContext): MembraneModel;
 declare const AnvilProperty: PluginRegistryEntry;
 declare const MembraneRepresentation: PluginRegistryEntry;
 declare const MembranePreset: PluginRegistryEntry;
@@ -45,7 +45,12 @@ export const Anvil: StructExtension = {
   id: 'anvil',
   title: 'Membrane orientation',
   commands: (_ctx) => [anvilShow, anvilHide, anvilFit, anvilLook, anvilInfo], // `anvil.show`, `anvil.fit`, …
-  models: (ctx) => ({ membrane: createMembraneModel(ctx) }),
+  models: (ctx) => {
+    // An extension's context is the narrow one: no engine (it reaches it through `engineHook`).
+    // @ts-expect-error `engine` is the built-in features' context only.
+    ctx.engine;
+    return { membrane: createMembraneModel(ctx) };
+  },
   engine: { registry: [AnvilProperty, MembraneRepresentation, MembranePreset] },
   session: { kinds: [AnvilMembraneKind], translate: [translateMembrane] },
 };

@@ -9,6 +9,7 @@
 // stands for `@molstar/struct-plugin` (and its `/testing` entry) and `@molstar/struct-viewer`.
 
 import { DefaultAssetManager } from '@molstar/core/util/assets';
+import type { ReadonlyState } from '@molstar/core/reactive';
 import { domView } from '@molstar/ui/dom';
 import {
   type AssetManagerProvider,
@@ -29,6 +30,7 @@ import {
   domPorts,
   fixtureAssets,
   type LazyStructExtension,
+  type Ref,
   lazy,
   MinimalStructPluginSpec,
   MmcifFormat,
@@ -179,4 +181,19 @@ export async function exampleApp() {
   const loadedFromUrl = await runUrlLoads(plugin, location.search); // F-URL-1: after ready, in a fixed order, origin 'url'
   if (!loadedFromUrl && urlOptions.ui.restore) await plugin.commands.run('session.restore-light');
   (window as unknown as { molstar: object }).molstar = { plugin, viewer };
+}
+
+// --- Extending the typed surfaces per area ---------------------------------------------------------------------------
+// `StructCommandTable` and `StructModels` are extended where each area defines its part, with `declare module`, so a
+// package adds its rows without a central list.
+
+declare module '../api/commands.js' {
+  interface StructCommandTable {
+    'volume.example-slice': { args: { structure: Ref; axis: 'x' | 'y' | 'z' }; result: void };
+  }
+}
+declare module '../api/models.js' {
+  interface StructModels {
+    readonly exampleSlices: ReadonlyState<readonly Ref[]>;
+  }
 }
