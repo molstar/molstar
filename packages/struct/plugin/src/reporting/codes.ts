@@ -52,6 +52,11 @@ export const ComposeCodes = {
     message: 'No part "{id}" to override',
     when: 'creation: an override of an id nothing registers (EC-221)',
   },
+  'struct.compose.override-conflict': {
+    class: 'error',
+    message: 'The command "{id}" is overridden through "{a}" and "{b}"',
+    when: 'creation: two overrides name one command under two parts',
+  },
   'struct.compose.invalid-options': {
     class: 'error',
     message: '"{id}" options: {problem}',

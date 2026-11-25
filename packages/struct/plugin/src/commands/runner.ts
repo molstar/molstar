@@ -60,7 +60,11 @@ export class CommandRunner {
   #lane: Lane | undefined;
   /** Lane runs started, ever: a check beside the lane reads whether one started while it ran. */
   #laneEpoch = 0;
-  readonly #inFlight = new Map<number, RunFrame>();
+  /** The runs in flight, each with what stops it (the plugin's `dispose`) and its end. */
+  readonly #inFlight = new Map<
+    number,
+    { readonly frame: RunFrame; readonly stop: AbortController; done: Promise<unknown> }
+  >();
   #gesture: { readonly key: string; readonly end: () => void } | undefined;
   #group: { readonly finish: (failed: boolean) => void; readonly done: Promise<unknown> } | undefined;
   #saidDropped = false;
@@ -136,7 +140,7 @@ export class CommandRunner {
   /** The runs in flight, as settle's source (`command`). */
   readonly settleSource: SettleSource = {
     collect: (out: PendingWork[]) => {
-      for (const f of this.#inFlight.values()) out.push({ kind: 'command', label: f.command });
+      for (const f of this.#inFlight.values()) out.push({ kind: 'command', label: f.frame.command });
     },
   };
 
@@ -153,12 +157,35 @@ export class CommandRunner {
     signal: AbortSignal,
     options?: StructRunOptions,
   ) => Promise<StructCommandReturn<unknown>> {
-    return async (args, ctx, signal, options = {}) => {
-      if (this.#disposed) throw codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed'));
+    return (args, ctx, callerSignal, options = {}) => {
+      if (this.#disposed) {
+        return Promise.reject(codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed')));
+      }
       const run = ++this.#serial;
-      const scope: RunScope = options.scope ?? this.#lane?.scope ?? { origin: options.origin ?? 'person' };
+      // Its own scope, never the lane's: a run beside the lane reads as who asked for it.
+      const scope: RunScope = options.scope ?? { origin: options.origin ?? 'person' };
       const frame: RunFrame = { run, command: def.id, scope };
-      this.#inFlight.set(run, frame);
+      const stop = new AbortController();
+      const signal = AbortSignal.any([callerSignal, stop.signal]);
+      // In flight before it starts: a run that ends at once (a guard's refusal) takes itself out in its `finally`.
+      const entry = { frame, stop, done: Promise.resolve() as Promise<unknown> };
+      this.#inFlight.set(run, entry);
+      const done = this.#run(def, args, ctx, signal, options, frame);
+      entry.done = done.catch(() => undefined);
+      return done;
+    };
+  }
+
+  async #run(
+    def: StructCommand,
+    args: object,
+    ctx: StructCommandContext,
+    signal: AbortSignal,
+    options: StructRunOptions,
+    frame: RunFrame,
+  ): Promise<StructCommandReturn<unknown>> {
+    const run = frame.run;
+    {
       try {
         for (const guard of this.#guards) {
           const refusal = guard(def, options);
@@ -184,11 +211,25 @@ export class CommandRunner {
         this.#inFlight.delete(run);
         this.#options.log.endRun(run);
       }
-    };
+    }
   }
 
-  dispose(): void {
+  /**
+   * Stops what is in flight (plugin › Lifecycle): new runs are refused, an open group ends as failed (its checkpoint
+   * restored), every running run is aborted; resolves once they all settled.
+   */
+  async stop(): Promise<void> {
     this.#disposed = true;
+    const group = this.#group;
+    this.#group = undefined;
+    group?.finish(true);
+    const running = [...this.#inFlight.values()];
+    for (const r of running) r.stop.abort(codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed')));
+    await Promise.allSettled([group?.done, ...running.map((r) => r.done)]);
+  }
+
+  async dispose(): Promise<void> {
+    await this.stop();
     this.#gesture?.end();
     this.#guards = [];
     this.#unbound?.unsubscribe();

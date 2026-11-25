@@ -78,8 +78,14 @@ describe('the checkpoint', () => {
         await port.restore(kept[0]);
         const restoreMs = performance.now() - t0;
         expect(engine.state.data.cells.size).toBe(side * side + 1);
-        console.log(
-          `checkpoint at ${side * side} cells: ${ms.toFixed(2)} ms, ${kept.length} kept retain ${retainedMB.toFixed(2)} MB, restore ${restoreMs.toFixed(1)} ms, estimate ${(port.size!(kept[0]) / 2 ** 20).toFixed(2)} MB each`,
+        // Every group changed after the first checkpoint is back: its params and its object's label.
+        for (let i = 0; i < plugin.config.history.limit; i++) {
+          const cell = engine.state.data.cells.get(roots[i]);
+          expect((cell?.transform.params as { label: string }).label).toBe(`group ${i}`);
+          expect(cell?.obj?.label).toBe(`group ${i}`);
+        }
+        process.stdout.write(
+          `checkpoint at ${side * side} cells: ${ms.toFixed(2)} ms, ${kept.length} kept retain ${retainedMB.toFixed(2)} MB, restore ${restoreMs.toFixed(1)} ms, estimate ${(port.size!(kept[0]) / 2 ** 20).toFixed(2)} MB each\n`,
         );
         if (!bounded) return;
         expect(ms).toBeLessThanOrEqual(Budget.ms);

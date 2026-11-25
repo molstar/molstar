@@ -55,8 +55,9 @@ describe('the runner', () => {
 
   it('an aborted run restores its checkpoint and is `aborted`', async () => {
     const ac = new AbortController();
+    const started = feature.slowStarted();
     const running = plugin.commands.run('test.slow', { label: 's' }, { signal: ac.signal });
-    await new Promise((r) => setTimeout(r, 20));
+    await started;
     expect(groupLabels(engine())).toEqual(['s']);
     ac.abort();
     expect(await running).toMatchObject({ ok: false, code: 'aborted' });
@@ -95,8 +96,9 @@ describe('the runner', () => {
 
   it('EC-130: undo is refused while a commit is in flight', async () => {
     const ac = new AbortController();
+    const started = feature.slowStarted();
     const running = plugin.commands.run('test.slow', { label: 's' }, { signal: ac.signal });
-    await new Promise((r) => setTimeout(r, 20));
+    await started;
     expect(await plugin.commands.run('history.undo')).toMatchObject({ ok: false, code: 'blocked' });
     ac.abort();
     await running;

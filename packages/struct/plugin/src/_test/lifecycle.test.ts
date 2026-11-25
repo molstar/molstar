@@ -4,11 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import type { PluginContext } from '@molstar/plugin/context';
+import { describe, expect, it, vi } from 'vitest';
+import { CommandRunner } from '../commands/runner.js';
 import { createStructPlugin } from '../plugin.js';
 import { DefaultStructPluginSpec, MinimalStructPluginSpec, type StructFeature } from '../spec.js';
 import { fixtureAssets, testStructPlugin } from '../testing.js';
-import { testFeature } from './fixture.js';
+import { groupLabels, testFeature } from './fixture.js';
 
 /** A feature that records what the plugin asks of it, in order. */
 function recorder(
@@ -52,16 +54,26 @@ describe('createStructPlugin and dispose', () => {
     const calls: string[] = [];
     const plugin = await testStructPlugin({ features: [recorder('a', calls), recorder('b', calls)] });
     expect(calls).toEqual(['a.models', 'b.models', 'a.commands', 'b.commands', 'a.init', 'b.init']);
-    plugin.dispose();
+    await plugin.dispose();
     expect(calls.slice(-2)).toEqual(['b.dispose', 'a.dispose']);
-    plugin.dispose();
+    await plugin.dispose();
     expect(calls.filter((c) => c.endsWith('.dispose'))).toHaveLength(2);
   });
 
   it('EC-241: a creation that fails half way disposes what it made, then rejects with a coded error', async () => {
     for (const failIn of ['models', 'commands', 'init'] as const) {
       const calls: string[] = [];
-      const made = testStructPlugin({ features: [recorder('a', calls), recorder('b', calls, { failIn })] });
+      let engine: PluginContext | undefined;
+      const spy = vi.spyOn(CommandRunner.prototype, 'dispose');
+      const seeEngine: StructFeature = {
+        id: 'see',
+        title: 'See',
+        models: (ctx) => {
+          engine = ctx.engine;
+          return {};
+        },
+      };
+      const made = testStructPlugin({ features: [seeEngine, recorder('a', calls), recorder('b', calls, { failIn })] });
       await expect(made).rejects.toMatchObject({
         code: 'struct.compose.feature-failed',
         data: { id: 'b' },
@@ -69,7 +81,67 @@ describe('createStructPlugin and dispose', () => {
       });
       if (failIn === 'init') expect(calls).toContain('a.dispose');
       expect(calls.filter((c) => c === 'b.dispose')).toEqual([]);
+      // The runner and the engine host it made are disposed too.
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect((engine as unknown as { disposed: boolean }).disposed).toBe(true);
+      spy.mockRestore();
     }
+  });
+
+  it('an async `init` is awaited before creation resolves; async disposals are awaited in reverse', async () => {
+    const calls: string[] = [];
+    const slow = (id: string): StructFeature => ({
+      id,
+      title: id,
+      init: async () => {
+        await Promise.resolve();
+        calls.push(`${id}.init`);
+        return async () => {
+          await Promise.resolve();
+          calls.push(`${id}.dispose`);
+        };
+      },
+    });
+    const plugin = await testStructPlugin({ features: [slow('a'), slow('b')] });
+    expect(calls).toEqual(['a.init', 'b.init']);
+    await plugin.dispose();
+    expect(calls).toEqual(['a.init', 'b.init', 'b.dispose', 'a.dispose']);
+  });
+
+  it('dispose stops a run in flight: aborted, its change restored, then the rest disposed', async () => {
+    const feature = testFeature();
+    const plugin = await testStructPlugin({ features: [feature] });
+    const started = feature.slowStarted();
+    const running = plugin.commands.run('test.slow', { label: 's' });
+    await started;
+    expect(groupLabels(feature.engine!)).toEqual(['s']);
+    const disposed = plugin.dispose();
+    expect(await running).toMatchObject({ ok: false });
+    expect(groupLabels(feature.engine!)).toEqual([]);
+    await disposed;
+  });
+
+  it('dispose stops a group in flight: it ends failed and its checkpoint is restored', async () => {
+    const feature = testFeature();
+    const plugin = await testStructPlugin({ features: [feature] });
+    let inside!: () => void;
+    const entered = new Promise<void>((r) => {
+      inside = r;
+    });
+    const group = plugin.commands.group('Held', async ({ run, signal }) => {
+      await run('test.add', { label: 'g' });
+      inside();
+      await new Promise<void>((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+      );
+    });
+    await entered;
+    expect(groupLabels(feature.engine!)).toEqual(['g']);
+    const disposed = plugin.dispose();
+    await Promise.race([group, disposed]);
+    expect(groupLabels(feature.engine!)).toEqual([]);
+    expect(plugin.models.history.steps.value).toEqual([]);
+    await disposed;
   });
 
   it('a disposed plugin refuses runs with `struct.plugin.disposed` and settles at once', async () => {

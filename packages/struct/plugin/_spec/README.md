@@ -36,9 +36,12 @@ section names its own models as they land.
   its disposal; each area adds the fields its feature declares (formats, session kinds, targets, …) with its section. An
   extension is a feature from another package (`version`); a lazy one is a stub with `load()` (plugin › Extensions ›
   Lazy).
-- **A feature's context** (`StructFeatureContext`): the models, the config, `report(issue)` (in the run in flight), the
-  engine (built-ins only), `runs.guard` and `runs.scope` (plugin › Commands › Runner), `checkpoint.add` (plugin ›
-  History › Checkpoint).
+- **Two contexts.** An extension's (`StructExtensionContext`): the models, `settings` (the composed features' settings
+  params' values, by feature id), `report(issue)` (in the run in flight), and, amendments, `config`, the `storage` port
+  and its `persistKey`, `runs.scope` (plugin › Commands › Runner). A built-in's (`StructFeatureContext`) adds the
+  engine, `runs.guard` and `checkpoint.add` (plugin › History › Checkpoint). Why: the engine, the guards and the
+  checkpoint are the plugin's insides; an extension reaches the engine through its `engineHook` only (plugin ›
+  Extensions).
 - **`Feature.with(options)`** (`featureWithOptions`): a built-in narrowed by its own options, checked against its PD
   params (`checkArgs`, as a run's args): an unknown key or a value of another kind throws
   `struct.compose.invalid-options` with `field` and `allowed` in `data`. Why: a typo in a host's composition fails where
@@ -62,7 +65,8 @@ built-ins as they land (each area adds its feature at its merge); each is its ow
 - **Overrides by part id**: a feature's id (`null` takes it out, an object patches its fields) or
   `<feature>.command.<command id>` (`null` leaves the command out, an object patches its definition: a title, a key); a
   lazy part's command is checked against its stub. An id nothing registers fails `struct.compose.unknown-override`
-  (EC-221). Why: a host trims or renames the default composition without copying it.
+  (EC-221); one command overridden under two parts fails `struct.compose.override-conflict`. Why: a host trims or
+  renames the default composition without copying it.
 - **Every feature left out once still creates** (with what depends on it): tested over the default spec.
 
 ## Lifecycle
@@ -70,14 +74,16 @@ built-ins as they land (each area adds its feature at its merge); each is its ow
 - **Creation** (`createStructPlugin(spec, options)`): the config patched over the defaults; the spec checked
   (Composition › Parts); the engine host made (plugin › Engine; `options.assets`, `clock`, `readSeam`); the runner, the
   history and the manager (its `groupHooks` the runner's); each feature's `models`, then every feature's `commands`
-  (overridden, adapted, registered at once), its `groups`, then each feature's `init`, all in the composed order; then
-  it resolves. No canvas until `attachCanvas`.
+  (overridden, adapted, registered at once), its `groups`, then each feature's `init` (awaited: it may be async), all in
+  the composed order; then it resolves. No canvas until `attachCanvas`.
 - **All or nothing** (EC-241): a throw in a feature's `models`, `commands` or `init` disposes what was made, in reverse,
   and rejects with `struct.compose.feature-failed` (`data.id` the feature, `detail` its message); a coded composition
   error passes as it is.
-- **Disposal** runs creation backwards: the features' disposals (last first), the manager retired, the runner, the
-  engine bridge's error stream, the engine host (views, bridge, loop, engine), the log. Twice is once. The commands stay
-  registered: a run of a disposed plugin fails `struct.plugin.disposed`; `settle` resolves at once.
+- **Disposal** (`dispose()`, a promise) first stops what is in flight: new runs are refused, an open group ends as
+  failed (its checkpoint restored), running runs are aborted and awaited. Then it runs creation backwards, awaiting each
+  step: the features' disposals (last first, each may be async), the manager retired, the runner, the engine bridge's
+  error stream, the engine host (views, bridge, loop, engine), the log. Twice is once. The commands stay registered: a
+  run of a disposed plugin fails `struct.plugin.disposed`; `settle` resolves at once.
 
 ### Several plugins
 
@@ -181,10 +187,10 @@ build): a change of the engine's data tree or of a checkpoint level's revision i
 
 ### Runner
 
-- **Every run** gets a run id (the log's context), its read scope (`options.scope`, else the lane run's, else
-  `{ origin: options.origin ?? 'person' }`), passes the guards (`runs.guard`: a refusal fails the run with its code
-  before anything runs; the security part's link check), then its effect's path. A failure that is not an abort is
-  logged at error with its code, command and run.
+- **Every run** gets a run id (the log's context), its read scope (`options.scope`, else
+  `{ origin: options.origin ?? 'person' }`: its own, never the lane's), passes the guards (`runs.guard`: a refusal fails
+  the run with its code before anything runs; the security part's link check), then its effect's path. A failure that is
+  not an abort is logged at error with its code, command and run.
 - **`scope()`** is the scope of the lane run in flight (its origin and what the read policy added), `undefined` between
   runs: the policy-checking asset manager judges every read by it. Why: one lane run at a time, so the lane's scope is
   the scope of every read it causes; a page has no async context.
@@ -301,6 +307,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.compose.cycle`               | error     | Features depend on each other in a cycle: {ids}           | creation: a dependency cycle (EC-12)                                                            |
 | `struct.compose.dependency-order`    | issue     | "{dependency}" was moved before "{id}", which needs it    | creation: a dependency later in the list (a warning)                                            |
 | `struct.compose.unknown-override`    | error     | No part "{id}" to override                                | creation: an override of an id nothing registers (EC-221)                                       |
+| `struct.compose.override-conflict`   | error     | The command "{id}" is overridden through "{a}" and "{b}"  | creation: two overrides name one command under two parts                                        |
 | `struct.compose.invalid-options`     | error     | "{id}" options: {problem}                                 | `Feature.with(options)`: options its params refuse                                              |
 | `struct.compose.duplicate-model`     | error     | Two features give the model "{name}"                      | creation: a model name twice                                                                    |
 | `struct.compose.duplicate-command`   | error     | The command "{id}" is registered by "{a}" and "{b}"       | creation: a command id twice, naming both owners (EC-12)                                        |
@@ -362,15 +369,16 @@ quiescence signal, so each source is listed:
 
 ## Performance
 
-| Representative                                                                                             | Budget                                                       | Lane                                                   | Now (Apple M4, Node, slice 1)                                                  |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| startup, the cold process (the bundle's module evaluation and `createStructPlugin` resolved, default spec) | ≤ 1.5× the bare engine's and ≤ 400 ms                        | medium, bound heavy (`_test/startup.test.ts`)          | bare 75.7 ms, plugin 78.0 ms (1.03×); creation 4.6 and 5.9 ms                  |
-| heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                  | heavy (same file)                                      | bare 13.8 MB, plugin 14.1 MB                                                   |
-| checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained | heavy, quick at 900 cells (`_test/checkpoint.test.ts`) | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                         |
-| bundle over the engine, gzipped                                                                            | ≤ +120 kB minimal, ≤ +350 kB default                         | `node packages/struct/_measure/sizes.mjs`              | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet) |
+| Representative                                                                                             | Budget                                                       | Lane                                                                           | Now (Apple M4, Node, slice 1)                                                  |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| startup, the cold process (the bundle's module evaluation and `createStructPlugin` resolved, default spec) | ≤ 1.5× the bare engine's and ≤ 400 ms                        | heavy (`_test/startup.test.ts`; quick: `lifecycle.test.ts` creates both specs) | bare 75.7 ms, plugin 78.0 ms (1.03×); creation 4.6 and 5.9 ms                  |
+| heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                  | heavy (same file)                                                              | bare 13.8 MB, plugin 14.1 MB                                                   |
+| checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained | heavy, quick at 900 cells (`_test/checkpoint.test.ts`)                         | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                         |
+| bundle over the engine, gzipped                                                                            | ≤ +120 kB minimal, ≤ +350 kB default                         | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet) |
 
 The startup and heap are each a fresh process of a production bundle (esbuild, Node), the bare engine's made from the
-same composed engine spec, taken in turn, the best of five (heavy) or one (medium). The areas add their rows.
+same composed engine spec, taken in turn, the best of five (startup) or three (heap); bundles and processes are heavy by
+nature. The areas add their rows.
 
 ## Configuration
 

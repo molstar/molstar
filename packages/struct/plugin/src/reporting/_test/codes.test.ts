@@ -35,12 +35,19 @@ describe('the code catalog', () => {
     expect([...raised].filter((c) => !(c in StructCodeCatalog))).toEqual([]);
   });
 
-  it('every catalog row is raised by a test', () => {
-    const tested = codesIn(all.filter((p) => p.includes('/_test/') && !p.endsWith('/codes.test.ts')));
-    expect(Object.keys(StructCodeCatalog).filter((c) => !tested.has(c))).toEqual([]);
+  it('every catalog row is asserted by a test (an expected `code:`, `toBe`, `toContain` or `===` of it)', () => {
+    const Asserted = /(?:code: |toBe\(|toContain\(|=== )'(struct\.[a-z0-9-]+(?:\.[a-z0-9-]+)+)'/g;
+    const asserted = new Set(
+      all
+        .filter((p) => p.includes('/_test/') && !p.endsWith('/codes.test.ts'))
+        .flatMap((p) => [...readFileSync(p, 'utf8').matchAll(Asserted)].map((m) => m[1])),
+    );
+    expect(Object.keys(StructCodeCatalog).filter((c) => !asserted.has(c))).toEqual([]);
   });
 
-  it('the spec lists every row', () => {
+  it('the spec lists every row, and every code the spec names is in the catalog', () => {
     expect(Object.keys(StructCodeCatalog).filter((c) => !spec.includes(`\`${c}\``))).toEqual([]);
+    const named = new Set([...spec.matchAll(/`(struct\.[a-z0-9-]+(?:\.[a-z0-9-]+)+)`/g)].map((m) => m[1]));
+    expect([...named].filter((c) => !(c in StructCodeCatalog))).toEqual([]);
   });
 });

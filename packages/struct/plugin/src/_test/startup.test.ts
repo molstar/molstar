@@ -4,21 +4,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @module-tag medium
+// @module-tag heavy
 
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // Startup and heap (plugin › Performance): the bare engine and the plugin, each a cold process (its bundle's module
-// evaluation and the creation resolved, Node, no canvas), taken in turn so a burst meets both. The budgets: the plugin
-// at most 1.5× the bare engine's process and 400 ms (bounded in the heavy lane, `itWithin`); its heap after startup at
-// most the bare engine's and 15 MB (heavy).
+// evaluation and the creation resolved, Node, no canvas), taken in turn so a burst meets both. Bundles and processes
+// are heavy by nature (root AGENTS.md, Tests); the quick representative is `lifecycle.test.ts`'s creation of the
+// minimal and the default spec. The budgets: the plugin at most 1.5× the bare engine's process and 400 ms; its heap
+// after startup at most the bare engine's and 15 MB.
 
 const Budget = { ratio: 1.5, processMs: 400, heapMB: 15 };
 
@@ -72,27 +72,19 @@ function best(rounds: number) {
   };
 }
 
-describe('startup', { tags: ['medium'] }, () => {
-  itWithin(
-    'the plugin’s cold process is at most 1.5× the bare engine’s and 400 ms',
-    (within) => {
-      const bounded = isBounded(within);
-      const { bare, plugin } = best(bounded ? 5 : 1);
-      console.log(
-        `startup: bare ${bare.processMs.toFixed(1)} ms (create ${bare.createMs.toFixed(1)}), plugin ${plugin.processMs.toFixed(1)} ms (create ${plugin.createMs.toFixed(1)}), ratio ${(plugin.processMs / bare.processMs).toFixed(2)}`,
-      );
-      expect(plugin.processMs).toBeGreaterThan(0);
-      if (!bounded) return;
-      expect(plugin.processMs).toBeLessThanOrEqual(Budget.ratio * bare.processMs);
-      expect(plugin.processMs).toBeLessThanOrEqual(Budget.processMs);
-    },
-    120_000,
-    { tries: 1 },
-  );
+describe('startup', { tags: ['heavy'] }, () => {
+  it('the plugin’s cold process is at most 1.5× the bare engine’s and 400 ms', { timeout: 120_000 }, () => {
+    const { bare, plugin } = best(5);
+    process.stdout.write(
+      `startup: bare ${bare.processMs.toFixed(1)} ms (create ${bare.createMs.toFixed(1)}), plugin ${plugin.processMs.toFixed(1)} ms (create ${plugin.createMs.toFixed(1)}), ratio ${(plugin.processMs / bare.processMs).toFixed(2)}\n`,
+    );
+    expect(plugin.processMs).toBeLessThanOrEqual(Budget.ratio * bare.processMs);
+    expect(plugin.processMs).toBeLessThanOrEqual(Budget.processMs);
+  });
 
-  it('heap after startup: at most the bare engine’s and 15 MB', { tags: ['heavy'], timeout: 120_000 }, () => {
+  it('heap after startup: at most the bare engine’s and 15 MB', { timeout: 120_000 }, () => {
     const { bare, plugin } = best(3);
-    console.log(`heap: bare ${bare.heapMB.toFixed(1)} MB, plugin ${plugin.heapMB.toFixed(1)} MB`);
+    process.stdout.write(`heap: bare ${bare.heapMB.toFixed(1)} MB, plugin ${plugin.heapMB.toFixed(1)} MB\n`);
     expect(plugin.heapMB).toBeLessThanOrEqual(bare.heapMB + Budget.heapMB);
   });
 });

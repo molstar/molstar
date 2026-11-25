@@ -153,6 +153,13 @@ describe('the plugin spec', () => {
     plugin.dispose();
   });
 
+  it('two overrides of one command under two parts fail naming both (`struct.compose.override-conflict`)', async () => {
+    const a = feature('a', { commands: () => [command('x.go')] });
+    await expect(
+      testStructPlugin({ features: [a, feature('b')], overrides: { 'a.command.x.go': null, 'b.command.x.go': null } }),
+    ).rejects.toMatchObject({ code: 'struct.compose.override-conflict', data: { id: 'x.go', parts: ['a', 'b'] } });
+  });
+
   it('F-COMPOSE-2: `Feature.with(options)` checks its options against its params', () => {
     const Formats = featureWithOptions<{ formats?: string[]; level?: number }>(
       feature('data'),

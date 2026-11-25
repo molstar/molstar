@@ -36,12 +36,18 @@ export interface Counter {
   revision: number;
 }
 
-export function testFeature(options: { id?: string; depends?: string[] } = {}): StructFeature & {
+export interface TestFeature extends StructFeature {
   readonly counter: Counter;
   engine?: PluginContext;
-} {
+  /** Resolves when the next `test.slow` run has added its group and waits for its signal. */
+  slowStarted(): Promise<void>;
+}
+
+export function testFeature(options: { id?: string; depends?: string[] } = {}): TestFeature {
   const counter: Counter = { value: 0, revision: 0 };
-  const feature: StructFeature & { counter: Counter; engine?: PluginContext } = {
+  let started: (() => void)[] = [];
+  const feature: TestFeature = {
+    slowStarted: () => new Promise<void>((r) => started.push(r)),
     id: options.id ?? 'test',
     title: 'Test',
     ...(options.depends ? { depends: options.depends } : {}),
@@ -106,6 +112,9 @@ export function testFeature(options: { id?: string; depends?: string[] } = {}): 
         params: () => ({ label: PD.Text('') }),
         async run({ label }, _ctx, signal) {
           await addGroups(engine, [label]);
+          const waiting = started;
+          started = [];
+          for (const r of waiting) r();
           await new Promise<void>((_, reject) => {
             if (signal.aborted) reject(codedError('aborted', 'Aborted'));
             signal.addEventListener('abort', () => reject(codedError('aborted', 'Aborted')), { once: true });

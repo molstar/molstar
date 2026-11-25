@@ -9,6 +9,7 @@
 // fails half way disposes what it made before it rejects (EC-241). Nothing public returns or accepts the engine.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { toDefinition } from './commands/adapter.js';
@@ -20,12 +21,25 @@ import { compose } from './compose.js';
 import { applyConfigPatch, DefaultStructPluginConfig, type StructPluginConfig } from './config.js';
 import type { CanvasHost } from './engine/canvas-host.js';
 import { createEngineHost, type EngineHost } from './engine/host.js';
-import type { AssetManagerProvider, AssetReadSeam, StructClock } from './engine/ports.js';
+import {
+  type AssetManagerProvider,
+  type AssetReadSeam,
+  memoryStorage,
+  type StructClock,
+  type StructStorage,
+} from './engine/ports.js';
 import type { SettleOptions, SettleResult } from './engine/settle.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError, isCodedError } from './reporting/errors.js';
 import { type StructIssue, StructLog } from './reporting/log.js';
-import { isLazy, type StructFeature, type StructFeatureContext, type StructPluginSpec } from './spec.js';
+import {
+  type FeatureDisposal,
+  isLazy,
+  type StructExtensionContext,
+  type StructFeature,
+  type StructFeatureContext,
+  type StructPluginSpec,
+} from './spec.js';
 
 /** What one instance is given: its ports, Node-safe by default (plugin › Ports). */
 export interface StructPluginOptions {
@@ -35,6 +49,10 @@ export interface StructPluginOptions {
   clock?: StructClock;
   /** The read policy's seam over the assets port (the security part's). */
   readSeam?: AssetReadSeam;
+  /** What is kept between visits. Default: in memory for the run. */
+  storage?: StructStorage;
+  /** Namespaces storage; one plugin per key on a page. Default none. */
+  persistKey?: string;
 }
 
 /** A view on a canvas: one in v6 ('main'), the API plural. */
@@ -63,7 +81,8 @@ export interface StructPlugin {
   attachCanvas(host: CanvasHost, options?: { id?: string }): Promise<StructView>;
   /** The view, else every view; the scene stays. */
   detachCanvas(view?: StructView | string): void;
-  dispose(): void;
+  /** Stops what is in flight, then disposes creation backwards, awaiting each feature's disposal. */
+  dispose(): Promise<void>;
 }
 
 /** The plugin's internals for its own modules and tests (never on the public type). */
@@ -91,16 +110,16 @@ export async function createStructPlugin(
   const log = new StructLog(config.reporting.log);
   for (const issue of composition.issues) log.report(issue);
 
-  const undo: (() => void)[] = [() => log.dispose()];
-  const disposeAll = () => {
-    for (let i = undo.length - 1; i >= 0; i--) {
+  const undo: FeatureDisposal[] = [() => log.dispose()];
+  const disposeAll = async () => {
+    const list = undo.splice(0);
+    for (let i = list.length - 1; i >= 0; i--) {
       try {
-        undo[i]();
+        await list[i]();
       } catch {
         // disposal goes on: what is left still goes
       }
     }
-    undo.length = 0;
   };
 
   try {
@@ -129,27 +148,41 @@ export async function createStructPlugin(
       formats: { get: () => undefined },
       groupHooks: runner.groupHooks,
     });
+    // `context` and `views` are plain states: nothing to stop once what feeds them is (a core `State` has no dispose).
     undo.push(() => manager.retire());
 
     const report = (issue: StructIssue, ctx?: Parameters<StructLog['report']>[1]) => {
       const run = runner.current();
       log.report(issue, { ...(run ? { run: run.run, command: run.command } : {}), ...ctx });
     };
-    const featureContext: StructFeatureContext = {
+    // The composed features' settings, each its params' values (the settings model replaces them when it lands).
+    const settings: Record<string, Readonly<Record<string, unknown>>> = {};
+    for (const part of eager) if (part.settings) settings[part.id] = PD.getDefaultValues(part.settings);
+    const extensionContext: StructExtensionContext = {
       models: models as unknown as StructModels,
-      config,
-      engine: host.engine,
+      settings,
       report,
+      config,
+      storage: options.storage ?? memoryStorage(),
+      ...(options.persistKey !== undefined ? { persistKey: options.persistKey } : {}),
+      runs: { scope: () => runner.scope() },
+    };
+    const featureContext: StructFeatureContext = {
+      ...extensionContext,
+      engine: host.engine,
       runs: { guard: (g) => runner.addGuard(g), scope: () => runner.scope() },
       checkpoint: { add: (level) => runner.levels.add(level) },
     };
+    // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition).
+    const contextOf = (part: StructFeature): StructFeatureContext =>
+      composition.extensions.has(part.id) ? (extensionContext as StructFeatureContext) : featureContext;
 
     // The models, then the commands, then each feature's wiring (plugin › Lifecycle).
     for (const part of eager) {
       if (!part.models) continue;
       let made: Readonly<Record<string, object>>;
       try {
-        made = part.models(featureContext);
+        made = part.models(contextOf(part));
       } catch (e) {
         featureFailed(part, e);
       }
@@ -173,7 +206,7 @@ export async function createStructPlugin(
     for (const part of eager) {
       let commands: readonly StructCommand[];
       try {
-        commands = part.commands?.(featureContext) ?? [];
+        commands = part.commands?.(contextOf(part)) ?? [];
       } catch (e) {
         featureFailed(part, e);
       }
@@ -215,9 +248,9 @@ export async function createStructPlugin(
     for (const part of eager) if (part.groups?.length) undo.push(manager.registerGroups(part.groups));
 
     for (const part of eager) {
-      let dispose: undefined | (() => void);
+      let dispose: undefined | FeatureDisposal;
       try {
-        dispose = part.init?.(featureContext);
+        dispose = await part.init?.(contextOf(part));
       } catch (e) {
         featureFailed(part, e);
       }
@@ -232,6 +265,7 @@ export async function createStructPlugin(
 
     const commands = manager as unknown as StructCommandManager;
     let disposed = false;
+    let disposing: Promise<void> = Promise.resolve();
     const plugin: StructPluginInternals = {
       spec,
       config,
@@ -248,9 +282,11 @@ export async function createStructPlugin(
       },
       detachCanvas: (view) => host.views.detach(typeof view === 'string' || view === undefined ? view : view.id),
       dispose() {
-        if (disposed) return;
+        if (disposed) return disposing;
         disposed = true;
-        disposeAll();
+        // What is in flight stops first, while what it runs on is still there.
+        disposing = runner.stop().then(disposeAll);
+        return disposing;
       },
       host,
       runner,
@@ -258,7 +294,7 @@ export async function createStructPlugin(
     };
     return plugin;
   } catch (e) {
-    disposeAll();
+    await disposeAll();
     throw e;
   }
 }

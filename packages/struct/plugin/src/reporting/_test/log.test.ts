@@ -87,16 +87,18 @@ describe('the log (plugin › Reporting › Log)', () => {
 
 describe('what a run reports', () => {
   let plugin: StructPluginInternals;
+  const feature = testFeature();
   beforeAll(async () => {
-    plugin = (await testStructPlugin({ features: [testFeature()] })) as StructPluginInternals;
+    plugin = (await testStructPlugin({ features: [feature] })) as StructPluginInternals;
   });
   afterAll(() => plugin.dispose());
 
   it('a failed run logs its message at error with its code and run; an aborted one is not logged', async () => {
     await plugin.commands.run('test.fail', { label: 'f' });
     const ac = new AbortController();
+    const started = feature.slowStarted();
     const slow = plugin.commands.run('test.slow', { label: 's' }, { signal: ac.signal });
-    await new Promise((r) => setTimeout(r, 10));
+    await started;
     ac.abort();
     await slow;
     plugin.log.model.flush();

@@ -18,28 +18,50 @@ import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
+import type { StructStorage } from './engine/ports.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import { Core } from './features/core/index.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
 
-/** What a feature's `models`, `commands` and `init` see. Built-in features also get the engine (never public). */
-export interface StructFeatureContext extends StructCommandContext {
-  /** The composed configuration. */
-  readonly config: StructPluginConfig;
+/**
+ * What an extension's `models`, `commands` and `init` see (plugin › Composition): the models, the composed features'
+ * settings, the issue log, and, the amendments, the config, the storage port and its key, and the read scope of the run
+ * in flight. No engine: an extension reaches it through its `engineHook` (plugin › Extensions › Engine hook).
+ */
+export interface StructExtensionContext extends StructCommandContext {
+  /** The composed features' settings by feature id, each its params' values (the settings model's, once it lands). */
+  readonly settings: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   /** The issue log: what composition, loading and a run report (in the run in flight, if any). */
   report(issue: StructIssue, context?: LogContext): void;
+  /** The composed configuration. */
+  readonly config: StructPluginConfig;
+  /** `options.storage` (plugin › Ports): what is kept between visits; in memory by default. */
+  readonly storage: StructStorage;
+  /** `options.persistKey`: namespaces what is stored. */
+  readonly persistKey?: string;
+  /** The read scope of the run in flight (plugin › Commands › Runner). */
+  readonly runs: { scope(): RunScope | undefined };
+}
+
+/**
+ * What a feature's `models`, `commands` and `init` see. Built-in features also get the engine (never public), a guard
+ * every run passes and the checkpoint's levels (plugin › Commands › Runner; plugin › History › Checkpoint).
+ */
+export interface StructFeatureContext extends StructExtensionContext {
   /** The internal engine handle: built-in features only. */
   readonly engine: PluginContext;
-  /** The runner's seams: a guard every run passes, the read scope of the run in flight (plugin › Commands › Runner). */
   readonly runs: {
     guard(guard: RunGuard): () => void;
     scope(): RunScope | undefined;
   };
-  /** A level of the session the checkpoint saves and restores beside the engine's tree (plugin › History). */
+  /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
 }
+
+/** A feature's disposal: awaited, in reverse order, by the plugin's `dispose`. */
+export type FeatureDisposal = () => void | Promise<void>;
 
 export interface StructFeature {
   /** 'structure', 'selection', 'measurement', 'snapshots', … */
@@ -56,13 +78,19 @@ export interface StructFeature {
   readonly groups?: readonly CommandGroup[];
   /** A group in `plugin.models.settings`. */
   readonly settings?: PD.Params;
-  /** Wiring; returns its disposal. */
-  init?(ctx: StructFeatureContext): undefined | (() => void);
+  /** Wiring, awaited before creation resolves; returns its disposal. */
+  init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
 }
 
-/** A feature from another package: the same shape, plus a version written in a session's `requires`. */
+/**
+ * A feature from another package: the same shape, plus a version written in a session's `requires`; it sees the
+ * extension's context.
+ */
 export interface StructExtension extends StructFeature {
   readonly version?: string;
+  models?(ctx: StructExtensionContext): Readonly<Record<string, object>>;
+  commands?(ctx: StructExtensionContext): readonly StructCommand[];
+  init?(ctx: StructExtensionContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
 }
 
 /** Declared before the code loads: enough to compose, list and bind keys (the extension host loads it). */

@@ -48,6 +48,13 @@ export function compose(spec: StructPluginSpec): Composition {
     if (seen.has(id)) continue;
     const m = CommandPart.exec(id);
     if (!m || !seen.has(m[1])) fail('struct.compose.unknown-override', { id }, { id });
+    const other = commandOverrides.get(m[2]);
+    if (other)
+      fail(
+        'struct.compose.override-conflict',
+        { id: m[2], a: other.part, b: m[1] },
+        { id: m[2], parts: [other.part, m[1]] },
+      );
     commandOverrides.set(m[2], { part: m[1], patch });
   }
   // A part's own override: `null` takes it out, an object patches its fields (a title, its dependencies).

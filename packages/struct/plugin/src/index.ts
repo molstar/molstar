@@ -52,6 +52,7 @@ export { type CodedError, codedError, isCodedError, type StructCode } from './re
 export type { LogAction, LogContext, StructIssue, StructLogEntry } from './reporting/log.js';
 export {
   type BuiltInFeature,
+  type FeatureDisposal,
   Core,
   DefaultStructPluginSpec,
   featureWithOptions,
@@ -59,6 +60,7 @@ export {
   lazy,
   MinimalStructPluginSpec,
   type StructExtension,
+  type StructExtensionContext,
   type StructFeature,
   type StructFeatureContext,
   type StructPluginSpec,
