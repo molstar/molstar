@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `c13c7f48c`
+Branch: `struct-viewer`   Head: `67b8f5376`
 
 ## Where it stands
 
@@ -9,13 +9,14 @@ Re-plan line.
 
 ## In progress
 
-- Wave 1, launched naming `c13c7f48c`: GROUP (`struct/group`, strong), ENGINE (`struct/engine`, strong), SIZES
-  (`struct/sizes`, fast).
+- GROUP (`struct/group`, strong) and ENGINE (`struct/engine`, strong), launched naming `c13c7f48c`.
+- SECSTORE (`struct/secstore`, strong), launched naming `67b8f5376`; merges after CORE.
+- SIZES merged (`b9ac59285`).
 
 ## Next
 
-1. Wave 1's reviews and merges: SIZES before GROUP (GROUP's size row needs ui's command).
-2. Wave 2 as seats open: CORE after GROUP's merge; SCENE after ENGINE's; SECSTORE.
+1. GROUP's and ENGINE's reviews and merges.
+2. CORE after GROUP's merge; SCENE after ENGINE's.
 3. After SIZES and CORE merge: `struct/spike` and its worktree deleted (Gate 0, 6).
 
 ## Followups
