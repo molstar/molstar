@@ -357,6 +357,7 @@ Relink).
 | `config.history.applyBudgetMs` | 500 | a step that takes longer is said, undo stays on | off |
 | `config.session.encoding` | JSON; MessagePack when a column exceeds 64 kB | readable by default | always MessagePack |
 | `config.session.inlineMaxBytes` | 64 kB | past it, columns and bundles are assets (raw data always is) | a host's |
+| `config.session.keepRequestHeaders` | off | a URL asset's headers and body (a token) never travel in a shared file | on, for a host's private archive |
 | `config.session.unsavedInputs` | `'asset'`: a non-serializable input's bytes saved as an asset when at hand | a session that reopens is what Save promises | `'placeholder'`: saved as "not saved", re-supplied on open (a host that must not copy a person's files) |
 
 ## Rejected alternatives
