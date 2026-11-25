@@ -1,23 +1,22 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `a4f622693`
+Branch: `struct-viewer`   Head: `c13c7f48c`
 
 ## Where it stands
 
-The plan, loop, checklist and briefs are written (slice-0's Finalize, step 5). Nothing started: GATE 0 waits for the
-author.
+GATE 0 answered ("As recommended", `c13c7f48c`): answers 1–4 in commands.md, the rest in the briefs and the plan's
+Re-plan line.
 
 ## In progress
 
-- none
+- Wave 1, launched naming `c13c7f48c`: GROUP (`struct/group`, strong), ENGINE (`struct/engine`, strong), SIZES
+  (`struct/sizes`, fast).
 
 ## Next
 
-1. GATE 0: the plan's eleven questions, answered in a line; the answers into the files its last section names.
-2. Wave 1: GROUP (strong), ENGINE (strong), SIZES (fast), each launched naming `struct-viewer`'s head. SIZES merges
-   before GROUP (GROUP's size row needs ui's command).
-3. Wave 2 as seats open: CORE after GROUP's merge; SCENE after ENGINE's; SECSTORE.
-4. After SIZES and CORE merge: `struct/spike` and its worktree deleted (Gate 0, 6).
+1. Wave 1's reviews and merges: SIZES before GROUP (GROUP's size row needs ui's command).
+2. Wave 2 as seats open: CORE after GROUP's merge; SCENE after ENGINE's; SECSTORE.
+3. After SIZES and CORE merge: `struct/spike` and its worktree deleted (Gate 0, 6).
 
 ## Followups
 
