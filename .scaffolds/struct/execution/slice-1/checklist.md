@@ -29,7 +29,7 @@
 - [ ] **CMD** (`briefs/cmd.md`, strong) the command menu's model, keys and bindings, tasks, `runTask`, busy
 - [ ] **TOOLS** (`briefs/tools.md`, fast) shapes, unit cell, clipping, move, superposition, transforms, the state tree
 - [ ] **EXTHOST** (`briefs/exthost.md`, strong) lazy stubs, the engine hook, extension session kinds, the places' models
-- [ ] **ADAPTER** (`briefs/adapter.md`, fast) the real plugin in the Storybook with a fixture set
+- [ ] **ADAPTER** (`briefs/adapter.md`, fast) the real plugin in the Storybook with a fixture set; the MolViewSpec stories on it (after DATA's `data.load-mvs`)
 - [ ] GATE 2
 - [ ] **FIX** (`briefs/fix.md`, fast) `fixes.md`'s open items after stage B
 

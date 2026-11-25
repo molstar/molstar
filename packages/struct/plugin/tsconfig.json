@@ -18,6 +18,9 @@
       "path": "../../model"
     },
     {
+      "path": "../../mvs/runtime"
+    },
+    {
       "path": "../../plugin/core"
     },
     {
