@@ -4,21 +4,22 @@ From SPIKE (branch `struct/spike`, cut at `e081ad01a`, never merged; commits `ad
 `80be29be8`, `4905f6496`). Run: `node spike/run.mjs spike/<x>.ts [--expose-gc]` (esbuild from source, production
 define), `node spike/measure-bundle.mjs`. Machine: Apple M4, 16 GB, Node 26.12.1.
 
-**Every timing here was taken under load** (`uptime` 4–12, other lanes running): **to be re-run alone by the
-orchestrator before GATE 1**. Heap, subscription counts and sizes did not move between runs.
+Timings re-run by the orchestrator alone, 2026-11-25 (no lane running; `uptime` 2.1–3.2, other sessions on the
+machine): startup five runs of three, checkpoints three runs; the spread under 5 %, and startup within 0.3 ms of the first
+runs under load (4–12), the 10k restore 3–4 ms faster. Heap, subscription counts and sizes did not move between runs.
 
 ## The bare engine
 
 | Spec | Startup (construct + init) | Process (with module evaluation) | Heap after GC | Heap growth | rxjs subscriptions |
 |---|---|---|---|---|---|
-| minimal | 5.6 ms | 130 ms | 16.6 MB | 0.6 MB | 51 (0 after dispose) |
-| default | 9.1 ms | 145 ms | 18.9 MB | 1.1 MB | 71 (0 after dispose) |
+| minimal | 5.6–5.8 ms | 132–134 ms | 16.6 MB | 0.6 MB | 51 (0 after dispose) |
+| default | 9.1–9.4 ms | 144–150 ms | 18.9 MB | 1.1 MB | 71 (0 after dispose) |
 
 Bundle, gzipped (minified): minimal 1,031 kB (3,478 kB), default 1,266 kB (4,281 kB), no lazy chunks; both GPU
 backends are in the minimal bundle (`context.ts` imports Canvas3D statically).
 
-Checkpoints: 1cbs (15 cells) snapshot 0.01 ms, restore 2.1 ms; 10,000 cells snapshot 3.3 ms, 0.86 MB retained, restore
-33 ms. `config.history.limit` 10 and `maxCheckpointBytes` 200 MB confirmed; bytes counted as retained heap, not JSON.
+Checkpoints: 1cbs (15 cells) snapshot 0.01 ms, restore 2.1 ms; 10,000 cells snapshot 3.1–3.2 ms, 0.86 MB retained,
+restore 28.5–29.6 ms. `config.history.limit` 10 and `maxCheckpointBytes` 200 MB confirmed; bytes counted as retained heap, not JSON.
 
 ## Proposed budgets (for GATE 1)
 
@@ -66,5 +67,5 @@ subscriptions. Not worth an engine change: plugin-context.md's Tension can close
 
 ## Not measured
 
-No quiet machine; no `gl` (frames, the headless suite); volume streaming (network); 43 transformers not built on the
+A load under 2 not reached (2.1–3.2); no `gl` (frames, the headless suite); volume streaming (network); 43 transformers not built on the
 fixtures (their params round-tripped from their definitions).

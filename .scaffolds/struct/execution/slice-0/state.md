@@ -18,15 +18,14 @@ SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` k
 1. GATE 1 gains NAMES round 2's review questions: `run`'s result (ui's `RunOutcome` or
    `StructResult`, and how origin, gesture, confirm and progress reach a run); the pairs `toolbar`/`canvas-toolbar`,
    `cards`/`card`, `tabs`/`rail-tab`; `scene-row`/`scene-row-part`; the places the lane added.
-2. SPIKE's timings re-run alone on a quiet machine (load under 2); [measurements.md](measurements.md) updated.
-3. GATE 1, one sheet: the budgets with their fallback triggers; the history bounds (confirmed); the non-JSON params; the
+2. GATE 1, one sheet: the budgets with their fallback triggers; the history bounds (confirmed); the non-JSON params; the
    unused managers (not worth an engine change); the API's shape frozen; `drift/command-group.md`.
-4. FIX at the fix point, then FINALIZE: packages.md's slice column, the spike's lists into the designs, the fold-back,
+3. FIX at the fix point, then FINALIZE: packages.md's slice column, the spike's lists into the designs, the fold-back,
    the record, slice-1's plan.
 
 ## Blockers and open questions
 
-- GATE 1's sheet (after the quiet re-run).
+- GATE 1's sheet: to write. SPIKE's timings re-run alone (load 2.1–3.2, spread under 5 %): [measurements.md](measurements.md).
 
 ## Followups
 
