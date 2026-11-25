@@ -1,0 +1,55 @@
+{
+  "name": "@molstar/struct-plugin",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "Struct*: the headless plugin over the Mol* plugin engine.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": {
+      "molstar-src": "./src/index.ts",
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./*": {
+      "molstar-src": "./src/*.ts",
+      "types": "./lib/*.d.ts",
+      "import": "./lib/*.js"
+    },
+    "./engine/_test/*": null,
+    "./_test/*": null,
+    "./commands/_test/*": null,
+    "./reporting/_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**",
+    "!**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "size": "node ../_measure/sizes.mjs"
+  },
+  "dependencies": {
+    "@molstar/core": "workspace:*",
+    "@molstar/graphics": "workspace:*",
+    "@molstar/plugin": "workspace:*",
+    "@molstar/plugin-headless": "workspace:*",
+    "@molstar/ui": "workspace:*",
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@molstar/model": "workspace:*",
+    "@molstar/test-harness": "workspace:*",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

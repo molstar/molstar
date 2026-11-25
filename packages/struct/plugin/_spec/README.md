@@ -1,9 +1,152 @@
-# @molstar/struct-plugin: the spec
+# Struct\* plugin: the specification
 
-The headless plugin's rules, each with its reason. Code cites a section by its heading (`_spec/README.md`, Security ›
-Policy).
+`@molstar/struct-plugin`: the headless plugin over the Mol\* plugin engine (`PluginContext` of `@molstar/plugin`). This
+spec is the rules the code relies on and why; code comments cite its sections (`plugin › Settle`). The code is the truth
+for how. Every section a design names has its heading here; a section its area has not built yet says whose it is.
+
+## The plugin
+
+- **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`, `models`,
+  `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`; the areas add theirs (`events`, `targets`,
+  `on`, `runTask`). Nothing public returns or accepts the engine, a cell, an rxjs observable or an immutable.js value;
+  the implementation's internals (`host`, `runner`, `log`) are the plugin's own modules' and its tests'.
+- **Entries**: `@molstar/struct-plugin` (the public surface, `src/index.ts`), `@molstar/struct-plugin/testing` (Node:
+  `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/engine/canvas-host`
+  (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules).
+
+## Packages
+
+- **What it imports**: `@molstar/core`, `model`, `graphics`, `@molstar/plugin` (core, never its React UI), and of
+  `@molstar/ui` only the headless models: `commands` (the manager, its types, `validate`), `history`, `log`, `status`,
+  `forms`. No `.tsx`, no `@molstar/ui/dom`, `shell`, `stage`, `components`; rxjs only in `src/engine/bridge.ts` (lint).
+  Why: the plugin's commands, undo and log are those models, so a custom UI binds the same objects the default one does.
+
+## Ownership
+
+Each model has one owner; the engine is the truth for the data tree only. The core owns `history` and `log`; each area's
+section names its own models as they land.
+
+## Composition
+
+- **A spec is plain data** (`StructPluginSpec`): `features` (ordered, the core first), `extensions`, `config` (a patch
+  over `DefaultStructPluginConfig()`), `overrides` by part id, `finalize` (the engine spec's last word). It holds the
+  features themselves, never ids looked up in a registry; a default is a fresh value a host edits.
+- **A feature** (`StructFeature`): `id`, `title`, `depends`, `engine` (its registry entries, behaviors, config, composed
+  into the engine spec, plugin › Engine), `models(ctx)`, `commands(ctx)`, `groups`, `settings`, `init(ctx)` returning
+  its disposal; each area adds the fields its feature declares (formats, session kinds, targets, …) with its section. An
+  extension is a feature from another package (`version`); a lazy one is a stub with `load()` (plugin › Extensions ›
+  Lazy).
+- **Two contexts.** An extension's (`StructExtensionContext`): the models, `settings` (the composed features' settings
+  params' values, by feature id), `report(issue)` (in the run in flight), and, amendments, `config`, the `storage` port
+  and its `persistKey`, `runs.scope` (plugin › Commands › Runner). A built-in's (`StructFeatureContext`) adds the
+  engine, `runs.guard` and `checkpoint.add` (plugin › History › Checkpoint). Why: the engine, the guards and the
+  checkpoint are the plugin's insides; an extension reaches the engine through its `engineHook` only (plugin ›
+  Extensions).
+- **`Feature.with(options)`** (`featureWithOptions`): a built-in narrowed by its own options, checked against its PD
+  params (`checkArgs`, as a run's args): an unknown key or a value of another kind throws
+  `struct.compose.invalid-options` with `field` and `allowed` in `data`. Why: a typo in a host's composition fails where
+  it is written.
+
+### Built-in features
+
+`core` is always first and never removed (a spec without it, or `overrides.core: null`, fails
+`struct.compose.core-missing`): the plugin makes the context, the commands, the history and the log, and its commands
+are `history.undo`, `history.redo`, `history.go`. `DefaultStructPluginSpec()` and `MinimalStructPluginSpec()` list the
+built-ins as they land (each area adds its feature at its merge); each is its own export.
+
+### Parts
+
+- **Ids once**: a feature or extension id twice fails `struct.compose.duplicate-id`; a command id two features register
+  fails `struct.compose.duplicate-command` naming both owners; a model name two features give,
+  `struct.compose.duplicate-model` (EC-12).
+- **Dependencies by id**: one absent fails `struct.compose.missing-dependency` naming the feature and what it needs; a
+  cycle fails `struct.compose.cycle` naming the ids around it; one later in the list is moved before its dependent, the
+  list's order kept otherwise, with the warning `struct.compose.dependency-order` (an issue of the creation).
+- **Overrides by part id**: a feature's id (`null` takes it out, an object patches its fields) or
+  `<feature>.command.<command id>` (`null` leaves the command out, an object patches its definition: a title, a key); a
+  lazy part's command is checked against its stub. An id nothing registers fails `struct.compose.unknown-override`
+  (EC-221); one command overridden under two parts fails `struct.compose.override-conflict`. Why: a host trims or
+  renames the default composition without copying it.
+- **Every feature left out once still creates** (with what depends on it): tested over the default spec.
+
+## Lifecycle
+
+- **Creation** (`createStructPlugin(spec, options)`): the config patched over the defaults; the spec checked
+  (Composition › Parts); the engine host made (plugin › Engine; `options.assets`, `clock`, `readSeam`); the runner, the
+  history and the manager (its `groupHooks` the runner's); each feature's `models`, then every feature's `commands`
+  (overridden, adapted, registered at once), its `groups`, then each feature's `init` (awaited: it may be async), all in
+  the composed order; then it resolves. No canvas until `attachCanvas`.
+- **All or nothing** (EC-241): a throw in a feature's `models`, `commands` or `init` disposes what was made, in reverse,
+  and rejects with `struct.compose.feature-failed` (`data.id` the feature, `detail` its message); a coded composition
+  error passes as it is.
+- **Disposal** (`dispose()`, a promise) first stops what is in flight: new runs are refused, an open group ends as
+  failed (its checkpoint restored), running runs are aborted and awaited. Then it runs creation backwards, awaiting each
+  step: the features' disposals (last first, each may be async), the manager retired, the runner, the engine bridge's
+  error stream, the engine host (views, bridge, loop, engine), the log. Twice is once. The commands stay registered: a
+  run of a disposed plugin fails `struct.plugin.disposed`; `settle` resolves at once.
+
+### Several plugins
+
+Each plugin has its own engine, manager, history, log and keymap (EC-240), tested with two in one process. The engine's
+process-wide parts are plugin › Lifetime's.
+
+## Engine
+
+- **The engine is private.** Made, owned and disposed by the plugin (`createEngineHost`, `src/engine/host.ts`); nothing
+  public returns or accepts it, its cells, an rxjs observable or an immutable.js value. Why: a host that holds the
+  engine pins its surface, and the engine can no longer be replaced.
+- **A minimal engine spec** (`composeEngineSpec`): composed from the `engine` entries of the spec's parts (features,
+  then extensions), in order, then `finalize`. Registry entries are concatenated, one entry object listed by several
+  parts registered once; dynamic behaviors and config items are deduplicated, and two parts setting one differently fail
+  `struct.compose.engine-conflict`. Each behavior is kept with the parts that list it. A provider conflict is the
+  engine's to find at `init()`: `struct.engine.init-failed`, its message as detail. Why: ignored engine parts cost
+  startup, and a behavior nobody listed is one nobody tests.
+- **The static built-ins are always on**: the engine's `init()` makes the state, representation, camera and misc
+  behaviors and the interactivity and label managers in every composition; a spec cannot remove them.
+
+## Engine bridge
+
+- **One file, `src/engine/bridge.ts`, is the only rxjs** in the plugin (lint). It subscribes to the engine's streams and
+  feeds the plugin's own states and streams (`@molstar/core/reactive`): the data tree's changes, the updating flag, the
+  tasks, the log, coded errors, the canvas's events. Why: the engine moves off rxjs later; then only this file changes.
+- **One write per engine state update**: cell events during an update (the data tree's `isUpdating`) are collected and
+  written as one `EngineDataChange` (`changed`, `removed`, `revision`) when it ends; a transaction is one update; a
+  change outside an update (a cell's state set) is one write. Why: derived models recompute once per update, not once
+  per cell.
+- **Zero subscriptions after dispose** (`liveSubscriptions`); its streams complete. The canvas's streams are followed
+  while a view is attached (`followCanvas`, `unfollowCanvas`).
+
+## Lifetime
+
+- **Views**: `attach(host, { id })` makes the host's canvas and gives it to the engine (`PluginContext.attachCanvas3d`),
+  before or after a load: the engine adds the representations that exist. `detach` removes them from the canvas without
+  destroying them (the scene stays) and disposes the canvas. The first view is `'main'` (`config.views.defaultId`).
+- **One view** (`config.views.max`, 1): attaching while one is attached, or attaching, fails `struct.view.unsupported`;
+  after a detach a new `'main'` can be attached. Why: the engine has one canvas, and it owns the representations' GPU
+  objects.
+- A host that cannot make its canvas fails `struct.view.create-failed`, the engine's message as detail; it does not
+  count against the limit; nor does a canvas the engine refuses (`struct.view.attach-failed`: the engine rolls its side
+  back, the canvas is disposed). An id is taken while its view attaches.
+- **Re-attaching**: the engine follows each attached canvas (`behaviors.canvas3d.attached`, a stream of the canvas
+  attached now, `undefined` after a detach); its own followers (the animation loop's wake, particle tiles' camera) move
+  to the new canvas. `behaviors.canvas3d.initialized` tells only the first; Prism's sources stay on it, as Prism never
+  detaches.
 
 ## Ports
+
+The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
+
+| Port      | Default                                                                                                                                                                                                          |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assets`  | a new `DefaultAssetManager` per plugin, disposed with it; a host's manager passed through (`disposeWithPlugin: false` kept); wrapped by the read seam (`AssetReadSeam`, identity until the read policy fills it) |
+| `storage` | `memoryStorage()`: in memory for the run, values copied in and out (`structuredClone`)                                                                                                                           |
+| `clock`   | `manualClock()`: `now` is `performance.now()`; frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                                                         |
+| `files`   | `bytesFileSink()`: `save` resolves with the file, nothing is written                                                                                                                                             |
+| `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/plugin-headless` and the native `gl` only when a view attaches                                                                                      |
+
+- **The clock drives the engine's loop** (`EngineLoop`): a frame asked for runs the loop's `tick` at the clock's frame
+  time, synchronously, and asks again while the canvas has work or a state animation runs. The engine's own loop (the
+  global animation frames) is never started. Why: tests and exports step frames deterministically.
 
 ### Storage
 
@@ -19,6 +162,434 @@ Policy).
   overwrite each other.
 - **Two tabs**: last write wins per key; with `config.persist.crossTab: 'reread'` the stores watch their prefix and the
   settings re-read a store another tab wrote. `off`: each tab keeps its own until it reloads.
+
+## Models
+
+`plugin.models` is one object, read-only from outside: `history` (`@molstar/ui`'s `HistoryModel`, plugin › History),
+`log` (`@molstar/ui`'s `LogModel`, plugin › Reporting › Log), `ext` (extensions' models by id), and each feature's
+models by name (an extension's under `ext[id]`). Each area adds its names to `StructModels` where it defines them
+(`declare module` on `commands/types.ts`).
+
+### Audio
+
+_MARKDOWN's model; its lane writes this section._
+
+## Commands
+
+- **One definition** (`StructCommand`): `@molstar/ui`'s `CommandDefinition` over the plugin's context, plus `effect`
+  (required), `safe`, `cancellable`, `reshapesScene`, `view`, `dryRun`, `coalesce`, `needs`, `record`.
+  `run(args, ctx, signal, options)` returns ui's `CommandResult` with typed `data` and fails by throwing a coded error.
+  No views in a definition. `plugin.commands` is ui's `CommandManager` itself.
+- **The adapter** (`toDefinition`) makes each one ui's definition: `needs` folded into `when` (a need not composed:
+  `blocked`, `struct.command.needs-missing`, `data.needs`; `page` is never composed headless), `run` through the runner;
+  `definitionOf` finds the Struct\* definition again.
+
+### Effects
+
+`commit` (the document; one step), `view`, `transient`, `read`, `output` (beside the lane or in it, ui's §4.7),
+`history` (undo, redo: refused while the lane is busy, EC-130). A `view`, `transient`, `read` or `output` run is checked
+against what it changed while no lane run started meanwhile (`config.commands.checkEffects`, on unless a production
+build): a change of the engine's data tree or of a checkpoint level's revision is logged as `struct.command.effect`
+(warning). Why: a misdeclared effect breaks undo and concurrency silently.
+
+### Ids
+
+`<area>.<verb>` or `<area>.<verb>-<noun>`, kebab-case; an extension's area is its id. _CMD completes this section._
+
+### Runner
+
+- **Every run** gets a run id (the log's context), its read scope (`options.scope`, else
+  `{ origin: options.origin ?? 'person' }`: its own, never the lane's), passes the guards (`runs.guard`: a refusal fails
+  the run with its code before anything runs; the security part's link check), then its effect's path. A failure that is
+  not an abort is logged at error with its code, command and run.
+- **`scope()`** is the scope of the lane run in flight (its origin and what the read policy added), `undefined` between
+  runs: the policy-checking asset manager judges every read by it. Why: one lane run at a time, so the lane's scope is
+  the scope of every read it causes; a page has no async context.
+
+### Typed
+
+`StructCommandTable` maps every built-in id to its args and result; each area adds its ids where it defines them
+(`declare module '…/commands/table.js'`). `run`'s args are required when a command has a required field, its result is
+the table's, a dry run's value `StructDryRunTable`'s (else a `SceneDiff`); an extension's id runs untyped.
+`plugin.api.<area>.<camelVerb>` is generated from the ids (`createApi`: a helper made once per name, `then` never one)
+and runs the same command. **Probes**: `src/_test/api-types.ts`, in the package's `tsconfig` `files`, holds a
+`@ts-expect-error` per typed path; `tsc -b` fails when a probe's line compiles. Every lane that adds typed commands adds
+its probes.
+
+### Conformance
+
+`checkConformance(plugin, { cases, skip, checks })` runs every registered command through `ConformanceChecks`: an
+unknown key is `invalid` naming it (EC-246); `describe` and a run agree; a run returns an outcome and never throws; the
+effect matches what changed (the document compared by value: the engine's tree as JSON and each level's checkpoint); a
+`commit` that changed something is one step and its undo restores the document; `changed: false` adds no step (EC-9); a
+failed commit leaves nothing. A lane's checks join `ConformanceChecks` at its merge; every lane's commands enter the
+suite through the default composition.
+
+### Results
+
+A run returns ui's `RunOutcome` (`StructResult`), never thrown; a failure's specific code is `detail.code` (a thrown
+coded error's `code`, with its `data`), cataloged in plugin › Codes. A need missing is `blocked`
+(`struct.command.needs-missing`). _CMD completes this section._
+
+### Links
+
+- A link and a snapshot's on-load commands run as origin `link`; only commands flagged `safe` run, and
+  `config.security.linkCommands` (default `'safe'`; a list of ids or `area.*`) only narrows them. A refused link is
+  `struct.security.link-refused`, its reason naming the command ("runs `data.load-url`: not allowed from a
+  description").
+- The flag's rule, in the conformance suite (`checkSafeFlag`): a safe command's effect is `view`, `read` or `transient`;
+  a `commit` one is safe only when it changes nothing but visibility; `settings.*` and `storage.*` never are, and a link
+  refuses them even when flagged (they change what the person keeps). Why: the flag sits where the effect is known.
+
+## History
+
+- **A `commit` run is one step** (`@molstar/ui`'s `HistoryModel.run`, labelled by the command's title) taken in one
+  engine transaction (`state.data.transaction`, its own revert on a throw) with a checkpoint; a run that throws or
+  aborts restores it (F-HIST-1); `changed: false` is no step (EC-9). A run inside a lane run or a group is part of its
+  step (`within`), never a step of its own.
+- **Gestures coalesce** (EC-134): runs with the same `gesture` and the definition's `coalesce` key are one step, its
+  checkpoint taken at the first (an open history group keyed by both); another run closes it.
+- **Undo is a command**: `history.undo`, `history.redo`, `history.go { step }` (the position after `step`), effect
+  `history`. Refusals are `blocked` from `when` with their code: `struct.history.nothing-to-undo`, `…nothing-to-redo`,
+  `…too-old` (past the kept checkpoints, EC-131), `…unsafe` (a change outside commands, `history.invalidate`, EC-133); a
+  move to the latest step `struct.history.latest`, to an unknown one `struct.history.not-in-history`.
+- **Bounds**: `config.history.limit` steps keep their checkpoint (the history's `checkpoints`); past
+  `config.history.maxCheckpointBytes` over every kept checkpoint (each estimated as the latest's size), the window
+  shrinks, the oldest "Too old to undo", said once (`struct.history.checkpoints-dropped`, EC-132), and grows back when
+  it fits; no per-step budget turns undo off. An undo slower than `config.history.applyBudgetMs` is said
+  (`struct.history.slow-step`).
+
+### Groups
+
+The manager's `groupHooks` are the runner's: `begin` takes one checkpoint and one engine transaction (a history group),
+`commit` makes it one step labelled by the group, `rollback` restores it; a group with no inner change is no step.
+Joined groups (a lane command composing others) are part of their run's step.
+
+### Checkpoint
+
+The engine's data tree, held as its immutable value (persistent: it shares structure with the later trees, so holding it
+costs only what changed since; restoring it is one engine update that rebuilds only the cells that differ, as the
+engine's transaction does), and each checkpoint level's saved state (`CheckpointLevel`: `id`, `revision`, `checkpoint`,
+`restore`; a feature adds one through `ctx.checkpoint.add`). Its size estimate is the tree's cells × 90 bytes (the
+engine's snapshot of 10,000 cells retained 0.86 MB). Why not the engine's JSON snapshot: it costs time and heap per step
+for what the persistent tree already holds.
+
+## Keys
+
+_CMD writes this section._
+
+## Targets
+
+_SEL writes this section._
+
+### Resolution
+
+_SEL writes this section._
+
+## Reporting
+
+### Tasks
+
+_CMD writes this section._
+
+### Codes
+
+Two code systems: a run's class (`RunErrorCode`: `invalid`, `blocked`, `not-found`, `aborted`, `failed`) for control
+flow, and a specific code `struct.<area>.<what>` for what exactly happened, cataloged (plugin › Codes). Cancellation is
+`aborted`, never a failure and never logged.
+
+### Log
+
+- **One log**: `plugin.models.log` is `@molstar/ui`'s `LogModel` (bounded, `config.reporting.log.max`); the four fields
+  reporting adds beside an entry (`code`, `context` `{ command, run, open }`, `action`, `count`) are kept by entry id
+  until ui's entry has them (`StructLog.entries` reads both). Debug entries only with `config.reporting.log.debug`.
+- **A repeated entry is one entry** (`config.reporting.log.mergeRepeats`, `per-run`): the same code, source, kind and
+  run or open raises the first one's `count` (EC-333); a run that ended starts anew.
+- **An issue is an entry of an open** (`report`): creation is open 0, `beginOpen` starts the next; `plugin.issues` lists
+  the current open's issues, cleared by the next open. A feature's `report` inside a run carries the run.
+- A failed run logs its message at error with its code, command and run; engine errors arrive from the bridge as
+  `struct.engine.*` issues.
+
+## Codes (the catalog)
+
+Every specific code the plugin raises (`StructCodeCatalog`, `src/reporting/codes.ts`); a test checks that the sources
+raise only these, that a test raises each, and that this table lists each. Class `issue` is a log entry, `error` what
+creation, `attachCanvas` or `settle` reject with.
+
+| Code                                 | Class     | Message                                                   | When                                                                                            |
+| ------------------------------------ | --------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `struct.compose.core-missing`        | error     | A spec needs the core feature first                       | creation: `core` is not the first feature                                                       |
+| `struct.compose.duplicate-id`        | error     | Two parts have the id "{id}"                              | creation: a feature or extension id twice (EC-12)                                               |
+| `struct.compose.missing-dependency`  | error     | "{id}" needs "{dependency}", which is not composed        | creation: a dependency absent (EC-12)                                                           |
+| `struct.compose.cycle`               | error     | Features depend on each other in a cycle: {ids}           | creation: a dependency cycle (EC-12)                                                            |
+| `struct.compose.dependency-order`    | issue     | "{dependency}" was moved before "{id}", which needs it    | creation: a dependency later in the list (a warning)                                            |
+| `struct.compose.unknown-override`    | error     | No part "{id}" to override                                | creation: an override of an id nothing registers (EC-221)                                       |
+| `struct.compose.override-conflict`   | error     | The command "{id}" is overridden through "{a}" and "{b}"  | creation: two overrides name one command under two parts                                        |
+| `struct.compose.invalid-options`     | error     | "{id}" options: {problem}                                 | `Feature.with(options)`: options its params refuse                                              |
+| `struct.compose.duplicate-model`     | error     | Two features give the model "{name}"                      | creation: a model name twice                                                                    |
+| `struct.compose.duplicate-command`   | error     | The command "{id}" is registered by "{a}" and "{b}"       | creation: a command id twice, naming both owners (EC-12)                                        |
+| `struct.compose.feature-failed`      | error     | "{id}" could not be created: {message}                    | creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)        |
+| `struct.compose.engine-conflict`     | error     | Parts '{a}' and '{b}' set the engine's {what} differently | creation: two parts list one behavior or config item with other values                          |
+| `struct.engine.init-failed`          | error     | The engine could not be created                           | creation: the engine’s `init()` threw (its message as detail)                                   |
+| `struct.engine.error`                | issue     | The engine reported an error                              | an engine error log line (its message as detail)                                                |
+| `struct.engine.cell-failed`          | issue     | A step of the data failed                                 | an engine cell that failed (its error as detail)                                                |
+| `struct.view.unsupported`            | error     | At most {max} views can be attached                       | `attachCanvas` past `config.views.max`, or an id attached already                               |
+| `struct.view.create-failed`          | error     | The canvas could not be made                              | `attachCanvas`: the host’s canvas threw                                                         |
+| `struct.view.attach-failed`          | error     | The canvas could not be attached                          | `attachCanvas`: the engine refused the canvas                                                   |
+| `struct.plugin.disposed`             | failed    | The plugin is disposed                                    | a run after `dispose`                                                                           |
+| `struct.plugin.settle-timeout`       | error     | Not settled after {ms} ms: {pending}                      | `settle` past its timeout, naming what is pending                                               |
+| `struct.command.effect`              | issue     | "{id}" is a {effect} command but changed the document     | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes |
+| `struct.command.needs-missing`       | blocked   | "{id}" needs {needs}                                      | a need of the command is not composed (`data`: the needs)                                       |
+| `struct.history.nothing-to-undo`     | blocked   | Nothing to undo                                           | `history.undo` with no step                                                                     |
+| `struct.history.nothing-to-redo`     | blocked   | Nothing to redo                                           | `history.redo` with nothing undone                                                              |
+| `struct.history.not-in-history`      | not-found | That step is not in the history                           | `history.go` to an unknown step                                                                 |
+| `struct.history.latest`              | blocked   | That is the latest step                                   | `history.go` to the step already latest                                                         |
+| `struct.history.too-old`             | blocked   | Too old to undo                                           | a step past the kept checkpoints (`config.history.limit`, EC-131)                               |
+| `struct.history.unsafe`              | blocked   | Changed outside the history: cannot undo                  | a step before a change outside commands (EC-133)                                                |
+| `struct.history.checkpoints-dropped` | issue     | Undo keeps the last {kept} steps: the scene is large      | the checkpoints past `config.history.maxCheckpointBytes`, said once (EC-132)                    |
+| `struct.history.slow-step`           | issue     | Undoing "{label}" took {ms} ms                            | a restore past `config.history.applyBudgetMs`                                                   |
+
+## Errors
+
+- **Engine errors are wrapped at the bridge** (`bridge.run(code, work, message)`, `wrapEngineError`): a coded error with
+  the plugin's code and message, the engine's message as `detail`, the original as `cause`; a coded error passes through
+  unchanged. An engine error log line is `struct.engine.error`; a cell that failed, `struct.engine.cell-failed`.
+- **Cancellation is `aborted`** (`abortedError`), never a failure.
+
+### Security
+
+`struct.security.*`, issues on their source: `location-refused` (scheme, host, private network: the location and the
+rule), `host-unconfirmed` (the person cancelled the prompt, or it is pending), `bound-exceeded` (what, the bound, the
+size; a read's time and size too), `link-refused` (the command), `redirect-refused`, `credentials-refused` (a location
+with credentials in it, EC-288). A refused read never shows the response's body. Storage: `struct.storage.unavailable`,
+`struct.storage.full`, `struct.storage.dropped` (info); settings: `struct.settings.invalid`, `struct.settings.dropped`.
+
+## Settle
+
+`settle(options)` resolves when no source has pending work, read twice a macrotask apart. The engine has no single
+quiescence signal, so each source is listed:
+
+| Source                          | Read from                                                                                                                                            | Kind            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| the engine's state updates      | the data and behavior trees' `isUpdating`                                                                                                            | `engine-update` |
+| the engine's tasks              | `PluginContext.pendingWork` (`TaskManager` counts each run; `runningCount`)                                                                          | `task`          |
+| the engine's commands           | `pendingWork` (`PluginCommandManager` from dispatch to resolve, by id; `inFlight`); named by their place in `PluginCommands` (`engine State.Update`) | `command`       |
+| the focus representation        | `pendingWork` (its update after the focus is set)                                                                                                    | `focus`         |
+| volume streaming                | `pendingWork` (until the last job queued has run)                                                                                                    | `streaming`     |
+| scheduled immediates and timers | `pendingWork.schedule`                                                                                                                               | `scheduled`     |
+| the bridge's writes             | collected and not written                                                                                                                            | `bridge`        |
+| a frame (with `frames`)         | the canvas not idle (`Canvas3D.isIdle`) or a state animation; on a manual clock settle steps it a frame (`frameMs`)                                  | `frame`         |
+
+- The plugin passes its own sources too (its commands, lazy parts, properties).
+- **Options**: `timeoutMs` (`config.settle.timeoutMs`, 30,000; `Infinity` waits for ever), `signal` (rejects with
+  `aborted`), `frames` (`config.settle.frames`, true), `onTimeout` (`reject` with `struct.plugin.settle-timeout` naming
+  each pending kind and label, the list on `error.pending`; `resolve` returns `{ settled: false, pending }`).
+- Sources with a change signal wake the wait; the rest are read again every `pollMs` (4). Settle waits on real timers;
+  under fake timers its timeout message says so.
+- An abort is checked before settle resolves, so an aborted signal never reads as settled.
+
+## Performance
+
+| Representative                                                                                             | Budget                                                       | Lane                                                                           | Now (Apple M4, Node, slice 1)                                                  |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| startup, the cold process (the bundle's module evaluation and `createStructPlugin` resolved, default spec) | ≤ 1.5× the bare engine's and ≤ 400 ms                        | heavy (`_test/startup.test.ts`; quick: `lifecycle.test.ts` creates both specs) | bare 75.7 ms, plugin 78.0 ms (1.03×); creation 4.6 and 5.9 ms                  |
+| heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                  | heavy (same file)                                                              | bare 13.8 MB, plugin 14.1 MB                                                   |
+| checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained | heavy, quick at 900 cells (`_test/checkpoint.test.ts`)                         | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                         |
+| bundle over the engine, gzipped                                                                            | ≤ +120 kB minimal, ≤ +350 kB default                         | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet) |
+
+The startup and heap are each a fresh process of a production bundle (esbuild, Node), the bare engine's made from the
+same composed engine spec, taken in turn, the best of five (startup) or three (heap); bundles and processes are heavy by
+nature. The areas add their rows.
+
+## Configuration
+
+The core's `config.<area>.<item>` (`CoreConfig`, `src/config.ts`); each area's type joins `StructPluginConfig` and its
+defaults `DefaultStructPluginConfig()` at its merge. A spec's patch is applied by item at any depth (lists and functions
+whole).
+
+| Item                                                     | Default                                      |
+| -------------------------------------------------------- | -------------------------------------------- |
+| `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs` | 30,000; true; 4; 1000 / 60 (plugin › Settle) |
+| `config.views.max`, `defaultId`                          | 1; `'main'`                                  |
+| `config.engine.behaviors`                                | `'features'`                                 |
+| `config.history.limit`                                   | 10 steps keep their checkpoint               |
+| `config.history.maxCheckpointBytes`                      | 200 MB, estimated retained heap              |
+| `config.history.applyBudgetMs`                           | 500                                          |
+| `config.preview.maxAtoms`                                | 500,000                                      |
+| `config.keybindings`                                     | none                                         |
+| `config.commands.checkEffects`                           | on, unless a production build                |
+| `config.reporting.tasks.showAfterMs`                     | 500                                          |
+| `config.reporting.log.max`, `debug`, `mergeRepeats`      | 1,000; off; `'per-run'`                      |
+| `config.reporting.toast.minSeverity`, `holdMs`           | `'warning'`; 4,000                           |
+
+## Testing
+
+- **`testStructPlugin(options)`** (`@molstar/struct-plugin/testing`): the minimal spec plus the features a test names
+  (or `replace`), its config and overrides, a fixture asset manager, a manual clock. Every test of the package uses it,
+  never a hand-built plugin; one plugin per quick-lane file where the tests can share it.
+- **`fixtureAssets(...names)`**: reads `data/examples/<name>` for a URL whose last segment (or `fixture:<name>`) names
+  one; any other URL fails at once ("Not a fixture"). Tests never reach the network.
+- Module state: the quick lane runs three times, one shuffled (`--sequence.shuffle`).
+
+## Scene
+
+_SCENE writes this section._
+
+### Kinds
+
+_SCENE writes this section._
+
+### Components
+
+_SCENE writes this section._
+
+### Switches
+
+_SCENE writes this section._
+
+## Properties
+
+_SCENE writes this section._
+
+## Selection
+
+_SEL writes this section._
+
+### Channels
+
+_SEL writes this section._
+
+### Named
+
+_SEL writes this section._
+
+## Focus
+
+_SEL writes this section._
+
+## Measurements
+
+_SEL writes this section._
+
+## Interaction
+
+_HOVER writes this section._
+
+### Channels
+
+_HOVER writes this section._
+
+### Granularity
+
+_HOVER writes this section._
+
+### Labels
+
+_HOVER writes this section._
+
+## Events
+
+_HOVER writes this section._
+
+### Bindings
+
+_HOVER writes this section._
+
+### Pointer
+
+_HOVER writes this section._
+
+## Canvas
+
+### Look and device
+
+_CANVAS writes this section._
+
+### Camera
+
+_CANVAS writes this section._
+
+### Image
+
+_CANVAS writes this section._
+
+### Export
+
+_CANVAS writes this section._
+
+### Headless
+
+_CANVAS writes this section._
+
+### Animation
+
+_CANVAS writes this section._
+
+## Loading
+
+_DATA writes this section._
+
+### Formats
+
+_DATA writes this section._
+
+### MolViewSpec
+
+_DATA writes this section._
+
+### Opening files
+
+_DATA writes this section._
+
+## Session
+
+_SESS writes this section._
+
+### Data
+
+### Runtime
+
+### Opening
+
+### Archive
+
+### Snapshots
+
+### Extensions
+
+### MolViewSpec
+
+### v5
+
+## Presets
+
+_LOOK writes this section._
+
+### Apply
+
+### Auto
+
+### Saved
+
+### Wrapped
+
+## Themes
+
+_LOOK writes this section._
+
+### Layers
+
+### Palette
+
+### Previews
+
+## Sequence
+
+_SEQ writes this section._
+
+## Markdown
+
+_Its lane writes this section._
 
 ## Security
 
@@ -115,18 +686,6 @@ app: reading public data without credentials is what the app is for; the harm is
   for the host, never in a toast or a session. `redactText` does it for every location inside a message. Why: a URL's
   query carries tokens.
 
-## Commands
-
-### Links
-
-- A link and a snapshot's on-load commands run as origin `link`; only commands flagged `safe` run, and
-  `config.security.linkCommands` (default `'safe'`; a list of ids or `area.*`) only narrows them. A refused link is
-  `struct.security.link-refused`, its reason naming the command ("runs `data.load-url`: not allowed from a
-  description").
-- The flag's rule, in the conformance suite (`checkSafeFlag`): a safe command's effect is `view`, `read` or `transient`;
-  a `commit` one is safe only when it changes nothing but visibility; `settings.*` and `storage.*` never are, and a link
-  refuses them even when flagged (they change what the person keeps). Why: the flag sits where the effect is known.
-
 ## Persistence
 
 A preference (theme, layout, keys, settings that differ from defaults) is kept per browser through the storage port; the
@@ -173,12 +732,10 @@ opening a session never changes a preference.
   values out of range with the range); "already so" is `changed: false` and keeps nothing. A kept area that no longer
   fits its params is dropped with one line (`struct.settings.dropped`).
 
-## Errors
+## Extensions
 
-### Security
+_EXTHOST writes this section._
 
-`struct.security.*`, issues on their source: `location-refused` (scheme, host, private network: the location and the
-rule), `host-unconfirmed` (the person cancelled the prompt, or it is pending), `bound-exceeded` (what, the bound, the
-size; a read's time and size too), `link-refused` (the command), `redirect-refused`, `credentials-refused` (a location
-with credentials in it, EC-288). A refused read never shows the response's body. Storage: `struct.storage.unavailable`,
-`struct.storage.full`, `struct.storage.dropped` (info); settings: `struct.settings.invalid`, `struct.settings.dropped`.
+### Engine hook
+
+### Lazy

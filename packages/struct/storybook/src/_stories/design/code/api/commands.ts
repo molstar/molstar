@@ -10,7 +10,12 @@
 // feature), the plugin-context design (Commands and undo), the interaction design and the markdown design (their commands' shapes).
 
 import type { Mat4 } from '@molstar/core/math/linear-algebra/3d';
-import type { CommandDefinition, CommandEffect, CommandRunOptions } from '@molstar/ui/commands/types';
+import type {
+  CommandDefinition,
+  CommandEffect,
+  CommandGroupHooks,
+  CommandRunOptions,
+} from '@molstar/ui/commands/types';
 import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CanvasLook, ExportPlan, ImageRequest, ImageResult } from './canvas.js';
 import type { SessionLevel } from './config.js';
@@ -87,23 +92,18 @@ export interface StructCommand<P extends object = object, R = unknown>
 export declare function defineCommands<const T extends Record<string, StructCommand>>(commands: T): T;
 
 /**
- * A Struct* run's options: `@molstar/ui`'s `CommandRunOptions` (`signal`: the caller's cancellation, the result
- * `aborted`, the checkpoint restored; `dryRun`: what would change, changing nothing) with slice 1's `@molstar/ui`
- * additions, `origin`, `gesture` and `onProgress` (standing here until they land; ui types `origin` as a string),
- * passed to the command as `run`'s fourth argument. Not `confirm`: a destructive command takes it in its args.
+ * A Struct* run's options: `@molstar/ui`'s `CommandRunOptions` (`signal`, `dryRun`, `origin`, `gesture`, `onProgress`,
+ * passed to the command as `run`'s fourth argument) with `origin` narrowed to Struct*'s origins. Not `confirm`: a
+ * destructive command takes it in its args.
  */
 export interface StructRunOptions extends CommandRunOptions {
   /** Who asked (the security design): a load runs its reads in a scope carrying it; a link runs only `safe` commands. */
   origin?: StructOrigin;
-  /** Runs with the same gesture id and `coalesce` key are one undo step. */
-  gesture?: string;
-  /** A long run's progress; the manager also writes it to the run's task. */
-  onProgress?(p: { current: number; max: number; label?: string }): void;
 }
 
 /**
- * What a group's `fn` gets: its signal, and a `run` bound to the group (its runs pass the group's lane and take its
- * signal and origin unless they give their own).
+ * What a group's `fn` gets: its signal, a `run` bound to the group (its runs pass the group's lane and take its
+ * signal and origin unless they give their own), and `group` to nest one the same way.
  */
 export interface StructGroupScope {
   readonly signal: AbortSignal;
@@ -111,17 +111,14 @@ export interface StructGroupScope {
     id: K,
     ...rest: RunRest<K, O>
   ): Promise<StructResult<RunResult<K, O>>>;
+  group<R>(
+    label: string,
+    fn: (scope: StructGroupScope) => Promise<R>,
+    options?: { origin?: StructOrigin },
+  ): Promise<StructResult<R>>;
 }
 
-/** A group's checkpoint, the host's (`@molstar/ui` has no history): a slice 1 `@molstar/ui` addition. */
-export interface CommandGroupHooks {
-  /** Before `fn`: take the checkpoint. */
-  begin(label: string): void | Promise<void>;
-  /** `fn` resolved and every inner run succeeded: one history step. */
-  commit(): void | Promise<void>;
-  /** An inner run failed, `fn` threw, or the signal aborted: restore the checkpoint. */
-  rollback(): void | Promise<void>;
-}
+export type { CommandGroupHooks };
 
 // --- The command table ---------------------------------------------------------------------------------------------
 
@@ -543,10 +540,10 @@ export type RunResult<K extends string, O extends StructRunOptions> = K extends 
   : unknown;
 
 /**
- * `plugin.commands`: `@molstar/ui`'s `CommandManager` itself (its `describe` as it is), its `run` typed by the command
- * table, with `group`, a slice 1 `@molstar/ui` addition (the packages design, the `@molstar/ui` additions).
+ * `plugin.commands`: `@molstar/ui`'s `CommandManager` itself (its `describe` as it is), its `run` and `group` typed by
+ * the command table.
  */
-export type StructCommandManager = Omit<CommandManager<StructCommandContext>, 'run'> & {
+export type StructCommandManager = Omit<CommandManager<StructCommandContext>, 'run' | 'group'> & {
   /** Run with given args, no invocation: the menu's checks (params, `when`, `needs`, formats, `check`), then the run. */
   run<K extends string, O extends StructRunOptions = StructRunOptions>(
     id: K,

@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `67b8f5376`
+Branch: `struct-viewer`   Head: `8df5665ef`
 
 ## Where it stands
 
@@ -9,17 +9,22 @@ Re-plan line.
 
 ## In progress
 
-- GROUP (`struct/group`, strong) and ENGINE (`struct/engine`, strong), launched naming `c13c7f48c`.
-- SECSTORE (`struct/secstore`, strong), launched naming `67b8f5376`; merges after CORE.
-- SIZES merged (`b9ac59285`).
+- SECSTORE (`struct/secstore`): wiring onto CORE's hooks (merging `struct-viewer` in; the seam replaced).
+- SCENE (`struct/scene`, strong), launched naming `403328f9e`; merges after CORE (done).
+- MOCK-CORE (`struct/mock-core`, fast): CORE's code-mock amendments.
+- Merged: SIZES (`b9ac59285`), GROUP (`2b94aef06`), ENGINE (`b9168361d`), CORE (`99fb43995`, hot files `8df5665ef`).
+  `struct/spike` and its worktree deleted (Gate 0, 6).
 
 ## Next
 
-1. GROUP's and ENGINE's reviews and merges.
-2. CORE after GROUP's merge; SCENE after ENGINE's.
-3. After SIZES and CORE merge: `struct/spike` and its worktree deleted (Gate 0, 6).
+1. SECSTORE's and SCENE's merges; MOCK-CORE's.
+2. Stage A's fix point (`fixes.md`: three tests red by order at the base, the tooltip hand-off, the refusal's
+   `field`); GATE 1.
 
 ## Followups
+
+- `@molstar/ui`: a `check` refusal cannot name a `field` (`CommandRefusal` has none), so `storage.clear` without
+  `confirm` is `invalid` without `field: 'confirm'` (SECSTORE): a small ui addition, slice-1's fix point.
 
 `packages/struct/TODO.md` does not exist until CORE; carried from slice-0 with their owners:
 

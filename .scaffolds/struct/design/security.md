@@ -104,7 +104,15 @@ interface StructSecurityPolicy {
   already isolates it (CORS, no cookies sent); the harm is reaching what only the opener can reach, so private
   addresses are refused from origins the opener did not type. **Why Node lists hosts**: a server fetching what a file
   names is server-side request forgery.
-- **A redirect is a new read**: its location is judged again by the same origin's policy.
+- **A redirect is a new read**: its location is judged again by the same origin's policy. Until the network port
+  follows hops one by one (slice-2), a read that could be redirected to a refused place is made with `redirect:
+  'error'`, so a redirect fails closed for `url`, `file` and `link` (a browser reports a fetch failure, not
+  `redirect-refused`): a known regression of the app until then.
+- **A private address is refused before the unknown-hosts prompt**: the prompt never unlocks the private network (a
+  prompt that did would invite a file to talk the person into reaching their intranet); `privateNetwork: 'allow'` is
+  the host's.
+- **A location is judged as the reader will read it**: scheme, host and relative-ness come from the parsed location
+  (controls, tabs and line breaks removed first, as a URL parser does), never from the raw text.
 - **`data:` locations** are bounded (`config.security.dataUrlMaxBytes`); `blob:` only for blobs the plugin made (a dropped
   file).
 
@@ -241,8 +249,8 @@ with the status line's actions when it is built. **Precedent**: a browser's mixe
 ## Self-check
 
 The claim: a file's reads are judged as the file's, never the opener's. Negated: a file the person made themselves
-(their own intranet session) is refused its private hosts. The prompt (app) and `privateNetwork: 'allow'` (an
-intranet host) cover it; carried as a tension if people hit it often.
+(their own intranet session) is refused its private hosts. The prompt does not cover it (a private address is refused
+before the prompt); `privateNetwork: 'allow'` (an intranet host) does; carried as a tension if people hit it often.
 
 ## In the specs
 

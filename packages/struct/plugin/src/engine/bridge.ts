@@ -1,0 +1,234 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The engine bridge (plugin › Engine bridge): the only module of the plugin that touches rxjs. It subscribes to the
+// engine's streams and feeds the plugin's own reactive states and streams (`@molstar/core/reactive`); everything else
+// of the plugin reads those, never the engine's streams.
+
+import { type Observable, type ReadonlyState, State, Subject } from '@molstar/core/reactive';
+import type { PluginContext } from '@molstar/plugin/context';
+import type { Subscription } from 'rxjs';
+import { type CodedError, codedError, wrapEngineError } from './errors.js';
+
+/** What one engine state update changed in the data tree: written once per update. */
+export interface EngineDataChange {
+  /** Counts the writes, from 0 (nothing yet). */
+  readonly revision: number;
+  /** Refs of cells made or changed (their object, params or state). */
+  readonly changed: readonly string[];
+  /** Refs of cells removed. */
+  readonly removed: readonly string[];
+}
+
+export interface EngineTask {
+  readonly id: number;
+  readonly label: string;
+  readonly message: string;
+  readonly progress: { readonly current: number; readonly max: number } | 'indeterminate';
+}
+
+export interface EngineLogEntry {
+  readonly level: 'error' | 'warning' | 'info' | 'message';
+  readonly message: string;
+  readonly timestamp: number;
+}
+
+export type EngineCanvasEvent = { readonly kind: 'wake' } | { readonly kind: 'drew' } | { readonly kind: 'backend' };
+
+const NoChange: EngineDataChange = { revision: 0, changed: [], removed: [] };
+
+export class EngineBridge {
+  private readonly subs: Subscription[] = [];
+  private canvasSubs: Subscription[] = [];
+  private readonly listeners = new Set<() => void>();
+  private disposed = false;
+
+  private readonly _data = new State<EngineDataChange>(NoChange);
+  private readonly _updating = new State(false);
+  private readonly _tasks = new State<readonly EngineTask[]>([]);
+  private readonly _log = new Subject<EngineLogEntry>();
+  private readonly _errors = new Subject<CodedError>();
+  private readonly _canvas = new Subject<EngineCanvasEvent>();
+
+  /** Collected while the data tree updates; written as one change when it is done. */
+  private changed = new Set<string>();
+  private removed = new Set<string>();
+  private inUpdate = false;
+
+  /** One write per engine state update (a transaction is one update). */
+  readonly data: ReadonlyState<EngineDataChange> = this._data.asReadonly;
+  /** The engine's data or behavior tree is updating. */
+  readonly updating: ReadonlyState<boolean> = this._updating.asReadonly;
+  /** The engine's tasks reporting progress, by id. */
+  readonly tasks: ReadonlyState<readonly EngineTask[]> = this._tasks.asReadonly;
+  /** Each engine log line. */
+  readonly log: Observable<EngineLogEntry> = this._log.asObservable();
+  /** Engine errors, coded: an error log line (`struct.engine.error`), a cell that failed (`struct.engine.cell-failed`). */
+  readonly errors: Observable<CodedError> = this._errors.asObservable();
+  /** The attached canvas: woken, drew, its backend changed. */
+  readonly canvas: Observable<EngineCanvasEvent> = this._canvas.asObservable();
+
+  constructor(private readonly engine: PluginContext) {
+    const data = engine.state.data;
+
+    this.subs.push(
+      data.behaviors.isUpdating.subscribe((updating) => {
+        this.inUpdate = updating;
+        if (!updating) this.flush();
+      }),
+    );
+    this.subs.push(
+      engine.behaviors.state.isUpdating.subscribe((updating) => {
+        this._updating.set(updating);
+        this.notify();
+      }),
+    );
+    this.subs.push(data.events.cell.created.subscribe((e) => this.touch(e.ref)));
+    this.subs.push(data.events.cell.stateUpdated.subscribe((e) => this.touch(e.ref)));
+    this.subs.push(
+      data.events.cell.removed.subscribe((e) => {
+        this.changed.delete(e.ref);
+        this.removed.add(e.ref);
+        if (!this.inUpdate) this.flush();
+      }),
+    );
+    this.subs.push(data.events.object.updated.subscribe((e) => this.touch(e.ref)));
+
+    this.subs.push(
+      engine.events.log.subscribe((e) => {
+        const entry: EngineLogEntry = { level: e.type, message: e.message, timestamp: +e.timestamp };
+        this._log.next(entry);
+        if (e.type === 'error')
+          this._errors.next(codedError('struct.engine.error', 'The engine reported an error', e.message));
+      }),
+    );
+
+    const tasks = new Map<number, EngineTask>();
+    this.subs.push(
+      engine.events.task.progress.subscribe((e) => {
+        const p = e.progress.root.progress;
+        tasks.set(e.id, {
+          id: e.id,
+          label: p.taskName,
+          message: p.message,
+          progress: p.isIndeterminate ? 'indeterminate' : { current: p.current, max: p.max },
+        });
+        this._tasks.set([...tasks.values()]);
+      }),
+    );
+    this.subs.push(
+      engine.events.task.finished.subscribe((e) => {
+        if (tasks.delete(e.id)) this._tasks.set([...tasks.values()]);
+        this.notify();
+      }),
+    );
+  }
+
+  /** The engine subscriptions this bridge holds open: 0 after `dispose`. */
+  get liveSubscriptions() {
+    let n = 0;
+    for (const s of this.subs) if (!s.closed) n++;
+    for (const s of this.canvasSubs) if (!s.closed) n++;
+    return n;
+  }
+
+  /** Changes collected and not yet written (the data tree is updating). */
+  get pendingWrites() {
+    return this.changed.size + this.removed.size;
+  }
+
+  /** Told after anything settle waits on may have changed (an update ended, a task finished, the canvas drew). */
+  onChange(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  /** Follows the engine's attached canvas (`PluginContext.attachCanvas3d`) until `unfollowCanvas`. */
+  followCanvas() {
+    this.unfollowCanvas();
+    const canvas3d = this.engine.canvas3d;
+    if (!canvas3d || this.disposed) return;
+    this.canvasSubs.push(
+      canvas3d.wake.subscribe(() => {
+        this._canvas.next({ kind: 'wake' });
+        this.notify();
+      }),
+    );
+    this.canvasSubs.push(
+      canvas3d.didDraw.subscribe(() => {
+        this._canvas.next({ kind: 'drew' });
+        this.notify();
+      }),
+    );
+    this.canvasSubs.push(
+      this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next({ kind: 'backend' })),
+    );
+  }
+
+  unfollowCanvas() {
+    for (const s of this.canvasSubs) s.unsubscribe();
+    this.canvasSubs = [];
+  }
+
+  /**
+   * Runs engine work, wrapping what it throws (plugin › Errors): a coded error with `code`, the engine's message as
+   * detail. Errors the plugin coded itself pass through.
+   */
+  async run<T>(code: string, work: () => Promise<T> | T, message?: string): Promise<T> {
+    try {
+      return await work();
+    } catch (e) {
+      throw wrapEngineError(e, code, message);
+    }
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const s of this.subs) s.unsubscribe();
+    this.subs.length = 0;
+    this.unfollowCanvas();
+    this.listeners.clear();
+    this._log.complete();
+    this._errors.complete();
+    this._canvas.complete();
+  }
+
+  private touch(ref: string) {
+    this.changed.add(ref);
+    if (!this.inUpdate) this.flush();
+  }
+
+  private flush() {
+    if (this.changed.size === 0 && this.removed.size === 0) return;
+    const cells = this.engine.state.data.cells;
+    for (const ref of this.changed) {
+      const cell = cells.get(ref);
+      if (cell?.status === 'error') {
+        this._errors.next(
+          codedError(
+            'struct.engine.cell-failed',
+            `'${cell.obj?.label ?? cell.transform.transformer.definition.display.name}' failed`,
+            cell.errorText,
+          ),
+        );
+      }
+    }
+    const change: EngineDataChange = {
+      revision: this._data.value.revision + 1,
+      changed: [...this.changed],
+      removed: [...this.removed],
+    };
+    this.changed = new Set();
+    this.removed = new Set();
+    this._data.set(change);
+    this.notify();
+  }
+
+  private notify() {
+    for (const fn of this.listeners) fn();
+  }
+}

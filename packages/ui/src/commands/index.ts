@@ -46,6 +46,7 @@ export {
   type OpenResult,
 } from './manager.js';
 export { checkFormat } from './format.js';
+export type { GroupOptions, GroupRun, GroupScope } from './group.js';
 export { fuzzyScore, matchPositions, rankBy } from './match.js';
 export { aliases, type CommandMatch, type CommandQuery } from './query.js';
 export { type LazyCommands, type LazyRegistration } from './registry.js';
@@ -68,10 +69,12 @@ export type {
   CommandFormat,
   CommandFormats,
   CommandGroup,
+  CommandGroupHooks,
   CommandMenuItem,
   CommandMenuPrefix,
   CommandOutcome,
   CommandPreset,
+  CommandRefusal,
   CommandResult,
   CommandValue,
   CommandValues,

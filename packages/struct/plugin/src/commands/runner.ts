@@ -1,0 +1,357 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The runner (plugin › Commands › Runner; plugin › History): what every Struct* run passes through between ui's
+// manager and the command. A `commit` run is one engine transaction with a checkpoint, one history step (none when it
+// says `changed: false`, EC-9), restored when it throws or aborts; a group is one checkpoint through the manager's
+// `groupHooks`; runs inside a lane run or a group are part of its step. A `view`, `transient`, `read` or `output` run is
+// checked against what it changed (`config.commands.checkEffects`). The run's origin is the read scope the asset
+// policy judges by (`scope()`), and guards (the link check) refuse a run before it starts.
+
+import type { PluginContext } from '@molstar/plugin/context';
+import type { CommandGroupHooks, CommandRefusal } from '@molstar/ui/commands/types';
+import { type HistoryContext, HistoryModel, type HistoryOrigin } from '@molstar/ui/history/history-model';
+import type { CoreConfig } from '../config.js';
+import type { PendingWork, SettleSource } from '../engine/settle.js';
+import { codeMessage } from '../reporting/codes.js';
+import { codedError, isCodedError, type StructCode } from '../reporting/errors.js';
+import type { StructLog } from '../reporting/log.js';
+import {
+  type Checkpoint,
+  CheckpointBytesPerCell,
+  CheckpointLevels,
+  checkpointPort,
+  type Revision,
+  revisionOf,
+  sameRevision,
+} from './checkpoint.js';
+import type { RunScope, StructCommand, StructCommandContext, StructCommandReturn, StructRunOptions } from './types.js';
+
+/** Refuses a run before it starts (the security part's link check): a refusal fails it with its code. */
+export type RunGuard = (command: StructCommand, options: StructRunOptions) => CommandRefusal | undefined;
+
+/** A run the runner holds: its id (the log's and the events' run id), its command and the scope it reads in. */
+export interface RunFrame {
+  readonly run: number;
+  readonly command: string;
+  readonly scope: RunScope;
+}
+
+export interface RunnerOptions {
+  readonly engine: PluginContext;
+  readonly config: CoreConfig;
+  readonly log: StructLog;
+}
+
+/** The lane's top-level run or group: runs inside it are part of its step. */
+interface Lane extends RunFrame {
+  readonly context: HistoryContext;
+}
+
+export class CommandRunner {
+  readonly history: HistoryModel<Checkpoint>;
+  readonly levels = new CheckpointLevels();
+  readonly #options: RunnerOptions;
+  #guards: RunGuard[] = [];
+  #serial = 0;
+  #lane: Lane | undefined;
+  /** Lane runs started, ever: a check beside the lane reads whether one started while it ran. */
+  #laneEpoch = 0;
+  /** The runs in flight, each with what stops it (the plugin's `dispose`) and its end. */
+  readonly #inFlight = new Map<
+    number,
+    { readonly frame: RunFrame; readonly stop: AbortController; done: Promise<unknown> }
+  >();
+  #gesture: { readonly key: string; readonly end: () => void } | undefined;
+  #group: { readonly finish: (failed: boolean) => void; readonly done: Promise<unknown> } | undefined;
+  #saidDropped = false;
+  #unbound: { unsubscribe(): void } | undefined;
+  #disposed = false;
+
+  constructor(options: RunnerOptions) {
+    this.#options = options;
+    const { config, engine, log } = options;
+    const port = checkpointPort(engine, this.levels, (ms) => {
+      if (ms <= config.history.applyBudgetMs) return;
+      const label = this.history.lastMove.value?.steps[0]?.label ?? '';
+      const code = 'struct.history.slow-step';
+      log.report({ code, severity: 'info', message: codeMessage(code, { label, ms: Math.round(ms) }) });
+    });
+    this.history = new HistoryModel<Checkpoint>(port, {
+      checkpoints: config.history.limit,
+      // Undo stays on whatever a checkpoint costs; only one over every byte allowed is not kept (EC-132).
+      budget: { ms: Number.POSITIVE_INFINITY, bytes: Number.POSITIVE_INFINITY },
+      hardLimit: { ms: Number.POSITIVE_INFINITY, bytes: config.history.maxCheckpointBytes },
+    });
+    this.#bound();
+  }
+
+  /** The manager's `groupHooks`: a group is one checkpoint and one step (plugin › History, Groups). */
+  readonly groupHooks: CommandGroupHooks = {
+    begin: (label) =>
+      new Promise<void>((started, failed) => {
+        let finish!: (failed: boolean) => void;
+        const finished = new Promise<boolean>((r) => {
+          finish = r;
+        });
+        const run = ++this.#serial;
+        const origin: HistoryOrigin = { kind: 'group' };
+        const done = this.history
+          .group(
+            label,
+            origin,
+            (context) =>
+              this.#transaction(async () => {
+                this.#enterLane({ run, command: 'group', scope: { origin: 'host' }, context });
+                started();
+                return { failed: await finished };
+              }),
+            { failed: (v) => v.failed },
+          )
+          .finally(() => this.#leaveLane(run));
+        done.catch(failed);
+        this.#group = { finish, done };
+      }),
+    commit: () => this.#endGroup(false),
+    rollback: () => this.#endGroup(true),
+  };
+
+  /** A guard every run passes first; the returned function removes it. */
+  addGuard(guard: RunGuard): () => void {
+    this.#guards = [...this.#guards, guard];
+    return () => {
+      this.#guards = this.#guards.filter((g) => g !== guard);
+    };
+  }
+
+  /** The scope reads are judged in now: the lane run's (a load's origin), else none (plugin › Commands › Runner). */
+  scope(): RunScope | undefined {
+    return this.#lane?.scope;
+  }
+
+  /** The run reports belong to now: the lane's. */
+  current(): RunFrame | undefined {
+    return this.#lane;
+  }
+
+  /** The runs in flight, as settle's source (`command`). */
+  readonly settleSource: SettleSource = {
+    collect: (out: PendingWork[]) => {
+      for (const f of this.#inFlight.values()) out.push({ kind: 'command', label: f.frame.command });
+    },
+  };
+
+  revision(): Revision {
+    return revisionOf(this.#options.engine, this.levels);
+  }
+
+  /** `def.run` as ui's run: guards, the effect's path, the log of a failure. */
+  wrap(
+    def: StructCommand,
+  ): (
+    args: object,
+    ctx: StructCommandContext,
+    signal: AbortSignal,
+    options?: StructRunOptions,
+  ) => Promise<StructCommandReturn<unknown>> {
+    return (args, ctx, callerSignal, options = {}) => {
+      if (this.#disposed) {
+        return Promise.reject(codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed')));
+      }
+      const run = ++this.#serial;
+      // Its own scope, never the lane's: a run beside the lane reads as who asked for it.
+      const scope: RunScope = options.scope ?? { origin: options.origin ?? 'person' };
+      const frame: RunFrame = { run, command: def.id, scope };
+      const stop = new AbortController();
+      const signal = AbortSignal.any([callerSignal, stop.signal]);
+      // In flight before it starts: a run that ends at once (a guard's refusal) takes itself out in its `finally`.
+      const entry = { frame, stop, done: Promise.resolve() as Promise<unknown> };
+      this.#inFlight.set(run, entry);
+      const done = this.#run(def, args, ctx, signal, options, frame);
+      entry.done = done.catch(() => undefined);
+      return done;
+    };
+  }
+
+  async #run(
+    def: StructCommand,
+    args: object,
+    ctx: StructCommandContext,
+    signal: AbortSignal,
+    options: StructRunOptions,
+    frame: RunFrame,
+  ): Promise<StructCommandReturn<unknown>> {
+    const run = frame.run;
+    {
+      try {
+        for (const guard of this.#guards) {
+          const refusal = guard(def, options);
+          if (refusal) throw codedError(refusal.code, refusal.message, undefined, undefined, refusal.data);
+        }
+        if (def.effect === 'commit') return await this.#commit(def, args, ctx, signal, options, frame);
+        if (def.effect === 'history') return await def.run(args, ctx, signal, options);
+        return await this.#beside(def, args, ctx, signal, options);
+      } catch (e) {
+        if (!signal.aborted) {
+          const code = isCodedError(e) && e.code.startsWith('struct.') ? (e.code as StructCode) : undefined;
+          this.#options.log.write({
+            text: e instanceof Error ? e.message : String(e),
+            kind: 'error',
+            source: def.id.split('.')[0],
+            context: { command: def.id, run },
+            ...(code ? { code } : {}),
+            ...(isCodedError(e) && e.detail ? { detail: e.detail } : {}),
+          });
+        }
+        throw e;
+      } finally {
+        this.#inFlight.delete(run);
+        this.#options.log.endRun(run);
+      }
+    }
+  }
+
+  /**
+   * Stops what is in flight (plugin › Lifecycle): new runs are refused, an open group ends as failed (its checkpoint
+   * restored), every running run is aborted; resolves once they all settled.
+   */
+  async stop(): Promise<void> {
+    this.#disposed = true;
+    const group = this.#group;
+    this.#group = undefined;
+    group?.finish(true);
+    const running = [...this.#inFlight.values()];
+    for (const r of running) r.stop.abort(codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed')));
+    await Promise.allSettled([group?.done, ...running.map((r) => r.done)]);
+  }
+
+  async dispose(): Promise<void> {
+    await this.stop();
+    this.#gesture?.end();
+    this.#guards = [];
+    this.#unbound?.unsubscribe();
+    this.history.dispose();
+  }
+
+  async #commit(
+    def: StructCommand,
+    args: object,
+    ctx: StructCommandContext,
+    signal: AbortSignal,
+    options: StructRunOptions,
+    frame: RunFrame,
+  ): Promise<StructCommandReturn<unknown>> {
+    const within = this.#lane?.context;
+    const origin: HistoryOrigin = { kind: options.origin ?? 'person' };
+    let historyOrigin = origin;
+    if (!within) {
+      // A gesture's runs with one coalescing key are one step, its checkpoint taken at the first (EC-134).
+      const key =
+        options.gesture !== undefined && def.coalesce !== undefined ? `${options.gesture}|${def.coalesce}` : undefined;
+      if (this.#gesture && this.#gesture.key !== key) {
+        this.#gesture.end();
+        this.#gesture = undefined;
+      }
+      if (key) {
+        historyOrigin = { kind: origin.kind, turn: key };
+        if (!this.#gesture) this.#gesture = { key, end: this.history.beginGroup(def.title, historyOrigin) };
+      }
+    }
+    const outcome = await this.history.run(
+      def.title,
+      historyOrigin,
+      (context) => {
+        if (within) return def.run(args, ctx, signal, options);
+        return this.#transaction(async () => {
+          this.#enterLane({ ...frame, context });
+          try {
+            return await def.run(args, ctx, signal, options);
+          } finally {
+            this.#leaveLane(frame.run);
+          }
+        });
+      },
+      { ...(within ? { within } : {}), changed: (r) => r.changed !== false },
+    );
+    return outcome.value;
+  }
+
+  /** A run beside the lane: what it changed checked against its effect (development builds). */
+  async #beside(
+    def: StructCommand,
+    args: object,
+    ctx: StructCommandContext,
+    signal: AbortSignal,
+    options: StructRunOptions,
+  ): Promise<StructCommandReturn<unknown>> {
+    const check = this.#options.config.commands.checkEffects && !this.#lane;
+    const epoch = this.#laneEpoch;
+    const before = check ? this.revision() : undefined;
+    const result = await def.run(args, ctx, signal, options);
+    // A lane run that started meanwhile changes the document itself: nothing to say about this run.
+    if (before && !this.#lane && epoch === this.#laneEpoch && !sameRevision(before, this.revision())) {
+      const code = 'struct.command.effect';
+      this.#options.log.report(
+        { code, severity: 'warning', message: codeMessage(code, { id: def.id, effect: def.effect }), source: def.id },
+        { command: def.id },
+      );
+    }
+    return result;
+  }
+
+  /** One engine transaction: the engine's updates inside it are one (its own revert on a throw, then the checkpoint). */
+  #transaction<T>(work: () => Promise<T>): Promise<T> {
+    const { engine } = this.#options;
+    let value!: T;
+    return engine
+      .runTask(
+        engine.state.data.transaction(
+          async () => {
+            value = await work();
+          },
+          { rethrowErrors: true },
+        ),
+      )
+      .then(() => value);
+  }
+
+  #enterLane(lane: Lane) {
+    this.#laneEpoch++;
+    this.#lane = lane;
+  }
+
+  #leaveLane(run: number) {
+    if (this.#lane?.run === run) this.#lane = undefined;
+  }
+
+  async #endGroup(failed: boolean) {
+    const group = this.#group;
+    this.#group = undefined;
+    if (!group) return;
+    group.finish(failed);
+    await group.done;
+  }
+
+  /**
+   * `config.history.maxCheckpointBytes` over every kept checkpoint (EC-132): the latest checkpoint's size for each, so
+   * past the bytes the window shrinks (the oldest steps "Too old to undo"), said once, and grows back when it fits.
+   */
+  #bound() {
+    const { config, log, engine } = this.#options;
+    this.#unbound = this.history.steps.subscribe(() => {
+      const each = engine.state.data.cells.size * CheckpointBytesPerCell;
+      const fits = each > 0 ? Math.max(1, Math.floor(config.history.maxCheckpointBytes / each)) : config.history.limit;
+      const kept = Math.min(config.history.limit, fits);
+      if (kept === this.history.limits.checkpoints) return;
+      this.history.setLimits({ checkpoints: kept });
+      if (kept < config.history.limit && !this.#saidDropped) {
+        this.#saidDropped = true;
+        const code = 'struct.history.checkpoints-dropped';
+        log.report({ code, severity: 'warning', message: codeMessage(code, { kept }) });
+      }
+    });
+  }
+}

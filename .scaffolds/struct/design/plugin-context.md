@@ -308,7 +308,7 @@ interface SettleOptions {
 interface SettleResult { settled: boolean; pending: readonly PendingWork[] }   // what was still running, by kind and label
 ```
 
-A timeout names what is still pending (a task's label, a lazy part, an engine update).
+A timeout names what is still pending (a task's label, a lazy part, an engine update, an engine command by name, a scheduled timer).
 
 ### Commands and undo
 

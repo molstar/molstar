@@ -211,7 +211,7 @@ Budgets from [plugin-context.md](../../design/plugin-context.md) (Performance) u
 | `@molstar/ui`'s headless models, gzipped | `node packages/ui/_measure/sizes.mjs` (SIZES) | GROUP ≤ +2 kB; no other lane grows it | A |
 | the seq viewer, default | `node packages/seq/_measure/sizes.mjs --only viewer.ts` | its bound, green (SIZES); not grown after | A |
 | `@molstar/struct-plugin` minimal / default over the engine, gzipped | `node packages/struct/_measure/sizes.mjs` (SIZES; CORE adds the plugin's entries) | ≤ +120 kB / ≤ +350 kB | A, every wave |
-| startup, the cold process | `pnpm test:medium packages/struct/plugin/src/_test/startup`; bound `pnpm test:heavy packages/struct/plugin/src/_test/startup` | ≤ 1.5× bare and ≤ 400 ms | A (CORE), 3 |
+| startup, the cold process | `pnpm test:heavy packages/struct/plugin/src/_test/startup` (its quick representative: lifecycle creates both specs) | ≤ 1.5× bare and ≤ 400 ms | A (CORE), 3 |
 | heap after startup | `pnpm test:heavy packages/struct/plugin/src/_test/startup` (heap guard) | ≤ bare + 15 MB | A (CORE), 3 |
 | checkpoint at 10,000 cells | `pnpm test:heavy packages/struct/plugin/src/_test/checkpoint` | ≤ 50 ms, ≤ 20 MB retained | A (CORE) |
 | bridge coalescing; subscriptions | `pnpm test:unit packages/struct/plugin/src/engine` | one model write per update; 0 after dispose | A (ENGINE) |
@@ -298,3 +298,6 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
   commands.md (Running from a host or a test; Results and errors) and GROUP's brief; 5 in CORE's and ENGINE's briefs;
   6: `struct/spike` and its worktree deleted once SIZES and CORE merge; 7, 8 in SIZES's brief; 9: SEL and HOVER split,
   VOLPART whole; 10: no walking skeleton; 11: the loop's merge step moves a design out of `pending`.
+- 2026-11-25, CORE's review: the startup test builds bundles and spawns processes, so it is heavy (the root
+  `AGENTS.md`'s lanes), with a quick representative (lifecycle creates the minimal and default specs); the
+  Measurements row's lane follows.

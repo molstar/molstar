@@ -511,6 +511,110 @@
       }
     },
     {
+      "includes": ["packages/struct/**", "!packages/struct/plugin/src/engine/bridge.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["rxjs", "rxjs/**"],
+                    "message": "rxjs only in src/engine/bridge.ts (plugin, Engine bridge)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/struct/plugin/**", "!packages/struct/plugin/src/engine/bridge.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["rxjs", "rxjs/**"],
+                    "message": "rxjs only in src/engine/bridge.ts (plugin, Engine bridge)."
+                  },
+                  {
+                    "group": [
+                      "@molstar/ui/dom",
+                      "@molstar/ui/dom/**",
+                      "@molstar/ui/shell",
+                      "@molstar/ui/shell/**",
+                      "@molstar/ui/stage",
+                      "@molstar/ui/stage/**",
+                      "@molstar/ui/components/**",
+                      "@molstar/ui/react",
+                      "@molstar/ui/react/**",
+                      "@molstar/ui/elements/**",
+                      "**/*.tsx",
+                      "@molstar/plugin-ui",
+                      "@molstar/plugin-ui/**",
+                      "@molstar/struct-viewer",
+                      "@molstar/struct-viewer/**"
+                    ],
+                    "message": "The plugin is headless: @molstar/ui's headless models only, no views (plugin, Packages)."
+                  },
+                  {
+                    "group": ["@molstar/seqx-viewer", "@molstar/seqx-viewer/**"],
+                    "message": "Only seqx-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/struct/plugin/src/engine/bridge.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/ui/dom",
+                      "@molstar/ui/dom/**",
+                      "@molstar/ui/shell",
+                      "@molstar/ui/shell/**",
+                      "@molstar/ui/stage",
+                      "@molstar/ui/stage/**",
+                      "@molstar/ui/components/**",
+                      "@molstar/ui/react",
+                      "@molstar/ui/react/**",
+                      "@molstar/ui/elements/**",
+                      "**/*.tsx",
+                      "@molstar/plugin-ui",
+                      "@molstar/plugin-ui/**",
+                      "@molstar/struct-viewer",
+                      "@molstar/struct-viewer/**"
+                    ],
+                    "message": "The plugin is headless: @molstar/ui's headless models only, no views (plugin, Packages)."
+                  },
+                  {
+                    "group": ["@molstar/seqx-viewer", "@molstar/seqx-viewer/**"],
+                    "message": "Only seqx-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/ai/src/threads/**", "!packages/ai/src/threads/**/_test/**"],
       "linter": {
         "rules": {

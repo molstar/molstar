@@ -1,0 +1,19 @@
+# Struct\*: packages/struct
+
+Struct\* is the structure module: a headless plugin over the Mol\* engine, its default UI and the app that composes
+them. Its development scaffold is [.scaffolds/struct](../../.scaffolds/struct/AGENTS.md) (agent context, never cited by
+code: code and specs cite the packages' `_spec/` sections).
+
+| Package                             | What                                                                                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `plugin` (`@molstar/struct-plugin`) | the headless plugin: the engine layer, features and extensions, commands as undoable steps, `plugin.api`, the log, security and stores ([_spec](plugin/_spec/README.md)) |
+| `storybook` (private)               | the design pages, the mocks and the code mocks (the public API as types)                                                                                                 |
+| `_measure`                          | the bundle sizes (`node packages/struct/_measure/sizes.mjs`, `pnpm -C packages/struct/plugin size`)                                                                      |
+
+- **Tests build plugins only through `@molstar/struct-plugin/testing`** (`testStructPlugin()`, fixture assets, a manual
+  clock): no network, no real timers but `settle()`'s.
+- **A typed command adds its probes** to `plugin/src/_test/api-types.ts` (`@ts-expect-error` on a wrong call), checked
+  by `tsc -b`.
+- **A new code joins `plugin/src/reporting/codes.ts`** and the spec's catalog; a test asserts it.
+- **rxjs only in `plugin/src/engine/bridge.ts`**; the plugin imports no view layer (`biome.json` enforces both).
+- **Open items** are [TODO.md](TODO.md).

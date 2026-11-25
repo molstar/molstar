@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Struct*'s bundle sizes (plugin-context.md, Performance: the bundle budget; slice-0's measurements.md), in the shape of
-// Seq*'s `packages/seq/_measure/sizes.mjs` and ported from the slice-0 spike's `measure-bundle.mjs`: each entry of this
+// Struct*'s bundle sizes (the plugin's budget: at most +120 kB minimal and +350 kB default gzipped over the engine), in
+// the shape of Seq*'s `packages/seq/_measure/sizes.mjs` and ported from the slice-0 spike's `measure-bundle.mjs`: each entry of this
 // folder bundled for the browser, minified, ESM, split, production, from the sources (the `molstar-src` condition);
 // what loads before any dynamic import is measured, minified and gzipped (level 9), with the largest contributors by
 // folder.
@@ -21,7 +21,8 @@
 //   bundle budget). A row whose entry does not exist yet reads "not built" and is not a failure.
 //
 // The entries sit outside any package, so `@molstar/*` is resolved from a package that depends on the engine
-// (`packages/plugin/headless`), then from the importer's own folder.
+// (`packages/plugin/headless`), `@molstar/struct-plugin` from its own package (its exports, by name), then from the
+// importer's own folder.
 
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
@@ -32,6 +33,7 @@ import { gzipSync } from 'node:zlib';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../../..');
 const resolveFrom = join(root, 'packages/plugin/headless');
+const pluginDir = join(root, 'packages/struct/plugin');
 const args = process.argv.slice(2);
 const top = Number(args[args.indexOf('--top') + 1]) || 12;
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
@@ -60,7 +62,9 @@ const resolveWorkspace = {
   setup(b) {
     b.onResolve({ filter: /^@molstar\// }, async (a) => {
       if (a.pluginData?.skip) return;
-      const r = await b.resolve(a.path, { resolveDir: resolveFrom, kind: a.kind, pluginData: { skip: true } });
+      const from =
+        a.path === '@molstar/struct-plugin' || a.path.startsWith('@molstar/struct-plugin/') ? pluginDir : resolveFrom;
+      const r = await b.resolve(a.path, { resolveDir: from, kind: a.kind, pluginData: { skip: true } });
       return r.errors.length
         ? b.resolve(a.path, { resolveDir: a.resolveDir, kind: a.kind, pluginData: { skip: true } })
         : r;

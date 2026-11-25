@@ -7,7 +7,7 @@
 
 import { produce } from '@molstar/core/util/produce';
 import { List } from 'immutable';
-import { merge, Subscription } from 'rxjs';
+import { merge, type Observable, Subscription } from 'rxjs';
 import { debounceTime, filter, take, throttleTime } from 'rxjs/operators';
 import {
   Canvas3D,
@@ -46,7 +46,7 @@ import { ParticleRepresentationRegistry } from '@molstar/graphics/repr/particles
 import { StructureRepresentationRegistry } from '@molstar/graphics/repr/structure/registry';
 import { VolumeRepresentationRegistry } from '@molstar/graphics/repr/volume/registry';
 import { StateTransform } from '@molstar/core/state';
-import { RuntimeContext, Scheduler, Task } from '@molstar/core/task';
+import { RuntimeContext, Task } from '@molstar/core/task';
 import { ColorTheme } from '@molstar/graphics/theme/color';
 import { SizeTheme } from '@molstar/graphics/theme/size';
 import type { ThemeRegistryContext } from '@molstar/graphics/theme/theme';
@@ -77,6 +77,11 @@ import { setSaccharideCompIdMapType } from '@molstar/model/model/structure/struc
 import { DragAndDropManager } from '@molstar/plugin/state/manager/drag-and-drop';
 import { ErrorContext } from '@molstar/core/util/error-context';
 import { PluginContainer } from '@molstar/plugin/container';
+import { PluginPendingWork } from '@molstar/plugin/util/pending-work';
+import {
+  addRepresentationsToCanvas,
+  removeRepresentationsFromCanvas,
+} from '@molstar/plugin/behavior/static/representation';
 import type { Volume } from '@molstar/model/model/volume';
 
 export type PluginInitializedState = { kind: 'no' } | { kind: 'yes' } | { kind: 'error'; error: any };
@@ -99,6 +104,8 @@ export class PluginContext {
   };
 
   protected subs: Subscription[] = [];
+  /** What follows the attached canvas's streams: ended when it is detached (`detachCanvas3d`). */
+  private canvasSubs: Subscription[] = [];
   private initCanvas3dPromiseCallbacks: [res: () => void, rej: (err: any) => void] = [() => {}, () => {}];
   private _isInitialized = false;
   private initializedPromiseCallbacks: [res: () => void, rej: (err: any) => void] = [() => {}, () => {}];
@@ -107,11 +114,18 @@ export class PluginContext {
   private container: PluginContainer | undefined = void 0;
   private ev = RxEventHelper.create();
 
+  /**
+   * The work the engine started and has not finished outside its state updates (tasks, commands, the focus
+   * representation's and volume streaming's updates, scheduled immediates and timers): what a host waits on to know the
+   * engine is idle, with `behaviors.state.isUpdating` and the canvas's `isIdle`.
+   */
+  readonly pendingWork = new PluginPendingWork();
   readonly config = new PluginConfigManager(this.spec.config); // needed to init state
   readonly state = new PluginState(this);
-  readonly commands = new PluginCommandManager();
+  readonly commands = new PluginCommandManager(this.pendingWork);
 
   private canvas3dInit = this.ev.behavior<boolean>(false);
+  private canvas3dAttached = this.ev.behavior<Canvas3D | undefined>(undefined);
   readonly behaviors = {
     state: {
       isAnimating: this.ev.behavior<boolean>(false),
@@ -158,6 +172,12 @@ export class PluginContext {
         filter((v) => !!v),
         take(1),
       ),
+      /**
+       * The canvas attached now, `undefined` while none is: each canvas attached (`initViewer`, `attachCanvas3d`, again
+       * after `detachCanvas3d`). A behavior that follows the canvas (its camera) follows this, not `initialized`, which
+       * tells only the first.
+       */
+      attached: this.canvas3dAttached as Observable<Canvas3D | undefined>,
     },
   } as const;
 
@@ -166,18 +186,14 @@ export class PluginContext {
   });
 
   /**
-   * A canvas set by a subclass itself (not `initViewer`'s, e.g. a headless one): told as initialized, so what waits for
-   * it (`behaviors.canvas3d.initialized`, `canvas3dInitialized`: a behavior following the camera) does
-   */
-  /**
    * What the canvas reports as failed, told the user (the log: a UI's notifications): GPU memory not got, a
    * representation the canvas updated itself (a new graphics context) failing, by the cell that owns it where one
    * does (not its cell's error: its update was not the state's)
    */
   private logCanvas3dFailures() {
     const canvas3d = this.canvas3d!;
-    this.subs.push(canvas3d.outOfMemory.subscribe((message) => this.log.error(message)));
-    this.subs.push(
+    this.canvasSubs.push(canvas3d.outOfMemory.subscribe((message) => this.log.error(message)));
+    this.canvasSubs.push(
       canvas3d.representationFailed.subscribe(({ repr, error }) => {
         let name = repr.label;
         for (const cell of this.state.data.cells.values()) {
@@ -192,10 +208,96 @@ export class PluginContext {
     );
   }
 
+  /**
+   * A canvas set by a subclass itself (not `initViewer`'s, e.g. a headless one) or attached: told as initialized, so
+   * what waits for it (`behaviors.canvas3d.initialized`, `.attached`, `canvas3dInitialized`) does
+   */
   protected canvas3dReady() {
     this.logCanvas3dFailures();
     this.canvas3dInit.next(true);
-    Scheduler.setImmediate(() => this.initCanvas3dPromiseCallbacks[0]());
+    this.canvas3dAttached.next(this.canvas3d);
+    this.pendingWork.schedule('canvas initialized', () => this.initCanvas3dPromiseCallbacks[0]());
+  }
+
+  /**
+   * Attaches a canvas made outside `initViewer` (a headless renderer, a host's own context), before or after a load:
+   * the representations that exist are added to it, so a canvas attached after a load draws the scene. Its streams
+   * (interaction, input, failures) are followed until `detachCanvas3d`. The animation loop is not started: a host
+   * without frames (Node) drives it through `animationLoop.tick`, others call `animationLoop.start()`.
+   */
+  attachCanvas3d(canvas3d: Canvas3D, canvas3dContext: Canvas3DContext) {
+    if (this.disposed) throw new Error('Cannot attach a canvas to a disposed context');
+    if (this.canvas3d) throw new Error('A canvas is already attached: detach it first');
+    (this.canvas3dContext as Canvas3DContext | undefined) = canvas3dContext;
+    (this.canvas3d as Canvas3D | undefined) = canvas3d;
+    try {
+      // a DOM context (a canvas element) can take screenshots; a headless one has its renderer's images
+      if (canvas3dContext.canvas) {
+        (this.helpers.viewportScreenshot as ViewportScreenshotHelper) = new ViewportScreenshotHelper(this);
+      }
+      this.followCanvas3d();
+      this.canvas3dReady();
+      addRepresentationsToCanvas(this);
+    } catch (e) {
+      // nothing half attached: the canvas is the caller's again, the scene as it was
+      this.detachCanvas3d();
+      throw e;
+    }
+  }
+
+  /**
+   * Detaches the canvas, keeping the scene: its representations are removed from it (not destroyed) and its streams no
+   * longer followed; the loop stops. Returns the canvas and its context, not disposed: they are the caller's (a canvas
+   * of `initViewer` is disposed with the plugin unless detached). Attaching again (`attachCanvas3d`) draws the scene.
+   */
+  detachCanvas3d(): { canvas3d: Canvas3D; canvas3dContext: Canvas3DContext | undefined } | undefined {
+    const canvas3d = this.canvas3d;
+    if (!canvas3d) return undefined;
+    const canvas3dContext = this.canvas3dContext;
+    this.animationLoop.stop();
+    this.animationLoop.unfollowWake();
+    for (const s of this.canvasSubs) s.unsubscribe();
+    this.canvasSubs = [];
+    removeRepresentationsFromCanvas(this, canvas3d);
+    (this.canvas3d as Canvas3D | undefined) = undefined;
+    (this.canvas3dContext as Canvas3DContext | undefined) = undefined;
+    (this.helpers.viewportScreenshot as ViewportScreenshotHelper | undefined) = undefined;
+    this.canvas3dInit.next(false);
+    this.canvas3dAttached.next(undefined);
+    return { canvas3d, canvas3dContext };
+  }
+
+  /** Forwards the attached canvas's interaction and input to the plugin's behaviors, and logs its context changes. */
+  private followCanvas3d() {
+    const canvas3d = this.canvas3d!;
+    this.canvasSubs.push(
+      canvas3d.interaction.click.subscribe((e) => {
+        // a tool's own representations' clicks are its own (`InteractivityManager.clickOwners`)
+        if (!this.managers.interactivity?.clickOwners.owns(e.current.repr)) this.behaviors.interaction.click.next(e);
+      }),
+    );
+    this.canvasSubs.push(canvas3d.interaction.drag.subscribe((e) => this.behaviors.interaction.drag.next(e)));
+    this.canvasSubs.push(canvas3d.interaction.hover.subscribe((e) => this.behaviors.interaction.hover.next(e)));
+    this.canvasSubs.push(
+      canvas3d.input.resize
+        .pipe(debounceTime(50), throttleTime(100, undefined, { leading: false, trailing: true }))
+        .subscribe(() => this.handleResize()),
+    );
+    this.canvasSubs.push(canvas3d.input.keyDown.subscribe((e) => this.behaviors.interaction.key.next(e)));
+    this.canvasSubs.push(canvas3d.input.keyUp.subscribe((e) => this.behaviors.interaction.keyReleased.next(e)));
+    this.canvasSubs.push(
+      canvas3d.xr.isPresenting.subscribe((e) => this.log.info(`WebXR ${e ? 'enabled' : 'disabled'}`)),
+    );
+    this.canvasSubs.push(canvas3d.xr.requestFailed.subscribe((e) => this.log.error(`WebXR request failed: ${e}`)));
+    this.canvasSubs.push(
+      canvas3d.contextChanged.subscribe(({ reason }) => {
+        const backend = this.canvas3d?.graphics.capabilities.backend;
+        if (reason === 'fallback') this.log.warn(`Graphics context lost, continuing with ${backend}`);
+        else if (reason === 'restore') this.log.info(`Graphics context restored (${backend})`);
+        else this.log.info(`Graphics backend: ${backend}`);
+        this.events.canvas3d.backendChanged.next(void 0);
+      }),
+    );
   }
 
   readonly initialized = new Promise<void>((res, rej) => {
@@ -282,7 +384,7 @@ export class PluginContext {
     lociLabels: void 0 as any as LociLabelManager,
     toast: new PluginToastManager(this),
     asset: this.assetManager.manager,
-    task: new TaskManager(),
+    task: new TaskManager(this.pendingWork),
     markdownExtensions: new MarkdownExtensionManager(this),
     dragAndDrop: new DragAndDropManager(this),
   } as const;
@@ -443,6 +545,7 @@ export class PluginContext {
       (this.canvas3dContext as Canvas3DContext) = canvas3dContext;
       (this.canvas3d as Canvas3D) = Canvas3D.create(this.canvas3dContext!);
       this.canvas3dInit.next(true);
+      this.canvas3dAttached.next(this.canvas3d);
       let props = this.spec.canvas3d;
 
       const backgroundColor = Color(0xfcfbf9);
@@ -460,46 +563,20 @@ export class PluginContext {
       this.animationLoop.start();
       (this.helpers.viewportScreenshot as ViewportScreenshotHelper) = new ViewportScreenshotHelper(this);
 
-      this.subs.push(
-        this.canvas3d!.interaction.click.subscribe((e) => {
-          // a tool's own representations' clicks are its own (`InteractivityManager.clickOwners`)
-          if (!this.managers.interactivity?.clickOwners.owns(e.current.repr)) this.behaviors.interaction.click.next(e);
-        }),
-      );
-      this.subs.push(this.canvas3d!.interaction.drag.subscribe((e) => this.behaviors.interaction.drag.next(e)));
-      this.subs.push(this.canvas3d!.interaction.hover.subscribe((e) => this.behaviors.interaction.hover.next(e)));
-      this.subs.push(
-        this.canvas3d!.input.resize.pipe(
-          debounceTime(50),
-          throttleTime(100, undefined, { leading: false, trailing: true }),
-        ).subscribe(() => this.handleResize()),
-      );
-      this.subs.push(this.canvas3d!.input.keyDown.subscribe((e) => this.behaviors.interaction.key.next(e)));
-      this.subs.push(this.canvas3d!.input.keyUp.subscribe((e) => this.behaviors.interaction.keyReleased.next(e)));
-      this.subs.push(
-        this.canvas3d!.xr.isPresenting.subscribe((e) => this.log.info(`WebXR ${e ? 'enabled' : 'disabled'}`)),
-      );
-      this.subs.push(this.canvas3d!.xr.requestFailed.subscribe((e) => this.log.error(`WebXR request failed: ${e}`)));
+      this.followCanvas3d();
       this.logCanvas3dFailures();
       this.subs.push(this.layout.events.updated.subscribe(() => requestAnimationFrame(() => this.handleResize())));
-      this.subs.push(
-        this.canvas3d!.contextChanged.subscribe(({ reason }) => {
-          const backend = this.canvas3d?.graphics.capabilities.backend;
-          if (reason === 'fallback') this.log.warn(`Graphics context lost, continuing with ${backend}`);
-          else if (reason === 'restore') this.log.info(`Graphics context restored (${backend})`);
-          else this.log.info(`Graphics backend: ${backend}`);
-          this.events.canvas3d.backendChanged.next(void 0);
-        }),
-      );
 
       this.handleResize();
+      // a viewer made after a load draws what is there
+      addRepresentationsToCanvas(this);
 
-      Scheduler.setImmediate(() => this.initCanvas3dPromiseCallbacks[0]());
+      this.pendingWork.schedule('canvas initialized', () => this.initCanvas3dPromiseCallbacks[0]());
       return true;
     } catch (e) {
       this.log.error('' + e);
       console.error(e);
-      Scheduler.setImmediate(() => this.initCanvas3dPromiseCallbacks[1](e));
+      this.pendingWork.schedule('canvas initialization failed', () => this.initCanvas3dPromiseCallbacks[1](e));
       return false;
     }
   }
@@ -584,6 +661,8 @@ export class PluginContext {
       s.unsubscribe();
     }
     this.subs = [];
+    for (const s of this.canvasSubs) s.unsubscribe();
+    this.canvasSubs = [];
 
     this.layout.dispose();
     this.managers.markdownExtensions.audio.dispose();
@@ -607,6 +686,7 @@ export class PluginContext {
     this.unmount();
     this.container = undefined;
     (this.customState as any) = {};
+    this.pendingWork.dispose();
 
     this.disposed = true;
   }
