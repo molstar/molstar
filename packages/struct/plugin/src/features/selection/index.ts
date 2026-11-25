@@ -22,7 +22,7 @@ import {
   type SelectionOp,
   StructSelectionModel,
 } from '../../selection/model.js';
-import { selectionGenerated } from '../../commands/menu-selection.js';
+import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
 import type { Granularity, Ref, Target, TargetInput } from '../../selection/types.js';
@@ -460,6 +460,7 @@ export const Selection: StructFeature = {
     return { selection };
   },
   commands: selectionCommands,
+  generated: SelectionGenerated,
   init(ctx) {
     const selection = ctx.models.selection;
     const offs = [

@@ -393,35 +393,43 @@ coded error's `code`, with its `data`), cataloged in plugin › Codes. A need mi
 
 The command menu's model, DOM-free; `@molstar/ui`'s `CommandMenu` draws it (`src/commands/menu*.ts`).
 
-- **The formats port** is the manager's (`menuFormats`): `target` built in (the target reader: the live words, named
-  selections, the composed keywords by fuzzy match, two addresses to fill on an empty field; a text the reader refuses,
-  a broken query with its position, is `invalid` on its field, for `run` and the sentence alike), then each part's
-  `menu.formats`; a name twice fails creation (`struct.compose.duplicate-format`). Why one port: `run` checks what the
-  sentence completes.
-- **Groups** are the parts' `groups`, registered as a lazy contribution (`MenuGroups`) after every part's own: a group
-  is shown only while it holds `groupMin` commands at any depth (3, the viewer's `menu.groupMin`; 0 shows all), made
-  again on the next read after the commands change; a smaller group's commands browse as ungrouped ones. A group with a
-  shared argument always stays (its argument needs it).
+- **What the plugin keeps** (`MenuHost`, small): the parts the menu reads (the composed ones, then a lazy one as it
+  loads), the formats port's slot, the groups. A format named twice fails creation, or the lazy part's load
+  (`struct.compose.duplicate-format`). Before a menu model exists every group is registered as declared and the port is
+  empty: a host's `run` relies on each command's `check` (target commands read their targets there).
 - **`createStructMenu(plugin, { groupMin?, prefixes?, forms? })`** (`@molstar/struct-plugin/commands/menu`, apart from
-  the main entry): the prefixes, the parts' `menu.prefixes(ctx)` then the host's, a char once (a later one
-  `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out); a command's own form by id, opaque
-  (the viewer's view), found only while its command is registered; `dispose` puts the groups' minimum back.
+  the main entry, so a host that draws no menu carries none of it). The first one installs the formats port
+  (`menuFormats`: `target` built in, read by the target reader: live words, named selections, the composed keywords by
+  fuzzy match, two addresses to fill on an empty field; a text the reader refuses, a broken query with its position, is
+  `invalid` on its field for `run` and the sentence alike; then each part's `menu.formats`) and the shown groups
+  (`MenuGroups`, a lazy contribution after every part's own: a group only while it holds `groupMin` commands at any
+  depth, 3, the viewer's `menu.groupMin`, 0 all; made again on the next read after the commands change; a smaller
+  group's commands browse as ungrouped ones; a group with a shared argument always stays). Each menu holds its
+  `groupMin` until `dispose`, the latest still held applying. Its prefixes: the parts' `menu.prefixes(ctx)` then the
+  host's, a char once (a later one `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out), read
+  again when a lazy part loads; a command's own form by id, opaque (the viewer's view), found only while its command is
+  registered.
 
 ### Generated
 
-Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), through `@molstar/ui`'s lazy commands: a
-part registers a source in `init` (`ctx.generated.register({ prefixes, make, groups? })`, then `stale()` when what it
-reads changed); `make` runs on the next read that needs them (`query`, `children`, a `get` of an id they may hold, a
-run), never per change, and returns `undefined` when its ids did not change.
+Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), through `@molstar/ui`'s lazy commands.
 
-- **Declared prefixes** (`<base>.<kind>`): an id under one is accepted before anything is made (EC-10): a key or a
-  binding naming it is not reported missing (`hasCommand`), and an override `<owner>.command.<id>` passes creation when
-  its owner declared the prefix, applied when the command is made (`null` leaves it out).
-- **Their groups** join the parts' (Menu: shown from `groupMin` commands).
+- **Prefixes are declared statically** (`StructFeature.generated`, a lazy stub's `generated`): `{ prefix, key? }`,
+  `<base>.<kind>` and the shape of a key. An id under one with a key of that shape is accepted before anything is made,
+  before `init`, before a lazy part loads (EC-10): a key or a binding naming it is not reported missing (`hasCommand`),
+  an override `<owner>.command.<id>` passes creation when its owner declared the prefix, applied when the command is
+  made (`null` leaves it out). A typo of the base, or a key of another shape, is reported (EC-390); a well-shaped key
+  the data lacks (`selection.set.chain.Z`) cannot be known before `make` and is accepted.
+- **Ownership**: an override of an id another part registers fails creation (`struct.compose.unknown-override`); a
+  prefix over another part's registered command fails it too (`struct.compose.duplicate-command`, both owners); a
+  source's id outside its owner's prefixes is left out.
+- **Sources** (`ctx.generated.register({ make, groups? })`, `stale()` when what it reads changed; `dispose` takes its
+  groups away): `make` runs on the next read that needs them (`query`, `children`, a `get` of an id they may hold, a
+  run), never per change, and returns `undefined` when nothing it lists changed. Their groups join the parts'.
 - **The selection's**: `selection.set.chain.<auth id>` and `selection.set.entity.<id>` for the current structures, in
   Select › By chain, By entity; each runs `selection.set` with an expression of its chain or entity (an id a text would
-  misread, `AA` or `1`, selects what it names), `view` and `safe` as `selection.set`. They enter the conformance suite
-  as any command.
+  misread, `AA` or `1`, selects what it names), `view` and `safe` as `selection.set`; made again when the ids or the
+  entities' descriptions change. They enter the conformance suite as any command.
 
 ### Links
 
@@ -563,23 +571,31 @@ is an address form: `all`, `selection` (the live selection, read at run time), `
 
 ### Tasks
 
-`plugin.models.tasks` (`StructTasksModel`, `src/models/tasks.ts`): what is running, `byId` (a keyed state), `list` in
-start order, `busy`, `children(id)`, `cancel(id)`; never a history step.
+`plugin.models.tasks` (`StructTasksModel`, `src/models/tasks.ts`) is a read-only facade: `byId` (a keyed state's
+readers), `list` in start order, `busy`, `children(id)`, `cancel(id)`; the writer (`begin`, `progress`, `end`, the
+engine's, `dispose`) is the runner's and the bridge's, never reachable from it. Never a history step.
 
 - **A command run is a task** (`run:<n>`, `run` the id `plugin.events.command` carries), labelled by its title, from the
   runner's start to its end; a group is one (its label). Its `progress` is what the command reports through its options'
-  `onProgress` (the runner passes one that updates the task, then the manager's and the caller's).
+  `onProgress` (the runner passes one that updates the task, then the manager's and the caller's: one closure and one
+  options object a run).
+- **Progress allocates nothing per update**: written in place on the task, published once a microtask (a new task object
+  for the keyed state, the list's version raised; the list is made when read). Why: an export's tiles or a fetch's bytes
+  report hundreds of times a second.
 - **Parent and children come from the runner**, not `@molstar/ui`'s `runs` (which has no parent link): a run given
   another run's signal is that run's child, a run carrying the open group's scope the group's; the engine's tasks (the
-  bridge's `tasks`) during a lane run are its children (`engine:<n>`), outside any run roots that cannot stop.
+  bridge's `tasks`) during a lane run are its children (`engine:<n>`), cancellable as it is; outside any run, roots that
+  cannot stop.
 - **Cancel is the signal only** (F-LOG-3): `cancel(id)` walks to the root and aborts it, a run through the manager's
   `cancel` (its outcome `aborted`), a host task through its own controller, every descendant with its own; a run whose
-  definition says `cancellable: false` is listed without Cancel (`cancel` false). The run's `@molstar/ui` id is the
-  newest run of its command in `runs` not yet a task's, read when the runner starts it.
-- **`plugin.runTask`**: a core `Task` (its progress tree's root is the task's progress, the signal requests its abort)
-  or a label and an async function given `{ progress, signal }`; `options`: `signal` (the caller's, aborting it too),
-  `cancellable` (true), `parent` (default the lane run it is called in). An abort rejects with `struct.task.aborted`,
-  never logged; a failure is logged (`struct.task.failed`, at error) and rejects with its error.
+  definition says `cancellable: false` is listed without Cancel (`cancel` false). A run's `@molstar/ui` run is the one
+  of its command that is `running` and not yet a task's when the runner starts it: exact, since the manager calls a
+  command right after its run turns `running` and one lane run at a time does (a queued one never is).
+- **`plugin.runTask`**: listed when asked for, its work in a chunk of its own: a core `Task` (an observed context whose
+  abort the signal requests at once, its progress tree's root the task's progress) or a label and an async function
+  given `{ progress, signal }`; `options`: `signal` (the caller's, aborting it too), `cancellable` (true), `parent`
+  (default the lane run it is called in). An abort rejects with `struct.task.aborted`, never logged; a failure is logged
+  (`struct.task.failed`, at error) and rejects with its error.
 - **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
   `started` (the plugin's clock); until `@molstar/ui`'s status tasks have parent and children, the status column shows
   roots with their children's progress folded in.

@@ -349,4 +349,8 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.runTask('Bad', async (ctx) => ctx.progress({ done: 1 }));
   // @ts-expect-error: the tasks are read-only: no `set`
   plugin.models.tasks.byId.set('x', undefined);
+  // @ts-expect-error: the runner's writer is not on the model
+  plugin.models.tasks.begin;
+  // @ts-expect-error: nor the engine's
+  plugin.models.tasks.engine([]);
 }

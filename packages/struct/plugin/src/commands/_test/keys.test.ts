@@ -46,9 +46,9 @@ const KeysTest: StructFeature = {
     command('keys-test.other', { shortcut: { key: 'q' } }),
     command('keys-test.same', { shortcut: { key: 'q' } }),
   ],
+  generated: [{ prefix: 'keys-test.gen' }],
   init(ctx) {
     const lazy = ctx.generated.register({
-      prefixes: ['keys-test.gen'],
       make: () => (made ? [command('keys-test.gen.one')] : []),
     });
     // the file's plugin's (made first): another plugin of a test never takes it

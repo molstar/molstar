@@ -11,7 +11,7 @@ import type { StructCommand } from '../../commands/types.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import type { StructFeature } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
-import type { StructTask, StructTasks } from '../tasks.js';
+import type { StructTask } from '../tasks.js';
 
 // Tasks (plugin › Reporting › Tasks): a run is a task with its progress, a group's runs its children, a host's own work
 // through `runTask`, Cancel the run's signal. One plugin for the file.
@@ -179,7 +179,7 @@ describe('tasks', () => {
   });
 
   it('engine work during a lane run is its child; outside any run a root that cannot stop', async () => {
-    const tasks = plugin.models.tasks as StructTasks;
+    const tasks = plugin.tasks;
     tasks.engine([{ id: 7, label: 'Parse', message: '', progress: 'indeterminate' }]);
     expect(only()).toMatchObject({ id: 'engine:7', label: 'Parse', cancellable: false, progress: 'indeterminate' });
     tasks.engine([{ id: 7, label: 'Parse', message: '', progress: { current: 2, max: 3 } }]);
@@ -268,5 +268,38 @@ describe('runTask', () => {
     plugin.models.tasks.cancel(only().id);
     resume();
     await expect(t).rejects.toMatchObject({ code: 'struct.task.aborted' });
+  });
+
+  it('a core Task cancelled before it reported anything stops at its next update', async () => {
+    let resume!: () => void;
+    const paused = new Promise<void>((r) => {
+      resume = r;
+    });
+    const t = plugin.runTask(
+      Task.create('Quiet work', async (ctx) => {
+        await paused;
+        await ctx.update({ message: 'now', canAbort: true });
+        return 'never';
+      }),
+    );
+    expect(plugin.models.tasks.cancel(only().id)).toBe(true);
+    resume();
+    await expect(t).rejects.toMatchObject({ code: 'struct.task.aborted' });
+    expect(list()).toEqual([]);
+  });
+
+  it('progress is written in place, told once a microtask', async () => {
+    const seen: number[] = [];
+    const done = plugin.runTask('Counting', async (ctx) => {
+      const off = plugin.models.tasks.byId.key(only().id).listen((t) => {
+        const p = t?.progress;
+        if (p && p !== 'indeterminate') seen.push(p.current);
+      });
+      for (let i = 1; i <= 5; i++) ctx.progress({ current: i, max: 5 });
+      await Promise.resolve();
+      off();
+    });
+    await done;
+    expect(seen).toEqual([5]);
   });
 });

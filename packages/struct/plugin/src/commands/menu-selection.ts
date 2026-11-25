@@ -14,8 +14,14 @@ import type { CommandGroup } from '@molstar/ui/commands/types';
 import { codedError } from '../reporting/errors.js';
 import type { StructFeatureContext } from '../spec.js';
 import type { Target } from '../selection/types.js';
-import type { GeneratedCommands } from './menu-generated.js';
+import type { GeneratedCommands, GeneratedPrefix } from './menu-generated.js';
 import type { StructCommand } from './types.js';
+
+/** The selection feature's declared prefixes: a chain's author id, an entity's number. */
+export const SelectionGenerated: readonly GeneratedPrefix[] = [
+  { prefix: 'selection.set.chain', key: /^[A-Za-z0-9]{1,4}$/ },
+  { prefix: 'selection.set.entity', key: /^[0-9]+$/ },
+];
 
 export const SelectionGroups: readonly CommandGroup[] = [
   { id: 'select', title: 'Select' },
@@ -75,11 +81,11 @@ export function selectionGenerated(ctx: StructFeatureContext): GeneratedCommands
     },
   });
   return {
-    prefixes: ['selection.set.chain', 'selection.set.entity'],
     groups: SelectionGroups,
     make() {
       const { chains, entities } = contents(ctx);
-      const key = `${[...chains].join('\u0000')}\u0001${[...entities.keys()].join('\u0000')}`;
+      // the ids and the entities' descriptions (a title names them)
+      const key = `${[...chains].join('\u0000')}\u0001${[...entities].join('\u0000')}`;
       if (key === made) return undefined;
       made = key;
       const out: StructCommand[] = [];

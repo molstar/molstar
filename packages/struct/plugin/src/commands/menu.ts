@@ -5,17 +5,19 @@
  */
 
 // The command menu's model (plugin › Commands › Menu), DOM-free and apart from the main entry (a host that draws no
-// menu loads none of it): what `@molstar/ui`'s `CommandMenu` is given besides the manager. The manager already holds
-// the formats port (`target` and the parts'), the groups (shown from `groupMin` commands) and the generated commands;
-// this adds the prefixes (the parts', then the host's: the first char wins, a later one is said once) and the
-// commands' own forms by id (the viewer's views, opaque here: one is found only while its command is registered).
+// menu loads none of it): what `@molstar/ui`'s `CommandMenu` is given besides the manager. The first one installs the
+// formats port (`target` and the parts') and the groups shown from `groupMin` commands; a lazy part that loads later
+// joins both, and every menu's prefixes. Each adds the prefixes (the parts', then the host's: the first char wins, a
+// later one is said once) and the commands' own forms by id (the viewer's views, opaque here: found only while the
+// command is registered).
 
 import type { CommandMenuPrefix } from '@molstar/ui/commands/types';
 import type { StructPlugin, StructPluginInternals } from '../plugin.js';
-import { isLazy, type StructFeature } from '../spec.js';
 import { codeMessage } from '../reporting/codes.js';
-import { DefaultGroupMin } from './menu-groups.js';
-import type { StructMenuContext } from './menu-formats.js';
+import type { StructMenuContext } from './menu-contribution.js';
+import { menuFormats } from './menu-formats.js';
+import { DefaultGroupMin, MenuGroups } from './menu-groups.js';
+import type { MenuHost, MenuPart } from './menu-host.js';
 import type { StructCommandManager } from './table.js';
 
 export interface StructMenuOptions<F> {
@@ -29,64 +31,80 @@ export interface StructMenuOptions<F> {
 
 export interface StructMenu<F = unknown> {
   readonly commands: StructCommandManager;
-  /** The parts' prefixes, then the host's; one char once. */
+  /** The parts' prefixes (a lazy part's once it loaded), then the host's; one char once. */
   readonly prefixes: readonly CommandMenuPrefix[];
   /** A command's own form, while the command is registered (a generated one is made first). */
   formOf(id: string): F | undefined;
   /** The ids that have a form and a registered command now. */
   formIds(): readonly string[];
-  /** The groups' minimum back to what it was. */
+  /** Its `groupMin` released: the one held before it (another menu's) applies again. */
   dispose(): void;
+}
+
+/** The formats and the shown groups, once per plugin: the first menu model's. */
+function install(host: MenuHost, commands: StructCommandManager) {
+  if (host.installed) return;
+  host.install(menuFormats(host.parts), new MenuGroups(commands));
+  host.onPart = () => host.setFormats(menuFormats(host.parts));
 }
 
 /** The menu's model over a plugin: its prefixes and forms, the manager's groups shown from `groupMin` commands. */
 export function createStructMenu<F = unknown>(plugin: StructPlugin, options: StructMenuOptions<F> = {}): StructMenu<F> {
   const internals = plugin as StructPluginInternals;
+  const host = internals.menuHost;
   const commands = plugin.commands;
-  const before = internals.menuGroups.min;
-  internals.menuGroups.setMin(options.groupMin ?? DefaultGroupMin);
+  install(host, commands);
+  const release = host.holdMin(options.groupMin ?? DefaultGroupMin);
 
-  const ctx: StructMenuContext = { ...commands.context.value, commands };
-  const parts = [...plugin.spec.features, ...(plugin.spec.extensions ?? [])].filter(
-    (p): p is StructFeature => !isLazy(p),
-  );
-  const prefixes: CommandMenuPrefix[] = [];
-  const owners = new Map<string, string>();
-  const add = (owner: string, list: readonly CommandMenuPrefix[]) => {
-    for (const prefix of list) {
-      const taken = owners.get(prefix.char);
-      if (taken !== undefined) {
-        const code = 'struct.menu.prefix-taken';
-        internals.log.report({
-          code,
-          severity: 'warning',
-          message: codeMessage(code, { char: prefix.char, owner, by: taken }),
-          source: owner,
-        });
-        continue;
-      }
-      owners.set(prefix.char, owner);
-      prefixes.push(prefix);
-    }
+  const said = new Set<string>();
+  const say = (code: 'struct.menu.prefix-taken' | 'struct.menu.prefix-failed', owner: string, values: object) => {
+    const key = `${code}|${owner}|${JSON.stringify(values)}`;
+    if (said.has(key)) return;
+    said.add(key);
+    const severity = code === 'struct.menu.prefix-failed' ? 'error' : 'warning';
+    internals.log.report({ code, severity, message: codeMessage(code, { owner, ...values }), source: owner });
   };
-  for (const part of parts) {
-    if (!part.menu?.prefixes) continue;
-    try {
-      add(part.id, part.menu.prefixes(ctx));
-    } catch (e) {
-      const code = 'struct.menu.prefix-failed';
-      const message = codeMessage(code, { owner: part.id, message: e instanceof Error ? e.message : String(e) });
-      internals.log.report({ code, severity: 'error', message, source: part.id });
+  const read = (): CommandMenuPrefix[] => {
+    const ctx: StructMenuContext = { ...commands.context.value, commands };
+    const out: CommandMenuPrefix[] = [];
+    const owners = new Map<string, string>();
+    const add = (owner: string, list: readonly CommandMenuPrefix[]) => {
+      for (const prefix of list) {
+        const taken = owners.get(prefix.char);
+        if (taken !== undefined) say('struct.menu.prefix-taken', owner, { char: prefix.char, by: taken });
+        else {
+          owners.set(prefix.char, owner);
+          out.push(prefix);
+        }
+      }
+    };
+    for (const part of host.parts as readonly MenuPart[]) {
+      if (!part.menu?.prefixes) continue;
+      try {
+        add(part.id, part.menu.prefixes(ctx));
+      } catch (e) {
+        say('struct.menu.prefix-failed', part.id, { message: e instanceof Error ? e.message : String(e) });
+      }
     }
-  }
-  add('host', options.prefixes ?? []);
+    add('host', options.prefixes ?? []);
+    return out;
+  };
+  // read again only when a part loaded
+  let version = host.version;
+  let prefixes = read();
 
   const forms = options.forms ?? {};
   return {
     commands,
-    prefixes,
+    get prefixes() {
+      if (version !== host.version) {
+        version = host.version;
+        prefixes = read();
+      }
+      return prefixes;
+    },
     formOf: (id) => (Object.hasOwn(forms, id) && commands.get(id) ? forms[id] : undefined),
     formIds: () => Object.keys(forms).filter((id) => commands.registered(id)),
-    dispose: () => internals.menuGroups.setMin(before),
+    dispose: release,
   };
 }

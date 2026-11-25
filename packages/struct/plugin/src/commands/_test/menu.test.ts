@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPluginInternals } from '../../plugin.js';
 import type { StructFeature } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
-import { createStructMenu } from '../menu.js';
+import { createStructMenu, type StructMenu } from '../menu.js';
 import { TargetFormat } from '../menu-formats.js';
 import type { StructCommand, StructCommandContext } from '../types.js';
 
@@ -82,8 +82,11 @@ const Throwing: StructFeature = {
 };
 
 let plugin: StructPluginInternals;
+// the file's menu model (the formats and the shown groups are a menu model's, installed by the first)
+let menu: StructMenu;
 beforeAll(async () => {
   plugin = (await testStructPlugin({ features: [Menus, Second, Throwing] })) as StructPluginInternals;
+  menu = createStructMenu(plugin);
 });
 afterAll(() => plugin.dispose());
 
@@ -157,11 +160,58 @@ describe('groups, prefixes and forms', () => {
     expect(top).not.toContain('menu-test.a');
   });
 
-  it('the menu model sets the minimum and puts it back when disposed', () => {
-    const menu = createStructMenu(plugin, { groupMin: 0 });
+  it('the menu model holds its minimum; released in any order, the latest still held applies', () => {
+    const all = createStructMenu(plugin, { groupMin: 0 });
     expect(groupIds()).toEqual(['menu-test.big', 'menu-test.inner', 'menu-test.small', 'menu-test.mode']);
-    menu.dispose();
+    const two = createStructMenu(plugin, { groupMin: 2 });
+    expect(groupIds()).toEqual(['menu-test.big', 'menu-test.small', 'menu-test.mode']);
+    all.dispose();
+    expect(groupIds()).toEqual(['menu-test.big', 'menu-test.small', 'menu-test.mode']);
+    two.dispose();
     expect(groupIds()).toEqual(['menu-test.big', 'menu-test.mode']);
+  });
+
+  it('before any menu model: no formats port (each command’s `check` holds), every group as declared', async () => {
+    const q = (await testStructPlugin({ features: [Menus] })) as StructPluginInternals;
+    try {
+      expect(await q.commands.run('menu-test.pick', { target: 'all', color: 'blue' })).toMatchObject({ ok: true });
+      q.commands.children(undefined);
+      expect(q.commands.groups.value.map((g) => g.id)).toEqual([
+        'menu-test.big',
+        'menu-test.inner',
+        'menu-test.small',
+        'menu-test.mode',
+      ]);
+      createStructMenu(q);
+      expect(await q.commands.run('menu-test.pick', { target: 'all', color: 'blue' })).toMatchObject({
+        ok: false,
+        field: 'color',
+      });
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it('a lazy part that loads joins the formats and every menu’s prefixes', async () => {
+    const loaded = {
+      id: 'menu-loaded',
+      title: 'Loaded',
+      menu: { formats: { 'hex-loaded': color }, prefixes: () => [prefix('%', 'Loaded')] },
+    };
+    // its own plugin: the file's keeps its parts
+    const q = (await testStructPlugin({ features: [Second] })) as StructPluginInternals;
+    try {
+      const m = createStructMenu(q);
+      expect(m.prefixes.map((p) => p.char)).toEqual(['@', '#']);
+      q.menuHost.add([loaded]);
+      expect(m.prefixes.map((p) => p.char)).toEqual(['@', '#', '%']);
+      expect(q.menuHost.formats.get('hex-loaded')).toBe(color);
+      expect(() => q.menuHost.add([{ ...loaded, id: 'menu-again' }])).toThrow(
+        expect.objectContaining({ code: 'struct.compose.duplicate-format' }),
+      );
+    } finally {
+      await q.dispose();
+    }
   });
 
   it("F-CMD-9: prefixes are the parts' then the host's; a taken char is said and left out, a throw too", () => {

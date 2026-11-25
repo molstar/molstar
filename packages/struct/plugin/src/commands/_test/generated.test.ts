@@ -13,7 +13,9 @@ import {
   sceneFeatures,
   sceneTestPlugin,
 } from '../../models/_test/scene-fixture.js';
+import type { StructFeatureContext } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
+import { createStructMenu } from '../menu.js';
 import { isGeneratedId } from '../menu-generated.js';
 
 // Generated commands (plugin › Commands › Generated): the selection's per chain and entity of the current structures,
@@ -70,7 +72,8 @@ describe('generated commands', () => {
     expect(await commands().run('selection.set.chain.A')).toMatchObject({ ok: true });
     expect(atoms()).toBeGreaterThan(22);
 
-    // their groups: Select › By entity (three), By chain hidden (one command, under the group minimum)
+    // their groups, in a menu model: Select › By entity (three), By chain hidden (one command, under the minimum)
+    const menu = createStructMenu(p.plugin);
     commands().children(undefined);
     const ids = commands().groups.value.map((g) => g.id);
     expect(ids).toEqual(expect.arrayContaining(['select', 'select.by-entity']));
@@ -80,6 +83,7 @@ describe('generated commands', () => {
         .children('select.by-entity')
         .commands.map((m) => m.command.id),
     ).toHaveLength(3);
+    menu.dispose();
 
     // the scene cleared: made again on the next read, none left
     await clearScene(p.engine);
@@ -114,6 +118,65 @@ describe('generated commands', () => {
       expect(r.commands.get('selection.set.entity.2')?.title).toBe('The ligand');
     } finally {
       await r.dispose();
+    }
+  });
+
+  it('EC-390: a binding to an id no declared prefix can make (a typo, a key of another shape) is still said', async () => {
+    const before = p.plugin.issues.value.filter((i) => i.code === 'struct.binding.missing-command').length;
+    await p.plugin.behaviors.update('core.behavior.pointer-bindings', {
+      table: { 'pae.click+alt+shift': 'selection.set.chian.A', 'pae.dblclick+alt': 'selection.set.entity.two' },
+    });
+    const said = p.plugin.issues.value.filter((i) => i.code === 'struct.binding.missing-command');
+    expect(said.length).toBe(before + 1);
+    expect(said.at(-1)?.message).toContain('selection.set.chian.A');
+    expect(said.at(-1)?.message).toContain('selection.set.entity.two');
+  });
+
+  it('an override of an id another part registers fails creation, a prefix or not', async () => {
+    await expect(
+      testStructPlugin({ features: [Selection], overrides: { 'selection.command.camera.reset': { title: 'x' } } }),
+    ).rejects.toMatchObject({ code: 'struct.compose.unknown-override' });
+  });
+
+  it('a declared prefix over another part’s command fails creation, naming both owners', async () => {
+    const greedy = { id: 'greedy', title: 'Greedy', generated: [{ prefix: 'camera' }] };
+    await expect(testStructPlugin({ features: [greedy] })).rejects.toMatchObject({
+      code: 'struct.compose.duplicate-command',
+      data: { owners: ['camera', 'greedy'] },
+    });
+  });
+
+  it('a lazy part’s prefixes count before it loads; a source makes nothing outside its owner’s', async () => {
+    const stub = {
+      id: 'later',
+      title: 'Later',
+      stub: { generated: [{ prefix: 'later.pick' }] },
+      load: async () => ({ id: 'later', title: 'Later' }),
+    };
+    const stray = {
+      id: 'stray',
+      title: 'Stray',
+      generated: [{ prefix: 'stray.pick' }],
+      init(ctx: StructFeatureContext) {
+        const lazy = ctx.generated.register({
+          make: () => [
+            { id: 'stray.pick.a', title: 'A', category: 'T', effect: 'view' as const, run: async () => ({}) },
+            { id: 'other.pick.b', title: 'B', category: 'T', effect: 'view' as const, run: async () => ({}) },
+          ],
+        });
+        return () => lazy.dispose();
+      },
+    };
+    const q = await testStructPlugin({
+      extensions: [stub],
+      features: [stray],
+      overrides: { 'later.command.later.pick.x': { title: 'X' } },
+    });
+    try {
+      expect(q.commands.get('stray.pick.a')).toBeDefined();
+      expect(q.commands.get('other.pick.b')).toBeUndefined();
+    } finally {
+      await q.dispose();
     }
   });
 });

@@ -20,8 +20,8 @@ import type { EngineCanvasEvent, EngineDataChange } from './engine/bridge.js';
 import type { EngineView } from './engine/views.js';
 import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
-import type { StructMenuContribution } from './commands/menu-formats.js';
-import type { GeneratedRegistry } from './commands/menu-generated.js';
+import type { StructMenuContribution } from './commands/menu-contribution.js';
+import type { GeneratedPrefix, GeneratedRegistry } from './commands/menu-generated.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
@@ -205,6 +205,11 @@ export interface StructFeature {
   readonly loadActions?: readonly LoadAction[];
   /** Its command menu contributions (plugin › Commands › Menu): field formats, prefixes. */
   readonly menu?: StructMenuContribution;
+  /**
+   * The prefixes of the commands it generates (plugin › Commands › Generated): `<base>.<kind>` and a key's shape, so an
+   * id under one is accepted before anything is made (EC-10); `ctx.generated.register` makes them.
+   */
+  readonly generated?: readonly GeneratedPrefix[];
 }
 
 /**
@@ -228,6 +233,8 @@ export interface LazyStructExtension {
     readonly behaviors?: readonly Pick<StructBehavior, 'id' | 'label'>[];
     /** The formats its reader owns: listed `lazy` until it loads (EC-54, EC-57). */
     readonly formats?: readonly StructFormat[];
+    /** The prefixes of its generated commands: keys and overrides naming them pass before it loads (EC-10). */
+    readonly generated?: readonly GeneratedPrefix[];
   };
   load(): Promise<StructExtension>;
   /** Off: a chunk is loaded when used. */

@@ -7,27 +7,16 @@
 // The command menu's formats port (plugin › Commands › Menu): what a field with a `format` reads as, the same port for
 // the sentence's completions and `run`'s check (`@molstar/ui` commands §2.2). Built in: `target`, read by the target
 // reader (plugin › Targets): live words, the composed keywords, named selections, examples to fill; a broken query is
-// explained with its position. A part adds its own through `StructFeature.menu.formats`; a name twice fails creation.
+// explained with its position. A part adds its own through `StructFeature.menu.formats`. The menu model's chunk: the
+// manager's port reads these once a menu model exists.
 
-import type { CommandFormat, CommandFormats, CommandMenuPrefix, FormatCompletion } from '@molstar/ui/commands/types';
+import type { CommandFormat, CommandFormats, FormatCompletion } from '@molstar/ui/commands/types';
 import { fuzzyScore } from '@molstar/ui/commands/match';
-import { codeMessage } from '../reporting/codes.js';
-import { codedError, isCodedError } from '../reporting/errors.js';
-import type { StructCommandManager } from './table.js';
+import { isCodedError } from '../reporting/errors.js';
+import type { StructMenuContribution } from './menu-contribution.js';
 import type { StructCommandContext } from './types.js';
 
-/** What a part's prefixes are made with: the context commands run in, and the commands. */
-export interface StructMenuContext extends StructCommandContext {
-  readonly commands: StructCommandManager;
-}
-
-/** A part's command menu contributions (`StructFeature.menu`): DOM-free, the viewer draws them. */
-export interface StructMenuContribution {
-  /** Field formats by name (a command's `fields[param].format`): checked by `run`, completed by the sentence. */
-  readonly formats?: Readonly<Record<string, CommandFormat<StructCommandContext>>>;
-  /** Prefixes that turn the menu into another list (`@` a scene node, a dialect's word); the first part's char wins. */
-  prefixes?(ctx: StructMenuContext): readonly CommandMenuPrefix[];
-}
+export type { StructMenuContext, StructMenuContribution } from './menu-contribution.js';
 
 /** The live words a target field reads, before the keywords. */
 const LiveWords: readonly FormatCompletion[] = [
@@ -79,25 +68,16 @@ export const TargetFormat: CommandFormat<StructCommandContext> = {
   },
 };
 
-/** The formats port: the built-in `target`, then each part's (a name twice: `struct.compose.duplicate-format`). */
+/**
+ * The formats port: the built-in `target`, then each part's (a name twice was refused when the part was composed or
+ * loaded: `struct.compose.duplicate-format`, the menu host's).
+ */
 export function menuFormats(
   parts: readonly { readonly id: string; readonly menu?: StructMenuContribution }[],
 ): CommandFormats<StructCommandContext> {
-  const byName = new Map<string, [owner: string, format: CommandFormat<StructCommandContext>]>([
-    ['target', ['core', TargetFormat]],
-  ]);
-  for (const part of parts) {
-    for (const [name, format] of Object.entries(part.menu?.formats ?? {})) {
-      const taken = byName.get(name);
-      if (taken) {
-        const code = 'struct.compose.duplicate-format';
-        throw codedError(code, codeMessage(code, { name, a: taken[0], b: part.id }), undefined, undefined, {
-          name,
-          owners: [taken[0], part.id],
-        });
-      }
-      byName.set(name, [part.id, format]);
-    }
-  }
-  return { get: (name) => byName.get(name)?.[1] };
+  const byName = new Map<string, CommandFormat<StructCommandContext>>([['target', TargetFormat]]);
+  for (const part of parts)
+    for (const [name, format] of Object.entries(part.menu?.formats ?? {}))
+      if (!byName.has(name)) byName.set(name, format);
+  return { get: (name) => byName.get(name) };
 }
