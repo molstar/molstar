@@ -218,7 +218,7 @@ Budgets from [plugin-context.md](../../design/plugin-context.md) (Performance) u
 | scene derivation | `pnpm test:unit packages/struct/plugin/src/models`; `pnpm test:heavy packages/struct/plugin/src/models` | ≤ 1 ms at 10,000 cells; scaling to 100,000 | A (SCENE) |
 | facts of 1,000,000 atoms; Entities of 2,000 chains | `pnpm test:heavy packages/struct/plugin/src/features/structure` | off the frame; under a frame (scene-model.md) | A (SCENE) |
 | session open, 2,000 cells and 20 steps; save; translate | `pnpm test:heavy packages/struct/plugin/src/session` | ≤ 2 s (session.md) | B (SESS) |
-| security bounds on the largest sessions | `pnpm test:medium packages/struct/plugin/src/security` | within bounds (security.md) | B (SESS) |
+| security bounds on the largest sessions | `pnpm test:medium packages/struct/plugin/src/session` | within bounds (security.md) | B (SESS) |
 | a pure preset's build | `pnpm test:unit packages/struct/plugin/src/features/look`; heavy the same path | ≤ 16 ms at 1,000,000 atoms' facts; 10,000 quick (presets.md) | B (LOOK) |
 | keyword resolution; toggles; marks | `pnpm test:heavy packages/struct/plugin/src/selection` | 1,000,000 atoms under a frame; independent of size; coalesced (selection.md) | B (SEL) |
 | hover, the plugin's part; label providers | `pnpm -C packages/struct/plugin test:perf` (HOVER writes it) | 0 B with no listener, one object with one; < 0.1 ms (interaction.md) | B (HOVER) |

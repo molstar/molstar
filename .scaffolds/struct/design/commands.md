@@ -637,6 +637,10 @@ interface StructRunOptions extends CommandRunOptions { origin?: 'person' | 'host
 
 - **Concurrency** follows the effect (Effects): `view`, `transient` and `read` runs go beside a running commit;
   commits queue.
+- **A view that replaces data** (`replacesData`): a snapshot step (`snapshot.apply`, `next`, `previous`) is a `view`
+  and `safe` (a step is watched, as v5's are), yet it rebuilds the data tree. It declares `replacesData: true`: the
+  effect check skips it, it runs in one engine transaction, and it drops redo; it is no history step, so undo goes to
+  the last commit before it. Why not a commit: a show stepped by a link or a person adds no undo steps and stays safe.
 - **A dry run** answers "what would this do" with no second command: the export card's check (the size, the tiles,
   what the frame holds) is `export.image` run with `dryRun: true` (`Mocks/Export`).
 - **Cancel is the signal**: there are no `*.cancel` commands. A task's Cancel (the status column's, a view's own,

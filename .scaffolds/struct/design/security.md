@@ -111,6 +111,10 @@ interface StructSecurityPolicy {
 - **A private address is refused before the unknown-hosts prompt**: the prompt never unlocks the private network (a
   prompt that did would invite a file to talk the person into reaching their intranet); `privateNetwork: 'allow'` is
   the host's.
+- **A file's reads are the file's, inside any run**: opening a session or a file runs the reads it names under a scope
+  narrowed to `file` (the hosts the prompt allowed), never the opener's; the runner narrows a scope for a piece of work
+  and never widens one (`file`, `link` < `url` < `person`, `host`). A URL asset's request headers and body are not
+  saved into a session (`config.session.keepRequestHeaders`, off): a token must not travel in a shared file.
 - **A run's origin travels with the run**: the link guard and the reads of a run are judged by that run's own origin
   (its options, inherited by the runs a group or a lane run makes), never by whichever run holds the lane; the engine's
   reads during a commit take that commit run's scope, and a view or read run reads through a reader bound to its own.
