@@ -110,9 +110,15 @@ export function createMaMock(options: MaMockOptions) {
   const drawing = new State<PaeBox | undefined>(undefined);
   const box = new State<PaeBox | undefined>(undefined);
 
-  // The channels: `preview` (the plot's pointer), `marks.pae` (its box), as residue keys.
+  // The channels: `preview` (the plot's pointer), the box's two marks (`pae:aligned`, `pae:scored`), as residue keys.
+  // gap: a mark names no tone; the mock marks each range under its own owner and paints it by the owner.
   const preview = new State<ReadonlySet<string>>(new Set());
-  const mark = new State<ReadonlySet<string>>(new Set());
+  const marks = {
+    'pae:aligned': new State<ReadonlySet<string>>(new Set()),
+    'pae:scored': new State<ReadonlySet<string>>(new Set()),
+  };
+  type MarkOwner = keyof typeof marks;
+  const isMarkOwner = (o: string): o is MarkOwner => o in marks;
 
   // gap: models.selection has no target; the mock keeps the residues of each summary it made.
   const selected = new WeakMap<SelectionSummary, readonly string[]>();
@@ -135,8 +141,8 @@ export function createMaMock(options: MaMockOptions) {
     return ok();
   });
   plugin.register('highlight.mark', (a: { owner: string; target: Target }) => {
-    if (a.owner !== 'pae') return { ok: false, class: 'invalid', message: `Unknown owner '${a.owner}'.` };
-    mark.set(new Set(keysOf(structures, a.target)));
+    if (!isMarkOwner(a.owner)) return { ok: false, class: 'invalid', message: `Unknown owner '${a.owner}'.` };
+    marks[a.owner].set(new Set(keysOf(structures, a.target)));
     return ok();
   });
   plugin.register('highlight.clear', (a: { channel?: string; owner?: string }) => {
@@ -144,8 +150,9 @@ export function createMaMock(options: MaMockOptions) {
       if (!preview.value.size) return ok(false);
       preview.set(new Set());
     } else if (a.owner === 'pae') {
-      if (!mark.value.size) return ok(false);
-      mark.set(new Set());
+      // The owner's family: both of the box's marks.
+      if (!marks['pae:aligned'].value.size && !marks['pae:scored'].value.size && !box.value) return ok(false);
+      for (const m of Object.values(marks)) m.set(new Set());
       box.set(undefined);
     } else return { ok: false, class: 'invalid', message: 'Name a channel or an owner.' };
     return ok();
@@ -197,15 +204,37 @@ export function createMaMock(options: MaMockOptions) {
     return ok();
   });
 
+  /** A box drawn, moved or resized (on the release): its two ranges marked, each in its tone, then kept. */
+  function markBox(b: PaeBox) {
+    const s = structure(b.structure)!;
+    const r1 = plugin.commands.run('highlight.mark', { owner: 'pae:aligned', target: targetOf(s, [b.rows]) });
+    const r2 = plugin.commands.run('highlight.mark', { owner: 'pae:scored', target: targetOf(s, [b.cols]) });
+    if (r1.ok && r2.ok) box.set(b);
+  }
+
+  /**
+   * What the canvas and the band mark, per residue: a box being dragged (live, before its release runs the commands),
+   * else the two channels. A residue in both ranges takes the aligned tone.
+   */
+  const keysIn = (b: PaeBox, r: Range) => keysOf(structures, targetOf(structure(b.structure)!, [r]));
+  const tones = derive(
+    [drawing, marks['pae:aligned'], marks['pae:scored']],
+    (d, aligned, scored): ReadonlyMap<string, 'aligned' | 'scored'> => {
+      const out = new Map<string, 'aligned' | 'scored'>();
+      for (const k of d ? keysIn(d, d.cols) : scored) out.set(k, 'scored');
+      for (const k of d ? keysIn(d, d.rows) : aligned) out.set(k, 'aligned');
+      return out;
+    },
+  );
+  const marked = derive(tones, (t) => t.size > 0);
+
   if (options.personSelection) {
     const s = structures[0];
     plugin.commands.run('selection.set', { summary: summaryOf(s, [options.personSelection]) });
   }
   if (options.box) {
     const s = structures[0];
-    const b: PaeBox = { structure: s.id, ...options.box, mean: boxMean(s, options.box.rows, options.box.cols) };
-    plugin.commands.run('highlight.mark', { owner: 'pae', target: targetOf(s, [b.rows, b.cols]) });
-    box.set(b);
+    markBox({ structure: s.id, ...options.box, mean: boxMean(s, options.box.rows, options.box.cols) });
   }
   if (options.picked) plugin.commands.run('scene.pick', { node: options.picked });
 
@@ -223,7 +252,9 @@ export function createMaMock(options: MaMockOptions) {
     drawing,
     box,
     preview: preview as ReadonlyState<ReadonlySet<string>>,
-    mark: mark as ReadonlyState<ReadonlySet<string>>,
+    tones,
+    marked,
+    markBox,
     selection,
     hovered,
     summaryOf,

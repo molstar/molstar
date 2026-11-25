@@ -114,7 +114,7 @@ function rowView(mock: MaMock, id: string) {
             <Button
               variant="ghost"
               size="xs"
-              icon={<Icon name="gauge" />}
+              icon={<Icon name="panel-right" />}
               title="Open the PAE plot"
               onClick={(e) => (e.stopPropagation(), openPae(mock, s))}
             />
@@ -322,7 +322,7 @@ function PaeInspector(props: { mock: MaMock; s: MaStructure }) {
           {(what) => (
             <Button
               variant="primary"
-              icon={<Icon name={what === 'open' ? 'gauge' : 'download'} />}
+              icon={<Icon name={what === 'open' ? 'panel-right' : 'download'} />}
               disabled={derive(st, (x) => x === 'fetching')}
               onClick={() => openPae(mock, s)}
             >

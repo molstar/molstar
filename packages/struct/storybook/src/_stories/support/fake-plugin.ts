@@ -88,6 +88,8 @@ export interface CommandRun {
   args: unknown;
   result: CommandResult;
   at: number;
+  /** The run's number in the plugin's life: two runs of one command in one millisecond are two. */
+  seq: number;
 }
 
 type Handler = (args: any) => CommandResult;
@@ -105,6 +107,7 @@ export class FakeStructPlugin {
   readonly #hover = new State<{ surface: string; label: string; target?: Target } | undefined>(undefined);
   readonly #picked = new State<string | undefined>(undefined);
   readonly #runs = new State<readonly CommandRun[]>([]);
+  #seq = 0;
   readonly #handlers = new Map<string, Handler>();
 
   readonly models: {
@@ -155,7 +158,7 @@ export class FakeStructPlugin {
     const result: CommandResult = handler
       ? handler(args)
       : { ok: false, class: 'not-found', message: `No command '${id}'.`, detail: { code: 'struct.command.unknown' } };
-    this.#runs.set([...this.#runs.value.slice(-19), { id, args, result, at: Date.now() }]);
+    this.#runs.set([...this.#runs.value.slice(-19), { id, args, result, at: Date.now(), seq: ++this.#seq }]);
     return result;
   }
 

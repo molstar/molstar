@@ -67,17 +67,23 @@ export function qmeanColor(score: number): string {
     .join('')}`;
 }
 
-/** The PAE scale (AlphaFold DB's greens): dark for a low error, near white for the highest. */
-export const PaeLow = '#00441b';
-export const PaeHigh = '#f7fcf5';
-const paeRgb = { low: [0x00, 0x44, 0x1b], high: [0xf7, 0xfc, 0xf5] };
+/** The PAE scale (AlphaFold DB's greens, ColorBrewer's Greens reversed): dark at 0 Å, near white at the highest. */
+export const PaeStops: readonly { t: number; color: string }[] = [
+  { t: 0, color: '#00441b' },
+  { t: 0.25, color: '#238b45' },
+  { t: 0.5, color: '#74c476' },
+  { t: 0.75, color: '#c7e9c0' },
+  { t: 1, color: '#f7fcf5' },
+];
+const paeRgb = PaeStops.map((p) => [1, 3, 5].map((k) => Number.parseInt(p.color.slice(k, k + 2), 16)));
 export function paeRgba(v: number, max: number): [number, number, number] {
   const t = Math.max(0, Math.min(1, v / max));
-  return [0, 1, 2].map((k) => Math.round(paeRgb.low[k] + (paeRgb.high[k] - paeRgb.low[k]) * t)) as [
-    number,
-    number,
-    number,
-  ];
+  let k = 0;
+  while (k < PaeStops.length - 2 && t > PaeStops[k + 1].t) k++;
+  const f = (t - PaeStops[k].t) / (PaeStops[k + 1].t - PaeStops[k].t);
+  const a = paeRgb[k];
+  const b = paeRgb[k + 1];
+  return [0, 1, 2].map((c) => Math.round(a[c] + (b[c] - a[c]) * f)) as [number, number, number];
 }
 
 const ChainColors = ['#4f8cff', '#f2a03d', '#9b6cd8'];
@@ -86,7 +92,9 @@ export const chainColor = (s: MaStructure, i: number) => ChainColors[s.chains.in
 /** The highlight cues on the fake canvas and the band (data: the mock's picture of the channels). */
 export const HOVER = '#ff4fd8';
 export const SELECTED = '#38c172';
-export const MARKED = '#ffd23f';
+/** A box's two ranges (the extension's two tones): the aligned residues (rows) yellow, the scored (columns) orange. */
+export const ALIGNED = '#ffd23f';
+export const SCORED = '#e0782b';
 
 // --- Residues and addresses ---
 

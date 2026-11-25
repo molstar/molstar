@@ -203,3 +203,10 @@ more submodules will follow. Its first is the viewer, a new implementation built
     no?"
   - "i suggest we add mocks for two extensions... say modelarchive and alphafolddb's PAE plots and the command-language
     one to get the basic pattern, and then we can promote the designs and write the slice plans?"
+  - "yes, make all mocks use Docked"; on the Console's strip touching the first row: "also spacing issue in the
+    extension. another violation of ux rules we should have."
+  - On the PAE pane: "the pae UI should show the diagonal, X button (maybe?) to close and have ability to resize the
+    box."; "and the icon to open the extension panel/etc should be better? maybe the one on the right?" (`panel-right`
+    over the gauge).
+  - On the Console's composer: "switching to the multiline version of the script loses focus, and the run button
+    position is bad".

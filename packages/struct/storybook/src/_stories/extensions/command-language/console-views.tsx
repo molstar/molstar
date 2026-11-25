@@ -239,35 +239,79 @@ function CompletionCard(props: { mock: ConsoleMock }) {
   );
 }
 
-/** The line under the input, one row whatever it says: what Enter will do, or why it will not (B9: in place). */
-function LiveLine(props: { mock: ConsoleMock }) {
+/** Run: the composer's toolbar's last tool, at the field's end (its last line when the field has several). */
+function RunButton(props: { mock: ConsoleMock }) {
   const { mock } = props;
   return (
-    <Show when={mock.inspection}>
-      {(i) =>
-        i.kind === 'error' ? (
-          <ViewRow icon="circle-alert" label={i.message} description={i.hint} aria-live="polite" />
-        ) : i.kind === 'ready' ? (
-          <ViewRow
-            icon="terminal"
-            label={`Enter will ${i.does.charAt(0).toLowerCase()}${i.does.slice(1)}`}
-            description={[DialectNames[i.dialect], ...i.warnings].join(' · ')}
-          />
-        ) : (
-          <ViewRow
-            icon="keyboard"
-            label="Enter runs"
-            description="Shift+Enter a new line · Tab completes · ⌘I every completion · ↑ ↓ the history"
-          />
-        )
-      }
-    </Show>
-  );
+    <Button
+      variant="primary"
+      size="sm"
+      icon={<Icon name="arrow-up" />}
+      title={derive(mock.draft, (t) => (t.trim() ? 'Run (Enter)' : 'Type a command first'))}
+      disabled={derive(mock.draft, (t) => !t.trim())}
+      onClick={() => {
+        mock.submit();
+        // The focus back in the composer: the button disables itself once the draft is empty.
+        mock.focusComposer(0);
+      }}
+    />
+  ) as HTMLButtonElement;
 }
 
-/** One line: the field and Run; its keys (completion, history, Shift+Enter, ⌘I) are the composer's. */
-function OneLine(props: { mock: ConsoleMock }) {
+/**
+ * The line under the field, one row whatever it says (a plain row: its text on the column, fading where it is cut, the
+ * field above never moving): the keys while empty, what Enter will do, or why it will not (B9: in place).
+ */
+function LiveLine(props: { mock: ConsoleMock }) {
   const { mock } = props;
+  const said = derive(mock.inspection, (i) =>
+    i.kind === 'error'
+      ? { label: i.message, description: i.hint ?? '' }
+      : i.kind === 'ready'
+        ? {
+            label: `Enter will ${i.does.charAt(0).toLowerCase()}${i.does.slice(1)}`,
+            description: [DialectNames[i.dialect], ...i.warnings].join(' · '),
+          }
+        : {
+            label: 'Enter runs',
+            description: 'Shift+Enter a new line · Tab completes · ⌘I every completion · ↑ ↓ the history',
+          },
+  );
+  return <ViewRow plain label={derive(said, (s) => s.label)} description={derive(said, (s) => s.description)} />;
+}
+
+/**
+ * The params form's multi-line field, taken out of its form (no label: the composer is the field). ui: `@molstar/ui`
+ * has no multi-line text field of its own (TextInput is one line); this is the closest without a raw `<textarea>`.
+ */
+function borrowedArea(): HTMLTextAreaElement {
+  const form = new ParamsFormModel({ script: PD.Text('', { multiline: true }) }, { script: '' });
+  const area = (<ParamsForm form={form} />) as HTMLElement;
+  const el = area.querySelector('textarea')!;
+  el.removeAttribute('aria-labelledby');
+  el.setAttribute('aria-label', 'Command');
+  el.setAttribute('aria-autocomplete', 'list');
+  el.spellcheck = false;
+  // ui: the params form's field is six lines at least (its class); the composer's grows from two lines to eight, then
+  // scrolls: its height only (the content's, `field-sizing`; `rows` where that is not supported), never its padding.
+  el.style.minHeight = 'calc(2 * var(--msui-leading-sm) + 2 * var(--msui-space-1))';
+  el.style.maxHeight = 'calc(8 * var(--msui-leading-sm) + 2 * var(--msui-space-1))';
+  el.style.setProperty('field-sizing', 'content');
+  el.remove();
+  return el;
+}
+
+/**
+ * The composer, under the transcript (a view's footer: its hairline and padding): the card, the field, the live line.
+ * One composer that grows: one line is a TextInput with Run at its end; a new line (Shift+Enter, a script opened, an
+ * entry edited) puts the multi-line field in its place, the toolbar's first child (Run after it, at its last line), the
+ * focus and the caret kept; it grows from two lines to eight, then scrolls; an empty draft goes back. The
+ * keys are the composer's (completion, history, Shift+Enter, ⌘I), the same on both.
+ */
+function Composer(props: { mock: ConsoleMock }) {
+  const { mock } = props;
+  /** Where the caret goes after the draft changes (a new line typed, a run): set by the keys, taken by the render. */
+  let caret: number | undefined;
   const input = (
     <TextInput
       value={mock.draft}
@@ -279,9 +323,13 @@ function OneLine(props: { mock: ConsoleMock }) {
     />
   ) as HTMLInputElement;
   input.setAttribute('aria-autocomplete', 'list');
-  input.addEventListener('keydown', (e) => {
+  const area = borrowedArea();
+  area.addEventListener('input', () => mock.setDraft(area.value));
+
+  const keys = (el: HTMLInputElement | HTMLTextAreaElement) => (e: KeyboardEvent) => {
     if (e.isComposing) return;
     const card = mock.assist.value.items.length > 0;
+    const at = el.selectionStart ?? el.value.length;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
       e.preventDefault();
       mock.card.set('asked');
@@ -292,12 +340,7 @@ function OneLine(props: { mock: ConsoleMock }) {
       mock.move(e.key === 'ArrowDown' ? 1 : -1);
       return;
     }
-    if (card && e.key === 'Tab' && !e.shiftKey) {
-      e.preventDefault();
-      mock.accept();
-      return;
-    }
-    if (card && e.key === 'Enter' && !e.shiftKey && mock.active.value >= 0) {
+    if (card && ((e.key === 'Tab' && !e.shiftKey) || (e.key === 'Enter' && !e.shiftKey && mock.active.value >= 0))) {
       e.preventDefault();
       mock.accept();
       return;
@@ -309,71 +352,73 @@ function OneLine(props: { mock: ConsoleMock }) {
       return;
     }
     if (e.key === 'Enter' && e.shiftKey) {
+      // A new line at the caret (not at the end), the caret after it.
       e.preventDefault();
-      mock.setDraft(`${mock.draft.value}\n`);
+      const end = el.selectionEnd ?? at;
+      caret = at + 1;
+      mock.setDraft(`${el.value.slice(0, at)}\n${el.value.slice(end)}`);
       return;
     }
     if (e.key === 'Enter') {
       e.preventDefault();
+      caret = 0;
       mock.submit();
       return;
     }
-    if (e.key === 'ArrowUp') {
+    // The history from the first line (↑) or the last (↓); inside several lines the arrows move the caret.
+    if (e.key === 'ArrowUp' && !el.value.slice(0, at).includes('\n')) {
       e.preventDefault();
       mock.previous();
-    } else if (e.key === 'ArrowDown') {
+    } else if (e.key === 'ArrowDown' && !el.value.slice(at).includes('\n')) {
       e.preventDefault();
       mock.next();
     }
-  });
-  return (
+  };
+  input.addEventListener('keydown', keys(input));
+  area.addEventListener('keydown', keys(area));
+
+  const bar = (
     <ViewToolbar label="Command">
       {input}
-      <Button
-        variant="primary"
-        size="sm"
-        icon={<Icon name="arrow-up" />}
-        title={derive(mock.draft, (t) => (t.trim() ? 'Run (Enter)' : 'Type a command first'))}
-        disabled={derive(mock.draft, (t) => !t.trim())}
-        onClick={() => mock.submit()}
-      />
+      <RunButton mock={mock} />
     </ViewToolbar>
-  );
-}
+  ) as HTMLElement;
 
-/**
- * Several lines (Shift+Enter, a script opened): ui: no multi-line composer in `@molstar/ui`; drawn as the params form's
- * multi-line text (labelled, six rows, set when it loses the focus) with Run under it.
- */
-function Lines(props: { mock: ConsoleMock }) {
-  const { mock } = props;
-  const form = new ParamsFormModel(
-    { script: PD.Text('', { label: 'Script', multiline: true }) },
-    { script: mock.draft.value },
-    { onChange: (v) => mock.draft.set(v.script) },
-  );
-  return (
-    <>
-      <ParamsForm form={form} />
-      <ViewToolbar label="Script">
-        <Button variant="primary" icon={<Icon name="arrow-up" />} onClick={() => mock.submit()}>
-          Run
-        </Button>
-      </ViewToolbar>
-    </>
-  );
-}
+  // One render for the draft and a request for the focus: the field the draft needs shown, its value written, and the
+  // focus moved to it (with the caret) when the composer had it or was asked for it.
+  const place = (to: HTMLInputElement | HTMLTextAreaElement, at: number | undefined, tries = 2) => {
+    if (!to.isConnected) {
+      // Asked before the view is in place (a script opened with the Console closed): once it is.
+      if (tries > 0) requestAnimationFrame(() => place(to, at, tries - 1));
+      return;
+    }
+    if (document.activeElement !== to) to.focus();
+    if (at !== undefined) to.setSelectionRange(at, at);
+  };
+  watch([mock.draft, mock.focus], () => {
+    const text = mock.draft.value;
+    const many = text.includes('\n');
+    const [from, to] = many ? [input, area] : [area, input];
+    const asked = mock.focus.value;
+    const had = document.activeElement === from || document.activeElement === to;
+    const at = caret ?? asked?.at ?? (document.activeElement === from ? (from.selectionStart ?? undefined) : undefined);
+    caret = undefined;
+    if (area.value !== text) area.value = text;
+    // The field the draft needs, the toolbar's first child (its rules: the text on the column, Run at its last line).
+    if (from.parentElement === bar) from.replaceWith(to);
+    area.rows = Math.min(8, Math.max(2, text.split('\n').length));
+    if (asked) mock.focus.set(undefined);
+    if (had || asked) place(to, at);
+  });
 
-/** The composer, under the transcript (a view's footer): the card, the field, the live line. */
-function Composer(props: { mock: ConsoleMock }) {
-  const { mock } = props;
   return (
     <ViewFooter>
       <CompletionCard mock={mock} />
-      <Show when={derive(mock.draft, (t) => (t.includes('\n') ? 'lines' : 'line'))}>
-        {(k) => (k === 'lines' ? <Lines mock={mock} /> : <OneLine mock={mock} />)}
-      </Show>
-      <LiveLine mock={mock} />
+      {/* The field and its line, a block apart as a toolbar and what is under it (styles §8.4). */}
+      <ViewStack>
+        {bar}
+        <LiveLine mock={mock} />
+      </ViewStack>
     </ViewFooter>
   );
 }
@@ -415,7 +460,11 @@ function ConsoleActions(props: { mock: ConsoleMock }) {
         icon={<Icon name="trash-2" />}
         title={derive(mock.entries, (e) => (e.length ? 'Clear the output' : 'Nothing to clear'))}
         disabled={derive(mock.entries, (e) => !e.length)}
-        onClick={() => mock.clear()}
+        onClick={() => {
+          mock.clear();
+          // Back to the composer, the caret where it was (the button disables itself).
+          mock.focusComposer();
+        }}
       />
     </>
   );

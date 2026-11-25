@@ -56,6 +56,11 @@ export class ConsoleMock {
   readonly active: State<number>;
   /** Asks the shell to open a view (the Console) and to scroll to an entry: set by the views. */
   readonly reveal = new State<number | undefined>(undefined);
+  /**
+   * Asks the composer for the focus, the caret at `at` (unset: where it was): an entry edited, a script opened, Clear,
+   * Run pressed. The composer takes it (and sets it back) once it is in place.
+   */
+  readonly focus = new State<{ at?: number } | undefined>(undefined);
   readonly bangDialect: State<Dialect | undefined>;
   readonly inspection: ReadonlyState<Inspection>;
   readonly assist: ReadonlyState<Assist>;
@@ -99,6 +104,10 @@ export class ConsoleMock {
     // A keystroke brings the card back after Esc; a row picked is none again when the rows change.
     if (this.card.value === 'off') this.card.set('typed');
     this.active.set(-1);
+  }
+
+  focusComposer(at?: number) {
+    this.focus.set({ at });
   }
 
   /** ↑ at the input's first line: the line before in the history (the draft kept to come back to). */
@@ -156,6 +165,7 @@ export class ConsoleMock {
   edit(entry: ConsoleEntry) {
     this.dialect.set(entry.dialect);
     this.setDraft(entry.input);
+    this.focusComposer(entry.input.length);
   }
 
   /** A script file opened (Import, a drop on the console or the viewer): into the composer; Enter runs it (EC-289). */
@@ -163,6 +173,7 @@ export class ConsoleMock {
     this.dialect.set(/\.(tcl|vmd)$/.test(name) ? 'vmd' : 'pymol');
     this.setDraft(text);
     this.card.set('off');
+    this.focusComposer(text.length);
     this.plugin.commands.run('script.console', {});
     this.status.post(`Opened ${name} in the console`, 'info', { detail: 'Enter runs it' });
   }

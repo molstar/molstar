@@ -52,7 +52,8 @@ const common = [
   'gap: models.selection holds no target, so the canvas and the band cannot show the selection from the model alone; the mock remembers the residues of each summary it made.',
   "place: Scene row: the contract has `opens` but no way to say the open needs a fetch first (the PAE row's Open fetches, then opens: F-EXT-MA-4); the mock runs pae.fetch then stage-pane.open. Proposed: `opens` takes a command that may be async and the row is busy until it settles.",
   'place: Stage pane: the contract has no context (which structure the pane is about); the mock keeps it in the extension (pae.show { structure }), so the pane names its row only through its picker.',
-  "question: the PAE scale is the extension's AlphaFold DB greens (0 Å dark, 30 Å near white); the StagePane mock drew blue to white. Which is the one?",
+  'gap: highlight.mark names no tone; the mock marks a box\'s two ranges under the owners `pae:aligned` and `pae:scored` (each painted in its tone; highlight.clear { owner: "pae" } clears both). A tone per mark, or an owner per range?',
+  "ui: a plot's axes (residue numbers, chain letters) and a scale with ticks have no @molstar/ui component (Legend's ramp draws its two ends only); the mock draws them in SVG with the xs type and muted text tokens.",
 ];
 
 const both = [maModel, afModel];
@@ -62,12 +63,11 @@ export const ModelArchiveModel = story('ModelArchive model', {
   pane: 'panel',
   personSelection: [9, 19],
   notes: [
-    "check: the ModelCIF's PAE (from its associated files) is shown in the panel's place (Stage pane): the Structure picker (two structures here; it lists the AlphaFold DB one too, which shows its Fetch when picked), the pair line, the map with the chain bands and the confidence strips on both axes, the scale, \"Confidence strips\" (pressed: the strips and their bands' legend; press: both go), Back (the arrow) to the Scene panel.",
+    'check: the ModelCIF\'s PAE (from its associated files) is shown in the panel\'s place (Stage pane): the Structure picker (two structures here; it lists the AlphaFold DB one too, which shows its Fetch when picked), the pair line, the map with its axes (the chain letters A, B and residue numbers per chain, every 20 here, on top and left; a longer tick where B starts), the chain bands and the confidence strips on both axes, the main diagonal (i = j) as a thin line, the axis words ("↓ Aligned residue" on the text column, "Scored residue →" on the trailing column), the scale (AlphaFold DB\'s greens, 0 Å dark green to 30 Å near white, ticks every 5, "Expected position error (Å)"), "Confidence strips" (pressed: the strips and their bands\' legend; press: both go), Back (the arrow) to the Scene panel.',
     'check: hover a cell: both residues light on the fake canvas (a magenta ring) and in the band (magenta); the pair line says "A 12 · B 40 · 3.2 Å"; hover a residue on the canvas or in the band: the plot draws its crosshair at that residue. highlight.set runs only when the cell changes (the ran strip).',
     "check: click a cell: the pair is selected (green on the canvas and in the band; selection.set). The person's earlier selection (A 10–20) is replaced: Undo is the way back (no Restore drawn here).",
-    'check: Back shows the Scene panel: under each structure\'s Other, the row "PAE" with its line ("149 residues · 2 chains" for the ModelCIF, "Not loaded · AlphaFold DB" for the other) and, on hover, Open (the gauge). The stage button (bottom right, the gauge) is pressed while the pane is open.',
+    'check: Back shows the Scene panel: under each structure\'s Other, the row "PAE" with its line ("149 residues · 2 chains" for the ModelCIF, "Not loaded · AlphaFold DB" for the other) and, on hover, Open (`panel-right`, \"Open the PAE plot\"). The stage button (bottom right, `panel-right`, its tooltip \"Predicted aligned error\") is pressed while the pane is open; whatever opens the pane (the stage button, the row\'s Open, the inspector\'s \"Open the PAE plot\", the atom menu\'s \"Show in PAE\") has `panel-right`; the row\'s own icon stays the gauge (what it is).',
     'question: the picker lists every structure that has or can fetch a PAE (the mock), or only those with one (the extension today, which shows Fetch buttons in the empty state instead)?',
-    'question: the pair line names the aligned residue first, the scored second, with no words for which is which; the extension writes "↓ Aligned residue" and "Scored residue →" under the plot. Are axis words needed?',
     ...common,
   ],
 });
@@ -89,10 +89,12 @@ export const BoxSelection = story('Box selection', {
   pane: 'panel',
   box: { rows: [46, 88], cols: [96, 143] },
   notes: [
-    'check: a box is drawn (A 47–89 aligned, B 5–52 scored): both ranges are marked on the canvas and in the band (yellow), the rest of the plot dimmed; under the scale, "Aligned", "Scored" and "Mean error" (a list of facts), and the footer\'s Clear (highlight.clear { owner: "pae" }). Drag another box: it replaces this one (highlight.mark); Escape in the plot clears it.',
+    'check: a box is drawn (A 47–89 aligned, B 5–52 scored), in two tones: the aligned range (rows) yellow, the scored (columns) orange, on the plot (the box\'s outline yellow, its range along the left axis yellow and along the top orange, its diagonal corner to corner in orange), on the canvas and in the band; the rest of the plot dimmed. Under the plot the summary: "Aligned A 47–89" and "Scored B 5–52", each with its tone\'s tile in the slot, "Mean error 8.1 Å"; its × (on hover, the trailing column) and the box\'s own × (inside its top-right corner, always shown, a default xs button: a ghost one is lost on the greens) clear it (highlight.clear { owner: "pae" }, "Clear the box").',
+    "check: the box has handles at its corners and edges' middles: over an edge the cursor is ns- or ew-resize, over a corner nwse/nesw, inside it move; drag an edge or a corner to resize, the inside to move (kept in the plot); the ranges, the canvas and band marks, the axis ranges and the mean error follow live (from the drag, no command); the release runs highlight.mark twice (`pae:aligned`, `pae:scored`). Escape during a drag cancels it (the box as it was); Escape otherwise clears the box. A drag outside the box draws a new one, replacing it; a click (under 4 px) on a cell selects the pair.",
+    'check: nothing above the plot moves when the box appears, changes or clears (the summary is under the scale).',
     'check: hovering and dragging never change the selection (EC-226); only a click on a cell does.',
-    'question: the box\'s only action is Clear (the drafts name no other), so it takes the footer\'s accent; should the box offer "Select these residues" (the StagePane mock) as the primary, with Clear the lesser action?',
-    'question: the extension marks the aligned and scored ranges in two tones; the mock (as the StagePane mock) uses one mark color for both. One tone or two?',
+    "question: the box's only action is its clear (×: on the box and on the summary's trailing column, as the extension has it; no footer, since a clear is not an apply). Should it also offer \"Select these residues\" (the StagePane mock), and where: a footer's primary?",
+    'question: the box is drawn, moved and resized by the pointer only. A keyboard way (in the focused plot: arrows move a cell cursor, Shift+arrows grow a box from it, Alt+arrows move the box; Enter selects the pair) is not drawn: needed, and with which keys?',
     ...common,
   ],
 });

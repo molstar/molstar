@@ -43,7 +43,7 @@ export function RanStrip(props: { plugin: FakeStructPlugin }) {
       <strong style="color: var(--msui-text);">Commands run</strong>
       <For
         each={props.plugin.models.runs}
-        by={(run) => run.at + run.id}
+        by={(run) => run.seq}
         fallback={() => <span>None yet: every action here runs a command.</span>}
       >
         {(run) => (

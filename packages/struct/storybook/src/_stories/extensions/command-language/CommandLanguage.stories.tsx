@@ -88,7 +88,8 @@ function story(
 export const Empty = story({}, [
   'check: place Conditional rail tab: the Console is open in the right group, docked after the stage (the stage first, then the panel), as the shell does.',
   'check: empty: one muted line (ViewEmpty), then the dialect\'s example lines under "Examples" as options; a press puts the line in the input and nothing runs; PyMOL | VMD swaps the examples and the placeholder.',
-  'check: the live line under the field says the keys while the input is empty ("Enter runs", Shift+Enter, Tab, ⌘I, ↑ ↓); Run is greyed, its reason in the tooltip; Clear is greyed ("Nothing to clear").',
+  "check: the composer in the view's footer (its hairline and padding over the transcript): the field (TextInput) with Run (an icon button) at its end in one ViewToolbar, the live line a block under it; the field's text on the text column (14), Run's icon ending 18 from the right, nothing left of the column.",
+  'check: the live line under the field, a plain row on the text column (one line, fading where cut, the field never moving as it changes), says the keys while the input is empty ("Enter runs", Shift+Enter, Tab, ⌘I, ↑ ↓); Run is greyed, its reason in the tooltip; Clear is greyed ("Nothing to clear").',
   "question: ViewEmpty is one line; the extension's empty text is three sentences (what it is, Undo takes a run back, scripts can be opened). The mock keeps one line: is Undo worth saying there?",
 ]);
 
@@ -120,7 +121,7 @@ export const AFailedScript = story(
     "check: the script that fails while it runs (fetch 9xyz on line 3) is one step, all or nothing (EC-228): its error names the line, a note says the two lines before it were undone; the toast on the stage's status line has Retry and Show (B9), Show opens the Console at its entry.",
     'check: the draft "shw sticks, pocket" says its error in place, in the live line (B9: a check on what is typed stays at the field), one row high like the others.',
     "question: should Enter on a line whose live line is an error run at all (a failed entry and a toast, the extension's way), or keep the line in the input as the command menu keeps a sentence with its error?",
-    "ui: the live line's error has no danger tone: a ViewRow with the alert icon (one line, fading). ViewError wraps (no fade) and has no trailing column, so the composer would change height as one types.",
+    "ui: the live line's error has no danger tone: a plain ViewRow like the line's other states (one line, fading, its text on the column). ViewError wraps (no fade) and has no trailing column, so the composer would change height as one types.",
   ],
   {
     setup: (m) => {
@@ -153,7 +154,9 @@ export const DropAScript = story(
     'check: place Load option: the shell\'s drop overlay names the scripts (".pml, .tcl, .vmd open in the Console"); a dropped script (the mock control, or a real .pml dragged on the viewer) opens the Console with its text in the composer; nothing runs until Enter or Run (EC-289, security.md); a toast says where it went.',
     "check: Import (the header's upload) does the same through the host's file dialog (a stand-in: it opens binding-site.pml).",
     'check: several lines: the live line says "Enter will load 1cbs.cif as cbs; …; and 10 more" with its warnings; Run runs the whole script as one step.',
-    'ui: no multi-line composer (a field that grows from one line, with the composer\'s keys): drawn as the params form\'s multi-line text (labelled "Script", six rows, set when it loses the focus) with Run under it.',
+    'check: one composer that grows: a new line (Shift+Enter at the caret, a script dropped or imported, Edit and run again on a script\'s entry) shows the multi-line field in the one-line field\'s place, the focus kept and the caret where it was (after the new line; at the end for a script); a run, Run, Clear or deleting the last new line go back, the focus kept. No label: the field is the composer (aria-label "Command").',
+    "check: on several lines the field is still the toolbar's first child and Run stays after it, at the field's last line (its bottom the field's, its icon 18 from the right as on one line); the field grows a line at a time from two to eight, then scrolls; the field's text on the column (14); the transcript's viewport shrinks as it grows, nothing above it moves.",
+    "ui: no multi-line text field in `@molstar/ui` (TextInput is one line; the params form's multi-line field is a labelled form row, six lines at least, set on change): the mock takes that field (the bare element) out of its form, no label. Its height is set inline (min 2, max 8 lines, `field-sizing: content`, `rows` as the fallback) over the class's six-line minimum: a `TextInput` with a `multiline` (or a `TextArea`) that grows would make it the library's.",
     'gap: the extension runs a dropped script at once with the files it loads (`openFiles`); the drafts open it in the composer (EC-289). The files it loads (1cbs.cif) have no place in the composer: where are they shown and kept until Enter?',
     'question: the Load option is also "the field in Home\'s forms": Open files\' format select would list "Script (PyMOL, VMD)". Not drawn here (the Home mock); should a script picked there open the Console as a drop does?',
   ],

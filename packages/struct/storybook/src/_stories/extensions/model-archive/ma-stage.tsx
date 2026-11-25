@@ -27,17 +27,18 @@ import { StageModel } from '@molstar/ui/stage/stage-model';
 import { StageToolbar } from '@molstar/ui/stage/toolbar';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import {
+  ALIGNED,
   chainColor,
   HOVER,
   keyOf,
   type MaStructure,
-  MARKED,
   PlddtBands,
   plddtColor,
   QmeanHigh,
   QmeanLow,
   qmeanColor,
   residueName,
+  SCORED,
   SELECTED,
   targetOf,
 } from './ma-data.js';
@@ -112,7 +113,7 @@ export function MaStage(props: { mock: MaMock; options: MaStageOptions }) {
       return;
     }
     wasOpen = false;
-    if (mock.mark.value.size) plugin.commands.run('highlight.clear', { owner: 'pae' });
+    if (mock.marked.value) plugin.commands.run('highlight.clear', { owner: 'pae' });
     if (mock.preview.value.size) plugin.commands.run('highlight.clear', { channel: 'preview' });
   });
   onCleanup(() => watchOpen.unsubscribe());
@@ -200,7 +201,7 @@ export function MaStage(props: { mock: MaMock; options: MaStageOptions }) {
       items: [
         {
           id: 'pae',
-          icon: 'gauge',
+          icon: 'panel-right',
           title: 'Predicted aligned error',
           pressed: paneOpen,
           visible: mock.structures.length > 0,
@@ -281,11 +282,18 @@ const position = (s: MaStructure, i: number, slot: number, slots: number): [numb
   return [cx + 34 * Math.cos(t) + Math.sin(i * 0.11) * 12, 24 + (i - (s.chains[k]?.from ?? 0)) * (180 / s.n) * 1.3];
 };
 
-/** What lights a residue: the plugin's hover over the plot's preview over its box's mark (one highlight in 3D). */
+/**
+ * What lights a residue: the plugin's hover over the plot's preview over its box's marks, the aligned range in its tone
+ * and the scored in its own (one highlight in 3D).
+ */
 const cueOf = (mock: MaMock, key: string) =>
-  derive([mock.hovered, mock.preview, mock.mark], (h, p, m) =>
-    h.size ? (h.has(key) ? HOVER : 'none') : p.has(key) ? HOVER : m.has(key) ? MARKED : 'none',
-  );
+  derive([mock.hovered, mock.preview, mock.tones], (h, p, t) => {
+    if (h.size) return h.has(key) ? HOVER : 'none';
+    if (p.has(key)) return HOVER;
+    const tone = t.get(key);
+    return tone === 'aligned' ? ALIGNED : tone === 'scored' ? SCORED : 'none';
+  });
+const isMark = (c: string) => c === ALIGNED || c === SCORED;
 
 const hoverAt = (mock: MaMock, s: MaStructure | undefined, i: number, surface: string) =>
   mock.plugin.commands.run(
@@ -308,7 +316,7 @@ function atomMenu(mock: MaMock, s: MaStructure, i: number, at: { x: number; y: n
     {
       id: 'pae.show',
       label: 'Show in PAE',
-      icon: 'gauge',
+      icon: 'panel-right',
       separated: true,
       disabled: mock.pae(s.id).value === 'fetching' ? `Fetching the PAE from ${s.service}` : undefined,
       run: () => {
@@ -409,10 +417,10 @@ function SequenceBand(props: { mock: MaMock }) {
                       width={0.9}
                       height={4}
                       fill="none"
-                      stroke={MARKED}
+                      stroke={derive(cue, (c) => (isMark(c) ? c : 'none'))}
                       stroke-width="2"
                       vector-effect="non-scaling-stroke"
-                      visibility={derive(cue, (c) => (c === MARKED ? 'visible' : 'hidden'))}
+                      visibility={derive(cue, (c) => (isMark(c) ? 'visible' : 'hidden'))}
                     />
                     <rect x={x(i) + 0.05} y={4.8} width={0.9} height={1.8} fill={plddtColor(s.plddt[i])} />
                   </g>
