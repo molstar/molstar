@@ -332,3 +332,54 @@ describe('group(label, fn, hooks?, options?)', () => {
     expect(true).toBe(true);
   });
 });
+
+describe('joining a running lane run', () => {
+  it("a group with a lane run's signal joins it", async () => {
+    const { manager, log, write, outcomes } = make();
+    let joined: unknown;
+    const preset: CommandDefinition<Ctx> = {
+      id: 't.preset',
+      title: 'Preset',
+      category: 'T',
+      run: async (_a, _c, signal) => {
+        // A lane command composing others: no lane taken, no hooks (the run is the step), no outcome of its own.
+        joined = await manager.group(
+          'Parts',
+          async ({ run }) => {
+            await run('t.a');
+            await run('t.b');
+            return 2;
+          },
+          hooks(write),
+          { signal },
+        );
+        return { message: 'preset' };
+      },
+    };
+    manager.register([preset]);
+    expect(await manager.run('t.preset')).toMatchObject({ ok: true, message: 'preset' });
+    expect(joined).toMatchObject({ ok: true, value: 2, result: { changed: true, data: 2 } });
+    expect(log).toEqual(['t.a', 't.b']);
+    expect(outcomes.map((o) => [o.kind, o.command.id])).toEqual([['done', 't.preset']]);
+  });
+
+  it('a group joined twice is one step', async () => {
+    const { manager, log, write, outcomes } = make();
+    const preset: CommandDefinition<Ctx> = {
+      id: 't.preset',
+      title: 'Preset',
+      category: 'T',
+      run: async (_a, _c, signal) => {
+        await manager.group('First', async ({ run }) => run('t.a'), undefined, { signal });
+        await manager.group('Second', async ({ run }) => run('t.b'), undefined, { signal });
+        return {};
+      },
+    };
+    manager.register([preset]);
+    // A group runs the preset; the preset's two groups join it: one begin, one commit, one outcome.
+    const r = await manager.group('Apply', async ({ run }) => run('t.preset'), hooks(write));
+    expect(r).toMatchObject({ ok: true });
+    expect(log).toEqual(['begin Apply', 't.a', 't.b', 'commit']);
+    expect(outcomes.map((o) => o.command.title)).toEqual(['Apply']);
+  });
+});
