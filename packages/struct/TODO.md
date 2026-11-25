@@ -18,7 +18,8 @@
   lazy load yet: applied when the extension host loads it); the code mocks' `config.scene.switch.focus`,
   `properties.autoAttach` and `config.persist.restore.enabled` removed, `plugin.behaviors`'s `reset` worded as the
   person's layer forgotten, `@molstar/ui`'s group `scope` (the mock lane).
-- **Loading followups (DATA)**: `data.load-mvs` and its session test wait for `@molstar/mvs` as the plugin's dependency
-  (a hot file); the engine's other hierarchy presets (unit cell, supercell, crystal contacts) at load; a load's `label`
-  names the data cell, not the structure; AlphaFold DB by its API (the file template reads one version); a lazy part's
-  formats marked `loaded` by the extension host (`FormatRegistry.markLoaded`).
+- **Loading followups (DATA)**: the engine's other hierarchy presets (unit cell, supercell, crystal contacts) at load; a
+  load's `label` names the data cell, not the structure; AlphaFold DB by its API (the `afdb` template is pinned to
+  `F1-model_v4`: a new version or fragment does not load); the MolViewSpec runtime's own chunk pulls shared modules'
+  exports into the minimal entry (esbuild's splitting, about 4.5 kB gzipped: the minimal +123.0 kB over a +120 kB
+  bound); a lazy part's formats marked `loaded` by the extension host (`FormatRegistry.markLoaded`).

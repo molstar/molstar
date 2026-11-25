@@ -87,9 +87,9 @@ export class FormatRegistry {
     this.#engineCount = this.#options.engine?.list.length ?? 0;
     const out: RegisteredFormat[] = [];
     // a feature's format of an id the engine also reads (MolViewSpec's, once its runtime registered) is the feature's
-    const own = new Set((this.#options.features ?? []).flatMap((p) => p.formats.map((f) => f.id)));
+    const own = new Set((this.#options.features ?? []).flatMap((p) => p.formats.map((f) => f.id.toLowerCase())));
     for (const { name, provider } of this.#options.engine?.list ?? []) {
-      if (own.has(name)) continue;
+      if (own.has(name.toLowerCase())) continue;
       const extensions = [...(provider.stringExtensions ?? []), ...(provider.binaryExtensions ?? [])];
       const sniff = EngineSniffers[name];
       out.push({

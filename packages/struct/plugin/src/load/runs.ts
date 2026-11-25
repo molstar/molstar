@@ -70,7 +70,7 @@ function nothing(skipped: LoadResult['skipped'], what: string): StructCommandRet
  * A load as one step: `work` in a group joined by the run's own signal (so what it composes is one step), then
  * `loaded` with what it made, which goes out once the step is recorded.
  */
-async function asStep<R extends LoadResult>(
+export async function asStep<R extends LoadResult>(
   h: LoadHost,
   label: string,
   signal: AbortSignal,

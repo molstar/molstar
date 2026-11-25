@@ -236,7 +236,8 @@ process-wide parts are plugin › Lifetime's.
 - **One write per engine state update**: cell events during an update (the data tree's `isUpdating`) are collected and
   written as one `EngineDataChange` (`changed`, `removed`, `revision`) when it ends; a transaction is one update; a
   change outside an update (a cell's state set) is one write. Why: derived models recompute once per update, not once
-  per cell.
+  per cell. The one exception: a load derives what it built inside its transaction (`StructSceneModel.deriveNow`, plugin
+  › Loading) for the preset it composes next; the end's write derives it again.
 - **Zero subscriptions after dispose** (`liveSubscriptions`); its streams complete. The canvas's streams are followed
   while a view is attached (`followCanvas`, `unfollowCanvas`).
 
@@ -653,6 +654,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.data.unsupported-file`          | issue     | {name}: {format} files do not open here yet                             | `data.load-files` with a SeqViewSpec, a script, or a format whose command is not composed; the rest load                       |
 | `struct.data.sessions-dropped`          | issue     | Opened {name} only: a session replaces what is loaded                   | `data.load-files` with several sessions: the first opens (EC-56)                                                               |
 | `struct.data.mvs-dropped`               | issue     | Opened {name} only: {count} more MolViewSpec files not opened           | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`                                         |
+| `struct.mvs.invalid`                    | failed    | Not a MolViewSpec: {message}                                            | `data.load-mvs` of a text or file that does not parse as a MolViewSpec (EC-58)                                                 |
 | `struct.trajectory.no-frame`            | failed    | {label} has no frame {frame}                                            | `trajectory.set-frame` past the frames                                                                                         |
 | `struct.trajectory.no-frames`           | failed    | {label} has no frames to play                                           | `trajectory.play` of a structure with one frame (EC-110)                                                                       |
 | `struct.trajectory.no-box`              | failed    | {label} has no periodic box                                             | `trajectory.set-periodic` of a structure whose frames have no box                                                              |
@@ -1081,14 +1083,16 @@ name). Why: the UI, a host and a link load by one path, with one undo step and o
   provider (`config.data.providers.pdb`; one the source lacks is `struct.data.unknown-provider`, never a fallback). An
   id is letters, digits, `_`, `.`, `-`, never `..` (`struct.data.bad-id`, `field: ids`). Why: an id must never change
   the template's path, query or host.
+- **PDB and GRO** are every loading composition's (the minimal's too): `data-loads`' `init` registers them with the
+  engine from a chunk of their own (`load/formats.ts`).
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD
-  `.xsc`), one step. Its readers (PDB, GRO, PSF, PRMTOP, TOP, DCD, XTC, TRR, NetCDF, LAMMPS, XSC) come from a chunk of
-  their own, registered with the engine by `init`, so the minimal composition carries none. `trajectory.set-frame`
-  (viewing that rebuilds the frame's data: `replacesData`), `play`, `stop`, `set-options` (`loop`, `palindrome`, `once`;
-  seconds per pass), `get` (read), `set-periodic` (a commit: whole, box, no jumps, off; no box:
-  `struct.trajectory.no-box`). Playback steps on the clock port, outside a command, and skips a tick while a lane run or
-  group is open (its frame would join that step); one frame update in flight, the latest asked wins (EC-111); one frame
-  has nothing to play (EC-110). `plugin.models.trajectory` says what plays.
+  `.xsc`), one step. Its readers (PSF, PRMTOP, TOP, DCD, XTC, TRR, NetCDF, LAMMPS, XSC) come from a chunk of their own,
+  registered with the engine by `init`, so the minimal composition carries none. `trajectory.set-frame` (viewing that
+  rebuilds the frame's data: `replacesData`), `play`, `stop`, `set-options` (`loop`, `palindrome`, `once`; seconds per
+  pass), `get` (read), `set-periodic` (a commit: whole, box, no jumps, off; no box: `struct.trajectory.no-box`).
+  Playback steps on the clock port, outside a command, and skips a tick while a lane run or group is open (its frame
+  would join that step); one frame update in flight, the latest asked wins (EC-111); one frame has nothing to play
+  (EC-110). `plugin.models.trajectory` says what plays.
 - **`loaded`** (plugin › Behaviors › Events) after a load that made something. A load that composes an open (a session,
   a MolViewSpec) leaves out what that open made: the open announced it with its own camera. Why: one event a thing made,
   so frame-on-load and properties-on-load run once.
@@ -1120,8 +1124,21 @@ change (a feature's `init`, a runtime).
 
 ### MolViewSpec
 
-Not here yet: `data.load-mvs` needs `@molstar/mvs` as the plugin's dependency. Its format and command are what the files
-dispatcher already routes `mvs` files to (merged, `config.files.mvsMultiple`).
+The `mvs` feature (`src/features/mvs/`, in the default composition): `.mvsj` (JSON with a tree) and `.mvsx` (a zip
+holding `index.mvsj`) as formats, and `data.load-mvs` (`url`, `data`, `file`; exactly one, EC-244) running
+`@molstar/mvs`'s loader on the engine. The runtime and its engine behavior come with the first load (`load.ts`, a chunk
+of its own). Why: the minimal composition carries none of it.
+
+- **Options**: `snapshots` (`replace`, or `append` to the engine's list, which the story follows: plugin › Session ›
+  Snapshots), `firstSnapshot`, `camera` (`keep`, else the document's), `extensions` (`config.mvs.extensions`, on).
+- **One step**, in the load's group; `loaded` with the document's camera (`LoadEvent.camera`) unless `camera: 'keep'`. A
+  cell the document builds that fails fails the load, `struct.data.load-failed`; a text that is not a MolViewSpec is
+  `struct.mvs.invalid` (EC-58).
+- **Every read through the read policy with the run's origin**: the document's `url`/`uri` params are asked as the run's
+  reads before it runs (a refused one is the load's issue, nothing half-built), then read in the run's narrowed scope.
+- **MVSX**: its entries are read as `arcp://<archive>/<path>`. The archive's id is added to the security part's
+  `archives` when the plugin opens it; the policy grants `arcp:` for those ids only, any other is `location-refused`.
+  Why: an `arcp:` URL is the archive's own reads, never another's or a guess.
 
 ### Opening files
 
@@ -1227,8 +1244,8 @@ features only for now; extensions' parts join with the extension host.
 
 ### MolViewSpec
 
-Not here yet (plugin › Loading › MolViewSpec): its loader will fill the engine's list, which the story follows; a
-MolViewSpec held in a session is read as the session's (its test comes with the loader).
+Its loader fills the engine's list, which the story follows (plugin › Loading › MolViewSpec). A MolViewSpec held in a
+session is read as the session's: its URLs through the policy with the open's narrowed origin.
 
 ### v5
 

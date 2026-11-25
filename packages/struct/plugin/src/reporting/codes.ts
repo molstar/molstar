@@ -830,6 +830,11 @@ export const DataCodes = {
     message: 'Opened {name} only: {count} more MolViewSpec files not opened',
     when: '`data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`',
   },
+  'struct.mvs.invalid': {
+    class: 'failed',
+    message: 'Not a MolViewSpec: {message}',
+    when: '`data.load-mvs` of data that is not MolViewSpec JSON, or a document whose snapshot fails validation (EC-58)',
+  },
   'struct.trajectory.no-frame': {
     class: 'failed',
     message: '{label} has no frame {frame}',

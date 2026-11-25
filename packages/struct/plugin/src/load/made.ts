@@ -83,3 +83,10 @@ export function lazyChunk<T>(load: () => Promise<T>): () => Promise<T> {
       throw codedError(code, codeMessage(code, { message }), undefined, e);
     }));
 }
+
+/** Each cell's transform version now: what a load that rebuilds cells in place (a MolViewSpec step) compares against. */
+export function cellVersions(engine: PluginContext): Map<Ref, string> {
+  const out = new Map<Ref, string>();
+  for (const [ref, cell] of engine.state.data.cells) out.set(ref, cell.transform.version);
+  return out;
+}

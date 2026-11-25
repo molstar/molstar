@@ -54,6 +54,7 @@ import type {
 } from './behaviors/types.js';
 import { DataLoads } from './features/data-loads/index.js';
 import { Trajectory } from './features/trajectory/index.js';
+import { Mvs } from './features/mvs/index.js';
 import type { LoadAction, StructFormat } from './load/types.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
@@ -122,8 +123,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
   readonly clock: StructClock;
   /**
-   * The occurrences a feature emits (plugin › Behaviors › Events): `loaded`. One emitted in a lane run reaches the
-   * behaviors once its step is recorded (none when it failed), in a group when the group commits; `wants` first, so an
+   * The occurrences a feature emits (plugin › Behaviors › Events): `loaded`. `emit` queues on the lane: one emitted in
+   * a lane run reaches the behaviors once its step is recorded (none when it failed), in a group when the group commits; `wants` first, so an
    * event object is made only when something hears it.
    */
   readonly events: {
@@ -229,6 +230,7 @@ export type BuiltInFeatureId =
   | 'data'
   | 'data-loads'
   | 'trajectory'
+  | 'mvs'
   | 'scene'
   | 'structure'
   | 'component'
@@ -311,6 +313,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Look,
       DataLoads,
       Trajectory,
+      Mvs,
     ],
     extensions: [],
   };
@@ -339,4 +342,4 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
 }
 
 export { Core, Focus, Measurement, QueryLanguages, Security, Selection, Settings };
-export { DataLoads, Trajectory };
+export { DataLoads, Mvs, Trajectory };
