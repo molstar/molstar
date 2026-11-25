@@ -10,7 +10,7 @@
 
 <!-- Stage 2: what slice-1 imports (wave 2) -->
 - [ ] **CORE-POLICY** (`briefs/core-policy.md`, fast) `policyAssets`, `AssetPolicy`, `ArchiveLimits` and the zip bounds into `@molstar/core`; Seq\* imports them
-- [ ] **QUERIES** (`briefs/queries.md`, fast) Seq\*'s `queries` module into the shared principles package; both manifests
+- [x] **QUERIES** (`briefs/queries.md`, fast) Seq\*'s `queries` module into the shared principles package; both manifests (5aeebb554)
 
 <!-- The measurements and the gate -->
 - [ ] **the measurements**: the bare engine's startup, heap and bundle recorded in `measurements.md`; `run`'s quick tests; `@molstar/ui`'s, core's and Seq\*'s sizes against the plan

@@ -9,11 +9,11 @@ briefs in `briefs/`. Nothing started; nothing merged.
 
 ## In progress
 
-Wave 1, started 2026-11-25 (three lanes, each in its own worktree on `struct/<lane>`):
+- UI-NOW (`struct/ui-now`, strong): building; told the author's names (`CommandRunOptions`, `group` and `describe`).
+- CORE-POLICY (`struct/core-policy`, fast): its review's fix round (`utf8ByteCount` reused, nits).
 
-- SPIKE (`briefs/spike.md`, strong): the engine wrapped headless and measured; never merged.
-- UI-NOW (`briefs/ui-now.md`, strong): `@molstar/ui`'s now rows.
-- NAMES (`briefs/names.md`, strong, review): round 1, the sheet of invented names.
+Done: SPIKE (report in `measurements.md`, timings to re-run alone before GATE 1; `struct/spike` kept), NAMES round 1
+(`names.md`, answered as recommended), QUERIES (merged `5aeebb554`).
 
 ## Next
 
