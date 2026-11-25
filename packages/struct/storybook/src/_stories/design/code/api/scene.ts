@@ -6,7 +6,7 @@
 
 // The scene as data derived from the engine's state tree, per changed cell; the kind registry; components as targets;
 // the custom-property lifecycle. Follows the scene-model design (with the plugin-context design's `scene`, `cells`,
-// `properties` and `volumes` rows).
+// `properties`, `volumes` and `particles` rows).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { StructIssue } from './reporting.js';
@@ -24,6 +24,8 @@ export interface SceneNode {
     | 'volume-representation'
     | 'shape'
     | 'particles'
+    | 'particles-representation'
+    | 'particles-cell'
     | 'measurement'
     | 'sequence'
     | 'looks'
@@ -151,5 +153,43 @@ export type VolumesModel = ReadonlyState<
     stats: { min: number; max: number; mean: number; sigma: number };
     histogram: readonly number[];
     representations: readonly Ref[];
+  }[]
+>;
+
+/** A target of a particle list: what stands for its particles (the scene-model design, Particle lists). */
+export interface ParticleTargetInfo {
+  /** The format's target id. */
+  id: number;
+  /** The entity or file name it was matched by. */
+  name: string;
+  /** Where it is read from: the format's own, a file, an entry id or a URL. */
+  source: { kind: 'format' | 'file' | 'pdb' | 'url'; label: string };
+  state: 'none' | 'loading' | 'ok' | 'failed';
+  error?: StructIssue;
+  /** 'structure', 'sites', 'volume', 'shape', 'particles' (a nested list). */
+  kind?: string;
+}
+
+/** `plugin.models.particles`: each list with its facts, targets, representations, frame and tiles. */
+export type ParticlesModel = ReadonlyState<
+  readonly {
+    ref: Ref;
+    label: string;
+    /** The format's id ('star', 'tbl', 'ndjson', 'em', 'simularium', 'mmcif', 'mspk'). */
+    format: string;
+    /** In the shown frame. */
+    count: number;
+    orientations: boolean;
+    fibers: number;
+    entities: number;
+    compartments: number;
+    attributes: readonly { column: string; label: string; min: number; max: number }[];
+    cell?: { size: readonly [number, number, number] };
+    targets: readonly ParticleTargetInfo[];
+    representations: readonly Ref[];
+    /** Absent for a list without frames. */
+    frames?: { index: number; count: number; playing: boolean };
+    /** Absent for a list loaded whole. */
+    tiles?: { total: number; inView: number; loaded: number; drawn: number };
   }[]
 >;

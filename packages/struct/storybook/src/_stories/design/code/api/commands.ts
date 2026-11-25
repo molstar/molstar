@@ -108,6 +108,10 @@ type SequenceChains = { structure: Ref; chains: readonly string[]; apart?: boole
 export type VolumeReprType = 'isosurface' | 'direct-volume' | 'slice' | 'dots' | 'segments';
 export type StreamChannels = Readonly<Record<string, { on: boolean; level?: number }>>;
 
+export type ParticleReprType = 'spacefill' | 'orientation' | 'fibers' | 'target';
+/** What a particle target is read from: an asset of the session, an entry id, or a URL. */
+export type ParticleTargetSource = { file: string } | { pdb: string } | { url: string; format?: string };
+
 /**
  * Every built-in command id with its args and result. Extensions' commands are declared by their extensions (`<id>.*`)
  * and run through the untyped form of `run`.
@@ -352,13 +356,38 @@ export interface StructCommands {
   'volume.transform': Cmd<{ ref: Ref; matrix: Mat4 }>;
   'volume.list': Cmd<NoArgs, readonly { ref: Ref; label: string }[]>;
 
-  // particles
-  'particles.set-targets': Cmd<{ ref: Ref; targets: object }>;
+  // particles: a list (`particles`) and each of its representations are scene nodes, by ref; a list loads by `data.load-*`.
+  'particles.add-representation': Cmd<{ list: Ref; type: ParticleReprType; params?: object }, { ref: Ref }>;
+  /** A type change keeps what carries over; `params` holds `colorTheme` and `sizeTheme` too. */
+  'particles.set-representation': Cmd<{ ref: Ref; type?: ParticleReprType; params?: object }>;
+  /** Each target by id or name; `source: null` returns it to the format's own. Refused (`blocked`) for a list read by tiles. */
+  'particles.set-targets': Cmd<{
+    ref: Ref;
+    targets: readonly { target: number | string; source: ParticleTargetSource | null }[];
+  }>;
+  /** The format's read params (the source form); the list is read again, its node and representations kept. */
+  'particles.set-source': Cmd<{ ref: Ref; params: object }>;
+  /** 0-based; one request in flight, the latest wins. */
   'particles.set-frame': Cmd<{ ref: Ref; frame: number }>;
   'particles.play': Cmd<{ ref: Ref }>;
   'particles.stop': Cmd<{ ref: Ref }>;
+  'particles.set-options': Cmd<{ ref: Ref; mode?: 'loop' | 'palindrome' | 'once'; secondsPerPass?: number }>;
+  'particles.set-unit-cell': Cmd<{ ref: Ref; visible?: boolean; color?: ColorInput; opacity?: number }>;
+  /** A list read by tiles: follow the camera, particles per step, the cap drawn (0: none), occlusion culling. */
+  'particles.set-tiles': Cmd<{
+    ref: Ref;
+    follow?: boolean;
+    budget?: number;
+    maxParticles?: number;
+    occlusion?: boolean;
+  }>;
+  /** The camera on the list, or on one particle (its index; a nested one by its path). */
+  'particles.focus': Cmd<{ ref: Ref; particle?: number | readonly number[] }>;
+  'particles.transform': Cmd<{ ref: Ref; matrix: Mat4 }>;
+  'particles.reset-transform': Cmd<{ ref: Ref }>;
   'particles.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
   'particles.remove': Cmd<{ ref: Ref }>;
+  'particles.list': Cmd<NoArgs, readonly { ref: Ref; label: string; count: number; frames: number }[]>;
 
   // shape
   'shape.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;

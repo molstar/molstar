@@ -49,7 +49,7 @@ F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-14
 ### The format registry
 
 - `plugin.models.formats` is a reactive list of what the plugin can read now: each format's id, label, category
-  (structure, trajectory topology, coordinates, volume, shape, session, MolViewSpec, SeqViewSpec, script), file
+  (structure, trajectory topology, coordinates, volume, particles, shape, session, MolViewSpec, SeqViewSpec, script), file
   extensions, binary or text, and its owner (built in, or an extension, loaded or lazy). It changes when a lazy
   extension loads; the drop overlay and Home read it live (EC-57).
 - The built-in formats are the engine's; an extension adds formats through its plugin part; a lazy extension's stub
@@ -57,7 +57,7 @@ F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-14
 - **Detection**, in order: the format given; the file extension (`.gz` and `.zip` looked through); the content
   (sniffed by each candidate in turn); else a failure listing the known formats (EC-52, EC-55).
 
-### Structures, trajectories, volumes, shapes
+### Structures, trajectories, volumes, particles, shapes
 
 - **Structures** open with the hierarchy preset (first assembly, else the model) and a representation preset chosen
   by size (F-LOAD-11); another preset can be named at load and changed later. An entry id goes through the database
@@ -67,6 +67,23 @@ F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-14
 - **Volumes**: with iso levels (absolute or relative to sigma, default 1.5 σ), which volume of a multi-volume file,
   lazy reading of only what the view needs (F-LOAD-6, EC-60).
 - **Shapes and others** (kinemage, G3D, JSON-CIF, scripts) are formats of their extensions.
+- **Particle lists** are the particles feature's formats (lazy: F-LOAD-10), one list per file (F-PART-1):
+
+  | Format | Extensions | Carries | Its read params (the source form) |
+  |---|---|---|---|
+  | RELION STAR | `.star` | positions (pixels or Å), Euler angles, class, score | tomograms, micrographs, pixel size (from the file when 0), particle radius |
+  | Dynamo TBL | `.tbl` | positions, Euler angles, class, cc | tomograms, pixel size (from the file when 0), particle radius |
+  | CryoET Data Portal NDJSON | `.ndjson` | positions, rotation matrices | pixel size (required: the file has no units), record type, particle radius |
+  | Artiatomi EM | `.em` | positions, Euler angles, class, cc | tomograms, pixel size, particle radius |
+  | Simularium | `.simularium` | frames of agents, fibers, a box | agent types, scale (from the file's units when 0), load geometries |
+  | mmCIF assembly (CellPack, PetWorld) | `.cif`, `.bcif` (sniffed before plain mmCIF) | one particle per operator and chain, entities, compartments, fibers | assembly, chains, variant, resolve targets |
+  | Particle pack | `.mspk` | quantized positions and orientations, targets, tiles, coarse levels | label; from a URL read by range, tile by tile (F-PART-10) |
+
+  The read params are the format's params (`StructFormat.params`): the load takes them as `params`, and the list's
+  inspector shows them as its **source form** after the load (`particles.set-source`, F-PART-7). Every rotation is
+  read into one form, so the representations never see a convention. Files dropped together with a list are its
+  targets when their names match the list's target names (a STAR with `ribosome.pdb`); a target is otherwise set
+  after the load (`particles.set-targets`, F-PART-2).
 
 ### MolViewSpec
 
@@ -174,9 +191,9 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 | Action | Command | Shown | Its other groups |
 |---|---|---|---|
 | Download structure | `data.load-entry` | source (PDB, PDB-IHM, AlphaFold DB, Model Archive), ids | assembly, representation preset, models as frames or as structures (F-TRAJ-5), the database provider (F-LOAD-13) |
-| Open files | `data.load-files` (`plugin.api.data.loadFiles`) | the picker and its drop target | format (`auto`), label, models, assembly |
+| Open files | `data.load-files` (`plugin.api.data.loadFiles`) | the picker and its drop target | format (`auto`), label, models, assembly; a particle format's read params once the format is known (the source form, F-PART-7) |
 | Download density | `data.load-volume` | source (the entry's map from the density server: 2Fo-Fc and Fo-Fc, or EMDB), id | the iso level (1.5 σ, F-LOAD-6), streamed or whole (past `config.data.volume.maxBytes`, EC-352) |
-| Download file | `data.load-url` | URL, format (`auto`) | binary (`auto`), label, models, assembly |
+| Download file | `data.load-url` | URL, format (`auto`) | binary (`auto`), label, models, assembly; a particle format's read params, as Open files |
 | Load trajectory | `data.load-trajectory` | model (file or URL, with its format), coordinates (file or URL, with its format) | periodic boxes file |
 | Download | `data.load-data` | data (text or base64), format | binary, label |
 
@@ -192,7 +209,7 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 ## Defaults
 
 - **The drop overlay**: the whole viewer dimmed under a centered card "Drop to open", with the readable formats as a
-  wrapped list of chips grouped by category (Structures, Volumes, Trajectories, Sessions, MolViewSpec, SeqViewSpec,
+  wrapped list of chips grouped by category (Structures, Volumes, Trajectories, Particles, Sessions, MolViewSpec, SeqViewSpec,
   extensions' kinds), a line "A session replaces what is loaded"; light and dark from the tokens; at phone width the
   list collapses to the categories.
 - **Home's load actions**: the registry above, drawn in [views.md](views.md).

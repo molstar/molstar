@@ -104,6 +104,13 @@ interface LabelLine {
 - **Registered by features and extensions** (`StructFeature.labels`, composition.md); the core's: element, residue
   (auth numbering with label numbering when they differ), chain and entity, structure; extensions add theirs
   (validation issues, partial charge, genome position, NtC class, confidence).
+- **A particle** (F-PART-12) is a hover of its own: `HoverState.particle` (`{ list, particle, frame? }`) in place of a
+  `target`, since a particle is no atoms of a structure (scene-model.md, Particle lists). The 3D mark lights that one
+  particle and its list's scene row; the sequence band and the selection summary do not change. Its lines come from
+  the providers' `particleLine`; the core's `core.particle` writes the particle's name in its format's words, bold
+  ("Particle 12 · TS_01 · class 3"; a nested one by its path), then its target ("Target 4V4Q"), its list muted, and
+  for a list with frames "Frame 3 of 40". A click focuses the camera on the particle (`particles.focus`); a modifier
+  click does nothing, as a click on empty space.
 - **Shared with Seq\***: the structure link hands Seq\*'s hover card the same lines for a residue (the plugin calls
   the registry for the residue the band hovers), so the card and the 3D label never disagree; the card renders the
   lines' formats with the same parsers. A Seq\*-only line (a
@@ -285,7 +292,7 @@ pointers (two views in 7.0).
 
 ## Features
 
-In [features.md](features.md): F-HOVER-1 to F-HOVER-5.
+In [features.md](features.md): F-HOVER-1 to F-HOVER-5; a particle's hover and label: F-PART-12.
 
 ## Edge cases
 

@@ -8,15 +8,26 @@
 // the interaction design (with the events design's states and the selection design's channel table).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { ResolvedTarget, Target } from './target.js';
+import type { Ref, ResolvedTarget, Target } from './target.js';
 
 /** A surface: 'canvas', 'scene', 'sequence', 'selection', 'command', or an extension's by its id ('pae'). */
 export type Surface = 'canvas' | 'scene' | 'sequence' | 'selection' | 'command' | (string & {});
 
+/** A particle under the pointer: not a `Target`, a particle is no atoms of a structure (the scene-model design). */
+export interface ParticleHover {
+  list: Ref;
+  /** Its index in the shown frame; a nested particle by its path (top particle, index in the template). */
+  particle: number | readonly number[];
+  /** The shown frame of a list with frames. */
+  frame?: number;
+}
+
 export interface HoverState {
   surface: Surface;
   viewId?: string;
-  target: Target;
+  /** Atoms of structures; absent when a particle is hovered. */
+  target?: Target;
+  particle?: ParticleHover;
   label: string;
 }
 
@@ -73,4 +84,6 @@ export interface LabelProvider {
   /** Lines of one group merge ("2 issues"). */
   group?: string;
   line(target: ResolvedTarget, ctx: LabelContext): LabelLine | undefined;
+  /** A line for a hovered particle (the core's `core.particle`; an extension's own). */
+  particleLine?(particle: ParticleHover, ctx: LabelContext): LabelLine | undefined;
 }

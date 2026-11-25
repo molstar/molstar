@@ -110,7 +110,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `superposition` | `by-chains`, `by-tm-align`, `by-database`, `by-ligands`, `by-atoms`, `remove`, `list` (read) | commit | F-SUP-1, 2 |
 | `trajectory` | `set-frame`, `play`, `stop`, `set-options` (`{ mode: 'loop' \| 'palindrome' \| 'once', secondsPerPass }`, outside `play`), `get` (read), `set-periodic` | view (frame, playback, options) / commit (periodic boxes) | F-TRAJ-1…4 |
 | `volume` | `add-representation`, `set-representation`, `set-isovalue`, `set-visibility`, `remove`, `set-streaming`, `color-from`, `transform`, `list` (read); shapes below | commit | F-VOL-1…7 |
-| `particles` | `set-targets`, `set-frame`, `play`, `stop`, `set-visibility`, `remove` | commit / view | F-PART-1…4 |
+| `particles` | a list loads through `data.load-*` (its source form as the load's `params`); `add-representation` (`{ list, type }`: the list's "…" Add representation), `set-representation` (`{ ref, type?, params? }`: the type, the color and size themes, any param; a type change keeps what carries over), `set-targets` (`{ ref, targets }`: each target, by id or name, given a file, a PDB id or a URL, or `null` for the format's own), `set-source` (`{ ref, params }`: the format's read params; the list is read again, its representations kept), `set-frame`, `play`, `stop`, `set-options` (`{ ref, mode?, secondsPerPass? }`, as `trajectory.set-options`), `set-unit-cell` (`{ ref, visible?, color?, opacity? }`), `set-tiles` (`{ ref, follow?, budget?, maxParticles?, occlusion? }`), `focus` (`{ ref, particle? }`: the camera on the list or one particle), `transform`, `reset-transform`, `set-visibility`, `remove`, `list` (read) | commit (representations, targets, source, cell, tiles, transform, visibility) / view (frame, playback, options, focus) | F-PART-1…13 |
 | `shape` | `set-visibility`, `update`, `remove` | commit | F-SHAPE-1 |
 | `state` | `get` (read), `update` (`{ ref, path?, params, force? }`: the state tree page's Update is one step; `force: true` retries a failed cell, not a step; an Update of a failed cell is refused and the cell keeps its values), `apply`, `run-action`, `remove`, `set-visibility` (the raw state tree, by node selector) | commit | F-TREE-1, 2 |
 | `clipping` | `add`, `update`, `remove`, `clear`, `list` (read), `keep-whole`, `release`, `show-cut` | commit | F-CLIP-1…6 |
@@ -375,13 +375,29 @@ interface StructCommands {
   'volume.transform': Cmd<{ ref: Ref; matrix: Mat4 }>;
   'volume.list': Cmd<NoArgs, readonly { ref: Ref; label: string }[]>;
 
-  // particles
-  'particles.set-targets': Cmd<{ ref: Ref; targets: object }>;
+  // particles: a list (`particles`) and each of its representations are scene nodes, by ref; a list loads by `data.load-*`.
+  'particles.add-representation': Cmd<{ list: Ref; type: ParticleReprType; params?: object }, { ref: Ref }>;
+  /** A type change keeps what carries over; `params` holds `colorTheme` and `sizeTheme` too. */
+  'particles.set-representation': Cmd<{ ref: Ref; type?: ParticleReprType; params?: object }>;
+  /** Each target by id or name; `source: null` returns it to the format's own. Refused (`blocked`) for a list read by tiles. */
+  'particles.set-targets': Cmd<{ ref: Ref; targets: readonly { target: number | string; source: ParticleTargetSource | null }[] }>;
+  /** The format's read params (the source form); the list is read again, its node and representations kept. */
+  'particles.set-source': Cmd<{ ref: Ref; params: object }>;
+  /** 0-based; one request in flight, the latest wins. */
   'particles.set-frame': Cmd<{ ref: Ref; frame: number }>;
   'particles.play': Cmd<{ ref: Ref }>;
   'particles.stop': Cmd<{ ref: Ref }>;
+  'particles.set-options': Cmd<{ ref: Ref; mode?: 'loop' | 'palindrome' | 'once'; secondsPerPass?: number }>;
+  'particles.set-unit-cell': Cmd<{ ref: Ref; visible?: boolean; color?: ColorInput; opacity?: number }>;
+  /** A list read by tiles: follow the camera, particles per step, the cap drawn (0: none), occlusion culling. */
+  'particles.set-tiles': Cmd<{ ref: Ref; follow?: boolean; budget?: number; maxParticles?: number; occlusion?: boolean }>;
+  /** The camera on the list, or on one particle (its index; a nested one by its path). */
+  'particles.focus': Cmd<{ ref: Ref; particle?: number | readonly number[] }>;
+  'particles.transform': Cmd<{ ref: Ref; matrix: Mat4 }>;
+  'particles.reset-transform': Cmd<{ ref: Ref }>;
   'particles.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
   'particles.remove': Cmd<{ ref: Ref }>;
+  'particles.list': Cmd<NoArgs, readonly { ref: Ref; label: string; count: number; frames: number }[]>;
 
   // shape
   'shape.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
@@ -476,6 +492,12 @@ interface StructCommands {
 The Density row's eye is `volume.set-streaming { on }`; a changed request keeps the old density until the new one
 arrives; `retry: true` fetches again after a failure. A slice's axis and position, a direct volume's transfer function
 and colors are its representation's params.
+
+A particle representation's type is `ParticleReprType` (`spacefill`, `orientation`, `fibers`, `target`); a target's
+source is `ParticleTargetSource` (`{ file }`: an asset of the session, `{ pdb }`: an entry id through
+`config.data.providers`, `{ url, format? }`). A list loads like any file, its source form as the load's `params`
+(formats.md); a target given by URL goes through the security policy as any read. Playing one list's frames stops a
+structure's or another list's playback (one player at a time, F-TRAJ-2's rule).
 
 ### Params
 

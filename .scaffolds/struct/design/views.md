@@ -448,6 +448,63 @@ the entry gives none); radius 5 Å (0 to 50) and detail 3 (0 to the server's lev
 that fails marks the Density row (its facts say why) and posts once to the status line with Retry; a drag is one step
 (EC-134). **Mock**: `Mocks/Volume` (one map, two surfaces, a direct volume and a slice, streaming, a failed stream).
 
+### Particles (optional with the particles feature)
+
+A particle list is a root row of the scene tree after the volumes (scene-model.md, Particle lists): its icon, its label
+(the file's name, renamable), its facts on the label's line ("12,480 particles · 1 target"; a list read by tiles "1.2 M
+of 48 M drawn"), the eye and "…" (Add representation › Spacefill, Orientation, Fibers, Target; Focus; Move; Remove).
+Under it, in order: the frame row when it has frames (as a structure's trajectory row: "Frame 3 of 40", scrubber,
+previous, next, play: F-PART-4), each representation as a row (its type as the label, its color theme as the facts, its
+uniform color as a mark, the eye, "…" with Remove), and the Unit cell row when it has a cell (eye; its inspector color
+and opacity). Binds `models.particles`, `particles.*`.
+
+**The list's inspector** follows the inspector's pattern (visual-language.md, B3): identity (the list's name, its kind
+"Particles", the eye); its facts as plain rows (Particles, Format, Orientations yes or none, Entities, Compartments,
+Fibers, each attribute's range, Cell; F-PART-8); the quick section: **Targets**, each target a row (its name, its
+source muted: "from the file", "4V4Q · PDB", "ribosome.pdb"; a spinner while it loads, a warning mark when it failed,
+its why in the tooltip) and under them the picked target's source: a field for a PDB id or a URL with Set, and Open
+file… (`particles.set-targets`; F-PART-2): the control a person reaches for first, since a list of picks is drawn as
+spheres until its target is set; then the full form: the **source form** (the format's read params, the one form:
+`particles.set-source`, a change reads the list again as one step; F-PART-7), and for a list read by tiles its
+**tiles** (follow the camera, particles per step, the cap drawn, occlusion: `particles.set-tiles`; F-PART-10); for a
+list with frames its **playback** (mode, seconds per pass: `particles.set-options`), as a structure's.
+
+**A representation's inspector** is a structure representation's (B3): the title is its list's name (a representation
+has no name of its own), its kind "Particle representation" with the eye; the quick section: the type strip (Spacefill,
+Orientation, Fibers, Target, with icons; a type the list cannot have is disabled with why: "No orientations in this
+list", EC-375), the color swatches (the common particle themes, `viewerSpec.inspector.particles.commonThemes`: a
+single-color theme dotted, opening the picker in place), Opacity and Size (the size theme's scale); then the full form
+(Type, Color theme, Size theme, each with its params button: the engine's params, a Target's structure, volume and
+shape groups among them). An attribute theme's quick view is its column and its range as a legend.
+
+```
+│ ▾ run_data.star  12,480 particles · 1 t 👁 … │
+│     ⦿ Spacefill  Particle index      👁  … │
+│     ⦿ Target  Entity                 👁  … │
+│     ▢ Unit cell                      👁    │
+│ run_data.star             Particles 👁 │
+│ Particles      12,480                  │
+│ Orientations   yes                     │
+│ class          1 – 4                   │
+│ Targets                                │
+│ ◉ Target 1     4V4Q · PDB          ⟳   │
+│ [ PDB id or URL       ] Set  Open file…│
+│ Tomograms   [TS_01 ▾]                  │
+│ Pixel size  [ 0 ] Å   (from the file)  │
+│ Particle radius [ 0 ] Å                │
+```
+
+**Defaults**: a list's representations at load are the format's: tomogram picks Spacefill and the unit cell;
+assemblies, Simularium and packs Target where targets resolve, Spacefill for the rest, and Fibers; colored by what the
+list carries (hierarchy, entity, compartment, else index; F-PART-6). Loading: the row's Loading state until the list is
+read, a target's spinner on its line until it is. A huge list (EC-374): the row's facts say what is drawn of how many,
+coarse first; the tiles' form shows what is in view, loaded and drawn as its facts. A failed target (EC-373): its line
+says failed with a warning mark (why in the tooltip), its particles stay spheres, and the failure is posted once to the
+status line with Retry and Show. Frames: the row and the canvas bar as a trajectory's (F-TRAJ-3: a chip while the row is
+on screen, the full bar otherwise). Narrow: the strip steps down to `md`, the target's field takes the row and its
+buttons wrap under it. **Mock**: `Mocks/Particles` (one list of ribosome picks with a PDB target, the representations,
+frames played and scrubbed, a huge list read by tiles, a failed target, narrow).
+
 ### Snapshots (optional) and the Story card
 
 Snapshots tab (F-SNAP-1 to F-SNAP-6): Add, with what it includes as a standing choice beside it (a menu on the button:
@@ -743,7 +800,7 @@ mesoscale summary, an NMR ensemble, a map with two levels).
 panel's place, the stage pane in the panel's place and floating, compact, landscape phone, embedded) and one mock per
 view, each in a `Docked` place on the right as the shell docks it: Scene (with its inspector), Selection, Commands,
 Export, StagePane, State tree, Home, Presets, Snapshots, Settings, History (with the Log), Help, Sequence (with the
-trajectory), Volume; the extensions' places in `Struct*/Extensions/Model Archive/Mock` and
+trajectory), Volume, Particles; the extensions' places in `Struct*/Extensions/Model Archive/Mock` and
 `Struct*/Extensions/Command language/Mock`. A mock composes the component patterns (`Struct*/Viewer/Design/Patterns`)
 and is reviewed against their checklist; a mock is a reference, and where it differs from this design the mock is wrong.
 Every mock follows [visual-language.md](visual-language.md) and its Visual checks. **Precedent**: `@molstar/ui`'s shell
@@ -785,6 +842,13 @@ stories for the layout.
 | `config.volume.streaming.radius` | 5 Å (0 to 50) | the density around a residue, not the cell | any |
 | `config.volume.streaming.detail` | 3 (0 to the server's levels) | readable and quick | any |
 | `config.volume.streaming.levels` | X-ray: 2Fo-Fc 1.5 σ; Fo-Fc ±3 σ (green, red). EM: the entry's recommended level | the levels a crystallographer and a microscopist start from | any per channel |
+| `viewerSpec.inspector.particles.commonThemes` | particle index, entity, compartment, attribute, uniform | a particle list's swatches: what a list carries; every theme stays in the Color theme select | any list; empty: no swatches |
+| `config.particles.visuals` | by format: picks (STAR, TBL, NDJSON, EM) Spacefill and the unit cell; assemblies, Simularium and packs Target, Spacefill for untargeted particles, Fibers | picks have no target until a person sets one; an assembly is drawn by its targets | per format |
+| `config.particles.tiles.fromCount` | 2,000,000 particles | past it a list loaded whole is drawn by tiles, so a frame draws what the camera sees | any; 0: never |
+| `config.particles.tiles.budget` | 1,000,000 particles per step | the engine's; a step stays within a frame's time | any |
+| `config.particles.tiles.maxParticles` | 0 (no cap) | the budget bounds the work per step; a host on a weak device sets a cap | any |
+| `config.particles.tiles.follow` | on | tiles follow the camera; off keeps what is drawn | off |
+| `config.particles.playback` | loop, 5 s per pass | as a trajectory's (F-TRAJ-2) | any mode and seconds |
 | `viewerSpec.settings.debounceMs` | 150 ms | a settings edit is one step, not one per keystroke | any |
 | `config.snapshot.playDelayMs` | 1,500 ms | a story reads at that pace (F-SNAP-3) | per list or per snapshot; per call (`snapshot.play`) |
 

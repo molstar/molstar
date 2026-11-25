@@ -44,7 +44,7 @@ Struct*/
       Mocks/                           the UI mocks played at the design gate, one folder per view:
         Shell, Scene (with its inspector), Selection, Commands, Export, StagePane, State tree,
         Home (and drop), Presets, Snapshots (and the Story card), Settings (and the canvas look),
-        History (and the Log), Help, Sequence (and the trajectory), Volume
+        History (and the Log), Help, Sequence (and the trajectory), Volume, Particles
     Components/                        the viewer's parts in isolation, over stand-in models:
       <Part>/Default, Empty, Crowded, Long names, Busy, Error, Narrow, Dark
     Features/                          how something works, on whichever data shows it best:

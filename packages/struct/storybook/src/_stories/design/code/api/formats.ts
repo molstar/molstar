@@ -42,6 +42,8 @@ export interface LoadUrlArgs extends StructureLoadOptions {
   /** Default 'auto'. */
   format?: string;
   binary?: boolean | 'auto';
+  /** The format's read params: a particle list's source form (tomograms, pixel size, …). */
+  params?: object;
 }
 
 export interface LoadDataArgs extends StructureLoadOptions {
@@ -49,11 +51,15 @@ export interface LoadDataArgs extends StructureLoadOptions {
   data: string | Uint8Array;
   format: string;
   binary?: boolean;
+  /** The format's read params: a particle list's source form (tomograms, pixel size, …). */
+  params?: object;
 }
 
 export interface LoadFilesArgs extends StructureLoadOptions {
   files: readonly (File | { name: string; bytes: Uint8Array })[];
   format?: string;
+  /** The format's read params: a particle list's source form (tomograms, pixel size, …). */
+  params?: object;
 }
 
 export interface LoadTrajectoryArgs {
@@ -113,6 +119,7 @@ export type FormatCategory =
   | 'trajectory-topology'
   | 'coordinates'
   | 'volume'
+  | 'particles'
   | 'shape'
   | 'session'
   | 'mvs'
@@ -127,6 +134,8 @@ export interface StructFormat {
   extensions: readonly string[];
   binary: boolean;
   sniff?(head: Uint8Array): boolean;
+  /** Its read params, the source form a list's inspector edits after the load. */
+  params?: object;
 }
 
 /** `plugin.models.formats`: what the plugin can read now, with lazy extensions' stubs. */

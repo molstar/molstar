@@ -97,7 +97,8 @@ interface SceneKind {
 | a component | `component`, in the structure's Components group | Components, below |
 | a structure representation | `representation`, under its component | |
 | a volume and its representations | `volume` (a root, one per volume), `volume-representation` under it (one per level or type) | each volume and each representation a node with the full params |
-| a shape, a particle set | `shape`, `particles` | roots |
+| a shape | `shape` | a root |
+| a particle list, its representations, its cell | `particles` (a root, one per list), `particles-representation` under it (one per representation), `particles-cell` under it (a list with a cell) | Particle lists, below; a list's frames are its row's, as a structure's |
 | measurements | `measurement`, in a Measurements root group | selection.md, Measurements |
 | an extension's cell | its registered kind, in its group (Other by default) | extensions.md, Scene row |
 | download, parse, model-from-trajectory and other plumbing cells | hidden | `cell:hidden`, or matched by no kind |
@@ -168,6 +169,31 @@ SIFTS, symmetry annotations) are the engine's providers; the plugin adds their *
   changed.
 - **Cancellable**: removing the consumer before it finishes cancels the attach (EC-263).
 
+### Particle lists
+
+A particle list is one `particles` node, a root after the volumes (F-PART-1): its representations are
+`particles-representation` nodes under it (Spacefill, Orientation, Fibers, Target: each with the full params, as a
+volume's), its cell a `particles-cell` node (eye, color, opacity: F-PART-9). The engine's chain for one list (the data,
+the format's parse, the list with its targets, its frame) is plumbing and hidden: the node's ref is the list cell's, so
+a re-read from the source form (F-PART-7) or a target change (F-PART-2) keeps the node, its representations and its
+eye.
+
+- **Facts** (`models.particles`, F-PART-8): the count, the format, orientations, targets (id, name, source, state),
+  entities, compartments, fibers, each attribute's range, the cell; for a list read by tiles the tiles in view, loaded
+  and drawn. Computed once per list version, lazily like a structure's facts.
+- **Targets are facts of the list, not nodes**: a target is never drawn on its own (the Target representation places it
+  at each particle), and an assembly has one per chain, hundreds of them; the inspector lists them with Show all, as a
+  crowded group. A target that fails leaves the list `ok` with that target's state `failed` and its issue (EC-373).
+- **Frames**: a list read from a trajectory (Simularium) has a frame row first under it, as a structure's (F-PART-4);
+  the frame is view state (`models.particles` holds it per list), the list cell's frame param written by
+  `particles.set-frame`. One request in flight, the latest wins (EC-111's rule).
+- **Not a selection target**: a `Target` addresses atoms of structures (selection.md), and a particle is an instance of
+  its target, not atoms. Hovering a particle is a hover of its own kind (interaction.md, Label lines: `core.particle`), a
+  click focuses the camera on that particle (`particles.focus { ref, particle }`), and the selection is untouched. A
+  person who wants a particle's atoms loads its target as a structure. Why: a selection over instanced copies has no
+  meaning for any command that takes a `Target` (color, component, measure), and a pick per particle of a list of
+  millions would be a second selection model.
+
 ### Visibility
 
 A node's eye sets the cell's visibility (the engine's `isHidden`, `cell:hidden` in a session; committed, an undo step, coalesced when several are toggled in
@@ -234,11 +260,11 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 
 ## Features
 
-In [features.md](features.md): F-SCENE-10 to F-SCENE-14.
+In [features.md](features.md): F-SCENE-10 to F-SCENE-14; particle lists as nodes: F-PART-1, F-PART-2, F-PART-4, F-PART-8, F-PART-12.
 
 ## Edge cases
 
-In [edge-cases.md](edge-cases.md), Scene model: EC-260 to EC-269.
+In [edge-cases.md](edge-cases.md), Scene model: EC-260 to EC-269; particle lists: EC-373, EC-376.
 
 ## Defaults
 
@@ -280,11 +306,14 @@ names; lazy expand; an extension row with a fetch). **Precedent**: a 3D editor's
 - extensions.md, Scene row: a `SceneKind` with `opens` (an async command allowed, the row busy until it settles).
 - presets.md: results land as component cells with targets as queries (already so).
 - extensions.md: the scene row place registers a `SceneKind`.
+- plugin-context.md: `models.particles` (each list's facts, targets, frame and tiles) over the engine's particle cells.
 - Tests: the kind mapping over every built-in transformer (a cell either matches a kind or is plumbing); a one-node
   change re-derives one node (counted); an assembly switch keeps components and looks (fixture with two assemblies);
   properties' status transitions and cancellation; a session round trip keeps visibility, labels and hidden sets.
 - Performance: derivation per changed node; facts of a 1,000,000-atom structure off the frame; Entities of a 2,000-chain
   structure listed under one frame once computed.
+- Particle lists: a list's facts off the frame (attribute ranges of a million particles in one pass); a tiled list's
+  facts are the tile catalog's, never a pass over the particles.
 
 ## Tensions
 

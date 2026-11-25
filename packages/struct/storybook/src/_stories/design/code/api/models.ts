@@ -17,7 +17,7 @@ import type { HighlightModel, HoverModel } from './interaction.js';
 import type { AudioModel } from './markdown.js';
 import type { PresetsModel } from './presets.js';
 import type { StructLog, TasksModel } from './reporting.js';
-import type { CellsModel, PropertiesModel, SceneModel, VolumesModel } from './scene.js';
+import type { CellsModel, ParticlesModel, PropertiesModel, SceneModel, VolumesModel } from './scene.js';
 import type { SnapshotsModel } from './session.js';
 import type { FocusModel, Ref, SelectionModel } from './target.js';
 import type { LooksModel, RegistriesModel, ThemesModel } from './themes.js';
@@ -77,6 +77,8 @@ export interface StructModels {
   readonly trajectory: TrajectoryModel;
   readonly animation: AnimationModel;
   readonly volumes: VolumesModel;
+  /** With the particles feature: its lists. */
+  readonly particles?: ParticlesModel;
   /** Any commit or task in flight. */
   readonly busy: ReadonlyState<boolean>;
   /** Extensions' models, under their id. */
