@@ -10,6 +10,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Task } from '@molstar/core/task';
 import type { AssetManager } from '@molstar/core/util/assets';
+import type { StructBehaviors } from './behaviors.js';
 import type { CanvasLook, ImageRequest, ImageResult, ViewCamera } from './canvas.js';
 import type { StructApi, StructCommandManager } from './commands.js';
 import type { EventFilter, EventOf, StructEventKind, StructEvents } from './events.js';
@@ -128,6 +129,8 @@ export interface StructPlugin {
   readonly events: StructEvents;
   /** Read text into targets, resolve them, print them back (the selection design). */
   readonly targets: TargetReader;
+  /** What it does on its own: list, register, update, switch off (the composition design, Behaviors). */
+  readonly behaviors: StructBehaviors;
   on<K extends StructEventKind>(kind: K, fn: (e: EventOf<K>) => void, filter?: EventFilter): () => void;
   /** What composition and loading reported. */
   readonly issues: IssuesState;

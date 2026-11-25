@@ -18,6 +18,7 @@ import type {
   CommandRunOptions,
 } from '@molstar/ui/commands/types';
 import type { CommandManager } from '@molstar/ui/commands/manager';
+import type { BehaviorInfo, StructBehavior } from './behaviors.js';
 import type { CanvasLook, ExportPlan, ImageRequest, ImageResult } from './canvas.js';
 import type { SessionLevel } from './config.js';
 import type { StructureContents } from './scene.js';
@@ -518,6 +519,16 @@ export interface StructCommandTable {
   'storage.forget': Cmd<{ store: string; id?: string }>;
   /** Forget everything: the only one that asks. */
   'storage.clear': Cmd<{ confirm?: boolean }>;
+
+  // behavior (preferences; no undo step): the composition design, Behaviors
+  'behavior.list': Cmd<NoArgs, readonly BehaviorInfo[]>;
+  /** A host's behavior (code): never from a link or a session; its log line names the id. */
+  'behavior.register': Cmd<{ behavior: StructBehavior; params?: object }>;
+  'behavior.update': Cmd<{ id: string; params: object }>;
+  'behavior.set-enabled': Cmd<{ id: string; on: boolean }>;
+  'behavior.unregister': Cmd<{ id: string }>;
+  /** Back to the composition's on/off and params; no `id`: every behavior. */
+  'behavior.reset': Cmd<{ id?: string }>;
 
   // help
   'help.show': Cmd<{ topic?: string }>;

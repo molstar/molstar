@@ -40,6 +40,7 @@ interface StructPlugin {
   readonly models: StructModels;                            // reactive, read-only from outside
   readonly events: StructEvents;                           // what happened ([events.md](events.md)); models are what is
   readonly targets: TargetReader;                          // read text into a `Target`, resolve, print ([selection.md](selection.md))
+  readonly behaviors: StructBehaviors;                     // what it does on its own: list, register, update, off ([composition.md](composition.md), Behaviors)
   on<K extends StructEventKind>(kind: K, fn: (e: EventOf<K>) => void, filter?: EventFilter): () => void;
   readonly issues: ReadonlyState<readonly StructIssue[]>;   // what composition and loading reported
   settle(options?: SettleOptions): Promise<SettleResult>;  // all pending work done (Settle lists the sources)
@@ -88,6 +89,7 @@ One set, each a reactive model (`@molstar/core/reactive`), read-only from outsid
 | `tasks` | running tasks (`StructTask`), nested by `parent`, with `progress`, `cancellable` and `run` (the command run they belong to) | [reporting.md](reporting.md) |
 | `log` | one bounded log (`@molstar/ui`'s `LogModel`) | reporting.md |
 | `settings` | the composition's settings and the device preferences | [composition.md](composition.md), canvas.md |
+| `behaviors` | the registered behaviors in order (`BehaviorInfo`: id, label, owner, triggers, on/off, params and defaults, `on`, `off` or `failed`, the last run's outcome) | composition.md, Behaviors |
 | `measurements`, `trajectory`, `animation` | rows and players over engine cells | features, canvas.md |
 | `volumes` | volumes and their representations over engine cells; each map's statistics (min, max, mean, sigma) and histogram | scene-model.md, views.md |
 | `particles` | particle lists over engine cells: each list's facts (count, format, orientations, fibers, attributes with their ranges, the cell), its targets with their source and state, its representations, its frame and playing state, and for a list read by tiles what is in view, loaded and drawn | scene-model.md, views.md |
@@ -121,7 +123,7 @@ with no model of its own; "not used" means nothing of the plugin calls it and no
 | Concern | Owner | Why |
 |---|---|---|
 | State tree (data) | engine, used directly: **the truth for `data`** (review 1, A1); `models.scene` derives from it; serialized at save, built at open ([session.md](session.md)) | the reconciler, cells, transforms and versions are the library; the engine writes this tree by itself too |
-| State tree (behaviors) | engine, used directly, behind `models.settings` | behaviors stay where custom properties and representations expect them |
+| State tree (engine behaviors) | engine, used directly, behind `models.settings` | the engine's behaviors stay where custom properties and representations expect them; they are not the plugin's behaviors (below) |
 | Builders | engine, used directly | the state builder is how cells are made |
 | Presets (hierarchy, representation) | new model (`plugin.models.presets`: registry, apply in one engine transaction with a checkpoint) over wrapped engine presets until ported ([presets.md](presets.md)) | a preset undone in one step and recorded in the session; pure presets preview, wrapped ones apply for real |
 | Formats, format registry | engine, used directly; `models.formats` lists them | the registry already dispatches by extension and content |
@@ -146,9 +148,10 @@ with no model of its own; "not used" means nothing of the plugin calls it and no
 | Toasts, task overlay | not used; `models.tasks` and `models.log` bridge the engine's task and log events | `@molstar/ui`'s `StatusModel` and `LogModel` show them |
 | Log | model (`models.log`, a `LogModel`) fed by the engine's log | one log for plugin and engine |
 | Commands | model (`plugin.commands`, `@molstar/ui`'s `CommandManager`); engine commands called inside handlers only | one command surface |
-| Behaviors (camera controls, snapshot keys, loci highlight) | the engine's static built-ins (always on: state, representation, camera, misc) and the dynamic ones the features list; key bindings are the plugin's keymap | keys go through one keymap |
+| Behaviors (what the plugin does on its own) | model (`models.behaviors`) and the `behavior.*` commands; each effect a command ([composition.md](composition.md), Behaviors) | one list a host reads, switches and replaces by id; one path for every change |
+| Engine behaviors (camera controls, snapshot keys, loci highlight) | the engine's static built-ins (always on: state, representation, camera, misc) and the dynamic ones the features list; key bindings are the plugin's keys behavior (`core.behavior.keys`) | keys go through one keymap |
 | Drag and drop | model (the plugin's open dispatch, `formats.md`); engine handlers called for formats that register one | one drop path |
-| Settings | model (`models.settings`): canvas, renderer, interactivity, scene options, behaviors' params | one settings model the Settings view and the session read |
+| Settings | model (`models.settings`): canvas, renderer, interactivity, scene options, the engine behaviors' params, the plugin behaviors' on/off and params (preferences) | one settings model the Settings view and the session read |
 | Undo history | model (`models.history`, `@molstar/ui`'s `HistoryModel`) | a checkpoint is the engine's state-tree snapshot plus revisions of the plugin's levels (Commands and undo) |
 | Markdown extensions | engine's parsers and ref and URI resolvers, used directly; its `tryExecute` and audio element not used: links run commands through the plugin's link table, audio is `models.audio` ([markdown.md](markdown.md)) | MolViewSpec stories use them; the `link` origin and `safe` rule must hold |
 
@@ -189,7 +192,7 @@ Each engine part the plugin leans on, with what would replace it and the trigger
 | The rxjs bridge | none: the engine's streams are `@molstar/core/reactive`'s | the viewer being replaced and its packages deleted (events.md) |
 | Interactivity, loci labels | the plugin's picking adapter over Canvas3D | a hover or picking change the engine's managers cannot take, or the hover hot path's allocation bound failing |
 | Structure selection and focus managers | the plugin's models writing marks and the focus representation themselves | the engine's select and focus behaviors replaced (they re-apply marks from the managers) |
-| Behaviors for keys (camera controls, snapshot controls) | the plugin's keymap commands | slice 1, if the behaviors' bindings conflict with the keymap |
+| Engine behaviors for keys (camera controls, snapshot controls) | the plugin's keys behavior (`core.behavior.keys`) running commands | slice 1, if the engine behaviors' bindings conflict with the keymap |
 | Reads that bypass the asset manager (listed in [security.md](security.md), The asset policy) | each read through the asset manager's `resolve`, under the policy | the lane that wraps the feature or extension making the read |
 | Builders and presets | kept | a session or command need they cannot meet |
 | The engine as a whole | a context implementing only what transforms and MolViewSpec read (registries, assets, bond providers, substructure parent, log, task runner) | a fallback trigger of Performance fired and the engine-side fixes (lazy GPU backends, the canvas split) not enough, or the engine's managers getting in the way of a model |
@@ -478,7 +481,7 @@ viewer spec), `options.<port>` (ports, per instance).
 | `config.settle.frames` | true | a settled view has drawn what it asked for | false (per call) |
 | `config.views.max` | 1 | the engine has one Canvas3D | more once viewports of one scene are built (v6.x) |
 | `config.views.defaultId` | `'main'` | sessions and commands name it when no view is given | a host's id |
-| `config.engine.behaviors` | the dynamic behaviors the spec's features list | ignored engine parts cost startup | the engine's default behaviors |
+| `config.engine.behaviors` | the dynamic engine behaviors the spec's features list | ignored engine parts cost startup | the engine's default behaviors |
 | `config.history.limit` | 10 steps (confirmed at GATE 1) | a checkpoint holds the engine's tree; ten bound the memory, and bind first (a 10,000-cell checkpoint retains 0.86 MB) | 1–100 |
 | `config.history.maxCheckpointBytes` | 200 MB in all, counted as retained heap, not JSON (confirmed at GATE 1) | checkpoints of a large scene cost with it; 200 MB is about 230 steps at 10,000 cells | a host's |
 | `config.preview.maxAtoms` | 500,000 | a preview past it costs more than it shows | a host's |
@@ -501,6 +504,8 @@ viewer spec), `options.<port>` (ports, per instance).
   (`packages.md`).
 - Every feature row in `features.md` names a model or a command here; a row whose plugin part is "engine, used
   directly" still has a command.
+- [composition.md](composition.md), Behaviors: `plugin.behaviors` and `models.behaviors`; the engine's own behaviors
+  keep their name with "engine" in front, here and in the ownership table.
 - `session.md`'s data level is the engine's tree serialized at save; its snapshots part waits on MolViewSpec's port
   (provisional there).
 - The engine bridge is a hot file of slice 1: one lane owns it.
@@ -540,6 +545,7 @@ viewer spec), `options.<port>` (ports, per instance).
 | One bridge file is the only rxjs; the engine moves later | plugin › Engine bridge |
 | Commands as transactions with checkpoints; undo scope; previews as overlays | plugin › Commands |
 | The models | plugin › Models |
+| Behaviors: the contract, `plugin.behaviors`, preferences | plugin › Behaviors |
 | Lifetime, two plugins on a page | plugin › Lifetime |
 | Ports and their defaults | plugin › Ports |
 | Error codes | plugin › Errors |

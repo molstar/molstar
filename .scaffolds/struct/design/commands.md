@@ -124,6 +124,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `export` | `image` (an `ImageRequest`, [canvas.md](canvas.md): `size` a preset or `{ width, height, unit?: 'px' \| 'mm' \| 'in', dpi? }`, `crop`, `overlays: { axes?, scale?, legend? }`; `dryRun` answers the size, the tiles and the frame without rendering), `copy-image`, `viewport` (output), `load-viewport` (view) | output | F-EXPORT-2…12 |
 | `history` | `undo`, `redo`, `go` (`{ step }`: History's Undo to and Redo to) | history | F-HIST-1 |
 | `settings` | `get` (read), `set` (`{ area, values }`, an area per group of the Settings page: device preferences, layout, keys; a key remap is a `set` of `keys` and the keymap follows; no undo step; the look of a view is `canvas.set`, representation quality the scene's look) | view | F-SET-1…3 |
+| `behavior` | `list` (read), `register` (`{ behavior, params? }`: a host's code, never `safe`), `update` (`{ id, params }`: checked by its params), `set-enabled` (`{ id, on }`), `unregister` (`{ id }`), `reset` (`{ id? }`: the composition's on/off and params, the kept preference forgotten); [composition.md](composition.md), Behaviors | view (preferences; no undo step) | F-COMPOSE-9 |
 | `storage` | `list` (read), `forget` (one kept item; forgetting Settings resets the running values), `clear` (Forget everything: the only one that asks) | view | F-STORE-1…7 |
 | `help` | `show` | view | F-CMD-14 |
 | extensions | `anvil.*`, `assembly-symmetry.*`, `interactions.*`, `tunnels.*`, `connections.*`, `pae.read`, `pae.fetch`, `pae.show` (`{ structure, target? }`: the pane opened at a structure, a box at the target), `pae.set-strips` (`{ on }`: the confidence strips), `kinemage.*`, `volseg.*`, `meshes.*`, `geometry.export`, `models.export`, `video.export`, `script.run` (the Console's dialect, Clear and Import are its view state, not commands), `zenodo.list`, `zenodo.load` | as declared | F-EXT-* |
@@ -478,6 +479,16 @@ interface StructCommandTable {
   'settings.get': Cmd<{ area?: string }, object>;
   /** An area per group of the Settings page: `device`, `layout`, `keys`, a feature's group. */
   'settings.set': Cmd<{ area: 'device' | 'layout' | 'keys' | (string & {}); values: object }>;
+
+  // behavior (preferences; no undo step): composition.md, Behaviors
+  'behavior.list': Cmd<NoArgs, readonly BehaviorInfo[]>;
+  /** A host's behavior (code): never from a link or a session; its log line names the id. */
+  'behavior.register': Cmd<{ behavior: StructBehavior; params?: object }>;
+  'behavior.update': Cmd<{ id: string; params: object }>;
+  'behavior.set-enabled': Cmd<{ id: string; on: boolean }>;
+  'behavior.unregister': Cmd<{ id: string }>;
+  /** Back to the composition's on/off and params; no `id`: every behavior. */
+  'behavior.reset': Cmd<{ id?: string }>;
 
   // storage
   'storage.list': Cmd<NoArgs, readonly { store: string; id?: string; bytes: number; time: number }[]>;

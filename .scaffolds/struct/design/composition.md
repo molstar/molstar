@@ -46,9 +46,10 @@ interface StructPluginSpec {
                                                           // (the sequence feature) by its stub
   extensions?: (StructExtension | LazyStructExtension)[]; // other packages' features, eager or lazy
   config?: StructPluginConfigPatch;   // `config.<area>.<item>`: a patch over `DefaultStructPluginConfig()`, every item
-                                      // optional at any depth (bindings, history, presets, session, security, …);
+                                      // optional at any depth (history, presets, session, security, …);
                                       // ports are options
-  overrides?: Record<string, null | object>;  // by part id: null removes, an object patches
+  overrides?: StructOverrides;        // by part id (a built-in feature, `<owner>.command.<id>`, a behavior's id):
+                                      // null removes, an object patches, a behavior with the same id replaces
   finalize?(engine: EnginePluginSpec): EnginePluginSpec;  // the last word on the composed engine spec
 }
 ```
@@ -140,7 +141,8 @@ interface StructFeature {
   labels?: LabelProvider[];           // hover label lines (interaction.md)
   events?: Record<string, EventDeclaration>;   // its events under plugin.events.ext[id] (events.md)
   properties?: CustomPropertyEntry[]; // custom properties it attaches on demand (scene-model.md)
-  init?(ctx: StructFeatureContext): void | (() => void);  // wiring; returns its disposal
+  behaviors?: StructBehavior[];       // what it does on its own, registered by default (Behaviors, below)
+  init?(ctx: StructFeatureContext): void | (() => void);  // wiring, never a reaction; returns its disposal
 }
 
 // A command: @molstar/ui's CommandDefinition plus what the plugin needs (commands.md has the semantics). One
@@ -217,6 +219,7 @@ interface LazyStructExtension {
     commands?: Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>[];
     owns?: { formats?: string[]; fileExtensions?: string[]; sniff?(head: Uint8Array): boolean;
              sessionKinds?: string[]; transformers?: string[] };
+    behaviors?: Pick<StructBehavior, 'id' | 'label'>[];  // registered when it loads; overrides checked against these
   };
   load(): Promise<StructExtension>;
   preload?: boolean;
@@ -239,6 +242,114 @@ interface LazyStructViewerExtension {
   extensions are composed, overridden, left out and tested the same way.
 - **Two ways to the engine**: `engine` is the declarative registry part (as a feature's), `engineHook` the imperative
   escape hatch; [plugin-context.md](plugin-context.md) and [extensions.md](extensions.md) use the same names.
+
+### Behaviors: what the plugin does on its own
+
+The author (2026-11-25): "first class behaviors that have the register/update/unregister semantics, and not
+"hardcoded features" .. the features could still be an abstraction over the behaviors in a way." **A behavior wires a
+trigger (an event, a state, a gesture, a key) to an effect (a command)**, with params; it is registered, updated and
+unregistered at run time, listed, switched off and replaced by id. Whatever the plugin does that nobody asked for in
+the moment (frame the first load, follow the camera with tiles, run a click's command) is one.
+
+```ts
+// @molstar/struct-plugin
+interface StructBehavior<P extends object = object> {
+  id: string;                         // `<owner>.behavior.<name>`: 'camera.behavior.frame-on-load'
+  label: string;                      // 'Frame the first load': the Settings row and the log's name for it
+  description?: string;
+  params: PD.For<P>;                  // its params, each with its default: the Settings form, checked on update
+  enabled?: boolean;                  // its default on/off (on when omitted)
+  triggers: BehaviorTrigger[];        // declared: listed ("Runs on: a load"), and the only streams its context opens
+  register(ctx: StructBehaviorContext, params: P): BehaviorHandle<P>;
+}
+interface BehaviorHandle<P> {
+  update(params: P): void;            // new params while registered (checked before, by the plugin)
+  unregister(): void;                 // the plugin ends its subscriptions and in-flight runs itself (Edge cases)
+}
+
+type BehaviorTrigger =
+  | { event: StructEventKind | `ext.${string}.${string}` }   // an occurrence of plugin.events (events.md)
+  | { state: keyof StructModels }                            // a state of a model: what is (events.md)
+  | { gesture: string }               // a pointer gesture before its event: '<surface>.<gesture>', '*.click', '*'
+  | { key: string };                  // a key in a keymap scope ('global', 'canvas', 'panel:<tab>', '*')
+
+interface StructBehaviorContext {
+  readonly id: string;
+  readonly models: StructModels;      // read-only, as a host's
+  readonly signal: AbortSignal;       // aborted by unregister
+  // Each opens one declared trigger; the plugin owns the subscription (ended by unregister, a throw caught).
+  event<K extends StructEventKind>(kind: K, fn: (e: EventOf<K>) => void): void;
+  state<T>(model: keyof StructModels, select: (models: StructModels) => ReadonlyState<T>, fn: (value: T) => void): void;
+  gesture(fn: (g: GestureInput) => string | undefined): void;   // returns the command it started: it took the gesture
+  key(fn: (k: KeyInput) => string | undefined): void;           // likewise for a key
+  run: StructCommandManager['run'];   // its effects: commands, with the trigger's origin (below)
+  group: StructCommandManager['group'];
+  report(issue: StructIssue): void;
+}
+```
+
+- **Effects are commands**, run through the context: recorded, undone or not by their effect, refused by `when` as any
+  run, the same in Node. A behavior never writes a model or the engine itself. Why: every change the plugin makes has
+  one path, one log and one undo rule, whoever asked.
+- **Triggers read `plugin.events` and `plugin.models` only**, plus the gesture and key streams the viewer forwards (a
+  gesture or a key reaches the behaviors before its event: the event then says the command that ran). A behavior opens
+  only the triggers it declared (`struct.behavior.undeclared-trigger` at register otherwise). Why: a host can read
+  what a behavior listens to without reading its code, and a behavior is as headless as the plugin.
+- **The origin of its runs** is the trigger's: a gesture's and a key's `person`; an event of a run, that run's origin
+  (a load's, a command's); a state's, `host`. Never wider than what triggered it. Why: a file's load cannot widen what
+  a behavior's reads may reach (security.md, What an opened file may cause).
+- **Delivery** is the events' (events.md): synchronous, after the plugin's own reaction, in registration order;
+  behaviors are registered at creation, so they run before a host's listeners. A run a behavior starts is queued or run
+  beside by its effect like any other; a behavior's commit is its own undo step, never joined to the step that
+  triggered it (that step is closed when the event fires).
+- **A chain is bounded**: a behavior whose runs trigger behaviors again (itself included) runs at most
+  `config.behaviors.maxDepth` (8) deep from one occurrence; past it the chain stops with an issue naming the
+  behaviors (EC-387).
+- **Registered while its trigger has a value**: a `state` trigger runs once at register with the current value (a
+  state replays: switching "background follows the UI" on applies it now); `event`, `gesture` and `key` triggers wait
+  for the next occurrence (none has a current value: switching "frame the first load" on frames nothing until a load).
+
+**`plugin.behaviors`**, typed helpers over the `behavior.*` commands, as `plugin.api` is over the rest:
+
+```ts
+interface StructBehaviors {
+  list(): readonly BehaviorInfo[];                           // also plugin.models.behaviors, reactive
+  register<P extends object>(behavior: StructBehavior<P>, params?: Partial<P>): Promise<StructResult>;
+  update<K extends BehaviorId>(id: K, params: Partial<BehaviorParams<K>>): Promise<StructResult>;
+  unregister(id: BehaviorId): Promise<StructResult>;
+  enabled(id: BehaviorId): boolean;
+  setEnabled(id: BehaviorId, on: boolean): Promise<StructResult>;
+  reset(id?: BehaviorId): Promise<StructResult>;            // back to the composition's on/off and params
+}
+interface BehaviorInfo {
+  id: string; label: string; description?: string; owner: string;   // the feature or extension, 'host' for a host's
+  triggers: readonly BehaviorTrigger[];
+  enabled: boolean; params: object; defaults: { enabled: boolean; params: object };
+  state: 'on' | 'off' | 'failed'; issue?: StructIssue;    // failed: it threw and was unregistered (EC-382)
+  last?: { command: string; outcome: StructResult };        // its last run's outcome
+}
+```
+
+- **Each is a command** (`behavior.register`, `.update`, `.set-enabled`, `.unregister`, `.reset`, `.list`; commands.md):
+  effect `view`, never undone, recorded. `behavior.register` takes the behavior itself (a host's code: never `safe`,
+  never from a link or a session; its log line names the id).
+- **On/off and params are preferences** (persistence.md): what differs from the composition's defaults is kept in the
+  `settings` store under `behaviors.<id>` (the keys behavior's params in `keymap`), applied before the behavior's first
+  register, never in a session. A kept value no longer valid for the behavior's params is dropped with
+  `struct.settings.dropped` and the default used. Registering at run time is code, never kept: the host registers again
+  on the next start.
+- **Off is not gone**: `setEnabled(id, false)` calls the handle's `unregister` and keeps the entry listed with its
+  params; on again registers it with them. `unregister` removes the entry; its kept preference stays, unused, for the
+  next start. `update` while off only stores the params.
+- **Ids** follow the parts' rule (`<owner>.<kind>.<name>`, kind `behavior`): one namespace with features and commands,
+  so an override names a behavior as it names any part. A duplicate fails: at creation `struct.compose.duplicate-id`
+  naming both owners (EC-12), at run time `struct.behavior.duplicate-id`.
+- **A model keeping itself true is not a behavior**: a derived model following its source (the scene from the engine's
+  tree, the drawn state following the eyes, properties dropped with their structure, a store re-reading another tab's
+  write) runs no command a person could run and has no off switch. Nor is a rule of the runner (concurrency by effect,
+  a commit stopping an animation first: `config.animation.stopOnCommit`, canvas.md), which must hold before a run, where
+  a behavior only follows an occurrence. Why: switching either off would leave the plugin inconsistent, not behaving
+  differently.
 
 ### Lazy features and extensions
 
@@ -520,6 +631,8 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
 | `viewerSpec.splash` | on (the glass mark) | the only splash | off (the URL's `splash=off`) |
 | the app's lazy extensions | the five with large bundles: command language, Model Archive, volume and segmentation, kinemage, video export | parity with a small first load | any extension eager or lazy (`lazy(stub)` in the app's list) |
 | `LazyStructExtension.preload` | off | a chunk is loaded when used | on, per extension |
+| `config.behaviors.maxDepth` | 8 runs deep from one occurrence | a behavior whose runs trigger behaviors stops before it loops | a host's |
+| a behavior's on/off and params | its feature's defaults, patched by `overrides[id]`, then the person's kept preference | the composition decides, the person adjusts | `plugin.behaviors.setEnabled`, `.update` at run time |
 
 ## Rejected alternatives
 
@@ -566,6 +679,7 @@ check. Built: nothing yet; planned for the first slice (the minimal composition 
 |---|---|
 | The plugin spec, features, extensions, lazy stubs | plugin › Composition |
 | Dependencies, ids, overrides of plugin parts | plugin › Composition › Parts |
+| Behaviors: the contract, triggers, origin, delivery, `plugin.behaviors`, preferences | plugin › Behaviors |
 | Creation and disposal order | plugin › Lifecycle |
 | Several plugins on a page, persistence keys | plugin › Lifecycle › Several plugins |
 | The viewer spec, the closed places, viewer parts | viewer › Composition |
