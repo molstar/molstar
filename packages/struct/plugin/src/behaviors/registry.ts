@@ -146,7 +146,10 @@ export class BehaviorRegistry {
   readonly #o: BehaviorRegistryOptions;
   readonly #entries = new Map<string, Entry>();
   readonly #model = new State<readonly BehaviorInfo[]>([]);
-  readonly #listeners = new Map<string, Set<Fn>>();
+  /** Per kind: the listeners as a list replaced on change (a delivery keeps the one it started with), and the live set. */
+  readonly #listeners = new Map<string, { list: Fn[]; live: Set<Fn> }>();
+  /** The kinds whose listener threw and is being said: never told it again, and a throw meanwhile not said. */
+  readonly #throwing = new Set<string>();
   #kept: KeptLayers | undefined;
   #unkept: (() => void) | undefined;
   #held = false;
@@ -268,22 +271,37 @@ export class BehaviorRegistry {
 
   /** Whether anyone would hear an occurrence of `kind`: an event object is made only then (allocates nothing). */
   wants(kind: string): boolean {
-    if (this.#listeners.get(kind)?.size) return true;
+    if (this.#listeners.get(kind)?.live.size) return true;
     return this.#behaviorsWant(kind);
   }
 
   /** A host listener of `kind` threw: said in the log, the others still hear (EC-383). */
   threw(kind: string, e: unknown): void {
-    const code = 'struct.behavior.listener-threw';
-    this.#o.report({ code, severity: 'error', message: codeMessage(code, { kind, message: messageOf(e) }) });
+    // a report's own `issue` and `log` occurrences reach listeners too: a throw while one is said is not said again,
+    // and the kind that threw does not hear the report of it (else a throwing `issue` listener recurses)
+    if (this.#throwing.size) return;
+    this.#throwing.add(kind);
+    try {
+      const code = 'struct.behavior.listener-threw';
+      this.#o.report({ code, severity: 'error', message: codeMessage(code, { kind, message: messageOf(e) }) });
+    } finally {
+      this.#throwing.delete(kind);
+    }
   }
 
   /** A host's listener: hears each occurrence after the behaviors, or as it comes inside a group. */
   listen(kind: string, fn: (e: unknown) => void): () => void {
-    let set = this.#listeners.get(kind);
-    if (!set) this.#listeners.set(kind, (set = new Set()));
-    set.add(fn);
-    return () => set.delete(fn);
+    let l = this.#listeners.get(kind);
+    if (!l) this.#listeners.set(kind, (l = { list: [], live: new Set() }));
+    const entry = l;
+    if (!entry.live.has(fn)) {
+      entry.live.add(fn);
+      entry.list = [...entry.list, fn];
+    }
+    return () => {
+      if (!entry.live.delete(fn)) return;
+      entry.list = entry.list.filter((f) => f !== fn);
+    };
   }
 
   /**
@@ -296,16 +314,20 @@ export class BehaviorRegistry {
       if (held && this.#held) this.#queue.push([kind, event, source]);
       else this.#deliver(kind, event, source);
     }
-    const set = this.#listeners.get(kind);
-    // a set's own iteration (no copy on the hover path): one removed meanwhile is skipped, one added is heard
-    if (set)
-      for (const fn of set) {
-        try {
-          fn(event);
-        } catch (e) {
-          this.threw(kind, e);
-        }
+    const l = this.#listeners.get(kind);
+    if (!l || this.#throwing.has(kind)) return;
+    // the list present at the start (replaced, never changed, on listen and unlisten: no copy here): one added
+    // meanwhile waits for the next occurrence, one removed meanwhile is skipped
+    const list = l.list;
+    for (let i = 0; i < list.length; i++) {
+      const fn = list[i];
+      if (!l.live.has(fn)) continue;
+      try {
+        fn(event);
+      } catch (e) {
+        this.threw(kind, e);
       }
+    }
   }
 
   /** A group started: its own occurrences are held from the behaviors. */

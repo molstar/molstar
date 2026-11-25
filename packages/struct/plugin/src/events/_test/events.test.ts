@@ -5,7 +5,7 @@
  */
 
 import { filter } from '@molstar/core/reactive';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { probeFeature } from '../../_test/behaviors-fixture.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
@@ -108,6 +108,63 @@ describe('plugin.events', () => {
     p.input.keyInput('x', mods(), 'canvas');
     expect(heard).toEqual([1]);
     expect(p.issues.value.map((i) => i.code)).toContain('struct.behavior.listener-threw');
+  });
+
+  it('a throwing `issue` and a throwing `log` subscriber are said once each; the plugin stays up', async () => {
+    const p = await make();
+    let issues = 0;
+    let logs = 0;
+    p.events.issue.subscribe(() => {
+      issues++;
+      throw new Error('issue listener');
+    });
+    p.events.log.subscribe(() => {
+      logs++;
+      throw new Error('log listener');
+    });
+    const seen: string[] = [];
+    p.on('issue', (i) => seen.push(i.code));
+    const reported = vi.spyOn(p.log, 'report');
+    p.log.report({ code: 'struct.engine.error', severity: 'error', message: 'boom' });
+    // the occurrence, then one report of each throw; never a report of a report
+    expect(issues).toBeLessThanOrEqual(2);
+    expect(logs).toBeLessThanOrEqual(3);
+    const threw = reported.mock.calls.map(([i]) => i).filter((i) => i.code === 'struct.behavior.listener-threw');
+    expect(threw.map((i) => i.message).sort()).toEqual([
+      'A listener of issue threw: issue listener',
+      'A listener of log threw: log listener',
+    ]);
+    expect(seen).toContain('struct.engine.error');
+    // still up
+    expect((await p.commands.run('probe.set', { value: 3 })).ok).toBe(true);
+  });
+
+  it('a listener that re-arms itself hears each occurrence once: a delivery reaches the listeners present at its start', async () => {
+    const p = await make();
+    let heard = 0;
+    const arm = () => {
+      const off = p.on('key', () => {
+        heard++;
+        off();
+        arm();
+      });
+    };
+    arm();
+    p.input.keyInput('x', mods(), 'canvas');
+    expect(heard).toBe(1);
+    p.input.keyInput('y', mods(), 'canvas');
+    expect(heard).toBe(2);
+    // one removed during a delivery is not called
+    const calls: string[] = [];
+    let offB = () => {};
+    const offA = p.on('key', () => {
+      calls.push('a');
+      offB();
+    });
+    offB = p.on('key', () => calls.push('b'));
+    p.input.keyInput('z', mods(), 'canvas');
+    expect(calls).toEqual(['a']);
+    offA();
   });
 
   it('an unbound key goes out as a `key` event with its chord and scope', async () => {
