@@ -393,22 +393,22 @@ export interface StructPluginConfig {
     };
   };
   security: {
-    /** The app's, the embedding's, Node's defaults: the security design's Defaults by host, one policy per origin. */
+    /** Whose defaults apply: 'embedded' (the library in a page or in Node); the app says 'app', a server 'node'. */
+    host: 'app' | 'embedded' | 'node' | 'test';
+    /**
+     * Each host's defaults (the security design's Defaults by host): one policy per origin, each with its own
+     * `unknownHosts` (app 'ask'; embedded and Node 'refuse'), `privateNetwork` (refused for `url`, `file`, `link`),
+     * `credentials` ('omit'), `maxBytes` (1 GB app and Node, 512 MB embedded) and `timeoutMs` (600,000 app and Node,
+     * 300,000 embedded).
+     */
     app: HostSecurityDefaults;
     embedded: HostSecurityDefaults;
     node: HostSecurityDefaults;
-    /** app 'ask'; embedded and Node 'refuse'. */
-    unknownHosts: 'ask' | 'refuse' | 'allow';
-    /** Refused for `url`, `file`, `link`. */
-    privateNetwork: 'refuse' | 'allow';
-    /** 'omit'. */
-    credentials: 'omit' | 'same-origin' | 'include';
-    read: {
-      /** 1 GB (app, Node), 512 MB (embedded). */
-      maxBytes: number;
-      /** 600,000 (app, Node), 300,000 (embedded). */
-      timeoutMs: number;
-    };
+    test: HostSecurityDefaults;
+    /** Relative locations resolve against it (the page); none: relative locations are refused. */
+    base?: string;
+    /** `file:` locations are read under it only (Node). */
+    root?: string;
     /** 16 MB. */
     dataUrlMaxBytes: number;
     /** The bounds table (the security design, Bounds), refused before allocating. */

@@ -8,7 +8,9 @@
 // the default and the minimal spec, the built-in features. Follows the composition design (with the plugin-context design,
 // Guardrail 1, and the extensions design, Two entries).
 
+import type { ReadonlyState } from '@molstar/core/reactive';
 import type { StateTransformer } from '@molstar/core/state';
+import type { AssetManager } from '@molstar/core/util/assets';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import type { RunScope, StructCommand, StructCommandContext } from './commands.js';
@@ -64,9 +66,45 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly runs: {
     guard(guard: RunGuard): () => void;
     scope(): RunScope | undefined;
+    /** The assets each run reads through, bound to its scope (the security feature's `forScope`). */
+    scopeAssets(provider: (scope: RunScope) => AssetManager): () => void;
   };
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
+  /** The bridge's write of each engine update: what derived models follow. Built-in features only. */
+  readonly engineData: ReadonlyState<EngineDataChange>;
+  /** A source of the feature's own pending work `settle` waits for (its lazy parts, properties). Built-in features only. */
+  readonly settle: { add(source: SettleSource): () => void };
+  /** The composed built-in features, in order: what the settings part reads the areas from (their `settings`). */
+  readonly composed: readonly StructFeature[];
+}
+
+/** What a change of the engine's data tree wrote, once per update. */
+export interface EngineDataChange {
+  /** Counts the writes, from 0 (nothing yet). */
+  readonly revision: number;
+  /** Refs of cells made or changed. */
+  readonly changed: readonly string[];
+  /** Refs of cells removed. */
+  readonly removed: readonly string[];
+}
+
+/** A source of pending work: what `settle` waits for. */
+export interface SettleSource {
+  collect(out: { kind: string; label: string }[], frames: boolean): void;
+  drive?(frames: boolean): void;
+  /** Told when what it collects may have changed; returns the unlisten. */
+  onChange?(fn: () => void): () => void;
+}
+
+/**
+ * What a feature's `assets` sees, before the engine exists: the config, the issue log and the run scope (the log and
+ * the scope are bound once the runner exists; a read before that is judged with no scope: as `file`).
+ */
+export interface StructAssetsContext {
+  readonly config: StructPluginConfig;
+  report(issue: StructIssue): void;
+  readonly runs: { scope(): RunScope | undefined };
 }
 
 /** A check every run passes before it starts (built-in features only); it throws a coded error to refuse. */
@@ -97,6 +135,13 @@ export interface StructFeature {
   /** Feature or extension ids that must come first. */
   depends?: readonly string[];
   engine?: EngineEntries;
+  /**
+   * The read seam over the assets port, made before the engine (built-in features only: the security feature's
+   * policy-checking manager). Seams compose in the spec's order, the host's `readSeam` innermost.
+   */
+  assets?(ctx: StructAssetsContext): (manager: AssetManager) => AssetManager;
+  /** Its `assets` is the read policy: composed outermost, built-in only (the security feature). */
+  readonly readPolicy?: boolean;
   /** Joins `plugin.models` (an extension's under `plugin.models.ext[id]`). */
   models?(ctx: StructFeatureContext): Readonly<Record<string, object>>;
   /** Joins `plugin.commands`. */
@@ -195,12 +240,19 @@ export interface BuiltInFeature<O extends object = object> extends StructFeature
 }
 
 export declare function DefaultStructPluginSpec(): StructPluginSpec;
-/** mmCIF and BinaryCIF, two presets, MolScript targets; no extension, no sequence, no snapshots, no measurements. */
+/**
+ * Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera: mmCIF and BinaryCIF, two
+ * presets, MolScript targets; no extension, no sequence, no snapshots, no measurements.
+ */
 export declare function MinimalStructPluginSpec(): StructPluginSpec;
 
 // The built-in features: each its own export, so a host imports only what it composes.
-/** Always: context, commands, history, log, tasks, settings, the session, the target reader. */
+/** Always: context, commands, history, log, tasks, the session, the target reader. */
 export declare const Core: StructFeature;
+/** Always, after Core: the read policy wrapping the assets port, each read judged by its origin. */
+export declare const Security: StructFeature;
+/** Always, after Security: `plugin.models.settings`, the composed features' settings. */
+export declare const Settings: StructFeature;
 export declare const Data: BuiltInFeature<{
   formats?: readonly StructFormat[];
   sources?: readonly ('url' | 'data' | 'entry' | 'files')[];

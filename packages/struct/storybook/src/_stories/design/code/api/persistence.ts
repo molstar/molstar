@@ -17,6 +17,13 @@ export interface StructStorage {
   estimate?(prefix: string): Promise<{ bytes: number }>;
   /** Small values needed before the first paint (the theme). */
   readSync?<T>(key: string): T | undefined;
+  /**
+   * Another tab (or another writer) changed a key under `prefix`: the stores re-read it (`config.persist.crossTab`).
+   * Optional: a storage without it is one tab's.
+   */
+  watch?(prefix: string, onChange: (key: string) => void): () => void;
+  /** False: nothing outlives the visit (memory). A browser's or a host's store keeps (absent: true). */
+  readonly keepsBetweenVisits?: boolean;
 }
 
 /** The stores, under `<persistKey>/<store>/v<version>[/<id>]`. */

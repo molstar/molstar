@@ -34,18 +34,31 @@ export interface StructSecurityPolicy {
 /** A host's defaults (the security design, Defaults by host): one policy per origin. */
 export type HostSecurityDefaults = Readonly<Record<ReadOrigin, StructSecurityPolicy>>;
 
+/** A refused read: the code, why, and a `file` origin's host the person may still allow (the prompt's to ask). */
+export interface ReadRefusal {
+  allowed: false;
+  code: SecurityCode;
+  reason: string;
+  host?: string;
+}
+
+/** One read's scope: who asked, and the hosts the person allowed for this open (the prompt's Allow once). */
+export interface ReadScope {
+  origin: ReadOrigin;
+  allowedHosts?: ReadonlySet<string>;
+}
+
 /** `options.policy`: the read policy the plugin wraps the assets port's manager in. */
 export interface AssetPolicy {
-  check(
-    location: string,
-    origin: ReadOrigin,
-  ): { allowed: true } | { allowed: false; code: SecurityCode; reason: string };
+  check(location: string, origin: ReadOrigin): { allowed: true } | ReadRefusal;
 }
 
 /** The policy-checking manager: the engine's `resolve` judged by the origin of the command scope that runs it. */
 export interface PolicyAssetManager extends AssetManager {
   /** Answers before a press, without reading: a view disables an action whose read would be refused. */
-  check(location: string, origin: ReadOrigin): { allowed: true } | { allowed: false; reason: string };
+  check(location: string, origin: ReadOrigin): { allowed: true } | ReadRefusal;
+  /** The same manager with every read judged as `scope` (a load that knows who asked). */
+  forScope(scope: ReadScope): AssetManager;
 }
 
 export type SecurityCode =

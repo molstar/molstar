@@ -49,6 +49,8 @@ export const Anvil: StructExtension = {
     // An extension's context is the narrow one: no engine (it reaches it through `engineHook`).
     // @ts-expect-error `engine` is the built-in features' context only.
     ctx.engine;
+    // @ts-expect-error nor `engineData`: the bridge's writes are the built-in features' too.
+    ctx.engineData;
     return { membrane: createMembraneModel(ctx) };
   },
   engine: { registry: [AnvilProperty, MembraneRepresentation, MembranePreset] },
