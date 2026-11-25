@@ -27,6 +27,10 @@
   color: inherit;
 }
 
+/* Motion: the flash's sweeps (1.4 to 14 s) and loops are decorative and far longer than the motion tokens (`--msui-motion-*`
+   top out at 360 ms), so their durations are literal; only the live strip's fade in is a token. They stay under
+   `prefers-reduced-motion` at the end of this file. */
+
 /* The flash: the outline in the logo's colors, seen through a band that sweeps left to right (2.8 s), again and again:
    every 14 s in a heading (`often`: every 7 s); `reveal` wipes the colors in once and keeps them (an empty canvas);
    hover runs it at once (a different animation name restarts it). */
@@ -111,11 +115,12 @@
     #000 calc(var(--msui-wordmark-x, 50%) + var(--msui-wordmark-strip) / 3),
     transparent calc(var(--msui-wordmark-x, 50%) + var(--msui-wordmark-strip))
   );
+  /* The slow fade out (600 ms) is the logo's own, longer than `--msui-motion-slow`: a trail left after the pointer. */
   transition: opacity 600ms var(--msui-ease);
 
   .wordmark:hover > & {
     opacity: 1;
-    transition-duration: 200ms;
+    transition-duration: var(--msui-motion-base);
   }
 }
 
