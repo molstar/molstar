@@ -739,17 +739,19 @@ _DATA writes this section._
 One tree in one language, `molstar-session` (`src/session/`), on `@molstar/core/repr`: levels `data`, `scene` (component
 options, interactivity, the look by view), `behaviors`, `sequences`, `selections`, `view` (cameras by view id, the
 current step), `snapshots`, `assets`. Committed: data, scene, behaviors, sequences, selections; saved, not undone: view,
-snapshots, assets. `plugin.models.session`: the composition's language, the placeholders, the last open's report. The
-`session` feature brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks
-first, `struct.session.confirm-required`); `sequences` and `selections` are written by their areas.
+snapshots, assets. `plugin.models.session`: the placeholders, the last open's report. What saving and opening run (the
+language, codecs, patches, the archive) is `session/io.ts` (`@molstar/struct-plugin/session/io`), loaded at the first
+save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). The `session` feature
+brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks first,
+`struct.session.confirm-required`); `sequences` and `selections` are written by their areas.
 
 ### Data
 
-- **The language is built when the plugin is**, from the transformers the composition lists (the built-in features' in
-  `session/transformers.ts`; a feature's `session.transformers` and `session.kinds`), never from the engine's
-  process-wide registry. A kind is the transformer's id: `ms-plugin.x` is `x`, `ns.x` is `ns:x`; its params are the
-  definition's names (values `any`: the engine checks and completes them on build). Checked by repr's `defineLanguage`;
-  no repr change.
+- **The language is built at the first save or open** (`languageOf`), from the transformers the composition lists (the
+  built-in features' in `session/transformers.ts`; a feature's `session.transformers` and `session.kinds`), never from
+  the engine's process-wide registry. A kind is the transformer's id: `ms-plugin.x` is `x`, `ns.x` is `ns:x`; its params
+  are the definition's names (values `any`: the engine checks and completes them on build). Checked by repr's
+  `defineLanguage`; no repr change.
 - **Each cell is one node**, in the cells' order: kind, `id` the ref through the ref ↔ id map, params in the
   definitions' JSON spelling. The cell's state is the `cell:` namespace (`cell:hidden`, `collapsed`, `locked`, `ghost`,
   `tags`, `depends-on`). repr declares no param with a `:` and carries a foreign key unchecked, so the plugin checks it
