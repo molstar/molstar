@@ -277,6 +277,7 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Data.with({ formats: [MmcifFormat, BcifFormat], sources: ['url', 'data'] }),
       Scene,
       Structure.with({ presets: [CartoonPreset, BallAndStickPreset] }),
+      Component,                                              // Representation draws components: it depends on it
       Representation.with({ types: ['cartoon', 'ball-and-stick'] }),
       Camera,
     ],
