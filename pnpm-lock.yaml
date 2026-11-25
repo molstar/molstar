@@ -3786,6 +3786,9 @@ importers:
       '@molstar/model':
         specifier: workspace:*
         version: link:../../model
+      '@molstar/mvs':
+        specifier: workspace:*
+        version: link:../../mvs/runtime
       '@molstar/plugin':
         specifier: workspace:*
         version: link:../../plugin/core
