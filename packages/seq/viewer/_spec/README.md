@@ -695,6 +695,15 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   factory); an application spreads it. A headless spread (`ui: undefined`) has no history, so its edits apply at once
   (`refs.add` and the editing commands answer at once); a mounted one runs them in turn through its stack (`execute`
   waits for their message, `runCommand` gives `''`).
+- **Headless entry** (`headless.ts`, `@molstar/seqx-viewer/headless`): what a host with no view of Seq*'s composes a
+  viewer from, in one subpath: `createSeqViewer` (with no target), `SeqViewer`, `SpecModel`, the history and animation
+  ports' types, the five model behaviors a headless spec lists (hover, navigate, select, addressing, editing), the
+  structure link (`linkStructure` and its types), and the core's pieces such a host needs (the seq runtime, the built-in
+  render registry, `createSeqSpec`, `checkSeqSpec`, `readArchive`, `archiveReader`, `structureFacts`,
+  `DefaultSyncLimits`, `location`, `locationsEqual`, `isEmptyLocation`). Never a view, a mount, an overlay or the
+  default spec (it lists the UI's parts). Why: a structure plugin imports Seq* headless through one subpath its lint
+  allows, until these modules move into the core. What it bundles is `viewer.ts`'s graph (its canvas mount included,
+  never run without a target).
 - **Injected, opt in**: what the spec does not list is not in the viewer's bundle. `createSeqViewer` imports no layer
   type, layout, navigator, story, history or rows piece: the context is `composeSeqContext` of the spec's registry (the
   canvas, the navigation's layouts and `renderSvg` draw its layer types and layouts alone; a layer of another type or a
