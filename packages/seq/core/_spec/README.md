@@ -1937,14 +1937,12 @@ over the assets port, with `@molstar/core/util/zip` (never a private zip). Not a
   spec the reader opens is as written, not yet checked against the language (`checkSeqSpec` is the viewer's). The reader
   serves the files by name (`archiveReader`; `./` dropped; a location not an entry is `ArchiveEntryMissing`, so an
   archive's spec reads nothing of the network or the disk). Why: the archive is the only place its view reads from.
-- **Bounds** (EC-91, `ArchiveLimits`; a host raises them for a trusted archive): `maxEntries` 1,000, `maxBytes` 256 MB
-  (the archive's own bytes and the entries' declared sizes together), `maxEntryBytes` 64 MB (the bound of a file parsed
-  whole), `maxRatio` 200 for an entry over `ratioFloor` (64 KB), `maxNameLength` 256, the spec within
-  `SpecBounds.maxBytes` and its checks. All but the spec are read from the central directory before anything is inflated
-  (core's `unzip` limits, and the listing), so a bomb is refused by its declared sizes; a declared size that lies is
-  caught by core (the inflated length and CRC-32 must match). Why: the declared sizes are what allocates.
-- **Configuration** (`ArchiveLimits`, passed to `readArchive` and `writeArchive`; `DefaultArchiveLimits`; the host's,
-  never the archive's):
+- **Bounds** (EC-91, core's `ArchiveLimits`, `@molstar/core/data/archive`, `util/_spec/assets.md` §12; a host raises
+  them for a trusted archive): the archive's size, entries, names, declared sizes and ratios are core's, read from the
+  central directory before anything is inflated, so a bomb is refused by its declared sizes; this format adds the spec
+  within `SpecBounds.maxBytes` and its checks. Why: the declared sizes are what allocates.
+- **Configuration** (core's `ArchiveLimits`, passed to `readArchive` and `writeArchive`; `DefaultArchiveLimits`; the
+  host's, never the archive's):
 
   | Key             | Default | Whose                                       | Bounds                                         |
   | --------------- | ------- | ------------------------------------------- | ---------------------------------------------- |
@@ -5567,32 +5565,11 @@ same pieces. Nothing registers on import and there is no global registry.
   - **track sizing** (`TrackSizingPort.heights(section, tracks, named)`): the host's last word on each section's tracks'
     heights (Render, Track heights); the context's `trackSizing`, which its renderer and `renderSvg` read. Why a port:
     an application fitting the viewer into its own panel decides heights from what only it knows.
-- **The asset policy** (`AssetPolicy`): a decision on the location, made on the URL it resolves to, never on the string
-  it came in as (the parser drops spaces, tabs and newlines, and reads `//host`, `\\host` and `/\host` as another host).
-  A location with a scheme is absolute: its scheme must be allowed (none by default) and, when hosts are listed, its
-  host. One without is relative: it must resolve to the base's own scheme and host and, with `confine`, stay under the
-  base's folder (`..`, `%2e%2e` and a rooted path resolve out of it; an encoded separator is refused). `maxBytes` counts
-  bytes (a text's UTF-8 length) and `timeoutMs` bounds the read. `BrowserAssetPolicy` is `https:`, relative under the
-  page, 256 MB, 30 s; `HeadlessAssetPolicy` reads nothing. A refusal rejects with `AssetRefused`, which a source's
-  opening turns into an issue on the source (`seq.source.unreadable`). Why: a spec's `uri` is untrusted input.
-  - **What a read passes to the manager** (`AssetManager.ResolveOptions`, core's `util/_spec/assets.md` §8; a manager
-    honors each or refuses the read): `credentials` (`'omit'` unless the policy's `credentials` says otherwise: a
-    composition that needs a login says so), `redirect: 'error'` (the location checked is the location read; the
-    policy's `redirect` says `'follow'` for a server that redirects. A browser does not say why `fetch` failed, so a
-    refused redirect there is the generic download failure; Node.js says, and the read is `AssetRefused`), a signal (the
-    caller's and the timeout's: `timeoutMs` cancels the download), and `maxBytes` counted while the body streams (a body
-    over it is a refused read, `AssetRefused`). The policy also checks the size once the body is read and abandons a
-    read the manager did not end in time, for a manager that falls short; core's `checkAssetManager` is the suite an
-    app's manager passes. Why: the policy's claims hold for any manager the application composes.
-- **The headless policy** (`headlessAssetPolicy({ root, hosts })`): files under `root` (an absolute path, a Windows
-  drive path or a `file:` URL; relative locations resolve against it and stay under it) and `https:` locations of the
-  listed `hosts`, nothing else: no network when no host is listed, no `file:` location without a root, with a host, with
-  an encoded separator, userinfo or outside it (`..` and `%2e%2e` are resolved by the URL parser first). Credentials are
-  never sent, redirects are refused, and the size and time bounds are the browser's. `AssetPolicy.root` is the same rule
-  for any policy; the root is a decision on the location, a link in the folder that leads out of it is the reader's to
-  refuse. Listed hosts are normalized as the URL parser reads them (case, default port); a root that is no location
-  leaves the policy with no file access and no throw. Why: a headless render or a server reads whatever `uri` a spec
-  names (server-side request forgery).
+- **The asset policy** is core's (`@molstar/core/util/assets-policy`: `AssetPolicy`, `BrowserAssetPolicy`,
+  `HeadlessAssetPolicy`, `headlessAssetPolicy`, `checkLocation`, `AssetRefused`, `policyAssets`, `AssetReader`; core's
+  `util/_spec/assets.md` §11). Seq\* imports it and has none of its own. A refusal (`AssetRefused`) a source's opening
+  turns into an issue on the source (`seq.source.unreadable`). Why: a spec's `uri` is untrusted input, and one policy
+  serves every module that reads a location.
 - **Bounds**: `SeqCoreConfig.bounds` (`Partial<SpecBounds>` over `DefaultSpecBounds`, Language, Bounds) is the context's
   `bounds`, which its `check` and its `renderSvg` hold (`RenderSvgOptions.bounds`).
 - A port factory that throws leaves nothing made: the ports already made are disposed, last first. There is no structure
