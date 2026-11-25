@@ -292,15 +292,16 @@ export function judgeRead(
   if (url.protocol === 'file:') return grant(checked.url);
   const relative = !/^[a-z][a-z0-9+.-]*:/i.test(s);
   const listed = p.hosts !== 'any' && p.hosts.some((h) => normalHost(h) === url.host);
-  // a relative location is the page's own: the base was chosen by the host
+  // a relative location is the page's own: the base was chosen by the host. The private network first: it is never
+  // the person's to allow from a file's prompt, only the host's to list
+  if (!relative && !listed && p.privateNetwork === 'refuse' && isPrivateNetwork(url))
+    return refuse('struct.security.location-refused', `${url.host} is on the private network`);
   if (!relative && p.hosts !== 'any' && !listed && !options.allowedHosts?.has(url.host)) {
     if (p.unknownHosts === 'ask' && origin === 'file')
       return refuse('struct.security.host-unconfirmed', `the host ${url.host} is not confirmed`, url.host);
     if (p.unknownHosts !== 'allow' || origin !== 'file')
       return refuse('struct.security.location-refused', `the host ${url.host} is not allowed`);
   }
-  if (!relative && !listed && p.privateNetwork === 'refuse' && isPrivateNetwork(url))
-    return refuse('struct.security.location-refused', `${url.host} is on the private network`);
   return grant(checked.url);
 }
 
