@@ -77,25 +77,26 @@ references them; each published package's `package.json` has `"./<dir>/_test/*":
 ### What `@molstar/ui` gains
 
 Each is generic (no structure in it) and a public API change, with its own spec section and stories under the UI
-group. "Built" is in `packages/ui/src` today; **now** is a lane before slice 1; **slice** lands with the slice that
-first draws it; **no** is not added, with what is used instead.
+group. "Built" was in `packages/ui/src` before Struct\*; "built in slice-0" names the lane and the merge that landed it
+(slice-0's fix lane changed built parts only: the dismiss layer, the tooltip); `slice-<n> (LANE)` is the slice and the
+lane of the slicing plan that lands it, the lane that first draws it; **no** is not added, with what is used instead.
 
 | Addition | Who needs it | Decision |
 |---|---|---|
-| `CommandManager.run(id, args, options: CommandRunOptions)` (`signal`, `dryRun`), concurrency by effect (`view`, `transient`, `read` beside a commit; commits queue) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); `Mocks/Commands`, `Export`, `Home` | **now** (today one run in flight; review 1, A3); `dryRun` serves the export card's check |
-| `CommandManager.group(label, fn({ signal, run }), hooks?, options?)`: runs through its bound `run` pass its lane inline; a group given a running lane run's signal joins it; the checkpoint as hooks (`begin`, `commit`, `rollback`); one outcome; any other nested lane run refused (`blocked`) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); presets and loaders that compose commands | **slice 1**, its first lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated (its "until a design says…" line replaced) |
-| `CommandResult.changed`; `CommandRunOptions` `origin`, `gesture`, `onProgress`, passed to a command as `run`'s fourth argument | commands.md (Results and errors, Running from a host), security.md (`safe`), reporting.md (progress) | **slice 1**, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
-| `when` and `check` may return `{ message, code, data? }`, carried as the outcome's `detail` on `blocked` and `invalid` | commands.md (Results and errors: `struct.command.needs-missing`, `struct.target.ambiguous`, `struct.command.confirm-required`) | **slice 1**, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
+| `CommandManager.run(id, args, options: CommandRunOptions)` (`signal`, `dryRun`), concurrency by effect (`view`, `transient`, `read` beside a commit; commits queue) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); `Mocks/Commands`, `Export`, `Home` | built in slice-0 (UI-NOW, `5f5d2a01c`); `dryRun` serves the export card's check |
+| `CommandManager.group(label, fn({ signal, run }), hooks?, options?)`: runs through its bound `run` pass its lane inline; a group given a running lane run's signal joins it; the checkpoint as hooks (`begin`, `commit`, `rollback`); one outcome; any other nested lane run refused (`blocked`) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); presets and loaders that compose commands | slice-1, its first lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated (its "until a design says…" line replaced) |
+| `CommandResult.changed`; `CommandRunOptions` `origin`, `gesture`, `onProgress`, passed to a command as `run`'s fourth argument | commands.md (Results and errors, Running from a host), security.md (`safe`), reporting.md (progress) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
+| `when` and `check` may return `{ message, code, data? }`, carried as the outcome's `detail` on `blocked` and `invalid` | commands.md (Results and errors: `struct.command.needs-missing`, `struct.target.ambiguous`, `struct.command.confirm-required`) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
 | params form: every `ParamDefinition` type, nested (`components/params/params-form.tsx`; the menu's Options fold draws it) | commands, views | built |
-| params form: an editor registry (type, format, provider) read by every form | commands, extensions | **slice 1** (the inspector) |
-| a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | **slice 1** (the hover label) |
-| params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Mocks/Scene`, `StateTree` | **slice 1** |
-| params form: "N changed" and `Expandable` `meta` | visual-language B3; `Mocks/Settings`, `Selection` | slice 2 |
-| params form: a per-row changed mark and Use default | F-LOOK-2; `Mocks/Settings`, `Scene` | slice |
-| params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Mocks/Home` | **now** |
-| params form: disabled, a whole form or a field, with its reason | `Mocks/StateTree`, `Export` | slice |
-| params form: paging past two levels | EC-251; `Mocks/Scene` | slice 2 |
-| params form: a select's choices with their own `when` (applies to some, absent for none) | themes; `Mocks/Commands`, `Scene` | slice |
+| params form: an editor registry (type, format, provider) read by every form | commands, extensions | slice-2 (FORMS; the inspector, SCENE, binds it) |
+| a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | built in slice-0 (UI-NOW, `5f5d2a01c`; `inlineHtml`); the hover label binds it in slice-1 (SEL) |
+| params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Mocks/Scene`, `StateTree` | slice-2 (FORMS) |
+| params form: "N changed" and `Expandable` `meta` | visual-language B3; `Mocks/Settings`, `Selection` | slice-2 (FORMS) |
+| params form: a per-row changed mark and Use default | F-LOOK-2; `Mocks/Settings`, `Scene` | slice-2 (FORMS) |
+| params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Mocks/Home` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
+| params form: disabled, a whole form or a field, with its reason | `Mocks/StateTree`, `Export` | slice-2 (FORMS) |
+| params form: paging past two levels | EC-251; `Mocks/Scene` | slice-2 (FORMS) |
+| params form: a select's choices with their own `when` (applies to some, absent for none) | themes; `Mocks/Commands`, `Scene` | slice-2 (FORMS) |
 | `components/tree` (folds as one block, one chevron, 12 px a level, keys, virtual) | views; the scene panel, the state tree | built; reorder stays `reorderRows` |
 | `ViewRow` `size`, `content`, `plain`, actions on hover, `rowState`, row states | visual-language B6 | built |
 | `ColorTile`, a Uniform swatch opening the picker | `Mocks/Volume`, `Selection` | built |
@@ -103,31 +104,31 @@ first draws it; **no** is not added, with what is used instead.
 | `ViewToolbar` with a growing multi-line field | `Extensions/Command language` | built |
 | status actions and auto-dismiss with its countdown (`StatusModel.post`, `StatusLine`): the toast host | every finished action and failure ([reporting.md](reporting.md)) | built |
 | a checklist row (`ViewRow` `role="checkbox"`) | `Mocks/Sequence` | built |
-| status tasks with parent and children (the tasks view) | reporting; `Mocks/History` | slice 2 |
-| `LogEntry` `code`, `context`, `action`, `count` | reporting; `Mocks/History` | slice 2 |
-| `HistoryView`: go to a step by command, a step's target, the large-scene notice | `Mocks/History` | slice 2 |
-| `dom/drop-target` per element (the shell's whole-area drop exists) | `Mocks/Home` | slice (Home) |
-| storage adapter: a namespaced store over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | the app's `browserStorage()`, never the plugin's default (memory) | slice (app) |
-| shell: a card's own width | views (export 640); `Mocks/Shell`, `StagePane` | slice (export) |
-| shell: Back in a card's title bar | views, extensions; `Mocks/Shell`, `StagePane` | **now** |
-| shell: a compact height rule, a side sheet, `sheet.height` | views, F-SHELL-9, EC-353; `Mocks/Shell` | slice (shell) |
-| shell: a focused view claims Escape before the card closes | `Mocks/StagePane` | slice |
-| shell: a reactive view title (a snapshot's name, a summary) | `Mocks/Snapshots`, `Selection` | **now** |
-| shell: a floating window's corner placement, kept per pane | `Mocks/Shell`, `StagePane` | slice |
-| stage: bottom-row slots shared by the selection and trajectory bars | `Mocks/Shell` | slice (stage) |
-| command menu: a row's thumbnail and description | presets, views; `Mocks/Presets` | slice (presets) |
-| command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Mocks/Commands` | slice 2 |
-| command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | slice 2 |
-| context menu: a title row; per-item picture and description | ux-principles (atom menu); `Mocks/Selection`, `Scene` | slice 2 |
-| `Choices` columns by width | `Mocks/Commands` | slice |
-| `ActionFooter`: a disabled reason, a tooltip, no apply action | `Mocks/Selection`, `Home`, `Settings` | **now** |
-| `SettingsView` meta and footer slots | `Mocks/Settings` | slice (settings) |
-| Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Mocks/Snapshots` | slice (snapshots) |
-| `StepCard` slots (transition scrubber, audio bar) | views; `Mocks/Snapshots` | slice (snapshots) |
-| `TimelineRow` actions slot | `Mocks/Sequence` | slice (trajectory) |
-| a styled number field with its unit outside the form | `Mocks/Volume` | slice |
-| several keys per command; bindings as a table by mode; Help's keys by area and scope, search | commands, Keys; `Mocks/Help` | slice (Help) |
-| `TextInput` key port; a completion listbox that keeps the field's focus; a mono label, a marked part of a label | `Extensions/Command language` | slice (Console) |
+| status tasks with parent and children (the tasks view) | reporting; `Mocks/History` | slice-2 (HIST-LOG) |
+| `LogEntry` `code`, `context`, `action`, `count` | reporting; `Mocks/History` | slice-2 (HIST-LOG) |
+| `HistoryView`: go to a step by command, a step's target, the large-scene notice | `Mocks/History` | slice-2 (HIST-LOG) |
+| `dom/drop-target` per element (the shell's whole-area drop exists) | `Mocks/Home` | slice-2 (HOME) |
+| storage adapter: a namespaced store over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | the app's `browserStorage()`, never the plugin's default (memory) | slice-2 (SETTINGS) |
+| shell: a card's own width | views (export 640); `Mocks/Shell`, `StagePane` | slice-2 (SHELL) |
+| shell: Back in a card's title bar | views, extensions; `Mocks/Shell`, `StagePane` | built in slice-0 (UI-NOW, `5f5d2a01c`; `view.back`) |
+| shell: a compact height rule, a side sheet, `sheet.height` | views, F-SHELL-9, EC-353; `Mocks/Shell` | slice-4 (HOSTS) |
+| shell: a focused view claims Escape before the card closes | `Mocks/StagePane` | slice-2 (SHELL) |
+| shell: a reactive view title (a snapshot's name, a summary) | `Mocks/Snapshots`, `Selection` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
+| shell: a floating window's corner placement, kept per pane | `Mocks/Shell`, `StagePane` | slice-2 (SHELL) |
+| stage: bottom-row slots shared by the selection and trajectory bars | `Mocks/Shell` | slice-2 (SHELL) |
+| command menu: a row's thumbnail and description | presets, views; `Mocks/Presets` | slice-2 (MENU) |
+| command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Mocks/Commands` | slice-2 (MENU) |
+| command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | slice-2 (MENU) |
+| context menu: a title row; per-item picture and description | ux-principles (atom menu); `Mocks/Selection`, `Scene` | slice-2 (SELECTION) |
+| `Choices` columns by width | `Mocks/Commands` | slice-2 (MENU) |
+| `ActionFooter`: a disabled reason, a tooltip, no apply action | `Mocks/Selection`, `Home`, `Settings` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
+| `SettingsView` meta and footer slots | `Mocks/Settings` | slice-2 (SETTINGS) |
+| Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Mocks/Snapshots` | slice-2 (SNAPSHOTS) |
+| `StepCard` slots (transition scrubber, audio bar) | views; `Mocks/Snapshots` | slice-2 (SNAPSHOTS) |
+| `TimelineRow` actions slot | `Mocks/Sequence` | slice-2 (SEQ-BAND) |
+| a styled number field with its unit outside the form | `Mocks/Volume` | slice-2 (FORMS) |
+| several keys per command; bindings as a table by mode; Help's keys by area and scope, search | commands, Keys; `Mocks/Help` | slice-2 (HELP) |
+| `TextInput` key port; a completion listbox that keeps the field's focus; a mono label, a marked part of a label | `Extensions/Command language` | slice-3 (CMDL) |
 | a plot's axes and a ticked scale | `Extensions/Model Archive` | **no**: in the extension until a second plot needs them |
 | a view head slot above the scroll | `Mocks/Help` | **no**: `ViewToolbar` in a fill view |
 | `components/grouped-list` | the selection panel, the snapshot list | **no**: rows and `reorderRows`; no mock needed it |
@@ -171,20 +172,21 @@ the editor registry and the rows of the additions table; its
 tests run in Node (the model) and in the browser's event order (the view, as the manifest's testing line says). Its performance representative: a representation's full form (cartoon with the
 chain-id theme, about 60 params at three levels) renders in one frame and an edit re-renders the changed field only.
 
-### What `@molstar/core/repr` gains, if slice 1's schema needs it
+### What `@molstar/core/repr` gains, if slice-1's schema needs it
 
-From `session.md`; slice 1 checks each against the session language and adds what it needs:
+From `session.md`; slice-1 checks each against the session language and adds what it needs:
 
 - **A language built at run time**: the session language's kinds come from the composition's registry (transformers
   and extensions), so the language description is assembled when the plugin is created, not written once. Needs
-  `repr/schema` to accept a description built in code (it may already); checked in slice 1.
+  `repr/schema` to accept a description built in code (it may already); checked in slice-1.
 - **Ids unique across a level**: cells are addressed by ref across the whole data level, not only among siblings; a
   validation option for "unique within this subtree".
 
 ### What `@molstar/core` gains
 
 From `security.md`, so Seq\* and Struct\* share one policy: `policyAssets`, `AssetPolicy`, `ArchiveLimits` and the zip reader's bounds,
-from Seq\* to `@molstar/core/util/assets-policy` and `@molstar/core/data/archive`; Seq\* imports them from there.
+from Seq\* to `@molstar/core/util/assets-policy` and `@molstar/core/data/archive`; Seq\* imports them from there. Built in
+slice-0 (CORE-POLICY, `90f9ef153`).
 
 ### Folder layout of `@molstar/struct-plugin`
 
@@ -224,7 +226,7 @@ None: packages and layers are not configurable.
 
 ## Consequences
 
-- New hot files in slice 1: `biome.json`, `scripts/workspace/inventory.json`, the root `tsconfig.json`,
+- New hot files in slice-1: `biome.json`, `scripts/workspace/inventory.json`, the root `tsconfig.json`,
   `storybook/packages.ts`, `pnpm-lock.yaml`.
 - `@molstar/ui` additions are lanes of their own, each with its spec section and stories under the UI group.
 - The `designs-in-specs` map gets `plugin` and `viewer` keys (already there) and `ui` keys for the additions.

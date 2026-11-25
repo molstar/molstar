@@ -11,7 +11,7 @@ API's high-level shape freezes with these applied.
 `composition.md`, `extensions.md`, `views.md`, `reporting.md`, `security.md`) in `.scaffolds/struct/design/`; the code
 mocks `packages/struct/storybook/src/_stories/design/code/{api,examples}`; `@molstar/ui`'s real command types
 (`packages/ui/src/commands/types.ts`, `manager.ts`) and its spec (`packages/ui/src/commands/_spec/README.md`);
-[measurements.md](../measurements.md); [drift/command-group.md](../drift/command-group.md).
+[measurements.md](../measurements.md); the drift note `command-group` (deleted at FINALIZE; its outcome in commands.md, Running from a host).
 
 **Items**, a commit at each:
 

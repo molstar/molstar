@@ -120,9 +120,12 @@ A cell of the state tree is one node:
   namespace unchecked. Why: no transformer param can collide with it.
 - **Ids are mapped from refs at the edge.** The engine's refs are its own (generated refs may start with `-`, which
   repr's ids reject; MolViewSpec refs are any string). At save, each ref is written as an id: the ref itself when it is
-  a valid id, else a stable escape (`r_` plus the ref with invalid characters encoded), unique across the `data` level
-  (a plugin check stricter than repr's sibling rule); at open, each id is mapped back to the ref it came from, or to a
-  new ref for a node written by another tool. References between cells (a dependency, an external theme's structure, a
+  a valid id not starting with `r_`, else `r_` plus the ref with `_` and every character an id rejects escaped as
+  `_<hex>_`. The map is a bijection with no table: decoding strips `r_` and the escapes, so distinct refs never meet
+  in one id and the ids are unique across the `data` level as the refs are (a plugin check stricter than repr's
+  sibling rule); slice 0's spike mapped every engine ref of a whole tree back (114). At open, each id is mapped back
+  to the ref it came from; an `r_` id that does not decode (a node written by another tool) gets a new ref. References
+  between cells (a dependency, an external theme's structure, a
   measurement's atoms) are `ref` params rewritten through the same map. Addresses (`/data/model-1-asm/polymer/cartoon`)
   name nodes in the file; the plugin's own types name cells by ref.
 - **The order of children is the cells' order** at save. Identity is repr's Merkle hash (§identity-and-hashing),
@@ -385,7 +388,8 @@ Relink).
   at GATE 1 (Data: raw data as assets, value references as `{ ref }`, unsaved inputs by `config.session.unsavedInputs`).
 - Edge cases: a session needing a missing extension; a held file missing in the tree form; a v5 file with unknown
   transformer ids; a bundle whose structure differs; a step whose patch no longer applies to its base (the step is said
-  stale and offered as Retake); a partial camera; two refs that remap to the same id; a cell failing to build on open.
+  stale and offered as Retake); a partial camera; two refs that remap to the same id (none can, by the bijection: a
+  test of it); a cell failing to build on open.
 
 ## Tensions
 

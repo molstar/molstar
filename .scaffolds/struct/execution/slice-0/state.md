@@ -29,11 +29,16 @@ SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` k
 
 ## Followups
 
-- `@molstar/ui`: region-view's axe flake not reproduced after FIX's guard; if it returns, keep the failing run's text.
-- Validating `mapped`, `conditioned`, color, vector and list params in `@molstar/ui`'s params form.
-- The seq viewer's size check (1 kB over at CORE-POLICY's base).
-- `visual-language.stories.tsx` past the module-size bound (1,286 lines).
-- The mocks' dark stage canvas stays white.
+Checked at FINALIZE (2026-11-25, at `8ddbc427f`); `packages/struct/TODO.md` does not exist yet, so they stay here for
+slice-1's plan, each with the lane that takes it:
+
+| Followup | Still true | Taken by |
+|---|---|---|
+| `@molstar/ui`: region-view's axe flake not reproduced after FIX's guard; if it returns, keep the failing run's text | yes: no region-view change since; the guard is in `tooltip.ts` | watched by every lane that runs the ui quick lane |
+| Validating `mapped`, `conditioned`, color, vector and list params in `@molstar/ui`'s params form | yes: `ParamsFormModel` has `setError` only, no check per type | slice-2, FORMS (one owner of the params form) |
+| The seq viewer's size check | yes: "the viewer, default" 1,592.8 kB against < 1,592.0 kB (`packages/seq/_measure/sizes.mjs`) | the orchestrator before slice-1, or a Seq\* lane: trim or lazy-load first, then raise the bound |
+| `visual-language.stories.tsx` past the module-size bound (1,286 lines) | yes | slice-2, the first view lane that edits it |
+| The mocks' dark stage canvas stays white | yes: no mock changed in slice-0 | slice-2's view lanes (each mock retired by its view) |
 
 ## Verify
 
