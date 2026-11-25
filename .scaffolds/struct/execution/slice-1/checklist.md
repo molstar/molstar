@@ -20,7 +20,7 @@
 - [x] **SEL** (`145653331`) (`briefs/sel.md`, strong) the selection model, the target reader, focus, named selections, measurements
 - [x] **BEHAVIORS** (`8293ae605`) (`briefs/behaviors.md`, strong) first-class behaviors in the designs and the code mocks (the behaviors drift note, resolved); the built code's reactions listed
 - [x] **MOCK-B** (`1d5f8204e`) (fast, inline brief) SEL's, SESS's and LOOK's amendments in the code mocks
-- [ ] **BEHAVIORS-CODE** (`briefs/behaviors-code.md`, strong) the behavior registry, `plugin.behaviors`, `StructFeature.behaviors`, overrides by id; the built code's reactions (SCENE's, SECSTORE's, wave 3's) as behaviors; after wave 3 merges
+- [x] **BEHAVIORS-CODE** (`649e1c0b3`) (`briefs/behaviors-code.md`, strong) the behavior registry, `plugin.behaviors`, `StructFeature.behaviors`, overrides by id; the built code's reactions (SCENE's, SECSTORE's, wave 3's) as behaviors; after wave 3 merges
 - [ ] **HOVER** (`briefs/hover.md`, strong) hover channels, marks, `plugin.events` complete, label lines
 - [ ] **DATA** (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
 - [ ] **CANVAS** (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling

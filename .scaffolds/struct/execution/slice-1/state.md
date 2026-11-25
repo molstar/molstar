@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `28e6504c9`
+Branch: `struct-viewer`   Head: `649e1c0b3`
 
 ## Where it stands
 
@@ -9,19 +9,16 @@ Re-plan line.
 
 ## In progress
 
-- Nothing in flight: wave 3 merged.
-- Merged: stage A; BEHAVIORS (design, `8293ae605`; the sheet answered "As recommended"); SEL (`145653331`); SESS (`74973beb8`); LOOK (`28e6504c9`): minimal +106.9 kB with wave 3 (≤ +120).
+- Nothing in flight: wave 3, MOCK-B and BEHAVIORS-CODE merged.
+- Merged: stage A; BEHAVIORS (design, `8293ae605`; the sheet answered "As recommended"); SEL (`145653331`); SESS (`74973beb8`); LOOK (`28e6504c9`); MOCK-B (`1d5f8204e`); BEHAVIORS-CODE (`649e1c0b3`): minimal +113.0 kB (≤ +120: 7 kB left).
 
 ## Next
 
-1. One code-mock lane for SEL's, SESS's and LOOK's amendments (their reports, `packages/struct/TODO.md`).
-2. BEHAVIORS-CODE (strong): the registry and the built reactions as behaviors.
-3. Wave 4: HOVER (bindings as a behavior), DATA (frame-on-load), CANVAS (the camera's `cubic-in-out`).
+1. Wave 4: HOVER (bindings as a behavior), DATA (frame-on-load), CANVAS (the camera's `cubic-in-out`).
 
 ## Followups
 
-- `@molstar/ui`: a `check` refusal cannot name a `field` (`CommandRefusal` has none), so `storage.clear` without
-  `confirm` is `invalid` without `field: 'confirm'` (SECSTORE): a small ui addition, slice-1's fix point.
+- None new: the open ones are in `packages/struct/TODO.md` and `fixes.md`.
 
 `packages/struct/TODO.md` does not exist until CORE; carried from slice-0 with their owners:
 
