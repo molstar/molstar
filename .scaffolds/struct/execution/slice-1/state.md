@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `634f63eca`
+Branch: `struct-viewer`   Head: `599c9ef03`
 
 ## Where it stands
 
@@ -9,7 +9,8 @@ Re-plan line.
 
 ## In progress
 
-- Wave 4: HOVER merged; DATA (MolViewSpec included, the author approved `@molstar/mvs`) and CANVAS (the 4V6X fixture, native GL tried) in fix rounds. Then ADAPTER with the MolViewSpec stories.
+- Wave 4: HOVER and DATA merged; CANVAS merging `struct-viewer` in, then a WebGPU variant of its image tests on Dawn (installed, the author: GL left to CI). Then ADAPTER with the MolViewSpec stories.
+- Test runs: only the touched folders, particle and Prism tests excluded (the author, 2026-11-25).
 - Merged: stage A; BEHAVIORS (design, `8293ae605`; the sheet answered "As recommended"); SEL (`145653331`); SESS (`74973beb8`); LOOK (`28e6504c9`); MOCK-B (`1d5f8204e`); BEHAVIORS-CODE (`649e1c0b3`): minimal +113.0 kB (≤ +120: 7 kB left).
 
 ## Next

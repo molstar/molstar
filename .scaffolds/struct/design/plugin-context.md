@@ -371,7 +371,7 @@ bare engine's own measurement (Guardrail 3): crossing it opens engine work, it f
 |---|---|---|---|
 | startup, the cold process (module evaluation and `createStructPlugin` resolved, default spec, Node) | ≤ 1.5× the bare engine's, and ≤ 400 ms | medium (bound in `itWithin`, heavy) | none |
 | heap after startup (default spec) | ≤ bare engine + 15 MB | heavy (heap guard) | none |
-| bundle: `@molstar/struct-plugin` minimal / default, gzipped | ≤ +120 kB / ≤ +350 kB over the engine | medium (size check) | the built entries |
+| bundle: `@molstar/struct-plugin` minimal / default, gzipped | ≤ +140 kB / ≤ +350 kB over the engine (minimal raised from +120 kB in slice-1: events and bindings in core, MolViewSpec's shared code, Export) | medium (size check) | the built entries |
 | hover, the plugin's part (from the engine's hover event to `models.hover` and label lines, lazily computed) | 0 B allocated in steady state with no listener; one event object with a listener | perf tier (`test:perf`), quick representative | 1cbs, a pointer path of 200 moves |
 | scene derivation after one change | proportional to the change: ≤ 1 ms at 10,000 cells | quick (10,000 cells), heavy (scaling to 100,000) | a generated tree |
 | the inspector's full form render (cartoon with chain-id, about 60 params) | one frame (≤ 16 ms), an edit re-renders the changed field only | medium (browser event order) | the form's story |

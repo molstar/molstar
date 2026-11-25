@@ -22,7 +22,7 @@
 - [x] **MOCK-B** (`1d5f8204e`) (fast, inline brief) SEL's, SESS's and LOOK's amendments in the code mocks
 - [x] **BEHAVIORS-CODE** (`649e1c0b3`) (`briefs/behaviors-code.md`, strong) the behavior registry, `plugin.behaviors`, `StructFeature.behaviors`, overrides by id; the built code's reactions (SCENE's, SECSTORE's, wave 3's) as behaviors; after wave 3 merges
 - [x] **HOVER** (`634f63eca`) (`briefs/hover.md`, strong) hover channels, marks, `plugin.events` complete, label lines
-- [ ] **DATA** (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
+- [x] **DATA** (`599c9ef03`) (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
 - [ ] **CANVAS** (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling
 - [ ] **SEQ** (`briefs/seq.md`, strong) the lazy sequence feature, SeqViewSpec, Seq\*'s headless subpath exports, the link
 - [ ] **VOLPART** (`briefs/volpart.md`, strong) volumes, levels, streaming; particles as one area
