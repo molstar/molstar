@@ -71,7 +71,8 @@ loop's).>
 
 <!-- Budgets, not wishes: each bundle's expected growth a stage, as a number from its designs ("not grown" only where
      nothing is added); each time and allocation target with its path and its test, measured at the stage that builds
-     the path. -->
+     the path. Each row names a runnable command; where none exists, writing it is an item of this plan, before the
+     lane that grows the number. -->
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|

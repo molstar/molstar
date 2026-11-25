@@ -100,6 +100,9 @@ applies them.
   recurred until written down (B3).
 - **Lanes never stage** on the shared checkout: the orchestrator commits the paths a lane reports, never a whole tree.
   Why: one lane's lines landed in another change's commit (B5).
+- **A typed API has negative probes** (with the code mocks): every typed path of the public API has a `@ts-expect-error`
+  probe in the code mocks, and from slice-1 in `@molstar/struct-plugin`'s tests; an API lane keeps a strong review.
+  Why: NAMES round 2's mocks compiled while the typed `run` was never picked (slice-0's fold-back, B3).
 
 ## Open items
 

@@ -5,7 +5,8 @@
      a page. Delete the comments once filled. -->
 
 **Model**: <strong | fast> (<why, by scope: a closed item list and named outputs run fast; a design's core runs
-strong>). **Base**: `<integration branch>` at the orchestrator's head (`git reset --hard <integration branch>` first).
+strong>). **Base**: `<integration branch>` at the orchestrator's head (`git reset --hard <integration branch>` first, then
+`git log --oneline -1` shows `<head commit>` or later; stop otherwise).
 Branch `<prefix>/<lane>`. <What runs beside it, or "Nothing beside you".>
 
 **Why**: <the plan's stage, the design, the author's words with the date; for application-level work (a composition
@@ -44,7 +45,8 @@ only in your worktree and your own temporary space. Never touch the network.
 
 **Checks**, each its own command, green only on exit 0 with a non-zero test count: <the tests at the tiers the plan
 names, the type check, lint, format, the performance representative, the size check, the scaffold's checks>. Already red
-at the base: name it in the report, don't fix it unless it is in scope.
+at the base: name it in the report, don't fix it unless it is in scope (the orchestrator gives it an owner at the next
+gate). A lane that touches module-level state runs its package's quick lane three times, one shuffled.
 
 **Stop when** the checks are green, or the same check failed twice after a fix, or a step is refused by the permission
 system (report the action and why; don't work around it).

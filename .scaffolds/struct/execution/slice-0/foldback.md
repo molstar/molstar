@@ -129,3 +129,10 @@ merged tree, after the lane and its review passed; the missing designs from the 
    types real?
 
 ## Decided by the author
+
+Decided by the author, 2026-11-25: merged: "Merge all"
+
+Applied: B1 in `_method/loop.md` (the loop, steps 4 and 5) and `_method/brief.md` (Base); B2 in `_method/loop.md` (step 5)
+and `_method/brief.md` (Checks); B3 in `_method/loop.md` (A design gate) and the instance's Adaptations; B4 in
+`_method/plan.md` (Measurements); B5 in `_method/loop.md` (Gates) and `_method/brief.md` (Checks); B6 in
+`_method/loop.md` (A design gate).

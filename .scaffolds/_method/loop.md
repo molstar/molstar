@@ -48,13 +48,17 @@ two heavy test runs at once.
    head and the files it names checked to still exist.
 4. **Start the lane** as a subagent in its own git worktree, on `<prefix>/<lane>` cut from <the integration branch>,
    the brief its whole instructions and the model it names. Its first step is `git reset --hard <the integration
-   branch>` (a worktree can start on a stale base). It commits small green steps on its branch (§commit-often), never
+   branch>` (a worktree can start on a stale base), then `git log --oneline -1` shows the head commit its launch names, or
+   a later one, or it stops: a stated commit is checkable, a stated step gets skipped. It commits small green steps on its branch (§commit-often), never
    merges, never edits the work folder or a hot file (§lanes-report-not-write, §orchestrator-owns-lockfile), and
    writes only in its worktree and its own temporary space.
 5. **On a lane's report**, never trust it as proof:
+   - **base**: the head commit its launch named is an ancestor of its branch (`git merge-base --is-ancestor`).
    - **check**: run its checks yourself on its branch (Checks, below), with its own quick-lane time for the folders
      it touched (<budget> a folder; a lane over it moves its slow tests, a quick representative kept, before its
-     review). A red check goes back to the lane once; red twice after a fix stops the lane and comes to the author.
+     review). A red check goes back to the lane once; red twice after a fix stops the lane and comes to the author. A lane that
+     touches module-level state (a registry, a layer stack, a config default) has run its package's quick lane three
+     times, one shuffled (`--sequence.shuffle`), and the merged tree runs it so again: leaks between files show only so.
    - **items landed, not reported**: tick each numbered item of the brief against a test or an output by name in the
      findings row (`features-planned.ts --brief` fails an item the row leaves unanswered); an unticked item goes back to
      the lane or into `fixes.md`. A design's "Built" note lists ticked
@@ -141,6 +145,7 @@ At every `GATE` in `checklist.md`:
 - the sizes against the plan's budgets (a number a stage, from its designs); a growth past one is trimmed first, then lazy-loaded
   only where it is rare, then raised with its cause. Timing and allocation bounds are hard: never loosened to land a
   lane;
+- a check a lane found red at its base gets an owner here (`fixes.md` or the fix point's brief), never only a followup;
 - drawing checked against the data in every view the stage touched;
 - the interaction matrix's cells the stage fills: a cell built (a test names its gesture), or "no, because" stated;
 - the gaps and drift notes raised since the last gate, each a yes or no with a recommendation;
@@ -152,9 +157,12 @@ At every `GATE` in `checklist.md`:
 
 - **the code mocks compile**: the public API as types and every draft's code examples compiled against them, so a
   disagreement between drafts, or with the libraries' real types, fails the build first (Struct\*'s code mocks found
-  about forty that four reviews and the gate missed);
+  about forty that four reviews and the gate missed); every typed path (an overload, a typed table) has a negative
+  probe (`@ts-expect-error` on a wrong call), so a typing that loosens fails too, and a lane that changes the API keeps
+  a strong review;
 - **one gate sheet**: every open question with its recommendation, the ones the author's earlier words already
-  answer marked, so the author answers "as recommended, except …" (Struct\*'s 115 items in one line);
+  answer marked, so the author answers "as recommended, except …" (Struct\*'s 115 items in one line); it ends with where each
+  answer goes (a file or a lane), so the answer becomes briefs in one commit;
 - **promotion as a checked step**: the drafts copied into `design/` (the drafts stay as the record), their relative
   links rewritten (never example links inside text), numbered spec citations written as words, a Defaults section
   where the check asks, the designs without a package yet in `designs-in-specs.json`'s `pending`, every check run
