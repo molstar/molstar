@@ -216,19 +216,19 @@ describe('the runner', () => {
     });
   });
 
-  it('a guard refuses a run before it starts, with its code (the link check’s seam)', async () => {
+  it('a guard refuses a run before it starts, with its code (the seam the link guard uses; `url`, as the security feature guards `link` itself)', async () => {
     const remove = plugin.runner.addGuard((command, options) =>
-      options.origin === 'link' && command.effect === 'commit'
+      options.origin === 'url' && command.effect === 'commit'
         ? { message: 'Not from a link', code: 'struct.test.unsafe' }
         : undefined,
     );
     try {
-      expect(await plugin.commands.run('test.add', { label: 'l' }, { origin: 'link' })).toMatchObject({
+      expect(await plugin.commands.run('test.add', { label: 'l' }, { origin: 'url' })).toMatchObject({
         ok: false,
         detail: { code: 'struct.test.unsafe' },
       });
       expect(groupLabels(engine())).toEqual([]);
-      expect((await plugin.commands.run('test.count', {}, { origin: 'link' })).ok).toBe(true);
+      expect((await plugin.commands.run('test.count', {}, { origin: 'url' })).ok).toBe(true);
     } finally {
       remove();
     }

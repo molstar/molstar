@@ -83,7 +83,8 @@ export function testStructPlugin(options: TestStructPluginOptions = {}): Promise
     {
       features,
       ...(options.extensions ? { extensions: [...options.extensions] } : {}),
-      ...(options.config ? { config: options.config } : {}),
+      // the tests' read policy (plugin › Security › Defaults): the fixture adapter's locations, never the network
+      config: { ...options.config, security: { host: 'test', ...options.config?.security } },
       ...(options.overrides ? { overrides: options.overrides } : {}),
     },
     { assets: fixtureAssets(...(options.fixtures ?? [])), clock: options.clock ?? manualClock() },

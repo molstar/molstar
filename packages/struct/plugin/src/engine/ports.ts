@@ -62,42 +62,8 @@ export function isManualClock(clock: StructClock): clock is ManualClock {
 
 // --- storage ------------------------------------------------------------------------------------------------------
 
-/** `options.storage`: what is kept between visits. */
-export interface StructStorage {
-  get<T>(key: string): Promise<T | undefined>;
-  set<T>(key: string, value: T): Promise<void>;
-  remove(key: string): Promise<void>;
-  keys(prefix: string): Promise<string[]>;
-  estimate?(prefix: string): Promise<{ bytes: number }>;
-  readSync?<T>(key: string): T | undefined;
-}
-
-/** The default storage: in memory for the run. Values are copied in and out (`structuredClone`), as a store would. */
-export function memoryStorage(): StructStorage {
-  const values = new Map<string, unknown>();
-  return {
-    async get<T>(key: string) {
-      return values.has(key) ? (structuredClone(values.get(key)) as T) : undefined;
-    },
-    async set(key, value) {
-      values.set(key, structuredClone(value));
-    },
-    async remove(key) {
-      values.delete(key);
-    },
-    async keys(prefix) {
-      return [...values.keys()].filter((k) => k.startsWith(prefix)).sort();
-    },
-    async estimate(prefix) {
-      let bytes = 0;
-      for (const [k, v] of values) if (k.startsWith(prefix)) bytes += k.length + (JSON.stringify(v)?.length ?? 0);
-      return { bytes };
-    },
-    readSync<T>(key: string) {
-      return values.has(key) ? (structuredClone(values.get(key)) as T) : undefined;
-    },
-  };
-}
+// The port and its in-memory default are the persistence part's (plugin › Ports › Storage): one definition.
+export { memoryStorage, type StructStorage } from '../persistence/storage.js';
 
 // --- files --------------------------------------------------------------------------------------------------------
 

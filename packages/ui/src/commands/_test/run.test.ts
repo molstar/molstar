@@ -155,6 +155,12 @@ describe('run(id, args, options)', () => {
     await manager.run('t.origin');
     expect(got?.origin).toBeUndefined();
     expect(typeof got?.onProgress).toBe('function');
+    expect(got?.callerSignal).toBeUndefined();
+    // the caller's signal, beside the manager's own: a host finds the run a nested run is part of by it
+    const parent = new AbortController().signal;
+    await manager.run('t.origin', {}, { signal: parent });
+    expect(got?.callerSignal).toBe(parent);
+    expect(got?.signal).not.toBe(parent);
   });
 
   it('progress reaches the caller and `runs`', async () => {

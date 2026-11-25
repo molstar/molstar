@@ -33,9 +33,12 @@ describe('the headless policy', () => {
   it('reads files under its root, relative ones too, and nothing above it', () => {
     const p = headlessAssetPolicy({ root: '/srv/specs' });
     expect(p.root).toBe('file:///srv/specs/');
-    expect(checkLocation('file:///srv/specs/a.seq', p)).toEqual({ url: 'file:///srv/specs/a.seq' });
-    expect(checkLocation('data/a.seq', p)).toEqual({ url: 'file:///srv/specs/data/a.seq' });
-    expect(checkLocation('file:///srv/specs/sub/../a.seq', p)).toEqual({ url: 'file:///srv/specs/a.seq' });
+    expect(checkLocation('file:///srv/specs/a.seq', p)).toEqual({ url: 'file:///srv/specs/a.seq', relative: false });
+    expect(checkLocation('data/a.seq', p)).toEqual({ url: 'file:///srv/specs/data/a.seq', relative: true });
+    expect(checkLocation('file:///srv/specs/sub/../a.seq', p)).toEqual({
+      url: 'file:///srv/specs/a.seq',
+      relative: false,
+    });
     for (const uri of [
       'file:///etc/passwd',
       'file:///srv/specs/../secret',
@@ -58,7 +61,10 @@ describe('the headless policy', () => {
 
   it('reads the listed hosts over https only, and no network by default', () => {
     const p = headlessAssetPolicy({ hosts: ['data.example.org'] });
-    expect(checkLocation('https://data.example.org/a.seq', p)).toEqual({ url: 'https://data.example.org/a.seq' });
+    expect(checkLocation('https://data.example.org/a.seq', p)).toEqual({
+      url: 'https://data.example.org/a.seq',
+      relative: false,
+    });
     for (const uri of [
       'https://other.example.org/a',
       'https://data.example.org.evil.org/a',

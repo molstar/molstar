@@ -1,0 +1,129 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Settings and storage, as the always-on part of the composition wires them: the stores over the storage port, the
+// settings model over the composed areas (each feature's `settings` params, the device's, keys, layout), and their
+// commands. Creation awaits `load` before the plugin resolves; disposal lets go of the persist key.
+
+import type { StructPluginConfig } from '../../config.js';
+import type { StructStorage } from '../../persistence/storage.js';
+import type { StructFeature } from '../../spec.js';
+import { type PersistConfig, type StorageIssue, StructStores } from '../../persistence/stores.js';
+import { settingsCommands } from './commands.js';
+import type { StructCommand } from '../../commands/types.js';
+import type { StructIssue } from '../../reporting/log.js';
+import { KeysArea, LayoutArea, type SettingsArea, SettingsModel } from './settings-model.js';
+
+export interface SettingsPart {
+  readonly stores: StructStores;
+  readonly settings: SettingsModel;
+  readonly commands: readonly StructCommand<any, any>[];
+  /** Reads what is kept into the running values. */
+  load(): Promise<void>;
+  /** Resolves when what was pending is written and the persist key is free. */
+  dispose(): Promise<void>;
+}
+
+/**
+ * The settings part of one plugin: `options.storage` and `options.persistKey` (the plugin keeps nothing by default),
+ * `config.persist`, and the composed areas (keys and layout are always there).
+ */
+export function createSettings(options: {
+  areas?: readonly SettingsArea[];
+  storage?: StructStorage;
+  persistKey?: string;
+  config?: PersistConfig;
+  report?: (issue: StructIssue | StorageIssue) => void;
+  now?: () => number;
+  schedule?: (fn: () => void, ms: number) => () => void;
+}): SettingsPart {
+  const stores = new StructStores({
+    ...(options.storage ? { storage: options.storage } : {}),
+    ...(options.persistKey !== undefined ? { persistKey: options.persistKey } : {}),
+    ...(options.config ? { config: options.config } : {}),
+    ...(options.report ? { report: options.report } : {}),
+    ...(options.now ? { now: options.now } : {}),
+    ...(options.schedule ? { schedule: options.schedule } : {}),
+  });
+  const settings = new SettingsModel([...(options.areas ?? []), KeysArea, LayoutArea], stores, options.report);
+  return {
+    stores,
+    settings,
+    commands: settingsCommands(settings, stores),
+    load: async () => {
+      stores.claim();
+      try {
+        await settings.load();
+      } catch (e) {
+        // a load that throws lets go of the key (and the watcher) before creation fails
+        await stores.dispose();
+        throw e;
+      }
+    },
+    dispose() {
+      settings.dispose();
+      return stores.dispose();
+    },
+  };
+}
+
+export { KeysArea, LayoutArea, type SettingsArea, SettingsModel } from './settings-model.js';
+
+declare module '../../commands/types.js' {
+  interface StructModels {
+    /** The settings by area, kept as preferences (plugin › Persistence › Privacy). */
+    readonly settings: SettingsModel;
+  }
+}
+
+/** Each plugin's part, by its composed config (one object per plugin). */
+const Parts = new WeakMap<StructPluginConfig, SettingsPart>();
+
+/**
+ * The settings feature: the stores over `ctx.storage` and `ctx.persistKey`, the settings model over the composed
+ * features' `settings` params (keys and layout always), the `settings.*` and `storage.*` commands; what is kept is read
+ * in `init`, before creation resolves.
+ */
+export const Settings: StructFeature = {
+  id: 'settings',
+  title: 'Settings',
+  models(ctx) {
+    const areas = ctx.composed.flatMap((f) => (f.settings ? [{ id: f.id, title: f.title, params: f.settings }] : []));
+    const part = createSettings({
+      areas,
+      storage: ctx.storage,
+      ...(ctx.persistKey !== undefined ? { persistKey: ctx.persistKey } : {}),
+      config: ctx.config.persist,
+      report: (issue) => ctx.report(issue as StructIssue),
+    });
+    Parts.set(ctx.config, part);
+    // the context's settings read the running values (they were the params' defaults until now)
+    for (const id of part.settings.ids)
+      Object.defineProperty(ctx.settings, id, {
+        get: () => part.settings.get(id),
+        enumerable: true,
+        configurable: true,
+      });
+    return { settings: part.settings };
+  },
+  commands: (ctx) => Parts.get(ctx.config)?.commands ?? [],
+  async init(ctx) {
+    const part = Parts.get(ctx.config);
+    if (!part) return undefined;
+    const dispose = async () => {
+      await part.dispose();
+      Parts.delete(ctx.config);
+    };
+    // the key is claimed in `load`, released by it when it throws; after it, by this disposal
+    try {
+      await part.load();
+    } catch (e) {
+      Parts.delete(ctx.config);
+      throw e;
+    }
+    return dispose;
+  },
+};

@@ -13,6 +13,7 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import type { PluginSpec } from '@molstar/plugin/spec';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import type { AssetManager } from '@molstar/core/util/assets';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { EngineDataChange } from './engine/bridge.js';
@@ -21,11 +22,13 @@ import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
-import type { StructStorage } from './engine/ports.js';
+import type { AssetReadSeam, StructStorage } from './engine/ports.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import { Camera } from './features/camera/index.js';
 import { Component } from './features/component/index.js';
 import { Core } from './features/core/index.js';
+import { Security } from './features/security/index.js';
+import { Settings } from './features/settings/index.js';
 import { Data } from './features/data/index.js';
 import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
@@ -64,6 +67,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly runs: {
     guard(guard: RunGuard): () => void;
     scope(): RunScope | undefined;
+    /** The assets each run reads through, bound to its scope (the security feature's `forScope`). */
+    scopeAssets(provider: (scope: RunScope) => AssetManager): () => void;
   };
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
@@ -71,6 +76,18 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly engineData: ReadonlyState<EngineDataChange>;
   /** A source of the feature's own pending work `settle` waits for (its lazy parts, properties). */
   readonly settle: { add(source: SettleSource): () => void };
+  /** The composed built-in features, in order: what the settings part reads the areas from (their `settings`). */
+  readonly composed: readonly StructFeature[];
+}
+
+/**
+ * What a feature's `assets` sees, before the engine exists (plugin › Security › Policy): the config, and the log and
+ * the run scope, bound once the runner exists (a read before that is judged with no scope: as `file`).
+ */
+export interface StructAssetsContext {
+  readonly config: StructPluginConfig;
+  report(issue: StructIssue): void;
+  readonly runs: { scope(): RunScope | undefined };
 }
 
 /** A feature's disposal: awaited, in reverse order, by the plugin's `dispose`. */
@@ -84,6 +101,13 @@ export interface StructFeature {
   readonly depends?: readonly string[];
   /** What it needs in the wrapped engine, declared: registered with it and gone with it. */
   readonly engine?: EnginePartEngine;
+  /**
+   * The read seam over the assets port, made before the engine (built-in features only: the security feature's
+   * policy-checking manager). Seams compose in the spec's order, the host's `readSeam` innermost.
+   */
+  assets?(ctx: StructAssetsContext): AssetReadSeam;
+  /** Its `assets` is the read policy: composed outermost, built-in only (the security feature). */
+  readonly readPolicy?: boolean;
   /** Joins `plugin.models` (an extension's under `plugin.models.ext[id]`). */
   models?(ctx: StructFeatureContext): Readonly<Record<string, object>>;
   /** Joins `plugin.commands`. */
@@ -172,12 +196,16 @@ export function featureWithOptions<O extends object>(
 
 /** Everything built in. The areas' features join this list at their merges. */
 export function DefaultStructPluginSpec(): StructPluginSpec {
-  return { features: [Core, Data, Scene, Structure, Component, Representation, Camera], extensions: [] };
+  return {
+    features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera],
+    extensions: [],
+  };
 }
 
 /** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
 export function MinimalStructPluginSpec(): StructPluginSpec {
-  return { features: [Core, Data, Scene, Structure, Component, Representation, Camera] };
+  // the read policy wraps the assets port and the settings are always there (plugin › Composition, Built-in features)
+  return { features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera] };
 }
 
-export { Core };
+export { Core, Security, Settings };

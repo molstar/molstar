@@ -262,7 +262,7 @@ export class RunGroups<Ctx> {
   ): Promise<RunOutcome<R>> {
     const host = this.#host;
     try {
-      await hooks?.begin(label);
+      await hooks?.begin(label, frame.origin !== undefined ? { origin: frame.origin } : {});
     } catch (e) {
       // No checkpoint was taken: nothing to restore.
       return host.failure(e);

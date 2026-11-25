@@ -16,7 +16,7 @@ import { toDefinition } from './commands/adapter.js';
 import { createApi } from './commands/api.js';
 import { CommandRunner } from './commands/runner.js';
 import type { StructApi, StructCommandManager } from './commands/table.js';
-import type { StructCommand, StructCommandContext, StructModels } from './commands/types.js';
+import type { RunScope, StructCommand, StructCommandContext, StructModels } from './commands/types.js';
 import { compose } from './compose.js';
 import { applyConfigPatch, DefaultStructPluginConfig, type StructPluginConfig } from './config.js';
 import type { CanvasHost } from './engine/canvas-host.js';
@@ -35,6 +35,8 @@ import { type StructIssue, StructLog } from './reporting/log.js';
 import {
   type FeatureDisposal,
   isLazy,
+  type LazyStructExtension,
+  type StructAssetsContext,
   type StructExtensionContext,
   type StructFeature,
   type StructFeatureContext,
@@ -99,6 +101,36 @@ function featureFailed(part: StructFeature, e: unknown): never {
   throw codedError(code, codeMessage(code, { id: part.id, message }), message, e, { id: part.id });
 }
 
+/**
+ * The built-ins' read seams (plugin › Security › Policy): the read policy's outermost, whatever the spec's order, so
+ * nothing reads around it. A seam listed after the policy's would wrap it: `struct.compose.assets-outside-policy`. The
+ * policy as an extension or a lazy part would read unjudged until it loads: `struct.compose.policy-not-built-in`.
+ */
+function policySeams(
+  eager: readonly StructFeature[],
+  composition: {
+    readonly extensions: ReadonlySet<string>;
+    readonly parts: readonly (StructFeature | LazyStructExtension)[];
+  },
+  ctx: StructAssetsContext,
+): AssetReadSeam[] {
+  for (const part of composition.parts) {
+    const outside = isLazy(part) ? part.id === 'security' : part.readPolicy && composition.extensions.has(part.id);
+    if (outside) {
+      const code = 'struct.compose.policy-not-built-in';
+      throw codedError(code, codeMessage(code, { id: part.id }), undefined, undefined, { id: part.id });
+    }
+  }
+  const builtins = eager.filter((p) => p.assets && !composition.extensions.has(p.id));
+  const policy = builtins.findIndex((p) => p.readPolicy);
+  const after = policy < 0 ? undefined : builtins.slice(policy + 1).find((p) => !p.readPolicy);
+  if (after) {
+    const code = 'struct.compose.assets-outside-policy';
+    throw codedError(code, codeMessage(code, { id: after.id }), undefined, undefined, { id: after.id });
+  }
+  return [...builtins.filter((p) => !p.readPolicy), ...builtins.filter((p) => p.readPolicy)].map((p) => p.assets!(ctx));
+}
+
 /** Composes the engine spec, makes the engine, registers features and extensions (all or nothing), resolves. */
 export async function createStructPlugin(
   spec: StructPluginSpec,
@@ -122,11 +154,25 @@ export async function createStructPlugin(
     }
   };
 
+  // The read seams (plugin › Security › Policy): made before the engine, their log and run scope bound once the
+  // runner exists; the host's seam innermost, then each built-in feature's in the spec's order.
+  let reportLate: (issue: StructIssue) => void = (issue) => log.report(issue);
+  let scopeLate: () => RunScope | undefined = () => undefined;
+  const assetsContext: StructAssetsContext = {
+    config,
+    report: (issue) => reportLate(issue),
+    runs: { scope: () => scopeLate() },
+  };
+
   try {
+    const seams = [...(options.readSeam ? [options.readSeam] : []), ...policySeams(eager, composition, assetsContext)];
+    const readSeam: AssetReadSeam | undefined = seams.length
+      ? (manager) => seams.reduce((m, seam) => seam(m), manager)
+      : undefined;
     const host = await createEngineHost({
       parts: eager,
       ...(options.assets ? { assets: options.assets } : {}),
-      ...(options.readSeam ? { readSeam: options.readSeam } : {}),
+      ...(readSeam ? { readSeam } : {}),
       ...(options.clock ? { clock: options.clock } : {}),
       ...(spec.finalize ? { finalize: spec.finalize } : {}),
       settle: config.settle,
@@ -140,6 +186,7 @@ export async function createStructPlugin(
 
     const runner = new CommandRunner({ engine: host.engine, config, log });
     undo.push(() => runner.dispose());
+    scopeLate = () => runner.scope();
     const ext: Record<string, Readonly<Record<string, object>>> = {};
     const models: Record<string, unknown> = { history: runner.history, log: log.model, ext };
     const context = new State<StructCommandContext>({ models: models as unknown as StructModels });
@@ -155,6 +202,7 @@ export async function createStructPlugin(
       const run = runner.current();
       log.report(issue, { ...(run ? { run: run.run, command: run.command } : {}), ...ctx });
     };
+    reportLate = (issue) => report(issue);
     // The composed features' settings, each its params' values (the settings model replaces them when it lands).
     const settings: Record<string, Readonly<Record<string, unknown>>> = {};
     for (const part of eager) if (part.settings) settings[part.id] = PD.getDefaultValues(part.settings);
@@ -172,8 +220,13 @@ export async function createStructPlugin(
     const featureContext: StructFeatureContext = {
       ...extensionContext,
       engine: host.engine,
-      runs: { guard: (g) => runner.addGuard(g), scope: () => runner.scope() },
+      runs: {
+        guard: (g) => runner.addGuard(g),
+        scope: () => runner.scope(),
+        scopeAssets: (p) => runner.scopeAssets(p),
+      },
       checkpoint: { add: (level) => runner.levels.add(level) },
+      composed: eager.filter((part) => !composition.extensions.has(part.id)),
       engineData: host.bridge.data,
       settle: {
         add(source) {

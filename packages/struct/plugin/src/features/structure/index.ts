@@ -216,11 +216,15 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Structure',
     effect: 'commit',
     params: () => ({ structure: PD.Text(''), properties: PD.Value<readonly string[]>([]) }),
-    async run(args, _, signal) {
+    async run(args, run, signal) {
       const node = structure(args.structure);
       const properties = ctx.models.properties;
       const before = args.properties.map((p) => properties.status(args.structure, p).value.state);
-      const after = await Promise.all(args.properties.map((p) => properties.ensure(args.structure, p, { signal })));
+      const after = await Promise.all(
+        args.properties.map((p) =>
+          properties.ensure(args.structure, p, { signal, ...(run.assets ? { assets: run.assets } : {}) }),
+        ),
+      );
       const failed = after.find((s) => s.state === 'failed');
       if (failed?.state === 'failed') throw codedError(failed.issue.code, failed.issue.message);
       if (before.every((s) => s === 'ready')) return Unchanged(`'${node.label}' has them already`);

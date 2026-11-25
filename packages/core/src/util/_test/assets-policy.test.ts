@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AssetRefused,
   BrowserAssetPolicy,
+  bounded,
   checkLocation,
   HeadlessAssetPolicy,
   policyAssets,
@@ -41,8 +42,8 @@ describe('asset policy', () => {
     expect(checkLocation('a.seq', HeadlessAssetPolicy)).toHaveProperty('refused');
     expect(checkLocation('https://x.org/a', HeadlessAssetPolicy)).toHaveProperty('refused');
     const p = { ...BrowserAssetPolicy, base };
-    expect(checkLocation('data/a.seq', p)).toEqual({ url: 'https://example.org/app/data/a.seq' });
-    expect(checkLocation('https://x.org/a', p)).toEqual({ url: 'https://x.org/a' });
+    expect(checkLocation('data/a.seq', p)).toEqual({ url: 'https://example.org/app/data/a.seq', relative: true });
+    expect(checkLocation('https://x.org/a', p)).toEqual({ url: 'https://x.org/a', relative: false });
     expect(checkLocation('http://x.org/a', p)).toHaveProperty('refused');
     expect(checkLocation('file:///etc/passwd', p)).toHaveProperty('refused');
     expect(checkLocation('javascript:alert(1)', p)).toHaveProperty('refused');
@@ -53,7 +54,7 @@ describe('asset policy', () => {
     expect(checkLocation('../secret', p)).toEqual({ refused: 'outside the base folder' });
     expect(checkLocation('//evil.org/a', p)).toHaveProperty('refused');
     expect(checkLocation('https://evil.org/a', p)).toHaveProperty('refused');
-    expect(checkLocation('../ok', { ...p, confine: false })).toEqual({ url: 'https://example.org/ok' });
+    expect(checkLocation('../ok', { ...p, confine: false })).toEqual({ url: 'https://example.org/ok', relative: true });
   });
 
   it('classifies a location by the URL it resolves to: no spelling of another host or folder gets through', () => {
@@ -83,13 +84,13 @@ describe('asset policy', () => {
     for (const u of [' //evil.com/a', '\\\\evil.com/a', '/\\evil.com/a', '\thttps://evil.com/', 'data:text/plain,hi'])
       expect(checkLocation(u, listed), JSON.stringify(u)).toHaveProperty('refused');
     // what is allowed stays allowed, spelled with the parser's own forgiveness
-    expect(checkLocation(' d/a.seq\n', p)).toEqual({ url: 'https://example.org/app/d/a.seq' });
-    expect(checkLocation('d/./b/../a.seq', p)).toEqual({ url: 'https://example.org/app/d/a.seq' });
+    expect(checkLocation(' d/a.seq\n', p)).toEqual({ url: 'https://example.org/app/d/a.seq', relative: true });
+    expect(checkLocation('d/./b/../a.seq', p)).toEqual({ url: 'https://example.org/app/d/a.seq', relative: true });
   });
 
   it('a file base: relative locations stay in its folder, another host is refused', () => {
     const p = { ...HeadlessAssetPolicy, relative: true, base: 'file:///pkg/fixtures/', confine: true };
-    expect(checkLocation('p53/a.seq', p)).toEqual({ url: 'file:///pkg/fixtures/p53/a.seq' });
+    expect(checkLocation('p53/a.seq', p)).toEqual({ url: 'file:///pkg/fixtures/p53/a.seq', relative: true });
     for (const u of ['../package.json', '//host/share/a', '/etc/passwd', 'file:///etc/passwd', '%2e%2e/x'])
       expect(checkLocation(u, p), u).toHaveProperty('refused');
   });
@@ -257,5 +258,40 @@ describe('asset policy', () => {
     const read = expect(reader.readText('d.seq', c.signal)).rejects.toThrow('stop');
     c.abort(new Error('stop'));
     await read;
+  });
+});
+
+describe('classification and bounds a layer above reuses', () => {
+  const p = { ...BrowserAssetPolicy, base: 'https://example.org/app/' };
+
+  it('a location is classified after its controls are dropped: relative is the parsed result, not the raw text', () => {
+    expect(checkLocation('\u0001https://x.org/a', p)).toEqual({ url: 'https://x.org/a', relative: false });
+    expect(checkLocation('ht\ttps://x.org/a', p)).toEqual({ url: 'https://x.org/a', relative: false });
+    expect(checkLocation('\u0001d/a.seq', p)).toEqual({ url: 'https://example.org/app/d/a.seq', relative: true });
+  });
+
+  it('bounded: past its time it refuses even when the work ignores its signal, and lets the late result go', async () => {
+    const dispose = vi.fn();
+    let resolve!: (v: { dispose(): void }) => void;
+    const work = new Promise<{ dispose(): void }>((r) => (resolve = r));
+    await expect(bounded('u', undefined, () => work, { timeoutMs: 1 })).rejects.toBeInstanceOf(AssetRefused);
+    resolve({ dispose });
+    await work;
+    await Promise.resolve();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it('bounded: a size limit maps to the given refusal', async () => {
+    const refuse = (why: string) => new Error(`coded: ${why}`);
+    await expect(
+      bounded(
+        'u',
+        undefined,
+        async () => {
+          throw new SizeLimitExceeded(5, 'u');
+        },
+        { refuse },
+      ),
+    ).rejects.toThrow('coded: larger than the limit');
   });
 });

@@ -8,6 +8,7 @@
 // kind registry, components as targets, the custom-property lifecycle. Plain data: nothing here holds the engine.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import type { AssetManager } from '@molstar/core/util/assets';
 
 /** A scene node's id: the engine cell's ref. */
 export type Ref = string;
@@ -138,6 +139,11 @@ export type PropertyStatus =
 export interface PropertiesModel {
   status(structure: Ref, property: string): ReadonlyState<PropertyStatus>;
   /** Attaches it if absent; resolves when ready or failed. */
-  ensure(structure: Ref, property: string, options?: { signal?: AbortSignal }): Promise<PropertyStatus>;
+  /** `assets`: the run's own (`ctx.assets`), so a fetching provider is judged by the run's scope. */
+  ensure(
+    structure: Ref,
+    property: string,
+    options?: { signal?: AbortSignal; assets?: AssetManager },
+  ): Promise<PropertyStatus>;
   cancel(structure: Ref, property: string): void;
 }

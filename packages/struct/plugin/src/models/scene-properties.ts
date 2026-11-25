@@ -7,6 +7,7 @@
 // The custom-property lifecycle (plugin › Properties): the engine's providers compute or fetch a property; the plugin
 // attaches one on demand, keeps a status per structure, cancels, and drops it when the structure goes or changes.
 
+import type { AssetManager } from '@molstar/core/util/assets';
 import { derive, KeyedState, type ReadonlyState } from '@molstar/core/reactive';
 import { Task } from '@molstar/core/task';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -61,7 +62,11 @@ export class StructPropertiesModel implements PropertiesModel {
     return derive(this.statuses.key(key(structure, property)), (s) => s ?? Absent);
   }
 
-  ensure(structure: Ref, property: string, options?: { signal?: AbortSignal }): Promise<PropertyStatus> {
+  ensure(
+    structure: Ref,
+    property: string,
+    options?: { signal?: AbortSignal; assets?: AssetManager },
+  ): Promise<PropertyStatus> {
     const k = key(structure, property);
     const node = this.scene.get(structure);
     const signal = options?.signal;
@@ -90,7 +95,9 @@ export class StructPropertiesModel implements PropertiesModel {
     }
 
     this.statuses.set(k, Computing);
-    const ctx = { assetManager: this.engine.managers.asset, errorContext: this.engine.errorContext };
+    // a fetching provider reads through the run's own assets (judged by its scope); none: the engine's, judged by the
+    // lane run's scope, else as `file` (plugin › Security › Origins)
+    const ctx = { assetManager: options?.assets ?? this.engine.managers.asset, errorContext: this.engine.errorContext };
     const task = Task.create(`Computing ${provider.label}`, (runtime) =>
       provider.attach({ ...ctx, runtime }, data, undefined, true),
     );

@@ -184,6 +184,15 @@ describe('group(label, fn, hooks?, options?)', () => {
     expect(log).toEqual(['begin Ok', 'fn', 't.a', 'commit']);
   });
 
+  it("hooks.begin is told the group's origin (the host's checkpoint knows who asked)", async () => {
+    const { manager } = make();
+    const seen: unknown[] = [];
+    const told = { ...hooks(() => {}), begin: (_: string, o?: { origin?: string }) => void seen.push(o) };
+    await manager.group('Linked', async ({ run }) => void (await run('t.a')), told, { origin: 'link' });
+    await manager.group('Plain', async ({ run }) => void (await run('t.a')), told);
+    expect(seen).toEqual([{ origin: 'link' }, {}]);
+  });
+
   it("the first failing inner run aborts the group's signal, is the group's result, and rolls back", async () => {
     const { manager, log, write } = make();
     let signal: AbortSignal | undefined;

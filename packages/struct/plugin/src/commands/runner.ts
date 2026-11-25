@@ -11,6 +11,7 @@
 // checked against what it changed (`config.commands.checkEffects`). The run's origin is the read scope the asset
 // policy judges by (`scope()`), and guards (the link check) refuse a run before it starts.
 
+import type { AssetManager } from '@molstar/core/util/assets';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { CommandGroupHooks, CommandRefusal } from '@molstar/ui/commands/types';
 import { type HistoryContext, HistoryModel, type HistoryOrigin } from '@molstar/ui/history/history-model';
@@ -28,7 +29,14 @@ import {
   revisionOf,
   sameRevision,
 } from './checkpoint.js';
-import type { RunScope, StructCommand, StructCommandContext, StructCommandReturn, StructRunOptions } from './types.js';
+import type {
+  RunScope,
+  StructCommand,
+  StructCommandContext,
+  StructCommandReturn,
+  StructOrigin,
+  StructRunOptions,
+} from './types.js';
 
 /** Refuses a run before it starts (the security part's link check): a refusal fails it with its code. */
 export type RunGuard = (command: StructCommand, options: StructRunOptions) => CommandRefusal | undefined;
@@ -91,7 +99,7 @@ export class CommandRunner {
 
   /** The manager's `groupHooks`: a group is one checkpoint and one step (plugin › History, Groups). */
   readonly groupHooks: CommandGroupHooks = {
-    begin: (label) =>
+    begin: (label, options) =>
       new Promise<void>((started, failed) => {
         let finish!: (failed: boolean) => void;
         const finished = new Promise<boolean>((r) => {
@@ -105,7 +113,9 @@ export class CommandRunner {
             origin,
             (context) =>
               this.#transaction(async () => {
-                this.#enterLane({ run, command: 'group', scope: { origin: 'host' }, context });
+                // the group's own origin (else who asked: a person): its inner runs and engine reads judged so
+                const origin = (options?.origin ?? 'person') as StructOrigin;
+                this.#enterLane({ run, command: 'group', scope: { origin }, context });
                 started();
                 return { failed: await finished };
               }),
@@ -118,6 +128,21 @@ export class CommandRunner {
     commit: () => this.#endGroup(false),
     rollback: () => this.#endGroup(true),
   };
+
+  /**
+   * The assets a run reads through, bound to its own scope (plugin › Commands › Runner): a run's `ctx.assets`. The
+   * returned function removes it.
+   */
+  scopeAssets(provider: (scope: RunScope) => AssetManager): () => void {
+    this.#scopedAssets = provider;
+    return () => {
+      if (this.#scopedAssets === provider) this.#scopedAssets = undefined;
+    };
+  }
+
+  #scopedAssets: ((scope: RunScope) => AssetManager) | undefined;
+  /** Each run by the signal its command was given: a run made with it is that run's (its origin travels with it). */
+  readonly #bySignal = new WeakMap<AbortSignal, RunFrame>();
 
   /** A guard every run passes first; the returned function removes it. */
   addGuard(guard: RunGuard): () => void {
@@ -162,11 +187,18 @@ export class CommandRunner {
         return Promise.reject(codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed')));
       }
       const run = ++this.#serial;
+      // A run given another run's signal is part of it (a command composing others): it inherits that run's origin
+      // and scope unless it names its own, so a link's run never makes a person's.
+      const given = options.callerSignal ?? options.signal;
+      const parent =
+        options.origin === undefined && options.scope === undefined && given ? this.#bySignal.get(given) : undefined;
+      if (parent) options = { ...options, origin: parent.scope.origin, scope: parent.scope };
       // Its own scope, never the lane's: a run beside the lane reads as who asked for it.
       const scope: RunScope = options.scope ?? { origin: options.origin ?? 'person' };
       const frame: RunFrame = { run, command: def.id, scope };
       const stop = new AbortController();
       const signal = AbortSignal.any([callerSignal, stop.signal]);
+      this.#bySignal.set(signal, frame);
       // In flight before it starts: a run that ends at once (a guard's refusal) takes itself out in its `finally`.
       const entry = { frame, stop, done: Promise.resolve() as Promise<unknown> };
       this.#inFlight.set(run, entry);
@@ -185,6 +217,9 @@ export class CommandRunner {
     frame: RunFrame,
   ): Promise<StructCommandReturn<unknown>> {
     const run = frame.run;
+    // its reads judged by its own scope, never the lane's (a run beside the lane) nor none
+    const scoped = this.#scopedAssets;
+    if (scoped) ctx = { ...ctx, assets: scoped(frame.scope) };
     {
       try {
         for (const guard of this.#guards) {

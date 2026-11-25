@@ -14,6 +14,7 @@ import { StateTree } from '@molstar/core/state';
 import type { RunOutcome } from '@molstar/ui/commands/types';
 import type { StructPluginInternals } from '../plugin.js';
 import { definitionOf } from './adapter.js';
+import { checkSafeFlag } from '../security/links.js';
 import type { StructCommand } from './types.js';
 
 export interface ConformanceFinding {
@@ -89,8 +90,18 @@ const resultsAndEffect: ConformanceCheck = async ({ plugin, command, args }) => 
   return out;
 };
 
+/**
+ * The `safe` flag (plugin › Commands › Links): a safe command views or reads, never `settings.*` or `storage.*`; a
+ * `commit` one only when it changes nothing but visibility (no such command is flagged yet: the suite names one when
+ * it lands).
+ */
+const safeFlag: ConformanceCheck = ({ command }) => {
+  const problem = checkSafeFlag(command);
+  return problem ? [problem] : [];
+};
+
 /** The checks every command passes; each lane's join here at its merge. */
-export const ConformanceChecks: readonly ConformanceCheck[] = [paramsChecked, whenAgrees, resultsAndEffect];
+export const ConformanceChecks: readonly ConformanceCheck[] = [paramsChecked, whenAgrees, resultsAndEffect, safeFlag];
 
 export interface ConformanceOptions {
   /** Args by command id (a command with required params needs a case); default `{}`, its params' defaults. */

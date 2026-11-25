@@ -48,9 +48,10 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
   `message` as `reason` and the refusal as `detail` (§4.6). Why: a host's program reads a stable code (a need missing, a
   confirmation required), never the words.
 - **`run`'s fourth argument** is the run's options (`CommandRunOptions`, §4.6), passed on every path (the menu's, a
-  key's, a host's, a group's): the caller's `origin` and `gesture`, the run's own `signal`, and an `onProgress` the
-  manager made. `dryRun` gets the caller's options too (a policy check reads the origin). Optional in the type so a
-  command written for three arguments, and a direct call, stay valid.
+  key's, a host's, a group's): the caller's `origin` and `gesture`, the run's own `signal`, an `onProgress` the manager
+  made, and `callerSignal`, the signal the caller gave (a run made inside another passes that run's: a host finds the
+  run it is part of by it, to carry its origin). `dryRun` gets the caller's options too (a policy check reads the
+  origin). Optional in the type so a command written for three arguments, and a direct call, stay valid.
 
 - **Arguments are PD params.** `formFields` (`forms/flat-fields.ts`) reads the sentence's: text, string selects,
   booleans, numbers. Every other param that is not hidden is an option (§3.4). `CommandValues` are the sentence's flat
@@ -276,13 +277,13 @@ by id narrows it.
   joined without passing the signal. The group ends after every inner run it started, awaited by `fn` or not: `commit`
   or `rollback` come only once they all settled, so a fired run never outlives its step. Whether `fn` runs its inner
   runs one after another or at once is the caller's choice. `hooks` (`CommandGroupHooks`; else the manager's
-  `groupHooks`, its constructor option, read at each call): `begin(label)` before `fn`, `commit()` when `fn` resolved
-  and every inner run succeeded, `rollback()` otherwise. The first inner run that fails (any `ok: false`, a refusal
-  included) aborts the group's signal and is the group's result; a throw of `fn` is `failed`, an abort `aborted`. One
-  outcome for the group (`done`, `failed`, `cancelled`), none for its runs; the result's `data` and `value` are what
-  `fn` returned, `changed` as above. A `begin` that throws fails the group with nothing to restore; a `rollback` that
-  throws leaves the first failure as the result. Why hooks: ui has no history; the host installs its checkpoint once,
-  when it makes its manager.
+  `groupHooks`, its constructor option, read at each call): `begin(label, { origin? })` before `fn` (the group's own
+  origin: the host's checkpoint knows who asked), `commit()` when `fn` resolved and every inner run succeeded,
+  `rollback()` otherwise. The first inner run that fails (any `ok: false`, a refusal included) aborts the group's signal
+  and is the group's result; a throw of `fn` is `failed`, an abort `aborted`. One outcome for the group (`done`,
+  `failed`, `cancelled`), none for its runs; the result's `data` and `value` are what `fn` returned, `changed` as above.
+  A `begin` that throws fails the group with nothing to restore; a `rollback` that throws leaves the first failure as
+  the result. Why hooks: ui has no history; the host installs its checkpoint once, when it makes its manager.
 - **Joining**: a group given a running lane run's signal (`options.signal`) joins that run instead of taking the lane:
   no lane, no hooks, no outcome. Given a group's signal (a group inside a group), or the signal of any run inside a
   group (a preset run by a group composing others, a view run inside one), it joins that group: its runs are the
