@@ -7,13 +7,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { sessionTestPlugin } from '../../../session/_test/fixture.js';
-import { readLink, readOnLoad } from '../links.js';
+import { readLink, readLinkEvents, readOnLoad } from '../links.js';
 
 // The descriptions' links (plugin › Markdown): one dialect, every link a command of the table, run as `link`.
 describe('readLink over the link table', () => {
   it('reads every engine action into its events and commands', () => {
     const c = (href: string) => {
-      const r = readLink(href);
+      const r = readLinkEvents(href);
       return r.kind === 'command' ? r.events : r;
     };
     expect(c('!apply-snapshot=site')).toEqual({ click: [{ id: 'snapshot.apply', args: { key: 'site' } }] });
@@ -55,11 +55,13 @@ describe('readLink over the link table', () => {
     expect(readLink('javascript:alert(1)')).toEqual({ kind: 'unknown', key: 'javascript' });
   });
 
-  it('a snapshot’s on-load commands read through the same table', () => {
-    expect(readOnLoad({ 'focus-refs': 'lig' })).toEqual([
-      { id: 'focus.set', args: { target: { select: { combine: 'union', of: [{ node: 'lig' }] } } } },
-    ]);
-    expect(readOnLoad({ teleport: 1 })).toEqual([]);
+  it('without the commands to judge by, a command link fails closed', () => {
+    expect(readLink('!apply-snapshot=a')).toEqual({
+      kind: 'blocked',
+      command: 'snapshot.apply',
+      reason: 'runs `snapshot.apply`: no commands to judge it by',
+    });
+    expect(readOnLoad({ 'apply-snapshot': 'a' })).toEqual([]);
   });
 });
 
@@ -70,6 +72,12 @@ describe('links against a plugin: only safe commands run (EC-284)', () => {
   });
   afterAll(() => p.dispose());
   const ctx = () => ({ commands: p.plugin.commands, linkCommands: p.plugin.config.security.linkCommands });
+
+  it('a snapshot’s on-load commands read through the same table, judged the same', () => {
+    expect(readOnLoad({ 'apply-snapshot': 'a' }, ctx())).toEqual([{ id: 'snapshot.apply', args: { key: 'a' } }]);
+    expect(readOnLoad({ teleport: 1 }, ctx())).toEqual([]);
+    expect(readOnLoad({ 'focus-refs': 'lig' }, ctx())).toEqual([]);
+  });
 
   it('a safe command is a command; an unsafe or missing one is blocked, naming it', () => {
     expect(readLink('!apply-snapshot=a', ctx()).kind).toBe('command');

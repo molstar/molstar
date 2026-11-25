@@ -213,6 +213,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     id: 'snapshot.apply',
     title: 'Show step',
     safe: true,
+    replacesData: true,
     when: some,
     params: () => ({ key: key() }),
     async run(args) {
@@ -227,6 +228,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     id,
     title: dir === 1 ? 'Next step' : 'Previous step',
     safe: true,
+    replacesData: true,
     when: some,
     async run() {
       const k = model.neighbor(dir)!;
@@ -261,6 +263,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     id: 'snapshot.seek',
     title: 'Seek',
     safe: true,
+    replacesData: true,
     when: some,
     params: () => ({ key: optional(key()), time: optional(PD.Numeric(0, { min: 0 })) }),
     async run(args) {
@@ -319,9 +322,14 @@ export const Snapshots: StructFeature = {
   id: 'snapshots',
   title: 'Snapshots',
   models(ctx) {
-    const model = new SnapshotsModel(ctx.engine, ctx.config, ctx.clock, () => ({
-      linkCommands: ctx.config.security.linkCommands,
-    }));
+    const model = new SnapshotsModel(ctx.engine, ctx.config, ctx.clock, {
+      links: () => ({ commands: ctx.commands, linkCommands: ctx.config.security.linkCommands }),
+      runLink: async (c) => {
+        const r = await ctx.commands.run(c.id, c.args, { origin: 'link' });
+        return r.ok ? { ok: true } : { ok: false, message: r.message };
+      },
+      report: (issue) => ctx.report(issue),
+    });
     Models.set(ctx.config, model);
     return { snapshots: model };
   },
@@ -331,8 +339,10 @@ export const Snapshots: StructFeature = {
   init(ctx) {
     const model = Models.get(ctx.config)!;
     const off = followEngineList(ctx, model);
+    const offSettle = ctx.settle.add(model.settleSource);
     return () => {
       off();
+      offSettle();
       model.dispose();
       Models.delete(ctx.config);
     };

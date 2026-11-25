@@ -115,8 +115,8 @@ function table(args: Map<string, string>, ctx: LinkContext): Partial<Record<Link
   return undefined;
 }
 
-/** What a link does: its events' commands (each judged by the `safe` rule), a step, a page, or nothing known. */
-export function readLink(href: string, ctx: LinkContext = {}): LinkReading {
+/** What a link would do by the table alone, its commands not judged (what the table says; `readLink` judges). */
+export function readLinkEvents(href: string, ctx: LinkContext = {}): LinkReading {
   const h = href.trim();
   if (h.startsWith('#')) return { kind: 'snapshot', key: h.slice(1) };
   if (/^https:\/\//i.test(h)) return { kind: 'web', url: h };
@@ -125,16 +125,28 @@ export function readLink(href: string, ctx: LinkContext = {}): LinkReading {
   if (!args) return { kind: 'unknown', key: 'malformed' };
   const events = table(args, ctx);
   if (!events) return { kind: 'unknown', key: [...args.keys()][0] ?? '' };
+  return { kind: 'command', events };
+}
+
+/**
+ * What a link does: its events' commands, each judged by the `safe` rule against the registered commands; a step, a
+ * page, or nothing known. Without the commands to judge by, a command link is blocked: it fails closed.
+ */
+export function readLink(href: string, ctx: LinkContext = {}): LinkReading {
+  const r = readLinkEvents(href, ctx);
+  if (r.kind !== 'command') return r;
   const registered = ctx.commands?.commands.value;
-  for (const list of Object.values(events)) {
+  for (const list of Object.values(r.events)) {
     for (const cmd of list ?? []) {
-      const def = registered?.find((d) => d.id === cmd.id);
-      const command = def ? (definitionOf(def) ?? { id: def.id }) : registered ? undefined : { id: cmd.id, safe: true };
+      if (!registered)
+        return { kind: 'blocked', command: cmd.id, reason: `runs \`${cmd.id}\`: no commands to judge it by` };
+      const def = registered.find((d) => d.id === cmd.id);
+      const command = def ? (definitionOf(def) ?? { id: def.id }) : undefined;
       const j = checkLinkCommand(cmd.id, command, ctx.linkCommands);
       if (!j.allowed) return { kind: 'blocked', command: cmd.id, reason: j.reason };
     }
   }
-  return { kind: 'command', events };
+  return r;
 }
 
 /** A snapshot's on-load commands (v5's `onLoadMarkdownCommands`) through the same table: what a host runs as `link`. */

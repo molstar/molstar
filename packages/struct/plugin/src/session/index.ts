@@ -153,6 +153,8 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
         w.dispose();
       }
       const report = await (await io()).openSession(engine, config, part, bytes, {
+        narrow: ctx.runs.narrow,
+        commands: new Set(ctx.commands.commands.value.map((c) => c.id)),
         signal,
         file: args.file?.name ?? args.url,
       });

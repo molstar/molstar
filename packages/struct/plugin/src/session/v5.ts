@@ -11,7 +11,9 @@
 // state, transformer ids neither the composition nor a translator knows (the cell and its subtree, with counts).
 
 import type { Node, Value } from '@molstar/core/repr/tree';
-import type { StateTransform } from '@molstar/core/state';
+import { type StateTransform, StateTransformer } from '@molstar/core/state';
+import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import { readLinkEvents } from '../features/snapshots/links.js';
 import type { PluginState } from '@molstar/plugin/state';
 import type { PluginStateSnapshotManager } from '@molstar/plugin/state/manager/snapshots';
 import type { StructIssue } from '../reporting/log.js';
@@ -28,6 +30,8 @@ export interface TranslateV5Options {
   readonly translators?: readonly V5Translator[];
   /** The transformer ids the composition builds; a cell of another id (and no translator) is dropped. All when absent. */
   readonly transformers?: ReadonlySet<string>;
+  /** The registered command ids: a link or an on-load command running none of them is said. */
+  readonly commands?: ReadonlySet<string>;
   /** A `.molx`'s held files by v5 asset id. */
   readonly files?: ReadonlyMap<string, Uint8Array>;
   readonly config?: SessionConfig['session'];
@@ -146,12 +150,33 @@ export function translateV5(file: unknown, options: TranslateV5Options = {}): Tr
     ...(look !== undefined ? { children: [{ kind: 'look', id: MainView, params: { props: look } }] } : {}),
   });
 
+  // the behavior tree: the settings of behaviors this process knows that differ from their defaults
   const behaviors: Node[] = [];
+  const unknownBehaviors = new Set<string>();
   for (const t of s?.behaviour?.tree.transforms ?? []) {
     if (t.transformer === RootTransformer || t.params === undefined) continue;
+    if (!StateTransformer.has(t.transformer)) {
+      unknownBehaviors.add(t.transformer);
+      continue;
+    }
     const params = encodeValue(t.params, ctx);
-    if (params !== undefined) behaviors.push({ kind: 'behavior', id: refToId(t.ref), params: { params } });
+    let defaults: Value | undefined;
+    try {
+      defaults = encodeValue(
+        StateTransformer.get(t.transformer).createDefaultParams(undefined as never, undefined),
+        ctx,
+      );
+    } catch {
+      defaults = undefined;
+    }
+    if (params === undefined || JSON.stringify(params) === JSON.stringify(defaults)) continue;
+    behaviors.push({ kind: 'behavior', id: refToId(t.ref), params: { params } });
   }
+  if (unknownBehaviors.size)
+    say(
+      'struct.session.v5.unknown-behavior',
+      `Settings of behaviors this viewer lacks were dropped: ${[...unknownBehaviors].join(', ')}`,
+    );
   if (behaviors.length) children.push({ kind: 'behaviors', children: behaviors });
 
   const keys = stepKeys(entries);
@@ -180,6 +205,38 @@ export function translateV5(file: unknown, options: TranslateV5Options = {}): Tr
   const assets = [...w.assets.values()].map((a) => ({ kind: 'asset', id: a.id, params: a.params }));
   if (assets.length) children.push({ kind: 'assets', children: assets });
 
+  if (s?.canvas3dContext) say('struct.session.v5.dropped', "The device settings are not kept: they are the viewer's");
+  const props = s?.canvas3d?.props as Record<string, unknown> | undefined;
+  const strange = props ? Object.keys(props).filter((k) => !(k in Canvas3DParams)) : [];
+  if (strange.length)
+    say('struct.session.v5.dropped', `Look settings this viewer lacks are dropped: ${strange.join(', ')}`);
+  if (entries.length === 1 && (s?.animation || s?.startAnimation))
+    say('struct.session.v5.dropped', 'The animation is not kept: a session of one entry has no step to keep it in');
+  if (options.commands) {
+    const missing = new Set<string>();
+    for (const e of entries) {
+      const hrefs = [...(e.description ?? '').matchAll(/\]\((![^)\s]*)\)/g)].map((m) => m[1]);
+      const onLoad = e.snapshot?.onLoadMarkdownCommands;
+      if (onLoad && Object.keys(onLoad).length)
+        hrefs.push(
+          `!${Object.entries(onLoad)
+            .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v === true ? '' : String(v))}`)
+            .join('&')}`,
+        );
+      for (const href of hrefs) {
+        const r = readLinkEvents(href);
+        if (r.kind === 'unknown') missing.add(r.key);
+        if (r.kind !== 'command') continue;
+        for (const list of Object.values(r.events))
+          for (const c of list ?? []) if (!options.commands.has(c.id)) missing.add(c.id);
+      }
+    }
+    if (missing.size)
+      say(
+        'struct.session.v5.unknown-link',
+        `Links and on-load commands this viewer cannot run stay text: ${[...missing].join(', ')}`,
+      );
+  }
   if (s?.structureFocus) say('struct.session.v5.dropped', 'The focus is not kept: it is transient');
   if (s?.structureSelection) say('struct.session.v5.dropped', 'The selection is not kept: name it to keep it');
   if (s?.custom && Object.keys(s.custom).length)

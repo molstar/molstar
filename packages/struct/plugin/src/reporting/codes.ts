@@ -149,6 +149,11 @@ export const CommandCodes = {
     message: '"{id}" is a {effect} command but changed the document',
     when: 'development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes',
   },
+  'struct.command.scope-widened': {
+    class: 'failed',
+    message: 'A run reading as "{from}" cannot read as "{to}"',
+    when: "`runs.narrow` to a scope that reads more than the lane run's, or outside a lane run",
+  },
   'struct.command.needs-missing': {
     class: 'blocked',
     message: '"{id}" needs {needs}',
@@ -523,6 +528,31 @@ export const SessionCodes = {
     class: 'invalid',
     message: 'Clearing the story removes every step: run it with confirm',
     when: '`snapshot.clear` without `confirm` while steps exist',
+  },
+  'struct.session.request-dropped': {
+    class: 'issue',
+    message: "A URL's request headers or body are not saved",
+    when: 'save: a URL asset with headers or a body, `config.session.keepRequestHeaders` off',
+  },
+  'struct.session.v5.unknown-behavior': {
+    class: 'issue',
+    message: 'Settings of behaviors this viewer lacks were dropped: {ids}',
+    when: 'v5: behavior cells of transformers this process does not know',
+  },
+  'struct.session.v5.unknown-link': {
+    class: 'issue',
+    message: 'Links and on-load commands this viewer cannot run stay text: {ids}',
+    when: 'v5: a description link or on-load command whose command is not registered',
+  },
+  'struct.snapshot.on-load-failed': {
+    class: 'issue',
+    message: 'The step "{key}" runs `{id}` on load: {message}',
+    when: 'a step shown whose on-load command (run as `link`) failed or was refused',
+  },
+  'struct.snapshot.apply-failed': {
+    class: 'issue',
+    message: 'The step "{key}" could not be shown: {message}',
+    when: 'playback: a step failed to show; playback stops',
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 

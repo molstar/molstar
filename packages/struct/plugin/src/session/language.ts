@@ -193,6 +193,7 @@ export function buildSessionLanguage(
           hash: str('Its bytes, hashed'),
           encoding: { type: 'string', enum: ['text', 'binary', 'json'], doc: 'How raw data reads it' },
           held: { type: 'boolean', doc: 'Its bytes in the archive' },
+          copy: str('The asset holding the same bytes'),
           title: str('A title'),
           body: str("A request's body"),
           headers: any("A request's headers"),

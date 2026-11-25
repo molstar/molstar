@@ -13,7 +13,9 @@ import type { Node, Value } from '@molstar/core/repr/tree';
 import type { StateTransform } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { UUID } from '@molstar/core/util/uuid';
+import { codedError } from '../reporting/errors.js';
 import type { StructIssue } from '../reporting/log.js';
+import { checkJsonText, DefaultSecurityBounds, type SecurityBounds } from '../security/bounds.js';
 import type { SessionLanguage } from './language.js';
 import { idToRef } from './ref-id.js';
 import { decodeValue } from './values.js';
@@ -43,6 +45,8 @@ export class SessionReader {
   constructor(
     assets: Node | undefined,
     readonly held: ReadonlyMap<string, Uint8Array>,
+    /** What held JSON is scanned against before it is parsed. */
+    readonly bounds: SecurityBounds = DefaultSecurityBounds,
   ) {
     for (const a of assets?.children ?? []) if (a.id) this.#index.set(a.id, (a.params ?? {}) as Record<string, Value>);
   }
@@ -88,11 +92,16 @@ export class SessionReader {
         ...(p.headers && typeof p.headers === 'object' ? { headers: p.headers as Record<string, string> } : {}),
       });
     } else if (p?.source === 'file') {
-      const bytes = this.held.get(id);
+      // a copy holds no bytes of its own: the asset it names does
+      const bytes = this.held.get(typeof p.copy === 'string' ? p.copy : id);
       if (bytes) {
         if (p.encoding === 'text') value = decoder.decode(bytes);
-        else if (p.encoding === 'json') value = JSON.parse(decoder.decode(bytes));
-        else if (p.encoding === 'binary') value = bytes;
+        else if (p.encoding === 'json') {
+          const text = decoder.decode(bytes);
+          const big = checkJsonText(text, this.bounds, { what: 'a held JSON' });
+          if (big) throw codedError(big.code, big.message, big.detail);
+          value = JSON.parse(text);
+        } else if (p.encoding === 'binary') value = bytes;
         else value = Asset.File(new File([bytes as Uint8Array<ArrayBuffer>], String(p.name ?? id)));
       }
     }

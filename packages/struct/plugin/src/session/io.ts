@@ -11,7 +11,8 @@
 
 import { fromJson } from '@molstar/core/repr/codecs/json';
 import { MsgPackCodec } from '@molstar/core/repr/codecs/msgpack';
-import type { Node } from '@molstar/core/repr/tree';
+import { type Node, visitTree } from '@molstar/core/repr/tree';
+import type { RunScope } from '../commands/types.js';
 import { Task } from '@molstar/core/task';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -31,6 +32,24 @@ import { isV5, translateV5 } from './v5.js';
 import { SessionWriter } from './write.js';
 
 export { sessionCodecs, translateV5 };
+
+/** Every plain-string `url` in a tree's params (a `download`'s, a `download-blob` source's): what an open reads. */
+export function plainUrls(root: Node): string[] {
+  const out: string[] = [];
+  const look = (v: unknown, key?: string) => {
+    if (typeof v === 'string') {
+      if (key === 'url' && /^[a-z][a-z0-9+.-]*:/i.test(v)) out.push(v);
+      return;
+    }
+    if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v)) return;
+    if (Array.isArray(v)) for (const x of v) look(x, key);
+    else for (const [k, x] of Object.entries(v)) look(x, k);
+  };
+  visitTree(root, (n) => {
+    look(n.params);
+  });
+  return out;
+}
 
 const Languages = new WeakMap<SessionPart, SessionLanguage>();
 
@@ -59,7 +78,11 @@ const notASession = (why: string) => codedError('struct.session.not-a-session', 
 export async function readSession(
   bytes: Uint8Array,
   config: StructPluginConfig,
-  options: { transformers?: ReadonlySet<string>; runtime?: Parameters<typeof readArchive>[0] } = {},
+  options: {
+    transformers?: ReadonlySet<string>;
+    commands?: ReadonlySet<string>;
+    runtime?: Parameters<typeof readArchive>[0];
+  } = {},
 ): Promise<ReadSession> {
   const bounds = config.security.bounds;
   const raw = checkRawSize(bytes, bounds);
@@ -69,6 +92,7 @@ export async function readSession(
     const t = translateV5(file, {
       ...(files ? { files } : {}),
       ...(options.transformers ? { transformers: options.transformers } : {}),
+      ...(options.commands ? { commands: options.commands } : {}),
       config: config.session,
     });
     return { root: t.session, held: new Map(t.held), issues: [...t.issues] };
@@ -96,6 +120,8 @@ export async function readSession(
     for (const [name, b] of Object.entries(archive.entries)) if (name.startsWith('assets/')) held.set(name.slice(7), b);
     const e = archive.entries;
     if (e[SessionEntry.msgpack]) {
+      const big = checkRawSize(e[SessionEntry.msgpack], bounds);
+      if (big) return { refused: refusal(big) };
       const decoded = MsgPackCodec.decode(e[SessionEntry.msgpack]);
       if (!decoded.node) return { refused: notASession(decoded.issues[0]?.message ?? 'unreadable') };
       return { root: decoded.node, held, issues: [] };
@@ -178,11 +204,19 @@ export async function openSession(
   config: StructPluginConfig,
   part: SessionPart,
   bytes: Uint8Array,
-  options: { signal?: AbortSignal; file?: string } = {},
+  options: {
+    signal?: AbortSignal;
+    file?: string;
+    /** The lane run's reads judged in the file's scope while the open builds (`runs.narrow`). */
+    narrow?: <T>(scope: RunScope, work: () => Promise<T>) => Promise<T>;
+    /** The registered command ids (a v5 file's links checked against them). */
+    commands?: ReadonlySet<string>;
+  } = {},
 ): Promise<SessionOpenReport> {
   const lang = languageOf(part);
   const read = await readSession(bytes, config, {
     transformers: new Set([...lang.transformers.values()].map((t) => t.id)),
+    ...(options.commands ? { commands: options.commands } : {}),
   });
   if ('refused' in read) throw read.refused;
   const { root, held } = read;
@@ -211,26 +245,32 @@ export async function openSession(
   const reader = new SessionReader(
     root.children?.find((c) => c.kind === 'assets'),
     held,
+    bounds,
   );
   // its hosts asked once for the whole file, before anything changes (plugin › Security › Files)
+  // every read the open causes is judged as the file's (plugin › Security › Files): the URL assets and the plain URLs
   const security = securityPartOf(config);
-  if (security && reader.urls.length) {
-    const scope = await security.fileScope(
-      reader.urls.map((u) => ({ location: u.url, what: 'file' })),
+  const locations = [...reader.urls.map((u) => u.url), ...plainUrls(root)];
+  let scope: RunScope = { origin: 'file' };
+  if (security && locations.length) {
+    const asked = await security.fileScope(
+      [...new Set(locations)].map((location) => ({ location, what: 'file' })),
       { ...(options.file ? { file: options.file } : {}), ...(options.signal ? { signal: options.signal } : {}) },
     );
-    if ('cancelled' in scope)
+    if ('cancelled' in asked)
       throw codedError('struct.security.host-unconfirmed', 'Nothing opened: its hosts were not allowed');
+    scope = asked;
   }
   const issues: StructIssue[] = [...read.issues];
-  const applied = await applySession(engine, root, lang, reader, (i) => issues.push(i));
+  const apply = () => applySession(engine, root, lang, reader, (i) => issues.push(i));
+  const applied = await (options.narrow ? options.narrow(scope, apply) : apply());
   issues.push(...reader.issues);
   part.setPlaceholders(applied.placeholders);
   const placeholders = applied.placeholders.length;
   if (applied.cells === 0 && placeholders > 0)
     throw codedError(
       'struct.session.nothing-made',
-      'Nothing in the session could be made: held files live only in the archive form',
+      `Nothing in the session could be made: ${[...issues, ...reader.issues].find((i) => i.severity !== 'info')?.message ?? 'every cell is a placeholder'}`,
       undefined,
       undefined,
       { issues },

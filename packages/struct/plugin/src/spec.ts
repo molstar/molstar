@@ -20,6 +20,7 @@ import type { EngineDataChange } from './engine/bridge.js';
 import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
+import type { StructCommandManager } from './commands/table.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type { AssetReadSeam, StructClock, StructStorage } from './engine/ports.js';
@@ -34,6 +35,8 @@ import { Data } from './features/data/index.js';
 import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
 import { Structure } from './features/structure/index.js';
+import { Snapshots } from './features/snapshots/index.js';
+import { Session } from './session/index.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
@@ -70,7 +73,11 @@ export interface StructFeatureContext extends StructExtensionContext {
     scope(): RunScope | undefined;
     /** The assets each run reads through, bound to its scope (the security feature's `forScope`). */
     scopeAssets(provider: (scope: RunScope) => AssetManager): () => void;
+    /** Runs `work` with the lane run's reads judged in a narrower scope (an open's: its file's), never a wider one. */
+    narrow<T>(scope: RunScope, work: () => Promise<T>): Promise<T>;
   };
+  /** The plugin's commands: what a feature runs on a person's or a link's behalf (a step's on-load links). */
+  readonly commands: StructCommandManager;
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
   /** The bridge's write of each engine update (plugin › Engine bridge): what derived models follow. */
@@ -202,7 +209,7 @@ export function featureWithOptions<O extends object>(
 /** Everything built in. The areas' features join this list at their merges. */
 export function DefaultStructPluginSpec(): StructPluginSpec {
   return {
-    features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera],
+    features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera, Session, Snapshots],
     extensions: [],
   };
 }
@@ -210,7 +217,9 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
 /** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
 export function MinimalStructPluginSpec(): StructPluginSpec {
   // the read policy wraps the assets port and the settings are always there (plugin › Composition, Built-in features)
-  return { features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera] };
+  return {
+    features: [Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera, Session, Snapshots],
+  };
 }
 
 export { Core, Security, Settings };

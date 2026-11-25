@@ -69,10 +69,12 @@ export class SessionWriter {
   held(bytes: Uint8Array, params: Record<string, Value>): string {
     const hash = hashBytes(bytes);
     const known = this.#byHash.get(hash);
-    if (known && this.assets.get(known)!.params.encoding === params.encoding) return known;
+    // a hash names bytes only once they compare equal: a collision is a file of its own
+    const same = known === undefined ? undefined : this.assets.get(known)!;
+    if (same && same.params.encoding === params.encoding && sameBytes(same.bytes, bytes)) return known!;
     const id = this.#newId();
     this.assets.set(id, { id, params: { source: 'file', ...params, size: bytes.byteLength, hash, held: true }, bytes });
-    this.#byHash.set(hash, id);
+    if (!same) this.#byHash.set(hash, id);
     return id;
   }
 
@@ -93,8 +95,18 @@ export class SessionWriter {
       id = this.#newId();
       const params: Record<string, Value> = { source: 'url', url: asset.url };
       if (asset.title !== undefined) params.title = asset.title;
-      if (asset.body !== undefined) params.body = asset.body;
-      if (asset.headers !== undefined) params.headers = { ...asset.headers };
+      // a request's headers and body carry secrets: kept only when the host says so
+      if (this.config.keepRequestHeaders) {
+        if (asset.body !== undefined) params.body = asset.body;
+        if (asset.headers !== undefined) params.headers = { ...asset.headers };
+      } else if (asset.body !== undefined || asset.headers !== undefined) {
+        this.say({
+          code: 'struct.session.request-dropped',
+          severity: 'info',
+          message: "A URL's request headers or body are not saved: it is read again without them",
+          source: 'session',
+        });
+      }
       this.assets.set(id, { id, params });
     } else if (this.files?.has(asset.id)) {
       id = this.held(this.files.get(asset.id)!, { name: asset.name });
@@ -124,6 +136,16 @@ export class SessionWriter {
 
   async done(): Promise<void> {
     await Promise.all(this.#pending);
+    // a file read now whose bytes another asset holds: a copy of that one, held once
+    for (const a of this.assets.values()) {
+      if (!a.bytes || typeof a.params.hash !== 'string') continue;
+      const known = this.#byHash.get(a.params.hash);
+      const other = known === undefined || known === a.id ? undefined : this.assets.get(known);
+      if (other && other.params.encoding === a.params.encoding && sameBytes(other.bytes, a.bytes)) {
+        a.params.copy = other.id;
+        a.bytes = undefined;
+      } else if (known === undefined) this.#byHash.set(a.params.hash, a.id);
+    }
     if (this.#unsaved) {
       const code = 'struct.session.unsaved-input';
       this.issues.push({
@@ -140,6 +162,12 @@ export class SessionWriter {
     for (const a of this.assets.values()) n += a.bytes?.byteLength ?? 0;
     return n;
   }
+}
+
+function sameBytes(a: Uint8Array | undefined, b: Uint8Array): boolean {
+  if (!a || a.byteLength !== b.byteLength) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 /** The bytes and encoding of a raw value (raw data's `data`, an imported string or JSON). */

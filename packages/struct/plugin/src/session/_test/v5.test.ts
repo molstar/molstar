@@ -89,13 +89,30 @@ describe('the v5 translator', () => {
                 },
               },
               camera: { current: { position: [0, 0, 10] }, transitionStyle: 'instant' },
+              canvas3dContext: { props: {} },
+              canvas3d: { props: { notALookProp: 1 } },
+              onLoadMarkdownCommands: { 'focus-refs': 'lig' },
+              behaviour: {
+                tree: {
+                  transforms: [
+                    { parent: '-=root=-', transformer: 'build-in.root', params: {}, ref: '-=root=-', version: '' },
+                    { parent: '-=root=-', transformer: 'nobody.behavior', params: { x: 1 }, ref: 'b', version: '' },
+                  ],
+                },
+              },
             },
           },
         ],
       },
-      { transformers },
+      { transformers, commands: new Set(['snapshot.apply']) },
     );
     const codes = t.issues.map((i) => i.code);
+    expect(codes).toContain('struct.session.v5.unknown-behavior');
+    expect(codes).toContain('struct.session.v5.unknown-link');
+    expect(t.issues.map((i) => i.message)).toContain(
+      'Links and on-load commands this viewer cannot run stay text: focus.set',
+    );
+    expect(t.issues.map((i) => i.message)).toContain('Look settings this viewer lacks are dropped: notALookProp');
     expect(codes).toContain('struct.session.v5.missing-asset');
     expect(codes).toContain('struct.session.v5.partial-camera');
     expect(t.issues.find((i) => i.code === 'struct.session.v5.partial-camera')?.message).toBe(

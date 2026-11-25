@@ -168,6 +168,10 @@ export async function applySession(
     const read = readCells(data, lang, reader, rootTransform);
     placeholders.push(...read.placeholders);
     const state = engine.state.data;
+    // the engine's transaction reverts on any failed cell (its private flag); what an earlier failure in an enclosing
+    // group set stays set: only this open's own failed cells are accepted (an engine TODO: a public "accept partial")
+    const flag = state as unknown as { inTransactionError: boolean };
+    const before = flag.inTransactionError;
     await engine.runTask(state.setSnapshot({ tree: { transforms: read.transforms } }));
     // a cell that failed to build leaves its subtree as placeholders; the open goes on (plugin › Session › Opening)
     const failed = read.transforms.filter((t) => {
@@ -190,8 +194,7 @@ export async function applySession(
         b.delete(t.ref);
       }
       await engine.runTask(state.updateTree(b));
-      // the engine's transaction reverts on any failed cell; an open keeps what it made (a partial update accepted)
-      (state as unknown as { inTransactionError: boolean }).inTransactionError = false;
+      flag.inTransactionError = before;
     }
     cells = state.cells.size - 1;
   }

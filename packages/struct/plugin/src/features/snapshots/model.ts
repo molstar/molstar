@@ -19,7 +19,16 @@ import { codedError } from '../../reporting/errors.js';
 import { stepKeys, stepMeta } from '../../session/meta.js';
 import { refToId } from '../../session/ref-id.js';
 import type { SessionConfig, SessionLevel } from '../../session/types.js';
+import type { SettleSource } from '../../engine/settle.js';
+import type { StructIssue } from '../../reporting/log.js';
 import { type LinkCommand, type LinkContext, readOnLoad } from './links.js';
+
+/** What the story reaches of the plugin: the link context, a link's run (origin `link`), the log. */
+export interface SnapshotsHost {
+  links(): LinkContext;
+  runLink(command: LinkCommand): Promise<{ readonly ok: boolean; readonly message?: string }>;
+  report(issue: StructIssue): void;
+}
 
 /** A step of the story. */
 export interface SnapshotStep {
@@ -68,10 +77,18 @@ export class SnapshotsModel {
     private readonly engine: PluginContext,
     private readonly config: SessionConfig,
     private readonly clock: StructClock,
-    private readonly links: () => LinkContext,
+    private readonly host: SnapshotsHost,
   ) {
     this.sync();
   }
+
+  /** The step being shown by playback, as settle's source: a test waits for it. */
+  readonly settleSource: SettleSource = {
+    collect: (out) => {
+      if (this.#inFlight) out.push({ kind: 'command', label: 'snapshot step' });
+    },
+  };
+  #inFlight: Promise<unknown> | undefined;
 
   get #manager() {
     return this.engine.managers.snapshot;
@@ -296,7 +313,8 @@ export class SnapshotsModel {
 
   /**
    * Shows a step (viewing: the current step is the view's, never an undo step). Its on-load commands are read through
-   * the link table and returned for the host to run as `link`: the engine's `tryExecute` never runs.
+   * the link table and run as `link` (only safe ones; the engine's `tryExecute` never runs); they are returned, each
+   * that failed said in the log.
    */
   async apply(key: string): Promise<LinkCommand[]> {
     const e = this.entry(key);
@@ -305,7 +323,18 @@ export class SnapshotsModel {
     await this.engine.state.setSnapshot(snapshot as PluginState.Snapshot);
     this.#shownAt = undefined;
     this.sync();
-    return readOnLoad(onLoadMarkdownCommands, this.links());
+    const onLoad = readOnLoad(onLoadMarkdownCommands, this.host.links());
+    for (const c of onLoad) {
+      const r = await this.host.runLink(c);
+      if (!r.ok)
+        this.host.report({
+          code: 'struct.snapshot.on-load-failed',
+          severity: 'warning',
+          message: `The step "${key}" runs \`${c.id}\` on load: ${r.message}`,
+          source: key,
+        });
+    }
+    return onLoad;
   }
 
   /** The step after (or before) the current one, wrapping as the engine's list does. */
@@ -342,9 +371,25 @@ export class SnapshotsModel {
         this.stop();
         return;
       }
-      void this.apply(next).then(() => {
-        this.#shownAt = time;
+      // a step that fails to show stops playback, said once; settle waits for the step in flight
+      const shown = this.apply(next).then(
+        () => {
+          this.#shownAt = time;
+        },
+        (e: unknown) => {
+          this.stop();
+          this.host.report({
+            code: 'struct.snapshot.apply-failed',
+            severity: 'error',
+            message: `The step "${next}" could not be shown: ${e instanceof Error ? e.message : String(e)}`,
+            source: next,
+          });
+        },
+      );
+      const flight: Promise<void> = shown.finally(() => {
+        if (this.#inFlight === flight) this.#inFlight = undefined;
       });
+      this.#inFlight = flight;
     }
     this.#cancelFrame = this.clock.requestFrame((t) => this.playbackTick(t));
   }

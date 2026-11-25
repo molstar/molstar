@@ -112,6 +112,8 @@ export interface SessionConfig {
     inlineMaxBytes: number;
     /** 'asset': a non-serializable input's bytes saved when at hand; 'placeholder': saved as "not saved". */
     unsavedInputs: 'asset' | 'placeholder';
+    /** false: a URL asset's request headers and body are not saved (they carry secrets). */
+    keepRequestHeaders: boolean;
   };
   snapshot: {
     /** data, scene, camera: what Add includes. */
@@ -134,6 +136,7 @@ export function SessionConfigDefaults(): SessionConfig {
       encoding: 'auto',
       inlineMaxBytes: 64 * 1024,
       unsavedInputs: 'asset',
+      keepRequestHeaders: false,
     },
     snapshot: { include: ['data', 'scene', 'camera'], playDelayMs: 1500, restoreMs: 5000 },
   };

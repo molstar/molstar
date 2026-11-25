@@ -193,11 +193,13 @@ _MARKDOWN's model; its lane writes this section._
 
 ### Effects
 
-`commit` (the document; one step), `view`, `transient`, `read`, `output` (beside the lane or in it, ui's §4.7),
-`history` (undo, redo: refused while the lane is busy, EC-130). A `view`, `transient`, `read` or `output` run is checked
-against what it changed while no lane run started meanwhile (`config.commands.checkEffects`, on unless a production
-build): a change of the engine's data tree or of a checkpoint level's revision is logged as `struct.command.effect`
-(warning). Why: a misdeclared effect breaks undo and concurrency silently.
+A `view` command that declares `replacesData` (showing a snapshot step) rebuilds the data level: it runs in one engine
+transaction, is not checked against its effect, and drops the redo list (a redo would restore onto a scene it was not
+taken against); it is no step. `commit` (the document; one step), `view`, `transient`, `read`, `output` (beside the lane
+or in it, ui's §4.7), `history` (undo, redo: refused while the lane is busy, EC-130). A `view`, `transient`, `read` or
+`output` run is checked against what it changed while no lane run started meanwhile (`config.commands.checkEffects`, on
+unless a production build): a change of the engine's data tree or of a checkpoint level's revision is logged as
+`struct.command.effect` (warning). Why: a misdeclared effect breaks undo and concurrency silently.
 
 ### Ids
 
@@ -209,6 +211,9 @@ build): a change of the engine's data tree or of a checkpoint level's revision i
   `{ origin: options.origin ?? 'person' }`: its own, never the lane's), passes the guards (`runs.guard`: a refusal fails
   the run with its code before anything runs; the security part's link check), then its effect's path. A failure that is
   not an abort is logged at error with its code, command and run.
+- **`narrow(scope, work)`** (`runs.narrow` for a feature): the lane run's reads judged in `scope` for `work`, then its
+  own again; it narrows only (`file`, `link` < `url` < `person`, `host`, `script`), else `struct.command.scope-widened`.
+  Why: an open reads as its file, whoever asked for it.
 - **`scope()`** is the scope of the lane run in flight (its origin and what the read policy added), `undefined` between
   runs: the policy-checking asset manager judges every read by it. Why: one lane run at a time, so the lane's scope is
   the scope of every read it causes; a page has no async context.
@@ -419,6 +424,12 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.snapshot.key-taken`             | failed    | A step "{key}" is there already                                         | `snapshot.set-key` to a key another step has                                                                        |
 | `struct.snapshot.invalid-duration`      | invalid   | A duration is a number of milliseconds, or null                         | `snapshot.set-duration` with a negative or non-number `ms`                                                          |
 | `struct.snapshot.confirm-required`      | invalid   | Clearing the story removes every step: run it with confirm              | `snapshot.clear` without `confirm` while steps exist                                                                |
+| `struct.session.request-dropped`        | issue     | A URL's request headers or body are not saved                           | save: a URL asset with headers or a body, `config.session.keepRequestHeaders` off                                   |
+| `struct.session.v5.unknown-behavior`    | issue     | Settings of behaviors this viewer lacks were dropped: {ids}             | v5: behavior cells of transformers this process does not know                                                       |
+| `struct.session.v5.unknown-link`        | issue     | Links and on-load commands this viewer cannot run stay text: {ids}      | v5: a description link or on-load command whose command is not registered                                           |
+| `struct.snapshot.on-load-failed`        | issue     | The step "{key}" runs `{id}` on load: {message}                         | a step shown whose on-load command (run as `link`) failed or was refused                                            |
+| `struct.snapshot.apply-failed`          | issue     | The step "{key}" could not be shown: {message}                          | playback: a step failed to show; playback stops                                                                     |
+| `struct.command.scope-widened`          | failed    | A run reading as "{from}" cannot read as "{to}"                         | `runs.narrow` to a scope that reads more than the lane run's, or outside a lane run                                 |
 
 ## Errors
 
@@ -467,6 +478,7 @@ quiescence signal, so each source is listed:
 | heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                  | heavy (same file)                                                              | bare 13.8 MB, plugin 14.1 MB                                                   |
 | checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained | heavy, quick at 900 cells (`_test/checkpoint.test.ts`)                         | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                         |
 | bundle over the engine, gzipped                                                                            | ≤ +120 kB minimal, ≤ +350 kB default                         | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet) |
+| a session of 2,000 cells and 20 steps: save, open, translate a v5 one                                      | ≤ 2 s each (Node)                                            | heavy, quick at 200 cells and 3 steps (`session/_test/scale.test.ts`)          | save 88–163 ms, open 54–79 ms, translate 74–113 ms; 225 kB                     |
 
 The startup and heap are each a fresh process of a production bundle (esbuild, Node), the bare engine's made from the
 same composed engine spec, taken in turn, the best of five (startup) or three (heap); bundles and processes are heavy by
@@ -507,6 +519,11 @@ whole).
 | `config.security.base`, `root`, `dataUrlMaxBytes`        | none; none; 16 MB                                                                       |
 | `config.security.bounds.*`, `linkCommands`               | plugin › Security › Bounds; `'safe'`                                                    |
 | `config.persist.*`                                       | plugin › Persistence › Stores (sessions off, restore off, `crossTab: 'reread'`, 500 ms) |
+| `config.session.form`, `maxHeldBytes`, `include`         | `'auto'` (an archive when a file is held); 1 GiB; every level                           |
+| `config.session.stepForm`, `fullRatio`                   | `'patch'`; 0.5 of the base's nodes                                                      |
+| `config.session.encoding`, `inlineMaxBytes`              | `'auto'` (MessagePack past it); 64 kB                                                   |
+| `config.session.unsavedInputs`, `keepRequestHeaders`     | `'asset'` (`'placeholder'`: saved "not saved"); false                                   |
+| `config.snapshot.include`, `playDelayMs`, `restoreMs`    | data, scene, camera; 1,500; 5,000                                                       |
 
 `config.scene.switch.focus` and `config.component.fromSelection.maxRanges` are read by the selection model (focus on a
 switch, components from the selection), `config.component.reresolveOnFrame` by trajectory playback; the scene model
@@ -775,24 +792,29 @@ open takes them back.
 ### Opening
 
 Every source through `session.open` (`file`, `data` or `url`: exactly one, `struct.session.source`; storage and server
-are not here yet, `struct.session.unsupported`). Read: the bytes bounded (`checkRawSize`), sniffed (zip, MessagePack,
-text), JSON scanned before parsing; a v5 file translated. Then, before anything changes: the tree's bounds, the step
-count, the version (a newer major `struct.session.newer`), the validation (any error but an unknown kind:
-`struct.session.invalid`), the hosts of its URL assets asked once (`fileScope`). Applied in order: component options and
-interactivity, the look, behaviors (`struct.session.unknown-behavior`), data, the story, the view. A node of a kind the
-composition lacks, one whose held file is missing (`struct.session.missing-asset`) and a cell that fails to build
-(`struct.session.cell-failed`, removed from the engine's tree) are placeholders with their subtrees, saved back
-unchanged; nothing made at all fails (`struct.session.nothing-made`). The engine's transaction reverts on any failed
-cell: the open accepts the partial update (an engine change to say so is a TODO). The report:
-`{ opened, cells, placeholders, issues }`, the first issue in the message.
+are not here yet, `struct.session.unsupported`). Read: the bytes bounded (`checkRawSize`, an archive's MessagePack entry
+too), sniffed (zip, MessagePack, text), JSON scanned before parsing (held JSON too); a v5 file translated. Then, before
+anything changes: the tree's bounds, the step count, the version (a newer major `struct.session.newer`), the validation
+(any error but an unknown kind: `struct.session.invalid`), the hosts of every location it reads (its URL assets and
+plain-string `url` params) asked once (`fileScope`). **Its reads are the file's**: the build runs under
+`runs.narrow(fileScope's answer)`, or `{ origin: 'file' }` with no location or no security part, so every cell it makes
+reads as `file`. Applied in order: component options and interactivity, the look, behaviors
+(`struct.session.unknown-behavior`), data, the story, the view. A node of a kind the composition lacks, one whose held
+file is missing (`struct.session.missing-asset`) and a cell that fails to build (`struct.session.cell-failed`, removed
+from the engine's tree) are placeholders with their subtrees, saved back unchanged; nothing made at all fails
+(`struct.session.nothing-made`, naming the first cause). The engine's transaction reverts on any failed cell: the open
+accepts its own failed cells, restoring the engine's error flag to what it was before (an enclosing group's failure
+stays); a public "accept partial" option is an engine TODO. The report: `{ opened, cells, placeholders, issues }`.
 
 ### Archive
 
 `.molsx`: a zip of `session.json` (or `session.msgpack`) and `assets/<id>`, binary and compressed files stored; `.molsj`
-the tree alone (held files dropped, `struct.session.not-held`). `config.session.form` `auto`: an archive when a held
-file exists. Encoding JSON, MessagePack when a column passes `config.session.inlineMaxBytes` (`auto`). An archive past
-`config.session.maxHeldBytes` fails naming its largest files (`struct.session.too-large`). Read within the archive
-bounds, its central directory first.
+the tree alone (held files dropped, `struct.session.not-held`). Held bytes are written once: by their hash, the bytes
+compared on a hit; a file read at save whose bytes another asset holds is a `copy` of it. A URL asset's request headers
+and body are not saved (`config.session.keepRequestHeaders`, off: they carry secrets; `struct.session.request-dropped`).
+`config.session.form` `auto`: an archive when a held file exists. Encoding JSON, MessagePack when a column passes
+`config.session.inlineMaxBytes` (`auto`). An archive past `config.session.maxHeldBytes` fails naming its largest files
+(`struct.session.too-large`). Read within the archive bounds, its central directory first.
 
 ### Snapshots
 
@@ -807,12 +829,15 @@ bounds, its central directory first.
 - **Commands** (`snapshot.*`, all `view`): list edits are saved, not undone; `set-key` renames `#key` and
   `apply-snapshot=` links in every description in the same edit; the last removal restores within
   `config.snapshot.restoreMs`; `clear` asks first. `apply`, `next`, `previous`, `play`, `stop`, `seek` and
-  `play-transition` are viewing and `safe`. Applying a step changes the engine's data tree, which the effect check reads
-  as a change (a drift: viewing that rebuilds the data level). Its on-load commands are read through the link table and
-  returned (`onLoad`) for the host to run as `link`; the engine's `tryExecute` never runs.
+  `play-transition` are viewing and `safe`; `apply`, `next`, `previous` and `seek` declare `replacesData` (plugin ›
+  Commands › Effects). A step's on-load commands are read through the link table, judged against the registered
+  commands, run as `link` (a failure `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's
+  `tryExecute` never runs.
 - **Playback and transitions step on the clock port** (`StructFeatureContext.clock`), never the host's timers: a step
   shows for its duration (else the list's delay), the list wraps as the engine's does; a transition shows the frame its
-  time falls in. Each reaction is one named function (`playbackTick`, `transitionTick`).
+  time falls in. The step being shown is a settle source; one that fails stops playback
+  (`struct.snapshot.apply-failed`). Playback's steps are shown outside a command (no transaction, the redo list kept).
+  Each reaction is one named function (`followEngineList`, `playbackTick`, `transitionTick`).
 
 ### Extensions
 
@@ -825,12 +850,15 @@ Not here yet: its loader fills the engine's list, which the story follows.
 
 ### v5
 
-`translateV5(file, { translators, transformers, files })`: pure, never writes v5. The base entry (the current, else the
-first) is `data`, the scene and the view; every entry of a list is a step (a patch over the base where small); the
-behavior tree's settings are `behaviors`; `download` and `read-file` get `asResponse: false` written. URL assets are
-read again; a `.molx`'s held files kept, a `.molj`'s missing (`struct.session.v5.missing-asset`). Said once each:
-`struct.session.v5.unknown-transformer` (ids with counts, their subtrees dropped), `.partial-camera`, `.dropped` (focus,
-selection bundles, host state).
+`translateV5(file, { translators, transformers, commands, files })`: pure, never writes v5. The base entry (the current,
+else the first) is `data`, the scene and the view; every entry of a list is a step (a patch over the base where small,
+its animation in its `engine` record); the behavior tree's settings that differ from their defaults are `behaviors`
+(behaviors this process lacks: `struct.session.v5.unknown-behavior`); `download` and `read-file` get `asResponse: false`
+written. URL assets are read again; a `.molx`'s held files kept, a `.molj`'s missing
+(`struct.session.v5.missing-asset`). Said once each: `struct.session.v5.unknown-transformer` (ids with counts, their
+subtrees dropped), `.partial-camera`, `.unknown-link` (description links and on-load commands whose command is not
+registered), `.dropped` (focus, selection bundles, host state, the device settings, look settings the viewer lacks, the
+animation of a one-entry file).
 
 ## Presets
 
