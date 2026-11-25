@@ -11,7 +11,7 @@ repository follows its root `AGENTS.md` and `.v6/`, which win where both speak a
 ## Provenance
 
 The package is `.scaffolds/principles/`, shared with the other scaffolds, as it stands on 2026-11-24 (re-synced from
-upstream at `c1ccd14`, 2026-11-23). An update is a re-sync of the shared package, never a fork here.
+upstream at `c1ccd14`, 2026-11-23), plus its `queries` module, a local addition moved from Seq\*'s instance on 2026-11-25 (Gate 0, 6). The three patterns of `queries/` (`bootstrap-patterns/`) are directional (sketch-shaped) until upstream accepts and hardens them, and a re-sync of the package must keep `queries/` until upstream has it. An update is a re-sync of the shared package, never a fork here.
 
 ## Folder map
 
@@ -37,11 +37,11 @@ The router picks from the "Read before" column.
 | [representations](../../principles/representations/README.md) | rule set | the session format, the state tree, ids, snapshots, translation from v5 | declarative state as trees; committed vs transient; addresses, hashing; encodings |
 | [ui](../../principles/ui/README.md) | rule set | the viewer's models and views, mocks, Storybook | frontend state and logic, design system and Storybook, views as representations |
 | [testing](../../principles/testing/README.md) | rule set | tests, guards, conformance suites | test tiers (here the repository's lanes), conformance library |
+| [queries](../../principles/queries/README.md) | rule set | the target language, selections, MolViewSpec selectors, locators, coordinate spaces | query DSLs, the semantic layer (concepts, spaces, mappings), embedded languages |
 
 ### The project's own
 
-None yet. Seq\*'s `queries` module (in `.scaffolds/seq/principles/`) moves into the package when Struct\* needs it
-(selections and MolViewSpec selectors may): a module moves when a second scaffold needs it ([../../AGENTS.md](../../AGENTS.md), Rules).
+None.
 
 ## Adaptations
 
