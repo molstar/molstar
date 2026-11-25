@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft composition.md's code: two specs, ports shared by two plugins, a test's composition, a custom UI over the
+// The the composition design's code: two specs, ports shared by two plugins, a test's composition, a custom UI over the
 // headless plugin, the default viewer with one part replaced, and the app as the composition root. `../api/index.js`
 // stands for `@molstar/struct-plugin` (and its `/testing` entry) and `@molstar/struct-viewer`.
 
@@ -152,7 +152,7 @@ export async function exampleApp() {
         ZenodoStructExtension,
         SbNcbrStructExtension,
         G3dStructExtension,
-        // the five lazy ones (large bundles; extensions.md), measured in the extension host's slice:
+        // the five lazy ones (large bundles; the extensions design), measured in the extension host's slice:
         lazy(CommandLanguageStructExtensionStub),
         lazy(ModelArchiveStructExtensionStub),
         lazy(VolsegStructExtensionStub),

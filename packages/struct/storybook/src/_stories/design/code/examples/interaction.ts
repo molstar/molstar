@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft interaction.md's code mocks: an extension's label line, hover from a host's list (the same pipeline as a
+// The the interaction design's code mocks: an extension's label line, hover from a host's list (the same pipeline as a
 // pointer), the picking level for a measuring tool. `../api/index.js` stands for `@molstar/struct-plugin`.
 
 import type { LabelProvider, ResolvedTarget, StructPlugin } from '../api/index.js';

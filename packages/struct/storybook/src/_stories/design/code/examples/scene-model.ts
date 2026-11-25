@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft scene-model.md's code mocks: a host's structure list over the scene model, a component from a query, an
+// The the scene-model design's code mocks: a host's structure list over the scene model, a component from a query, an
 // assembly switch, an extension's scene kind, a property on demand. `../api/index.js` stands for
 // `@molstar/struct-plugin`.
 

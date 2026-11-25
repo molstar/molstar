@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft extensions.md's Two entries: an extension's plugin part and its viewer part, a scene row placed by id.
+// The the extensions design's Two entries: an extension's plugin part and its viewer part, a scene row placed by id.
 // `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`; the extension's own names are
 // stand-ins.
 

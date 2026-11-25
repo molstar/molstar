@@ -5,12 +5,12 @@
  */
 
 // One serializable `Target`, its reader and resolver; the live selection, named selections and focus. Follows the
-// draft selection.md (with commands.md's Targets).
+// the selection design (with the commands design's Targets).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ElementBundle, Loci, MolScriptExpression } from './engine.js';
 
-/** A scene node's id: the engine cell's ref (scene-model.md). */
+/** A scene node's id: the engine cell's ref (the scene-model design). */
 export type Ref = string;
 
 /** What a target names, in a structure. Plain JSON. */
@@ -39,7 +39,7 @@ export type QueryLanguage = 'molscript' | 'pymol' | 'vmd' | 'jmol' | (string & {
 
 /** The one addressing type: what a command takes, an event carries, a component holds, a session stores. */
 export interface Target {
-  /** Scene node ids; default 'current' (the current structures, scene-model.md). */
+  /** Scene node ids; default 'current' (the current structures, the scene-model design). */
   structures?: 'current' | readonly Ref[];
   select: Address;
 }
@@ -62,7 +62,7 @@ export interface ResolvedTarget {
   readonly key: string;
   readonly byStructure: ReadonlyMap<Ref, { bundle: ElementBundle; count: Counts }>;
   readonly count: Counts;
-  /** Which rule chose the structures (scene-model.md, current structures). */
+  /** Which rule chose the structures (the scene-model design, current structures). */
   readonly rule: 'named' | 'focused' | 'selection' | 'visible';
 }
 
@@ -91,7 +91,7 @@ export interface QueryLanguageEntry {
   compile(text: string): { expression: MolScriptExpression } | { error: string; offset: number };
 }
 
-/** Levels a pick is normalized to (interaction.md, Granularity). */
+/** Levels a pick is normalized to (the interaction design, Granularity). */
 export type Granularity =
   | 'element'
   | 'residue'
@@ -123,7 +123,7 @@ export interface SelectionModel {
   readonly additions: ReadonlyState<readonly Target[]>;
   /** What a click selects. */
   readonly granularity: ReadonlyState<Granularity>;
-  /** The canvas's click mode (ux-principles.md, 2). */
+  /** The canvas's click mode (the ux-principles design, 2). */
   readonly mode: ReadonlyState<'interact' | 'select'>;
   /** Where Shift+click extends from; none: a plain add. */
   readonly lastPicked: ReadonlyState<Target | undefined>;
@@ -149,7 +149,7 @@ export interface FocusModel {
   readonly history: ReadonlyState<readonly Target[]>;
 }
 
-/** The text form back (selection.md: `printTarget(t)`). */
+/** The text form back (the selection design: `printTarget(t)`). */
 export declare function printTarget(target: Target): string | undefined;
 
 /** The canonical form and its key: equal targets resolve once. */

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft events.md's code mocks: a host's tooltip and panel, bindings replaced then listened to, an audit log,
+// The the events design's code mocks: a host's tooltip and panel, bindings replaced then listened to, an audit log,
 // another view synced through states. `../api/index.js` stands for `@molstar/struct-plugin`.
 
 import { filter } from '@molstar/core/reactive';

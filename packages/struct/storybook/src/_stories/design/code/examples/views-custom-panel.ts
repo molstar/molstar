@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft views.md's "A custom panel in 50 lines": a host's panel against the public surface only (models as
+// The the views design's "A custom panel in 50 lines": a host's panel against the public surface only (models as
 // `ReadonlyState`, one `Target` shape, typed results), with one default part mounted alone. `../api/index.js` stands
 // for `@molstar/struct-plugin` and `@molstar/struct-viewer`.
 
@@ -27,7 +27,7 @@ declare function showError(message: string): void;
 
 export async function exampleCustomPanel() {
   const plugin = await createStructPlugin(DefaultStructPluginSpec(), domPorts());
-  await plugin.attachCanvas(domCanvasHost(canvasEl)); // before the first load (plugin-context.md)
+  await plugin.attachCanvas(domCanvasHost(canvasEl)); // before the first load (the plugin-context design)
   const r = await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] });
   if (!r.ok) return showError(r.message); // typed: r.value.structures on success
 
@@ -35,7 +35,7 @@ export async function exampleCustomPanel() {
   const structure = r.value?.structures[0];
   if (!structure) return;
   plugin.models.scene.facts(structure).subscribe((facts) => {
-    // chains, ligands, entities (scene-model.md); 'pending' while computed
+    // chains, ligands, entities (the scene-model design); 'pending' while computed
     if (facts === 'pending') return;
     list.replaceChildren(...facts.chains.map((c) => row(c.label, structure, { address: c.id })));
     ligands.replaceChildren(

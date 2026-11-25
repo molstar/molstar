@@ -5,8 +5,8 @@
  */
 
 // The plugin spec: features and extensions (one shape), lazy stubs, the engine's two routes (`engine`, `engineHook`),
-// the default and the minimal spec, the built-in features. Follows the draft composition.md (with plugin-context.md,
-// Guardrail 1, and extensions.md, Two entries).
+// the default and the minimal spec, the built-in features. Follows the composition design (with the plugin-context design,
+// Guardrail 1, and the extensions design, Two entries).
 
 import type { ReactiveModel } from '@molstar/core/reactive';
 import type { StateTransformer } from '@molstar/core/state';

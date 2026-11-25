@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft session.md's code mocks: save and open, a headless v5 translation, an extension's translator, snapshots.
+// The the session design's code mocks: save and open, a headless v5 translation, an extension's translator, snapshots.
 // `../api/index.js` stands for `@molstar/struct-plugin` and its `/session/v5` entry.
 
 import {

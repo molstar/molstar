@@ -5,7 +5,7 @@
  */
 
 // The commands the patterns open the command menu at (a toolbar's labelled button opens it filtered to its group:
-// ux-principles.md 3), and the params of the popover the toolbar's options button opens. Stand-ins: they run nothing.
+// the ux-principles design 3), and the params of the popover the toolbar's options button opens. Stand-ins: they run nothing.
 
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';

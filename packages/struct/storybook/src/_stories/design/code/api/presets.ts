@@ -5,7 +5,7 @@
  */
 
 // A preset as pure data out (facts and params to nodes), applied as one patch with a mode; the registry; wrapped
-// engine presets; saved presets. Follows the draft presets.md (with commands.md's `structure.apply-preset` and
+// engine presets; saved presets. Follows the presets design (with the commands design's `structure.apply-preset` and
 // `preset.*`).
 
 import type { ReadonlyState } from '@molstar/core/reactive';

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft presets.md's code mocks: a pure preset, applying it headless, a dry run of what a preset would change, a
+// The the presets design's code mocks: a pure preset, applying it headless, a dry run of what a preset would change, a
 // load with presets and the auto rule's numbers set by the host. `../api/index.js` stands for `@molstar/struct-plugin`.
 
 import {

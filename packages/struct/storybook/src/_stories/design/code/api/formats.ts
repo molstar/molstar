@@ -5,8 +5,8 @@
  */
 
 // One load pipeline: every load a command with one result shape; the format registry; the load-action registry Home
-// reads; the session summary and the annotation offer. Follows the draft formats.md (with commands.md's `data` area and
-// presets.md: loads take `hierarchy` and `preset`).
+// reads; the session summary and the annotation offer. Follows the formats design (with the commands design's `data` area and
+// the presets design: loads take `hierarchy` and `preset`).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { StructIssue } from './reporting.js';

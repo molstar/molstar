@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft reporting.md's code mocks: a host cancels a long load; a host routes errors to its own reporting.
+// The the reporting design's code mocks: a host cancels a long load; a host routes errors to its own reporting.
 // `../api/index.js` stands for `@molstar/struct-plugin`.
 
 import { filter } from '@molstar/core/reactive';

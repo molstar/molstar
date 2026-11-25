@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft canvas.md's code mocks: the look (committed), the device (a preference), the camera, one image path in the
+// The the canvas design's code mocks: the look (committed), the device (a preference), the camera, one image path in the
 // browser and in Node, the export card's dry run, an animation stepped by the clock port. `../api/index.js` stands for
 // `@molstar/struct-plugin` (the clock from its `/testing` entry).
 

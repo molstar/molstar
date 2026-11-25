@@ -5,7 +5,7 @@
  */
 
 // What is kept between visits, through the storage port: stores, keys, versions, budgets, failures. Follows the draft
-// persistence.md.
+// the persistence design.
 
 /** `options.storage`: the plugin keeps nothing by default (in memory for the run). */
 export interface StructStorage {

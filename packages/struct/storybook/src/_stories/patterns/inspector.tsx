@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Inspector pattern (visual-language.md B3, the inspector): identity in the header (the node's name, its kind muted,
+// The Inspector pattern (the visual-language design B3, the inspector): identity in the header (the node's name, its kind muted,
 // the eye), the facts line, the quick section (only the few custom controls used most: the type strip and the color
 // swatches each under a caption naming its value, Uniform's color set in place, the opacity slider), then the full params form (every other param:
 // a select per choice with its params button, a group with the quality, a number with its unit), then a section with

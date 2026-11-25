@@ -5,8 +5,8 @@
  */
 
 // The session as one `repr` tree in the `molstar-session` language, snapshots as steps over its levels, the archive,
-// the v5 translator. Follows the draft session.md (with commands.md's `session` and `snapshot` areas and
-// persistence.md's storage forms).
+// the v5 translator. Follows the session design (with the commands design's `session` and `snapshot` areas and
+// the persistence design's storage forms).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Node, Params } from '@molstar/core/repr/tree';
@@ -57,7 +57,7 @@ export interface SnapshotStep {
   /** Its key: `#key` links between steps. */
   key: string;
   title: string;
-  /** Markdown, with command links (markdown.md). */
+  /** Markdown, with command links (the markdown design). */
   description: string;
   durationMs?: number;
   /** An asset id. */

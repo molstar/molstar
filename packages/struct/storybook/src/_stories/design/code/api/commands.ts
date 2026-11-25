@@ -6,8 +6,8 @@
 
 // The command surface: one definition per operation (`StructCommand`), `run` on `@molstar/ui`'s `CommandManager`,
 // the command table (every id of the list, typed args and result) and `plugin.api`, generated from the table. Follows
-// the draft commands.md (the list by area, Params, Targets, Results, Running from a host), with composition.md (A
-// feature), plugin-context.md (Commands and undo), interaction.md and markdown.md (their commands' shapes).
+// the commands design (the list by area, Params, Targets, Results, Running from a host), with the composition design (A
+// feature), the plugin-context design (Commands and undo), the interaction design and the markdown design (their commands' shapes).
 
 import type { Mat4 } from '@molstar/core/math/linear-algebra/3d';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
@@ -33,14 +33,14 @@ import type { StructOrigin } from './security.js';
 import type { SavedFile, SessionOpenArgs, SessionOpenReport, SessionSaveArgs } from './session.js';
 import type { FocusOptions, Granularity, Ref, Target, TargetInput, TargetReader } from './target.js';
 
-/** What a run may change: decides undo and concurrency (plugin-context.md, Commands and undo). */
+/** What a run may change: decides undo and concurrency (the plugin-context design, Commands and undo). */
 export type CommandEffect = 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';
 
 /** What a command's `run`, `when` and params see. */
 export interface StructCommandContext {
   readonly models: StructModels;
   readonly targets: TargetReader;
-  /** Who asked (security.md): a load runs its reads in a scope carrying it. */
+  /** Who asked (the security design): a load runs its reads in a scope carrying it. */
   readonly origin: StructOrigin;
   /** A long run's progress: updates its task, heard by the caller through `onProgress`. */
   progress(p: { current: number; max: number; label?: string }): void;
@@ -61,13 +61,13 @@ export interface SceneDiff {
 export interface StructCommand<P extends object = object, R = unknown>
   extends Omit<CommandDefinition<StructCommandContext>, 'run' | 'view'> {
   effect: CommandEffect;
-  /** May run from a link in a description (security.md); view and read only. */
+  /** May run from a link in a description (the security design); view and read only. */
   safe?: boolean;
   /** Default true; false: the run cannot stop, its task shows no Cancel. */
   cancellable?: boolean;
   /** Its result changes the scene's shape (the scene panel re-derives groups). */
   reshapesScene?: boolean;
-  /** Takes an optional `view` (camera, image commands; plugin-context.md, Views). */
+  /** Takes an optional `view` (camera, image commands; the plugin-context design, Views). */
   view?: boolean;
   dryRun?(ctx: StructCommandContext, params: P): Promise<SceneDiff | ExportPlan>;
   /** Runs with the same key in one gesture coalesce into one undo step (a drag). */
@@ -79,7 +79,7 @@ export interface StructCommand<P extends object = object, R = unknown>
   run(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<StructResult<R>>;
 }
 
-/** A command's typed record (commands.md, Consequences: `defineCommands` returning a typed record). */
+/** A command's typed record (the commands design, Consequences: `defineCommands` returning a typed record). */
 export declare function defineCommands<const T extends Record<string, StructCommand>>(commands: T): T;
 
 export interface RunOptions {
@@ -281,7 +281,7 @@ export interface StructCommands {
   'hover.set': Cmd<{ target: TargetInput | null; surface?: string }>;
   'hover.clear': Cmd<{ surface?: string }>;
 
-  // audio (markdown.md): one player per plugin.
+  // audio (the markdown design): one player per plugin.
   'audio.play': Cmd<{ src: string }>;
   'audio.toggle': Cmd<{ src?: string }>;
   'audio.pause': Cmd<NoArgs>;
@@ -449,7 +449,7 @@ export interface StructCommands {
   'help.show': Cmd<{ topic?: string }>;
 }
 
-/** The style layer kinds (themes.md): no size layers in v6. */
+/** The style layer kinds (the themes design): no size layers in v6. */
 export type StyleLayerKind = 'color' | 'transparency' | 'emissive' | 'substance' | 'clipping';
 
 export interface CameraState {
@@ -485,7 +485,7 @@ export type RunResult<K extends string, O extends RunOptions> = K extends Comman
     : ResultOf<K>
   : unknown;
 
-/** What Struct* adds to `@molstar/ui`'s `CommandManager` (packages.md, the `@molstar/ui` additions). */
+/** What Struct* adds to `@molstar/ui`'s `CommandManager` (the packages design, the `@molstar/ui` additions). */
 export interface CommandManagerRun {
   /** Run with given args, no invocation: the menu's checks (params, `when`, `needs`, formats, `check`), then the run. */
   run<K extends string, O extends RunOptions = RunOptions>(

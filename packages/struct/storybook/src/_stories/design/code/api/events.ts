@@ -5,7 +5,7 @@
  */
 
 // `plugin.events` beside the models: an event for every occurrence, a state where it has a current value; observe-only,
-// behavior through bindings. Follows the draft events.md (with interaction.md's surfaces and reporting.md's log).
+// behavior through bindings. Follows the events design (with the interaction design's surfaces and the reporting design's log).
 
 import type { Observable } from '@molstar/core/reactive';
 import type { Loci } from './engine.js';

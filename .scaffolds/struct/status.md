@@ -1,19 +1,21 @@
 # Struct\*: status
 
-Nothing is built yet. The work in flight is `foundations`: the feature catalog, the edge-case catalog, the UX principles, the designs of
-the plugin and its composition, the UI mocks and the code mocks, agreed before any package is created.
+No package is built yet. The designs are agreed (Gate 0, 2026-11-25): the feature and edge-case catalogs, the UX
+principles and the visual language, the plugin, its composition and every view, with their mocks and code mocks.
 
 ## Built
 
 | Area | What stands | Read |
 |---|---|---|
 | scaffold | the instance, its manifest, the author's words | [principles/README.md](principles/README.md), [sources/author](sources/author/README.md) |
+| designs | 24 designs, agreed as recommended, configurable when in doubt | [design/README.md](design/README.md) |
+| mocks | every view's mock, the patterns and their checklist, two extensions' mocks, the code mocks (the public API as types) | `packages/struct/storybook` (Storybook `Struct*`) |
 
 ## Open
 
-- `foundations`, stage 0: the inventory, then the drafts and their mocks (its checklist).
+- `foundations`: the slicing plan, then Finalize (its `state.md`).
 
 ## Next
 
-The implementation slices, planned once the designs are agreed (the author: "After we agree on the design, ux
-principles, etc, we should figure out how to split the implementation into multiple slices").
+The implementation slices (the author: "After we agree on the design, ux principles, etc, we should figure out how to
+split the implementation into multiple slices"), starting with slice 0's spike.

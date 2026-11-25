@@ -234,7 +234,7 @@ export class FakeStructPlugin {
   #pushHistory() {
     const current = this.#selection.value;
     if (current.empty) return;
-    // Bounded (selection.md: `config.selection.historySize`, 10).
+    // Bounded (`config.selection.historySize`, 10).
     this.#selectionHistory.set([...this.#selectionHistory.value.slice(-9), current]);
   }
 }

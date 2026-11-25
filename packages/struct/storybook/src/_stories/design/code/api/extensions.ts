@@ -5,8 +5,8 @@
  */
 
 // An extension's viewer part and the one list of places it may use, each a contract (what it gives, what the default
-// UI draws, its lifecycle); the one editor registry. Follows the drafts extensions.md (The places), composition.md
-// (The viewer spec, closed slots) and commands.md (Parameter UI everywhere).
+// UI draws, its lifecycle); the one editor registry. Follows the extensions design (The places), the composition design
+// (The viewer spec, closed slots) and the commands design (Parameter UI everywhere).
 
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { CommandFieldView, CommandFormView } from '@molstar/ui/components/command-menu/types';

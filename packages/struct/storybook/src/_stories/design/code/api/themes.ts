@@ -5,8 +5,8 @@
  */
 
 // Themes as providers with painted previews computed headless; the data palette in the scene; style layers as
-// plugin-owned nodes over targets; the looks model. Follows the draft themes.md (with canvas.md's look by view and
-// plugin-context.md's `looks` and `registries` rows).
+// plugin-owned nodes over targets; the looks model. Follows the themes design (with the canvas design's look by view and
+// the plugin-context design's `looks` and `registries` rows).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';

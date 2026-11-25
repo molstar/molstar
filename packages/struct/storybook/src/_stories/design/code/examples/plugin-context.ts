@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft plugin-context.md's code mocks: a plugin in Node, then with a canvas; an extension that needs the engine.
+// The the plugin-context design's code mocks: a plugin in Node, then with a canvas; an extension that needs the engine.
 // `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`.
 
 import {

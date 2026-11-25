@@ -1,6 +1,6 @@
 {
-  "why": "Struct*'s packages, its app and the extensions' Struct* entry points are held to their own documents; packages/struct/AGENTS.md is the one pointer to the scaffold.",
-  "code": "^(packages/struct/|apps/struct-viewer/|packages/extensions/[^/]+/src/struct-)",
+  "why": "Struct*'s packages, its app and the extensions' Struct* entry points are held to their own documents; packages/struct/AGENTS.md is the one pointer to the scaffold. The Storybook mocks (the viewer's and the extensions') are not: a mock illustrates a design, its notes name the design they play, and it is deleted when its view lands.",
+  "code": "^(packages/struct/(?!storybook/src/_stories/(mocks|extensions)/)|apps/struct-viewer/|packages/extensions/[^/]+/src/struct-)",
   "own": "^(packages/struct/|apps/struct-viewer/|packages/extensions/[^/]+/src/struct-)",
   "pointers": [
     "packages/struct/AGENTS.md"

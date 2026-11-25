@@ -1,6 +1,7 @@
 # Drafts: the review as a whole
 
-The twenty-four drafts of `foundations`, provisional, reviewed together before any is promoted into `design/`. Read in
+The twenty-four drafts of `foundations`, promoted at Gate 0 (2026-11-25) into [`design/`](../../../design/README.md),
+where they are now edited; these files are kept as the work's record. Read in
 this order. Gate 0 is answered ([../gate-0.md](../gate-0.md): as recommended, configurable when in doubt) and each
 draft says what is decided.
 

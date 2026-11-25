@@ -5,8 +5,8 @@
  */
 
 // `plugin.models`: one set of reactive models, read-only from outside, each owned by one draft. Follows the draft
-// plugin-context.md (The models), with each row's owner: scene-model.md, selection.md, interaction.md, events.md,
-// canvas.md, themes.md, presets.md, formats.md, session.md, markdown.md, reporting.md.
+// the plugin-context design (The models), with each row's owner: the scene-model design, the selection design, the interaction design, the events design,
+// the canvas design, the themes design, the presets design, the formats design, the session design, the markdown design, the reporting design.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { HistoryModel } from '@molstar/ui/history/history-model';

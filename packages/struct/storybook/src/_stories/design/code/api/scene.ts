@@ -5,7 +5,7 @@
  */
 
 // The scene as data derived from the engine's state tree, per changed cell; the kind registry; components as targets;
-// the custom-property lifecycle. Follows the draft scene-model.md (with plugin-context.md's `scene`, `cells`,
+// the custom-property lifecycle. Follows the scene-model design (with the plugin-context design's `scene`, `cells`,
 // `properties` and `volumes` rows).
 
 import type { ReadonlyState } from '@molstar/core/reactive';

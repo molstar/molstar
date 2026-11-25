@@ -5,7 +5,7 @@
  */
 
 // Per view: the look (the session's, committed) and the device (a preference); the camera model; animations as
-// providers; one image path with its dry run; the export model. Follows the draft canvas.md (with plugin-context.md,
+// providers; one image path with its dry run; the export model. Follows the canvas design (with the plugin-context design,
 // Views).
 
 import type { ReadonlyState } from '@molstar/core/reactive';

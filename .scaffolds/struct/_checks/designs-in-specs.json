@@ -4,5 +4,27 @@
     "plugin": "packages/struct/plugin/_spec/README.md",
     "viewer": "packages/struct/viewer/_spec/README.md"
   },
-  "pending": []
+  "pending": [
+    "canvas",
+    "commands",
+    "composition",
+    "events",
+    "extensions",
+    "formats",
+    "interaction",
+    "markdown",
+    "packages",
+    "persistence",
+    "plugin-context",
+    "presets",
+    "reporting",
+    "scene-model",
+    "security",
+    "selection",
+    "session",
+    "themes",
+    "ux-principles",
+    "views",
+    "visual-language"
+  ]
 }

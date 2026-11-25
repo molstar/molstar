@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Tasks, the two code systems, one log with issues as its entries. Follows the draft reporting.md (with commands.md,
+// Tasks, the two code systems, one log with issues as its entries. Follows the reporting design (with the commands design,
 // Results and errors).
 
 import type { KeyedState, ReadonlyState } from '@molstar/core/reactive';
@@ -24,7 +24,7 @@ export type StructErrorCode =
 /** What exactly happened, for programs and people: `struct.<area>.<what>`, cataloged in the plugin's spec. */
 export type StructCode = `struct.${string}`;
 
-/** A report tied to a run, an open or a load: a log entry with its context (reporting.md, One log). */
+/** A report tied to a run, an open or a load: a log entry with its context (the reporting design, One log). */
 export interface StructIssue {
   code: StructCode;
   severity: 'info' | 'warning' | 'error';

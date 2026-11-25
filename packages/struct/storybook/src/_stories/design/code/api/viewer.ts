@@ -5,10 +5,10 @@
  */
 
 // `@molstar/struct-viewer`: the viewer spec (every `viewerSpec.<area>.<item>`, its default in the doc comment), the
-// DOM ports, the parts a custom UI mounts alone, the Markdown host. Follows the drafts composition.md (The viewer
-// spec), views.md (Configuration, Parts a custom UI can mount alone), ux-principles.md and visual-language.md
-// (their `viewerSpec.*` rows), commands.md, selection.md, presets.md, canvas.md, markdown.md, security.md,
-// extensions.md, interaction.md and formats.md (theirs).
+// DOM ports, the parts a custom UI mounts alone, the Markdown host. Follows the composition design (The viewer
+// spec), the views design (Configuration, Parts a custom UI can mount alone), the ux-principles design and the visual-language design
+// (their `viewerSpec.*` rows), the commands design, the selection design, the presets design, the canvas design, the markdown design, the security design,
+// the extensions design, the interaction design and the formats design (theirs).
 
 import type { MarkdownHost } from '@molstar/ui/components/markdown/markdown';
 import type { IconName } from '@molstar/ui/components/icon/icon';

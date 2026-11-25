@@ -35,8 +35,8 @@ export class PatternScene {
   readonly hidden: State<ReadonlySet<string>>;
   readonly picked: State<string | undefined>;
   readonly query = new State('');
-  /** A long list shows its first few, then "Show all (N)" (views.md, Scene). */
-  readonly showAllAfter = 5;
+  /** A long list shows its first few, then "Show all (N)" (the Scene panel's rule). */
+  readonly showAllAfter = 8;
   readonly #timers: ReturnType<typeof setTimeout>[] = [];
 
   constructor(

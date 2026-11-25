@@ -5,7 +5,7 @@
  */
 
 // One hover target from every surface, highlight channels and marks, the label-line registry. Follows the draft
-// interaction.md (with events.md's states and selection.md's channel table).
+// the interaction design (with the events design's states and the selection design's channel table).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ResolvedTarget, Target } from './target.js';

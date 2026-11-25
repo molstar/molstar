@@ -1,0 +1,564 @@
+# Composition: a plugin from a spec of features and extensions; a viewer from a spec of views over it
+
+## Intent
+
+The author: "We should still use the 'spec composition', be able to compose a minimal plugin for users that want it",
+"the plugin should be composable", "if people want, they should be able to have their own custom UI easily".
+
+A host composes the **plugin** (headless: what it can load, show and do) from one plain-data spec, and separately the
+**viewer** (the default UI: which panels, tabs, toolbar items and forms) from another. The default composition is the
+app, `apps/struct-viewer`; a minimal plugin loads and draws a structure with nothing optional; a custom UI is written
+over the plugin's models and commands with none of our views. Every feature and every extension can be left out, and
+an extension's UI is a separate entry, so a headless host never loads a view (F-COMPOSE-1…7).
+
+## Precedents
+
+- **The Mol\* plugin engine's spec** (registry entries, behaviors, config, layout): taken, the engine part of a
+  feature is exactly that, composed into one engine spec. Not taken: React components and layout in the spec.
+- **Seq\*'s viewer composition** (a spec function, extensions with a plugin part and a viewer part): taken, the split
+  and `Default…Spec()` functions.
+- **Editor extension manifests** (VS Code's `contributes`: commands, keybindings, views declared before the code
+  loads; activation on first use): taken, lazy extensions with a stub that declares what they contribute.
+
+## Decision
+
+### Two specs, two packages
+
+```ts
+// @molstar/struct-plugin (headless)
+const plugin = await createStructPlugin(spec: StructPluginSpec, options?: StructPluginOptions);
+
+// @molstar/struct-viewer (the default UI)
+const viewer = await createStructViewer(plugin, element: HTMLElement, viewerSpec?: StructViewerSpec);
+```
+
+- **The plugin spec says what the plugin can do**; **the viewer spec says how the default UI shows it**. The viewer
+  reads only `plugin.models` and runs only `plugin.commands`, the same surface a custom UI has: our views are not
+  privileged. Why: a custom UI that is "easy" is one that has everything ours has.
+- **Plain data, ordered lists, nothing resolved by name**: a spec holds the features and extensions themselves, never
+  their ids looked up in a global registry; a default is a fresh value from a function, so a host edits its copy.
+
+### The plugin spec
+
+```ts
+interface StructPluginSpec {
+  features: (StructFeature | LazyStructExtension)[];      // ordered; dependencies first (checked); a lazy built-in
+                                                          // (the sequence feature) by its stub
+  extensions?: (StructExtension | LazyStructExtension)[]; // other packages' features, eager or lazy
+  config?: StructPluginConfigPatch;   // `config.<area>.<item>`: a patch over `DefaultStructPluginConfig()`, every item
+                                      // optional at any depth (bindings, history, presets, session, security, …);
+                                      // ports are options
+  overrides?: Record<string, null | object>;  // by part id: null removes, an object patches
+  finalize?(engine: EnginePluginSpec): EnginePluginSpec;  // the last word on the composed engine spec
+}
+```
+
+### Ports and options: what an instance is given
+
+The spec says what the plugin can do and is plain, shareable data; **the options give one instance its ports**, the
+host's side of every effect ([plugin-context.md](plugin-context.md), Ports). **The plugin's defaults are Node-safe**
+(no DOM: a manual clock, bytes returned, memory storage, no canvas), so `createStructPlugin(spec)` alone works in Node
+and in a browser; the DOM ports are `@molstar/struct-viewer`'s `domPorts()`, which the viewer's hosts and the app pass.
+
+```ts
+interface StructPluginOptions {
+  assets?: AssetManagerProvider;      // fetch, files, archives, held bytes; default: a new DefaultAssetManager per plugin
+  storage?: StructStorage;            // what is kept between visits (persistence.md); default: in memory for the run
+  clock?: StructClock;                // now, frames; default: a manual clock (frames when stepped or asked)
+  files?: StructFileSink;             // saving a file; default: the bytes returned ({ name, bytes })
+  canvas?: CanvasHostFactory;         // default: none (headless); `headlessCanvasHost()` for images in Node
+  policy?: AssetPolicy;               // the read policy (security.md); default: the library's
+  persistKey?: string;                // namespaces storage; one plugin per key on a page (Several plugins)
+}
+
+// @molstar/struct-viewer: the DOM ports (the DOM host's frames, an anchor download, the DOM canvas, key scoping
+// to the viewer's subtree); the app adds `browserStorage()`.
+const ports = domPorts();
+
+// The engine's own factory shape, passed through to it unchanged: one manager serves the engine (transforms,
+// MolViewSpec), the plugin's loads, Seq*'s data store (range reads, its archives) and the session's held assets.
+type AssetManagerProvider = () => {
+  manager: AssetManager;              // @molstar/core/util/assets
+  disposeWithPlugin?: boolean;        // true when omitted; false for a manager shared by several plugins
+};
+```
+
+- **The asset manager is a port, not a feature.** Every read of a URL or a file, by any feature or extension, goes
+  through `plugin`'s one manager (through the engine's for the engine's transforms); none constructs its own. Why: one
+  byte cache, one place for network options (headers, credentials, a proxy, an offline cache), one set of held bytes
+  a `.molsx` save collects (session.md, Assets), and one place a host bounds memory.
+- **The read policy wraps it** ([security.md](security.md)): the plugin wraps the manager given (or its default) in a
+  policy-checking manager whose `resolve` judges every read by its origin, taken from the scope of the load command
+  that runs it; a host passing its own manager passes its policy too (`options.policy`).
+- **A host replaces it** for authenticated or proxied reads, a service worker cache, a test's fixture server, or a
+  manager shared by several plugins on a page (`disposeWithPlugin: false`: the host disposes it). Its conformance
+  suite (`@molstar/core/util/assets-conformance`) is what a host's manager must pass.
+- **Node**: the default manager with Node's `fetch`; tests give a fixture manager that never reaches the network
+  (root `AGENTS.md`, Tests).
+- **Ports are not in a session** and not in the spec: a session saved with one manager opens with another; a spec is
+  the same on every page.
+
+```ts
+// Two viewers on one page sharing one byte cache; the host owns the manager.
+const assets = new DefaultAssetManager();
+const shared: AssetManagerProvider = () => ({ manager: assets, disposeWithPlugin: false });
+const a = await createStructPlugin(DefaultStructPluginSpec(), { assets: shared, persistKey: 'left' });
+const b = await createStructPlugin(DefaultStructPluginSpec(), { assets: shared, persistKey: 'right' });
+
+// A test: fixtures only, headless.
+const plugin = await createStructPlugin(MinimalStructPluginSpec(), { assets: fixtureAssets('1cbs.bcif') });
+```
+
+### A feature
+
+```ts
+interface StructFeature {
+  id: string;                         // 'structure', 'selection', 'measurement', 'snapshots', …
+  title: string;
+  depends?: string[];                 // feature or extension ids that must come first
+  engine?: {                          // what it needs in the wrapped Mol* plugin engine
+    registry?: PluginRegistryEntry[]; // formats, transforms, representations, themes, presets, custom properties
+    behaviors?: PluginSpec.Behavior[];
+    config?: [PluginConfigItem, unknown][];
+  };
+  models?(ctx: StructFeatureContext): Record<string, ReactiveModel>;   // joins plugin.models
+  commands?(ctx: StructFeatureContext): StructCommand[];                // joins plugin.commands
+  groups?: CommandGroup[];
+  settings?: PD.Params;               // a group in plugin.models.settings
+  session?: {                         // the levels and node kinds it owns (session.md)
+    kinds?: SessionKind[];
+    translate?: V5Translator[];       // its part of reading v5 sessions
+  };
+  formats?: StructFormat[];           // file extensions and sniffers it reads (load, drop)
+  presets?: StructPreset[];           // hierarchy and representation presets (presets.md)
+  transformers?: StateTransformer[];  // the transformers it brings, listed: the session language is generated from them
+  targets?: {                         // what targets it reads (selection.md)
+    languages?: QueryLanguageEntry[]; // query languages (MolScript, PyMOL, VMD, Jmol, an extension's); the default and
+                                      // the list are selection.md's configuration
+    keywords?: TargetKeyword[];       // keywords ('ligand', 'water', an extension's)
+  };
+  labels?: LabelProvider[];           // hover label lines (interaction.md)
+  events?: Record<string, EventDeclaration>;   // its events under plugin.events.ext[id] (events.md)
+  properties?: CustomPropertyEntry[]; // custom properties it attaches on demand (scene-model.md)
+  init?(ctx: StructFeatureContext): void | (() => void);  // wiring; returns its disposal
+}
+
+// A command: @molstar/ui's CommandDefinition plus what the plugin needs (commands.md has the semantics). One
+// definition per operation, no operation layer under it; `plugin.api` is generated from these. `CommandDefinition` is
+// generic in its context only and its `run` returns a `CommandResult`: a Struct* command has its own typed `run`, and
+// the plugin adapts it to the manager's result at registration. The base's `view` (open where it lives) is the
+// viewer's, mapped by the viewer spec, never in a plugin definition.
+interface StructCommand<P extends object = object, R = unknown>
+  extends Omit<CommandDefinition<StructCommandContext>, 'run' | 'view'> {
+  run(args: P, ctx: StructCommandContext, signal: AbortSignal): Promise<StructResult<R>>;
+  effect: 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';   // decides undo and concurrency
+                                                                             // (plugin-context.md, Commands and undo)
+  safe?: boolean;                     // may run from a link in a description (security.md); view and read only
+  cancellable?: boolean;              // default true; false says the run cannot stop (reporting.md)
+  reshapesScene?: boolean;            // its result changes the scene's shape (the scene panel re-derives groups)
+  view?: boolean;                     // takes an optional `view` (camera, image commands; plugin-context.md, Views)
+  dryRun?(ctx: StructCommandContext, params: P): Promise<DryRunResult>;  // what would change, changing nothing
+  coalesce?: string;                  // runs with the same key coalesce into one undo step (a drag)
+  needs?: string[];                   // features or extensions the command needs (lazy ones load first)
+  record?: boolean;                   // kept in the record of runs (default true)
+}
+
+// What `engineHook` gets: the engine and a registrar whose registrations are undone with the extension.
+interface StructEngineContext {
+  readonly engine: EnginePluginContext;
+  readonly models: StructModels;
+  readonly registrar: {
+    mvsExtension(extension: MvsExtension): void;
+    registryEntry(entry: PluginRegistryEntry): void;
+    behavior(behavior: EngineBehavior): void;
+    add(dispose: () => void): void;   // anything else, with its undo
+  };
+}
+```
+
+- **Built-in features** are the plugin's own: `core` (always: context, commands, history, log, tasks, settings, the
+  session, the target reader; never removed, a spec without it fails), `data`, `scene`, `structure`, `component`,
+  `representation`, `look`, `annotation`, `selection`, `focus`, `camera`, `measurement`, `superposition`,
+  `trajectory`, `volume`, `particles`, `shape`, `state-tree`, `clipping`, `move`, `animation`, `snapshots`, `export`,
+  `sequence` (Seq\*, lazy), `mvs` (MolViewSpec), `remote-states` (opt-in). Each is exported on its own, so a host
+  imports only what it composes.
+- **A feature's context** (`StructFeatureContext`) gives the models, the commands, the settings, the session, the
+  issue log and the internal engine handle. Built-in features use the engine; it is not on `StructPlugin`'s public
+  surface ([plugin-context.md](plugin-context.md)).
+- **Dependencies** are by id; a missing one fails creation with `struct.compose.missing-dependency` naming the feature
+  and what it needs; a cycle or a duplicate id fails naming both (EC-12). Order in the list is kept; a dependency later
+  in the list is moved before its dependent, with a warning.
+
+### An extension
+
+```ts
+interface StructExtension extends StructFeature {
+  version?: string;                   // written in a session's `requires`
+  engine?: StructFeature['engine'];   // as a feature's
+  engineHook?(ctx: StructEngineContext): void | (() => void);  // the imperative rest, with a registrar that undoes
+  links?: LinkContribution[];         // description links mapped to its commands (markdown.md)
+}
+
+// @molstar/<ext>/struct-viewer: the extension's viewer part.
+interface StructViewerExtension {
+  id: string;                         // the same id as its StructExtension
+  places?: PlaceContribution[];       // into the viewer's places (extensions.md): rows, inspector sections, export
+                                      // sections, Home sections, tabs, the stage pane, overlays, tools, menus, …
+  editors?: EditorContribution[];     // by command, provider, field format or param type (commands.md)
+  forms?: Record<string, CommandFormView>;   // own forms by command id
+  markdown?: MarkdownRendererContribution[]; // inline renderers for descriptions' image form (markdown.md)
+}
+
+interface LazyStructExtension {
+  id: string; title: string;
+  stub: {                             // declared before the code loads
+    commands?: Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>[];
+    owns?: { formats?: string[]; fileExtensions?: string[]; sniff?(head: Uint8Array): boolean;
+             sessionKinds?: string[]; transformers?: string[] };
+  };
+  load(): Promise<StructExtension>;
+  preload?: boolean;
+}
+
+// Marks a stub as lazy in a composition's list (the app's `lazy(stub)`).
+declare function lazy(stub: LazyStructExtension): LazyStructExtension;
+
+// @molstar/<ext>/struct-viewer, lazy: the viewer part loaded when its UI first shows.
+interface LazyStructViewerExtension {
+  id: string;
+  load(): Promise<StructViewerExtension>;
+}
+```
+
+- **Two entries per extension package**: `@molstar/<ext>/struct-plugin` (the `StructExtension`) and
+  `@molstar/<ext>/struct-viewer` (its `StructViewerExtension`). The plugin spec takes the first; the viewer spec the
+  second. A headless host imports only the first; nothing in it imports a view.
+- **An extension is a feature from another package**, the same shape, plus a lazy form. Why one shape: built-ins and
+  extensions are composed, overridden, left out and tested the same way.
+- **Two ways to the engine**: `engine` is the declarative registry part (as a feature's), `engineHook` the imperative
+  escape hatch; [plugin-context.md](plugin-context.md) and [extensions.md](extensions.md) use the same names.
+
+### Lazy features and extensions
+
+- **A stub is enough to compose** (F-COMPOSE-5): its commands are listed in the menu (greyed until loaded only if
+  `when` needs the code), keys bind to them, files with its extensions are routed to it, session kinds it owns are
+  known.
+- **First use loads it**: a run of one of its commands, a file it owns, a session naming its kinds (EC-54, EC-140), a
+  view of its tab. The load is a task in the status column; when it lands, what it brings is checked against the stub
+  (a command or kind it did not declare fails the load), then the call that triggered it is replayed.
+- **A failed load is all or nothing** (EC-220): the stub stays, the call returns `unavailable` with "`<id>` could not
+  load: <message>", a later call retries; a chunk that 404s after a deploy says "A newer version is available:
+  reload".
+- `preload: true` loads it after `ready`, idle.
+
+### The default and the minimal spec
+
+```ts
+export function DefaultStructPluginSpec(): StructPluginSpec {
+  return {
+    features: [
+      Core, Data, Scene, Structure, Component, Representation, Look, Annotation, Selection, Focus, Camera,
+      Measurement, Superposition, Trajectory, Volume, Particles, Shape, StateTree, Clipping, Move, Animation,
+      Snapshots, Export, Mvs, LazySequence,
+    ],
+    extensions: [],
+    config: DefaultStructPluginConfig(),
+  };
+}
+
+// Loads mmCIF and BinaryCIF, two presets, no extension, no sequence view, no snapshots, no measurements; targets
+// read MolScript only (the default composition adds PyMOL, VMD and Jmol, PyMOL the default: selection.md).
+export function MinimalStructPluginSpec(): StructPluginSpec {
+  return {
+    features: [
+      Core,                                                   // the target reader with MolScript
+      Data.with({ formats: [MmcifFormat, BcifFormat], sources: ['url', 'data'] }),
+      Scene,
+      Structure.with({ presets: [CartoonPreset, BallAndStickPreset] }),
+      Representation.with({ types: ['cartoon', 'ball-and-stick'] }),
+      Camera,
+    ],
+  };
+}
+```
+
+- **`Feature.with(options)`** returns a new feature narrowed by its own options (formats, presets, representation
+  types); a feature's options are its PD params, checked.
+- The minimal plugin draws a structure, runs its commands, undoes and saves a session of what it has; a session
+  naming kinds it lacks opens with placeholders and warnings (EC-141).
+
+### The viewer spec
+
+```ts
+interface StructViewerSpec {
+  layout?: { mode?: 'auto' | 'desktop' | 'compact' | 'embedded'; start?: string; tabs?: Record<string, { dock?: string; order?: number }> };
+  theme?: 'light' | 'dark' | 'auto';
+  splash?: boolean;                   // the glass empty mark (the only splash); the URL's `splash=off` its only value
+  tabs: ViewerTab[];                  // Home, Scene, Selection, Snapshots, History, Settings, Help, …
+  cards: ViewerCard[];                // Export, Canvas, Story, Animation, …
+  toolbar: ToolbarItem[];             // command ids, grouped, with a face or a menu
+  sections: SlotContribution[];       // into the closed slots below
+  rows: RowContribution[];            // parts of scene-tree rows, by node kind
+  editors: EditorContribution[];      // the one editor registry: by command, provider, field format, param type (commands.md)
+  extensions?: (StructViewerExtension | LazyStructViewerExtension)[];
+  overrides?: Record<string, null | object>;       // by part id
+}
+```
+
+- **Closed slots** an extension's viewer part adds to: `home.import` (a load action in Home's one list of wells),
+  `export` (a section of the Export
+  card), `export.image` (a picture exporter), `selection` (a section of the Selection tab: measurements,
+  superposition, clipping, move), `canvas` (a section of the Canvas card), `animation`, `settings`, `inspector:<kind>`
+  (a section of the inspector for a node kind), `scene.row:<kind>` (a part of a scene-tree row: an eye, a badge, a
+  value), `scene.other` (a row under a structure's "Other" group), `selection-bar` (an action), `node-menu:<kind>`,
+  `toolbar.canvas`. **Tabs and cards** may be added by an extension (a console tab, a conditional tab shown only while
+  its data is loaded, EC-209, a plot card). Why closed slots: the default UI stays laid out by us; an extension never
+  places a button where nothing expects one.
+- **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.selection`, `anvil.row.membrane`); `overrides` removes
+  (`null`) or patches any by id; an override of an id nobody registers fails creation naming it (EC-221), except a
+  part of a lazy extension, checked against its stub.
+- **Every view takes the plugin** and reads its models, runs its commands; none reaches the engine. The shell's own
+  navigation is commands too: a rail press, Back, Pop out and Dock run `view.*` ([commands.md](commands.md)), so a
+  host's own rail does the same.
+- **Layout modes**: `auto` is desktop or compact by width (`viewerSpec.layout.compactBelowPx`); `embedded` is only
+  the host's option (or the app's URL option), never picked by size.
+
+### A custom UI
+
+A host writes its own panel over the plugin with any framework; the default viewer is optional, or partly replaced by
+overrides.
+
+```ts
+export async function exampleCustomUi() {
+  const plugin = await createStructPlugin(MinimalStructPluginSpec(), domPorts());
+  await plugin.attachCanvas(domCanvasHost(myCanvasElement)); // a StructView ('main'), before the first load
+
+  // The host's own list of structures with eyes, no @molstar/struct-viewer.
+  const list = document.getElementById('structures');
+  plugin.models.scene.roots.subscribe((roots) => {
+    const structures = roots.filter((n) => n.kind === 'structure');
+    list?.replaceChildren(
+      ...structures.map((s) => {
+        const row = document.createElement('label');
+        const eye = Object.assign(document.createElement('input'), { type: 'checkbox', checked: s.visible });
+        eye.onchange = () => plugin.commands.run('scene.set-visibility', { node: s.id, visible: eye.checked });
+        row.append(eye, s.label);
+        return row;
+      }),
+    );
+  });
+  await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] });
+
+  // Or keep the default viewer and replace one part.
+  await createStructViewer(plugin, el, {
+    ...DefaultStructViewerSpec(),
+    overrides: { 'core.tab.snapshots': null, 'core.toolbar.xr': null },
+    tabs: [
+      ...DefaultStructViewerSpec().tabs,
+      { id: 'host.tab.notes', title: 'Notes', icon: 'pencil', view: domView(NotesView) },
+    ],
+  });
+}
+```
+
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/composition.ts`, with the
+examples above.
+
+### Sessions and what is composed
+
+- A session's node kinds are namespaced by their owner (a feature or an extension id, [session.md](session.md)).
+  Opening one: kinds of a lazy owner load it first (EC-140); kinds no composed owner declares become placeholders,
+  the session opens with a warning counting them and naming the owners missing (EC-141); a session where nothing can
+  be made fails, the scene unchanged (EC-142).
+- Saving writes only what the composition has; a placeholder is written back unchanged, so a session opened in a
+  minimal plugin and saved again loses nothing.
+
+### Several plugins on one page
+
+- Each plugin has its own engine, command manager, keymap, languages, models (F-API-7, EC-240); the engine's few
+  process-wide parts are listed in plugin-context.md (Lifetime). Keys go to the viewer that holds the focus (the
+  viewer's key scoping).
+- **A persistence key** (preferences, kept layout, light restore) is per plugin; a second plugin with a key in use is
+  refused at creation, and creating two at once cannot both take it.
+- Live graphics contexts are bounded per page; one out of view is released and restored when seen again (the
+  viewer's, EC-247).
+
+### Creation and disposal
+
+1. Check the spec (ids, dependencies, options, overrides of the plugin's parts).
+2. Compose the engine spec: base → features (in order) → extensions → `finalize`; conflicting registry entries fail
+   naming each.
+3. Create the engine (headless; no canvas until one is attached).
+4. Make the models, then the commands; activate extensions (lazy ones as stubs).
+5. `ready`; the plugin settles.
+6. The viewer (page only): mount the stage and the canvas, the shell, the views; check the viewer's overrides and the
+   keybindings; `ready`.
+
+Disposal runs it backwards. A creation that fails half way disposes what it made (the persistence key freed, the shell
+removed) before it rejects (EC-241).
+
+### Tests share one composition
+
+- **`testStructPlugin(options?)`** (`@molstar/struct-plugin/testing`): the minimal spec plus what a test names,
+  Node-safe ports, a fixture asset manager that never reaches the network, a manual clock; every package's tests and
+  every extension's use it, never a hand-built plugin.
+- **One plugin per test file in the quick lane**: headless twins and command tests in a file share one plugin made in
+  `beforeAll`, reset between tests by `session.clear` (one command, no rebuild); a test that needs a fresh plugin says
+  why. Why: a plugin per test is slow by waste (root `AGENTS.md`, Tests).
+- **The app's composition is tested**: `apps/struct-viewer/src/compose.ts` exports the plugin spec, the options and the
+  viewer spec the page uses; a medium-lane test creates them headless (the viewer with jsdom), loads a fixture, and
+  checks every extension's stub against its loaded extension; a smoke test runs the built app in a browser (heavy).
+
+### The app: the composition root
+
+```ts
+// --- apps/struct-viewer/src/index.ts (the spec, options and viewer spec come from compose.ts, tested headless) ---
+
+declare function readUrlOptions(search: string): {
+  config: StructPluginConfigPatch;
+  ui: { embedded: boolean; restore: boolean };
+};
+declare function runUrlLoads(plugin: Awaited<ReturnType<typeof createStructPlugin>>, search: string): Promise<boolean>;
+declare const AnvilStructExtension: StructExtension;
+declare const AssemblySymmetryStructExtension: StructExtension;
+declare const InteractionsStructExtension: StructExtension;
+declare const WwpdbStructExtension: StructExtension;
+declare const PdbeStructExtension: StructExtension;
+declare const RcsbStructExtension: StructExtension;
+declare const BondOrdersStructExtension: StructExtension;
+declare const GeoExportStructExtension: StructExtension;
+declare const ModelExportStructExtension: StructExtension;
+declare const ZenodoStructExtension: StructExtension;
+declare const SbNcbrStructExtension: StructExtension;
+declare const G3dStructExtension: StructExtension;
+declare const CommandLanguageStructExtensionStub: LazyStructExtension;
+declare const ModelArchiveStructExtensionStub: LazyStructExtension;
+declare const VolsegStructExtensionStub: LazyStructExtension;
+declare const KinemageStructExtensionStub: LazyStructExtension;
+declare const VideoExportStructExtensionStub: LazyStructExtension;
+
+export async function exampleApp() {
+  const urlOptions = readUrlOptions(location.search); // F-URL-2, F-URL-3: invalid values ignored, logged once
+  const plugin = await createStructPlugin(
+    {
+      ...DefaultStructPluginSpec(),
+      extensions: [
+        AnvilStructExtension,
+        AssemblySymmetryStructExtension,
+        InteractionsStructExtension,
+        WwpdbStructExtension,
+        PdbeStructExtension,
+        RcsbStructExtension,
+        BondOrdersStructExtension,
+        GeoExportStructExtension,
+        ModelExportStructExtension,
+        ZenodoStructExtension,
+        SbNcbrStructExtension,
+        G3dStructExtension,
+        // the five lazy ones (large bundles; extensions.md), measured in the extension host's slice:
+        lazy(CommandLanguageStructExtensionStub),
+        lazy(ModelArchiveStructExtensionStub),
+        lazy(VolsegStructExtensionStub),
+        lazy(KinemageStructExtensionStub),
+        lazy(VideoExportStructExtensionStub),
+      ],
+      config: { ...DefaultStructPluginConfig(), ...urlOptions.config },
+    },
+    {
+      ...domPorts(), // the DOM clock, download, canvas host and key scoping
+      storage: browserStorage(), // the app keeps settings, keymap, layout; the library does not
+      persistKey: 'struct-viewer',
+    },
+  );
+  const app = document.getElementById('app');
+  if (!app) return;
+  const viewer = await createStructViewer(plugin, app, {
+    ...DefaultStructViewerSpec(),
+    extensions: DefaultStructViewerExtensions(), // the viewer parts of the same extensions, lazy
+    layout: { mode: urlOptions.ui.embedded ? 'embedded' : 'auto' },
+  });
+  const loadedFromUrl = await runUrlLoads(plugin, location.search); // F-URL-1: after ready, in a fixed order, origin 'url'
+  if (!loadedFromUrl && urlOptions.ui.restore) await plugin.commands.run('session.restore-light');
+  (window as unknown as { molstar: object }).molstar = { plugin, viewer };
+}
+```
+
+- The app is a composition, never a place for features: anything it does a host can do with the same calls.
+- **The custom element** `<struct-viewer>` (F-API-6, in `@molstar/struct-viewer`): the default composition, a `spec`
+  property, `theme`, `entry` attributes, a `ready` promise and an `error` event; a changed spec remakes it, moving it
+  in the page keeps it (EC-245).
+
+## Defaults
+
+What is drawn is the default viewer's ([views.md](views.md)); composition adds no part of its own. The default
+composition is the app; with no viewer spec, `createStructViewer` uses `DefaultStructViewerSpec()`.
+
+**Mock**: `Struct*/Viewer/Design/Mocks/Composition` — the same plugin under three compositions side by side: the
+default viewer, the minimal plugin with the default viewer (fewer tabs, no extension rows), and a host's custom panel
+over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composition.
+
+## Configuration
+
+| Item | Default | Why | Alternatives |
+|---|---|---|---|
+| `features` | `DefaultStructPluginSpec().features` | everything built in | `MinimalStructPluginSpec()` |
+| `extensions` | none in the library; the app's list in the app | the library promises nothing an app did not compose | — |
+| `config` | `DefaultStructPluginConfig()`: every `config.<area>.<item>` row of the drafts | read by creation, the URL and Settings alike | a host's patch |
+| `options.assets` | a new `DefaultAssetManager` per plugin, disposed with it | one cache, one place for network options | a host's manager, shared with `disposeWithPlugin: false` |
+| `options.storage` | in memory for the run | a library keeps nothing unless asked | `browserStorage()` (the app's), a host's store |
+| `options.clock`, `options.files`, `options.canvas` | Node-safe: a manual clock, bytes returned, no canvas | the plugin is headless | `domPorts()` (`@molstar/struct-viewer`) |
+| `viewerSpec.layout.mode` | `auto` (desktop or compact by width, below `viewerSpec.layout.compactBelowPx`) | one layout for any width; embedding is the host's decision, not the width's | `desktop`, `compact`, `embedded` (the host's option only) |
+| `viewerSpec.splash` | on (the glass mark) | the only splash | off (the URL's `splash=off`) |
+| the app's lazy extensions | the five with large bundles: command language, Model Archive, volume and segmentation, kinemage, video export | parity with a small first load | any extension eager or lazy (`lazy(stub)` in the app's list) |
+| `LazyStructExtension.preload` | off | a chunk is loaded when used | on, per extension |
+
+## Rejected alternatives
+
+- **One spec for plugin and UI**: a headless host would carry the UI's entries and imports.
+- **Features registered by name in a global registry**: two plugins on a page would share it; a spec would not say
+  what it contains.
+- **Open slots** (an extension places a view anywhere by a selector): the default UI could not be laid out or tested.
+- **The engine on the public surface**: hosts would depend on it and it could never be replaced
+  ([plugin-context.md](plugin-context.md)).
+- **A removable `core`**: every feature needs the context, commands, history and the target reader; a spec without
+  it could make nothing.
+- **`<molstar-viewer>` as the element's name**: kept for a later umbrella element over every module's viewer.
+
+## Consequences
+
+- Each built-in feature is its own module and export of `@molstar/struct-plugin`; each view module of
+  `@molstar/struct-viewer` imports only the plugin's public surface (a lint rule).
+- Each extension package gains `src/struct-plugin.ts` and `src/struct-viewer.tsx` entries in place of today's viewer
+  entries ([extensions.md](extensions.md)).
+- Tests (Tests share one composition): the minimal and default compositions created headless, every feature left
+  out once (the rest still creates), every lazy stub checked against its loaded extension, a session saved by the
+  default opened by the minimal and saved again unchanged, the app's `compose.ts`.
+- Edge cases covered: EC-11, EC-12, EC-54, EC-57, EC-140…142, EC-202, EC-209, EC-220…222, EC-240…245.
+
+## Tensions
+
+- **Feature granularity**: one feature per area (about 25) keeps the minimal plugin small; finer (per representation
+  type, per format) is done by `Feature.with(options)`, not by more features.
+- **Extensions that have no UI today** need only a plugin part; every planned extension is in the first version, those
+  with no UI today in a late slice of their own ([extensions.md](extensions.md)).
+- **Closed slots vs an extension's need**: a new slot is a change of the viewer's spec, asked for by an extension's
+  design, not added by the extension.
+
+## Self-check
+
+The claim: everything is composable, and our UI has no more than a custom one. Negated: some part of the default UI
+needs something the plugin does not expose (the engine, an internal model). The negated world would show as a view
+importing beyond the public surface; the lint rule and a custom-UI story built only on the public surface are the
+check. Built: nothing yet; planned for the first slice (the minimal composition and the custom-UI story).
+
+## In the specs
+
+| Decision | Where |
+|---|---|
+| The plugin spec, features, extensions, lazy stubs | plugin › Composition |
+| Dependencies, ids, overrides of plugin parts | plugin › Composition › Parts |
+| Creation and disposal order | plugin › Lifecycle |
+| Several plugins on a page, persistence keys | plugin › Lifecycle › Several plugins |
+| The viewer spec, closed slots, viewer parts | viewer › Composition |
+| The custom element | viewer › Element |
+| The app as the composition root | design-only: the app has no spec; its README says what it composes |

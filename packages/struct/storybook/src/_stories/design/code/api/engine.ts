@@ -6,7 +6,7 @@
 
 // The wrapped Mol* plugin engine's types, opaque: the storybook package depends on no engine package, and the public
 // API names these only where an extension or a feature reaches the engine (the `engine` entry and `engineHook`), or
-// behind the `loci` entry. Follows the drafts plugin-context.md and composition.md (Guardrail 1: the engine is
+// behind the `loci` entry. Follows the plugin-context design and the composition design (Guardrail 1: the engine is
 // private).
 
 /** An engine registry entry: a format, transform, representation, theme, preset or custom property provider. */

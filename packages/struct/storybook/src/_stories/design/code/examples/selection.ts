@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft selection.md's code mocks: text and data as one target, a named selection, an event's target passed back,
+// The the selection design's code mocks: text and data as one target, a named selection, an event's target passed back,
 // Loci from the `loci` entry. `../api/index.js` stands for `@molstar/struct-plugin` and its `/loci` entry.
 
 import { type StructPlugin, type Target, toLoci } from '../api/index.js';

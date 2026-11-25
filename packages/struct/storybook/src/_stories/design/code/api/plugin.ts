@@ -5,7 +5,7 @@
  */
 
 // `StructPlugin` over the wrapped engine: the object, its ports, views, settle and lifetime; the testing entry. Follows
-// the drafts plugin-context.md and composition.md (Ports and options, Tests share one composition).
+// the plugin-context design and the composition design (Ports and options, Tests share one composition).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { AssetManager } from '@molstar/core/util/assets';
@@ -124,7 +124,7 @@ export interface StructPlugin {
   readonly models: StructModels;
   /** What happened; models are what is. */
   readonly events: StructEvents;
-  /** Read text into targets, resolve them, print them back (selection.md). */
+  /** Read text into targets, resolve them, print them back (the selection design). */
   readonly targets: TargetReader;
   on<K extends StructEventKind>(kind: K, fn: (e: EventOf<K>) => void, filter?: EventFilter): () => void;
   /** What composition and loading reported. */

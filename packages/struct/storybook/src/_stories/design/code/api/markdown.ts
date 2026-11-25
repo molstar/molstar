@@ -5,7 +5,7 @@
  */
 
 // Descriptions in the engine's Markdown dialect: every link read through the link table to a command (origin `link`),
-// images and audio through the policy, extensions' links. Follows the draft markdown.md (with security.md, Links).
+// images and audio through the policy, extensions' links. Follows the markdown design (with the security design, Links).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { StructCommandContext } from './commands.js';

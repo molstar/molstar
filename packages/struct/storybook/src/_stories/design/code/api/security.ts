@@ -5,11 +5,11 @@
  */
 
 // Every read judged by its origin through a policy on the assets port; the read is checked before a press. Follows
-// the draft security.md (with composition.md, Ports and options).
+// the security design (with the composition design, Ports and options).
 
 import type { AssetManager } from '@molstar/core/util/assets';
 
-/** Who asked for a read (or a command run): commands.md's `RunOptions.origin`. */
+/** Who asked for a read (or a command run): the commands design's `RunOptions.origin`. */
 export type StructOrigin = 'person' | 'host' | 'url' | 'file' | 'link' | 'script';
 
 /** The origins a read is judged by; `script` reads as `person` (the person typed it). */
@@ -31,7 +31,7 @@ export interface StructSecurityPolicy {
   unknownHosts: 'ask' | 'refuse' | 'allow';
 }
 
-/** A host's defaults (security.md, Defaults by host): one policy per origin. */
+/** A host's defaults (the security design, Defaults by host): one policy per origin. */
 export type HostSecurityDefaults = Readonly<Record<ReadOrigin, StructSecurityPolicy>>;
 
 /** `options.policy`: the read policy the plugin wraps the assets port's manager in. */

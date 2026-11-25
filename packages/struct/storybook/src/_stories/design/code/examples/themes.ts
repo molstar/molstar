@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The draft themes.md's code mocks: color by a theme, the palette, a color and a transparency over targets (layers),
+// The the themes design's code mocks: color by a theme, the palette, a color and a transparency over targets (layers),
 // painted previews headless. `../api/index.js` stands for `@molstar/struct-plugin`.
 
 import type { StructPlugin } from '../api/index.js';

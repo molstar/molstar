@@ -5,9 +5,9 @@
  */
 
 // The plugin spec's configuration: every `config.<area>.<item>` row of the drafts' Configuration tables, its default in
-// the doc comment. Follows the drafts' tables: plugin-context.md, commands.md, composition.md, events.md,
-// interaction.md, selection.md, scene-model.md, themes.md, presets.md, session.md, formats.md, canvas.md,
-// reporting.md, security.md, persistence.md, markdown.md, views.md (its `config.*` rows), ux-principles.md.
+// the doc comment. Follows the drafts' tables: the plugin-context design, the commands design, the composition design, the events design,
+// the interaction design, the selection design, the scene-model design, the themes design, the presets design, the session design, the formats design, the canvas design,
+// the reporting design, the security design, the persistence design, the markdown design, the views design (its `config.*` rows), the ux-principles design.
 
 import type { HostSecurityDefaults } from './security.js';
 import type { Granularity, QueryLanguage } from './target.js';
@@ -59,7 +59,7 @@ export interface StructPluginConfig {
   };
   /** The host's key layer over the commands' defaults; `null` removes a key. Default none. */
   keybindings: Readonly<Record<string, string | readonly string[] | null>>;
-  /** The interaction matrix (ux-principles.md), keyed by surface, gesture, modifiers and click mode. */
+  /** The interaction matrix (the ux-principles design), keyed by surface, gesture, modifiers and click mode. */
   bindings: Bindings;
   events: {
     /** 'immediate': each click runs at once, then the double. */
@@ -385,7 +385,7 @@ export interface StructPluginConfig {
     };
   };
   security: {
-    /** The app's, the embedding's, Node's defaults: security.md's Defaults by host, one policy per origin. */
+    /** The app's, the embedding's, Node's defaults: the security design's Defaults by host, one policy per origin. */
     app: HostSecurityDefaults;
     embedded: HostSecurityDefaults;
     node: HostSecurityDefaults;
@@ -403,7 +403,7 @@ export interface StructPluginConfig {
     };
     /** 16 MB. */
     dataUrlMaxBytes: number;
-    /** The bounds table (security.md, Bounds), refused before allocating. */
+    /** The bounds table (the security design, Bounds), refused before allocating. */
     bounds: Readonly<Record<string, number>>;
     /** The commands flagged `safe`; narrower per host. */
     linkCommands: readonly string[] | 'safe';
@@ -427,7 +427,7 @@ export interface StructPluginConfig {
     debounceMs: number;
   };
   markdown: {
-    /** The link table (markdown.md); narrower only. */
+    /** The link table (the markdown design); narrower only. */
     links: readonly string[] | 'table';
     /** 32. */
     maxImages: number;
@@ -444,7 +444,7 @@ export interface StructPluginConfig {
 
 export type PaletteName = 'default' | 'standard' | 'colorblind' | (string & {});
 
-/** The session's levels (session.md), by name; `camera` is the `view` level's cameras. */
+/** The session's levels (the session design), by name; `camera` is the `view` level's cameras. */
 export type SessionLevelName = 'data' | 'scene' | 'behaviors' | 'sequences' | 'selections' | 'camera';
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */

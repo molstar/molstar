@@ -36,8 +36,8 @@
 - [x] the first extensions' mocks: Model Archive, Command language (1d01ce3f2)
 
 <!-- Gate 0 -->
-- [ ] the gate sheet, `gate-0.md`, answered by the author
-- [ ] the code mocks: the public API as types and every draft's code examples, type-checked (`design/code/`)
-- [ ] GATE 0: the drafts agreed into `design/`, with their mocks (the author's words in the tick's commit)
+- [x] the gate sheet, `gate-0.md`, answered by the author (9a5c19d48)
+- [x] the code mocks: the public API as types and every draft's code examples, type-checked (`design/code/`) (fc304f8a2)
+- [x] GATE 0: the drafts agreed into `design/`, with their mocks (the author's words in the tick's commit) (this commit)
 - [ ] the slicing plan drafted as the next work
 - [ ] FINALIZE: reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line
