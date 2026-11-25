@@ -126,6 +126,41 @@ describe('the runner', () => {
     });
   });
 
+  it('history.go to the latest step is refused (`struct.history.latest`)', async () => {
+    await plugin.commands.run('test.add', { label: 'a' });
+    const [latest] = plugin.models.history.steps.value;
+    expect(await plugin.commands.run('history.go', { step: latest.id })).toMatchObject({
+      ok: false,
+      detail: { code: 'struct.history.latest' },
+    });
+  });
+
+  it('EC-133: a change outside commands makes the earlier steps unsafe (`struct.history.unsafe`)', async () => {
+    await plugin.commands.run('test.add', { label: 'a' });
+    plugin.models.history.invalidate('An extension changed the data');
+    expect(await plugin.commands.run('history.undo')).toMatchObject({
+      ok: false,
+      code: 'blocked',
+      detail: { code: 'struct.history.unsafe' },
+      message: 'An extension changed the data',
+    });
+  });
+
+  it('an undo past `config.history.applyBudgetMs` is said (`struct.history.slow-step`)', async () => {
+    const slow = (await testStructPlugin({
+      features: [testFeature()],
+      config: { history: { applyBudgetMs: -1 } },
+    })) as StructPluginInternals;
+    try {
+      await slow.commands.run('test.bump', { by: 1 });
+      await slow.commands.run('history.undo');
+      slow.log.model.flush();
+      expect(slow.log.entries.value.map((e) => e.code)).toContain('struct.history.slow-step');
+    } finally {
+      slow.dispose();
+    }
+  });
+
   it('EC-131: a step past `config.history.limit` is too old to undo', async () => {
     const small = (await testStructPlugin({
       features: [testFeature()],

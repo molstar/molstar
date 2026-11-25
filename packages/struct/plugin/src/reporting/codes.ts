@@ -139,11 +139,6 @@ export const CommandCodes = {
     message: '"{id}" needs {needs}',
     when: 'a need of the command is not composed (`data`: the needs)',
   },
-  'struct.command.confirm-required': {
-    class: 'invalid',
-    message: '{what} would be lost: run again with `confirm`',
-    when: 'a destructive run without its args’ `confirm` (on the `confirm` field)',
-  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** Undo and redo (plugin › History). */

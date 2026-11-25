@@ -5,7 +5,8 @@
  */
 
 // `@molstar/struct-plugin`: the headless plugin's public surface (plugin › The plugin). The testing entry is
-// `@molstar/struct-plugin/testing`.
+// `@molstar/struct-plugin/testing`; the Node renderer's canvas host `@molstar/struct-plugin/engine/canvas-host`
+// (`headlessCanvasHost`), apart so a browser bundle never resolves the native modules.
 
 export { defineCommands } from './commands/types.js';
 export type {
@@ -43,7 +44,6 @@ export {
   type StructPluginConfig,
   type StructPluginConfigPatch,
 } from './config.js';
-export { headlessCanvasHost } from './engine/canvas-host.js';
 export type { CanvasHost } from './engine/canvas-host.js';
 export type { PendingWork, SettleOptions, SettleResult } from './engine/settle.js';
 export { createStructPlugin, type StructPlugin, type StructPluginOptions, type StructView } from './plugin.js';

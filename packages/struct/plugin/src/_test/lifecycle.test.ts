@@ -107,6 +107,7 @@ describe('createStructPlugin and dispose', () => {
       const r = await plugin.settle({ timeoutMs: 30, onTimeout: 'resolve' });
       expect(r.settled).toBe(false);
       expect(r.pending).toContainEqual({ kind: 'command', label: 'test.slow' });
+      await expect(plugin.settle({ timeoutMs: 30 })).rejects.toMatchObject({ code: 'struct.plugin.settle-timeout' });
       ac.abort();
       await running;
       expect((await plugin.settle()).settled).toBe(true);
