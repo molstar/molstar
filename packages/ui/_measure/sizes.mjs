@@ -67,7 +67,11 @@ function contributors(meta, depth) {
   const groups = new Map();
   for (const k of loaded(meta))
     for (const [file, v] of Object.entries(meta.outputs[k].inputs)) {
-      const key = file.replace(/^packages\//, '').split('/').slice(0, depth).join('/');
+      const key = file
+        .replace(/^packages\//, '')
+        .split('/')
+        .slice(0, depth)
+        .join('/');
       groups.set(key, (groups.get(key) ?? 0) + v.bytesInOutput);
     }
   return [...groups].sort((a, b) => b[1] - a[1]);
