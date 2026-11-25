@@ -28,6 +28,11 @@ export function inLane(effect: CommandEffect): boolean {
   return effect === 'commit' || effect === 'output' || effect === 'history';
 }
 
+/** Takes the lane: a lane run that is not a group's (commands §4.6, `group`). */
+function holds(e: Pick<RunEntry<unknown>, 'effect' | 'within'>): boolean {
+  return inLane(e.effect) && !e.within;
+}
+
 /** Waits for a queued run's turn: true when it comes, false when `signal` aborts first. */
 export function waitTurn(turn: Promise<void>, signal: AbortSignal): Promise<boolean> {
   if (signal.aborted) return Promise.resolve(false);
@@ -53,6 +58,8 @@ export interface RunEntry<Ctx> {
   readonly invocation?: unknown;
   /** The signal its `run` gets: a run asked for with it comes from inside this one (commands §4.7, nested runs). */
   readonly signal?: AbortSignal;
+  /** The group it runs in (commands §4.6, `group`): it passes the lane, never waits for it, and never holds it. */
+  readonly within?: object;
   status: 'queued' | 'running';
   cancelling: boolean;
   progress?: CommandRun<Ctx>['progress'];
@@ -77,9 +84,9 @@ export class RunQueue<Ctx> {
   get running(): ReadonlyState<CommandRun<Ctx> | undefined> {
     return this.#running.asReadonly;
   }
-  /** The run holding the lane, or the first waiting for it. */
+  /** The run holding the lane, or the first waiting for it; a group's runs pass the lane and are never its head. */
   get laneHead(): RunEntry<Ctx> | undefined {
-    return this.#entries.find((e) => inLane(e.effect));
+    return this.#entries.find(holds);
   }
   get entries(): readonly RunEntry<Ctx>[] {
     return this.#entries;
@@ -91,7 +98,7 @@ export class RunQueue<Ctx> {
     const turn = new Promise<void>((r) => {
       start = r;
     });
-    const waits = inLane(init.effect) && !!this.laneHead;
+    const waits = holds(init) && !!this.laneHead;
     const entry: Entry<Ctx> = {
       ...init,
       id: this.#nextId++,
@@ -124,7 +131,7 @@ export class RunQueue<Ctx> {
   remove(entry: RunEntry<Ctx>): void {
     if (!this.#entries.includes(entry as Entry<Ctx>)) return;
     this.#entries = this.#entries.filter((e) => e !== entry);
-    const head = this.#entries.find((e) => inLane(e.effect));
+    const head = this.#entries.find(holds);
     if (head && head.status === 'queued') {
       head.status = 'running';
       head.start();
@@ -133,6 +140,7 @@ export class RunQueue<Ctx> {
   }
 
   #publish(): void {
+    const lane = this.#entries.find((e) => holds(e) && e.status === 'running');
     const views = this.#entries.map(
       (e): CommandRun<Ctx> => ({
         command: e.command,
@@ -143,7 +151,7 @@ export class RunQueue<Ctx> {
         ...(e.progress ? { progress: e.progress } : {}),
       }),
     );
-    const head = views.find((v) => inLane(v.effect) && v.status === 'running');
+    const head = lane && views[this.#entries.indexOf(lane)];
     const prev = this.#running.value;
     batch(() => {
       this.#runs.set(views);

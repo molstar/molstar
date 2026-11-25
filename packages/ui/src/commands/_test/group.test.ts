@@ -1,0 +1,334 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Several runs as one step: `group` (commands §4.6) and the lane it takes (§4.7).
+
+import { describe, expect, it } from 'vitest';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { State } from '@molstar/core/reactive';
+import { CommandManager } from '../manager.js';
+import type {
+  CommandDefinition,
+  CommandEffect,
+  CommandGroupHooks,
+  CommandOutcome,
+  CommandResult,
+  CommandRunOptions,
+} from '../types.js';
+
+interface Ctx {
+  log: string[];
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+function make(commands: CommandDefinition<Ctx>[] = [], groupHooks?: CommandGroupHooks) {
+  const context = new State<Ctx>({ log: [] });
+  const manager = new CommandManager<Ctx>({
+    context: context.asReadonly,
+    formats: { get: () => undefined },
+    ...(groupHooks ? { groupHooks } : {}),
+  });
+  const outcomes: CommandOutcome<Ctx>[] = [];
+  manager.outcomes.subscribe((o) => outcomes.push(o));
+  const log = context.value.log;
+  const write = (line: string) => log.push(line);
+  const step = (id: string, effect: CommandEffect = 'commit', result: CommandResult = {}): CommandDefinition<Ctx> => ({
+    id,
+    title: id,
+    category: 'T',
+    effect,
+    run: () => {
+      write(id);
+      return result;
+    },
+  });
+  manager.register([
+    step('t.a', 'commit', { changed: true }),
+    step('t.b', 'commit', { changed: false }),
+    step('t.view', 'view'),
+    step('t.undo', 'history'),
+    {
+      id: 't.fail',
+      title: 'Fail',
+      category: 'T',
+      run: () => {
+        write('t.fail');
+        throw new Error('It broke.');
+      },
+    },
+    ...commands,
+  ]);
+  return { manager, outcomes, log, write };
+}
+
+/** Hooks that write what they are asked. */
+function hooks(write: (line: string) => void): CommandGroupHooks {
+  return {
+    begin: (label) => write(`begin ${label}`),
+    commit: () => write('commit'),
+    rollback: () => write('rollback'),
+  };
+}
+
+/** A command that waits for `finish()`, honoring its signal. */
+function gated(id: string, write: (line: string) => void, effect: CommandEffect = 'commit') {
+  let finish = () => {};
+  const command: CommandDefinition<Ctx> = {
+    id,
+    title: id,
+    category: 'T',
+    effect,
+    run: (_a, _c, signal) =>
+      new Promise<CommandResult>((resolve, reject) => {
+        write(`start ${id}`);
+        finish = () => resolve({});
+        signal.addEventListener('abort', () => reject(new Error('aborted')));
+      }),
+  };
+  return { command, finish: () => finish() };
+}
+
+describe('group(label, fn, hooks?, options?)', () => {
+  it('takes the lane as one commit run titled label', async () => {
+    const { manager, write, log } = make();
+    let release = () => {};
+    const g = manager.group(
+      'Preset',
+      async ({ run }) => {
+        await new Promise<void>((r) => {
+          release = r;
+        });
+        await run('t.a');
+      },
+      hooks(write),
+    );
+    await tick();
+    expect(manager.runs.value).toMatchObject([{ command: { title: 'Preset' }, effect: 'commit', status: 'running' }]);
+    expect(manager.running.value?.command.title).toBe('Preset');
+    // A host's lane run queues behind it; the menu refuses a lane command with the group's title.
+    const queued = manager.run('t.b');
+    await tick();
+    expect(manager.runs.value.map((r) => r.status)).toEqual(['running', 'queued']);
+    expect(manager.open('t.b')).toEqual({ kind: 'blocked', reason: 'Preset is still running.' });
+    release();
+    expect(await g).toMatchObject({ ok: true });
+    await queued;
+    expect(log).toEqual(['begin Preset', 't.a', 'commit', 't.b']);
+  });
+
+  it("its bound run passes the group's lane inline, never queued behind it", async () => {
+    const { manager, log, write } = make();
+    const r = await manager.group(
+      'Two',
+      async ({ run }) => {
+        const a = await run('t.a');
+        const b = await run('t.b');
+        return [a.ok, b.ok];
+      },
+      hooks(write),
+    );
+    expect(r).toMatchObject({ ok: true, value: [true, true] });
+    expect(log).toEqual(['begin Two', 't.a', 't.b', 'commit']);
+    expect(manager.runs.value).toEqual([]);
+  });
+
+  it("its runs take the group's signal and origin unless they give their own", async () => {
+    const seen: (CommandRunOptions | undefined)[] = [];
+    const inner = (id: string): CommandDefinition<Ctx> => ({
+      id,
+      title: id,
+      category: 'T',
+      run: (_a, _c, _s, options) => {
+        seen.push(options);
+        return {};
+      },
+    });
+    const slow = gated('t.slow', () => {});
+    const { manager } = make([inner('t.o1'), inner('t.o2'), slow.command]);
+    await manager.group(
+      'Origins',
+      async ({ run }) => {
+        await run('t.o1');
+        await run('t.o2', {}, { origin: 'script' });
+      },
+      undefined,
+      { origin: 'link' },
+    );
+    expect(seen.map((o) => o?.origin)).toEqual(['link', 'script']);
+    // The group's signal: cancelling the group aborts the run inside it.
+    let inside: Promise<unknown> | undefined;
+    const g = manager.group('Cancelled', async ({ run }) => {
+      inside = run('t.slow');
+      await inside;
+    });
+    await tick();
+    expect(manager.cancel(manager.runs.value[0].id)).toBe(true);
+    expect(await g).toMatchObject({ ok: false, code: 'aborted' });
+    expect(await inside).toMatchObject({ ok: false, code: 'aborted' });
+  });
+
+  it('hooks.begin before fn, commit when fn resolves and every inner run succeeded', async () => {
+    const { manager, log, write } = make();
+    await manager.group(
+      'Ok',
+      async ({ run }) => {
+        write('fn');
+        await run('t.a');
+      },
+      hooks(write),
+    );
+    expect(log).toEqual(['begin Ok', 'fn', 't.a', 'commit']);
+  });
+
+  it("the first failing inner run aborts the group's signal, is the group's result, and rolls back", async () => {
+    const { manager, log, write } = make();
+    let signal: AbortSignal | undefined;
+    let after: unknown;
+    const r = await manager.group(
+      'Broken',
+      async (scope) => {
+        signal = scope.signal;
+        await scope.run('t.a');
+        await scope.run('t.fail');
+        // The caller went on: the group already failed, and its later runs are aborted.
+        after = await scope.run('t.b');
+        return 'never';
+      },
+      hooks(write),
+    );
+    expect(r).toEqual({ ok: false, code: 'failed', message: 'It broke.' });
+    expect(signal?.aborted).toBe(true);
+    expect(after).toMatchObject({ ok: false, code: 'aborted' });
+    expect(log).toEqual(['begin Broken', 't.a', 't.fail', 'rollback']);
+  });
+
+  it('rollback when fn throws, or when an inner run is refused', async () => {
+    const { manager, log, write } = make();
+    expect(
+      await manager.group(
+        'Throws',
+        async () => {
+          throw Object.assign(new Error('No.'), { code: 'app.no' });
+        },
+        hooks(write),
+      ),
+    ).toEqual({ ok: false, code: 'failed', message: 'No.', detail: { code: 'app.no' } });
+    expect(
+      await manager.group(
+        'Unknown',
+        async ({ run }) => {
+          await run('t.nope');
+        },
+        hooks(write),
+      ),
+    ).toMatchObject({ ok: false, code: 'not-found' });
+    expect(log).toEqual(['begin Throws', 'rollback', 'begin Unknown', 'rollback']);
+  });
+
+  it('one outcome on outcomes, none for inner runs', async () => {
+    const { manager, outcomes } = make();
+    await manager.group('One', async ({ run }) => {
+      await run('t.a');
+      await run('t.view');
+    });
+    await manager.group('Two', async ({ run }) => {
+      await run('t.fail');
+    });
+    expect(outcomes.map((o) => [o.kind, o.command.title])).toEqual([
+      ['done', 'One'],
+      ['failed', 'Two'],
+    ]);
+  });
+
+  it("its changed is true when any inner run's was", async () => {
+    const { manager } = make();
+    const both = await manager.group('Both', async ({ run }) => {
+      await run('t.b');
+      await run('t.a');
+    });
+    expect(both).toMatchObject({ ok: true, result: { changed: true } });
+    const none = await manager.group('None', async ({ run }) => {
+      await run('t.b');
+    });
+    expect(none).toMatchObject({ ok: true, result: { changed: false } });
+    // An inner run that does not say leaves it unsaid.
+    const unsaid = await manager.group('Unsaid', async ({ run }) => {
+      await run('t.b');
+      await run('t.view');
+    });
+    expect(unsaid.ok && unsaid.result.changed).toBeUndefined();
+  });
+
+  it('a group inside a group joins the outer one: one step, and its failure fails the outer', async () => {
+    const { manager, log, write, outcomes } = make();
+    const r = await manager.group(
+      'Outer',
+      async ({ signal, run }) => {
+        await run('t.a');
+        const inner = await manager.group('Inner', async (s) => s.run('t.b'), hooks(write), { signal });
+        expect(inner).toMatchObject({ ok: true, result: { changed: false } });
+        return manager.group('Breaks', async (s) => s.run('t.fail'), hooks(write), { signal });
+      },
+      hooks(write),
+    );
+    expect(r).toMatchObject({ ok: false, message: 'It broke.' });
+    expect(log).toEqual(['begin Outer', 't.a', 't.b', 't.fail', 'rollback']);
+    expect(outcomes.map((o) => o.command.title)).toEqual(['Outer']);
+  });
+
+  it("default hooks from the manager's constructor; a call's own hooks win", async () => {
+    const written: string[] = [];
+    const { manager, log, write } = make(
+      [],
+      hooks((l) => written.push(l)),
+    );
+    await manager.group('Default', async ({ run }) => run('t.a'));
+    await manager.group('Own', async ({ run }) => run('t.a'), hooks(write));
+    expect(written).toEqual(['begin Default', 'commit']);
+    expect(log).toEqual(['t.a', 'begin Own', 't.a', 'commit']);
+  });
+
+  it('a group behind a lane run waits its turn; aborted while it waits, no hook runs', async () => {
+    const { manager, log, write } = make();
+    const slow = gated('t.slow', write);
+    manager.register([slow.command]);
+    const s = manager.run('t.slow');
+    const waiting = manager.group('Waits', async ({ run }) => run('t.a'), hooks(write));
+    const caller = new AbortController();
+    const dropped = manager.group('Dropped', async ({ run }) => run('t.a'), hooks(write), { signal: caller.signal });
+    await tick();
+    expect(manager.runs.value.map((r) => [r.command.title, r.status])).toEqual([
+      ['t.slow', 'running'],
+      ['Waits', 'queued'],
+      ['Dropped', 'queued'],
+    ]);
+    caller.abort();
+    expect(await dropped).toMatchObject({ ok: false, code: 'aborted' });
+    slow.finish();
+    await s;
+    expect(await waiting).toMatchObject({ ok: true });
+    expect(log).toEqual(['start t.slow', 'begin Waits', 't.a', 'commit']);
+  });
+
+  it('a history run inside a group is refused', async () => {
+    const { manager, log } = make();
+    const r = await manager.group('Undoing', async ({ run }) => run('t.undo'));
+    expect(r).toMatchObject({ ok: false, code: 'blocked', message: 'Undoing is still running.' });
+    expect(log).toEqual([]);
+  });
+
+  it("its bound run's signature is run's", async () => {
+    const { manager } = make();
+    await manager.group('Typed', async ({ run }) => {
+      // @ts-expect-error a command id is a string
+      await run(42);
+      // @ts-expect-error the options are run's
+      await run('t.a', {}, { origin: 3 });
+    });
+    expect(true).toBe(true);
+  });
+});

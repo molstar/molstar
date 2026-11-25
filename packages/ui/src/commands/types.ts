@@ -75,6 +75,16 @@ export interface CommandRunOptions {
 }
 
 /**
+ * A group's checkpoint (commands §4.6, `group`): the host's, as ui has no history. `begin` before the group's `fn`,
+ * `commit` when it resolved and every inner run succeeded (one step), `rollback` otherwise (restore).
+ */
+export interface CommandGroupHooks {
+  begin(label: string): void | Promise<void>;
+  commit(): void | Promise<void>;
+  rollback(): void | Promise<void>;
+}
+
+/**
  * How a `run` call ended (commands §4.6), never thrown. `invalid`: the args do not fit the params (`field`, `allowed`
  * name what does), a format or `check` refused them, or the command has no dry run; `blocked`: its `when`, or the lane
  * (a `history` run while it is busy); `aborted`: the signal, before the effect landed. The shape is the one a host's
