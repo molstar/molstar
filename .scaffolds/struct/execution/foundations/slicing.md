@@ -26,8 +26,7 @@ Rules this plan follows:
   each view binds models and commands that already pass in Node ([packages.md](../../design/packages.md), Self-check;
   [composition.md](../../design/composition.md): our views are not privileged).
 - **Lanes at once**: the limit is the author's line in each slice's `loop.md` ([loop.md](../../../_method/loop.md), Lanes
-  at once); this plan assumes the author's last word, **three** (Seq\*'s loops, 2026-11-22: "we can run up to 3 lanes in
-  parallel now"). A slice with more lanes runs them in **waves** of at most three inside the slice, ordered by
+  at once): **three** (the author, 2026-11-25, for Struct\*'s slices: "Three at once"). A slice with more lanes runs them in **waves** of at most three inside the slice, ordered by
   dependency; every agent counts (reviewers, fix rounds, the novice pass).
 - **Stages by dependency, waves by the limit**: a stage is what must merge before the next can start (a gate may sit
   between); a wave is only the limit at work, its lanes free to start as soon as a seat opens.
@@ -335,10 +334,7 @@ off the rail by `viewerSpec.stateTree.onRail` as designed).
 2. **slice-3 beside slice-2** once the host's views exist (SHELL and PLACES merged). Recommended: yes, as a second open
    work folder, but it shortens the road only if the lane limit rises: at three lanes at once both slices share the
    same seats. Alternative: strictly in sequence.
-3. **The lane limit**: slice-1 and slice-2 are about 18 and 17 lanes; at three at once that is six waves each, and
-   their lanes are independent by construction, so a higher limit in their `loop.md` shortens them directly.
-   Recommended: the author sets it per slice (four or five for slice-1's stage B and slice-2's stage B, where lanes
-   touch disjoint folders).
+3. **The lane limit**: decided, three at once (the author, 2026-11-25); slice-1 and slice-2 run in six waves each.
 4. **The API frozen at slice-0's gate**: a later change to the public API is a drift note and a re-plan line, never a
    lane's edit. Recommended: yes; the invented names (NAMES) asked once, there.
 5. **packages.md's slice column** names the old vertical slices ("slice 1", "slice 2", "slice (Help)"). Recommended:
