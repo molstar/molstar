@@ -29,7 +29,9 @@
     "./features/structure/_test/*": null,
     "./features/component/_test/*": null,
     "./features/representation/_test/*": null,
-    "./features/camera/_test/*": null
+    "./features/camera/_test/*": null,
+    "./security/_test/*": null,
+    "./persistence/_test/*": null
   },
   "files": [
     "lib",

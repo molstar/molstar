@@ -3,3 +3,5 @@
 - `@molstar/struct-plugin`: `createStructPlugin` with features, extensions, overrides and `Feature.with`; async feature wiring and disposal; commands as undoable steps (groups, gestures, `history.*`), a typed `plugin.api`, a coded log with issues, and `@molstar/struct-plugin/testing`.
 - Struct\*: the scene model and the Data, Scene, Structure, Component, Representation and Camera features.
 - `@molstar/core` state: `StateBuilder.To.untag(tags)` removes tags from a node, replayed on a rebase.
+- Struct\* plugin: the read policy by origin over the assets port (bounds, plain text, redaction, safe links, the unknown-hosts prompt's model) and the settings and storage stores with `settings.*` and `storage.*`, in the default and minimal specs.
+- `@molstar/core`: `checkLocation` returns whether a location was relative, decided on what the parser reads; `normalHost`, `isSizeLimit`, `isRefusedRedirect` and `bounded` are exported for policies built on core's.

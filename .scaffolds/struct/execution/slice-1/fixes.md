@@ -27,5 +27,11 @@
 - **plugin.api's count depends on order** (SECSTORE's shuffled run, 2026-11-25, `packages/struct/plugin`).
   `src/_test/api.test.ts` expects `count: 1`, which holds only in file order; fails with `--sequence.shuffle
   --sequence.seed=1795632797636` (CORE's test, untouched by the lane). Done when: green under that seed and three more.
+- **compute-properties reads through the run's scope, untested** (SECSTORE's merge, 2026-11-25). `structure.compute-properties`
+  now passes the run's `ctx.assets` to `properties.ensure`; no test pins it. Done when: a test where a `link` run's
+  fetching provider is refused a private host, and a `person` run's is not.
+- **A check refusal names its field** (SECSTORE, 2026-11-25). `CommandRefusal` has no `field`, so `storage.clear`
+  without `confirm` is `invalid` without `field: 'confirm'`. Add `field?` to `CommandRefusal` (ui), carried to the
+  outcome's `field`; `storage.clear` and `storage.forget` use it. Done when: a ui test and the storage test name it.
 
 ## Fixed

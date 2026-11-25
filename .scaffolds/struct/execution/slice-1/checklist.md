@@ -9,7 +9,7 @@
 - [x] **SIZES** (`b9ac59285`) (`briefs/sizes.md`, fast) the seq viewer's size green; ui's and Struct\*'s size commands
 - [x] **CORE** (`99fb43995`) (`briefs/core.md`, strong) `createStructPlugin`, the specs, the runner over `group`, `plugin.api`, the conformance suite, the log, `testStructPlugin()`, the `_spec` skeleton, startup, heap and checkpoint tests
 - [x] **SCENE** (`86434f48a`) (`briefs/scene.md`, strong) the scene model, the kind registry, the scene features, custom properties
-- [ ] **SECSTORE** (`briefs/secstore.md`, strong) the read policy, bounds, plain text, safe links; the stores and preferences
+- [x] **SECSTORE** (`a99989201`) (`briefs/secstore.md`, strong) the read policy, bounds, plain text, safe links; the stores and preferences
 - [ ] the spike branch `struct/spike` and its worktree deleted (Gate 0, 6)
 - [ ] GATE 1
 - [ ] **FIX** (`briefs/fix.md`, fast) `fixes.md`'s open items after stage A
