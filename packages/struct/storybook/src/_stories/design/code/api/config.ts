@@ -244,8 +244,10 @@ export interface StructPluginConfig {
     stepForm: 'patch' | 'full';
     /** 'json'; MessagePack when a column exceeds 64 kB. */
     encoding: 'json' | 'msgpack';
-    /** 64 kB: past it, raw data, columns and bundles are assets. */
+    /** 64 kB: past it, columns and bundles are assets (raw data always is). */
     inlineMaxBytes: number;
+    /** 'asset': a non-serializable input's bytes saved as an asset when at hand; 'placeholder': "not saved", re-supplied. */
+    unsavedInputs: 'asset' | 'placeholder';
   };
   snapshot: {
     /** data, scene, camera; changed beside Add. */

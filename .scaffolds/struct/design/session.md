@@ -95,8 +95,25 @@ A cell of the state tree is one node:
   `{ name, params }`, a color an integer, a vector a list). **Bulk data is never in the tree** (§bulk-data-not-nodes):
   raw data (a file's or a pasted string's bytes), per-atom columns and element bundles past
   `config.session.inlineMaxBytes` are written as assets (hashed, in the archive, referenced by id); small typed columns
-  (a transfer function's points) stay inline. A param whose value is not plain JSON (a function, a live object) is
-  listed by slice 0's spike; each gets a serializer or the transformer is marked "not saved" (a placeholder on open).
+  (a transfer function's points) stay inline.
+- **Params that are not JSON** (slice 0's spike listed them; GATE 1, the author, 2026-11-25, "as recommended"):
+  - **Raw data** (`raw-data`'s bytes) is always an asset in the archive, whatever its size, as a string past
+    `config.session.inlineMaxBytes` is. Why: bytes in the tree are neither readable nor diffable, and a dcd written
+    inline reopened as an error.
+  - **A value reference** (`PD.ValueRef`: an external structure's or volume's theme reads it through a function) is
+    written as `{ ref }` through the ref ↔ id map below; on open the engine re-binds it to the cell of that ref. Why: the
+    function is the engine's way to reach a cell; the cell is what the session names.
+  - **Inputs that are not serializable** (`read-file`, `import-json`, `import-string`: a `File` or user data the engine
+    marks `isSerializable: false`) follow `config.session.unsavedInputs`: `'asset'` (default) saves the bytes as an
+    asset when they are at hand; `'placeholder'`, or no bytes at hand, saves the cell as "not saved", opened as a
+    placeholder the person can re-supply (Defaults). Why asset by default: a session that reopens is what Save
+    promises; `'placeholder'` is for a host that must not copy a person's files into a session.
+  - A param whose default is not a value (a function left uncalled) is an engine bug, fixed in the engine, never
+    serialized around.
+- **A session round-trips by value, not bytes.** Opening completes params the file left out (`trajectory-from-mmcif`'s
+  `undefined` becomes its default), so a session opened and saved again holds equal params, not equal bytes. Tests
+  compare the trees by value (params equal, as the spike compared them), never the files. Why: matching bytes would
+  mean keeping each param's absence through the engine, which normalizes on build.
 - **The cell's own state** is in the `cell:` namespace: `cell:hidden`, `cell:collapsed`, `cell:locked`, `cell:ghost`,
   `cell:tags` (the engine's `isHidden`, `isCollapsed`, `isLocked`, `isGhost`, `tags`). The namespace is **declared in the
   session language** (a typed record on every data kind), so it is validated; repr would otherwise keep a foreign
@@ -312,6 +329,19 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
   plugin with one, a camera for a view that is not attached is kept and applied when a view of that id attaches, and a
   step's camera names its view (default `'main'`).
 
+## Defaults
+
+- **An input saved as an asset** reopens as it was: nothing is drawn for it beyond the cell's own row.
+- **A placeholder** (an input saved "not saved", `'placeholder'` or no bytes at hand) is the cell's row in Scene and
+  in the state tree with a muted "Not saved" line and a **Re-supply** action that opens the file picker (or the paste
+  form for `import-string`) and rebuilds the cell and its subtree in place, one undo step; its subtree waits as
+  placeholders until then. The open's one message counts them ("opened; 2 inputs to re-supply"); the save that wrote
+  them said so once ("2 inputs not saved").
+
+**Mock**: not drawn yet; the row is the scene's failed-cell row with a different line and action (views.md), played
+when slice 1 builds session open. **Precedent**: a document editor's missing linked image (a box naming the file,
+Relink).
+
 ## Configuration
 
 | Item | Default | Why | Alternatives |
@@ -323,7 +353,8 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 | `config.session.stepForm` | patch, full state past half the base's size | small files, stable steps | always full |
 | `config.history.applyBudgetMs` | 500 | a step that takes longer is said, undo stays on | off |
 | `config.session.encoding` | JSON; MessagePack when a column exceeds 64 kB | readable by default | always MessagePack |
-| `config.session.inlineMaxBytes` | 64 kB | past it, raw data, columns and bundles are assets | a host's |
+| `config.session.inlineMaxBytes` | 64 kB | past it, columns and bundles are assets (raw data always is) | a host's |
+| `config.session.unsavedInputs` | `'asset'`: a non-serializable input's bytes saved as an asset when at hand | a session that reopens is what Save promises | `'placeholder'`: saved as "not saved", re-supplied on open (a host that must not copy a person's files) |
 
 ## Rejected alternatives
 
@@ -350,7 +381,8 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 - Performance representatives (budgets and their fallback triggers in plugin-context.md, Performance): open, save and
   translate a session of 2,000 cells and 20 steps (≤ 2 s, Node); a checkpoint at 10,000 cells (≤ 50 ms, ≤ 20 MB
   retained; 3.1–3.2 ms and 0.86 MB at GATE 1); undo of a one-cell change.
-- Slice 0's spike: save then open round-trips every built-in transformer's params; the non-JSON ones listed.
+- Slice 0's spike: save then open round-trips every built-in transformer's params by value; the non-JSON ones decided
+  at GATE 1 (Data: raw data as assets, value references as `{ ref }`, unsaved inputs by `config.session.unsavedInputs`).
 - Edge cases: a session needing a missing extension; a held file missing in the tree form; a v5 file with unknown
   transformer ids; a bundle whose structure differs; a step whose patch no longer applies to its base (the step is said
   stale and offered as Retake); a partial camera; two refs that remap to the same id; a cell failing to build on open.
@@ -376,7 +408,7 @@ report: covered by `selections` and `scene`; it also explains layout loss, which
 | Decision | Where |
 |---|---|
 | one language, its levels and their places | plugin › Session |
-| cells as nodes, `cell:` namespace, ids as refs | plugin › Session › Data |
+| cells as nodes, `cell:` namespace, ids as refs; params that are not JSON; a round trip by value | plugin › Session › Data |
 | the engine's tree as the truth for `data`, serialized at save; the plugin's levels repr-native | plugin › Session › Runtime |
 | snapshots as steps | plugin › Session › Snapshots |
 | assets and the archive | plugin › Session › Archive |
