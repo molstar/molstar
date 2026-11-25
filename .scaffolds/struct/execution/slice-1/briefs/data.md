@@ -24,7 +24,11 @@ others through `group`); the code mocks `code/api/formats.ts`.
 4. **MolViewSpec**: `data.load-mvs` with its options, the extensions on or off, onto SESS's snapshots. Proof: tests on
    `.mvsj` and `.mvsx` fixtures.
 5. **Load actions as a model** (`plugin.models.loadActions`). Proof: a test.
-6. **Spec sections**: formats' plugin rows. Proof: the sections.
+6. **The `loaded` event and its behaviors** (BEHAVIORS-CODE built the registry): emit `loaded` (events.md) with what
+   a load made and whether it set the camera; register `camera.behavior.frame-on-load` (composition.md's table) and
+   move `scene.behavior.properties-on-load` from state `scene` to event `loaded`. Proof: tests (a session or an MVS
+   file with a camera is not framed; an undo never re-runs properties).
+7. **Spec sections**: formats' plugin rows. Proof: the sections.
 
 **How**: host neutral (files, drops and the network are the host's ports); a read that bypasses the asset manager
 routed through it (security.md's list); module state (the format registry): three quick runs, one shuffled; probes for
