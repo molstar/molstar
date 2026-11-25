@@ -15,7 +15,7 @@
 - [x] **FIX** (`f9ca7f69e`, `45e03868e`) (`briefs/fix.md`, fast) `fixes.md`'s open items after stage A
 
 <!-- Stage B: the areas (waves 3–6) -->
-- [ ] **SESS** (`briefs/sess.md`, strong) the session tree, save, open, the v5 translator, snapshots, the link table
+- [x] **SESS** (`74973beb8`) (`briefs/sess.md`, strong) the session tree, save, open, the v5 translator, snapshots, the link table
 - [ ] **LOOK** (`briefs/look.md`, strong) presets, themes as providers, style layers, scene defaults
 - [x] **SEL** (`145653331`) (`briefs/sel.md`, strong) the selection model, the target reader, focus, named selections, measurements
 - [x] **BEHAVIORS** (`8293ae605`) (`briefs/behaviors.md`, strong) first-class behaviors in the designs and the code mocks (the behaviors drift note, resolved); the built code's reactions listed

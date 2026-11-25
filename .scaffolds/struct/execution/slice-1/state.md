@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `aa19fe6bf`
+Branch: `struct-viewer`   Head: `74973beb8`
 
 ## Where it stands
 
@@ -9,13 +9,12 @@ Re-plan line.
 
 ## In progress
 
-- SEL (`struct/sel`): fix round (PyMOL/VMD text read as addresses; spec and exports committed; lazy languages).
-- LOOK (`struct/look`), SESS (`struct/sess`): in strong review.
-- Merged: stage A; BEHAVIORS (design, `8293ae605`; the sheet answered "As recommended").
+- LOOK (`struct/look`, fix round done at `db03465d3`): merges `struct-viewer` in (SESS's `runner.narrow` beside its `runs.finish`), then merges.
+- Merged: stage A; BEHAVIORS (design, `8293ae605`; the sheet answered "As recommended"); SEL (`145653331`); SESS (`74973beb8`, minimal +80.8 kB with SEL).
 
 ## Next
 
-1. Wave 3's fix rounds and merges, one at a time (each takes `struct-viewer` in first); the minimal bundle kept under
+1. LOOK's merge; then one code-mock lane for SEL's, SESS's and LOOK's amendments. Wave 3's merges, one at a time (each takes `struct-viewer` in first); the minimal bundle kept under
    +120 kB (SEL's lazy languages, LOOK's lazy wrapped presets).
 2. BEHAVIORS-CODE (strong): the registry and the built reactions as behaviors.
 3. Wave 4: HOVER (bindings as a behavior), DATA (frame-on-load), CANVAS (the camera's `cubic-in-out`).
