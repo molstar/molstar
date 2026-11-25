@@ -15,8 +15,9 @@ import type { CommandGroup } from '@molstar/ui/commands/types';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { PluginContext } from '@molstar/plugin/context';
-import type { ReadonlyState } from '@molstar/core/reactive';
-import type { EngineDataChange } from './engine/bridge.js';
+import type { Observable, ReadonlyState } from '@molstar/core/reactive';
+import type { EngineCanvasEvent, EngineDataChange } from './engine/bridge.js';
+import type { EngineView } from './engine/views.js';
 import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { RunGuard } from './commands/runner.js';
@@ -29,6 +30,8 @@ import type { EnginePartEngine } from './engine/spec.js';
 import type { PointerHooks } from './events/input.js';
 import type { LabelProvider } from './models/hover-labels.js';
 import { Camera } from './features/camera/index.js';
+import { Canvas } from './features/canvas/index.js';
+import { Export } from './features/export/index.js';
 import { Component } from './features/component/index.js';
 import { Core } from './features/core/index.js';
 import { Security } from './features/security/index.js';
@@ -125,6 +128,10 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly lazy: readonly LazyStructExtension[];
   /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
   readonly clock: StructClock;
+  /** The attached views, the engine's side (plugin › Lifetime, Views): what the canvas and camera follow. */
+  readonly views: ReadonlyState<readonly EngineView[]>;
+  /** The attached canvas's events (woken, drew, its backend changed): what mirrors the camera once a frame. */
+  readonly canvasEvents: Observable<EngineCanvasEvent>;
   /**
    * The occurrences a feature emits (plugin › Behaviors › Events): `loaded`. `emit` queues on the lane: one emitted in
    * a lane run reaches the behaviors once its step is recorded (none when it failed), in a group when the group commits; `wants` first, so an
@@ -175,6 +182,8 @@ export interface StructFeature {
   readonly groups?: readonly CommandGroup[];
   /** A group in `plugin.models.settings`. */
   readonly settings?: PD.Params;
+  /** The settings area its `settings` are (default its id): the canvas feature's are the `device` area. */
+  readonly settingsArea?: string;
   /** Presets it adds to the registry (plugin › Presets): the look feature reads them from the composed features. */
   readonly presets?: readonly StructPreset[];
   /** What it does on its own, registered by default in this order after every `init` (plugin › Behaviors). */
@@ -245,6 +254,8 @@ export type BuiltInFeatureId =
   | 'component'
   | 'representation'
   | 'camera'
+  | 'canvas'
+  | 'export'
   | 'query-languages'
   | 'selection'
   | 'focus'
@@ -313,7 +324,9 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Structure,
       Component,
       Representation,
+      Canvas,
       Camera,
+      Export,
       QueryLanguages,
       Selection,
       Focus,
@@ -343,7 +356,9 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Structure,
       Component,
       Representation,
+      Canvas,
       Camera,
+      Export,
       Session,
       Snapshots,
       Look.with({ wrapped: false }),

@@ -29,8 +29,6 @@ export { type StepMeta, stepMeta } from './meta.js';
 /** The engine snapshot's fields a step keeps in its `engine` record (focus and selection are not saved: transient). */
 const EngineFields = [
   'camera',
-  'canvas3d',
-  'canvas3dContext',
   'interactivity',
   'structureComponentManager',
   'animation',

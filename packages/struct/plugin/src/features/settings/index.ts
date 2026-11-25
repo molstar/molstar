@@ -16,6 +16,8 @@ import { type PersistConfig, type StorageIssue, StructStores } from '../../persi
 import { BehaviorsArea } from '../../behaviors/commands.js';
 import { settingsCommands } from './commands.js';
 import type { StructCommand } from '../../commands/types.js';
+import { codeMessage } from '../../reporting/codes.js';
+import { codedError } from '../../reporting/errors.js';
 import type { StructIssue } from '../../reporting/log.js';
 import { KeysArea, LayoutArea, type SettingsArea, SettingsModel } from './settings-model.js';
 
@@ -102,7 +104,15 @@ export const Settings: StructFeature = {
   id: 'settings',
   title: 'Settings',
   models(ctx) {
-    const areas = ctx.composed.flatMap((f) => (f.settings ? [{ id: f.id, title: f.title, params: f.settings }] : []));
+    const areas = ctx.composed.flatMap((f) =>
+      f.settings ? [{ id: f.settingsArea ?? f.id, title: f.title, params: f.settings }] : [],
+    );
+    // two features naming one area would merge their settings unseen
+    const twice = areas.find((a, i) => areas.findIndex((b) => b.id === a.id) !== i);
+    if (twice) {
+      const code = 'struct.compose.duplicate-settings-area';
+      throw codedError(code, codeMessage(code, { area: twice.id }), undefined, undefined, { area: twice.id });
+    }
     const part = createSettings({
       areas,
       storage: ctx.storage,

@@ -72,6 +72,11 @@ export const ComposeCodes = {
     message: '"{id}" options: {problem}',
     when: "`Feature.with(options)`: options its params refuse; a behavior's override with params its params refuse",
   },
+  'struct.compose.duplicate-settings-area': {
+    class: 'error',
+    message: 'Two features give the settings area "{area}"',
+    when: 'creation',
+  },
   'struct.compose.duplicate-model': {
     class: 'error',
     message: 'Two features give the model "{name}"',
@@ -748,6 +753,50 @@ export const BehaviorCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The canvas, the camera and the image path (plugin › Canvas). */
+export const CanvasCodes = {
+  'struct.canvas.unknown-item': {
+    class: 'invalid',
+    message: 'No look item "{item}"',
+    when: '`canvas.set`',
+  },
+  'struct.export.bad-size': {
+    class: 'invalid',
+    message: 'No image size "{size}"',
+    when: '`export.image`: size',
+  },
+  'struct.export.too-large': {
+    class: 'invalid',
+    message: '{width} × {height} is past the bound of {maxPixels} pixels',
+    when: '`export.image`: maxPixels',
+  },
+  'struct.export.bad-crop': {
+    class: 'invalid',
+    message: 'A crop is a box inside the frame, at least {minPx} px a side',
+    when: '`export.image`: crop',
+  },
+  'struct.export.untileable': {
+    class: 'invalid',
+    message: 'A tiled image cannot draw {off}',
+    when: '`export.image`: tiled, refuse',
+  },
+  'struct.export.busy': {
+    class: 'blocked',
+    message: 'An image is being exported',
+    when: '`export.image`: queue refuse',
+  },
+  'struct.export.effects-off': {
+    class: 'issue',
+    message: 'Turned off for a tiled image: {off}',
+    when: 'a tiled `export.image`',
+  },
+  'struct.export.format-unsupported': {
+    class: 'failed',
+    message: 'No {format} encoder here: use png or rgba',
+    when: '`export.image`: no encoder',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Loading and trajectories (plugin › Loading). */
 export const DataCodes = {
   'struct.data.source': {
@@ -890,6 +939,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...SessionCodes,
   ...LookCodes,
   ...BehaviorCodes,
+  ...CanvasCodes,
   ...DataCodes,
   ...InteractionCodes,
 };
