@@ -2,7 +2,15 @@
 
 ## Open
 
-- None.
+- **The built plugin and the design disagree on the session's place** (MOCK-B, 2026-11-25, `packages/struct/plugin`
+  against composition.md, session.md). Built: `Session` is its own feature (the mock: `Core` holds it, no `Session`
+  export); `StructFeature.session.transformers` (the design: top-level `transformers`); `models.session` is
+  `{placeholders, lastOpen}` (the mock: `SessionSummaryModel`); `config.session.form` without `'ask'`, `encoding` with
+  `'auto'`, `fullRatio` and `snapshot.restoreMs` added (the design: restore time is `viewerSpec.restoreMs`). Kind:
+  missing design or a drift: each either the design amended (a small amendment, its line) or the code moved. Done
+  when: the design and the code say one thing, the mocks with them.
+- **`selection.set-granularity`'s gestures** (MOCK-B, 2026-11-25): built `'select'` only, the mock five. Kind: drift.
+  Done when: one of them follows the other with a design line.
 
 ## Fixed
 
