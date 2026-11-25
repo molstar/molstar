@@ -36,7 +36,9 @@
     outline-offset: -2px;
   }
 
-  &:disabled {
+  /* Disabled with a reason stays focusable (`aria-disabled`): it looks the same. */
+  &:disabled,
+  &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
     cursor: default;
   }
@@ -88,7 +90,7 @@
   color: var(--msui-accent);
   font-weight: var(--msui-weight-strong);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--msui-accent-strong);
 
     & > span {

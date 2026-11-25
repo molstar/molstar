@@ -13,13 +13,21 @@ import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/action-footer.module.css.js';
 
 export interface ActionFooterProps {
-  /** What applying does ("Download", "Create"). */
-  label: MaybeReactive<string>;
+  /** What applying does ("Download", "Create"). Needed with `onApply`. */
+  label?: MaybeReactive<string>;
   /** Running: the action shows progress and is disabled. */
   busy?: MaybeReactive<boolean>;
   /** Not possible yet (not enough selected): the action is disabled, no progress. */
   disabled?: MaybeReactive<boolean>;
-  onApply(): void;
+  /**
+   * Why it is disabled ("Select something first"): while `disabled`, the action says it in its tooltip, on hover and
+   * on focus (it stays focusable: `aria-disabled`), and as its accessible description.
+   */
+  reason?: MaybeReactive<string | undefined>;
+  /** The action's tooltip while it can run (what it reads, the formats it takes). */
+  title?: MaybeReactive<string | undefined>;
+  /** Applies; without it the footer has no apply action (a block that applies as it is edited: set defaults only). */
+  onApply?(): void;
   /** Set defaults (the form's reset); without it, no reset button. */
   onReset?(): void;
   /** A quiet line after the reset (the output's size). */
@@ -38,7 +46,12 @@ export interface ActionFooterProps {
  */
 export function ActionFooter(props: ActionFooterProps) {
   const busy = held(props.busy, false);
-  const disabled = derive([busy, held(props.disabled, false)], (b, d) => b || d);
+  const off = held(props.disabled, false);
+  const disabled = derive([busy, off], (b, d) => b || d);
+  // Disabled with a reason: `aria-disabled`, so it keeps the focus and the pointer and says why (its tooltip, its
+  // description); busy or without a reason, `disabled` as before.
+  const reason = derive([busy, off, held(props.reason, undefined)], (b, d, r) => (!b && d && r ? r : undefined));
+  const tip = derive([reason, held(props.title, undefined)], (r, t) => r ?? t);
   const scope = requireScope('ActionFooter');
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -48,11 +61,12 @@ export function ActionFooter(props: ActionFooterProps) {
     // The field's value first (forms commit text and numbers on `change`, which a browser may send after the key).
     field.dispatchEvent(new Event('change', { bubbles: true }));
     queueMicrotask(() => {
-      if (!disabled.value) props.onApply();
+      if (!disabled.value) props.onApply?.();
     });
   };
   const listen = (footer: HTMLElement) =>
-    // The block is its parent, there once the footer is placed in it.
+    // The block is its parent, there once the footer is placed in it. No apply action: nothing for Enter to do.
+    props.onApply &&
     queueMicrotask(() => {
       const block = footer.parentElement;
       if (block && !scope.disposed) runInScope(scope, () => on(block, 'keydown', onKey));
@@ -77,11 +91,23 @@ export function ActionFooter(props: ActionFooterProps) {
           <span>{props.secondary.label}</span>
         </button>
       ) : null}
-      <button type="button" class={classes.apply} disabled={disabled} onClick={() => props.onApply()}>
-        {/* No icon: the label says it; a spinner only while it runs. */}
-        <Show when={busy}>{() => <Icon name="loader-circle" class={classes.spin} />}</Show>
-        <span>{props.label}</span>
-      </button>
+      {props.onApply ? (
+        <button
+          type="button"
+          class={classes.apply}
+          disabled={derive([disabled, reason], (d, r) => d && !r)}
+          aria-disabled={derive(reason, (r) => (r ? 'true' : undefined))}
+          aria-description={reason}
+          data-tip={tip}
+          onClick={() => {
+            if (!disabled.value) props.onApply?.();
+          }}
+        >
+          {/* No icon: the label says it; a spinner only while it runs. */}
+          <Show when={busy}>{() => <Icon name="loader-circle" class={classes.spin} />}</Show>
+          <span>{props.label}</span>
+        </button>
+      ) : null}
     </div>
   );
 }

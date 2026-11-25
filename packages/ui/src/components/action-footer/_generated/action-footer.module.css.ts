@@ -42,7 +42,7 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
     outline-offset: -2px;
   }
 
-  &:disabled {
+  &:disabled, &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
     cursor: default;
   }
@@ -86,7 +86,7 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
   flex: none;
   margin-inline-start: auto;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--msui-accent-strong);
 
     & > span {
