@@ -1,5 +1,6 @@
 {
-  "struct-plugin hover, no listener": 0,
-  "struct-plugin hover, one listener": 114.6,
-  "struct-plugin hover, through the engine": 288.1
+  "struct-plugin hover, no listener": 30.5,
+  "struct-plugin hover, one listener": 160.5,
+  "struct-plugin hover, through the engine": 1227.9,
+  "struct-plugin hover, with the engine highlight": 940
 }

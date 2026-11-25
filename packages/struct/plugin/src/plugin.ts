@@ -268,6 +268,8 @@ export async function createStructPlugin(
       engine: host.engine,
       models: models as unknown as StructModels,
       now: () => host.clock.now(),
+      clock: host.clock,
+      report: (issue) => log.report(issue),
       loci: (target) => {
         const r = targets.resolveLoci(target);
         let out: StructureElement.Loci | undefined;
@@ -277,6 +279,9 @@ export async function createStructPlugin(
     });
     host.bridge.followInput(input);
     undo.push(() => input.dispose());
+    // a structure gone (or an undo that took it): no double click across it
+    const forget = host.bridge.data.listen((c) => c.removed.length && input.forget());
+    undo.push(forget);
     // A part's own behaviors at run time; those its `init` registers come after the composed list.
     let early: (() => void)[] | undefined = [];
     const behaviorsOf = (owner: string): StructExtensionContext['behaviors'] => ({
@@ -313,7 +318,7 @@ export async function createStructPlugin(
       behaviors: behaviorsOf('host'),
     };
     // The features' own settle sources (plugin › Settle): the runner's first.
-    const settleSources: SettleSource[] = [runner.settleSource];
+    const settleSources: SettleSource[] = [runner.settleSource, input.settleSource];
     const featureContext: StructFeatureContext = {
       ...extensionContext,
       engine: host.engine,
@@ -329,7 +334,7 @@ export async function createStructPlugin(
       checkpoint: { add: (level) => runner.levels.add(level) },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
       clock: host.clock,
-      input,
+      input: { registerHover: (sink, owner) => input.registerHover(sink, owner) },
       labels: eager.flatMap((p) => p.labels ?? []),
       engineData: host.bridge.data,
       settle: {

@@ -6,8 +6,9 @@
 
 // The `hover` feature (plugin › Interaction): `plugin.models.hover` (one hover target from every surface) and
 // `plugin.models.highlight` (channels and marks), the label-line registry with the core's lines, the `hover.*` and
-// `highlight.*` commands (transient: never a step), and the one 3D highlight written once a frame however many
-// changes came (coalesced; `settle` waits for it). The canvas's hover reaches it through the pointer input.
+// `highlight.*` commands (transient: never a step), and the one 3D highlight written once a microtask however many
+// changes came (coalesced; `settle` waits for it). The canvas's hover reaches it through its registration with the
+// pointer input; what names a structure that left the scene is cleared.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -20,7 +21,8 @@ import { HighlightModel, type StructHighlightModel } from '../../models/highligh
 import { HoverModel, type StructHoverModel } from '../../models/hover.js';
 import { LabelRegistry } from '../../models/hover-labels.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
-import type { StructTargetReader } from '../../selection/reader.js';
+import { engineGranularity } from '../../selection/pick.js';
+import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
 import type { Target, TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { CoreLabels, engineLabels } from './labels.js';
@@ -135,85 +137,144 @@ function hoverCommands(ctx: StructFeatureContext): StructCommand[] {
 
 /**
  * The one 3D highlight (plugin › Interaction › Channels): the channel of the highest priority, its atoms written to
- * the engine's highlight mark once a frame (a microtask) however many changes came, only when what wins changed.
+ * the engine's highlight mark once a microtask however many changes came, and only when what wins changed (its kind,
+ * name and version, and the scene's revision: a scene change redraws, an undo or a redo too). The comparison reads
+ * numbers and names only; what a write makes is the engine's (the level's atoms, its marks).
  */
-export function highlightMarks(
-  engine: PluginContext,
-  models: Models,
-  targets: StructTargetReader,
-  priorityOf: (channel: string) => number,
-  settle: { add(source: SettleSource): () => void },
-): () => void {
-  let scheduled = false;
-  let disposed = false;
-  let written = '';
-  const listeners = new Set<() => void>();
-  const lociOf = (t: Target): StructureElement.Loci[] => {
-    try {
-      return [...targets.resolveLoci(t).loci.values()];
-    } catch {
-      return [];
-    }
+export class MarksWriter implements SettleSource {
+  #scheduled = false;
+  #disposed = false;
+  /** What is drawn: 0 nothing, 1 the hover, 2 a commanded channel, 3 the marks; its name, version, scene revision. */
+  #kind = 0;
+  #name = '';
+  #version = -1;
+  #scene = -1;
+  /** The scene's revision (raised by every engine update). */
+  scene = 0;
+  /** One wrapper for the engine's call: it copies what it keeps. */
+  readonly #repr: { loci: StructureElement.Loci; repr?: undefined } = { loci: undefined as never };
+  readonly #listeners = new Set<() => void>();
+  readonly #offs: (() => void)[];
+  readonly flush = () => this.#flush();
+  readonly schedule = () => {
+    if (this.#scheduled || this.#disposed) return;
+    this.#scheduled = true;
+    queueMicrotask(this.flush);
+    this.#tell();
   };
-  const flush = () => {
-    scheduled = false;
-    if (disposed) return;
-    const { hover, highlight } = models;
-    // what wins: the hover (its version), a commanded channel or a mark (by their version)
-    let best: { key: string; loci: () => StructureElement.Loci[] } | undefined;
+
+  constructor(
+    private readonly engine: PluginContext,
+    private readonly models: Models,
+    private readonly targets: StructTargetReader,
+    private readonly channels: Readonly<Record<string, { readonly priority: number }>>,
+  ) {
+    this.#offs = [models.highlight.channels.listen(this.schedule), models.highlight.marks.listen(this.schedule)];
+  }
+
+  collect(out: PendingWork[]) {
+    if (this.#scheduled) out.push({ kind: 'derived', label: 'highlight: marks' });
+  }
+
+  onChange(fn: () => void) {
+    this.#listeners.add(fn);
+    return () => {
+      this.#listeners.delete(fn);
+    };
+  }
+
+  dispose() {
+    this.#disposed = true;
+    for (const off of this.#offs) off();
+    this.#listeners.clear();
+  }
+
+  #priority(channel: string): number {
+    return this.channels[channel]?.priority ?? 0;
+  }
+
+  #tell() {
+    if (this.#listeners.size) for (const fn of this.#listeners) fn();
+  }
+
+  #flush() {
+    this.#scheduled = false;
+    if (this.#disposed) return;
+    const { hover, highlight } = this.models;
+    let kind = 0;
+    let name = '';
     let top = -Infinity;
     if (hover.current.value) {
-      top = priorityOf('hover');
-      best = { key: `hover|${hover.version}`, loci: () => [hover.loci()].filter((l) => !!l) };
+      kind = 1;
+      top = this.#priority('hover');
     }
-    for (const [channel, t] of highlight.own) {
-      const p = priorityOf(channel);
-      if (p > top) [top, best] = [p, { key: `${channel}|${highlight.version}`, loci: () => lociOf(t) }];
-    }
-    const marks = priorityOf('marks');
-    if (marks > top)
-      for (const [owner, list] of highlight.marks.value)
-        if (list.length) {
-          [top, best] = [
-            marks,
-            { key: `marks.${owner}|${highlight.version}`, loci: () => list.flatMap((x) => lociOf(x.target)) },
-          ];
-          break;
-        }
-    const key = best?.key ?? '';
-    if (key !== written) {
-      written = key;
-      const h = engine.managers.interactivity?.lociHighlights;
-      if (h) {
-        h.clearHighlights(true);
-        for (const loci of best?.loci() ?? []) h.highlight({ loci }, false);
-        if (!best) h.clearHighlights();
+    if (highlight.own.size)
+      for (const channel of highlight.own.keys()) {
+        const p = this.#priority(channel);
+        if (p > top) [kind, name, top] = [2, channel, p];
       }
+    if (highlight.marks.value.size && this.#priority('marks') > top) kind = 3;
+    const version = kind === 1 ? hover.version : highlight.version;
+    if (kind !== this.#kind || name !== this.#name || version !== this.#version || this.scene !== this.#scene) {
+      this.#kind = kind;
+      this.#name = name;
+      this.#version = version;
+      this.#scene = this.scene;
+      this.#write(kind, name);
     }
-    for (const fn of listeners) fn();
-  };
-  const schedule = () => {
-    if (scheduled) return;
-    scheduled = true;
-    queueMicrotask(flush);
-    for (const fn of listeners) fn();
-  };
-  const offs = [models.highlight.channels.listen(schedule), models.highlight.marks.listen(schedule)];
-  const offSettle = settle.add({
-    collect(out: PendingWork[]) {
-      if (scheduled) out.push({ kind: 'derived', label: 'highlight: marks' });
-    },
-    onChange(fn) {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-  });
-  return () => {
-    disposed = true;
-    for (const off of offs) off();
-    offSettle();
-  };
+    this.#tell();
+  }
+
+  #write(kind: number, name: string) {
+    const h = this.engine.managers.interactivity?.lociHighlights;
+    if (!h) return;
+    if (kind === 0) {
+      h.clearHighlights();
+      return;
+    }
+    h.clearHighlights(true);
+    if (kind === 1) {
+      const hover = this.models.hover;
+      const pick = hover.pick;
+      if (!pick) {
+        const loci = hover.loci();
+        if (loci) this.#draw(h, loci);
+        return;
+      }
+      // the pick as the engine gave it, its level the highlight's: the engine makes the level's atoms
+      const level = engineGranularity(hover.pickLevel);
+      if (h.props.granularity !== level) h.setProps({ granularity: level });
+      this.#repr.loci = pick;
+      h.highlight(this.#repr, true);
+      return;
+    }
+    const highlight = this.models.highlight;
+    if (kind === 2) {
+      const t = highlight.own.get(name);
+      if (t) this.#target(h, t);
+      return;
+    }
+    // every owner's marks: one highlight shows them all (one color in v6)
+    for (const list of highlight.marks.value.values()) for (const m of list) this.#target(h, m.target);
+  }
+
+  #target(h: Highlights, t: Target) {
+    let r: LociResolution;
+    try {
+      r = this.targets.resolveLoci(t);
+    } catch {
+      return;
+    }
+    for (const loci of r.loci.values()) this.#draw(h, loci);
+  }
+
+  #draw(h: Highlights, loci: StructureElement.Loci) {
+    this.#repr.loci = loci;
+    h.highlight(this.#repr, false);
+  }
 }
+
+type Highlights = PluginContext['managers']['interactivity']['lociHighlights'];
 
 export const Hover: StructFeature = {
   id: 'hover',
@@ -228,7 +289,6 @@ export const Hover: StructFeature = {
       engine: ctx.engine,
       targets: ctx.targets as StructTargetReader,
       labels,
-      events: ctx.input,
       granularity: () => config.granularity.hover,
       numbering: ctx.config.targets.numbering,
       viewId: ctx.config.views.defaultId,
@@ -240,22 +300,38 @@ export const Hover: StructFeature = {
   commands: hoverCommands,
   init(ctx) {
     const models = ctx.models as unknown as Models;
-    const input = ctx.input;
-    input.hoverSink = (e) => models.hover.fromEngine(e);
-    input.labelOf = (target: Target | undefined, surface: InteractionSurface) =>
-      target ? models.hover.labelOf(target, surface) : '';
-    const channels = ctx.config.interaction.channels;
-    const off = highlightMarks(
+    const registration = ctx.input.registerHover(
+      {
+        hover: (e) => models.hover.fromEngine(e),
+        labelOf: (target: Target, surface: InteractionSurface) => models.hover.labelOf(target, surface),
+      },
+      'hover',
+    );
+    models.hover.events = registration;
+    const writer = new MarksWriter(
       ctx.engine,
       models,
       ctx.targets as StructTargetReader,
-      (c) => channels[c]?.priority ?? 0,
-      ctx.settle,
+      ctx.config.interaction.channels,
     );
+    models.highlight.writer = writer;
+    const offSettle = ctx.settle.add(writer);
+    // the structures changed (one went, an undo, a redo): what names one no longer there leaves, and the 3D is redrawn
+    const cells = ctx.engine.state.data.cells;
+    const has = (ref: string) => cells.has(ref);
+    const offData = ctx.engineData.listen(() => {
+      models.hover.sync(has);
+      models.highlight.sync(has);
+      writer.scene++;
+      if (models.hover.current.value || models.highlight.own.size || models.highlight.marks.value.size)
+        writer.schedule();
+    });
     return () => {
-      off();
-      input.hoverSink = undefined;
-      input.labelOf = undefined;
+      offData();
+      offSettle();
+      writer.dispose();
+      models.highlight.writer = undefined;
+      registration?.dispose();
       models.hover.dispose();
     };
   },

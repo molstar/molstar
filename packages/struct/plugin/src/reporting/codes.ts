@@ -755,6 +755,11 @@ export const InteractionCodes = {
     message: 'Pointer bindings skipped, their commands not composed: {bindings}',
     when: "a host's or a person's pointer bindings naming commands the composition lacks: one issue, again when the set changes (EC-390)",
   },
+  'struct.pointer.hover-taken': {
+    class: 'issue',
+    message: '"{owner}" cannot take the hover: "{by}" has it',
+    when: 'a second hover sink registered with the pointer input: refused, the first keeps it',
+  },
   'struct.label.slow': {
     class: 'issue',
     message: 'Label line "{id}" over {budget} ms {times} times: off for this session',

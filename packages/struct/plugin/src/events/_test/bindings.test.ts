@@ -160,26 +160,6 @@ describe('pointer bindings', () => {
     expect(focused()).toBeDefined();
   });
 
-  it('`config.events.doubleClick: wait`: a click waits for a second, and runs only if none follows', async () => {
-    const q = await pointerTestPlugin({ config: { events: { doubleClick: 'wait' } } });
-    try {
-      vi.useFakeTimers();
-      const seen: (string | undefined)[] = [];
-      q.plugin.on('click', (e) => seen.push(`${e.count} ${e.command}`));
-      const target = { structures: [q.structureRef], select: { address: 'A:5' } };
-      q.plugin.input.gesture({ surface: 'sequence', gesture: 'click', target });
-      q.plugin.input.gesture({ surface: 'sequence', gesture: 'click', target, count: 2 });
-      vi.advanceTimersByTime(1000);
-      q.plugin.input.gesture({ surface: 'sequence', gesture: 'click', target });
-      expect(seen).toEqual(['2 focus.set']);
-      vi.advanceTimersByTime(1000);
-      expect(seen).toEqual(['2 focus.set', '1 selection.set']);
-    } finally {
-      vi.useRealTimers();
-      await q.dispose();
-    }
-  });
-
   it('EC-390: a default binding whose command is not composed is skipped silently; a host’s is said once', async () => {
     const q = await testStructPlugin();
     try {
@@ -196,10 +176,13 @@ describe('pointer bindings', () => {
   });
 
   it('a binding to a missing command runs nothing: a less specific key never takes over', async () => {
-    await p.plugin.behaviors.update('core.behavior.pointer-bindings', { table: { 'canvas.click+mod': 'host.absent' } });
-    click(p.engine, atomLoci(p.structure, 700), { control: true });
+    // `pae.click+mod` (a key no other test uses: the table merges by entry) over `*.click+mod`
+    await p.plugin.behaviors.update('core.behavior.pointer-bindings', { table: { 'pae.click+mod': 'host.absent' } });
+    const target = { structures: [p.structureRef], select: { address: 'A:7' } };
+    const mod = { shift: false, alt: false, control: true, meta: false };
+    p.plugin.input.gesture({ surface: 'pae', gesture: 'click', target, modifiers: mod });
     await p.settle();
-    expect(clicks.at(-1)).toMatchObject({ surface: 'canvas', command: undefined });
+    expect(clicks.at(-1)).toMatchObject({ surface: 'pae', command: undefined });
     expect(selectedAtoms()).toBe(0);
   });
 

@@ -29,6 +29,11 @@ const EngineGranularity: Record<Granularity, Loci.Granularity> = {
   operator: 'operator',
 };
 
+/** The engine's level for a gesture's (secondary structure: a residue). */
+export function engineGranularity(g: Granularity): Loci.Granularity {
+  return EngineGranularity[g];
+}
+
 export function applyGranularity(loci: StructureElement.Loci, g: Granularity): StructureElement.Loci {
   if (g === 'element') return loci;
   const out = Loci.applyGranularity(loci, EngineGranularity[g]);

@@ -26,7 +26,7 @@ import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type { AssetReadSeam, StructClock, StructStorage } from './engine/ports.js';
 import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
-import type { StructInput } from './events/input.js';
+import type { PointerHooks } from './events/input.js';
 import type { LabelProvider } from './models/hover-labels.js';
 import { Camera } from './features/camera/index.js';
 import { Component } from './features/component/index.js';
@@ -117,8 +117,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly composed: readonly StructFeature[];
   /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
   readonly clock: StructClock;
-  /** The pointer input (plugin › Events › Pointer): where the hover feature takes the canvas's hover. */
-  readonly input: StructInput;
+  /** The pointer input (plugin › Events › Pointer): one hover sink registers here (the hover feature's). */
+  readonly input: PointerHooks;
   /** Every composed part's label lines, in the composed order (plugin › Interaction › Labels). */
   readonly labels: readonly LabelProvider[];
 }

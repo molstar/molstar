@@ -7,7 +7,8 @@
 // `plugin.models.highlight` (plugin › Interaction › Channels): lit targets by channel (`hover` from the hover model,
 // `link`, `preview`, `search`, `measurement`, a host's own) and marks by owner, two tones. Every 2D surface lights
 // rows from both; in 3D one highlight mark (the engine has one), the channel of the highest priority drawing it,
-// written once a frame (`highlightMarks`). A channel is written only when its target changes.
+// written once a microtask (the hover feature's marks writer). A channel is written only when its target changes; one
+// whose structure left the scene is cleared.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Target } from '../selection/types.js';
@@ -79,6 +80,9 @@ class ChannelMap implements ReadonlyMap<HighlightChannel, Target> {
 
 const Always = () => false;
 const same = (a: Target, b: Target) => a === b || JSON.stringify(a) === JSON.stringify(b);
+/** A target naming a ref that is no longer there. */
+const dangling = (t: Target, has: (ref: string) => boolean) =>
+  Array.isArray(t.structures) && (t.structures as readonly string[]).some((r) => !has(r));
 
 export class HighlightModel implements StructHighlightModel {
   readonly #map: ChannelMap;
@@ -88,6 +92,8 @@ export class HighlightModel implements StructHighlightModel {
   readonly marks: ReadonlyState<ReadonlyMap<string, readonly HighlightMark[]>>;
   /** Raised by every change of a commanded channel or a mark. */
   version = 0;
+  /** The hover feature's 3D writer (internal: the allocation case flushes it a move). */
+  writer: { flush(): void } | undefined = undefined;
 
   constructor(readonly hover: HoverModel) {
     this.#map = new ChannelMap(new Map(), hover);
@@ -123,6 +129,29 @@ export class HighlightModel implements StructHighlightModel {
     this.version++;
     this.#channels.set(this.#map);
     return true;
+  }
+
+  /** The structures changed: channels and marks naming a structure no longer there are cleared. */
+  sync(has: (ref: string) => boolean): void {
+    let changed = false;
+    for (const [channel, t] of [...this.#map.own])
+      if (dangling(t, has)) changed = this.#map.own.delete(channel) || changed;
+    if (changed) {
+      this.version++;
+      this.#channels.set(this.#map);
+    }
+    let marks: Map<string, readonly HighlightMark[]> | undefined;
+    for (const [owner, list] of this.#marks.value) {
+      const kept = list.filter((m) => !dangling(m.target, has));
+      if (kept.length === list.length) continue;
+      marks ??= new Map(this.#marks.value);
+      if (kept.length) marks.set(owner, kept);
+      else marks.delete(owner);
+    }
+    if (marks) {
+      this.version++;
+      this.#marks.set(marks);
+    }
   }
 
   mark(owner: string, target: Target, tone: 'primary' | 'secondary' = 'primary', dim = false): boolean {

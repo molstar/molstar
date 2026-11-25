@@ -7,7 +7,8 @@
 // The pointer and key input (plugin › Events › Pointer): the canvas's through the bridge, a surface's forwarded by the
 // viewer (`gesture`). A gesture reaches the behaviors first (the bindings run its command), then its event goes out
 // with the command it ran. A press that moved past the slop is no click (plugin › Events › Bindings); a double click is
-// two clicks, then the double's binding (`config.events.doubleClick`). Hover goes to the hover feature when composed.
+// two clicks, then the double's binding (`config.events.doubleClick`; `wait` times on the clock port and is a settle
+// source while it waits). Hover goes to the one registered hover sink (the hover feature's) when composed.
 
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { KeyInput } from '@molstar/core/util/input/input-observer';
@@ -18,6 +19,10 @@ import type { GestureInput, ModifierKeys } from '../behaviors/types.js';
 import type { StructModels } from '../commands/types.js';
 import type { StructPluginConfig } from '../config.js';
 import type { EngineInputSink } from '../engine/bridge.js';
+import { isManualClock, type StructClock } from '../engine/ports.js';
+import type { PendingWork, SettleSource } from '../engine/settle.js';
+import { codeMessage } from '../reporting/codes.js';
+import type { StructIssue } from '../reporting/log.js';
 import { NoPick, type PickKey, pickTarget, samePick, writePickKey } from '../selection/pick.js';
 import type { Granularity, Target } from '../selection/types.js';
 import type { ClickEvent, DragEvent, InteractionSurface } from './types.js';
@@ -50,6 +55,24 @@ export interface GestureOutcome {
   readonly command?: string;
 }
 
+/** Where the canvas's hover goes, and what makes a target's label: the hover feature's. */
+export interface HoverSink {
+  hover(e: InteractivityManager.HoverEvent): void;
+  labelOf(target: Target, surface: InteractionSurface): string;
+}
+
+/** A registered hover sink: the hover events it may emit, and its own removal. */
+export interface HoverRegistration {
+  wants(kind: 'hover'): boolean;
+  emit(kind: 'hover', e: object): void;
+  dispose(): void;
+}
+
+/** What a feature's context has of the pointer input: one hover sink (a second is refused, said). */
+export interface PointerHooks {
+  registerHover(sink: HoverSink, owner: string): HoverRegistration | undefined;
+}
+
 /** A pointer event (click, drag): one object; its label and `loci()` made when read. */
 class PointerEventObject implements ClickEvent, DragEvent {
   #label: string | undefined;
@@ -68,7 +91,7 @@ class PointerEventObject implements ClickEvent, DragEvent {
   ) {}
 
   get label(): string {
-    return (this.#label ??= this.input.labelOf?.(this.target, this.surface) ?? '');
+    return (this.#label ??= this.input.labelFor(this.target, this.surface));
   }
 
   loci(): StructureElement.Loci | undefined {
@@ -83,22 +106,37 @@ export interface StructInputOptions {
   readonly models: StructModels;
   /** The milliseconds a double click is timed by. */
   readonly now: () => number;
+  /** The clock port: a waiting click's time (`config.events.doubleClick: wait`). */
+  readonly clock: StructClock;
+  report(issue: StructIssue): void;
   /** A target's atoms (the target reader's). */
   readonly loci: (target: Target) => StructureElement.Loci | undefined;
 }
 
-export class StructInput implements EngineInputSink {
-  /** The hover feature's: the canvas's hover goes there (plugin › Interaction). */
-  hoverSink: ((e: InteractivityManager.HoverEvent) => void) | undefined = undefined;
-  /** The hover feature's label lines as text, for a pointer event's `label`. */
-  labelOf: ((target: Target | undefined, surface: InteractionSurface) => string) | undefined = undefined;
+export class StructInput implements EngineInputSink, PointerHooks {
+  #sink: { readonly sink: HoverSink; readonly owner: string } | undefined = undefined;
+  readonly #settleListeners = new Set<() => void>();
+  /** A click waiting for a second (`wait`): settle waits for it, and drives a manual clock to it. */
+  readonly settleSource: SettleSource = {
+    collect: (out: PendingWork[]) => {
+      if (this.#waiting) out.push({ kind: 'derived', label: 'a click waiting for a second' });
+    },
+    drive: () => {
+      const clock = this.#o.clock;
+      if (this.#waiting && isManualClock(clock)) clock.step(this.#o.config.settle.frameMs);
+    },
+    onChange: (fn) => {
+      this.#settleListeners.add(fn);
+      return () => this.#settleListeners.delete(fn);
+    },
+  };
 
   readonly #o: StructInputOptions;
   readonly #last: PickKey = NoPick();
   readonly #now: PickKey = NoPick();
   #lastTarget: string | undefined;
   #lastAt = -Infinity;
-  #waiting: { timer: ReturnType<typeof setTimeout>; run: () => void } | undefined;
+  #waiting: { cancel: () => void } | undefined;
 
   constructor(options: StructInputOptions) {
     this.#o = options;
@@ -114,20 +152,46 @@ export class StructInput implements EngineInputSink {
     }
   }
 
-  /** Whether anyone hears `kind` (an event object is made only then; allocates nothing). */
-  wants(kind: 'hover' | 'click' | 'drag' | 'key'): boolean {
-    return this.#o.registry.wants(kind);
+  /** A target's label as text (a pointer event's), from the hover sink; none without one. */
+  labelFor(target: Target | undefined, surface: InteractionSurface): string {
+    return target && this.#sink ? this.#sink.sink.labelOf(target, surface) : '';
   }
 
-  /** A pointer occurrence, a person's. */
-  emit(kind: 'hover' | 'click' | 'drag' | 'key', e: object): void {
-    this.#o.registry.emit(kind, e, PersonScope);
+  /** The hover sink: one owner; a second is refused and said (`struct.pointer.hover-taken`). */
+  registerHover(sink: HoverSink, owner: string): HoverRegistration | undefined {
+    if (this.#sink) {
+      const code = 'struct.pointer.hover-taken';
+      this.#o.report({
+        code,
+        severity: 'warning',
+        message: codeMessage(code, { owner, by: this.#sink.owner }),
+        source: owner,
+      });
+      return undefined;
+    }
+    const entry = { sink, owner };
+    this.#sink = entry;
+    const registry = this.#o.registry;
+    return {
+      wants: (kind) => registry.wants(kind),
+      emit: (kind, e) => registry.emit(kind, e, PersonScope),
+      dispose: () => {
+        if (this.#sink === entry) this.#sink = undefined;
+      },
+    };
+  }
+
+  /** The structures changed (one went, an undo): the last click's pick is forgotten (no double click across it). */
+  forget(): void {
+    writePickKey(this.#last, undefined, 'element');
+    this.#lastTarget = undefined;
+    this.#lastAt = -Infinity;
   }
 
   // --- The canvas, through the bridge ------------------------------------------------------------------------------
 
   hover(e: InteractivityManager.HoverEvent): void {
-    this.hoverSink?.(e);
+    this.#sink?.sink.hover(e);
   }
 
   click(e: InteractivityManager.ClickEvent): void {
@@ -192,14 +256,29 @@ export class StructInput implements EngineInputSink {
       return { click: false, ...(command ? { command } : {}) };
     }
     const count = g.count ?? this.#count(g, target);
+    // a surface's own double click: its second starts no third
+    if (g.count === 2) this.#lastAt = -Infinity;
     if (o.config.events.doubleClick === 'wait') {
       if (count === 1) {
         this.#cancelWaiting();
-        const run = () => {
+        // on the clock port's frames: the time from the first frame after the click
+        const ms = o.config.events.doubleClickMs;
+        const waiting = { cancel: () => {} };
+        let start: number | undefined;
+        const tick = (time: number) => {
+          if (this.#waiting !== waiting) return;
+          start ??= time;
+          if (time - start < ms) {
+            waiting.cancel = o.clock.requestFrame(tick);
+            return;
+          }
           this.#waiting = undefined;
+          this.#told();
           this.#emit('click', g, target, 1, this.#run(g, target, 'click', 1));
         };
-        this.#waiting = { timer: setTimeout(run, o.config.events.doubleClickMs), run };
+        this.#waiting = waiting;
+        waiting.cancel = o.clock.requestFrame(tick);
+        this.#told();
         return { click: true };
       }
       this.#cancelWaiting();
@@ -216,13 +295,19 @@ export class StructInput implements EngineInputSink {
 
   dispose(): void {
     this.#cancelWaiting();
-    this.hoverSink = undefined;
-    this.labelOf = undefined;
+    this.#sink = undefined;
+    this.#settleListeners.clear();
   }
 
   #cancelWaiting() {
-    if (this.#waiting) clearTimeout(this.#waiting.timer);
+    if (!this.#waiting) return;
+    this.#waiting.cancel();
     this.#waiting = undefined;
+    this.#told();
+  }
+
+  #told() {
+    for (const fn of this.#settleListeners) fn();
   }
 
   /** The level a click's pick is made a target at: the selection's (its toolbar level), else the config's. */

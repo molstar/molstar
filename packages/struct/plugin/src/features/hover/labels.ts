@@ -6,7 +6,7 @@
 
 // The core's label lines (plugin › Interaction › Labels): the atom, the residue (in the person's numbering, the other
 // beside it when they differ), the chain with its entity, the structure; `html` lines whose data is escaped. And the
-// engine's label manager as one provider (`engine.labels`) until its providers are ported.
+// engine's label manager as one provider (`engine.labels`, as text) until its providers are ported.
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
@@ -100,7 +100,16 @@ export const StructureLabel: LabelProvider = {
   },
 };
 
-/** The engine's label manager as one provider, below the core's: its providers' labels as one `html` line. */
+/**
+ * The engine's own markup in a label (bold, small with its style, a line break): dropped; anything else, a name the
+ * engine put in unescaped, stays as text.
+ */
+const EngineTags = /<\/?b>|<small(?:\s[^<>]*)?>|<\/small>|<\/?br\s*\/?>/g;
+
+/**
+ * The engine's label manager as one provider, below the core's: its providers' labels as one `text` line (the engine
+ * puts names in its markup unescaped, so its markup is dropped and the rest shown as text).
+ */
 export function engineLabels(engine: PluginContext): LabelProvider {
   return {
     id: 'engine.labels',
@@ -112,9 +121,9 @@ export function engineLabels(engine: PluginContext): LabelProvider {
       const parts: string[] = [];
       for (const p of providers) {
         const label = p.label(loci);
-        if (label) parts.push(label);
+        if (label) parts.push(label.replace(EngineTags, ' ').replace(/\s+/g, ' ').trim());
       }
-      return parts.length ? { text: parts.join('<br>'), format: 'html' } : undefined;
+      return parts.length ? { text: parts.join(' · ') } : undefined;
     },
   };
 }

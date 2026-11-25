@@ -21,8 +21,6 @@
   `@molstar/ui`'s group `scope` (the mock lane).
 - **Hover and events followups (HOVER)**: `plugin.events.session` and `.snapshot` emitted by their areas; `models.drag`
   and `models.input` (the drag in progress, the modifiers held); a particle's hover (`HoverState.particle`,
-  `particleLine`); the canvas's click slop is the engine's input observer's (4 px, fixed: an engine change makes it
-  `config.interaction.clickSlopPx`); the engine's rxjs on the hover path (its subject's `next` 248 B, the bridge's
-  delivery 40 B a move: the rxjs lane); `config.events.doubleClick: 'wait'` times with the host's timer, not the clock
-  port; the code mocks' `HoverState.lines`, `LabelProvider.core`, `LabelContext.loci` and `HighlightMark` (the mock
-  lane).
+  `particleLine`); the engine's input observer takes a click slop option, so `config.interaction.clickSlopPx` reaches
+  the canvas (slice-2, an engine change); the engine's rxjs on the hover path (the rxjs lane); the code mocks'
+  `HoverState.lines`, `LabelProvider.core`, `LabelContext.loci`, `HighlightMark` and `registerHover` (the mock lane).
