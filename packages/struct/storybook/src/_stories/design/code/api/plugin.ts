@@ -8,12 +8,13 @@
 // the plugin-context design and the composition design (Ports and options, Tests share one composition).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import type { Task } from '@molstar/core/task';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { CameraModel, CanvasLook, ImageRequest, ImageResult } from './canvas.js';
 import type { StructApi, StructCommandManager } from './commands.js';
 import type { EventFilter, EventOf, StructEventKind, StructEvents } from './events.js';
 import type { StructModels } from './models.js';
-import type { IssuesState } from './reporting.js';
+import type { IssuesState, RunTaskOptions, TaskContext } from './reporting.js';
 import type { AssetPolicy } from './security.js';
 import type { StructPluginSpec } from './spec.js';
 import type { StructStorage } from './persistence.js';
@@ -130,6 +131,12 @@ export interface StructPlugin {
   /** What composition and loading reported. */
   readonly issues: IssuesState;
   settle(options?: SettleOptions): Promise<SettleResult>;
+  /**
+   * A host's own work as a task (in `models.tasks`, shown and cancelled as a command's; never a history step): a
+   * `@molstar/core` `Task`, its runtime context bridged to the task, or a label and an async function.
+   */
+  runTask<T>(task: Task<T>, options?: RunTaskOptions): Promise<T>;
+  runTask<T>(label: string, work: (ctx: TaskContext) => Promise<T>, options?: RunTaskOptions): Promise<T>;
   /** The attached views; one in v6. */
   readonly views: ReadonlyState<readonly StructView[]>;
   /** Before the first load until the engine's attach-after-load lands (`struct.view.attach-after-load`). */

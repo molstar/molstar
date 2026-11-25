@@ -69,6 +69,21 @@ export interface StructTask {
   started: number;
 }
 
+/** What `plugin.runTask`'s async form is given. */
+export interface TaskContext {
+  progress(p: { current: number; max: number; label?: string } | 'indeterminate'): void;
+  readonly signal: AbortSignal;
+}
+
+/** `plugin.runTask`'s options: the caller's signal aborts it too; inside a command run it nests under the run. */
+export interface RunTaskOptions {
+  signal?: AbortSignal;
+  /** Default true. */
+  cancellable?: boolean;
+  /** Another task to nest under; default the command run it is called in, if any. */
+  parent?: string;
+}
+
 /** `plugin.models.tasks`: running tasks by id. */
 export type TasksModel = KeyedState<string, StructTask>;
 

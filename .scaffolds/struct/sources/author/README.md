@@ -220,3 +220,4 @@ more submodules will follow. Its first is the viewer, a new implementation built
     "mutliline" rendered as markdown. or at least that's how it works currently and i think we should keep that. or
     maybe be explicit about it in LabelLine what format it is?"
   - "also i don't see anything about the "particles" support in the mocks."
+  - On v5's `runTask`: "yes add runTask."; on the slicing plan: "can we batch things more effectively?"

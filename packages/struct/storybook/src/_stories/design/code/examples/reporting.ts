@@ -8,6 +8,7 @@
 // `../api/index.js` stands for `@molstar/struct-plugin`.
 
 import { filter } from '@molstar/core/reactive';
+import type { Task } from '@molstar/core/task';
 import type { StructPlugin } from '../api/index.js';
 
 declare const url: string;
@@ -23,4 +24,26 @@ export async function exampleReporting(plugin: StructPlugin) {
 
   // A host routes errors to its own reporting.
   plugin.events.log.pipe(filter((e) => e.kind === 'error')).subscribe((e) => myReport(e.code, e.text));
+}
+
+// A host's own work as a task: shown in the status column, cancellable, never a history step.
+export async function exampleRunTask(plugin: StructPlugin, rows: readonly string[], analysis: Task<number>) {
+  const controller = new AbortController();
+  // An async function: its progress and its signal from the task's context.
+  const counted = await plugin.runTask(
+    'Counting contacts',
+    async (ctx) => {
+      let n = 0;
+      for (let i = 0; i < rows.length; i++) {
+        if (ctx.signal.aborted) break;
+        if (rows[i].includes('HETATM')) n++;
+        if (i % 1000 === 0) ctx.progress({ current: i, max: rows.length });
+      }
+      return n;
+    },
+    { signal: controller.signal },
+  );
+  // A @molstar/core Task, as v5's runTask took one: its runtime context's progress is the task's.
+  const score = await plugin.runTask(analysis);
+  return { counted, score };
 }

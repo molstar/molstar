@@ -43,6 +43,8 @@ interface StructPlugin {
   on<K extends StructEventKind>(kind: K, fn: (e: EventOf<K>) => void, filter?: EventFilter): () => void;
   readonly issues: ReadonlyState<readonly StructIssue[]>;   // what composition and loading reported
   settle(options?: SettleOptions): Promise<SettleResult>;  // all pending work done (Settle lists the sources)
+  runTask<T>(task: Task<T>, options?: RunTaskOptions): Promise<T>;                       // a @molstar/core Task, as a task
+  runTask<T>(label: string, work: (ctx: TaskContext) => Promise<T>, options?: RunTaskOptions): Promise<T>;  // async work, as a task
   readonly views: ReadonlyState<readonly StructView[]>;     // the attached views; one in v6 (Views, below)
   attachCanvas(host: CanvasHost, options?: { id?: string }): Promise<StructView>;   // a view on the host's canvas, or offscreen
   detachCanvas(view?: StructView | string): void;          // the view, else every view; the scene stays
@@ -88,6 +90,7 @@ One set, each a reactive model (`@molstar/core/reactive`), read-only from outsid
 | `settings` | the composition's settings and the device preferences | [composition.md](composition.md), canvas.md |
 | `measurements`, `trajectory`, `animation` | rows and players over engine cells | features, canvas.md |
 | `volumes` | volumes and their representations over engine cells; each map's statistics (min, max, mean, sigma) and histogram | scene-model.md, views.md |
+| `particles` | particle lists over engine cells: each list's facts (count, format, orientations, fibers, attributes with their ranges, the cell), its targets with their source and state, its representations, its frame and playing state, and for a list read by tiles what is in view, loaded and drawn | scene-model.md, views.md |
 | `busy` | any commit or task in flight | reporting.md |
 
 An extension's models join under its id (`plugin.models.ext['anvil']`). What is the viewer's alone is not a plugin
@@ -136,6 +139,7 @@ with no model of its own; "not used" means nothing of the plugin calls it and no
 | Snapshots | engine via adapter, **provisional** | the MolViewSpec runtime writes the engine's snapshot list; `models.snapshots` mirrors it until MolViewSpec has a port (`session.md`, MolViewSpec) |
 | Measurements | model (`models.measurements`) over engine cells | the measurements are tree cells; the model lists and labels them |
 | Volume manager | model (`models.volumes`) over engine cells | iso levels, channels and streaming as rows |
+| Particle hierarchy manager | model (`models.particles`) over engine cells | lists, targets, representations, frames and tiles as rows; built only with the particles feature |
 | Animation (built-in animations, the loop) | engine's registry and loop, behind `models.animation`; time from the clock port ([canvas.md](canvas.md)) | tests and video step frames deterministically |
 | Trajectory frames | model (`models.trajectory`) over engine cells | the player's state |
 | Layout | not used | the UI's (`@molstar/ui` shell) |

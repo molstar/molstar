@@ -46,6 +46,21 @@ interface StructTask {
   which updates the run's task; a long run's units are its own (an export's tiles, a video's frames, a fetch's bytes,
   'indeterminate' until a size is known). A host finds a run's task by `run`, and `plugin.events.command` carries the
   same id.
+- **A host's own work is a task too**: `plugin.runTask` (the author, 2026-11-25, asking for v5's `runTask`: "yes add
+  runTask"), in two forms: a `@molstar/core` `Task<T>` (its `RuntimeContext` bridged to the task: its progress is the
+  task's, the task's signal aborts it), or a label and an async function given a `TaskContext` (`progress(…)`,
+  `signal`). Either is one `StructTask` in `models.tasks`, shown and cancelled as a command's is; called inside a command
+  run it nests under that run, as the engine's tasks do (`options.parent` names another). It records no history step
+  and undoes nothing: work that changes the session is a command, and `runTask` is for computing and reading (an
+  analysis, a fetch, a conversion). `options`: `signal` (the caller's, aborting it too), `cancellable` (default true),
+  `parent`. A failure rejects the promise and is logged with the task's label; an abort rejects with `aborted`, never
+  logged as an error.
+
+```ts
+interface TaskContext { progress(p: { current: number; max: number; label?: string } | 'indeterminate'): void; readonly signal: AbortSignal }
+interface RunTaskOptions { signal?: AbortSignal; cancellable?: boolean; parent?: string }
+```
+
 - **Shown after a delay**: a task is drawn only once it has run `config.reporting.tasks.showAfterMs` (500), so quick runs never flicker; progress is updated at most once a frame.
 - **Cancel is the signal, only**: a task's Cancel (the status column's, a view's own, History's task pill) aborts the
   root run's signal; children are cancelled with it. There are no `*.cancel` commands; a host aborts its own call.
