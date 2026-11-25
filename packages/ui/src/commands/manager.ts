@@ -18,7 +18,7 @@ import { KeyIndex, Keymap, type KeymapOptions } from './keymap.js';
 import { type CommandMatch, type CommandQuery, queryCommands } from './query.js';
 import { CommandRegistry, type LazyCommands, type LazyRegistration } from './registry.js';
 import { checkFormat } from './format.js';
-import { CommandGroups, type GroupFrame, type GroupOptions, type GroupScope } from './group.js';
+import { type GroupFrame, type GroupOptions, type GroupScope, openFrame, RunGroups } from './group.js';
 import { type CommandRun, inLane, type RunEntry, RunQueue, waitTurn } from './run-queue.js';
 import { checkArgs, mergeArgs, refusalOf } from './validate.js';
 import type {
@@ -30,6 +30,7 @@ import type {
   CommandGroupHooks,
   CommandOutcome,
   CommandPreset,
+  CommandRefusal,
   CommandResult,
   CommandValues,
   KeyChord,
@@ -94,7 +95,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
   readonly #keys: KeyIndex<Ctx>;
   readonly #active = new State<CommandInvocation<Ctx> | undefined>(undefined);
   readonly #queue = new RunQueue<Ctx>();
-  readonly #groups = new CommandGroups<Ctx>({
+  readonly #groups = new RunGroups<Ctx>({
     queue: this.#queue,
     run: (id, args, options, frame) => this.#run(id, args, options, frame),
     report: (outcome) => this.#outcomes.next(outcome),
@@ -448,11 +449,16 @@ export class CommandManager<Ctx> extends ReactiveModel {
   }
 
   /** A run, a group's when `frame` is given: its outcome is noted there, and it passes the group's lane. */
-  async #run(id: string, args: object, options: CommandRunOptions, frame: GroupFrame | undefined): Promise<RunOutcome> {
-    const outcome = await this.#runOnce(id, args, options, frame?.open ? frame : undefined);
-    // A dry run changes nothing: only its failure counts.
-    if (frame?.open && !(options.dryRun && outcome.ok)) frame.note(outcome);
-    return outcome;
+  #run(id: string, args: object, options: CommandRunOptions, frame: GroupFrame | undefined): Promise<RunOutcome> {
+    const live = openFrame(frame);
+    const run = this.#runOnce(id, args, options, live).then((outcome) => {
+      // A dry run changes nothing: only its failure counts.
+      if (live?.open && !(options.dryRun && outcome.ok)) live.note(outcome);
+      return outcome;
+    });
+    // The group waits for it before it ends, awaited by `fn` or not.
+    live?.track(run);
+    return run;
   }
 
   async #runOnce(
@@ -471,7 +477,9 @@ export class CommandManager<Ctx> extends ReactiveModel {
     if (dryRun) {
       if (!command.dryRun) return { ok: false, code: 'invalid', message: `${titleOf(command)} has no dry run.` };
       try {
-        const value = await command.dryRun(prepared.args, ctx, signal ?? new AbortController().signal);
+        const { dryRun: _, ...given } = options;
+        const runSignal = signal ?? new AbortController().signal;
+        const value = await command.dryRun(prepared.args, ctx, runSignal, { ...given, signal: runSignal });
         return signal?.aborted ? aborted : { ok: true, value, result: {} };
       } catch (e) {
         return signal?.aborted ? aborted : failure(e);
@@ -484,8 +492,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
 
   /**
    * Why the lane refuses a run now (§4.7): a `history` run while the lane is busy (never queued, EC-130); a lane run
-   * asked for from inside a running lane run that is not a group (it passes that run's signal), which would wait for
-   * itself. A group's run (`frame`) passes the group's lane.
+   * asked for from inside a running lane run that is not a group, or from inside any run of a group (it passes that
+   * run's signal), which would wait for itself. A group's run (`frame`) passes the group's lane.
    */
   #laneRefusal(
     command: CommandDefinition<Ctx>,
@@ -497,10 +505,9 @@ export class CommandManager<Ctx> extends ReactiveModel {
     const head = this.#queue.laneHead;
     if (effect === 'history') return head ? `${titleOf(head.command)} is still running.` : undefined;
     if (frame) return undefined;
-    const inside = signal
-      ? this.#queue.entries.find((e) => e.signal === signal && inLane(e.effect) && e.status === 'running')
-      : undefined;
-    if (inside)
+    const inside = signal ? this.#queue.entries.find((e) => e.signal === signal && e.status === 'running') : undefined;
+    // A non-lane run outside a group: a lane run asked for from it queues (it never holds the lane).
+    if (inside && (inLane(inside.effect) || openFrame(inside.within)))
       return `${titleOf(command)} cannot run inside ${titleOf(inside.command)}: a lane run never waits for another (commands §4.7).`;
     return undefined;
   }
@@ -511,12 +518,14 @@ export class CommandManager<Ctx> extends ReactiveModel {
    */
   describe(
     id: string,
-  ): { available: true } | { available: false; reason: string; detail?: { code: string; data?: unknown } } | undefined {
+  ): { available: true } | { available: false; reason: string; detail?: CommandRefusal } | undefined {
     const command = this.get(id);
     if (!command) return undefined;
     const blocked = this.#refusal(command);
-    if (blocked)
-      return { available: false, reason: blocked.message, ...(blocked.detail ? { detail: blocked.detail } : {}) };
+    if (blocked) {
+      const { message, detail } = blocked;
+      return { available: false, reason: message, ...(detail ? { detail: { message, ...detail } } : {}) };
+    }
     const refused = this.#laneRefusal(command, undefined);
     return refused ? { available: false, reason: refused } : { available: true };
   }

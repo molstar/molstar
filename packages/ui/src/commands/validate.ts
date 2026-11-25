@@ -8,6 +8,7 @@
 // of range is `invalid`, naming what is allowed. DOM-free.
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { CommandRefusal } from './types.js';
 
 export interface ArgsProblem {
   /** The param it is about (`group.inner` inside a group). */
@@ -57,7 +58,9 @@ function checkValue(p: PD.Any, value: unknown, field: string): ArgsProblem | und
     case 'text':
       return typeof value === 'string' ? undefined : { field, message: `"${field}" takes text.`, allowed: ['text'] };
     case 'group':
-      return value && typeof value === 'object' ? checkArgs(p.params, value, `${field}.`) : undefined;
+      return isPlain(value)
+        ? checkArgs(p.params, value, `${field}.`)
+        : { field, message: `"${field}" takes an object.`, allowed: Object.keys(p.params) };
     case 'color':
       return isColor(value)
         ? undefined
@@ -76,10 +79,12 @@ function checkValue(p: PD.Any, value: unknown, field: string): ArgsProblem | und
           message: `Unknown argument "${field}.${extra}". Allowed: name, params.`,
           allowed: ['name', 'params'],
         };
-      if (!allowed.includes(value.name as string)) return notOne(`${field}.name`, value.name, allowed);
+      // A name left out is the default's (`mergeArgs` fills it, and the params by the param it maps to).
+      const name = value.name ?? p.defaultValue.name;
+      if (!allowed.includes(name as string)) return notOne(`${field}.name`, name, allowed);
       return value.params === undefined
         ? undefined
-        : checkValue(p.map(value.name as string), value.params, `${field}.params`);
+        : checkValue(p.map(name as string), value.params, `${field}.params`);
     }
     case 'conditioned': {
       const allowed = Object.keys(p.conditionParams);
@@ -158,7 +163,7 @@ function isColor(v: unknown): boolean {
  * carries `detail`. `true`, `undefined` and an empty string are no refusal.
  */
 export function refusalOf(
-  answer: true | string | undefined | { message: string; code: string; data?: unknown },
+  answer: true | string | undefined | CommandRefusal,
 ): { message: string; detail?: { code: string; data?: unknown } } | undefined {
   if (answer === true || !answer) return undefined;
   if (typeof answer === 'string') return { message: answer };
@@ -168,7 +173,8 @@ export function refusalOf(
 
 /**
  * `given` over `base` (the defaults, the shared values) by the params: a value left `undefined` keeps the default, and a
- * group's object is merged into its default the same way, so a default is never lost (commands §4.6).
+ * group's object is merged into its default the same way, so a default is never lost (commands §4.6). A mapped value
+ * takes its name (else the base's) and its params merged over that name's defaults (the base's when it is the same name).
  */
 export function mergeArgs(params: PD.Params, base: Record<string, unknown>, given: object): Record<string, unknown> {
   const out: Record<string, unknown> = { ...base };
@@ -176,9 +182,29 @@ export function mergeArgs(params: PD.Params, base: Record<string, unknown>, give
     if (value === undefined) continue;
     const p = params[key];
     const inner = out[key];
-    out[key] = p?.type === 'group' && isPlain(value) && isPlain(inner) ? mergeArgs(p.params, inner, value) : value;
+    if (p?.type === 'mapped' && isPlain(value)) out[key] = mergeMapped(p, inner, value);
+    else out[key] = p?.type === 'group' && isPlain(value) && isPlain(inner) ? mergeArgs(p.params, inner, value) : value;
   }
   return out;
+}
+
+function mergeMapped(
+  p: PD.Mapped<any>,
+  inner: unknown,
+  value: Record<string, unknown>,
+): { name: string; params: unknown } {
+  const base = isPlain(inner) ? inner : undefined;
+  const name = (value.name ?? base?.name ?? p.defaultValue.name) as string;
+  const sub = p.map(name);
+  const defaults = base && base.name === name ? base.params : sub.defaultValue;
+  const given = value.params;
+  const params =
+    given === undefined
+      ? defaults
+      : sub.type === 'group' && isPlain(given) && isPlain(defaults)
+        ? mergeArgs(sub.params, defaults, given)
+        : given;
+  return { name, params };
 }
 
 function isPlain(v: unknown): v is Record<string, unknown> {

@@ -66,7 +66,10 @@ export interface CommandRunOptions {
   signal?: AbortSignal;
   /** What would change, changing nothing: the command's `dryRun`, beside every other run. */
   dryRun?: boolean;
-  /** Who asked (a host's names: a person, a link, a script); the command reads it, the manager does not. */
+  /**
+   * Who asked (a host's names: a link, a script); the command reads it, the manager does not. Absent: the menu's or a
+   * key's run, a person's.
+   */
   origin?: string;
   /** The gesture the run is part of (a slider drag): a host makes runs with the same gesture one history step. */
   gesture?: string;
@@ -116,6 +119,16 @@ export type RunOutcome<T = unknown> =
 
 export type RunErrorCode = 'not-found' | 'invalid' | 'blocked' | 'aborted' | 'failed';
 
+/**
+ * Why a command cannot run, for a person and a program (commands §2): `when` and `check` may answer it instead of a
+ * string. `message` is shown; `code` (stable, namespaced) and `data` reach a host as the outcome's `detail`.
+ */
+export interface CommandRefusal {
+  message: string;
+  code: string;
+  data?: unknown;
+}
+
 /** A key chord that runs a command without the menu, e.g. { key: 't', alt: true }. */
 export interface KeyChord {
   key: string;
@@ -155,7 +168,7 @@ export interface CommandDefinition<Ctx> {
    * Can it run now? A string says why not; the command stays listed, greyed. `{ message, code, data? }` says why for a
    * program too: the menu shows `message`, a host's run is `blocked` with `detail` `{ code, data }` (commands §4.6).
    */
-  when?(ctx: Ctx): true | string | { message: string; code: string; data?: unknown };
+  when?(ctx: Ctx): true | string | CommandRefusal;
   /**
    * The arguments, as params. Without them, picking runs the command. Text, string selects, booleans and numbers read
    * inline as a sentence; the rest are its options (commands §3.4). They may follow the values: see `reshapes`.
@@ -185,7 +198,7 @@ export interface CommandDefinition<Ctx> {
    * A last check across fields before running; a message blocks the run. `{ message, code, data? }` as for `when`: a
    * host's run is `invalid` with `detail` `{ code, data }` (commands §4.6).
    */
-  check?(args: CommandArgs, ctx: Ctx): string | undefined | { message: string; code: string; data?: unknown };
+  check?(args: CommandArgs, ctx: Ctx): string | undefined | CommandRefusal;
   /** What a run may change, which decides what runs beside it (commands §2.4; default `commit`). */
   effect?: CommandEffect;
   /**
@@ -193,7 +206,7 @@ export interface CommandDefinition<Ctx> {
    * the command's own (a diff, an export's plan). In `run`'s order; `args` are a `CommandArgs`, typed `object` so a
    * definition may name its own args type.
    */
-  dryRun?(args: object, ctx: Ctx, signal: AbortSignal): unknown;
+  dryRun?(args: object, ctx: Ctx, signal: AbortSignal, options?: CommandRunOptions): unknown;
   /**
    * Runs it. Once `signal` aborts (an explicit cancel), settle promptly: reject, or finish if the effect landed. The
    * manager passes `options` on every path (§4.6): the caller's `origin` and `gesture`, and an `onProgress` to report to.

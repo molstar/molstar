@@ -269,11 +269,7 @@ describe('run(id, args, options)', () => {
     });
     expect(await manager.run('t.clear', { confirm: true })).toMatchObject({ ok: true, message: 'Cleared' });
     // describe: the message as the reason, the object as the detail.
-    expect(manager.describe('t.image')).toEqual({
-      available: false,
-      reason: 'Needs a canvas.',
-      detail: { code: 'app.command.needs-missing', data: { needs: ['canvas'] } },
-    });
+    expect(manager.describe('t.image')).toEqual({ available: false, reason: 'Needs a canvas.', detail: needs });
     // The menu greys and explains with the message.
     expect(manager.blocked(manager.get('t.image')!)).toBe('Needs a canvas.');
     expect(manager.query('image').matches[0]).toMatchObject({ blocked: 'Needs a canvas.' });
@@ -306,6 +302,26 @@ describe('run(id, args, options)', () => {
     const plain: CommandDefinition<Ctx> = { id: 't.plain', title: 'Plain', category: 'T', run: () => ({}) };
     manager.register([plain]);
     expect(await manager.run('t.plain', {}, { dryRun: true })).toMatchObject({ code: 'invalid' });
+  });
+
+  it('a dry run reads the origin from its options', async () => {
+    let got: CommandRunOptions | undefined;
+    const { manager } = make([
+      {
+        id: 't.plan',
+        title: 'Plan',
+        category: 'T',
+        dryRun: (_a, _c, signal, options) => {
+          got = options;
+          expect(options?.signal).toBe(signal);
+          return 'plan';
+        },
+        run: () => ({}),
+      },
+    ]);
+    expect(await manager.run('t.plan', {}, { dryRun: true, origin: 'link' })).toMatchObject({ value: 'plan' });
+    expect(got?.origin).toBe('link');
+    expect(got?.dryRun).toBeUndefined();
   });
 
   it('aborting the signal before the effect lands returns aborted', async () => {
@@ -711,6 +727,7 @@ describe('args of every kind (EC-246)', () => {
     ),
     marks: PD.ObjectList({ label: PD.Text('a'), weight: PD.Numeric(1, { min: 0, max: 3 }) }, (e) => e.label),
     palette: PD.ColorList({ kind: 'interpolate', colors: [0x000000 as never, 0xffffff as never] }),
+    grp: PD.Group({ n: PD.Numeric(1) }),
   };
   let got: Record<string, unknown> | undefined;
   const command: CommandDefinition<Ctx> = {
@@ -757,10 +774,26 @@ describe('args of every kind (EC-246)', () => {
     ["a list item's unknown key", { marks: [{ label: 'x', colour: 1 }] }, 'marks[0].colour'],
     ['a color list of another kind', { palette: { kind: 'ramp', colors: [] } }, 'palette.kind'],
     ['a color list with a bad entry', { palette: { kind: 'set', colors: [0x112233, 'red'] } }, 'palette.colors[1]'],
+    ['a group given a number', { grp: 5 }, 'grp'],
+    ['a group given a list', { grp: [1] }, 'grp'],
   ])('%s is invalid, naming its field and what it takes (EC-246)', async (_title, args, field) => {
     const { manager } = make([command]);
     const r = await manager.run('t.kinds', args);
     expect(r).toMatchObject({ ok: false, code: 'invalid', field });
     expect(r.ok ? 0 : r.allowed?.length).toBeGreaterThan(0);
+  });
+
+  it("a mapped value without params takes its name's defaults; partial params merge over them", async () => {
+    const { manager } = make([command]);
+    await manager.run('t.kinds', { theme: { name: 'scale' } });
+    expect(got?.theme).toEqual({ name: 'scale', params: { steps: 3 } });
+    await manager.run('t.kinds', { theme: { params: {} } });
+    expect(got?.theme).toEqual({ name: 'uniform', params: { value: 1 } });
+    await manager.run('t.kinds', { theme: { name: 'scale', params: {} } });
+    expect(got?.theme).toEqual({ name: 'scale', params: { steps: 3 } });
+    expect(await manager.run('t.kinds', { theme: { params: { steps: 4 } } })).toMatchObject({
+      code: 'invalid',
+      field: 'theme.params.steps',
+    });
   });
 });

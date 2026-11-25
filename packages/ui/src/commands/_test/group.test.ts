@@ -446,3 +446,167 @@ describe('the nested-run rule', () => {
     ]);
   });
 });
+
+describe('a group ends after its runs', () => {
+  it('a group settles its inner runs before commit', async () => {
+    const { manager, log, write } = make();
+    const slow = gated('t.slow', write);
+    manager.register([slow.command]);
+    // `fn` fires a run and does not await it: the group waits for it, and the next lane run waits for the group.
+    const g = manager.group(
+      'Fired',
+      async ({ run }) => {
+        void run('t.slow');
+      },
+      hooks(write),
+    );
+    const next = manager.run('t.a');
+    await tick();
+    expect(log).toEqual(['begin Fired', 'start t.slow']);
+    expect(manager.running.value?.command.title).toBe('Fired');
+    slow.finish();
+    expect(await g).toMatchObject({ ok: true });
+    await next;
+    expect(log).toEqual(['begin Fired', 'start t.slow', 'commit', 't.a']);
+  });
+
+  it('a fired inner run that fails rolls the group back', async () => {
+    const { manager, log, write } = make();
+    const r = await manager.group(
+      'Fired',
+      async ({ run }) => {
+        void run('t.fail');
+      },
+      hooks(write),
+    );
+    expect(r).toMatchObject({ ok: false, message: 'It broke.' });
+    expect(log).toEqual(['begin Fired', 't.fail', 'rollback']);
+  });
+
+  it("an inner run given its own signal is aborted by the group's first failure too", async () => {
+    const { manager, write } = make();
+    const slow = gated('t.slow', write);
+    manager.register([slow.command]);
+    let own: Promise<unknown> | undefined;
+    const r = await manager.group('Chained', async ({ run }) => {
+      own = run('t.slow', {}, { signal: new AbortController().signal });
+      await run('t.fail');
+    });
+    expect(r).toMatchObject({ ok: false, message: 'It broke.' });
+    expect(await own).toMatchObject({ ok: false, code: 'aborted' });
+  });
+
+  it('aborted while begin runs: fn never runs, and it rolls back', async () => {
+    const { manager, log, write } = make();
+    const caller = new AbortController();
+    const r = await manager.group(
+      'Begun',
+      async () => {
+        write('fn');
+      },
+      {
+        begin: () => {
+          write('begin');
+          caller.abort();
+        },
+        commit: () => {
+          write('commit');
+        },
+        rollback: () => {
+          write('rollback');
+        },
+      },
+      { signal: caller.signal },
+    );
+    expect(r).toMatchObject({ ok: false, code: 'aborted' });
+    expect(log).toEqual(['begin', 'rollback']);
+  });
+});
+
+describe('nesting by scope and by signal', () => {
+  it('scope.group joins the group without passing its signal', async () => {
+    const { manager, log, write, outcomes } = make();
+    const r = await manager.group(
+      'Outer',
+      async ({ group }) => {
+        const inner = await group('Inner', async ({ run }) => run('t.a'));
+        expect(inner).toMatchObject({ ok: true, result: { changed: true } });
+        return group('Breaks', async ({ run }) => run('t.fail'));
+      },
+      hooks(write),
+    );
+    expect(r).toMatchObject({ ok: false, message: 'It broke.' });
+    expect(log).toEqual(['begin Outer', 't.a', 't.fail', 'rollback']);
+    expect(outcomes.map((o) => o.command.title)).toEqual(['Outer']);
+  });
+
+  it("a group given a view run's signal inside a group joins that group", async () => {
+    let joined: unknown;
+    const view: CommandDefinition<Ctx> = {
+      id: 't.look',
+      title: 'Look',
+      category: 'T',
+      effect: 'view',
+      run: async (_a, _c, signal) => {
+        joined = await manager.group('From a view', async ({ run }) => run('t.a'), undefined, { signal });
+        return {};
+      },
+    };
+    const { manager, log, write } = make([view]);
+    const r = await manager.group('Outer', async ({ run }) => run('t.look'), hooks(write));
+    expect(r).toMatchObject({ ok: true, result: { changed: true } });
+    expect(joined).toMatchObject({ ok: true });
+    expect(log).toEqual(['begin Outer', 't.a', 'commit']);
+  });
+
+  it("a lane run given a view run's signal inside a group is blocked", async () => {
+    let nested: unknown;
+    const view: CommandDefinition<Ctx> = {
+      id: 't.look',
+      title: 'Look',
+      category: 'T',
+      effect: 'view',
+      run: async (_a, _c, signal) => {
+        nested = await manager.run('t.a', {}, { signal });
+        return {};
+      },
+    };
+    const { manager, log } = make([view]);
+    await manager.group('Outer', async ({ run }) => run('t.look'));
+    expect(nested).toMatchObject({ ok: false, code: 'blocked' });
+    expect((nested as { message: string }).message).toContain('t.a cannot run inside Look');
+    expect(log).toEqual([]);
+  });
+
+  it("a group or a lane run given a non-lane run's signal outside a group is a host call: it queues", async () => {
+    const { manager, log, write } = make();
+    const slow = gated('t.slow', write);
+    let group: Promise<unknown> | undefined;
+    let lane: Promise<unknown> | undefined;
+    const view: CommandDefinition<Ctx> = {
+      id: 't.look',
+      title: 'Look',
+      category: 'T',
+      effect: 'view',
+      run: (_a, _c, signal) => {
+        group = manager.group('From a view', async ({ run }) => run('t.a'), hooks(write), { signal });
+        lane = manager.run('t.b', {}, { signal });
+        return {};
+      },
+    };
+    manager.register([slow.command, view]);
+    const s = manager.run('t.slow');
+    expect(await manager.run('t.look')).toMatchObject({ ok: true });
+    await tick();
+    expect(manager.runs.value.map((r) => [r.command.title, r.status])).toEqual([
+      ['t.slow', 'running'],
+      ['From a view', 'queued'],
+      ['t.b', 'queued'],
+    ]);
+    slow.finish();
+    await s;
+    expect(await group).toMatchObject({ ok: true });
+    expect(await lane).toMatchObject({ ok: true });
+    expect(log).toEqual(['start t.slow', 'begin From a view', 't.a', 'commit', 't.b']);
+  });
+});

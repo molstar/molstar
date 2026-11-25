@@ -6,6 +6,9 @@
 
 // Several runs as one step (commands §4.6, `group`; §4.7): a group takes the lane as one `commit` run and its runs pass
 // it; given a running lane run's signal it joins that run. The checkpoint is the host's hooks. DOM-free.
+//
+// Public: `GroupRun`, `GroupScope`, `GroupOptions` (the barrel). Internal to the manager: `RunGroups`, `GroupFrame`,
+// `GroupHost`.
 
 import { inLane, type RunEntry, type RunQueue, waitTurn } from './run-queue.js';
 import type {
@@ -27,6 +30,8 @@ export type GroupRun = <T = any>(id: string, args?: object, options?: CommandRun
 export interface GroupScope {
   readonly signal: AbortSignal;
   readonly run: GroupRun;
+  /** A group inside this one: it joins it (no lane, no hooks, no outcome), its signal passed for the caller. */
+  group<R>(label: string, fn: (scope: GroupScope) => Promise<R>, options?: { origin?: string }): Promise<RunOutcome<R>>;
 }
 
 /** A group's own options: `signal` (the caller's cancellation, or a running lane run's to join) and `origin`. */
@@ -43,6 +48,8 @@ export class GroupFrame {
   #changed = false;
   #unknown = false;
   #count = 0;
+  /** Its inner runs in flight, and those of the frames joined under it. */
+  readonly #pending = new Set<Promise<unknown>>();
   /** While false, its bound `run` no longer passes the lane (the group ended): it runs as any run. */
   open = true;
 
@@ -77,6 +84,20 @@ export class GroupFrame {
     return this.#unknown || !this.#count ? undefined : false;
   }
 
+  /** An inner run started: the frame and every frame it joined wait for it before they end. */
+  track(run: Promise<unknown>): void {
+    for (let f: GroupFrame | undefined = this; f; f = f.#parent) {
+      const pending = f.#pending;
+      pending.add(run);
+      run.finally(() => pending.delete(run));
+    }
+  }
+
+  /** Every inner run settled, those started while waiting too (an inner run fired and not awaited). */
+  async settle(): Promise<void> {
+    while (this.#pending.size) await Promise.allSettled([...this.#pending]);
+  }
+
   /** An inner run settled: the first failure aborts the group's signal and is its result. */
   note(outcome: RunOutcome): void {
     if (!outcome.ok) {
@@ -107,7 +128,7 @@ export interface GroupHost<Ctx> {
 }
 
 /** The groups of one manager, by the signal their runs take. */
-export class CommandGroups<Ctx> {
+export class RunGroups<Ctx> {
   readonly #host: GroupHost<Ctx>;
   readonly #frames = new Map<AbortSignal, GroupFrame>();
 
@@ -134,18 +155,20 @@ export class CommandGroups<Ctx> {
     return this.#take(label, fn, hooks, options);
   }
 
-  /** What a group given `signal` joins: an open group's frame, or a running lane run (commands §4.6). */
+  /**
+   * What a group given `signal` joins (commands §4.6): an open group's frame; the group a running run inside it belongs
+   * to (a preset run by a group, a view run inside one); a running lane run. A non-lane run outside any group is not
+   * joined: the signal is the caller's cancellation only.
+   */
   #joinable(signal: AbortSignal | undefined): { parent: GroupFrame } | { entry: RunEntry<Ctx> } | undefined {
     if (!signal) return undefined;
     const parent = this.frame(signal);
     if (parent) return { parent };
-    const entry = this.#host.queue.entries.find(
-      (e) => e.signal === signal && inLane(e.effect) && e.status === 'running',
-    );
+    const entry = this.#host.queue.entries.find((e) => e.signal === signal && e.status === 'running');
     if (!entry) return undefined;
-    // A lane run inside a group (a preset run by a group): what it composes joins that group.
-    const within = entry.within instanceof GroupFrame && entry.within.open ? entry.within : undefined;
-    return within ? { parent: within } : { entry };
+    const within = openFrame(entry.within);
+    if (within) return { parent: within };
+    return inLane(entry.effect) ? { entry } : undefined;
   }
 
   /**
@@ -244,6 +267,10 @@ export class CommandGroups<Ctx> {
       // No checkpoint was taken: nothing to restore.
       return host.failure(e);
     }
+    if (frame.signal.aborted) {
+      await this.#rollback(hooks);
+      return aborted;
+    }
     const value = await this.#call(frame, fn);
     const failed = frame.failure;
     if (failed) {
@@ -259,21 +286,29 @@ export class CommandGroups<Ctx> {
     return this.#done(value as R, frame);
   }
 
-  /** `fn` with its scope; a throw, or the group's signal aborted, fails the frame (the first failure stays). */
+  /**
+   * `fn` with its scope, then every inner run it started, awaited or not; a throw, or the group's signal aborted, fails
+   * the frame (the first failure stays).
+   */
   async #call<R>(frame: GroupFrame, fn: (scope: GroupScope) => Promise<R>): Promise<R | undefined> {
     const run: GroupRun = (id, args = {}, options = {}) => {
-      const given = { ...options, signal: options.signal ?? frame.signal };
+      // A run's own signal is chained with the group's: the group's first failure aborts it too.
+      const signal = options.signal ? AbortSignal.any([options.signal, frame.signal]) : frame.signal;
+      const given = { ...options, signal };
       const origin = options.origin ?? frame.origin;
       const bound = origin !== undefined ? { ...given, origin } : given;
       // After the group ended, a kept `run` runs as any run: it no longer passes the lane.
       return this.#host.run(id, args, bound, frame) as Promise<RunOutcome<any>>;
     };
+    const group: GroupScope['group'] = (_label, inner, options = {}) =>
+      frame.open ? this.#join({ parent: frame }, inner, options.origin) : Promise.resolve(aborted);
     let value: R | undefined;
     try {
-      value = await fn({ signal: frame.signal, run });
+      value = await fn({ signal: frame.signal, run, group });
     } catch (e) {
       frame.note(frame.signal.aborted ? aborted : this.#host.failure(e));
     }
+    await frame.settle();
     if (frame.signal.aborted) frame.note(aborted);
     return value;
   }
@@ -294,6 +329,11 @@ export class CommandGroups<Ctx> {
     };
     return { ok: true, ...(value !== undefined ? { value } : {}), result };
   }
+}
+
+/** The open group a run belongs to, if any. */
+export function openFrame(within: object | undefined): GroupFrame | undefined {
+  return within instanceof GroupFrame && within.open ? within : undefined;
 }
 
 /** The run a group is in `runs` and on `outcomes`: titled by its label, `id` `group`. */
