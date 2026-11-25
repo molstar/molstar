@@ -82,11 +82,20 @@ function claims(layer: Layer, e: KeyboardEvent): boolean {
   return layer.options.ownsKey ? layer.options.ownsKey(e) : focusLost(e);
 }
 
+/** Whether the layer's element was set and is no longer in a document. */
+function isGone(layer: Layer): boolean {
+  const el = layer.options.layer();
+  return !!el && !el.isConnected;
+}
+
 /** The layer a key closes: the innermost open one that takes that key and claims it. */
 function ownerOf(e: KeyboardEvent): Layer | undefined {
   const tab = e.key === 'Tab';
   for (let i = layers.length - 1; i >= 0; i--) {
     const layer = layers[i];
+    // Its element is out of the document (removed without its close, or not yet attached): it claims nothing, the key
+    // goes on. Skipped, not dropped: an element re-attached takes its keys again; closing it stays its owner's.
+    if (isGone(layer)) continue;
     if (!layer.active) continue;
     if (tab ? !layer.options.tab : layer.options.escape === false) continue;
     if (claims(layer, e)) return layer;
