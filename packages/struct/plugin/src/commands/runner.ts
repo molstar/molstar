@@ -56,13 +56,19 @@ export interface RunFrame {
 
 /**
  * What hears the runs (the behavior registry, plugin › Behaviors › Events): each run's end and each history move as
- * occurrences, and the lane's bounds, inside which the behaviors' deliveries are held.
+ * occurrences (`held` when the run is a group's: delivered when it ends), and a group's bounds.
  */
 export interface RunObserver {
   wants(kind: string): boolean;
-  emit(kind: string, event: unknown, scope: RunScope | undefined): void;
-  laneBegin(): void;
-  laneEnd(committed: boolean, scope: RunScope | undefined): void;
+  emit(kind: string, event: unknown, scope: RunScope | undefined, held?: boolean): void;
+  groupBegin(): void;
+  groupEnd(committed: boolean): void;
+}
+
+/** The scope of a change made now, and whether it is the open group's (held with its runs' occurrences). */
+export interface Ambient {
+  readonly scope: RunScope;
+  readonly held: boolean;
 }
 
 export interface RunnerOptions {
@@ -77,8 +83,17 @@ interface Lane extends RunFrame {
 }
 
 /** How much an origin may read: a file's or a link's least, a person's or the host's most. */
-function scopeRank(origin: StructOrigin): number {
+export function scopeRank(origin: StructOrigin): number {
   return origin === 'file' || origin === 'link' ? 0 : origin === 'url' ? 1 : 2;
+}
+
+const depthOf = (scope: RunScope) => (typeof scope.depth === 'number' ? scope.depth : 0);
+
+/** Whether `a` may do less than `b`: a lower rank; on a tie, deeper in a chain of behaviors (plugin › Behaviors › Origin). */
+export function narrower(a: RunScope, b: RunScope): boolean {
+  const ra = scopeRank(a.origin);
+  const rb = scopeRank(b.origin);
+  return ra < rb || (ra === rb && depthOf(a) > depthOf(b));
 }
 
 export class CommandRunner {
@@ -96,8 +111,13 @@ export class CommandRunner {
     number,
     { readonly frame: RunFrame; readonly stop: AbortController; done: Promise<unknown> }
   >();
-  #gesture: { readonly key: string; readonly end: () => void } | undefined;
+  #gesture: { readonly key: string; readonly end: () => void; changed: boolean } | undefined;
   #group: { readonly finish: (failed: boolean) => void; readonly done: Promise<unknown> } | undefined;
+  /** The open group's scope: its runs carry it (`@molstar/ui`'s group scope), what marks them as its. */
+  #groupScope: RunScope | undefined;
+  /** A lane run or group from its start until its step is recorded or restored. */
+  #laneOpen = false;
+  #idle: (() => void)[] = [];
   #saidDropped = false;
   #unbound: { unsubscribe(): void } | undefined;
   #disposed = false;
@@ -131,8 +151,12 @@ export class CommandRunner {
           finish = r;
         });
         const run = ++this.#serial;
-        // the group's own origin (else who asked: a person): its inner runs and engine reads judged so
-        const scope: RunScope = { origin: (options?.origin ?? 'person') as StructOrigin };
+        // the group's own scope (else its origin, else who asked: a person): its inner runs and engine reads judged so
+        const scope = (options?.scope as RunScope | undefined) ?? {
+          origin: (options?.origin ?? 'person') as StructOrigin,
+        };
+        this.#groupScope = scope;
+        this.observer?.groupBegin();
         const done = this.history
           .group(
             label,
@@ -150,12 +174,12 @@ export class CommandRunner {
           .then(
             (o) => {
               this.#leaveLane(run);
-              this.#laneEnd(!o.failed, scope, o.step);
+              this.#groupEnd(!o.failed, scope, o.step);
               return o;
             },
             (e) => {
               this.#leaveLane(run);
-              this.#laneEnd(false, scope);
+              this.#groupEnd(false, scope);
               throw e;
             },
           );
@@ -233,15 +257,25 @@ export class CommandRunner {
   }
 
   /**
-   * The scope of a change made now (plugin › Behaviors › Origin): the lane run's, else the narrowest run in flight
-   * (a state changed beside two runs takes the one that may do less), else none: outside any run.
+   * The scope of a change made now (plugin › Behaviors › Origin): the narrowest of the lane run's (narrowed: an open's
+   * file) and every run in flight, a tie the deepest; none outside any run. Held when it is the open group's.
    */
-  ambient(): RunScope | undefined {
-    if (this.#lane) return this.#lane.scope;
-    let out: RunScope | undefined;
-    for (const { frame } of this.#inFlight.values())
-      if (!out || scopeRank(frame.scope.origin) < scopeRank(out.origin)) out = frame.scope;
-    return out;
+  ambient(): Ambient | undefined {
+    let out = this.#lane?.scope;
+    for (const { frame } of this.#inFlight.values()) if (!out || narrower(frame.scope, out)) out = frame.scope;
+    if (!out) return undefined;
+    const group = this.#groupScope;
+    return { scope: out, held: !!group && (out === group || out === this.#lane?.scope) };
+  }
+
+  /** Resolves once no lane run or group is open: its transaction applied and its step recorded or restored. */
+  idle(): Promise<void> {
+    return this.#laneOpen ? new Promise((r) => this.#idle.push(r)) : Promise.resolve();
+  }
+
+  #laneDone() {
+    this.#laneOpen = false;
+    for (const r of this.#idle.splice(0)) r();
   }
 
   /** The run reports belong to now: the lane's. */
@@ -387,15 +421,21 @@ export class CommandRunner {
       result: result(),
       durationMs: performance.now() - started,
     };
-    o.emit('command', event, frame.scope);
+    o.emit('command', event, frame.scope, !!this.#groupScope && frame.scope === this.#groupScope);
   }
 
-  /** The lane's end to the observer, and its step as a `history` occurrence when it committed one. */
-  #laneEnd(committed: boolean, scope: RunScope, step?: { readonly label: string }) {
+  /** A group's end: what it held delivered (committed) or dropped, then its step as a `history` occurrence. */
+  #groupEnd(committed: boolean, scope: RunScope, step?: { readonly label: string }) {
+    this.#groupScope = undefined;
+    this.#laneDone();
+    this.observer?.groupEnd(committed);
+    if (committed && step) this.#committed(step.label, scope);
+  }
+
+  /** A step recorded: a `history` occurrence. */
+  #committed(label: string, scope: RunScope) {
     const o = this.observer;
-    if (!o) return;
-    o.laneEnd(committed, scope);
-    if (committed && step && o.wants('history')) o.emit('history', { kind: 'committed', label: step.label }, scope);
+    if (o?.wants('history')) o.emit('history', { kind: 'committed', label }, scope);
   }
 
   /** Undo, redo, a move: its steps as a `history` occurrence. */
@@ -440,7 +480,19 @@ export class CommandRunner {
       }
       if (key) {
         historyOrigin = { kind: origin.kind, turn: key };
-        if (!this.#gesture) this.#gesture = { key, end: this.history.beginGroup(def.title, historyOrigin) };
+        if (!this.#gesture) {
+          const end = this.history.beginGroup(def.title, historyOrigin);
+          // a gesture's runs are one step, told once when it ends (a slider's drag), when any of them changed something
+          const gesture = {
+            key,
+            changed: false,
+            end: () => {
+              end();
+              if (gesture.changed) this.#committed(def.title, frame.scope);
+            },
+          };
+          this.#gesture = gesture;
+        }
       }
     }
     let outcome: StepOutcome<StructCommandReturn<unknown>>;
@@ -465,11 +517,16 @@ export class CommandRunner {
         { ...(within ? { within } : {}), changed: (r) => r.changed !== false },
       );
     } catch (e) {
-      if (!within) this.#laneEnd(false, frame.scope);
+      if (!within) this.#laneDone();
       throw e;
     }
-    // a gesture's runs are one step: told once it closes, not per run
-    if (!within) this.#laneEnd(!outcome.failed, frame.scope, historyOrigin.turn ? undefined : outcome.step);
+    if (!within) {
+      this.#laneDone();
+      // a gesture's runs are one step: told once it ends, not per run
+      if (historyOrigin.turn) {
+        if (outcome.step && this.#gesture) this.#gesture.changed = true;
+      } else if (!outcome.failed && outcome.step) this.#committed(outcome.step.label, frame.scope);
+    }
     return outcome.value;
   }
 
@@ -521,7 +578,7 @@ export class CommandRunner {
   #enterLane(lane: Lane) {
     this.#laneEpoch++;
     this.#lane = lane;
-    this.observer?.laneBegin();
+    this.#laneOpen = true;
   }
 
   #leaveLane(run: number) {

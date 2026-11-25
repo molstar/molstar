@@ -622,14 +622,17 @@ plugin.commands.run<K extends string, O extends StructRunOptions = StructRunOpti
 // Several runs as one history step (below); hooks default to the manager's `groupHooks` (its constructor option,
 // `new CommandManager({ groupHooks })`, read at each call: the plugin's checkpoint).
 plugin.commands.group<R>(label: string, fn: (scope: { signal: AbortSignal; run: StructCommandManager['run']; group: StructCommandManager['group'] }) => Promise<R>,
-  hooks?: CommandGroupHooks, options?: { signal?: AbortSignal; origin?: StructOrigin }): Promise<StructResult<R>>;
-interface CommandGroupHooks { begin(label: string): void | Promise<void>; commit(): void | Promise<void>; rollback(): void | Promise<void> }
+  hooks?: CommandGroupHooks, options?: { signal?: AbortSignal; origin?: StructOrigin; scope?: RunScope }): Promise<StructResult<R>>;
+// `scope` (an amendment, BEHAVIORS-CODE's review, 2026-11-25): the group's run scope, carried to its runs
+// as its origin is; a behavior's group carries the chain's depth in it (composition.md, Behaviors).
+interface CommandGroupHooks { begin(label: string, options?: { origin?: string; scope?: object }): void | Promise<void>; commit(): void | Promise<void>; rollback(): void | Promise<void> }
 // @molstar/ui's CommandRunOptions: `signal` (the caller's cancellation, reporting.md), `dryRun` (what would change,
 // changing nothing: commands with `dryRun`), and the additions, passed to the command as `run`'s fourth argument.
 interface CommandRunOptions {
   signal?: AbortSignal; dryRun?: boolean;
   origin?: string;          // who asked; Struct* narrows it to security.md's origins (StructRunOptions)
   gesture?: string;         // runs with the same gesture and `coalesce` key are one step (History)
+  scope?: object;           // a host's run scope (Struct*'s `RunScope`: origin, read scope, a chain's depth); a group's runs take the group's
   onProgress?(p: { current: number; max: number; label?: string }): void;   // a long run's progress
 }
 interface StructRunOptions extends CommandRunOptions { origin?: 'person' | 'host' | 'url' | 'file' | 'link' | 'script' }

@@ -101,16 +101,19 @@ switches and replaces every reaction the same way; nothing the plugin does on it
 
 The occurrences an `event` trigger hears (`StructEventTable`, extended by the areas that emit theirs): `command` (every
 run the runner ran: id, args, origin, outcome, duration; a run refused before it starts is none) and `history`
-(`committed` for a step a lane run or a group recorded, a gesture's coalesced runs not per run; `undone`, `redone`). An
-event object is made only when something hears it.
+(`committed` for a step a lane run or a group recorded, a gesture's coalesced runs once when the gesture ends; `undone`,
+`redone`). An event object is made only when something hears it.
 
 - **Delivery** is synchronous, after the plugin's own reaction: the behaviors in registration order, then the host's
   listeners (`registry.listen`, what `plugin.events` builds on); a listener that throws is
   `struct.behavior.listener-threw` and the others still hear (EC-383).
-- **Held inside a lane run or a group**: the occurrences of its runs and its state changes reach the behaviors when it
-  commits, in order, a state once with its value then; on a rollback none (EC-391). Host listeners hear them as they
-  come. Why: a behavior never acts on a change undone before it was seen, and its commit is its own step, never joined
-  to the one that triggered it.
+- **Held inside a group only**: the occurrences of the group's own runs and the state changes they make reach the
+  behaviors when it commits, in order, a state once with its value then and the narrowest scope it changed in; on a
+  rollback none (EC-391). A beside run's (one that does not carry the group's scope) go out at once, and stay on a
+  rollback. Host listeners hear the group's as they come. A commit run holds nothing: what its behaviors run queues
+  behind it as its own step. Why: a behavior never acts on a group's change undone before it was seen; a group's runs
+  are told apart by the scope they carry (every group has one: `@molstar/ui`'s group `scope`, a `{ origin }` by
+  default).
 - **A state trigger** runs once at register with its value (EC-385), then on each change; `event`, `gesture` and `key`
   wait for the next occurrence.
 - **Gestures and keys** (`registry.gesture`, `registry.key`: the viewer forwards them): every gesture behavior whose
@@ -120,10 +123,13 @@ event object is made only when something hears it.
 ### Origin
 
 A behavior's run carries its trigger's origin and the chain's depth in its scope (`scope.depth`): an event of a run,
-that run's scope; a state's, the scope of the lane run that changed it, else the narrowest run in flight, else `host` (a
-change outside any run: the UI theme, a port); a gesture's and a key's, `person`. Never wider than what triggered it: a
-`link` run that changes a state makes a behavior run as `link`. A run is one deeper than its trigger; past
-`config.behaviors.maxDepth` (8) the chain stops with one `struct.behavior.depth` naming the behaviors (EC-387).
+that run's scope; a state's, the narrowest of the lane run's scope (narrowed: an open's `file`) and every run in flight,
+a tie the deepest, else `host` (a change outside any run: the UI theme, a port); a gesture's and a key's, `person`
+(another tab's write of the person's layer too). A run its handler starts at once takes the trigger being delivered; a
+later one (after an await, a debounce) the narrowest trigger the behavior was given, never the last. Never wider than
+what triggered it: a `link` run that changes a state makes a behavior run as `link`. A run is one deeper than its
+trigger, a group's runs through the group's scope (`ctx.group`); past `config.behaviors.maxDepth` (8) the chain stops
+with one `struct.behavior.depth` naming the behaviors (EC-387).
 
 ### Layers
 

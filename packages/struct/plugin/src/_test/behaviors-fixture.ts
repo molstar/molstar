@@ -17,6 +17,8 @@ export interface Probe {
   readonly value: State<number>;
   /** Each `probe.note` run: its tag, origin and depth. */
   readonly notes: { tag: string; origin: string; depth: number }[];
+  /** Ends the `probe.wait` run in flight. */
+  open?: () => void;
 }
 
 export function probeFeature(
@@ -60,7 +62,34 @@ export function probeFeature(
     title: 'Probe',
     probe,
     models: () => ({ [id]: probe }),
-    commands: () => [set, note],
+    commands: (ctx) => {
+      // a lane run that sets the probe with its reads narrowed to a file's (an open)
+      const narrowed: StructCommand<{ value: number }> = {
+        id: `${id}.narrowed`,
+        title: 'Set the probe as a file',
+        category: 'Test',
+        effect: 'commit',
+        params: () => ({ value: PD.Numeric(0) }),
+        async run({ value }) {
+          await ctx.runs.narrow({ origin: 'file' }, async () => probe.value.set(value));
+          return { changed: false };
+        },
+      };
+      // a lane run that holds the lane until `probe.open()`
+      const wait: StructCommand = {
+        id: `${id}.wait`,
+        title: 'Hold the lane',
+        category: 'Test',
+        effect: 'commit',
+        async run() {
+          await new Promise<void>((r) => {
+            probe.open = r;
+          });
+          return { changed: false };
+        },
+      };
+      return [set, note, narrowed, wait];
+    },
     behaviors,
   };
 }

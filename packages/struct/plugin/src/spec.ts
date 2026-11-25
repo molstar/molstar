@@ -96,6 +96,8 @@ export interface StructFeatureContext extends StructExtensionContext {
     finish(work: (signal: AbortSignal) => Promise<void>): () => void;
     /** Runs `work` with the lane run's reads judged in a narrower scope (an open's: its file's), never a wider one. */
     narrow<T>(scope: RunScope, work: () => Promise<T>): Promise<T>;
+    /** Resolves once no lane run or group is open (its transaction applied): what reads the whole document waits. */
+    idle(): Promise<void>;
   };
   /**
    * The plugin's commands: what a feature runs on a person's or a link's behalf (a step's on-load links), and how a lane

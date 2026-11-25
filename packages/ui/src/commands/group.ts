@@ -34,10 +34,14 @@ export interface GroupScope {
   group<R>(label: string, fn: (scope: GroupScope) => Promise<R>, options?: { origin?: string }): Promise<RunOutcome<R>>;
 }
 
-/** A group's own options: `signal` (the caller's cancellation, or a running lane run's to join) and `origin`. */
+/**
+ * A group's own options: `signal` (the caller's cancellation, or a running lane run's to join), `origin` and `scope` (a
+ * host's run scope its runs carry, as the origin).
+ */
 export interface GroupOptions {
   signal?: AbortSignal;
   origin?: string;
+  scope?: Readonly<Record<string, unknown>>;
 }
 
 /** A group's runs: what they take and what came of them. A joined group is a frame under the one it joined. */
@@ -52,6 +56,8 @@ export class GroupFrame {
   readonly #pending = new Set<Promise<unknown>>();
   /** While false, its bound `run` no longer passes the lane (the group ended): it runs as any run. */
   open = true;
+  /** The scope its runs carry unless they give their own (a joined frame's: its parent's). */
+  scope: Readonly<Record<string, unknown>> | undefined;
 
   constructor(
     /** What its runs take, and what a group inside it joins by. */
@@ -64,6 +70,7 @@ export class GroupFrame {
   ) {
     this.#controller = controller;
     this.#parent = parent;
+    this.scope = parent?.scope;
   }
 
   #root(): GroupFrame {
@@ -232,6 +239,7 @@ export class RunGroups<Ctx> {
         outcome = aborted;
       } else {
         frame = new GroupFrame(controller.signal, options.origin, entry, controller);
+        frame.scope = options.scope;
         this.#frames.set(frame.signal, frame);
         outcome = await this.#steps(label, fn, hooks, frame);
       }
@@ -262,7 +270,10 @@ export class RunGroups<Ctx> {
   ): Promise<RunOutcome<R>> {
     const host = this.#host;
     try {
-      await hooks?.begin(label, frame.origin !== undefined ? { origin: frame.origin } : {});
+      await hooks?.begin(label, {
+        ...(frame.origin !== undefined ? { origin: frame.origin } : {}),
+        ...(frame.scope !== undefined ? { scope: frame.scope } : {}),
+      });
     } catch (e) {
       // No checkpoint was taken: nothing to restore.
       return host.failure(e);
@@ -296,7 +307,12 @@ export class RunGroups<Ctx> {
       const signal = options.signal ? AbortSignal.any([options.signal, frame.signal]) : frame.signal;
       const given = { ...options, signal };
       const origin = options.origin ?? frame.origin;
-      const bound = origin !== undefined ? { ...given, origin } : given;
+      const scope = options.scope ?? frame.scope;
+      const bound = {
+        ...given,
+        ...(origin !== undefined ? { origin } : {}),
+        ...(scope !== undefined ? { scope } : {}),
+      };
       // After the group ended, a kept `run` runs as any run: it no longer passes the lane.
       return this.#host.run(id, args, bound, frame) as Promise<RunOutcome<any>>;
     };

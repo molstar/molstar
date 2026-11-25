@@ -159,6 +159,24 @@ describe('group(label, fn, hooks?, options?)', () => {
       { origin: 'link' },
     );
     expect(seen.map((o) => o?.origin)).toEqual(['link', 'script']);
+    // The group's scope travels as its origin does: to its runs, a joined group's and to `begin`, unless a run gives its own.
+    seen.length = 0;
+    const scope = { depth: 2 };
+    const begun: unknown[] = [];
+    const told = { ...hooks(() => {}), begin: (_: string, o?: object) => void begun.push(o) };
+    await manager.group(
+      'Scoped',
+      async ({ run, group }) => {
+        await run('t.o1');
+        await run('t.o2', {}, { scope: { depth: 9 } });
+        await group('Inner', async (inner) => void (await inner.run('t.o1')));
+      },
+      told,
+      { scope },
+    );
+    expect(seen.map((o) => o?.scope)).toEqual([scope, { depth: 9 }, scope]);
+    expect(begun).toEqual([{ scope }]);
+    seen.length = 0;
     // The group's signal: cancelling the group aborts the run inside it.
     let inside: Promise<unknown> | undefined;
     const g = manager.group('Cancelled', async ({ run }) => {

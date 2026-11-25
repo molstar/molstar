@@ -6,13 +6,15 @@
 
 // The behavior registry (plugin › Behaviors): the entries in registration order, each with its three layers (the
 // composition's, the host's for the run, the person's kept), and the delivery of the plugin's occurrences to them: in
-// registration order, before the host's listeners; held while a lane run or a group runs and delivered when it commits,
-// dropped when it rolls back; a run's origin and depth from its trigger, the chain bounded by `config.behaviors.maxDepth`.
-// A behavior that throws is unregistered and listed `failed`; nothing it opened calls it after.
+// registration order, before the host's listeners; a group's own held and delivered when it commits, dropped when it
+// rolls back; a run's origin and depth from its trigger (a later run's: the narrowest it was triggered by), the chain
+// bounded by `config.behaviors.maxDepth`. A behavior that throws is unregistered and listed `failed`; nothing it opened
+// calls it after.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import { type Ambient, narrower } from '../commands/runner.js';
 import type { StructCommandManager } from '../commands/table.js';
 import type { RunScope, StructModels, StructResult } from '../commands/types.js';
 import { codeMessage } from '../reporting/codes.js';
@@ -41,6 +43,13 @@ export function sourceOf(scope: RunScope | undefined): Source {
   return scope ? { scope, depth: typeof scope.depth === 'number' ? scope.depth : 0 } : HostSource;
 }
 
+/** Both at once: the scope that may do less, the deeper depth (what a later run of either takes). */
+function narrowest(a: Source | undefined, b: Source): Source {
+  if (!a) return b;
+  const scope = narrower(b.scope, a.scope) ? b.scope : a.scope;
+  return { scope, depth: Math.max(a.depth, b.depth) };
+}
+
 /** A layer of a behavior's settings: its on/off and the params it changes. */
 export interface BehaviorLayer {
   readonly enabled?: boolean;
@@ -64,8 +73,10 @@ interface Live {
   readonly gestures: [pattern: string, fn: Fn][];
   readonly keys: [scope: string, fn: Fn][];
   readonly offs: (() => void)[];
-  /** The trigger being delivered, else the last one: its runs' origin and depth. */
-  source: Source;
+  /** The trigger being delivered now: the origin and depth of the runs its handler starts. */
+  current: Source | undefined;
+  /** The narrowest trigger it was given: what a run started later (after an await, a debounce) takes. */
+  seen: Source;
 }
 
 interface Entry {
@@ -86,8 +97,8 @@ export interface BehaviorRegistryOptions {
   report(issue: StructIssue): void;
   /** `config.behaviors.maxDepth`. */
   readonly maxDepth: number;
-  /** The scope of a change made now: the lane's, else the narrowest run in flight; none outside any run. */
-  ambient(): RunScope | undefined;
+  /** The scope of a change made now (the narrowest run in flight), and whether the open group holds it. */
+  ambient(): Ambient | undefined;
 }
 
 /** The person's kept layers (`settings` under `behaviors.<id>`, plugin › Behaviors › Layers). */
@@ -137,7 +148,8 @@ export class BehaviorRegistry {
   #unkept: (() => void) | undefined;
   #held = false;
   #queue: [kind: string, event: unknown, source: Source][] = [];
-  #pending = new Set<StateSub>();
+  /** A group's state changes, each with the narrowest scope it changed in. */
+  readonly #pending = new Map<StateSub, Source>();
   readonly #said = new Set<string>();
 
   constructor(options: BehaviorRegistryOptions) {
@@ -173,7 +185,8 @@ export class BehaviorRegistry {
       for (const e of this.#entries.values()) {
         const before = JSON.stringify(e.person);
         e.person = this.#keptLayer(e.behavior);
-        if (JSON.stringify(e.person) !== before) this.#apply(e, HostSource, true);
+        // another tab's write: the person's
+        if (JSON.stringify(e.person) !== before) this.#apply(e, PersonSource, true);
       }
       this.#publish();
     });
@@ -265,10 +278,13 @@ export class BehaviorRegistry {
     return () => set.delete(fn);
   }
 
-  /** An occurrence: to the behaviors in registration order (held inside a lane run), then the host's listeners. */
-  emit(kind: string, event: unknown, scope: RunScope | undefined): void {
+  /**
+   * An occurrence: to the behaviors in registration order, then the host's listeners. A group's own (`held`) reach the
+   * behaviors when it commits (EC-391); any other's, a beside run's, at once.
+   */
+  emit(kind: string, event: unknown, scope: RunScope | undefined, held = false): void {
     const source = sourceOf(scope);
-    if (this.#held) this.#queue.push([kind, event, source]);
+    if (held && this.#held) this.#queue.push([kind, event, source]);
     else this.#deliver(kind, event, source);
     const set = this.#listeners.get(kind);
     if (set)
@@ -282,13 +298,16 @@ export class BehaviorRegistry {
       }
   }
 
-  /** A lane run or a group started: occurrences are held from the behaviors. */
-  laneBegin(): void {
+  /** A group started: its own occurrences are held from the behaviors. */
+  groupBegin(): void {
     this.#held = true;
   }
 
-  /** It ended: committed, what it held is delivered in order (a state once, its value now); else nothing. */
-  laneEnd(committed: boolean, scope: RunScope | undefined): void {
+  /**
+   * It ended: committed, what it held is delivered in order, a state once with its value now and the narrowest scope
+   * it changed in; rolled back, nothing.
+   */
+  groupEnd(committed: boolean): void {
     if (!this.#held) return;
     this.#held = false;
     const queue = this.#queue;
@@ -296,12 +315,11 @@ export class BehaviorRegistry {
     this.#queue = [];
     this.#pending.clear();
     if (!committed) {
-      for (const s of pending) s.last = s.state.value;
+      for (const [s] of pending) s.last = s.state.value;
       return;
     }
     for (const [kind, event, source] of queue) this.#deliver(kind, event, source);
-    const source = sourceOf(scope);
-    for (const s of pending) this.#changed(s, source);
+    for (const [s, source] of pending) this.#changed(s, source);
   }
 
   /** A gesture: every gesture behavior whose pattern matches runs; two that take it are reported once (EC-383). */
@@ -417,7 +435,8 @@ export class BehaviorRegistry {
       gestures: [],
       keys: [],
       offs: [],
-      source,
+      current: undefined,
+      seen: source,
     };
     e.live = live;
     e.state = 'on';
@@ -441,11 +460,16 @@ export class BehaviorRegistry {
     }
   }
 
-  /** Runs one of its functions with `source` as its trigger; a throw unregisters it, listed `failed` (EC-382). */
+  /**
+   * Runs one of its functions with `source` as its trigger: the runs it starts now carry it, a later one the narrowest
+   * it was given. A throw unregisters it, listed `failed` (EC-382).
+   */
   #call<T>(e: Entry, source: Source, fn: () => T): T | undefined {
     const live = e.live;
     if (!live) return undefined;
-    live.source = source;
+    const outer = live.current;
+    live.current = source;
+    live.seen = narrowest(live.seen, source);
     try {
       return fn();
     } catch (err) {
@@ -460,6 +484,8 @@ export class BehaviorRegistry {
       this.#o.report(e.issue);
       this.#publish();
       return undefined;
+    } finally {
+      live.current = outer;
     }
   }
 
@@ -516,8 +542,11 @@ export class BehaviorRegistry {
       }
       return e.live === live;
     };
+    // its trigger's origin and one deeper: the one being delivered now, else the narrowest it was given (never the
+    // last one: a link's handler that awaits still runs as the link after a gesture reached it, plugin › Behaviors ›
+    // Origin)
     const runOptions = (options: { signal?: AbortSignal } | undefined) => {
-      const { scope, depth } = live.source;
+      const { scope, depth } = live.current ?? live.seen;
       return {
         ...options,
         signal: AbortSignal.any(options?.signal ? [live.ctl.signal, options.signal] : [live.ctl.signal]),
@@ -527,7 +556,7 @@ export class BehaviorRegistry {
     };
     const done = (command: string) => (outcome: StructResult) => {
       e.last = { command, outcome };
-      this.#publish();
+      this.#publishOne(e);
       return outcome;
     };
     return {
@@ -544,8 +573,11 @@ export class BehaviorRegistry {
         live.states.push(sub);
         live.offs.push(
           state.listen(() => {
-            if (this.#held) this.#pending.add(sub);
-            else this.#changed(sub, sourceOf(this.#o.ambient()));
+            // a group's change waits for its commit, with the narrowest scope it changed in; any other goes now
+            const ambient = this.#o.ambient();
+            const source = sourceOf(ambient?.scope);
+            if (ambient?.held && this.#held) this.#pending.set(sub, narrowest(this.#pending.get(sub), source));
+            else this.#changed(sub, source);
           }),
         );
         // a state replays: it has a value now (EC-385)
@@ -561,35 +593,43 @@ export class BehaviorRegistry {
         e.live === live
           ? this.#o.commands().run(command, args, runOptions(options)).then(done(command))
           : Promise.resolve(Aborted)) as StructBehaviorContext['run'],
-      group: ((label, fn, hooks, options) =>
-        this.#o.commands().group(label, fn, hooks, {
-          ...options,
-          signal: runOptions(options).signal,
-          origin: live.source.scope.origin,
-        })) as StructBehaviorContext['group'],
+      group: ((label, fn, hooks, options) => {
+        const { signal, origin, scope } = runOptions(options);
+        return this.#o.commands().group(label, fn, hooks, { ...options, signal, origin, scope });
+      }) as StructBehaviorContext['group'],
       report: (issue) => this.#o.report({ source: id, ...issue }),
     };
   }
 
+  #info(e: Entry): BehaviorInfo {
+    const b = e.behavior;
+    return {
+      id: b.id,
+      label: b.label,
+      ...(b.description ? { description: b.description } : {}),
+      owner: e.owner,
+      triggers: b.triggers,
+      enabled: this.#enabled(e),
+      params: this.#params(e),
+      defaults: e.defaults,
+      state: e.state,
+      ...(e.issue ? { issue: e.issue } : {}),
+      ...(e.last ? { last: e.last } : {}),
+    };
+  }
+
   #publish() {
-    const out: BehaviorInfo[] = [];
-    for (const e of this.#entries.values()) {
-      const b = e.behavior;
-      out.push({
-        id: b.id,
-        label: b.label,
-        ...(b.description ? { description: b.description } : {}),
-        owner: e.owner,
-        triggers: b.triggers,
-        enabled: this.#enabled(e),
-        params: this.#params(e),
-        defaults: e.defaults,
-        state: e.state,
-        ...(e.issue ? { issue: e.issue } : {}),
-        ...(e.last ? { last: e.last } : {}),
-      });
-    }
-    this.#model.set(out);
+    this.#model.set([...this.#entries.values()].map((e) => this.#info(e)));
+  }
+
+  /** One entry's row new (its last run): the others kept as they are. */
+  #publishOne(e: Entry) {
+    const list = this.#model.value;
+    const i = list.findIndex((b) => b.id === e.behavior.id);
+    if (i < 0 || this.#entries.get(e.behavior.id) !== e) return;
+    const next = list.slice();
+    next[i] = { ...list[i], ...(e.last ? { last: e.last } : {}) };
+    this.#model.set(next);
   }
 }
 

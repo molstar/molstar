@@ -218,6 +218,11 @@ export async function createStructPlugin(
     });
     // `context` and `views` are plain states: nothing to stop once what feeds them is (a core `State` has no dispose).
     undo.push(() => manager.retire());
+    // Every group carries a scope of its own (its origin's, else a person's): its runs carry it too, which is how the
+    // runner tells a group's runs from a beside run's (plugin › Behaviors › Events).
+    const group = manager.group.bind(manager);
+    manager.group = (label, fn, hooks, options = {}) =>
+      group(label, fn, hooks, { ...options, scope: options.scope ?? { origin: options.origin ?? 'person' } });
     const commands = manager as unknown as StructCommandManager;
     const registry = new BehaviorRegistry({
       models: models as unknown as StructModels,
@@ -278,6 +283,7 @@ export async function createStructPlugin(
         scopeAssets: (p) => runner.scopeAssets(p),
         finish: (work) => runner.addFinish(work),
         narrow: (scope, work) => runner.narrow(scope, work),
+        idle: () => runner.idle(),
       },
       commands,
       checkpoint: { add: (level) => runner.levels.add(level) },

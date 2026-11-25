@@ -178,9 +178,80 @@ describe('delivery', () => {
     heard.length = 0;
     await p.commands.group('Fails', async (g) => {
       await g.run('test.add', { label: 'b' });
+      await g.run('probe.set', { value: 6 });
       await g.run('test.fail', { label: 'c' });
     });
+    // the state change is dropped with the rest
     expect(heard).toEqual(['host:test.add', 'host:test.fail']);
+  });
+
+  it('a handler’s later run takes the narrowest trigger it was given: a link’s await outlives a gesture', async () => {
+    let open!: () => void;
+    const gate = new Promise<void>((r) => {
+      open = r;
+    });
+    let later: Promise<unknown> | undefined;
+    const b = behavior('probe.behavior.later', [{ state: 'probe' as never }, { gesture: '*' }], (ctx) => {
+      ctx.state('probe' as never, probeState, (v) => {
+        if (v === 1) later = gate.then(() => ctx.run('probe.note', { tag: 'later' }));
+      });
+      ctx.gesture('*', () => {
+        void ctx.run('probe.note', { tag: 'gesture' });
+        return 'probe.note';
+      });
+    });
+    const p = (await make({ features: [probeFeature([b])] })) as StructPluginInternals;
+    await p.commands.run('probe.set', { value: 1 }, { origin: 'link' });
+    const modifiers = { shift: false, alt: false, control: false, meta: false };
+    p.registry.gesture({ surface: 'canvas', gesture: 'click', modifiers, button: 0 });
+    open();
+    await later;
+    await p.settle();
+    expect(probeOf(p).notes).toEqual([
+      { tag: 'gesture', origin: 'person', depth: 1 },
+      { tag: 'later', origin: 'link', depth: 1 },
+    ]);
+  });
+
+  it('a group holds its own runs’ changes only: a beside link run’s go out at once, as the link, and stay on rollback', async () => {
+    let ran: Promise<unknown> | undefined;
+    const follow = behavior('probe.behavior.follow', [{ state: 'probe' as never }], (ctx) =>
+      ctx.state('probe' as never, probeState, (v) => {
+        if (v) ran = ctx.run('probe.note', { tag: `v${v}` });
+      }),
+    );
+    const p = await make({ features: [testFeature(), probeFeature([follow])] });
+    let started!: () => void;
+    const inside = new Promise<void>((r) => {
+      started = r;
+    });
+    let end!: () => void;
+    const gate = new Promise<void>((r) => {
+      end = r;
+    });
+    const group = p.commands.group('Long', async (g) => {
+      await g.run('test.add', { label: 'a' });
+      started();
+      await gate;
+      await g.run('test.fail', { label: 'b' });
+    });
+    await inside;
+    await p.commands.run('probe.set', { value: 2 }, { origin: 'link' });
+    await ran;
+    expect(probeOf(p).notes).toEqual([{ tag: 'v2', origin: 'link', depth: 1 }]);
+    end();
+    expect((await group).ok).toBe(false);
+    expect(probeOf(p).notes).toHaveLength(1);
+  });
+
+  it('a change in a narrowed read keeps its scope: a group’s open as a file triggers as `file`', async () => {
+    const follow = behavior('probe.behavior.follow', [{ state: 'probe' as never }], (ctx) =>
+      ctx.state('probe' as never, probeState, (v) => v && void ctx.run('probe.note', { tag: `v${v}` })),
+    );
+    const p = await make({ features: [probeFeature([follow])] });
+    await p.commands.group('Open', (g) => g.run('probe.narrowed', { value: 3 }));
+    await p.settle();
+    expect(probeOf(p).notes).toEqual([{ tag: 'v3', origin: 'file', depth: 1 }]);
   });
 });
 
@@ -279,6 +350,50 @@ describe('failures and bounds', () => {
     expect(issues(p, 'struct.behavior.depth').map((i) => i.message)).toEqual([
       'Behaviors stopped 3 runs deep from one occurrence: probe.behavior.echo',
     ]);
+  });
+
+  it('EC-387 through a state and through a group: the depth travels in the scope of each', async () => {
+    const step = behavior('probe.behavior.step', [{ state: 'probe' as never }], (ctx) =>
+      ctx.state('probe' as never, probeState, (v) => v && void ctx.run('probe.set', { value: v + 1 })),
+    );
+    const p = await make({ features: [probeFeature([step])], config: { behaviors: { maxDepth: 3 } } });
+    await p.commands.run('probe.set', { value: 1 });
+    await p.settle();
+    expect(probeOf(p).value.value).toBe(4);
+    expect(issues(p, 'struct.behavior.depth')).toHaveLength(1);
+
+    const grouped = behavior('probe.behavior.grouped', [{ event: 'command' }], (ctx) =>
+      ctx.event(
+        'command',
+        (e) => e.id === 'probe.note' && void ctx.group('Again', (g) => g.run('probe.note', { tag: 'again' })),
+      ),
+    );
+    const q = await make({ features: [probeFeature([grouped])], config: { behaviors: { maxDepth: 3 } } });
+    await q.commands.run('probe.note', { tag: 'start' });
+    await q.settle();
+    expect(probeOf(q).notes.map((n) => n.depth)).toEqual([0, 1, 2, 3]);
+    expect(issues(q, 'struct.behavior.depth')).toHaveLength(1);
+  });
+
+  it('two state behaviors ping-ponging beside a long lane run stop at the bound (a tie of scopes takes the deeper)', async () => {
+    const runs: Promise<unknown>[] = [];
+    const ping = (id: string, odd: boolean) =>
+      behavior(id, [{ state: 'probe' as never }], (ctx) =>
+        ctx.state('probe' as never, probeState, (v) => {
+          if (v && v % 2 === (odd ? 1 : 0)) runs.push(ctx.run('probe.set', { value: v + 1 }));
+        }),
+      );
+    const p = await make({
+      features: [probeFeature([ping('probe.behavior.ping', true), ping('probe.behavior.pong', false)])],
+      config: { behaviors: { maxDepth: 4 } },
+    });
+    const long = p.commands.run('probe.wait');
+    await p.commands.run('probe.set', { value: 1 });
+    for (let i = 0; i < runs.length; i++) await runs[i];
+    expect(probeOf(p).value.value).toBe(5);
+    expect(issues(p, 'struct.behavior.depth')).toHaveLength(1);
+    probeOf(p).open?.();
+    await long;
   });
 
   it('EC-389: a trigger it did not declare fails it with `struct.behavior.undeclared-trigger`', async () => {
@@ -506,5 +621,24 @@ describe('the built reactions as behaviors', () => {
       outcome: { ok: true, result: { changed: true } },
     });
     expect(await storesOf(p.config)!.read('restore')).toMatchObject({ kind: 'session' });
+  });
+
+  it('a gesture’s coalesced runs are one step, told once when it ends: keep-light sees a slider’s step', async () => {
+    const steps: string[] = [];
+    const watch = behavior('probe.behavior.steps', [{ event: 'history' }], (ctx) =>
+      ctx.event('history', (e) => steps.push(`${e.kind} ${e.label}`)),
+    );
+    const p = await make({
+      features: [testFeature(), probeFeature([watch])],
+      config: { persist: { restore: { enabled: true } } },
+      overrides: { 'core.behavior.keep-light': { enabled: true } },
+    });
+    await p.commands.run('test.bump', { by: 1 }, { gesture: 'slider' });
+    await p.commands.run('test.bump', { by: 2 }, { gesture: 'slider' });
+    expect(steps).toEqual([]);
+    await p.commands.run('test.add', { label: 'a' });
+    await p.settle();
+    expect(steps).toEqual(['committed Bump the counter', 'committed Add a group']);
+    expect(info(p, 'core.behavior.keep-light')?.last).toMatchObject({ command: 'session.keep-light' });
   });
 });
