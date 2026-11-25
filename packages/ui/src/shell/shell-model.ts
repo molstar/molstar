@@ -131,8 +131,11 @@ export interface PanePort {
   readonly id: string;
   readonly status: ReadonlyState<PaneStatus>;
   readonly insets: ReadonlyState<PaneInsets>;
-  /** Its title (an instance's own: "Stage D"): tabs, a window's header, a frame's name. Returns the undo. */
-  setTitle(title: string): () => void;
+  /**
+   * Its title (an instance's own: "Stage D"): tabs, a window's header, a frame's name; a state is followed in place (a
+   * snapshot's name, a summary). Returns the undo.
+   */
+  setTitle(title: string | ReadonlyState<string>): () => void;
   /**
    * Shows it alone in the main area, or every pane again (shell §2.1): a pane of the region alone, a window's out of its
    * window over the main area; nothing for a view that is no pane (docked beside the main area). The shell's chrome
@@ -252,6 +255,8 @@ export interface OpenLayer {
   readonly def: ShellViewDef;
   /** Where it was opened from (focus goes back there). */
   readonly anchor?: Element;
+  /** The card it was opened from (shell §3.6): its Back returns there. Cards only. */
+  readonly back?: OpenLayer;
 }
 
 export type ShellMode = 'desktop' | 'compact' | 'embedded';
@@ -305,6 +310,8 @@ export interface ShellLabels {
   /** A frame's ✕ and its ⋯ button. */
   readonly close: (title: string) => string;
   readonly layoutMenu: (title: string) => string;
+  /** A card's Back, named by the card it returns to (shell §3.6). */
+  readonly back: (title: string) => string;
   /** Why fullscreen cannot be asked for (`fullscreenAvailable`): headless, no API, not allowed by the page. */
   readonly fullscreenUnavailable: string;
   readonly fullscreenNoApi: string;
@@ -376,6 +383,7 @@ export const DefaultShellLabels: ShellLabels = {
   dropFiles: 'Drop files to open them',
   close: (title) => `Close ${title}`,
   layoutMenu: (title) => `${title}: layout`,
+  back: (title) => `Back to ${title}`,
   fullscreenUnavailable: 'Fullscreen is not available here',
   fullscreenNoApi: 'This browser has no fullscreen',
   fullscreenNotAllowed: 'Fullscreen is not allowed here (the page embedding this does not allow it)',
@@ -507,6 +515,8 @@ export class ShellModel {
   readonly #paneStatus = new Map<string, ReadonlyState<PaneStatus>>();
   readonly #titles = new State<ReadonlyMap<string, string>>(new Map());
   readonly #paneTitles = new Map<string, ReadonlyState<string>>();
+  /** Who set a pane's own title last (the undo takes only its own back), and what it follows (a reactive title). */
+  readonly #titleSources = new Map<string, { off?: () => void }>();
   readonly #ports = new Map<string, PanePort>();
   readonly #paneInsets = new Map<string, ReadonlyState<PaneInsets>>();
   /** The widths of the shell's chrome over the main area's bottom corners (`over`), the view's input. */
@@ -844,6 +854,8 @@ export class ShellModel {
     this.#ports.delete(ref);
     this.#paneInsets.delete(ref);
     this.#paneTitles.delete(ref);
+    this.#titleSources.get(ref)?.off?.();
+    this.#titleSources.delete(ref);
     if (this.#titles.value.has(ref)) {
       const next = new Map(this.#titles.value);
       next.delete(ref);
@@ -906,8 +918,11 @@ export class ShellModel {
       if (!options.target && isLayerHome(def.home)) {
         const open: OpenLayer = { ref, def, anchor: options.anchor };
         if (def.home === 'card') {
+          // A card opened from another remembers it (its Back); shown again, a card keeps the one it came from.
+          const prev = this.#card.value;
+          const back = prev?.ref === ref ? prev.back : prev;
           this.#page.set(undefined);
-          this.#card.set(open);
+          this.#card.set(back ? { ...open, back } : open);
         } else if (def.home === 'page') {
           this.#card.set(undefined);
           this.#page.set(open);
@@ -934,6 +949,18 @@ export class ShellModel {
       const now = findView(l, ref);
       this.#setLayout(l.rail || !now || now.window || !inRightColumn(l, now.group.id) ? l : setRail(l, true), ref);
     });
+  }
+
+  /**
+   * The card's Back (shell §3.6): the card it was opened from opens again in its place (with the one that card came
+   * from). False when the card came from no other (a registration gone since is skipped).
+   */
+  back(): boolean {
+    let back = this.#card.value?.back;
+    while (back && this.view(viewIdOf(back.ref)) !== back.def) back = back.back;
+    if (!back) return false;
+    this.#card.set(back);
+    return true;
   }
 
   /**
@@ -1180,13 +1207,27 @@ export class ShellModel {
     return port;
   }
 
-  /** A pane's own title (the pane's port: `setTitle`). The last set wins; the undo takes only its own back. */
-  setPaneTitle(pane: string, title: string): () => void {
-    const map = new Map(this.#titles.value);
-    map.set(pane, title);
-    this.#titles.set(map);
+  /**
+   * A pane's own title (the pane's port: `setTitle`): a text, or a state it follows in place (a snapshot's name, a
+   * summary; shell §2.1). The last set wins; the undo takes only its own back.
+   */
+  setPaneTitle(pane: string, title: string | ReadonlyState<string>): () => void {
+    this.#titleSources.get(pane)?.off?.();
+    const source: { off?: () => void } = {};
+    this.#titleSources.set(pane, source);
+    const write = (t: string) => {
+      if (this.#titleSources.get(pane) !== source || this.#titles.value.get(pane) === t) return;
+      this.#titles.set(new Map(this.#titles.value).set(pane, t));
+    };
+    if (typeof title === 'string') write(title);
+    else {
+      source.off = listen(title, () => write(title.value));
+      write(title.value);
+    }
     return () => {
-      if (this.#titles.value.get(pane) !== title) return;
+      source.off?.();
+      if (this.#titleSources.get(pane) !== source) return;
+      this.#titleSources.delete(pane);
       const next = new Map(this.#titles.value);
       next.delete(pane);
       this.#titles.set(next);

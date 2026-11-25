@@ -161,8 +161,12 @@ into the other):
   told only when a field changes; `insets` (`PaneInsets`: how much of its bottom-left and bottom-right the shell's
   `over` chrome covers, for the pane in that corner of the main area of those that show, both for a pane shown alone;
   none in a window); and what a person does to it: `toggleMaximized`, `float`, `close`. **Pane to layout**: only
-  `setTitle` (an instance's own title, "Stage D": frames, tabs and windows show it, `paneTitle`). What a pane shows on
-  its status or insets (its toolbar while active, a bottom bar kept clear) is the pane's. Hover and focus are the view's
+  `setTitle` (an instance's own title, "Stage D": frames, tabs and windows show it, `paneTitle`). **A reactive title**:
+  `setTitle` takes a text or a `ReadonlyState<string>` it follows in place (a snapshot's name, the selection's summary);
+  a view calls it as it renders and gives the undo to its cleanup, so the title is the view's while it shows and the
+  view's name (`title`) otherwise. The last set wins; an undo takes only its own back, by who set it, not by the text.
+  Why: a view's title follows its model, and the heading's text changes with nothing redrawn. What a pane shows on its
+  status or insets (its toolbar while active, a bottom bar kept clear) is the pane's. Hover and focus are the view's
   inputs (`setPaneHovered`, `setPaneFocused`), the `over` chrome's widths too (`setOverChrome`), fed by the region and
   by each window (and a window's pane maximized); headless they stay off. A splitter is the layout's: pressing, focusing
   or hovering it changes no pane (resizing is not choosing).
@@ -332,6 +336,13 @@ keeps its state (a canvas is not rebuilt).
   340 px at the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a
   `persistent` one), opening a page, or showing a docked view. The groups it covers are inert and paused while it is
   open. Opened from the keyboard, its first control gets the focus; else the card itself (§4).
+- **Back in a card** (`OpenLayer.back`, `back()`): a card opened while another is open remembers it (shown again, a card
+  keeps the one it came from), and its title bar shows Back (‹) before the title, named `labels.back(title)` by the card
+  it returns to (that view's title while it is not shown); a press on it, or Alt+← anywhere in the card (not taken by
+  what has the focus), opens that card again in its place, with the one it came from, a step at a time. ✕, Escape, a
+  press outside and a docked `show` close the cards, the chain with them. A registration gone since is skipped. Why: a
+  short task opened from another (Export's canvas settings) returns to it, not to the panel; the shell owns it so every
+  card's Back looks and keys the same (views.md, Cards).
 - **Page** (`home: 'page'`): opaque over the main area (`role="region"`), its own header; Escape or ✕ close it; opening
   it closes the card. What it covers (the app's main view, the windows) is inert, the windows paused.
 - **Modal** (`home: 'modal'`): centered over the whole shell on a scrim, at most 480 px wide, `role="dialog"`,
@@ -412,6 +423,8 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
 - **Escape** goes through `dismissable` (`components/popover/dismiss.ts`): one layer per press, the innermost (last
   opened) first: a menu or list, then a window's keyboard adjust, the window (only from inside it), the card, the page,
   the modal.
+- **Back** in a card: Alt+← (`aria-keyshortcuts` on its button), handled on the card, after the focused control (a
+  prevented key is not taken), §3.6.
 - **Menus from the keyboard**: a rail button's menu by Shift+F10 or the menu key; a view's layout menu by its ⋯ button
   (`aria-haspopup="menu"`).
 - **Focus return**: closing a card, page or modal returns the focus to where it was (`rememberFocus`, else the anchor it
