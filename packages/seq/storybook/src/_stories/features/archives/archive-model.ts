@@ -7,12 +7,12 @@
 import type { Node } from '@molstar/core/repr/tree';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { zip } from '@molstar/core/util/zip/zip';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 import {
   type Archive,
   ArchiveIndexName,
   type ArchiveRead,
   ArchiveSpecName,
-  type AssetReader,
   readArchive,
   writeArchive,
 } from '@molstar/seqx-core/data';

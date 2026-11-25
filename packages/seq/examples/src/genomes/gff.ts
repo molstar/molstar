@@ -6,13 +6,8 @@
 
 import type { Node } from '@molstar/core/repr/tree';
 import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import {
-  type AssetReader,
-  DefaultOpenLimits,
-  delayedRuntime,
-  type NameHit,
-  type StoreClock,
-} from '@molstar/seqx-core/data';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { DefaultOpenLimits, delayedRuntime, type NameHit, type StoreClock } from '@molstar/seqx-core/data';
 import { createSeqSpec } from '@molstar/seqx-core/lang';
 import { BedFormats, BedRuntime } from '@molstar/seqx-core/runtimes/bed';
 import { GffFormats, GffRuntime } from '@molstar/seqx-core/runtimes/gff';

@@ -174,3 +174,57 @@ The code is the truth for how; this file records the rules the code relies on, e
 - The implementation is in `util/internal/` (`range-pages.ts`: the page stores and the whole-asset fallback; `fs.ts`:
   the module `setFSModule` sets), which the package does not export (`"./util/internal/*": null`): only the names above
   are public. Why: `DefaultAssetManager` needs the stores, and core's `./*` would otherwise publish them.
+
+## 11. The asset policy
+
+`assets-policy.ts` puts the application's `AssetManager` behind rules, and gives a runtime its reads as an `AssetReader`
+(`readText`, `readBytes`, optional `openRange`: what a module that reads locations takes, a fake in a test). Generic: a
+module's own policy of who may read what (a per-origin one) builds on it.
+
+- `AssetPolicy` (`assets-policy.ts`): a decision on the location, made on the URL it resolves to, never on the string it
+  came in as (the parser drops spaces, tabs and newlines, and reads `//host`, `\\host` and `/\host` as another host). A
+  location with a scheme is absolute: its scheme must be allowed (none by default) and, when hosts are listed, its host.
+  One without is relative: it must resolve to the base's own scheme and host and, with `confine`, stay under the base's
+  folder (`..`, `%2e%2e` and a rooted path resolve out of it; an encoded separator is refused). `maxBytes` counts bytes
+  (a text's UTF-8 length) and `timeoutMs` bounds the read. `BrowserAssetPolicy` is `https:`, relative under the page,
+  256 MB, 30 s; `HeadlessAssetPolicy` reads nothing. A refusal rejects with `AssetRefused`, which a reader or source
+  turns into the issue it reports. Why: a location is untrusted input.
+  - **What a read passes to the manager** (`AssetManager.ResolveOptions`, §8; a manager honors each or refuses the
+    read): `credentials` (`'omit'` unless the policy's `credentials` says otherwise: a composition that needs a login
+    says so), `redirect: 'error'` (the location checked is the location read; the policy's `redirect` says `'follow'`
+    for a server that redirects. A browser does not say why `fetch` failed, so a refused redirect there is the generic
+    download failure; Node.js says, and the read is `AssetRefused`), a signal (the caller's and the timeout's:
+    `timeoutMs` cancels the download), and `maxBytes` counted while the body streams (a body over it is a refused read,
+    `AssetRefused`). The policy also checks the size once the body is read and abandons a read the manager did not end
+    in time, for a manager that falls short; `checkAssetManager` is the suite an app's manager passes. Why: the policy's
+    claims hold for any manager the application composes.
+- The headless policy (`headlessAssetPolicy({ root, hosts })`): files under `root` (an absolute path, a Windows drive
+  path or a `file:` URL; relative locations resolve against it and stay under it) and `https:` locations of the listed
+  `hosts`, nothing else: no network when no host is listed, no `file:` location without a root, with a host, with an
+  encoded separator, userinfo or outside it (`..` and `%2e%2e` are resolved by the URL parser first). Credentials are
+  never sent, redirects are refused, and the size and time bounds are the browser's. `AssetPolicy.root` is the same rule
+  for any policy; the root is a decision on the location, a link in the folder that leads out of it is the reader's to
+  refuse. Listed hosts are normalized as the URL parser reads them (case, default port); a root that is no location
+  leaves the policy with no file access and no throw. Why: a headless render or a server reads whatever `uri` a spec
+  names (server-side request forgery).
+- Range reads (`openRange`, §10) run under the same rules: the location checked, the credentials and redirect rule on
+  every request, `maxBytes` the asset's size, and each read under the caller's signal and the policy's time.
+- `maxBytes` counts bytes: a text's size is core's `utf8ByteCount` (`utf8.ts`), without making the bytes.
+
+## 12. Archive bounds
+
+`data/archive.ts` bounds a zip a format reads, before any entry is inflated (EC-91); the format of its entries (an
+index, a spec) is the format's, which calls these.
+
+- `ArchiveLimits` (`DefaultArchiveLimits`; a host raises them for a trusted archive): `maxEntries` 1,000, `maxBytes` 256
+  MB (the archive's own bytes and the entries' declared sizes together), `maxEntryBytes` 64 MB (the bound of a file
+  parsed whole), `maxRatio` 200 for an entry over `ratioFloor` (64 KB), `maxNameLength` 256.
+- `readArchiveListing(runtime, bytes, limits)` reads the central directory (`unzip`'s `limits` and its listing) and
+  checks it: the whole size, the entry count, a count that disagrees with the listing (two entries of one name), then
+  each name (`checkArchiveName`) and declared size (`checkArchiveListing`). The result is the listing and the buffer, or
+  an `ArchiveRefusal` (`kind`: `name`, `bounds` or `unreadable`, and the message). It never throws on bad bytes. Why:
+  the declared sizes are what allocates; one that lies is caught by `unzip` (the inflated length and CRC-32 must match).
+- `checkArchiveName`: a path under the root, never above it: not empty, within `maxNameLength`, no control character,
+  backslash, leading `/`, drive, empty, `.` or `..` segment; a trailing `/` is a directory. `foldArchiveName` is a name
+  as two entries are compared (NFC, lower case): two entries that fold to one are refused, since a disk that folds would
+  write one over the other.

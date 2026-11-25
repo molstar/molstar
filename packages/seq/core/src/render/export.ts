@@ -6,8 +6,8 @@
 
 import { hashString } from '@molstar/core/data/util/hash-functions';
 import { type Issue, issueOf, type Node } from '@molstar/core/repr/tree';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 import {
-  type AssetReader,
   DataStore,
   type FormatRuntime,
   type OpenedSource,

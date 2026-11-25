@@ -7,12 +7,12 @@
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import {
   type AssetPolicy,
+  type AssetReader,
   AssetRefused,
   BrowserAssetPolicy,
   policyAssets,
-  type ReaderAssetsPort,
-} from '@molstar/seqx-core/context';
-import type { AssetReader } from '@molstar/seqx-core/data';
+} from '@molstar/core/util/assets-policy';
+import type { ReaderAssetsPort } from '@molstar/seqx-core/context';
 import { Recorded, serviceOf, ServiceHosts } from '@molstar/seqx-examples/services/endpoints';
 
 // The assets port of an application composing services: a spec names each service's own location

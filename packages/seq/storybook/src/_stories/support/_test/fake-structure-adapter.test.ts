@@ -5,13 +5,8 @@
  */
 
 import { readFileSync } from 'node:fs';
-import {
-  type AssetReader,
-  DefaultOpenLimits,
-  type FormatRuntime,
-  type OpenedSource,
-  type SourceEntry,
-} from '@molstar/seqx-core/data';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { DefaultOpenLimits, type FormatRuntime, type OpenedSource, type SourceEntry } from '@molstar/seqx-core/data';
 import { PackageFolder } from '@molstar/seqx-examples/node-assets';
 import { readChainTable } from '@molstar/seqx-examples/p53/structure-record';
 import { MmcifRuntime } from '@molstar/seqx-core/runtimes/mmcif';

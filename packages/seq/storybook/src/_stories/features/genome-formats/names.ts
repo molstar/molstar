@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { AssetReader, NameHit } from '@molstar/seqx-core/data';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import type { NameHit } from '@molstar/seqx-core/data';
 import { findTp53, hitAddress, hitRange, Tp53Section } from '@molstar/seqx-examples/genomes/gff';
 import { Tp53Region } from '@molstar/seqx-examples/genomes/files';
 import type { ExampleView } from '@molstar/seqx-examples';

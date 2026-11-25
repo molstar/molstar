@@ -11,8 +11,8 @@
 
 import { ReactiveModel, type ReadonlyState, State } from '@molstar/core/reactive';
 import { type Issue, issueOf, type Node } from '@molstar/core/repr/tree';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 import {
-  type AssetReader,
   DataStore,
   type FormatRuntime,
   isAbortError,

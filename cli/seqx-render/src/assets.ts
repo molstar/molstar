@@ -8,8 +8,13 @@ import { realpath } from 'node:fs/promises';
 import { sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
-import { AssetRefused, checkLocation, headlessAssetPolicy, policyAssets } from '@molstar/seqx-core/context';
-import type { AssetReader } from '@molstar/seqx-core/data';
+import {
+  type AssetReader,
+  AssetRefused,
+  checkLocation,
+  headlessAssetPolicy,
+  policyAssets,
+} from '@molstar/core/util/assets-policy';
 
 // The CLI's assets under the headless policy, with two more rules the policy cannot hold on a location alone: a file
 // is read only when its real path (links resolved) is under the real path of the root, so a link in the spec's folder

@@ -6,7 +6,8 @@
 
 import { type Node, printAddress } from '@molstar/core/repr/tree';
 import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import { type AssetReader, DefaultOpenLimits, delayedRuntime, type StoreClock } from '@molstar/seqx-core/data';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { DefaultOpenLimits, delayedRuntime, type StoreClock } from '@molstar/seqx-core/data';
 import { createSeqSpec } from '@molstar/seqx-core/lang';
 import { GenbankFormats, GenbankRuntime, type GenbankSource } from '@molstar/seqx-core/runtimes/genbank';
 import { GffTracks } from '../files/plasmid-gff.js';

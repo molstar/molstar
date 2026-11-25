@@ -5,14 +5,8 @@
  */
 
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import {
-  type AssetReader,
-  type DataStore,
-  isAbortError,
-  nodeKey,
-  type OpenedSource,
-  SourceOpenError,
-} from '@molstar/seqx-core/data';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { type DataStore, isAbortError, nodeKey, type OpenedSource, SourceOpenError } from '@molstar/seqx-core/data';
 import type { Overlay, OverlayNode } from '@molstar/seqx-core/resolve';
 import { type ResolvedView, templateNeeds } from '@molstar/seqx-core/view';
 import { RenderIssues } from './issues.js';

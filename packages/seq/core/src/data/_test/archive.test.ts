@@ -15,12 +15,11 @@ import {
   ArchiveIndexName,
   ArchiveSpecName,
   archiveReader,
-  checkArchiveName,
-  DefaultArchiveLimits,
   readArchive,
   writeArchive,
 } from '../archive.js';
-import type { AssetReader } from '../protocol.js';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { checkArchiveName } from '@molstar/core/data/archive';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -240,21 +239,6 @@ describe('reading an archive: names (EC-91)', () => {
     ['a\u0000b', 'control'],
   ] as const;
 
-  it.each(refused)('EC-91: checkArchiveName refuses %j', (name, why) => {
-    expect(checkArchiveName(name)).toContain(why);
-  });
-
-  it('EC-91: refuses an empty name and a name too long', () => {
-    expect(checkArchiveName('')).toContain('empty');
-    expect(checkArchiveName('x'.repeat(257))).toContain('longer');
-    expect(checkArchiveName('x'.repeat(256))).toBeUndefined();
-  });
-
-  it('EC-91: accepts ordinary paths and directories', () => {
-    for (const ok of ['a.seq', 'data/a.b.seq', 'dir/', 'data/..hidden', 'ünï/ç.seq'])
-      expect(checkArchiveName(ok)).toBeUndefined();
-  });
-
   it.each(refused)('EC-91: an archive with the entry %j is refused before anything is inflated', async (name) => {
     const r = await readArchive(await valid([], { [name]: enc.encode('x') }));
     expect(codes(r)).toEqual(['seq.archive.name']);
@@ -313,17 +297,6 @@ describe('reading an archive: bounds (EC-91)', () => {
   it('EC-91: refuses archive bytes over the bound', async () => {
     const z = await valid();
     expect(codes(await readArchive(z, { limits: { maxBytes: z.byteLength - 1 } }))).toEqual(['seq.archive.bounds']);
-  });
-
-  it('keeps the defaults the spec lists', () => {
-    expect(DefaultArchiveLimits).toEqual({
-      maxEntries: 1000,
-      maxBytes: 268435456,
-      maxEntryBytes: 67108864,
-      maxRatio: 200,
-      ratioFloor: 65536,
-      maxNameLength: 256,
-    });
   });
 });
 

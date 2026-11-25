@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { AssetReader } from '@molstar/seqx-core/data';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { findGene, GenomeSection, geneRange } from '@molstar/seqx-examples/genomes/tracks';
 import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
 import { PageReader } from '../../features/genome-formats/names.js';

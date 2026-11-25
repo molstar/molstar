@@ -11,12 +11,10 @@ export {
   type Archive,
   ArchiveEntryMissing,
   ArchiveIndexName,
-  type ArchiveLimits,
   type ArchiveRead,
   ArchiveSpecName,
   type ArchiveWritten,
   archiveReader,
-  DefaultArchiveLimits,
   readArchive,
   writeArchive,
 } from './archive.js';
@@ -37,7 +35,6 @@ export {
   tileWidth,
 } from './keys.js';
 export {
-  type AssetReader,
   type CellsCodes,
   type CellsMajority,
   type CellsTable,

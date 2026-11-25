@@ -17,14 +17,8 @@ import { describe, expect, it } from 'vitest';
 import { Source, zincFinger, zincFingerNodes } from '../../io/_test/fixtures.js';
 import { channelAddress } from '../channels.js';
 import { dataKey } from '../keys.js';
-import {
-  type AssetReader,
-  abortError,
-  type FormatRuntime,
-  type OpenedSource,
-  type RegionAnswer,
-  type SourceEntry,
-} from '../protocol.js';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { abortError, type FormatRuntime, type OpenedSource, type RegionAnswer, type SourceEntry } from '../protocol.js';
 import { encodeSeq } from '../seq-format.js';
 import { SeqRuntime } from '../seq-runtime.js';
 import { DataStore } from '../store.js';
