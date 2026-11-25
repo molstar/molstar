@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `0aa247c54`
+Branch: `struct-viewer`   Head: `f6536ebc1`
 
 ## Where it stands
 
@@ -9,17 +9,14 @@ Re-plan line.
 
 ## In progress
 
-- FIX (`struct/fix-a`, fast): `fixes.md`'s seven open items (four order failures, tooltip groups, the refusal's
-  `field`, the scoped properties read's test).
-- MOCK-A (`struct/mock-a`, fast): SCENE's and SECSTORE's code-mock amendments.
-- Stage A merged: SIZES, GROUP, ENGINE, CORE (+ MOCK-CORE), SCENE, SECSTORE (`a99989201`).
+- Wave 3, launched naming `f6536ebc1`: SESS (`struct/sess`), LOOK (`struct/look`), SEL (`struct/sel`), all strong.
+- Stage A closed: GATE 1 answered "As recommended" ([gate-1.md](gate-1.md)).
 
 ## Next
 
-1. FIX's and MOCK-A's merges; the tooltip stories looked at in a visible pane, light and dark.
-2. GATE 1: the sheet (the minimal plugin's headless run by its tests' names; ui's growth; startup, heap, checkpoint
-   heavy and alone; the quick lane's times).
-3. Wave 3: SESS, LOOK, SEL.
+1. Wave 3's reviews and merges (shared files: `spec.ts`, `reporting/codes.ts`, the `_spec`, `api-types.ts`: the second
+   and third to merge take `struct-viewer` in first).
+2. Wave 4: HOVER, DATA, CANVAS (CANVAS carries the camera's `cubic-in-out`).
 
 ## Followups
 
