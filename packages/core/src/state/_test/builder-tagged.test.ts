@@ -100,3 +100,31 @@ describe('rebased builder', () => {
     expect(state.tree.transforms.get(ref).tags).toEqual(['a', 'extra']);
   });
 });
+
+describe('untag', () => {
+  it('removes tags with the params changed in the same edit; the tags it lacks are ignored', async () => {
+    const state = State.create(new Root({}), { runTask: <T>(t: Task<T>) => t.run() });
+    await state.build().toRoot().apply(Node, { value: 1 }, { ref: 'a', tags: ['x', 'y'] }).commit();
+
+    const b = state.build();
+    b.to('a').update({ value: 2 }).to('a').untag(['x', 'z']).tag('w');
+    await b.commit();
+    expect([...state.cells.get('a')!.transform.tags!].sort()).toEqual(['w', 'y']);
+    expect(state.cells.get('a')!.obj?.data.value).toBe(2);
+
+    const unchanged = state.build();
+    unchanged.to('a').untag('nope');
+    expect(unchanged.editInfo.count).toBe(0);
+  });
+
+  it('is replayed when the builder is rebased onto a newer tree', async () => {
+    const state = State.create(new Root({}), { runTask: <T>(t: Task<T>) => t.run() });
+    await state.build().toRoot().apply(Node, { value: 1 }, { ref: 'a', tags: ['x', 'y'] }).commit();
+    const b = state.build();
+    b.to('a').untag('x');
+    await state.build().toRoot().apply(Node, { value: 3 }, { ref: 'c' }).commit();
+    await b.commit();
+    expect(state.cells.get('a')!.transform.tags).toEqual(['y']);
+    expect(state.cells.has('c')).toBe(true);
+  });
+});
