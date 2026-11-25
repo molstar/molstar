@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { utf8ByteCount } from './utf8.js';
 import { Asset, type AssetManager, type AssetRangeReader, openRanges, SizeLimitExceeded } from './assets.js';
 
 /** The asset port as a runtime sees it: text or bytes by location, never the network in tests. */
@@ -18,16 +19,17 @@ export interface AssetReader {
   openRange?(uri: string, signal: AbortSignal): Promise<AssetRangeReader>;
 }
 
-// The asset policy (`_spec/assets.md` §11): the application's `AssetManager` behind the
-// rules of what may be read (schemes, hosts, relative locations under a base), how large one asset may be and how long
-// a read may take, adapted to an `AssetReader`. A read the policy refuses rejects with
-// `AssetRefused`; a source's opening turns that into an issue on the source, never a throw to the caller.
+// The asset policy (`_spec/assets.md` §11): the application's `AssetManager` behind the rules of what may be read
+// (schemes, hosts, relative locations under a base), how large one asset may be and how long a read may take, adapted
+// to an `AssetReader`. A read the policy refuses rejects with `AssetRefused`; a source's opening turns that into an
+// issue on the source, never a throw to the caller.
 //
 // What the policy enforces is a decision on the location, made on the URL it resolves to (never on the string it came
-// in as), and four choices it passes to the manager on every read (`AssetManager.ResolveOptions`, §8; a manager honors each or refuses the read): `credentials` (`'omit'` unless the policy says
-// otherwise), `redirect` (`'error'` unless the policy says `'follow'`: the location checked is the location read), the read's
-// signal (the caller's, and the timeout's) and `maxBytes`, enforced while the body streams. The policy also checks the
-// size once the body is read, and abandons a read the manager did not end in time, for a manager that falls short.
+// in as), and four choices it passes to the manager on every read (`AssetManager.ResolveOptions`, §8; a manager honors
+// each or refuses the read): `credentials` (`'omit'` unless the policy says otherwise), `redirect` (`'error'` unless
+// the policy says `'follow'`: the location checked is the location read), the read's signal (the caller's, and the
+// timeout's) and `maxBytes`, enforced while the body streams. The policy also checks the size once the body is read,
+// and abandons a read the manager did not end in time, for a manager that falls short.
 
 export interface AssetPolicy {
   /** Absolute locations may use these schemes (`https:`); none by default. */
@@ -194,21 +196,6 @@ function checkFile(url: URL, policy: AssetPolicy): { url: string } | { refused: 
   return { url: url.href };
 }
 
-/** The UTF-8 length of a string, without making the bytes. */
-export function utf8Length(s: string): number {
-  let n = 0;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c < 0x80) n += 1;
-    else if (c < 0x800) n += 2;
-    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
-      n += 4;
-      i++;
-    } else n += 3;
-  }
-  return n;
-}
-
 /** By name as well as class: a second copy of the core (a bundle, a duplicate install) has another class. */
 function isSizeLimit(e: unknown) {
   return e instanceof SizeLimitExceeded || (e as { name?: string } | undefined)?.name === 'SizeLimitExceeded';
@@ -273,7 +260,7 @@ export function policyAssets(manager: AssetManager, policy: AssetPolicy): AssetR
     }
     try {
       const data = wrapper.data as string | Uint8Array;
-      const size = typeof data === 'string' ? utf8Length(data) : data.byteLength;
+      const size = typeof data === 'string' ? utf8ByteCount(data) : data.byteLength;
       if (policy.maxBytes !== undefined && size > policy.maxBytes) throw new AssetRefused(uri, 'larger than the limit');
       return data as T extends 'string' ? string : Uint8Array;
     } finally {

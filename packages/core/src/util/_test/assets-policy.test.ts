@@ -7,6 +7,7 @@
 import { DefaultAssetManager, SizeLimitExceeded } from '../assets.js';
 import type { AssetManager } from '../assets.js';
 import { Task } from '../../task/index.js';
+import { utf8ByteCount } from '../utf8.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AssetRefused,
@@ -14,7 +15,6 @@ import {
   checkLocation,
   HeadlessAssetPolicy,
   policyAssets,
-  utf8Length,
 } from '../assets-policy.js';
 
 // The asset policy over the manager (`_spec/assets.md` §11): the location rules, the size and time bounds, the options
@@ -115,7 +115,9 @@ describe('asset policy', () => {
       maxBytes: 10,
     });
     await expect(wide.readText('d.seq', noSignal)).rejects.toThrow('larger than the limit');
-    expect(utf8Length('a\u00e9\u20ac\ud83d\ude00')).toBe(1 + 2 + 3 + 4);
+    expect(utf8ByteCount('a\u00e9\u20ac\ud83d\ude00')).toBe(1 + 2 + 3 + 4);
+    // a lone surrogate counts 3, as it was counted before the policy used core's count
+    expect(utf8ByteCount('\ud83d')).toBe(3);
     vi.useFakeTimers();
     try {
       const slow = {
@@ -231,7 +233,6 @@ describe('asset policy', () => {
   });
 
   it('on the default manager: no redirect is followed, no credentials are sent, a long body is cut off', async () => {
-    const { DefaultAssetManager } = await import('../assets.js');
     const requests: RequestInit[] = [];
     const original = globalThis.fetch;
     globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {

@@ -209,7 +209,7 @@ module's own policy of who may read what (a per-origin one) builds on it.
   names (server-side request forgery).
 - Range reads (`openRange`, §10) run under the same rules: the location checked, the credentials and redirect rule on
   every request, `maxBytes` the asset's size, and each read under the caller's signal and the policy's time.
-- `utf8Length` counts a text's bytes without making them (`maxBytes` is bytes).
+- `maxBytes` counts bytes: a text's size is core's `utf8ByteCount` (`utf8.ts`), without making the bytes.
 
 ## 12. Archive bounds
 
