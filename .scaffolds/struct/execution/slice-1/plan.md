@@ -309,3 +309,6 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
 - 2026-11-25, GATE 1 answered (the author: "As recommended", [gate-1.md](gate-1.md)): stage A's amendments to the frozen
   API accepted; redirects fail closed until slice-2; a lighter `param-definition` import path in core is a slice-2
   lane; wave 3 (SESS, LOOK, SEL) starts.
+- 2026-11-25, the author asked whether "focus on click" stays configurable: the designs say so (`config.bindings`,
+  `config.interaction.clickMode`, `config.focus.*`), but no brief built the pointer bindings; HOVER's brief gains them
+  (item 6), with the engine's own click behaviors left out so a click acts once.
