@@ -1,6 +1,6 @@
 # State: slice-0   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `4e4c614e9`
+Branch: `struct-viewer`   Head: `09beec547`
 
 ## Where it stands
 
@@ -29,8 +29,7 @@ SPIKE reported ([measurements.md](measurements.md)); its branch `struct/spike` k
 
 ## Followups
 
-- `@molstar/ui`: region-view's axe test fails on `aria-tooltip-name` under load (the shell's tooltip shown during a
-  slow axe run, suspected); a dismiss layer whose element is gone still claims keys (the app too).
+- `@molstar/ui`: region-view's axe flake not reproduced after FIX's guard; if it returns, keep the failing run's text.
 - Validating `mapped`, `conditioned`, color, vector and list params in `@molstar/ui`'s params form.
 - The seq viewer's size check (1 kB over at CORE-POLICY's base).
 - `visual-language.stories.tsx` past the module-size bound (1,286 lines).
