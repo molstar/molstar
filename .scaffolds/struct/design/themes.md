@@ -156,8 +156,9 @@ color, symmetry color, focus theme) are drawn by each theme's provider editor; c
 
 - **The UI theme** (light, dark, system) is the viewer's preference: panels, rail, cards.
 - **The canvas background** is the look (canvas.md), saved in the session: a figure's colors never change with the
-  reader's UI theme. A host may set `config.canvas.background.followUi` (off by default) for an app where the canvas
-  should follow.
+  reader's UI theme. A host may switch on `look.behavior.background-follows-ui` (off by default; [composition.md](composition.md),
+  Behaviors) for an app where the canvas should follow: on the UI theme (`models.settings.uiTheme`) it runs `canvas.set`
+  with its `light` or `dark` color, a commit, one undo step each change.
 - **Chrome over the canvas** follows the canvas's luminance, not the UI theme (`@molstar/ui`'s canvas ink).
 - **Theme colors never change with dark mode**; legends and swatches draw on a neutral raised surface in both.
 
@@ -227,7 +228,7 @@ and swatches.
 | `config.themes.layers.maxPerStructure` | 64 (a warning, not a refusal) | compiling many layers slows every update | any |
 | `config.themes.layers.samePlace` | `replace` | a second color on the same atoms means "this color now" | `stack` (a new layer on top) |
 | `config.themes.someApplicable` | `listed` (under "Applies to some", marked) | a theme that colors part is still useful, and says so | `hidden` |
-| `config.canvas.background.followUi` | off | a figure's colors do not depend on the reader's UI | on |
+| `look.behavior.background-follows-ui` | off; `light`: white, `dark`: black | a figure's colors do not depend on the reader's UI | on, with a host's two colors |
 
 ## Rejected alternatives
 

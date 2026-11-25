@@ -61,6 +61,10 @@ export interface StructPluginConfig {
     /** A `view`, `transient`, `read` or `output` run checked against what it changed (`struct.command.effect`). */
     checkEffects: boolean;
   };
+  behaviors: {
+    /** 8 runs deep from one occurrence: a behavior whose runs trigger behaviors stops before it loops. */
+    maxDepth: number;
+  };
   /** The host's key layer over the commands' defaults; `null` removes a key. Default none. */
   keybindings: Readonly<Record<string, string | readonly string[] | null>>;
   /** The interaction matrix (the ux-principles design), keyed by surface, gesture, modifiers and click mode. */
@@ -169,8 +173,6 @@ export interface StructPluginConfig {
     /** true (coalesced per gesture). */
     visibilityUndoable: boolean;
     switch: {
-      /** 'clear'. */
-      focus: 'clear' | 'reresolve';
       /** 'keep' (says "empty"). */
       emptyComponents: 'keep' | 'remove';
     };
@@ -182,10 +184,6 @@ export interface StructPluginConfig {
     };
     /** false. */
     reresolveOnFrame: boolean;
-  };
-  properties: {
-    /** None: attach when something needs them. */
-    autoAttach: readonly string[];
   };
   themes: {
     palette: {
@@ -293,10 +291,6 @@ export interface StructPluginConfig {
     /** 'merge' (snapshots appended). */
     mvsMultiple: 'merge' | 'first';
   };
-  annotations: {
-    /** true. */
-    offer: boolean;
-  };
   sequence: {
     /** 'plugin': the plugin's bindings win. */
     keysOnConflict: 'plugin' | 'seq';
@@ -315,8 +309,6 @@ export interface StructPluginConfig {
     maxChains: number;
   };
   camera: {
-    /** 'first-load'; per load. */
-    autoFrame: 'first-load' | 'every-load' | 'never';
     /** 0.1 of the radius. */
     framePadding: number;
     transition: {
@@ -337,10 +329,6 @@ export interface StructPluginConfig {
     contextRestoreTimeoutMs: number;
     /** 16.7 ms (a test bound). */
     frameBudgetMs: number;
-    background: {
-      /** false: a figure's colors do not depend on the reader's UI. */
-      followUi: boolean;
-    };
   };
   animation: {
     /** true. */
@@ -421,8 +409,8 @@ export interface StructPluginConfig {
     sessions: { enabled: boolean; max: number; maxBytes: number };
     /** 'reread': last write wins per key, the other tab re-reads. */
     crossTab: 'reread' | 'off';
-    /** false (the app with `?restore`); 10 MB. */
-    restore: { enabled: boolean; maxBytes: number };
+    /** 10 MB (kept by `core.behavior.keep-light`, off; the app's `?restore` on). */
+    restore: { maxBytes: number };
     /** 64 KB. */
     settings: { maxBytes: number };
     /** 16 KB. */
@@ -443,10 +431,6 @@ export interface StructPluginConfig {
     maxImageBytes: number;
     /** 3 Å. */
     focusRadius: number;
-  };
-  audio: {
-    /** 'keep': playing across a snapshot step. */
-    onStep: 'keep' | 'stop';
   };
 }
 

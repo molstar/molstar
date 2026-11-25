@@ -346,7 +346,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 |---|---|---|---|---|
 | EC-300 | canvas | A session saved on a machine with a high pixel scale and WebGPU, opened on one without | The look is applied; the device settings stay this machine's; nothing reports a difference | F-CANVAS-12 |
 | EC-301 | canvas | A look edit and a device edit in one settings form | Two effects: the look edit is one undo step, the device edit none; the form says which rows are "This device" | F-CANVAS-12, F-CANVAS-5 |
-| EC-302 | camera | A load into an empty scene, then a second load | The first frames the scene; the second leaves the camera (`camera.autoFrame`) | F-CANVAS-13 |
+| EC-302 | camera | A load into an empty scene, then a second load | The first frames the scene; the second leaves the camera (`camera.behavior.frame-on-load`) | F-CANVAS-13 |
 | EC-303 | camera | A gesture during a camera transition | The transition stops where it is; the gesture continues from there; no jump | F-CANVAS-13 |
 | EC-304 | camera | Reset with nothing visible | The camera goes to the default view of an empty scene; no error | F-CANVAS-13 |
 | EC-305 | export | An image larger than the device's render-target limit | Rendered in tiles with overlap and stitched; an effect that cannot tile is off for this render, said in the result | F-EXPORT-11 |

@@ -278,6 +278,8 @@ export interface StructCommandTable {
   // annotation
   'annotation.list': Cmd<{ structure: Ref }, readonly { id: string; title: string }[]>;
   'annotation.apply': Cmd<{ structure: Ref; id: string }>;
+  /** The offer once per structure in the run (`annotation.behavior.offer-on-load` runs it); view. */
+  'annotation.offer': Cmd<{ structure: Ref }>;
 
   // selection: the live selection is view; named selections commit.
   /** The group argument: set, add, remove, intersect. */
@@ -420,6 +422,8 @@ export interface StructCommandTable {
   'particles.set-options': Cmd<{ ref: Ref; mode?: 'loop' | 'palindrome' | 'once'; secondsPerPass?: number }>;
   'particles.set-unit-cell': Cmd<{ ref: Ref; visible?: boolean; color?: ColorInput; opacity?: number }>;
   /** A list read by tiles: follow the camera, particles per step, the cap drawn (0: none), occlusion culling. */
+  /** Each following list's tiles in the view's camera, within the budget; transient, unrecorded. */
+  'particles.stream-tiles': Cmd<{ view?: string }>;
   'particles.set-tiles': Cmd<{
     ref: Ref;
     follow?: boolean;

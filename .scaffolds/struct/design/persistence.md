@@ -61,7 +61,7 @@ interface StructStorage {
 | `layout` | docks, sizes, pins, open tabs; each stage pane's place (docked or floating) and floating box; the snapshot list's view (compact or expanded) (not in the embedded layout) | on change, debounced | 16 KB | none |
 | `presets` | saved looks (presets.md, data presets); removed and exported in Settings › Storage (`preset.remove-saved`, `preset.export`) | by the person's command | 100 items, 2 MB | none (fails with a code) |
 | `sessions` | sessions saved in the browser (the tree form, held files included up to the budget) | by `session.save({ to: 'storage' })` | 20 items, 500 MB | none (fails with a code, the hint to download) |
-| `restore` | the light restore (F-SESS-9): the session serialized without held files (session.md), after each step | after each commit, debounced, only when on | one, 10 MB | replaced |
+| `restore` | the light restore (F-SESS-9): the session serialized without held files (session.md), after each step | by `core.behavior.keep-light` (on each history step: `session.save { to: 'restore' }`), debounced, only when on | one, 10 MB | replaced |
 
 **Deferred**: a `recents` store (ids, URLs, file names a person loaded) and F-STORE-4, until a view reads them (Home
 shows no Recent); the command menu's Recent is the command manager's own, in memory.
@@ -93,8 +93,9 @@ valid, its default used). A destructive storage command without `confirm` is `in
 
 ### Commands
 
-`storage.list` (read), `storage.forget`, `storage.clear`, `session.save({ to: 'storage' })`, `session.open({ from:
-'storage', id })`, `session.restore-light`; all through the port, all headless.
+`storage.list` (read), `storage.forget`, `storage.clear`, `session.save({ to: 'storage' })`, `session.save({ to:
+'restore' })` (what `core.behavior.keep-light` runs), `session.open({ from: 'storage', id })`, `session.restore-light`;
+all through the port, all headless.
 
 ## Defaults
 
@@ -111,7 +112,7 @@ With no store passed it says "This viewer keeps nothing between visits". **Mock*
 | `options.persistKey` | none; the app's `struct-viewer` | namespaces every key; one plugin per key | a host's |
 | `config.persist.sessions.enabled` | on in the app (with a store) | keeping a session without a download is small on top of the store | off |
 | `config.persist.crossTab` | `reread` (last write wins per key, the other tab re-reads) | two tabs agree without locks | `off` (each tab keeps its own until reload) |
-| `config.persist.restore` | off (the app with `?restore`) | keeping the scene is a choice | on |
+| `core.behavior.keep-light` | off (the app switches it on with `?restore`, and then runs `session.restore-light` once at start) | keeping the scene is a choice | on |
 | `config.persist.settings.maxBytes` | 64 KB | settings are small; growth means a bug | a host's |
 | `config.persist.keymap.maxBytes`, `.layout.maxBytes` | 16 KB each | as above | a host's |
 | `config.persist.presets.max`, `.maxBytes` | 100, 2 MB | looks are small trees | a host's |

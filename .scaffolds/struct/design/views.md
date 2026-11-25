@@ -853,7 +853,7 @@ stories for the layout.
 | `config.particles.star.tomograms` | `first` | a STAR file with several tomograms opens the first (the engine's default: one tomogram's picks, not a heap of tomograms); `all` reads every one; `ask` shows the tomograms at load, in Open files | `first`, `all`, `ask`; the source form's tomograms after the load |
 | `config.particles.tiles.budget` | 1,000,000 particles per step | the engine's; a step stays within a frame's time | any |
 | `config.particles.tiles.maxParticles` | 0 (no cap) | the budget bounds the work per step; a host on a weak device sets a cap | any |
-| `config.particles.tiles.follow` | on | tiles follow the camera; off keeps what is drawn | off |
+| `particles.behavior.tiles-follow-camera` | on | tiles follow the camera (each list whose own `follow` is on: `particles.set-tiles`); off keeps what is drawn | off |
 | `config.particles.playback` | loop, 5 s per pass | as a trajectory's (F-TRAJ-2) | any mode and seconds |
 | `viewerSpec.settings.debounceMs` | 150 ms | a settings edit is one step, not one per keystroke | any |
 | `config.snapshot.playDelayMs` | 1,500 ms | a story reads at that pace (F-SNAP-3) | per list or per snapshot; per call (`snapshot.play`) |

@@ -388,6 +388,23 @@ const plugin = await createStructPlugin({
 - **`Feature.with(options)` and params apart**: options narrow what a feature has (formats, presets, types), fixed at
   creation; a behavior's params tune what it does, changed at run time.
 
+**The default behaviors**: the built-in reactions, each designed where its feature is (the design named), its old
+config item now its params. Each has a Configuration row in that design.
+
+| Id | Trigger | Effect | Params (default) | On | Design |
+|---|---|---|---|---|---|
+| `camera.behavior.frame-on-load` | event `loaded`, a load that did not set the camera itself (a session, a MolViewSpec file with a camera) | `camera.frame` (everything) | `when`: `first-load` (into an empty scene), `every-load` | on | canvas.md |
+| `scene.behavior.properties-on-load` | event `loaded`, each structure it made | `structure.compute-properties` | `properties`: none | off | scene-model.md |
+| `focus.behavior.on-switch` | event `command`: an assembly, model or symmetry switch that changed something (its undo and redo too, by `history`) | `focus.clear`; or `focus.set` with the focus's target, re-resolved | `mode`: `clear`, `reresolve` | on | scene-model.md |
+| `particles.behavior.tiles-follow-camera` | state `camera`, each view's, at most once a frame | `particles.stream-tiles` (transient, unrecorded) | none | on | views.md |
+| `look.behavior.background-follows-ui` | state `settings` (`uiTheme`) | `canvas.set` of the background (a commit: one step a change) | `light`: white, `dark`: black | off | themes.md |
+| `snapshots.behavior.stop-audio-on-step` | event `snapshot`, `applied` | `audio.stop` | none | off | markdown.md |
+| `annotation.behavior.offer-on-load` | event `loaded`, origin `person` | `annotation.offer` | none | on | formats.md |
+| `core.behavior.keep-light` | event `history` (committed, undone, redone) | `session.save { to: 'restore' }` (output; the store debounces) | none | off; the app's `?restore` on | persistence.md |
+
+Why these defaults: each keeps what the designs agreed before behaviors (the old config item's default), so nothing a
+person sees changes; only who can change it, and how, does.
+
 ### Lazy features and extensions
 
 - **A stub is enough to compose** (F-COMPOSE-5): its commands are listed in the menu (greyed until loaded only if

@@ -49,7 +49,9 @@ interface StructEvents {
 
   // The document and the work.
   readonly command: Observable<CommandRunEvent>; // every run: id, args, origin, result (ok or code), duration
-  readonly loaded: Observable<LoadEvent>;        // a load done: what it made (refs, kinds), skipped, issues
+  readonly loaded: Observable<LoadEvent>;        // a load done: what it made (refs, kinds), skipped, issues; its
+                                                 // origin, whether the scene was empty before it, whether it set the
+                                                 // camera itself (a session, a MolViewSpec file with a camera)
   readonly removed: Observable<RemovedEvent>;    // nodes that left the scene
   readonly session: Observable<SessionEvent>;    // opened, saved, cleared; with its issues
   readonly history: Observable<HistoryEvent>;    // committed, undone, redone: the step's label

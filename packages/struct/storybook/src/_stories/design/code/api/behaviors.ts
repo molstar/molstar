@@ -114,10 +114,37 @@ export type BehaviorsModel = ReadonlyState<readonly BehaviorInfo[]>;
  * The behaviors' params by id. Extended per owner with `declare module` (as the command table): an extension adds its
  * behaviors' ids, so overrides and `update` are typed by them.
  */
-export interface StructBehaviorTable {}
+export interface StructBehaviorTable {
+  /** On: a load that did not set the camera itself runs `camera.frame`. */
+  'camera.behavior.frame-on-load': { when: 'first-load' | 'every-load' };
+  /** Off: each structure a load made runs `structure.compute-properties`. */
+  'scene.behavior.properties-on-load': { properties: readonly string[] };
+  /** On: an assembly, model or symmetry switch runs `focus.clear` (or `focus.set`, re-resolved). */
+  'focus.behavior.on-switch': { mode: 'clear' | 'reresolve' };
+  /** On: each view's camera, at most once a frame, runs `particles.stream-tiles`. */
+  'particles.behavior.tiles-follow-camera': Record<never, never>;
+  /** Off: the UI theme runs `canvas.set` of the background (a commit). */
+  'look.behavior.background-follows-ui': { light: string; dark: string };
+  /** Off: a snapshot step applied runs `audio.stop`. */
+  'snapshots.behavior.stop-audio-on-step': Record<never, never>;
+  /** On: a person's load runs `annotation.offer` per structure. */
+  'annotation.behavior.offer-on-load': Record<never, never>;
+  /** Off (the app's `?restore` on): each history step runs `session.save { to: 'restore' }`. */
+  'core.behavior.keep-light': Record<never, never>;
+}
 
 export type BehaviorId = keyof StructBehaviorTable & string;
 export type BehaviorParams<K extends BehaviorId> = StructBehaviorTable[K];
+
+// The default behaviors: each its own export, registered by its feature (`StructFeature.behaviors`).
+export declare const FrameOnLoad: StructBehavior<BehaviorParams<'camera.behavior.frame-on-load'>>;
+export declare const PropertiesOnLoad: StructBehavior<BehaviorParams<'scene.behavior.properties-on-load'>>;
+export declare const FocusOnSwitch: StructBehavior<BehaviorParams<'focus.behavior.on-switch'>>;
+export declare const TilesFollowCamera: StructBehavior<BehaviorParams<'particles.behavior.tiles-follow-camera'>>;
+export declare const BackgroundFollowsUi: StructBehavior<BehaviorParams<'look.behavior.background-follows-ui'>>;
+export declare const StopAudioOnStep: StructBehavior<BehaviorParams<'snapshots.behavior.stop-audio-on-step'>>;
+export declare const OfferAnnotationsOnLoad: StructBehavior<BehaviorParams<'annotation.behavior.offer-on-load'>>;
+export declare const KeepLightRestore: StructBehavior<BehaviorParams<'core.behavior.keep-light'>>;
 
 /** `plugin.behaviors`: typed helpers over the `behavior.*` commands (each a `view` run, never undone). */
 export interface StructBehaviors {
