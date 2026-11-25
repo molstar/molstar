@@ -225,7 +225,8 @@ export class StructSceneModel implements SceneModel {
   /**
    * Derives `refs` from the engine's tree now (plugin › Scene): a lane run's engine updates reach the model once, at
    * its transaction's end, so what the run built is derived early for the command it composes next (a load's
-   * structures before its representation preset). The end's write derives them again.
+   * structures before its representation preset). The end's write derives them again. The one exception to one derive
+   * per transaction (plugin › Engine bridge).
    */
   deriveNow(refs: readonly Ref[]) {
     if (this.disposed || !refs.length) return;

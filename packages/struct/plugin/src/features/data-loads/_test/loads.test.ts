@@ -53,6 +53,17 @@ async function ok<T>(r: Promise<{ ok: boolean; value?: unknown; message?: string
 
 const structures = (q: StructPlugin) => q.models.scene.resolveStructures().refs;
 
+describe('formats', () => {
+  it('PDB and GRO are the minimal composition’s: listed and loaded without the trajectory feature', async () => {
+    const q = await make();
+    const ids = q.models.formats.value.map((f) => f.id.toLowerCase());
+    expect(ids).toEqual(expect.arrayContaining(['pdb', 'gro']));
+    expect(ids).not.toContain('dcd');
+    const r = await ok<LoadResult>(q.api.data.loadData({ data: text('1crn.gro'), format: 'gro' }));
+    expect(r.value.structures).toHaveLength(1);
+  });
+});
+
 describe('data.load-entry', () => {
   it('EC-53: ids in one text, by commas or spaces; one under 4 characters dropped unless numeric; one step for all', async () => {
     const q = await make();

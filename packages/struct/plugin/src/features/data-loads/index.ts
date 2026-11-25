@@ -274,12 +274,17 @@ export const DataLoads: StructFeature = {
   commands(ctx) {
     return dataLoadCommands(ctx, Parts.get(ctx.config)!.formats);
   },
-  init(ctx) {
+  async init(ctx) {
     const part = Parts.get(ctx.config)!;
+    // PDB and GRO from their own chunk, registered with the engine; the format list read again
+    const { LoadFormats } = await import('../../load/formats.js');
+    const unregister = LoadFormats.map((entry) => ctx.engine.register(entry));
+    part.formats.refresh();
     // the commands are all registered now: the actions whose command is composed
     part.actions.set(loadActionsOf(ctx));
     const sub = ctx.commands.commands.subscribe(() => part.actions.set(loadActionsOf(ctx)));
     return () => {
+      for (const u of unregister) u();
       sub.unsubscribe();
       part.formats.dispose();
       Parts.delete(ctx.config);
