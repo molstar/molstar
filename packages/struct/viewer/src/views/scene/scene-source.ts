@@ -13,16 +13,15 @@
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { Ref, StructResult } from '@molstar/struct-plugin';
+import type { Ref, StructResult, StructurePropertyRow } from '@molstar/struct-plugin';
 import type { Inspection, SceneInspectorHost } from './scene-inspector.js';
 
 type Mapped = { name: string; params?: Record<string, unknown> };
 
-/** A custom property that applies, with its state on the structure (`structure.list-properties`). */
-export interface SourceProperty {
-  readonly id: string;
-  readonly label: string;
-  readonly state: 'absent' | 'computing' | 'ready' | 'failed';
+/** A custom property that applies (the plugin's row) and the form of its own params (v5's per-property params). */
+export interface SourceProperty extends StructurePropertyRow {
+  /** Its params' form, none when it has none: Compute runs with its values. */
+  readonly form: ParamsFormModel | undefined;
 }
 
 /** A command's value, or undefined when it failed or is not composed. */
@@ -40,6 +39,8 @@ export class StructureSource {
   readonly properties = new State<readonly SourceProperty[]>([]);
   readonly #ref: Ref;
   #disposed = false;
+  /** The latest read: an older one's answer is dropped (a read can overtake another). */
+  #reads = 0;
 
   constructor(
     private readonly host: SceneInspectorHost,
@@ -62,15 +63,21 @@ export class StructureSource {
     void this.refresh();
   }
 
-  /** The model of several and the custom properties, read again. */
+  /** The model of several and the custom properties, read again; a stale answer is dropped. */
   async refresh() {
     const ref = this.#ref;
-    const [frames, properties] = await Promise.all([
+    const seq = ++this.#reads;
+    const [frames, rows] = await Promise.all([
       valueOf<{ frame: number; frames: number }>(this.host.run('trajectory.get', { structure: ref })),
-      valueOf<readonly SourceProperty[]>(this.host.run('structure.list-properties', { structure: ref })),
+      valueOf<readonly StructurePropertyRow[]>(this.host.run('structure.list-properties', { structure: ref })),
     ]);
-    if (this.#disposed) return;
-    this.properties.set(properties ?? []);
+    if (this.#disposed || seq !== this.#reads) return;
+    this.properties.set(
+      (rows ?? []).map((r) => ({
+        ...r,
+        form: Object.keys(r.params ?? {}).length ? new ParamsFormModel(r.params) : undefined,
+      })),
+    );
     const current = this.model.value;
     if (!frames || frames.frames < 2) this.model.set(undefined);
     else if (current && (current.params.model as PD.Numeric).max === frames.frames)
@@ -101,15 +108,23 @@ export class StructureSource {
     } else void this.host.run('structure.set-symmetry', { structure, symmetry: type.name, params: type.params ?? {} });
   }
 
-  /** A custom property computed on the structure (v5's "Custom Structure Properties"). */
+  /** A custom property computed on the structure, with its form's params (v5's "Custom Structure Properties"). */
   compute(id: string) {
-    return this.host.run('structure.compute-properties', { structure: this.#ref, properties: [id] }).then((r) => {
-      void this.refresh();
-      return r;
-    });
+    const form = this.properties.value.find((p) => p.id === id)?.form;
+    const params = form ? { params: { [id]: form.values.value } } : {};
+    return this.host
+      .run('structure.compute-properties', { structure: this.#ref, properties: [id], ...params })
+      .then((r) => {
+        void this.refresh();
+        return r;
+      });
   }
 
+  /** Its forms hold no subscription of their own (`ParamsFormModel`): let go, with the reads in flight dropped. */
   dispose() {
     this.#disposed = true;
+    this.#reads++;
+    this.model.set(undefined);
+    this.properties.set([]);
   }
 }

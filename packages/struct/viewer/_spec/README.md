@@ -266,11 +266,13 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
   Rename's field) stays while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never a sticky row of Scene's.
 - **Source** (a structure's, v5's Source panel: `scene-source.ts`): its type, the structure cell's own definition's
   (`scene.read-node`: the model, its assemblies by id, symmetry mates, symmetry by indices or by assembly), the model of
-  several (1-based, `trajectory.get`), and the custom properties that apply (`structure.list-properties`), each with
-  Compute when not computed. A type runs `structure.set-assembly` (the model, an assembly: the first when none is given)
-  or `structure.set-symmetry`; a model `structure.set-model`; Compute `structure.compute-properties`, all as the
-  person's; the node read again follows. Not here: v5's hierarchy preset (the plugin applies one at load only, Home's
-  Options; switching it on a loaded structure needs a command that rebuilds the hierarchy: the TODO).
+  several (1-based, `trajectory.get`), and the custom properties that apply (`structure.list-properties`, its rows the
+  plugin's `StructurePropertyRow`): each its state or its failure's message, its own params as a form, and Compute
+  (Apply once computed) with them. A read overtaken by a newer one is dropped. A type runs `structure.set-assembly` (the
+  model, an assembly: the first when none is given) or `structure.set-symmetry`; a model `structure.set-model`; Compute
+  `structure.compute-properties`, all as the person's; the node read again follows. Not here: v5's hierarchy preset (the
+  plugin applies one at load only, Home's Options; switching it on a loaded structure needs a command that rebuilds the
+  hierarchy: the TODO).
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
   ball & stick, spacefill, molecular and gaussian surface) under "Type <current>"; the swatches (the common themes that
   apply to the structure, `themes.appliesNow`, painted from `themes.preview`; Uniform a dot on its own color,

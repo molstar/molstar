@@ -51,7 +51,12 @@ declare module '../../commands/table.js' {
     'structure.transform': Cmd<{ structure: Ref; matrix: Mat4 }>;
     'structure.reset-transform': Cmd<{ structure: Ref }>;
     'structure.remove': Cmd<{ structure: Ref }>;
-    'structure.compute-properties': Cmd<{ structure: Ref; properties: readonly string[] }>;
+    /** `params`: a property's own by its id (v5's per-property params); given, it is computed again with them. */
+    'structure.compute-properties': Cmd<{
+      structure: Ref;
+      properties: readonly string[];
+      params?: Readonly<Record<string, object>>;
+    }>;
     /** v5's custom properties of a structure (its Source panel's): those that apply, with where each is. */
     'structure.list-properties': Cmd<{ structure: Ref }, readonly StructurePropertyRow[]>;
   }
@@ -66,7 +71,12 @@ export const StructureBonds: PluginRegistryEntry = {
 export interface StructurePropertyRow {
   readonly id: string;
   readonly label: string;
+  /** `ready` also when the engine's data has it (computed by a representation, a theme: not through the plugin). */
   readonly state: 'absent' | 'computing' | 'ready' | 'failed';
+  /** A failure's issue, kept (its code and message). */
+  readonly issue?: { readonly code: string; readonly message: string };
+  /** The provider's own params, their defaults its values now (v5's per-property params). */
+  readonly params: PD.Params;
 }
 
 type RootParams = { type: { name: string; params?: Record<string, unknown> } };
@@ -232,25 +242,37 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  const computeProperties: StructCommand<{ structure: Ref; properties: readonly string[] }> = {
+  const computeProperties: StructCommand<{
+    structure: Ref;
+    properties: readonly string[];
+    params?: Readonly<Record<string, object>>;
+  }> = {
     id: 'structure.compute-properties',
     needs: ['loaded-structure'],
     title: 'Compute properties',
     category: 'Structure',
     effect: 'commit',
-    params: () => ({ structure: PD.Text(''), properties: PD.Value<readonly string[]>([]) }),
+    params: () => ({
+      structure: PD.Text(''),
+      properties: PD.Value<readonly string[]>([]),
+      params: optional(PD.Value<Readonly<Record<string, object>>>({})),
+    }),
     async run(args, run, signal) {
       const node = structure(args.structure);
       const properties = ctx.models.properties;
       const before = args.properties.map((p) => properties.status(args.structure, p).value.state);
       const after = await Promise.all(
         args.properties.map((p) =>
-          properties.ensure(args.structure, p, { signal, ...(run.assets ? { assets: run.assets } : {}) }),
+          properties.ensure(args.structure, p, {
+            signal,
+            ...(run.assets ? { assets: run.assets } : {}),
+            ...(args.params?.[p] ? { props: args.params[p] } : {}),
+          }),
         ),
       );
       const failed = after.find((s) => s.state === 'failed');
       if (failed?.state === 'failed') throw codedError(failed.issue.code, failed.issue.message);
-      if (before.every((s) => s === 'ready')) return Unchanged(`'${node.label}' has them already`);
+      if (before.every((s) => s === 'ready') && !args.params) return Unchanged(`'${node.label}' has them already`);
       return Changed(`Computed ${args.properties.length} on '${node.label}'`);
     },
   };
@@ -270,9 +292,20 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
       // the engine's providers that apply and are not hidden: v5's Source panel's list (its auto-attach options)
       const params = engine.customStructureProperties.getParams(data);
       const options = (params.autoAttach as PD.MultiSelect<string> | undefined)?.options ?? [];
-      const rows = options.map(([id, label]) => {
-        const state = ctx.models.properties.status(args.structure, id).value.state;
-        return { id, label, state: state as StructurePropertyRow['state'] };
+      const each = (params.properties as PD.Group<PD.Params> | undefined)?.params ?? {};
+      const rows = options.map(([id, label]): StructurePropertyRow => {
+        const status = ctx.models.properties.status(args.structure, id).value;
+        // what the engine's data holds counts: a property a representation computed is computed
+        const onData = !!data && engine.customStructureProperties.get(id)?.get(data).value !== undefined;
+        const state = status.state === 'absent' && onData ? 'ready' : status.state;
+        const own = each[id];
+        return {
+          id,
+          label,
+          state,
+          ...(status.state === 'failed' ? { issue: { code: status.issue.code, message: status.issue.message } } : {}),
+          params: own?.type === 'group' ? own.params : {},
+        };
       });
       return { changed: false, data: rows };
     },

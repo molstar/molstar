@@ -398,24 +398,27 @@ function SourceView(props: { source: StructureSource }) {
         {(rows) => (
           <div class="msui-list" data-scene-properties="">
             {rows.map((p) => (
-              <ViewRow
-                plain
-                label={p.label}
-                description={PropertyStates[p.state] ?? p.state}
-                trailing={
-                  p.state === 'ready' || p.state === 'computing' ? null : (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      rowState
-                      title={`Compute ${p.label}`}
-                      onClick={() => void source.compute(p.id)}
-                    >
-                      Compute
-                    </Button>
-                  )
-                }
-              />
+              <>
+                <ViewRow
+                  plain
+                  label={p.label}
+                  description={p.issue?.message ?? PropertyStates[p.state] ?? p.state}
+                  trailing={
+                    p.state === 'computing' ? null : (
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        rowState
+                        title={`${p.state === 'ready' ? 'Compute again' : 'Compute'} ${p.label}`}
+                        onClick={() => void source.compute(p.id)}
+                      >
+                        {p.state === 'ready' ? 'Apply' : 'Compute'}
+                      </Button>
+                    )
+                  }
+                />
+                {p.form ? <ParamsForm form={p.form} /> : null}
+              </>
             ))}
           </div>
         )}

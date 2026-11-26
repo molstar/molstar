@@ -16,6 +16,10 @@ import {
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
 import { countingProperty } from '../../../models/_test/property-fixture.js';
+import { Task } from '@molstar/core/task';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
+import { CustomStructureProperty } from '@molstar/model/props/common/custom-structure-property';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
@@ -132,23 +136,82 @@ describe('structure.compute-properties (F-STRUCT-9)', () => {
 });
 
 describe("structure.list-properties (v5's Source panel)", () => {
+  type Row = { id: string; state: string; issue?: { code: string; message: string }; params: Record<string, unknown> };
+  const list = async () => (await p.run('structure.list-properties', { structure: one.structure })).data as Row[];
+
   it('lists the providers that apply with their state; a computed one is ready', async () => {
     const prop = countingProperty('test-listed');
     p.engine.customStructureProperties.register(prop.provider, false);
     try {
-      const before = (await p.run('structure.list-properties', { structure: one.structure })).data as readonly {
-        id: string;
-        state: string;
-      }[];
-      expect(before.find((r) => r.id === 'test-listed')).toMatchObject({ state: 'absent' });
+      expect((await list()).find((r) => r.id === 'test-listed')).toMatchObject({ state: 'absent' });
       await p.run('structure.compute-properties', { structure: one.structure, properties: ['test-listed'] });
-      const after = (await p.run('structure.list-properties', { structure: one.structure })).data as readonly {
-        id: string;
-        state: string;
-      }[];
-      expect(after.find((r) => r.id === 'test-listed')).toMatchObject({ state: 'ready' });
+      expect((await list()).find((r) => r.id === 'test-listed')).toMatchObject({ state: 'ready' });
     } finally {
       p.engine.customStructureProperties.unregister('test-listed');
+    }
+  });
+
+  it("reads the engine's data: one computed outside the plugin (a representation's) is computed", async () => {
+    const prop = countingProperty('test-on-data');
+    p.engine.customStructureProperties.register(prop.provider, false);
+    try {
+      const data = p.engine.state.data.cells.get(one.structure)!.obj!.data as Structure;
+      await p.engine.runTask(
+        Task.create('attach', (runtime) =>
+          prop.provider.attach({ runtime, assetManager: p.engine.managers.asset }, data, undefined, true),
+        ),
+      );
+      expect((await list()).find((r) => r.id === 'test-on-data')).toMatchObject({ state: 'ready' });
+    } finally {
+      p.engine.customStructureProperties.unregister('test-on-data');
+    }
+  });
+
+  it("keeps a failure's issue", async () => {
+    const prop = countingProperty('test-fails', { fails: true });
+    p.engine.customStructureProperties.register(prop.provider, false);
+    try {
+      await p
+        .run('structure.compute-properties', { structure: one.structure, properties: ['test-fails'] })
+        .catch(() => undefined);
+      const row = (await list()).find((r) => r.id === 'test-fails')!;
+      expect(row.state).toBe('failed');
+      expect(row.issue).toMatchObject({ code: 'struct.properties.failed' });
+      expect(row.issue!.message).toContain('the service is down');
+    } finally {
+      p.engine.customStructureProperties.unregister('test-fails');
+    }
+  });
+
+  it("offers the provider's own params; computed with them again", async () => {
+    let level = 0;
+    const provider = CustomStructureProperty.createProvider({
+      label: 'Test levels',
+      descriptor: CustomPropertyDescriptor({ name: 'test-levels' }),
+      type: 'local',
+      defaultParams: { level: PD.Numeric(1, { min: 0, max: 9 }) },
+      getParams: () => ({ level: PD.Numeric(1, { min: 0, max: 9 }) }),
+      isApplicable: () => true,
+      obtain: async (_ctx, _data, props) => {
+        level = props.level;
+        return { value: props.level };
+      },
+    });
+    p.engine.customStructureProperties.register(provider, false);
+    try {
+      const row = (await list()).find((r) => r.id === 'test-levels')!;
+      expect(Object.keys(row.params)).toEqual(['level']);
+      await p.run('structure.compute-properties', { structure: one.structure, properties: ['test-levels'] });
+      expect(level).toBe(1);
+      const again = await p.run('structure.compute-properties', {
+        structure: one.structure,
+        properties: ['test-levels'],
+        params: { 'test-levels': { level: 4 } },
+      });
+      expect(again.changed).toBe(true);
+      expect(level).toBe(4);
+    } finally {
+      p.engine.customStructureProperties.unregister('test-levels');
     }
   });
 });

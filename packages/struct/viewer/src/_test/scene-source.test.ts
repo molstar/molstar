@@ -6,6 +6,7 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { SceneInspectorModel } from '../views/scene/scene-inspector.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
@@ -27,6 +28,8 @@ let ran: { id: string; args: Record<string, unknown> }[] = [];
 const lastSet = () => ran.filter((x) => !x.id.endsWith('.get') && !x.id.endsWith('list-properties')).at(-1);
 /** What `structure.list-properties` answers in a test (the plugin's own lists the engine's providers: none here). */
 let listed: object[] | undefined;
+/** The next list's answer waits for this (a slow read). */
+let hold: Promise<void> | undefined;
 const picked = new State<string | undefined>(undefined);
 afterEach(async () => {
   model?.dispose();
@@ -44,7 +47,12 @@ function make() {
       plugin,
       run: (id, args = {}) => {
         ran.push({ id, args: args as Record<string, unknown> });
-        if (id === 'structure.list-properties' && listed) return Promise.resolve({ ok: true, value: listed } as never);
+        if (id === 'structure.list-properties' && listed) {
+          const value = listed;
+          const wait = hold;
+          hold = undefined;
+          return (wait ?? Promise.resolve()).then(() => ({ ok: true, value }) as never);
+        }
         return (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<never> }).run(id, args, {
           origin: 'person',
         });
@@ -171,16 +179,47 @@ describe("a structure's source (v5's Source panel)", () => {
     expect(source.model.value!.values.value.model).toBe(2);
   });
 
-  it('the custom properties that apply, each computed on a press: structure.compute-properties', async () => {
-    // the engine's providers are an extension's (the plugin's own test lists one): one listed here
-    listed = [{ id: 'test-property', label: 'Test property', state: 'absent' }];
+  it('the custom properties that apply, each computed on a press with its own params: structure.compute-properties', async () => {
+    // the engine's providers are an extension's (the plugin's own test lists real ones): two listed here
+    listed = [
+      { id: 'test-property', label: 'Test property', state: 'absent', params: {} },
+      {
+        id: 'test-levels',
+        label: 'Test levels',
+        state: 'failed',
+        issue: { code: 'struct.properties.failed', message: 'the service is down' },
+        params: { level: PD.Numeric(1, { min: 0, max: 9 }) },
+      },
+    ];
     await load1cbs(plugin);
     const source = await inspectStructure();
     expect(ran.some((x) => x.id === 'structure.list-properties')).toBe(true);
-    expect(source.properties.value).toEqual(listed);
+    const [plain, levels] = source.properties.value;
+    expect(plain).toMatchObject({ id: 'test-property', form: undefined });
+    expect(levels.issue?.message).toBe('the service is down');
     await source.compute('test-property');
     expect(ran.find((x) => x.id === 'structure.compute-properties')).toMatchObject({
       args: { structure: structureId(), properties: ['test-property'] },
     });
+    levels.form!.set('level', 4 as never);
+    await source.compute('test-levels');
+    expect(ran.filter((x) => x.id === 'structure.compute-properties').at(-1)).toMatchObject({
+      args: { properties: ['test-levels'], params: { 'test-levels': { level: 4 } } },
+    });
+  });
+
+  it('a read overtaken by a newer one is dropped', async () => {
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    let release!: () => void;
+    hold = new Promise((r) => (release = r));
+    listed = [{ id: 'old', label: 'Old', state: 'absent', params: {} }];
+    const first = source.refresh();
+    listed = [{ id: 'new', label: 'New', state: 'absent', params: {} }];
+    await source.refresh();
+    // the older read answers last
+    release();
+    await first;
+    expect(source.properties.value.map((p) => p.id)).toEqual(['new']);
   });
 });

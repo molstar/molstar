@@ -237,7 +237,12 @@ export async function probes(plugin: StructPlugin) {
 
   // A structure's custom properties (v5's Source panel): a read, its rows typed.
   const props = await plugin.commands.run('structure.list-properties', { structure: 'ref' });
-  if (props.ok) void props.value?.[0]?.state;
+  if (props.ok) void props.value?.[0]?.issue?.message;
+  await plugin.commands.run('structure.compute-properties', {
+    structure: 'ref',
+    properties: ['p'],
+    params: { p: { level: 2 } },
+  });
   // @ts-expect-error: `structure.list-properties` needs its structure
   await plugin.commands.run('structure.list-properties', {});
 
