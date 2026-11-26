@@ -10,7 +10,7 @@
 // stage's `topRight`, under the hover label's `top-right` place: one stacked column, never overlapping), each on a
 // neutral raised surface (the same in both UI themes), at most `viewerSpec.legends.max`; and while a preset's row rests
 // in the menu, its chip ("Preview: <title>") first. Shown while `legendsShown` (the person's `view.legends`); a legend
-// folds to its title (the ui Legend's own), its fold kept per theme. Nothing else takes the pointer.
+// folds to its title (the ui Legend's own), its fold kept per theme. Only a legend's title takes the pointer.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Legend } from '@molstar/ui/components/legend/legend';
