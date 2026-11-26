@@ -30,6 +30,8 @@ const run = (id: string, args: object) =>
 
 describe('structure.apply-hierarchy', () => {
   it("re-applies a hierarchy preset to the structure's trajectory, one step; undo brings the structure back", async () => {
+    await p.commands.run('session.clear', { confirm: true });
+    await p.settle();
     const loaded = await p.api.data.loadData({ data: cif, format: 'mmcif' });
     if (!loaded.ok) throw new Error(loaded.message);
     await p.settle();
@@ -50,6 +52,12 @@ describe('structure.apply-hierarchy', () => {
   });
 
   it('a preset the engine lacks is refused, naming those there are', async () => {
+    // independent of the order the tests run in
+    if (!structures().length) {
+      const loaded = await p.api.data.loadData({ data: cif, format: 'mmcif' });
+      if (!loaded.ok) throw new Error(loaded.message);
+      await p.settle();
+    }
     const [s] = structures();
     const r = await run('structure.apply-hierarchy', { structure: s, preset: 'nowhere' });
     expect(r.ok).toBe(false);

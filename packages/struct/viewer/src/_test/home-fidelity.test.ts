@@ -80,9 +80,9 @@ describe("Home's wells are v5's actions, field by field", () => {
     );
     expect(r.count).toBeGreaterThan(40);
     expect(r.missing).toEqual([]);
-    // the representation's default is the plugin's `config.presets.defaultRepresentation` (v5's the engine's config,
-    // unset under the plugin)
-    expect(r.differ.filter((d) => !/\/options\/representation: "auto" ≠ null$/.test(d))).toEqual([]);
+    // the representation's default is the plugin's `config.presets.defaultRepresentation`, v5's the engine's config
+    // (unset under the plugin: its first registered preset)
+    expect(r.differ.filter((d) => !/\/options\/representation: "auto" ≠ /.test(d))).toEqual([]);
   });
 
   it("Download density: DownloadDensity's sources, ids, servers, map type and detail", () => {
