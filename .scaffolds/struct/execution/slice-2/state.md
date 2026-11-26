@@ -13,7 +13,8 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 Pace (the author, 2026-11-26): 2 lanes at once, a review the short third (loop.md). Resumed after a pause.
 
 1. HOVER merged; LOOKS in a second short round (the orchestrator's look); LAYERS running. Next when a slot frees:
-   FOCUS (the author: Focus a Scene group), then HIST-LOG and SETTINGS. Then HIST-LOG and SETTINGS (the author's look: v5's load actions and structure controls in full, the
+   FOCUS (the author: Focus a Scene group), CLIPPING after LAYERS (both in the Selection panel; the author: Prism's
+   clipping), then HIST-LOG and SETTINGS. Then HIST-LOG and SETTINGS (the author's look: v5's load actions and structure controls in full, the
    panel header as one pattern). SCENE merged (`61aa8fbfb`).
 2. Then SELECTION (with G1-1's `tool.set`) and LOOKS; HIST-LOG and SETTINGS; HELP and SNAPSHOTS (with G1-7's
    `models.session.summary`); EXPORT and SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.

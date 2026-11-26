@@ -21,6 +21,7 @@
 - [x] **HOVER** (`briefs/hover.md`, strong; the author's look, 2026-11-26) the hover drawn on the canvas; the label's place configurable (v5's bottom right)
 - [ ] **LAYERS** (`briefs/layers.md`, fast; the author's look, 2026-11-26) an applied layer's row as one ui pattern: its swatch drawn, its value editable, reorder and remove
 - [ ] **FOCUS** (`briefs/focus.md`, fast; the author's word, 2026-11-26) Focus as a Scene group, v5's focus options in the inspector
+- [ ] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings
 - [ ] **LOOKS**
 - [ ] **HIST-LOG**
 - [ ] **SETTINGS**

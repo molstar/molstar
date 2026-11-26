@@ -20,6 +20,14 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   Owner: LOOKS (second round). Done when: ui's menu row truncates; legends list what is drawn; ui's list summary shows a
   color as a swatch; tests.
 
+- **Clipping is two choices** (the author, 2026-11-26, at Selection › Clipping, "Clip to it" / "Keep it whole":
+  "clipping was also a lot more sophisticated in Prism"). Kind: missing feature (Prism's clipping; v5's clip objects).
+  Owner: CLIPPING. Done when: Prism's cuts (shapes, editor, settings, ghost, keep whole), 3D handles and drawings in
+  Struct*, through the clipping feature's commands; tests; looked at in the pane.
+- **Legends can't be toggled** (the author, 2026-11-26: "how are these legends toggleable?"). Kind: missing feature.
+  Owner: LOOKS (second round). Done when: a `view.legends` command and setting, a legend folds to its title, Hide
+  legends in the canvas menu; tests.
+
 ## Fixed
 
 HOVER (`e96b83180`):
