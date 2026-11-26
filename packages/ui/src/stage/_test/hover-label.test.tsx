@@ -11,7 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, DomHost, render } from '../../dom/index.js';
 import { classes } from '../_generated/hover-label.module.css.js';
-import { type FollowedLabel, type FollowedLayer, HoverFollower, HoverLabel } from '../hover-label.js';
+import { besidePointer, type FollowedLabel, type FollowedLayer, HoverFollower, HoverLabel } from '../hover-label.js';
 import type { HoverLine } from '../stage-model.js';
 
 // The hover label (stage §3.1): in the corner by default, beside the pointer when asked; text only; it appears at once
@@ -45,7 +45,7 @@ afterEach(() => {
   queue = [];
 });
 
-async function mount(placement: 'corner' | 'cursor', initial: readonly HoverLine[] = ['ALA 12']) {
+async function mount(placement: 'corner' | 'top-right' | 'cursor', initial: readonly HoverLine[] = ['ALA 12']) {
   const area = document.createElement('div');
   document.body.append(area);
   const lines = new State<readonly HoverLine[]>(initial);
@@ -121,6 +121,47 @@ describe('hover label placement', () => {
     expect(shown()).toBe(true);
     frame();
     expect(label.style.getPropertyValue('--msui-hover-x')).toBe('');
+  });
+
+  it('at the top right, shows at once and never moves there', async () => {
+    const { label, move, shown } = await mount('top-right');
+    expect(label.classList.contains(classes.top)).toBe(true);
+    expect(label.getAttribute('data-placement')).toBe('top-right');
+    move();
+    expect(shown()).toBe(true);
+    frame();
+    expect(label.style.getPropertyValue('--msui-hover-x')).toBe('');
+  });
+
+  it('beside the pointer: right of and below it, flipped at an edge, kept inside the stage, never under it', () => {
+    const at = { left: -1, top: -1 };
+    const place = (x: number, y: number, w = 100, h = 40) => {
+      besidePointer(at, x, y, w, h, 400, 300);
+      return [at.left, at.top];
+    };
+    // the middle: 12 px right of and below the pointer
+    expect(place(100, 100)).toEqual([112, 112]);
+    // near the right and bottom edges: left of and above it
+    expect(place(350, 280)).toEqual([238, 228]);
+    // the pointer outside the label's box on both flips
+    for (const [x, y] of [
+      [100, 100],
+      [350, 280],
+      [5, 290],
+      [395, 5],
+    ]) {
+      place(x, y);
+      const under = x >= at.left && x <= at.left + 100 && y >= at.top && y <= at.top + 40;
+      expect(under).toBe(false);
+      expect(at.left).toBeGreaterThanOrEqual(0);
+      expect(at.top).toBeGreaterThanOrEqual(0);
+      expect(at.left + 100).toBeLessThanOrEqual(400);
+      expect(at.top + 40).toBeLessThanOrEqual(300);
+    }
+    // wider than the room on either side: kept inside, from the left edge
+    expect(place(200, 100, 380)).toEqual([0, 112]);
+    // wider than the stage: at its left edge
+    expect(place(200, 100, 500)[0]).toBe(0);
   });
 
   it('beside the pointer, shows in the frame that places it', async () => {

@@ -26,6 +26,8 @@ export {
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
   DefaultViewerLayout,
+  type HoverLabelPlace,
+  hoverPlacement,
   type PlaceContribution,
   type PlaceOrder,
   type RailItemPart,

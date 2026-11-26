@@ -172,9 +172,9 @@ export function Stage(props: StageProps) {
       {band}
       <EmptyStage model={model} mark={props.emptyMark} />
       {props.lead === undefined ? null : <div class={`${classes.slot} ${classes.lead}`}>{props.lead}</div>}
-      <Show when={derive(model.hoverAt, (p) => p === 'cursor')}>
-        {() => (
-          <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} placement="cursor" />
+      <Show when={derive(model.hoverAt, (p) => (p === 'corner' ? undefined : p))}>
+        {(at) => (
+          <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} placement={at} />
         )}
       </Show>
       {bottom}

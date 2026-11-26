@@ -13,6 +13,7 @@ import type { KeyInput } from '@molstar/core/util/input/input-observer';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginState } from '@molstar/plugin/state';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
+import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
 import { skip, type Subscription } from 'rxjs';
 import { type CodedError, codedError, wrapEngineError } from './errors.js';
 
@@ -75,6 +76,12 @@ export interface EngineBridgeOptions {
 export class EngineBridge {
   private readonly subs: Subscription[] = [];
   private canvasSubs: Subscription[] = [];
+  /**
+   * The engine's highlight and select marks drawn on the attached canvas (plugin › Engine bridge › What it gives the
+   * engine): its own canvas behaviors that would (highlight and select on the canvas) are not composed.
+   */
+  private readonly markProvider: InteractivityManager.LociMarkProvider = (loci, action) =>
+    this.engine.canvas3d?.mark(loci, action);
   private readonly listeners = new Set<() => void>();
   private disposed = false;
 
@@ -86,6 +93,7 @@ export class EngineBridge {
   private readonly _canvas = new Subject<EngineCanvasEvent>();
   private readonly _transitions = new Subject<void>();
   private readonly _snapshotApplied = new Subject<PluginState.Snapshot>();
+  private readonly _representations = new Subject<string>();
 
   /** Collected while the data tree updates; written as one change when it is done. */
   private changed = new Set<string>();
@@ -111,6 +119,11 @@ export class EngineBridge {
   readonly transitions: Observable<void> = this._transitions.asObservable();
   /** Each snapshot the engine applied (`state.setSnapshot`): what tells a story's step shown from an edit of its list. */
   readonly snapshotApplied: Observable<PluginState.Snapshot> = this._snapshotApplied.asObservable();
+  /**
+   * The ref of each representation the engine made, recreated or updated in place (a geometry rebuilt): what marks it
+   * carries are the plugin's to write again (the selection's, plugin › Selection › Marks).
+   */
+  readonly representations: Observable<string> = this._representations.asObservable();
 
   constructor(
     private readonly engine: PluginContext,
@@ -140,6 +153,12 @@ export class EngineBridge {
       }),
     );
     this.subs.push(data.events.object.updated.subscribe((e) => this.touch(e.ref)));
+    // made, recreated (an update the transformer cannot apply in place) or rebuilt in place: its marks are gone or stale
+    const representation = (e: { ref: string; obj: unknown }) => {
+      if (SO.isRepresentation3D(e.obj as never)) this._representations.next(e.ref);
+    };
+    this.subs.push(data.events.object.created.subscribe(representation));
+    this.subs.push(data.events.object.updated.subscribe(representation));
 
     this.subs.push(
       engine.events.log.subscribe((e) => {
@@ -233,6 +252,11 @@ export class EngineBridge {
         this.notify();
       }),
     );
+    const interactivity = this.engine.managers.interactivity;
+    if (interactivity) {
+      interactivity.lociHighlights.addProvider(this.markProvider);
+      interactivity.lociSelects.addProvider(this.markProvider);
+    }
     this.canvasSubs.push(this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next(Backend)));
     this.canvasSubs.push(this.engine.events.canvas3d.settingsUpdated.subscribe(() => this._canvas.next(Settings)));
   }
@@ -253,6 +277,9 @@ export class EngineBridge {
   unfollowCanvas() {
     for (const s of this.canvasSubs) s.unsubscribe();
     this.canvasSubs = [];
+    const interactivity = this.engine.managers.interactivity;
+    interactivity?.lociHighlights.removeProvider(this.markProvider);
+    interactivity?.lociSelects.removeProvider(this.markProvider);
   }
 
   /**
@@ -279,6 +306,7 @@ export class EngineBridge {
     this._canvas.complete();
     this._transitions.complete();
     this._snapshotApplied.complete();
+    this._representations.complete();
   }
 
   private touch(ref: string) {

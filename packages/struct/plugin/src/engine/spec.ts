@@ -57,6 +57,10 @@ export function composeEngineSpec(
   for (const part of parts) {
     const engine = part.engine;
     if (!engine) continue;
+    for (const behavior of engine.behaviors ?? []) {
+      const why = Refused[behavior.transformer.definition.name];
+      if (why) throw refused(part.id, `'${behavior.transformer.definition.display.name}' behavior`, why);
+    }
     for (const entry of engine.registry ?? []) {
       if (seenEntries.has(entry)) continue;
       seenEntries.add(entry);
@@ -110,6 +114,29 @@ export async function createEngine(spec: PluginSpec): Promise<PluginContext> {
     engine?.dispose();
     throw wrapEngineError(e, 'struct.engine.init-failed', 'The engine could not be created');
   }
+}
+
+/**
+ * The engine's behaviors a part may not list (plugin › Engine): they act on the pointer and draw the marks, which are
+ * the plugin's.
+ */
+const Refused: Readonly<Record<string, string>> = {
+  'representation-highlight-loci':
+    "the hover feature's scheduler draws the one highlight (plugin › Interaction › Channels); this one would highlight every pointer move itself",
+  'representation-select-loci':
+    "the pointer bindings select and the selection's reaction marks (plugin › Selection); this one would select on a click itself",
+};
+
+function refused(part: string, what: string, why: string): CodedError {
+  return codedError(
+    'struct.compose.engine-refused',
+    `Part '${part}' lists the engine's ${what}: ${why}`,
+    undefined,
+    undefined,
+    {
+      part,
+    },
+  );
 }
 
 function conflict(what: string, a: string, b: string): CodedError {

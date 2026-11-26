@@ -10,21 +10,30 @@
 // level, the state written in place, the channel told, the flush's choice), with the engine's highlight calls stubbed:
 // with no listener only the microtask the coalesced write is scheduled in (V8's, 32 B: one a change, in use one a
 // frame), with one listener the event besides. Beside it, kept in the baseline: the same with the engine's highlight
-// (the level's atoms, its marks: the engine's work), and the whole path through the engine's rxjs subject. By hand,
+// (the level's atoms, its marks through the bridge's provider to an attached canvas: the engine's work), and the whole
+// path through the engine's rxjs subject. By hand,
 // never in CI:
 // `pnpm -C packages/struct/plugin test:perf` (`--reporter=verbose` prints the bytes a step).
 
 import { quickCase } from '@molstar/test-harness/quick';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { HighlightModel } from '../../../models/highlight.js';
+import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { hover, hoverEvents, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
 
 const Moves = 200;
 let p: PointerTestPlugin;
 let path: ReturnType<typeof hoverEvents>;
 let flush: () => void;
+let marked = 0;
 beforeAll(async () => {
   p = await pointerTestPlugin();
+  // a canvas attached: the engine's marks reach it through the bridge's mark provider (its `mark` counts, keeps nothing)
+  const standIn = standInCanvasHost();
+  (standIn.canvas3d as { mark: () => void }).mark = () => {
+    marked++;
+  };
+  await p.plugin.attachCanvas(standIn.host);
   // a residue apart (9 atoms): every move is onto a new target
   path = hoverEvents(p.structure, Moves, 9);
   flush = (p.models.highlight as HighlightModel).writer!.flush;
@@ -81,7 +90,10 @@ describe('the hover path', () => {
   it('with the engine’s highlight: the level’s atoms and the engine’s marks beside the plugin’s nothing', ({
     task,
   }) => {
+    marked = 0;
     quickCase(task, 'struct-plugin hover, with the engine highlight', step);
+    // the provider measured: every move's highlight reached the canvas
+    expect(marked).toBeGreaterThan(Moves);
   });
 
   it('through the engine’s subject: its rxjs `next` and the bridge’s delivery, the flush with the engine', ({

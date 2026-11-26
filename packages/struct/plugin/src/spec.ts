@@ -119,6 +119,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly views: ReadonlyState<readonly EngineView[]>;
   /** The attached canvas's events (woken, drew, its backend changed): what mirrors the camera once a frame. */
   readonly canvasEvents: Observable<EngineCanvasEvent>;
+  /** Each representation the engine made, by ref (the bridge's `representations`): what the selection marks again. */
+  readonly engineRepresentations: Observable<string>;
   /** The engine started a snapshot's transition on its own timers (the bridge's `transitions`): the story takes it over. */
   readonly engineTransitions: Observable<void>;
   /** Each snapshot the engine applied (the bridge's `snapshotApplied`): a story's step shown on the engine's own path. */

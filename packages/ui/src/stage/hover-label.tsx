@@ -11,13 +11,33 @@ import { bind, frames, observeResize, on, requireScope, runInScope } from '../do
 import { classes } from './_generated/hover-label.module.css.js';
 import type { HoverAt, HoverLabelModel, HoverLine, HoverRun } from './stage-model.js';
 
-// The hover label (stage §3.1): what is under the pointer, in the stage's corner or beside the pointer. Its content is the
+// The hover label (stage §3.1): what is under the pointer, in a corner of the stage or beside the pointer. Its content is the
 // model's lines (text only); its place beside the pointer is the label's size read and one write a frame, allocating
 // nothing (`_test/hover-label.quick.ts`); the layer's box is read once and again only after a resize, a scroll or the
 // pointer coming in.
 
 /** The label's distance from the pointer (px). */
 const Offset = 12;
+
+/**
+ * Where the label beside the pointer goes (stage §3.1), in the layer's px: right of and below the pointer, on the other
+ * side of it on an axis where it would cross the layer's edge, then kept inside the layer (its top-left corner first).
+ * Written into `out` (the per-frame path makes nothing).
+ */
+export function besidePointer(
+  out: { left: number; top: number },
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  layerWidth: number,
+  layerHeight: number,
+): void {
+  const left = x + Offset + width > layerWidth ? x - Offset - width : x + Offset;
+  const top = y + Offset + height > layerHeight ? y - Offset - height : y + Offset;
+  out.left = Math.max(0, Math.round(Math.min(left, layerWidth - width)));
+  out.top = Math.max(0, Math.round(Math.min(top, layerHeight - height)));
+}
 
 /** A line as an element: plain text or formatted runs, the first the title. Text only (`textContent`). */
 function lineElement(line: HoverLine, index: number): HTMLElement {
@@ -102,6 +122,7 @@ export class HoverFollower {
   readonly #layer: () => FollowedLayer | null;
   readonly #corner: boolean;
   readonly #out: string;
+  readonly #at = { left: 0, top: 0 };
   readonly #placing: { request(): void; cancel(): void };
   readonly #leaving: { request(): void; cancel(): void };
 
@@ -186,12 +207,17 @@ export class HoverFollower {
   #place(): void {
     if (!this.#visible()) return;
     if (this.#measure()) {
-      const x = this.#x - this.#layerLeft;
-      const y = this.#y - this.#layerTop;
-      const w = this.#label.offsetWidth;
-      const h = this.#label.offsetHeight;
-      const left = Math.max(0, Math.round(x + Offset + w > this.#layerWidth ? x - Offset - w : x + Offset));
-      const top = Math.max(0, Math.round(y + Offset + h > this.#layerHeight ? y - Offset - h : y + Offset));
+      const at = this.#at;
+      besidePointer(
+        at,
+        this.#x - this.#layerLeft,
+        this.#y - this.#layerTop,
+        this.#label.offsetWidth,
+        this.#label.offsetHeight,
+        this.#layerWidth,
+        this.#layerHeight,
+      );
+      const { left, top } = at;
       if (left !== this.#left) {
         this.#left = left;
         this.#label.style.setProperty('--msui-hover-x', px(left));
@@ -211,25 +237,31 @@ export interface HoverLabelProps {
   area: () => HTMLElement | null;
   /** What the pointer must be over for the label to show (the canvas, the band); default anything in `area`. */
   over?: (target: Element) => boolean;
-  /** `corner` (default): put at its offset parent's bottom right (`--msui-hover-label-*`); `cursor`: by the pointer. */
+  /**
+   * `corner` (default): put at its offset parent's bottom right (`--msui-hover-label-*`); `top-right`: at its top right,
+   * below the band; `cursor`: by the pointer.
+   */
   placement?: HoverAt;
   class?: string;
 }
 
 /**
- * The hover label (stage §3.1): the model's lines, by the pointer or in the corner; hidden while a button is held, out
+ * The hover label (stage §3.1): the model's lines, by the pointer or in a corner; hidden while a button is held, out
  * of the accessibility tree while hidden. An emptied label stays a frame (a fast move from one item to the next swaps
  * its text in place, no blink), then fades out with its last text.
  */
 export function HoverLabel(props: HoverLabelProps) {
-  const corner = (props.placement ?? 'corner') === 'corner';
+  const placement = props.placement ?? 'corner';
+  // in a corner it does not move: shown at once, nothing measured
+  const corner = placement !== 'cursor';
+  const place = placement === 'corner' ? classes.corner : placement === 'top-right' ? classes.top : classes.cursor;
   // The lines in a body of their own: a long label is cut at the body's height and fades there (its edge untouched).
   const body = (<div class={classes.body} />) as HTMLElement;
   const label = (
     <div
-      class={`${classes.label} ${classes.out} ${corner ? classes.corner : classes.cursor}${props.class ? ` ${props.class}` : ''}`}
+      class={`${classes.label} ${classes.out} ${place}${props.class ? ` ${props.class}` : ''}`}
       aria-hidden="true"
-      data-placement={corner ? 'corner' : 'cursor'}
+      data-placement={placement}
     >
       {body}
     </div>
