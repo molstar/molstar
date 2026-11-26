@@ -11,18 +11,15 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 2–3 agents at once, two lanes and a short third (loop.md).
 
-1. HOME and FIX (stage A) running; their reports: check, review, look, merge.
-2. GATE 1 after both: the gate's checks on a quiet machine, the medium lane alone, the gaps and the author's open
-   questions (a tool claiming canvas clicks; `scene.pick {node}`; streaming's in-flight abort), a report.
-3. Stage B, wave 3: SCENE, MENU, SELECTION (the slicing plan's B, 2 row).
+1. GATE 1: [gate-1.md](gate-1.md) put to the author (G1-1 … G1-9); the answer applied (briefs, the TODO), the gate's
+   line ticked.
+2. Stage B as G1-9: SCENE and MENU first.
 
 ## In progress
 
 Stage A merged: FORMS (`da83c50d4`), PUBLIC (`51980a6e8`), CMDS (`0bfc24a30`), ENGINE2 (`2b94d6366`), SHELL
-(`90fe383a8`, citations `767de4dcf`). Running, each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- FIX stage A: merged (`28f25d29f`).
-- HOME (fast): reported; review (fast) and the orchestrator's look: one fix round running (the wells' titles, Clear
-  hidden until hover, the glass wordmark, Load a copy with other ids, tooltips, a folded well kept).
+(`90fe383a8`), FIX (`28f25d29f`), HOME (`913e46207`). Nothing running; no lane worktree. GATE 1's medium lane green
+alone; the heavy lane not read (load 7.5–8.5).
 
 ## Carried from slice-1
 
@@ -40,4 +37,4 @@ Stage A merged: FORMS (`da83c50d4`), PUBLIC (`51980a6e8`), CMDS (`0bfc24a30`), E
 
 ## Blockers and open questions
 
-- None.
+- GATE 1 (the author's): gate-1.md.
