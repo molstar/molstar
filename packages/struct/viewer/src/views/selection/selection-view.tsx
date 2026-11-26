@@ -409,7 +409,7 @@ function Sections(props: { model: SelectionPanelModel }) {
         {() => (
           <ViewRow
             plain
-            label="Focus the selection: its surroundings shown, the camera on it. What is focused, its radius and its options are Scene's Focus group."
+            label="Its surroundings shown, the camera on it; the options are Scene's Focus group."
             trailing={
               <Button variant="ghost" size="xs" onClick={() => void model.focusOptions()}>
                 Focus in Scene

@@ -649,7 +649,6 @@ export function whereItLives(ctx: StructViewContext) {
       : () => void ctx.viewer.run('view.open', { view: 'state-tree', context: { node, path } });
 }
 
-/** The inspector at a fixed height: the picked node's, a hint when none is; it closes when the node goes (EC-37). */
 /**
  * The Focus row's inspector (viewer › Scene › Focus): what is focused, Keep this view and Unfocus in the header, the
  * focus's options as the one form (each change a `focus.set` of the same target).
@@ -691,6 +690,7 @@ function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: S
   );
 }
 
+/** The inspector at a fixed height: the picked node's, a hint when none is; it closes when the node goes (EC-37). */
 function Inspector(props: {
   model: SceneInspectorModel;
   tree: SceneTreeModel;
