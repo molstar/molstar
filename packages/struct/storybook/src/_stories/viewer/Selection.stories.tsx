@@ -1,0 +1,120 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Selection as the viewer builds it (viewer › Selection), over the real plugin: the panel, the selection bar, the
+// measure tool's hint, the atom and canvas menus. It replaced the `Mocks/Selection` design mock. The plugin reads
+// fixtures only (the stories' read policy).
+
+import { State } from '@molstar/core/reactive';
+import { onCleanup, Show } from '@molstar/ui/dom';
+import { createStructViewer, DefaultStructViewerSpec, domCanvasHost, type StructViewer } from '@molstar/struct-viewer';
+import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { DesignNotes, mock } from '../support/mock-frame.js';
+import { createRealPlugin, type RealPlugin } from '../support/real-plugin.js';
+import { RealRanStrip } from '../support/real-stage.js';
+import { viewerHostStyle } from './Viewer.stories.js';
+
+const meta: Meta = { title: 'Viewer/Selection', parameters: { layout: 'fullscreen' } };
+export default meta;
+
+interface SelectionOptions {
+  /** What is selected at the start (a target as typed), and in which mode. */
+  readonly select?: string;
+  readonly mode?: 'interact' | 'select';
+  /** Run after the start: a section opened, a color applied, the tool on. */
+  readonly then?: (viewer: StructViewer) => Promise<unknown>;
+  readonly width?: string;
+  readonly height?: string;
+}
+
+function selectionStory(options: SelectionOptions, notes: readonly string[]): StoryObj {
+  return {
+    render: () =>
+      mock(() => {
+        const real = new State<RealPlugin | undefined>(undefined);
+        let viewer: StructViewer | undefined;
+        let made: RealPlugin | undefined;
+        let gone = false;
+        onCleanup(() => {
+          gone = true;
+          void viewer?.dispose().then(() => made?.dispose());
+          if (!viewer) void made?.dispose();
+        });
+        const host = (<div data-real="selection" style={viewerHostStyle(options)} />) as HTMLElement;
+        queueMicrotask(async () => {
+          const r = await createRealPlugin();
+          if (gone) return void r.dispose();
+          made = r;
+          viewer = await createStructViewer(r.plugin, host, DefaultStructViewerSpec(), { canvasHost: domCanvasHost });
+          if (gone) return void viewer.dispose().then(() => r.dispose());
+          real.set(r);
+          await r.loadFixture('1cbs_full.bcif');
+          await r.plugin.settle();
+          await viewer.run('selection.set-mode', { mode: options.mode ?? 'select' });
+          // an atom's address selects that atom (the element level), anything else at the toolbar's level
+          const atom = options.select?.includes('.') ? { granularity: 'element' } : {};
+          if (options.select) await viewer.run('selection.set', { target: options.select, ...atom });
+          await viewer.run('view.open', { view: 'selection' });
+          await options.then?.(viewer);
+        });
+        return (
+          <div style="display: grid; align-content: start;">
+            {host}
+            <Show when={real}>{(r) => <RealRanStrip real={r} />}</Show>
+            <DesignNotes notes={notes} />
+          </div>
+        );
+      }),
+  };
+}
+
+const gestures = [
+  'check: Measure a distance: the pill’s ruler (pressed while on) shows "Click two atoms for a distance · Escape to end" in the bottom row; two atom clicks make the distance (one undo step), the selection untouched; Escape or the hint’s ✕ ends it and clicks select or focus again.',
+  'check: right-click an atom: the atom menu titled by its label (Select, Add to selection, Focus, Show surroundings, Color… with a swatch per color, Show as…, Measure from here, Make a component, Copy address); right-click empty canvas: Reset camera, Back, Select all, Clear selection, Screenshot.',
+];
+
+/** Eight residues selected: the summary, the sections, the bar. */
+export const Selected = selectionStory({ select: 'A:10-17' }, [
+  'check: the summary "8 residues" with "1CBS · 8 residues", Focus, Clear and … (Previous selection, History, Named selections, Save as…, Select all, Invert, Expand to, Around).',
+  'check: Color a selection: Color, transparency, glow is open; pick a swatch, Apply: the residues take the color and the layer is listed under the form (Remove, Clear all); Reset takes the kind back.',
+  'check: the bar over the canvas: "8 residues" as a menu, then Color (opens this section), Show as (the command menu on Show [selection] as …), Hide, Clear; Clear leaves "Selection cleared · Restore" for 8 s.',
+  ...gestures,
+]);
+
+/** Nothing selected, Interact mode: the hint offers Select on the canvas. */
+export const EmptyInteract = selectionStory({ mode: 'interact' }, [
+  'check: "Nothing selected. Clicks on the canvas focus now. …" with Select on the canvas, which switches the mode and the hint; every section greyed with "Select something first".',
+  ...gestures,
+]);
+
+/** Hide the solvent: water selected, the bar’s Hide. */
+export const HideTheSolvent = selectionStory({ select: 'water' }, [
+  'check: Hide the solvent: the waters are selected; the bar’s Hide makes them invisible (one undo step), Undo brings them back.',
+  ...gestures,
+]);
+
+/** Measure and label, two atoms picked. */
+export const Measure = selectionStory(
+  {
+    select: 'A:1.CA',
+    then: async (v) => {
+      await v.run('selection.add', { target: 'A:2.CA', granularity: 'element' });
+      await v.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
+    },
+  },
+  [
+    'check: "2 atoms picked, in the order added", Distance chosen, Add makes it and it is listed with Remove; Angle and Dihedral greyed with "A angle needs 3 atoms, 2 picked"; Measure on the canvas turns the tool on.',
+    ...gestures,
+  ],
+);
+
+/** Narrow: the sheet and the bar. */
+export const Narrow = selectionStory({ select: 'ligand', width: '380px', height: '720px' }, [
+  'check: at 380 px the panel is the sheet; the bar keeps the summary and its icons; nothing overflows.',
+  ...gestures,
+]);

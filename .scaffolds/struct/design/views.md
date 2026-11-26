@@ -160,7 +160,7 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
 playing trajectory, two tasks): the bar and the toolbar share the bottom row; the status rises above them; on a stage
 under 560 px wide (configurable: `viewerSpec.layout.cornerRowBelowPx`) the corner takes its own row. Dark: the chrome's
 ink follows the canvas's color, not the theme. **Mock**: `Struct*/Viewer/Design/Viewer/Viewer` (empty, desktop, compact,
-landscape phone, embedded) and the chrome in `Mocks/Selection`, `Mocks/History` (the status column with a task) and
+landscape phone, embedded) and the chrome in `Viewer/Selection` (the mock retired), `Mocks/History` (the status column with a task) and
 `Mocks/Sequence` (the trajectory bar).
 
 ### Playback bar (with the snapshots, trajectory or particles feature)
@@ -477,7 +477,7 @@ Binds `plugin.models.selection` (the summary, mode, last picked, `history`, `nam
 **Defaults**: as sketched; sections flat with a chevron, one open at a time by default (`viewerSpec.selection.oneOpen`);
 a section whose need is unmet says what to select ("A distance needs 2 atoms, 1 picked", EC-90; "5 chains: select one",
 EC-93); across structures the first three named, the rest counted ("and 4 more structures", EC-72); lists past the section's height scroll inside; Restore after a
-clear (A5, EC-340 and the bar). **Mock**: `Mocks/Selection` (empty in both modes, selected with Color applied, the
+clear (A5, EC-340 and the bar). **Mock**: `Viewer/Selection` (the mock retired) (empty in both modes, selected with Color applied, the
 summary's menu with history and named selections, measure flow, superpose reasons, many layers, cleared and restored,
 narrow).
 
@@ -488,7 +488,7 @@ transient, so the bar offers **Keep this view** while focused (`focus.keep`): th
 become a component with the focus look, a commit a session keeps (F-FOCUS-8; EC-186). Saving a session while focused
 says once that focus is not saved, with Keep this view as the action. Measurements are made with the Measure tool (Stage
 chrome, Tools) or from the selection's Measure section, and live in Scene (their group: eye, style, remove) (F-MEAS-1 to
-F-MEAS-4); the labels in 3D follow the measurement options. **Mock**: part of `Mocks/Selection`.
+F-MEAS-4); the labels in 3D follow the measurement options. **Mock**: part of `Viewer/Selection` (the mock retired).
 
 ### Trajectory (optional with the trajectory feature)
 
