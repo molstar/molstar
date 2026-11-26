@@ -32,7 +32,7 @@ import { type CropBox, cameraFacts, ExportFilesModel, ExportImageModel, type Exp
 
 // The preview and the camera's facts (layout only, viewer › Visual language): the preview at the panel's width in the
 // frame's aspect, the crop dashed with the outside dimmed, the chip at its corner; the facts on two columns, a value cut
-// with an ellipsis (its title the whole).
+// with an ellipsis (its whole text a tooltip while cut: `data-tip-overflow`).
 const R = `[${ViewerRoot}]`;
 defineStyles(
   'struct-viewer/export',
@@ -308,7 +308,7 @@ function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; s
             f.rows.map(([k, v]) => (
               <>
                 <dt>{k}</dt>
-                <dd title={v}>{v}</dd>
+                <dd data-tip-overflow="">{v}</dd>
               </>
             )),
           )}

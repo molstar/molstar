@@ -9,7 +9,7 @@
 
 import { flush } from '@molstar/ui/dom';
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructViewer } from '../index.js';
 import {
   cameraFacts,
@@ -177,8 +177,19 @@ describe('the files (viewer › Export › Session & state, Upload, Models)', ()
     expect(saved.map((f) => f.name.split('.').at(-1))).toEqual(['molsj', 'bcif']);
     expect(await m.saveViewport()).toBe('Saved molstar-viewport.json');
     expect(JSON.parse(new TextDecoder().decode(saved.at(-1)!.bytes))).toHaveProperty('target');
-    expect(await m.loadViewport(new TextDecoder().decode(saved.at(-1)!.bytes))).toMatch(/viewport|camera/i);
+    expect(await m.loadViewport(new TextDecoder().decode(saved.at(-1)!.bytes))).toBe('Loaded the viewport');
     expect(await m.loadViewport('{nope')).toBe('Not a viewport file (JSON)');
+    // checked before `camera.set`: a file is untrusted
+    const run = vi.spyOn(plugin.commands, 'run');
+    expect(await m.loadViewport('{"a": 1}')).toBe('Not a viewport file: position is not three numbers');
+    expect(await m.loadViewport('{"position": [0, 0, 1], "target": [0, 0, 0], "up": [0, 1, "x"]}')).toBe(
+      'Not a viewport file: up is not three numbers',
+    );
+    expect(
+      await m.loadViewport('{"position": [0, 0, 1], "target": [0, 0, 0], "up": [0, 1, 0], "projection": "fisheye"}'),
+    ).toBe('Not a viewport file: an unknown projection');
+    expect(run).not.toHaveBeenCalled();
+    run.mockRestore();
   });
 
   it('Upload without a state server: greyed with the reason; Geometry: none in this viewer', () => {
@@ -256,6 +267,19 @@ describe('the Export tab (viewer › Export)', () => {
     preview.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
     flush();
     expect(preview.querySelector('[data-export-crop]')).toBeNull();
+  });
+
+  it('the camera’s rows: a value cut fades with its whole text a tooltip (`data-tip-overflow`, no native title)', async () => {
+    await openTab();
+    const camera = el.querySelector<HTMLElement>('[data-section="camera"]')!;
+    if (!camera.querySelector('[data-export-camera]')) camera.querySelector<HTMLButtonElement>('button')!.click();
+    flush();
+    const values = [...camera.querySelectorAll('[data-export-camera] dd')];
+    expect(values.length).toBeGreaterThan(5);
+    for (const dd of values) {
+      expect(dd.hasAttribute('data-tip-overflow')).toBe(true);
+      expect(dd.hasAttribute('title')).toBe(false);
+    }
   });
 
   it('Upload greyed with the reason; Geometry says why it is not here', async () => {

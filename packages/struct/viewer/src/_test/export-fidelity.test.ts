@@ -164,6 +164,6 @@ describe("v5's state and Prism's Export sections → the Export tab's sections",
   it('v5 viewport state: save and load (the camera as a file)', async () => {
     const m = new ExportFilesModel(plugin, ports);
     expect(await m.saveViewport()).toBe('Saved molstar-viewport.json');
-    expect(await m.loadViewport(new TextDecoder().decode(saved.at(-1)!.bytes))).not.toMatch(/Not a viewport/);
+    expect(await m.loadViewport(new TextDecoder().decode(saved.at(-1)!.bytes))).toBe('Loaded the viewport');
   });
 });

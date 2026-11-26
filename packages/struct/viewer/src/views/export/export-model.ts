@@ -545,6 +545,35 @@ export function cameraFacts(c: Cam): CameraFacts {
   };
 }
 
+const Vec3Keys = ['position', 'target', 'up'] as const;
+
+/**
+ * A viewport file's camera, checked before `camera.set` (a file is untrusted): position, target and up three finite
+ * numbers each; fov, radius, near and far finite numbers; the projection perspective or orthographic; nothing else
+ * taken. Else why not.
+ */
+export function viewportOf(json: unknown): Record<string, unknown> | string {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return 'not a camera';
+  const o = json as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of Vec3Keys) {
+    const v = o[k];
+    if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => typeof x === 'number' && Number.isFinite(x)))
+      return `${k} is not three numbers`;
+    out[k] = [v[0], v[1], v[2]];
+  }
+  for (const k of ['fov', 'radius', 'near', 'far'] as const) {
+    if (o[k] === undefined) continue;
+    if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) return `${k} is not a number`;
+    out[k] = o[k];
+  }
+  if (o.projection !== undefined) {
+    if (o.projection !== 'perspective' && o.projection !== 'orthographic') return 'an unknown projection';
+    out.projection = o.projection;
+  }
+  return out;
+}
+
 /** The other sections' actions: each a command, its file to the save port. */
 /** What a saved session holds (v5's Save options, `session.save`'s `include`): its levels, all by default. */
 export const SessionParams = {
@@ -643,12 +672,14 @@ export class ExportFilesModel {
   }
 
   async loadViewport(text: string): Promise<string> {
-    let camera: object;
+    let json: unknown;
     try {
-      camera = JSON.parse(text) as object;
+      json = JSON.parse(text);
     } catch {
       return 'Not a viewport file (JSON)';
     }
+    const camera = viewportOf(json);
+    if (typeof camera === 'string') return `Not a viewport file: ${camera}`;
     const r = await this.plugin.commands.run('camera.set', { camera: camera as never }, { origin: 'person' });
     return r.ok ? 'Loaded the viewport' : r.message;
   }

@@ -576,7 +576,8 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   PNG a promise (Safari takes a write only there); without a clipboard for images, or the write refused, the PNG is
   shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera); Copy MVS camera, Save viewport (`camera.snapshot` as
-  JSON), Load viewport (ui's file field; `camera.set`).
+  JSON), Load viewport (ui's file field; checked before `camera.set`: `viewportOf`, a file is untrusted); a value cut
+  fades with its whole text a tooltip (`data-tip-overflow`).
 - **Session & state**: Name, Include (`session.save`'s levels), Save session (`form: 'archive'`) and Save state
   (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**: says it is the geo-export extension's
   (no command here). **Models**: `export.models` (mmCIF or BinaryCIF, the structures or the selection).
