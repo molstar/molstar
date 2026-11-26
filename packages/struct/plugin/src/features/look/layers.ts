@@ -250,16 +250,19 @@ export class StructLayersModel {
       } catch {
         // a target that no longer compiles (a component it named is gone) matches nothing
       }
-      const ref = layerRef(structure, l.id);
-      const matches = loci ? 'some' : 'nothing';
+      const selection = this.selection;
       // its words read when asked (a list draws a few): a short address, else its atom count
-      return Object.defineProperty({ ...l, ref, structure, matches }, 'where', {
-        enumerable: true,
-        get: () =>
-          loci
-            ? (this.selection()?.addressOf(loci, WhereRanges) ?? `${StructureElement.Loci.size(loci)} atoms`)
-            : 'nothing',
-      }) as StyleLayer;
+      return {
+        ...l,
+        ref: layerRef(structure, l.id),
+        structure,
+        matches: loci ? 'some' : 'nothing',
+        get where() {
+          return loci
+            ? (selection()?.addressOf(loci, WhereRanges) ?? `${StructureElement.Loci.size(loci)} atoms`)
+            : 'nothing';
+        },
+      };
     });
   }
 
@@ -319,7 +322,10 @@ export function layerReresolution(ctx: StructFeatureContext): (signal: AbortSign
  */
 export interface SelectionParts {
   readonly structures: ReadonlyState<readonly Ref[]>;
-  layerTarget(ref: Ref, expressionOf: (part: Target) => ScriptExpression): Target | undefined;
+  layerTargets(
+    structures: readonly Ref[] | undefined,
+    expressionOf: (part: Target) => ScriptExpression,
+  ): ReadonlyMap<Ref, Target>;
   addressOf(loci: StructureElement.Loci, maxRanges: number): string | undefined;
 }
 
@@ -338,15 +344,10 @@ function layerTarget(
   const a = read.select;
   const selection = (ctx.models as { selection?: SelectionParts }).selection;
   if (selection && ('selection' in a || ('live' in a && a.live === 'selection'))) {
-    const per = new Map<Ref, Target>();
-    for (const ref of read.structures === undefined || read.structures === 'current'
-      ? selection.structures.value
-      : read.structures.filter((r) => selection.structures.value.includes(r))) {
-      const part = selection.layerTarget(ref, (t) =>
-        toExpression(compileTarget(ctx.engine, t.select, (x) => ctx.targets.compile(x))),
-      );
-      if (part) per.set(ref, part);
-    }
+    const only = read.structures === 'current' ? undefined : read.structures;
+    const per = selection.layerTargets(only, (t) =>
+      toExpression(compileTarget(ctx.engine, t.select, (x) => ctx.targets.compile(x))),
+    );
     if (per.size === 0) throw codedError('struct.selection.empty', 'Select something first');
     const structures = [...per.keys()];
     return { structures, target: per.get(structures[0])!, per, ...(scope ? { scope } : {}) };

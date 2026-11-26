@@ -315,17 +315,24 @@ export class StructSelectionModel {
   }
 
   /**
-   * A structure's part as a style layer's target (plugin › Themes › Layers): an expression, its address's when it reads
-   * back (`expressionOf`: the layer's compiler), else its atoms' (the engine's loci → expression).
+   * Each selected structure's part as a style layer's target (plugin › Themes › Layers), of `structures` (none: every
+   * one), none empty: an expression, its address's when it reads back (`expressionOf`: the layer's compiler), else its
+   * atoms' (the engine's loci → expression).
    */
-  layerTarget(ref: Ref, expressionOf: (part: Target) => ScriptExpression): Target | undefined {
-    const part = this.partTarget(ref);
-    if (!part) return undefined;
-    const expression =
-      'bundle' in part.select
-        ? (StructureElement.Loci.toExpression(this.lociOf(ref)!) as ScriptExpression)
-        : expressionOf(part);
-    return { select: { expression } };
+  layerTargets(
+    structures: readonly Ref[] | undefined,
+    expressionOf: (part: Target) => ScriptExpression,
+  ): ReadonlyMap<Ref, Target> {
+    const out = new Map<Ref, Target>();
+    for (const ref of this.structures.value) {
+      const part = structures && !structures.includes(ref) ? undefined : this.partTarget(ref);
+      if (!part) continue;
+      const loci = this.lociOf(ref)!;
+      const expression =
+        'bundle' in part.select ? (StructureElement.Loci.toExpression(loci) as ScriptExpression) : expressionOf(part);
+      out.set(ref, { select: { expression } });
+    }
+    return out;
   }
 
   /** Atoms as a short address (at most `maxRanges` ranges), else undefined: a layer's `where`. */
