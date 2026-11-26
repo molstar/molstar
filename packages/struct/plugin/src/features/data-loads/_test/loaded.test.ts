@@ -133,8 +133,8 @@ describe('`camera.behavior.frame-on-load`', () => {
     await load(q);
     await q.settle();
     const first = lastFrame(q);
-    // headless: no view to frame, so the run is blocked, said by `when`
-    expect(first).toMatchObject({ command: 'camera.frame', outcome: { ok: false, code: 'blocked' } });
+    // headless: the pending camera is framed (plugin › Canvas › Camera, Headless)
+    expect(first).toMatchObject({ command: 'camera.frame', outcome: { ok: true } });
     await load(q, '1cbs_updated.cif');
     await q.settle();
     expect(lastFrame(q)).toBe(first);

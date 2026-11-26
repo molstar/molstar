@@ -20,6 +20,7 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
 import { FrameOnLoad } from './frame-on-load.js';
+import { frameSpheres, headlessFrame } from './headless.js';
 import { type TargetInput, targetStructures } from '../component/index.js';
 import { patchLook } from '../canvas/look.js';
 import {
@@ -112,10 +113,20 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'view',
     view: true,
     safe: true,
-    when,
     params: moveParams,
     async run(args) {
       const loci = args.target === undefined ? undefined : targetLoci(ctx, args.target);
+      if (!engine.canvas3d) {
+        // headless: the pending camera framed as the engine's focus would (plugin › Canvas › Camera, Headless)
+        const id = viewId(args);
+        const before = model.view(id).value;
+        const { headlessSize, framePadding } = config.camera;
+        const s = headlessFrame(fromCameraState(before), frameSpheres(engine, loci), headlessSize, framePadding);
+        if (!s) return Unchanged('Nothing to frame');
+        model.setPending(id, s);
+        if (sameValue(before, model.view(id).value)) return Unchanged('The camera is already there');
+        return { changed: true, message: 'Framed (applied when a view attaches)' };
+      }
       return move(
         args,
         () => {
@@ -131,6 +142,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     ...frame,
     id: 'camera.reset',
     title: 'Reset camera',
+    when,
     async run(args) {
       if (args.target !== undefined) return frame.run(args, ctx, new AbortController().signal, {});
       return move(args, () => engine.managers.camera.reset(undefined, duration(args), ease()), 'Reset the camera');
@@ -141,6 +153,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     ...frame,
     id: 'camera.orient',
     title: 'Orient',
+    when,
     async run(args) {
       const structures =
         args.target === undefined

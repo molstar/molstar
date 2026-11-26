@@ -204,6 +204,18 @@ describe('streaming headless: the camera model, no canvas', () => {
     await q.settle({ frames: false });
     const first = boxReads(assets);
     expect(first.length).toBeGreaterThan(0);
+    // the load framed the camera headless: the box is around the structure (away from the origin), not the origin
+    const { center } = (q.host.engine.state.data.cells.get(structure)!.obj!.data as Structure).boundary.sphere;
+    expect(Math.hypot(center[0], center[1], center[2])).toBeGreaterThan(10);
+    const [lo, hi] = first[0]
+      .split('/box/')[1]
+      .split('?')[0]
+      .split('/')
+      .map((v) => v.split(',').map(Number));
+    for (let i = 0; i < 3; i++) {
+      expect(lo[i]).toBeLessThan(center[i]);
+      expect(hi[i]).toBeGreaterThan(center[i]);
+    }
     // the camera moved (a pending camera, no view): the behavior queries the box around the new target
     expect(
       await q.commands.run('camera.set', { camera: { target: [20, 20, 20], position: [20, 20, 80] } }),

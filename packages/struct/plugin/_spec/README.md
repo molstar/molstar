@@ -1231,9 +1231,9 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 | `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                       | commit / view |
 | `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output        |
 
-- Camera moves need a view (`when`); `camera.set` and `camera.snapshot` work on the pending camera headless (plugin ›
-  Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone: projection and
-  field of view are the look's); a `view` other than `main` is `struct.view.not-found`.
+- Camera moves need a view (`when`); `camera.set`, `camera.snapshot` and `camera.frame` work on the pending camera
+  headless (plugin › Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone:
+  projection and field of view are the look's); a `view` other than `main` is `struct.view.not-found`.
 - **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
   `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
   shown: the eye hid what was there, and what is added is what the person wants to see.
@@ -1666,8 +1666,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **History**: every finished move keeps the camera it left, `config.camera.historySize` (20) deep, per view;
   `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step.
 - **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
-  the view attached next applies it. Moves that need geometry (`frame`, `reset`, `orient`, `back`) need a view
-  (`struct.view.none`).
+  the view attached next applies it. `camera.frame` frames it as the engine's focus would (the target's spheres, else
+  every top-level structure's; `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so
+  `frame-on-load` frames a headless load and what reads the camera (streaming around it) sees the structure, not the
+  origin. The other moves (`reset`, `orient`, `back`) need a view (`struct.view.none`).
 - **Saved views** (the camera feature's: the model and the `camera-views` level in `index.ts`, `model.ts`; the command a
   lazy one, its code `saved-views.ts`): `camera.save-view { name, view? }` (a `commit`, one step labelled by the name)
   keeps the view's camera (the drawn one, else the pending one) under a trimmed name in `plugin.models.savedViews`, in
