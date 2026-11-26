@@ -348,7 +348,8 @@ export const ClickLinks: StructBehavior<BehaviorParams<'snapshots.behavior.click
   register(ctx) {
     ctx.gesture('canvas.click-link', (g) => {
       const m = g.modifiers;
-      if (m.shift || m.alt || m.control || m.meta || g.button !== 0 || !g.link) return undefined;
+      // any button, as the bindings take a click (the engine's primary is 1, a surface's 0)
+      if (m.shift || m.alt || m.control || m.meta || !g.link) return undefined;
       const selection = (ctx.models as { selection?: { mode: { value: string } } }).selection;
       if ((selection?.mode.value ?? 'interact') !== 'interact') return undefined;
       if (g.link.snapshotKey) {

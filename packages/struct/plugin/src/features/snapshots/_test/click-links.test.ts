@@ -28,7 +28,7 @@ function linking(q: StructPluginInternals, key: string) {
 const clickOn = (repr: unknown, modifiers = NoModifiers) =>
   ({
     current: { loci: EmptyLoci, repr },
-    button: 0,
+    button: 1,
     buttons: 1,
     modifiers,
   }) as unknown as InteractivityManager.ClickEvent;
