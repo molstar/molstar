@@ -9,7 +9,7 @@
 // the host's action (a command), never state of its own.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { colorToHex } from '../color/color-picker.js';
+import { Color } from '@molstar/core/util/color';
 
 /** One applied layer as the list shows it. */
 export interface LayerItem {
@@ -74,7 +74,7 @@ export function layerEditor(kind: string, value: unknown): LayerEditor | undefin
 export function layerWords(kind: string, value: unknown): string {
   const name = KindNames[kind] ?? kind;
   if (value === 'clear') return `${name} reset`;
-  if (kind === 'color' && typeof value === 'number') return colorToHex(value);
+  if (kind === 'color' && typeof value === 'number') return Color.toHexStyle(Color(value & 0xffffff));
   if (typeof value === 'number') return `${name} ${Math.round(value * 100)} %`;
   return name;
 }
