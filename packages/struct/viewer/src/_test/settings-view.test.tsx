@@ -9,6 +9,7 @@
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
 import { defaultPlugin, microtasks, mountViewer } from './fixture.js';
 
@@ -101,5 +102,34 @@ describe('the Settings tab (viewer › Settings)', () => {
     for (let i = 0; i < 10; i++) await microtasks();
     flush();
     expect(section('storage').textContent).toContain('This viewer keeps nothing between visits.');
+  });
+});
+
+describe('the canvas settings card’s search (styles §8.4)', () => {
+  it('"outline": Lighting and effects opens with its Outline row only, the rest hides; a one-row form has no heading', async () => {
+    await loadCanvasCard();
+    expect((await plugin.commands.run('view.open', { view: 'core.card.canvas' })).ok).toBe(true);
+    await microtasks();
+    await loadCanvasCard();
+    flush();
+    const input = el.querySelector<HTMLInputElement>('input[aria-label="Search canvas settings"]')!;
+    const card = (id: string) => el.querySelector<HTMLElement>(`[data-canvas-section="${id}"]`)!;
+    // no heading over a one-row form: Occlusion, Fog are their own rows
+    const lighting = card('lighting');
+    expect(
+      [...lighting.querySelectorAll('.msui-view-heading, [class*="heading"]')].map((h) => h.textContent),
+    ).not.toContain('Occlusion');
+    input.value = 'outline';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    expect(lighting.hidden).toBe(false);
+    expect(lighting.querySelector('[aria-expanded="true"]')).toBeTruthy();
+    expect(card('background').hidden).toBe(true);
+    expect(lighting.querySelector<HTMLElement>('[data-canvas-form="outline"]')!.hidden).toBe(false);
+    expect(lighting.querySelector<HTMLElement>('[data-canvas-form="fog"]')!.hidden).toBe(true);
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    expect(card('background').hidden).toBe(false);
   });
 });

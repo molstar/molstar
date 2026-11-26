@@ -327,6 +327,14 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   anywhere in the view, it moves into its body's footer slot, under the `ScrollArea`, at the view's full width with its
   padding, a hairline above. Why: in the scroll, its fade washed over the footer and its bar ran past it. An
   `ActionFooter`'s action text ends on the trailing column (§8.2), over the fields' chevrons.
+- **Long forms**: a view of several forms (settings, a canvas card) takes one search in its `ViewToolbar`: `formSearch`
+  (a form's `searchParams` as a state, a section's and a form's title taking their words first) drives each
+  `ParamsForm`'s `search`; a section with no match hides, one that matches opens over the person's own open state, which
+  returns when the search is cleared. Why: past a screen of rows, finding a setting by scrolling and unfolding is the
+  author's complaint.
+- **No heading over one row**: a section or a form that shows one row (`shownRows`) draws no heading over it; the row's
+  own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
+  says it twice and costs a line. `SettingsView` and the forms apply it.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on

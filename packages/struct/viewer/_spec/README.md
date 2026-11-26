@@ -539,17 +539,18 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 ### Canvas settings
 
 The card (`core.card.canvas`, the toolbar's Canvas settings; a chunk of its own loaded at its first open,
-`loadCanvasCard`: the app's start carries none of it): `CanvasCardModel`'s sections as expandable wells, in the design's
-order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field,
-bloom), Marking, Camera, Clipping, then This device (folded, marked: a preference, neither undone nor saved; its groups
-as the canvas's design: Performance, Graphics backend, XR, then Camera and controls), then extensions' `canvas-section`
-parts. Each look section is the one form over the engine's params (`canvasLookParams`, plugin › Canvas › Look and
-device): an edit runs `canvas.set` with its section's patch (a press a gesture: a drag one step); the device's is
-`settings.set { area: 'device' }` per key. The forms follow the look and the device when they change elsewhere (an
-undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5's `SimpleSettingsParams` from its
-source): its look items are the engine's own params (Clipping's Near beside Far, the engine's `cameraClipping.near`),
-the device's v5's groups; the trackball's spin is the device's (and the toolbar's Spin), the layout the shell's. The
-shell's card chrome holds its title, Close and Back.
+`loadCanvasCard`: the app's start carries none of it): a search over its forms (ui's `formSearch`, styles §8.4: a
+section with no match hides, one that matches opens), then `CanvasCardModel`'s sections as expandable wells (a form of
+one row draws no heading), in the design's order: Background, Lighting and effects (lighting, occlusion, shadow,
+outline, fog, illumination, depth of field, bloom), Marking, Camera, Clipping, then This device (folded, marked: a
+preference, neither undone nor saved; its groups as the canvas's design: Performance, Graphics backend, XR, then Camera
+and controls), then extensions' `canvas-section` parts. Each look section is the one form over the engine's params
+(`canvasLookParams`, plugin › Canvas › Look and device): an edit runs `canvas.set` with its section's patch (a press a
+gesture: a drag one step); the device's is `settings.set { area: 'device' }` per key. The forms follow the look and the
+device when they change elsewhere (an undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5's
+`SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near beside Far, the
+engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
+Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
 
 ## Export
 
@@ -645,6 +646,10 @@ only for it (Names).
   tree. Why: a host's unlayered styles win, and another Mol\* UI on the page is untouched.
 
 ## Visual language
+
+- **Long forms and one row** (ui's styles §8.4): Settings and the canvas card each take one search over their forms
+  (ui's `formSearch`): the matching rows show, their sections open, the rest hide; a section or form of one row draws no
+  heading (Occlusion, Fog: the row's label names it).
 
 A view composes `@molstar/ui`'s components and tokens; its own styling is layout only (a display, a gap from a token, a
 fixed region's width), never a control's or a row's look, the accent or a color outside data. Why: one look for every
