@@ -287,6 +287,9 @@ describe('Color by this track', () => {
   let colored: SeqViewer;
   let colorLink: FakeLink | undefined;
   beforeAll(async () => {
+    // the header icons' lazy chunk loaded first: its first import is I/O, which the fake clock never advances (a test
+    // run first, shuffled, would draw the slot's letter, not its icon)
+    await import('@molstar/seqx-viewer/header-icons');
     colored = await openView(view('structure'), {
       registry: [ColorByEntry],
       behaviors: [

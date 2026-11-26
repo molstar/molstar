@@ -70,7 +70,8 @@ The level a pick is normalized to before it becomes a target:
 
 Levels: element, residue, secondary-structure element, chain, entity, model, structure, operator. A person changes the
 picking level from the canvas toolbar, which sets `hover` and `select` together (`viewerSpec.interaction.levelSets`:
-`hover-and-select`; `select` alone for a host whose hover stays fine-grained); a host or a tool sets any gesture.
+`hover-and-select`; `select` alone for a host whose hover stays fine-grained); a host or a tool sets any gesture
+whose pick reads a level at run time (selection.md: `select` first).
 Coarse representations (a surface, a coarse model) pick at their own level when it is coarser.
 
 ### Label lines: one registry

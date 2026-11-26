@@ -117,6 +117,10 @@ interface SelectionModel {
   added make a distance, an angle or a dihedral; a selection made as a range (a residue, a query) says "A distance
   needs 2 atoms" and offers the Measure tool for picking. Why: the order of atoms in a range is not one the person
   chose.
+- **`selection.set-granularity` takes the gestures whose pick reads a level at run time**: `select` now; `hover`
+  joins with the canvas toolbar's level sets (F-HOVER-3), `measure` with the Measure tool's click, `focus` with the
+  double click's normalization, `lasso` when built. Until then their levels are `config.interaction.granularity.*`.
+  Why: a gesture no pick reads would make a command that changes nothing.
 - **On a structure switch** the selection re-resolves from `asTarget()` taken before the switch (scene-model.md).
 - **The selection history** (the author's A5): every change that replaces or clears a non-empty selection pushes the
   one before it (as `asTarget()` plus its label and count) onto `previous`, bounded by `config.selection.historySize`;

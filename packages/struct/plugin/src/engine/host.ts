@@ -61,7 +61,7 @@ export async function createEngineHost(options: EngineHostOptions): Promise<Engi
   const clock = options.clock ?? manualClock();
   const settleConfig = { ...DefaultSettleConfig, ...options.settle };
   const bridge = new EngineBridge(engine);
-  const loop = new EngineLoop(engine, clock);
+  const loop = new EngineLoop(engine, clock, bridge.canvas);
   const views = new EngineViews(engine, bridge, loop, { ...DefaultViewsConfig, ...options.views });
   const sources = engineSettleSources(engine, bridge, loop, clock, settleConfig);
   let disposed = false;

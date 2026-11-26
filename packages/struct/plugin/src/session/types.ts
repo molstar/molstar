@@ -120,7 +120,10 @@ export interface SessionConfig {
     include: readonly SessionLevel[];
     /** 1,500 ms: a step's duration when it names none. */
     playDelayMs: number;
-    /** 5,000: how long the last removal can be restored (`snapshot.restore-removed`). */
+    /**
+     * 8,000: how long the last removal can be restored (`snapshot.restore-removed`); a viewer sets it from its one
+     * restore time (`viewerSpec.restoreMs`).
+     */
     restoreMs: number;
   };
 }
@@ -138,6 +141,6 @@ export function SessionConfigDefaults(): SessionConfig {
       unsavedInputs: 'asset',
       keepRequestHeaders: false,
     },
-    snapshot: { include: ['data', 'scene', 'camera'], playDelayMs: 1500, restoreMs: 5000 },
+    snapshot: { include: ['data', 'scene', 'camera'], playDelayMs: 1500, restoreMs: 8000 },
   };
 }

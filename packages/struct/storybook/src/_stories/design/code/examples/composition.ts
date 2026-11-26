@@ -27,6 +27,7 @@ import {
   type StructPluginSpec,
 } from '@molstar/struct-plugin';
 import { Security, Settings } from '@molstar/struct-plugin/spec-default';
+import { Session } from '@molstar/struct-plugin/session/index';
 import { fixtureAssets } from '@molstar/struct-plugin/testing';
 import { type AssetManagerProvider } from '@molstar/struct-plugin/engine/ports';
 import { type BehaviorParams, type Bindings, type StructBehavior } from '@molstar/struct-plugin/behaviors/types';
@@ -84,6 +85,7 @@ export function MyMinimalSpec(): StructPluginSpec {
       Core, // the target reader with MolScript
       Security, // the read policy: always, right after Core
       Settings, // the settings model: always
+      Session, // save, open, clear: the minimal plugin saves a session
       Data.with({ formats: [MmcifFormat, BcifFormat] }),
       Scene,
       Structure,

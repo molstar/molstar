@@ -85,7 +85,7 @@ export class EngineBridge {
   readonly log: Observable<EngineLogEntry> = this._log.asObservable();
   /** Engine errors, coded: an error log line (`struct.engine.error`), a cell that failed (`struct.engine.cell-failed`). */
   readonly errors: Observable<CodedError> = this._errors.asObservable();
-  /** The attached canvas: woken, drew, its backend changed. */
+  /** The attached canvas: woken (given work while idle, or a state animation started), drew, its backend changed. */
   readonly canvas: Observable<EngineCanvasEvent> = this._canvas.asObservable();
 
   constructor(private readonly engine: PluginContext) {
@@ -177,6 +177,14 @@ export class EngineBridge {
     this.canvasSubs.push(
       canvas3d.didDraw.subscribe(() => {
         this._canvas.next(Drew);
+        this.notify();
+      }),
+    );
+    // a state animation's frames draw on the canvas: its start wakes the loop as the canvas's own work does
+    this.canvasSubs.push(
+      this.engine.behaviors.state.isAnimating.pipe(skip(1)).subscribe((animating) => {
+        if (!animating) return;
+        this._canvas.next(Wake);
         this.notify();
       }),
     );

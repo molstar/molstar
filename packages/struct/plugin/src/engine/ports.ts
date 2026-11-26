@@ -30,13 +30,14 @@ export interface ManualClock extends StructClock {
 
 /**
  * A manual clock: `now` is `performance.now()`; frame time starts at 0 and moves only by `step`, so what a frame draws
- * (an animation's progress, a transition) is the same on every run.
+ * (an animation's progress, a transition) is the same on every run. With `now: 'frame'`, `now` is the frame time too:
+ * what is timed on the clock (a label provider's budget) moves only by `step`, never by the machine's load.
  */
-export function manualClock(): ManualClock {
+export function manualClock(options: { readonly now?: 'performance' | 'frame' } = {}): ManualClock {
   let time = 0;
   let queue: ((time: number) => void)[] = [];
   return {
-    now: () => performance.now(),
+    now: options.now === 'frame' ? () => time : () => performance.now(),
     requestFrame(fn) {
       queue.push(fn);
       return () => {

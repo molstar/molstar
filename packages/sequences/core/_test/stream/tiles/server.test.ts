@@ -33,12 +33,14 @@ describe('20,000 rows', () => {
   });
 
   it('the same tile is the same bytes, and a row is the row it would be', async () => {
+    // this test's calls only: the other test of the describe may run first (shuffled)
+    const start = server.calls.length;
     const [a, b] = [await client.tile(5, 0, 0, 0), await client.tile(5, 0, 0, 0)];
     expect(Array.from(a.cls.subarray(0, 64))).toEqual(Array.from(b.cls.subarray(0, 64)));
     expect((await client.row(19_999)).row).toBe(proceduralRow(19_999, C));
     expect((await client.labels(19_998, 20_000)).map((l) => l.split('/')[0])).toEqual(['SEQ19998', 'SEQ19999']);
     expect(await client.stats('conservation', 0, 0)).toBeNull();
-    expect(server.calls.length).toBe(8);
+    expect(server.calls.length - start).toBe(5);
   });
 });
 
@@ -65,11 +67,13 @@ describe('a million rows', { tags: ['heavy'] }, () => {
   });
 
   it('the same tile is the same bytes, and a row is the row it would be', async () => {
+    // this test's calls only: the other test of the describe may run first (shuffled)
+    const start = server.calls.length;
     const [a, b] = [await client.tile(12, 0, 0, 0), await client.tile(12, 0, 0, 0)];
     expect(Array.from(a.cls.subarray(0, 64))).toEqual(Array.from(b.cls.subarray(0, 64)));
     expect((await client.row(999_999)).row).toBe(proceduralRow(999_999, C));
     expect((await client.labels(999_998, 1_000_000)).map((l) => l.split('/')[0])).toEqual(['SEQ999998', 'SEQ999999']);
     expect(await client.stats('conservation', 0, 0)).toBeNull();
-    expect(server.calls.length).toBe(8);
+    expect(server.calls.length - start).toBe(5);
   });
 });
