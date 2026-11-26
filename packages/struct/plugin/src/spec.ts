@@ -5,8 +5,9 @@
  */
 
 // The plugin spec (plugin › Composition): features and extensions (one shape), lazy stubs by their declaration, a
-// config patch, overrides of parts by id, the engine spec's last word; the default and the minimal spec as fresh
-// values a host edits. Each area adds its feature to the lists below at its merge, and the fields its feature declares
+// config patch, overrides of parts by id, the engine spec's last word. The default and the minimal spec, fresh values a
+// host edits, are modules of their own (`spec-default.ts`, `spec-minimal.ts`): this one imports no feature. Each area
+// adds its feature to those lists at its merge, and the fields its feature declares
 // (`formats`, `session`, `targets`, …) to `StructFeature`.
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -33,27 +34,7 @@ import type { PointerHooks } from './events/input.js';
 import type { LabelProvider } from './models/hover-labels.js';
 import type { ExtensionsPort, StructEngineContext } from './extensions/types.js';
 import type { StubSession } from './extensions/session.js';
-import { Camera } from './features/camera/index.js';
-import { Canvas } from './features/canvas/index.js';
-import { Export } from './features/export/index.js';
-import { Component } from './features/component/index.js';
-import { Core } from './features/core/index.js';
-import { Security } from './features/security/index.js';
-import { Settings } from './features/settings/index.js';
-import { Data } from './features/data/index.js';
-import { Look } from './features/look/index.js';
 import type { StructPreset } from './features/look/presets.js';
-import { Representation } from './features/representation/index.js';
-import { Scene } from './features/scene/index.js';
-import { Structure } from './features/structure/index.js';
-import { Focus } from './features/focus/index.js';
-import { Hover } from './features/hover/index.js';
-import { Keys } from './features/keys/index.js';
-import { Measurement } from './features/measurement/index.js';
-import { Selection } from './features/selection/index.js';
-import { QueryLanguages } from './selection/languages.js';
-import { Snapshots } from './features/snapshots/index.js';
-import { Session } from './session/index.js';
 import type {
   BehaviorId,
   BehaviorOverride,
@@ -63,9 +44,6 @@ import type {
   StructBehaviors,
   StructEventKind,
 } from './behaviors/types.js';
-import { DataLoads } from './features/data-loads/index.js';
-import { Trajectory } from './features/trajectory/index.js';
-import { Mvs } from './features/mvs/index.js';
 import type { LoadAction, StructFormat } from './load/types.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
@@ -289,6 +267,7 @@ export type BuiltInFeatureId =
   | 'snapshots'
   | 'look'
   | 'hover'
+  | 'sequence'
   | 'keys';
 
 /**
@@ -337,62 +316,3 @@ export function featureWithOptions<O extends object>(
     },
   };
 }
-
-/** Everything built in. The areas' features join this list at their merges. */
-export function DefaultStructPluginSpec(): StructPluginSpec {
-  return {
-    features: [
-      Core,
-      Security,
-      Settings,
-      Data,
-      Scene,
-      Structure,
-      Component,
-      Representation,
-      Canvas,
-      Camera,
-      Export,
-      QueryLanguages,
-      Selection,
-      Focus,
-      Measurement,
-      Session,
-      Snapshots,
-      Look,
-      DataLoads,
-      Trajectory,
-      Mvs,
-      Hover,
-      Keys,
-    ],
-    extensions: [],
-  };
-}
-
-/** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
-export function MinimalStructPluginSpec(): StructPluginSpec {
-  // the read policy wraps the assets port and the settings are always there (plugin › Composition, Built-in features)
-  return {
-    features: [
-      Core,
-      Security,
-      Settings,
-      Data,
-      Scene,
-      Structure,
-      Component,
-      Representation,
-      Canvas,
-      Camera,
-      Export,
-      Session,
-      Snapshots,
-      Look.with({ wrapped: false }),
-      DataLoads,
-    ],
-  };
-}
-
-export { Core, Focus, Hover, Keys, Measurement, QueryLanguages, Security, Selection, Settings };
-export { DataLoads, Mvs, Trajectory };

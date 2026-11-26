@@ -176,7 +176,9 @@ export async function runFiles(
   const label = args.files.length === 1 ? args.files[0].name : `${args.files.length} files`;
   // a session or a MolViewSpec announces itself (its own camera); the data files' event is the dispatcher's
   const work = (scope: StructGroupScope, lc: LoadContext) => files.runFiles(lc, scope, plan, args);
-  return asStep(h, label, signal, options, work);
+  const r = await asStep(h, label, signal, options, work);
+  // a SeqViewSpec opened changes the document even when it made no scene node: one step
+  return plan.svs?.length ? { ...r, changed: true } : r;
 }
 
 export function runTrajectory(h: LoadHost, args: LoadTrajectoryArgs, signal: AbortSignal, options: StructRunOptions) {

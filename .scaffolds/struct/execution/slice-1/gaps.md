@@ -24,3 +24,18 @@ its recommendation. The author answers "as recommended, except …".
 - **G-7 A task's cancel finds its run by state, not by signal** (CMD). ui's `CommandRun` exposes no signal, so a task
   claims the one unclaimed running run of its command (exact while one lane run runs at a time). **Recommended**: a
   `signal` on ui's `CommandRun` in slice-2 (a small `@molstar/ui` API addition), then a lookup.
+- **G-6 The minimal bundle grows with every lazy feature of the default spec** (SEQ, VOLPART and their reviews). esbuild
+  splits on every dynamic import in the module graph, whatever tree-shaking removes, and puts what a lazy chunk shares
+  into the first load; the default spec's features are in the minimal entry's graph through `spec.ts`. Measured: SEQ's
+  import alone +3.5 kB, VOLPART's +6.8 kB. **Done overnight** (SEQ's fix round; no API change but one subpath's): `MinimalStructPluginSpec` in its own
+  module (`spec-minimal.ts`, a `./*` subpath), the minimal measure entry importing it and `createStructPlugin` by
+  subpath; the root entry exports both as before; the `@molstar/struct-plugin/spec` subpath no longer exports the specs or the feature objects (`spec-default`, `spec-minimal` do). **Recommended**: accept; the measure now speaks for a host that imports
+  by subpath. A host that imports the root pays the default spec's shared code; a `default-spec` subpath and a root
+  without it is a public-API change, slice-2's question.
+- **G-8 Volume streaming needs a canvas at construction** (VOLPART: the engine's streaming behavior takes `canvas3d`
+  when made, so headless streaming fails without one; the test supplies a stand-in). An engine change.
+  **Recommended**: slice-2, the engine's streaming over the camera model, not the canvas. With it: `VolumeStreaming.unregister`
+  drops its queued and in-flight query and releases its `streaming` pending work (today a query queued at off, undo or
+  dispose still runs against removed cells, its reads unbound so refused).
+- **G-9 No `agent` origin in the plugin** (SEQ). An agent's Seq\* edit runs as `person`; a `StructOrigin` member
+  `agent` (security.md's rules for it) is a public-API change. **Recommended**: slice-2, with the assistant's lane.

@@ -389,4 +389,27 @@ export async function eventProbes(plugin: StructPlugin) {
   if (loaded.ok) void loaded.message;
   // @ts-expect-error: the list is read-only
   plugin.extensions.list.set([]);
+
+  // the sequence feature (plugin › Sequence)
+  const svs = await plugin.commands.run('data.load-svs', { data: '{}' });
+  if (svs.ok) void svs.value?.structures;
+  // @ts-expect-error: exactly one source: not a URL and data
+  await plugin.commands.run('data.load-svs', { url: 'a.svsj', data: '{}' });
+  // @ts-expect-error: no `spec` source
+  await plugin.commands.run('data.load-svs', { spec: {} });
+  await plugin.commands.run('sequence.show', { structure: null });
+  // @ts-expect-error: `sequence.show` names its structure (or null)
+  await plugin.commands.run('sequence.show', {});
+  // @ts-expect-error: a structure is a ref
+  await plugin.commands.run('sequence.show', { structure: 1 });
+  await plugin.behaviors.update('sequence.behavior.follow', { focus: false });
+  // @ts-expect-error: `focus` is a boolean
+  await plugin.behaviors.update('sequence.behavior.follow', { focus: 'yes' });
+  const shown: string | undefined = plugin.models.sequence.structure.value;
+  void shown;
+  // @ts-expect-error: the model is read-only: no `set`
+  plugin.models.sequence.structure.set('x');
+  // @ts-expect-error: the source is a structure, a SeqViewSpec or none
+  const wrong: 'mvs' | undefined = plugin.models.sequence.source.value;
+  void wrong;
 }

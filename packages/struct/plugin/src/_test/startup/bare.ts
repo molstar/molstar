@@ -8,7 +8,8 @@
 // composition makes, created and `init()` resolved; prints `{ processMs, createMs, heapMB }`.
 
 import { composeEngineSpec, createEngine } from '../../engine/spec.js';
-import { DefaultStructPluginSpec, isLazy, type StructFeature } from '../../spec.js';
+import { isLazy, type StructFeature } from '../../spec.js';
+import { DefaultStructPluginSpec } from '../../spec-default.js';
 import { report } from './report.js';
 
 const t0 = performance.now();

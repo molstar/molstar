@@ -884,6 +884,26 @@ export const DataCodes = {
     message: 'Not a MolViewSpec: {message}',
     when: '`data.load-mvs` of data that is not MolViewSpec JSON, or a document whose snapshot fails validation (EC-58)',
   },
+  'struct.svs.invalid': {
+    class: 'failed',
+    message: 'Not a SeqViewSpec: {message}',
+    when: '`data.load-svs` of data that is neither a SeqViewSpec tree nor a readable `.seqx` archive (F-LOAD-8)',
+  },
+  'struct.svs.issue': {
+    class: 'issue',
+    message: '{code}: {message}',
+    when: "a loaded SeqViewSpec's own issue (Seq*'s code and message), an issue of the load (F-LOAD-8)",
+  },
+  'struct.sequence.unlinked': {
+    class: 'issue',
+    message: 'No loaded structure matches {names}: linked when one loads',
+    when: 'a SeqViewSpec whose complexes match no loaded structure by entry id and chains (EC-59)',
+  },
+  'struct.sequence.edit-refused': {
+    class: 'failed',
+    message: 'The sequence edit was not made: {message}',
+    when: "a Seq* edit refused by Seq* (its step restored) or by the plugin's runner (the history busy)",
+  },
   'struct.trajectory.no-frame': {
     class: 'failed',
     message: '{label} has no frame {frame}',

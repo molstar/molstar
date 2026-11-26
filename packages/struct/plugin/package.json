@@ -44,7 +44,8 @@
     "./features/mvs/_test/*": null,
     "./features/canvas/_test/*": null,
     "./features/export/_test/*": null,
-    "./extensions/_test/*": null
+    "./extensions/_test/*": null,
+    "./features/sequence/_test/*": null
   },
   "files": [
     "lib",

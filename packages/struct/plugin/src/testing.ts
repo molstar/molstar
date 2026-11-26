@@ -14,7 +14,8 @@ import { Task } from '@molstar/core/task';
 import type { DataType } from '@molstar/core/util/data-source';
 import { type AssetManagerProvider, type ManualClock, manualClock, type StructStorage } from './engine/ports.js';
 import { createStructPlugin, type StructPlugin } from './plugin.js';
-import { MinimalStructPluginSpec, type StructPluginSpec } from './spec.js';
+import type { StructPluginSpec } from './spec.js';
+import { MinimalStructPluginSpec } from './spec-minimal.js';
 
 export { manualClock, type ManualClock };
 
