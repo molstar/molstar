@@ -48,14 +48,10 @@ export class StructureSource {
     this.#ref = first.node.id;
     const def = first.definition?.type as PD.Mapped<PD.NamedParams> | undefined;
     const value = (first.params as { type?: Mapped } | undefined)?.type;
+    const params: PD.Params = { type: { ...def, isOptional: undefined, label: 'Type' } as PD.Any };
+    const onChange = (next: object) => this.#setType((next as { type: Mapped }).type);
     this.type =
-      def?.type === 'mapped' && value
-        ? new ParamsFormModel(
-            { type: { ...def, isOptional: undefined, label: 'Type' } as PD.Any },
-            { type: value } as never,
-            { onChange: (next) => this.#setType((next as { type: Mapped }).type) },
-          )
-        : undefined;
+      def?.type === 'mapped' && value ? new ParamsFormModel(params, { type: value } as never, { onChange }) : undefined;
     void this.refresh();
   }
 
@@ -80,12 +76,12 @@ export class StructureSource {
     else if (current && (current.params.model as PD.Numeric).max === frames.frames)
       current.load({ model: frames.frame + 1 } as never);
     else {
-      const params = { model: PD.Numeric(1, { min: 1, max: frames.frames, step: 1 }, { label: 'Model' }) };
-      this.model.set(
-        new ParamsFormModel(params, { model: frames.frame + 1 } as never, {
-          onChange: (next) => void this.host.run('structure.set-model', { structure: ref, model: next.model - 1 }),
-        }),
-      );
+      const params: PD.Params = {
+        model: PD.Numeric(1, { min: 1, max: frames.frames, step: 1 }, { label: 'Model' }),
+      };
+      const set = (next: object) =>
+        void this.host.run('structure.set-model', { structure: ref, model: (next as { model: number }).model - 1 });
+      this.model.set(new ParamsFormModel(params, { model: frames.frame + 1 } as never, { onChange: set }));
     }
   }
 
