@@ -279,7 +279,7 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `assets`  | a new `DefaultAssetManager` per plugin, disposed with it; a host's manager passed through (`disposeWithPlugin: false` kept); wrapped by the read seams (`AssetReadSeam`: the security feature's policy-checking manager) |
 | `storage` | `memoryStorage()`: in memory for the run (`keepsBetweenVisits: false`), values copied in and out as JSON                                                                                                                 |
-| `clock`   | `manualClock()`: `now` is `performance.now()` (`{ now: 'frame' }`: the frame time); frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                                                                 |
+| `clock`   | `manualClock()`: `now` is `performance.now()` (`{ now: 'frame' }`: the frame time); frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                            |
 | `files`   | `bytesFileSink()`: `save` resolves with the file, nothing is written                                                                                                                                                     |
 | `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/plugin-headless` and the native `gl` only when a view attaches                                                                                              |
 
@@ -1155,7 +1155,8 @@ selections are the saved form.
   operation that changes nothing keeps the same parts (compared by identity): `changed: false`, no history entry. A
   command returns the model's kept atom count, never a count of the selection. `selection.set-granularity` turns Select
   mode on (F-SEL-2) and takes the `select` gesture only: another gesture joins when its pick reads a level at run time
-  (hover with the toolbar's level sets), its level `config.interaction.granularity.*` until then; `selection.set-mode` is the canvas's click mode (`config.interaction.clickMode`, `interact`).
+  (hover with the toolbar's level sets), its level `config.interaction.granularity.*` until then; `selection.set-mode`
+  is the canvas's click mode (`config.interaction.clickMode`, `interact`).
 - **Extend** goes from the last pick to the target along the structure's order in one unit, at the granularity; across
   units, or with no pick, it is a plain add. Every pick sets `lastPicked`; a clear unsets it.
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
@@ -1372,10 +1373,10 @@ description), `core.structure` (entry, model, operator; muted).
 - **A group's lines merge** into one ("Validation: clash; outlier"), at the first's place, a warning when one is.
 - **Bounded**: lines are made for the hovered target only, when read; a provider past
   `config.interaction.labels.budgetMs` (2, timed on the clock port's `now`: a test's `manualClock({ now: 'frame' })`
-  times nothing) is skipped for that hover, three in a row and it is off for the session
-  (`struct.label.slow`, once); one that throws is left out (`struct.label.threw`, once). A provider marked `core` is
-  read at once; a view reads the others after `config.interaction.labels.delayMs.extensions` (120 ms) of rest and cuts
-  at `maxLines` (6). The core's take under 0.1 ms for a residue (heavy lane, `features/hover/_test/hover.test.ts`).
+  times nothing) is skipped for that hover, three in a row and it is off for the session (`struct.label.slow`, once);
+  one that throws is left out (`struct.label.threw`, once). A provider marked `core` is read at once; a view reads the
+  others after `config.interaction.labels.delayMs.extensions` (120 ms) of rest and cuts at `maxLines` (6). The core's
+  take under 0.1 ms for a residue (heavy lane, `features/hover/_test/hover.test.ts`).
 - **Shared with Seq\***: a residue's lines come from this registry (the structure link asks it), so the card and the 3D
   label never disagree.
 
@@ -1896,11 +1897,10 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 - **Commands** (`snapshot.*`, all `view`): list edits are saved, not undone; `set-key` renames `#key` and
   `apply-snapshot=` links in every description in the same edit; the last removal restores within
   `config.snapshot.restoreMs` (the plugin's: a headless plugin decides "too late"; a viewer writes its one restore time
-  into it); `clear` asks first. `apply`, `next`, `previous`, `play`, `stop`, `seek` and
-  `play-transition` are viewing and `safe`; `apply`, `next`, `previous` and `seek` declare `replacesData` (plugin ›
-  Commands › Effects). A step's on-load commands are read through the link table, judged against the registered
-  commands, run as `link` (a failure `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's
-  `tryExecute` never runs.
+  into it); `clear` asks first. `apply`, `next`, `previous`, `play`, `stop`, `seek` and `play-transition` are viewing
+  and `safe`; `apply`, `next`, `previous` and `seek` declare `replacesData` (plugin › Commands › Effects). A step's
+  on-load commands are read through the link table, judged against the registered commands, run as `link` (a failure
+  `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs.
 - **Playback and transitions step on the clock port** (`StructFeatureContext.clock`), never the host's timers: a step
   shows for its duration (else the list's delay), the list wraps as the engine's does; a transition shows the frame its
   time falls in. The step being shown is a settle source; one that fails stops playback
