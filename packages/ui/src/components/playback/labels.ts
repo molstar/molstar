@@ -64,6 +64,25 @@ export interface PlaybackLabels {
   /** A speed as a choice says it: "1×". */
   speedValue: (speed: number) => string;
   mute: string;
+  /** The playback bar's name (playback §4). */
+  bar: string;
+  /** The bar's clip part: its name. */
+  animation: string;
+  /** The clip's button, by what a press does. */
+  playAnimation: string;
+  pauseAnimation: string;
+  replay: string;
+  /** The loop toggle's name; the loop mark's tooltip while it loops. */
+  loop: string;
+  looping: string;
+  /** The clip's part, disabled: why. */
+  noAnimation: string;
+  /** The bar's position as shown, 1-based ("3 / 8"; "–" for none). */
+  barPosition: (index: number, count: number) => string;
+  /** The bar's position as said, with the step's title ("Step 3 of 8: Ligand"). */
+  barPositionSaid: (index: number, count: number, title: string | undefined) => string;
+  /** A value said, or a tooltip, while it loops ("1.2 s of 4.0 s, looping"). */
+  loopingValue: (said: string) => string;
 }
 
 /** Time run, whole: "12 s", "1:05", "1:02:05". */
@@ -108,4 +127,16 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   speed: 'Speed',
   speedValue: (speed) => `${speed}×`,
   mute: 'Mute',
+  bar: 'Playback',
+  animation: 'Animation',
+  playAnimation: 'Play the animation',
+  pauseAnimation: 'Pause the animation',
+  replay: 'Replay the animation',
+  loop: 'Loop',
+  looping: 'Loops',
+  noAnimation: 'No animation in this step',
+  barPosition: (index, count) => `${index < 1 ? '–' : index} / ${count}`,
+  barPositionSaid: (index, count, title) =>
+    index < 1 ? `No step of ${count}` : `Step ${index} of ${count}${title ? `: ${title}` : ''}`,
+  loopingValue: (said) => `${said}, looping`,
 };

@@ -117,6 +117,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly views: ReadonlyState<readonly EngineView[]>;
   /** The attached canvas's events (woken, drew, its backend changed): what mirrors the camera once a frame. */
   readonly canvasEvents: Observable<EngineCanvasEvent>;
+  /** The engine started a snapshot's transition on its own timers (the bridge's `transitions`): the story takes it over. */
+  readonly engineTransitions: Observable<void>;
   /**
    * The occurrences a feature emits (plugin › Behaviors › Events): `loaded`. `emit` queues on the lane: one emitted in
    * a lane run reaches the behaviors once its step is recorded (none when it failed), in a group when the group commits; `wants` first, so an

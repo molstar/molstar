@@ -156,6 +156,14 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: `snapshot.set-key` needs `to`
   await plugin.api.snapshot.setKey({ key: 'a' });
   void plugin.models.snapshots.steps.value[0]?.include;
+  // A transition plays from a time (ms); its time, length and loop are read only.
+  await plugin.commands.run('snapshot.play-transition', { from: 1200 });
+  // @ts-expect-error: `from` is a number of ms
+  await plugin.commands.run('snapshot.play-transition', { from: 'middle' });
+  const t: number = plugin.models.snapshots.transitionTime.value + plugin.models.snapshots.transitionDuration.value;
+  void t;
+  // @ts-expect-error: the loop is the story's, read only
+  plugin.models.snapshots.transitionLoop.set(true);
   // Audio (plugin › Models › Audio): one player, its model's state a closed set.
   await plugin.api.audio.play({ src: 'narration.mp3' });
   // @ts-expect-error: `audio.play` needs its src

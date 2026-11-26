@@ -46,6 +46,7 @@ const ICONS = [
   'list-tree',
   'settings',
   'rotate-ccw',
+  'repeat',
   'camera',
   'save',
   'mouse-pointer-click',
