@@ -12,7 +12,7 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 1 lane at a time once FOCUS and QA-LAYOUT finish (loop.md).
 
-1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; QA-LAYOUT running, FOCUS (SCENE's agent) beside it; new feature lanes wait. After, one at a time, each to its owner (loop.md › Lanes reuse
+1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; FOCUS merged; QA-LAYOUT in its fix round; new feature lanes wait. After, one at a time, each to its owner (loop.md › Lanes reuse
    their owner's context): EXPORT first (the author: Prism's Export tab, all its options) to LOOKS (the canvas card,
    the image) ; CLIPPING (with the tool chip) then MOVE to SELECTION; SUPERPOSE to LAYERS; SINGLE to
    SHELL; HIST-LOG to CMDS; SETTINGS to LOOKS. Agent ids: SCENE ac83607beb11e1b09, SELECTION a0e6d6200f19f508b,

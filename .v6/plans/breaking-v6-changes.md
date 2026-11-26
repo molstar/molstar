@@ -1617,3 +1617,10 @@ page's own host); the private network stays refused for them, and Node keeps its
 without a `document` defaults to `node`). An embedding that wants a list passes `{ hosts }` or `{ page }`. Why: the
 author, "allow things by default, and leave options for people who care about these" (Struct\* slice-2, QA-FIDELITY).
 
+## Struct\*'s `StructBehavior.params` may be a function; `BehaviorInfo.category`
+
+`StructBehavior.params` is `PD.For<P> | ((ctx: StructBehaviorParamsContext) => PD.For<P> | Promise<PD.For<P>>)`: a
+built-in feature's behavior may take its params from the engine (read on first ask); code reading `params` handles
+the function or calls `plugin.behaviors.params(id)` (new, a Promise). `BehaviorInfo.category` is new and required.
+Why: the focus surroundings' params are the engine's own representation params (Struct\* slice-2, FOCUS).
+

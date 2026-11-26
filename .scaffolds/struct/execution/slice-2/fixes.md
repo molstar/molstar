@@ -5,10 +5,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 ## Open
 
 
-- **Focus belongs in Scene** (the author, 2026-11-26, at the Selection panel's Focus section: "the focus should be part
-  of the 'scene' ... to have a 'focus' category there"). The design had no Focus panel. Kind: design change (v5's
-  Focus controls). Owner: FOCUS. Done when: Scene has a Focus group (what can be focused, the focused part, Unfocus,
-  Keep this view), the focus look's v5 options in the inspector, views.md amended; tests; looked at in the pane.
 
 - **Clipping is two choices** (the author, 2026-11-26, at Selection › Clipping, "Clip to it" / "Keep it whole":
   "clipping was also a lot more sophisticated in Prism"). Kind: missing feature (Prism's clipping; v5's clip objects).
@@ -61,6 +57,13 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   orchestrator at QA-LAYOUT's merge (the root manifest).
 
 ## Fixed
+
+FOCUS (`399ac09e3`):
+
+- **Focus belongs in Scene** (the author, 2026-11-26, at the Selection panel's Focus section: "the focus should be part
+  of the 'scene' ... to have a 'focus' category there"). The design had no Focus panel. Kind: design change (v5's
+  Focus controls). Owner: FOCUS. Done when: Scene has a Focus group (what can be focused, the focused part, Unfocus,
+  Keep this view), the focus look's v5 options in the inspector, views.md amended; tests; looked at in the pane.
 
 QA-FIDELITY (`710961cd3`):
 
