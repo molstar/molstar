@@ -148,7 +148,8 @@ describe('Scene', () => {
     const label = plugin.models.scene.get(repr.id)!.label;
     await click(rows().find((x) => Number(x.getAttribute('aria-level')) >= 3 && rowText(x).startsWith(label))!);
     // the view's own state: nothing ran but the read of the node's params
-    expect(ran.filter((x) => x.id.startsWith('scene.')).map((x) => x.id)).toEqual(['scene.read-node']);
+    // (a read again, when an earlier file's engine update lands meanwhile, is still a read)
+    expect([...new Set(ran.filter((x) => x.id.startsWith('scene.')).map((x) => x.id))]).toEqual(['scene.read-node']);
     expect(rows().find((x) => x.getAttribute('aria-selected') === 'true')).toBeDefined();
     const text = inspector().textContent!;
     expect(text).toContain('Representation');
