@@ -5,7 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Task } from '@molstar/core/task';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import type { DataType } from '@molstar/core/util/data-source';
@@ -27,6 +27,8 @@ const Examples = new URL('../../../../../../../data/examples/', import.meta.url)
 /** Reads by URL: the structure from the fixtures, the server's header, its data held at `gate`. */
 class StreamingAssets extends DefaultAssetManager {
   readonly reads: string[] = [];
+  /** The data reads' signals, in order. */
+  readonly signals: (AbortSignal | undefined)[] = [];
   #open: () => void = () => {};
   gate = Promise.resolve();
   header = true;
@@ -65,6 +67,7 @@ class StreamingAssets extends DefaultAssetManager {
       // the data: held until released (not a density-server file: its parse fails and is logged); as a network read,
       // it ends when its signal aborts
       const signal = typeof options === 'object' ? options.signal : undefined;
+      this.signals.push(signal);
       return Task.create(`Read ${url}`, async (ctx) => {
         await Promise.race([
           this.gate,
@@ -218,8 +221,11 @@ describe('a stream that goes drops its queue', () => {
     [...q.host.engine.state.data.cells.values()].find((c) =>
       c.transform.transformer.id.includes('create-volume-streaming-behavior'),
     )!.obj!.data as { unregister(): void };
+  /** The behavior's private parts a stream that went must leave alone. */
+  type Internals = { cache: { entries: { count: number } }; updateParams(box?: unknown): Promise<void> };
 
-  it('a query in flight and one queued: unregistered, the read is aborted, the queued never reads, settle released', async () => {
+  /** A stream around the selection, one query in flight (its read held): the plugin, its reads, the behavior. */
+  async function inFlight(before?: (q: StructPluginInternals) => void) {
     const { q, assets } = await make();
     const structure = await load1cbs(q);
     await q.api.volume.setStreaming({ structure, view: 'selection' });
@@ -227,19 +233,68 @@ describe('a stream that goes drops its queue', () => {
     const engine = q.host.engine;
     const s = engine.state.data.cells.get(structure)!.obj!.data as Structure;
     const all = StructureElement.Loci.all(s);
-    // one in flight (its read held), one queued behind it
+    before?.(q);
     assets.hold();
     const reads = dataReads(assets);
     engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstResidue(all));
     await until(() => dataReads(assets) > reads);
-    engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstElement(all));
+    return { q, assets, all, reads, behavior: behaviorOf(q) };
+  }
+
+  it('a query in flight and one queued: unregistered, the read is aborted, the queued never reads, settle released', async () => {
+    // one in flight (its read held), one queued behind it
+    const { q, assets, all, reads, behavior } = await inFlight();
+    q.host.engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstElement(all));
     const pending = await q.settle({ timeoutMs: 20, onTimeout: 'resolve', frames: false });
     expect(pending.pending.map((w) => w.kind)).toContain('streaming');
 
-    behaviorOf(q).unregister();
+    const held = assets.signals.at(-1)!;
+    expect(held.aborted).toBe(false);
+    behavior.unregister();
     // released at once: nothing of the stream holds settle, the held read aborted, the queued one never reads
+    expect(held.aborted).toBe(true);
     expect((await q.settle({ frames: false })).settled).toBe(true);
     assets.letGo();
+    await q.settle({ frames: false });
+    expect(dataReads(assets)).toBe(reads + 1);
+  });
+
+  it('a read that ended before the stream went is neither parsed nor kept; its asset let go', async () => {
+    // the read ends (its data answered), then the stream goes before the behavior takes the answer
+    let read: { dispose(): void } | undefined;
+    let behavior: { unregister(): void } | undefined;
+    const { q, assets } = await inFlight((q) => {
+      const engine = q.host.engine;
+      const runTask = engine.runTask.bind(engine);
+      vi.spyOn(engine, 'runTask').mockImplementation(async (task, ...rest) => {
+        const value = await runTask(task, ...rest);
+        const w = value as { data?: unknown; dispose?: () => void } | undefined;
+        // the binary read's wrapper: its bytes and its release
+        if (behavior && !read && w?.data instanceof Uint8Array && typeof w.dispose === 'function') {
+          read = w as { dispose(): void };
+          vi.spyOn(read, 'dispose');
+          behavior.unregister();
+        }
+        return value;
+      });
+    });
+    behavior = behaviorOf(q);
+    const errors = vi.spyOn(q.host.engine.log, 'error');
+    assets.letGo();
+    await q.settle({ frames: false });
+    expect(read).toBeDefined();
+    expect(read!.dispose).toHaveBeenCalled();
+    expect(errors.mock.calls.filter(([m]) => String(m).includes('VolumeStreaming'))).toEqual([]);
+    expect((behavior as unknown as Internals).cache.entries.count).toBe(0);
+  });
+
+  it('a job past the queue when the stream went updates nothing', async () => {
+    const { q, assets, reads, behavior } = await inFlight();
+    behavior.unregister();
+    assets.letGo();
+    await q.settle({ frames: false });
+    // what a job that passed the queue's check runs next: no update, no read
+    await (behavior as unknown as Internals).updateParams(undefined);
     await q.settle({ frames: false });
     expect(dataReads(assets)).toBe(reads + 1);
   });

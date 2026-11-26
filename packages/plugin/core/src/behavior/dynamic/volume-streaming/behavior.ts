@@ -423,8 +423,16 @@ export namespace VolumeStreaming {
       const asset = await this.plugin.runTask(
         this.plugin.managers.asset.resolve(urlAsset, 'binary', { signal: this.reads.signal }),
       );
+      // stopped while it was read (it ended before the abort) or parsed: nothing kept
+      if (this.stopped) {
+        asset.dispose();
+        return;
+      }
       const data = await this.parseCif(asset.data);
-      if (!data) return;
+      if (!data || this.stopped) {
+        asset.dispose();
+        return;
+      }
 
       const removed = LRUCache.set(this.cache, url, { data, asset });
       if (removed) removed.asset.dispose();
@@ -454,6 +462,8 @@ export namespace VolumeStreaming {
     }
 
     private async updateParams(box: Box3D | undefined, autoIsSelection: boolean = false) {
+      // a job that passed the queue's check before the stream went: its cell is gone
+      if (this.stopped) return;
       const newParams = copyParams(this.params);
       const viewType = newParams.entry.params.view.name;
       if (viewType !== 'off' && viewType !== 'cell') {
@@ -467,7 +477,12 @@ export namespace VolumeStreaming {
       const state = this.plugin.state.data;
       const update = state.build().to(this.ref).update(newParams);
 
-      await PluginCommands.State.Update(this.plugin, { state, tree: update, options: { doNotUpdateCurrent: true } });
+      try {
+        await PluginCommands.State.Update(this.plugin, { state, tree: update, options: { doNotUpdateCurrent: true } });
+      } catch (e) {
+        // waited in the state's queue behind the removal of its cell: nothing to update
+        if (!this.stopped) throw e;
+      }
     }
 
     private getStructureRoot() {
