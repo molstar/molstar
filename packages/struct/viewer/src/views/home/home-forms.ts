@@ -28,7 +28,8 @@ export interface WellSpec {
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-const some = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')) as Partial<T>;
+const some = <T extends object>(o: T): Partial<T> =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')) as Partial<T>;
 
 /** The formats the plugin reads now, as a select's options (`auto` first). */
 function formatOptions(plugin: StructPlugin, auto = true): [string, string][] {
@@ -48,14 +49,17 @@ const formatSignature = (plugin: StructPlugin) => plugin.models.formats.value.ma
 function presetOptions(plugin: StructPlugin): [string, string][] {
   return [
     ['auto', 'Automatic'],
-    ...plugin.models.presets.catalog.value.filter((p) => p.kind === 'representation').map((p): [string, string] => [p.id, p.title]),
+    ...plugin.models.presets.catalog.value
+      .filter((p) => p.kind === 'representation')
+      .map((p): [string, string] => [p.id, p.title]),
   ];
 }
 
 /** Every database server a source's templates name (`pdbe`, `rcsb`), the plugin's default first. */
 function providerOptions(plugin: StructPlugin): [string, string][] {
   const names = new Set<string>([plugin.config.data.providers.pdb]);
-  for (const e of Object.values(plugin.config.data.entries)) if (typeof e.url !== 'string') for (const k of Object.keys(e.url)) names.add(k);
+  for (const e of Object.values(plugin.config.data.entries))
+    if (typeof e.url !== 'string') for (const k of Object.keys(e.url)) names.add(k);
   return [...names].map((n) => [n, n === 'pdbe' ? 'PDBe' : n === 'rcsb' ? 'RCSB PDB' : n]);
 }
 
@@ -72,7 +76,8 @@ const structureArgs = (v: Record<string, any>) =>
     preset: v.options?.preset && v.options.preset !== 'auto' ? (v.options.preset as string) : undefined,
   });
 
-const required = (path: string, message: string) => (values: Record<string, any>) => (text(values[path]) ? undefined : { path, message });
+const required = (path: string, message: string) => (values: Record<string, any>) =>
+  text(values[path]) ? undefined : { path, message };
 
 /** The built-in actions by command. */
 export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
@@ -91,8 +96,14 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
       ),
       options: PD.Group(structureOptions(plugin), { label: 'Options' }),
     }),
-    check: (v) => (text(v.ids) ? undefined : { path: 'ids', message: 'Enter an entry id, for example 1cbs; several: 1cbs 4hhb.' }),
-    args: (v) => ({ ids: text(v.ids), source: v.source as string, provider: v.provider?.server as string, ...structureArgs(v) }),
+    check: (v) =>
+      text(v.ids) ? undefined : { path: 'ids', message: 'Enter an entry id, for example 1cbs; several: 1cbs 4hhb.' },
+    args: (v) => ({
+      ids: text(v.ids),
+      source: v.source as string,
+      provider: v.provider?.server as string,
+      ...structureArgs(v),
+    }),
   },
   'data.load-files': {
     label: 'Open',
@@ -113,7 +124,12 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
         { label: 'Options' },
       ),
     }),
-    args: (v) => some({ format: v.options?.format && v.options.format !== 'auto' ? (v.options.format as string) : undefined, label: text(v.options?.label), assembly: text(v.options?.assembly) }),
+    args: (v) =>
+      some({
+        format: v.options?.format && v.options.format !== 'auto' ? (v.options.format as string) : undefined,
+        label: text(v.options?.label),
+        assembly: text(v.options?.assembly),
+      }),
   },
   'data.load-volume': {
     label: 'Download',
@@ -176,10 +192,17 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     params: () => ({
       model: PD.Text('', { label: 'Model URL', description: 'A model or a topology.' }),
       coordinates: PD.Text('', { label: 'Coordinates URL' }),
-      options: PD.Group({ box: PD.Text('', { label: 'Periodic box URL', description: 'A periodic boxes file (NAMD .xsc).' }) }, { label: 'Options' }),
+      options: PD.Group(
+        { box: PD.Text('', { label: 'Periodic box URL', description: 'A periodic boxes file (NAMD .xsc).' }) },
+        { label: 'Options' },
+      ),
     }),
     check: (v) =>
-      !text(v.model) ? { path: 'model', message: 'Enter the address of a model.' } : !text(v.coordinates) ? { path: 'coordinates', message: 'Enter the address of the coordinates.' } : undefined,
+      !text(v.model)
+        ? { path: 'model', message: 'Enter the address of a model.' }
+        : !text(v.coordinates)
+          ? { path: 'coordinates', message: 'Enter the address of the coordinates.' }
+          : undefined,
     args: (v) => ({
       model: { url: text(v.model) },
       coordinates: { url: text(v.coordinates) },
@@ -192,10 +215,21 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     params: (plugin) => ({
       data: PD.Text('', { label: 'Data', multiline: true, description: 'Text, or base64 for a binary format.' }),
       format: PD.Select('mmcif', formatOptions(plugin, false), { label: 'Format' }),
-      options: PD.Group({ binary: PD.Boolean(false, { label: 'Base64', description: 'The data is base64 text of a binary file.' }), label: PD.Text('', { label: 'Label' }) }, { label: 'Options' }),
+      options: PD.Group(
+        {
+          binary: PD.Boolean(false, { label: 'Base64', description: 'The data is base64 text of a binary file.' }),
+          label: PD.Text('', { label: 'Label' }),
+        },
+        { label: 'Options' },
+      ),
     }),
     check: required('data', 'Paste the data to load.'),
-    args: (v) => ({ data: String(v.data), format: v.format as string, ...(v.options?.binary ? { binary: true } : {}), ...some({ label: text(v.options?.label) }) }),
+    args: (v) => ({
+      data: String(v.data),
+      format: v.format as string,
+      ...(v.options?.binary ? { binary: true } : {}),
+      ...some({ label: text(v.options?.label) }),
+    }),
   },
 };
 

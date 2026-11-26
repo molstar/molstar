@@ -59,9 +59,15 @@ export function statusBridge(
         const undo = effect === 'commit' && r.result.changed !== false;
         // a load that skipped what is loaded already says so and offers the same run as a copy (EC-50)
         if (!undo && skippedAsLoaded(r.value)) {
-          status.post(r.message, 'info', { actions: [{ label: 'Load a copy', run: () => run(e.id, { ...e.args, copy: true }) }] });
+          status.post(r.message, 'info', {
+            actions: [{ label: 'Load a copy', run: () => run(e.id, { ...e.args, copy: true }) }],
+          });
         } else {
-          status.post(r.message, 'success', undo ? { actions: [{ label: 'Undo', run: () => run('history.undo') }] } : {});
+          status.post(
+            r.message,
+            'success',
+            undo ? { actions: [{ label: 'Undo', run: () => run('history.undo') }] } : {},
+          );
         }
       }
       return;

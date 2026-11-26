@@ -115,7 +115,10 @@ export class HomeModel {
       let kept = this.#made.get(key);
       // a well is made again only when what its form lists changed (a format registered), keeping what was typed
       if (!kept || kept.signature !== signature) {
-        kept = { well: this.#makeWell(action, spec, key, wells.length === 0, kept?.well.form?.values.value), signature };
+        kept = {
+          well: this.#makeWell(action, spec, key, wells.length === 0, kept?.well.form?.values.value),
+          signature,
+        };
         this.#made.set(key, kept);
       }
       wells.push(kept.well);

@@ -70,17 +70,17 @@ describe('the shell', () => {
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.unknown-view' } });
   });
 
-  it("Home's stand-in says what is loaded, never 'nothing' while something is", async () => {
+  it('Home says nothing about the session while nothing is loaded, and what is loaded once something is', async () => {
     const m = await mountViewer(plugin);
     close = m.close;
     await run('view.open', { view: 'home' });
     flush();
-    const home = () => m.el.querySelector('[data-msui-view="core.tab.home"]')?.textContent ?? '';
-    expect(home()).toContain('Nothing is loaded');
+    const home = () => m.el.querySelector('[data-msui-view="core.tab.home"]')!;
+    expect(home().querySelector('[data-home-session]')).toBeNull();
+    expect(home().querySelectorAll('[data-well]').length).toBeGreaterThan(0);
     await load1cbs(plugin);
     flush();
-    expect(home()).not.toContain('Nothing is loaded');
-    expect(home()).toContain('1CBS');
+    expect(home().querySelector('[data-home-session]')?.textContent).toContain('1CBS');
   });
 
   it('F-SHELL-4: the rail: Home at the head, the work, the foot; they stay with nothing loaded; the theme under them', async () => {

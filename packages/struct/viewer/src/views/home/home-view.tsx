@@ -37,7 +37,9 @@ function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean })
       trailing={<span class="msui-muted">{well.action.description}</span>}
       open={well.open}
       footer={
-        well.label ? () => <ActionFooter label={well.label} busy={well.busy} onApply={() => void well.run()} /> : undefined
+        well.label
+          ? () => <ActionFooter label={well.label} busy={well.busy} onApply={() => void well.run()} />
+          : undefined
       }
     >
       {() => <ViewStack>{form ? <ParamsForm form={form} /> : null}</ViewStack>}
@@ -49,7 +51,8 @@ function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean })
   // an empty viewer: the first well's field has the focus, so opening an entry is two steps
   if (well.open)
     queueMicrotask(() => {
-      if (props.focus()) el.querySelector<HTMLElement>('input:not([type="file"]), textarea')?.focus({ preventScroll: true });
+      if (props.focus())
+        el.querySelector<HTMLElement>('input:not([type="file"]), textarea')?.focus({ preventScroll: true });
     });
   return el;
 }
