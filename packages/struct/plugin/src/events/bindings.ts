@@ -23,7 +23,8 @@ declare module '../behaviors/types.js' {
 /**
  * The interaction matrix: Interact keeps a plain click for focus, Select selects; Shift+click extends and Cmd/Ctrl+click
  * toggles on every surface in both modes; a click on nothing clears the selection in Select mode; a double click
- * focuses. Gestures: `click`, `dblclick`, `click-empty` (a click on nothing), `drag`.
+ * focuses. Gestures: `click`, `click-link` (a click on a visual that links; a plain `click` when nothing takes it),
+ * `dblclick`, `click-empty` (a click on nothing), `drag`.
  */
 export const DefaultBindings: Bindings = {
   'canvas.click@interact': 'focus.set',

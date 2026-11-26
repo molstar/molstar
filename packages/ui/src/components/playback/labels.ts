@@ -77,7 +77,8 @@ export interface PlaybackLabels {
   looping: string;
   /** The clip's part, disabled: why. */
   noAnimation: string;
-  /** The animation's control, by what a press does: unfold or fold its part (the scrubber). */
+  /** The animation's control: its name (fixed; `aria-expanded` says its state), its tooltip by what a press does. */
+  animationScrubber: string;
   showAnimation: string;
   hideAnimation: string;
   /** The bar's position as shown, 1-based ("3 / 8"; "–" for none). */
@@ -138,6 +139,7 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   loop: 'Loop',
   looping: 'Loops',
   noAnimation: 'No animation in this step',
+  animationScrubber: 'Animation scrubber',
   showAnimation: 'Show the animation’s scrubber',
   hideAnimation: 'Hide the animation’s scrubber',
   barPosition: (index, count) => `${index < 1 ? '–' : index} / ${count}`,

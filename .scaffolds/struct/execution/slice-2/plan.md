@@ -53,7 +53,7 @@ Gate 0: this plan, its questions below, the fold-back's decision applied.
 | 1 | **PUBLIC** | strong | the root's public surface (a names sheet, NAMES-style: every name a host writes at the root), the stock formats and presets as values, `loci`; a root-only probe file (fold-back B9); the origin sweep test (B2); the examples import the root only; G-6's answer |
 | 1 | **CMDS** | strong | the plugin commands two or more views need (measurements, `representation.show`/`hide`, `scene.pick`, `camera.save-view`, the `sequence.*` family), each designed where its design is, with probes and conformance |
 | 1 | FORMS | fast | every params-form row (slicing plan) |
-| 2 | SHELL | strong | the shell, the stage, `domPorts()`, `domCanvasHost` (replacing the Storybook's own), the app (slicing plan) |
+| 2 | SHELL | strong | the shell, the stage, `domPorts()`, `domCanvasHost` (replacing the Storybook's own), the app (slicing plan); moves the playback placement and fold rules out of the Storybook |
 | 2 | HOME | fast | Home with its load actions and drop (slicing plan) |
 | 2 | ENGINE2 | strong | the three engine asks (G2-2), each with its measurement and the author's word at Gate 0 |
 

@@ -115,15 +115,24 @@ export interface KeptLayers {
 
 const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** `patch` over `base` key by key; a table (an object param) by entry (plugin › Behaviors › Params). */
+/**
+ * `patch` over `base` key by key; a table (an object param) by entry, an entry's `undefined` removing it from the
+ * layer, so the layer below shows again (plugin › Behaviors › Params).
+ */
 export function mergeParams(base: object, patch: object | undefined): object {
   if (!patch) return base;
   const out: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(patch)) {
     if (v === undefined) continue;
     const b = out[k];
-    out[k] = plain(v) && plain(b) ? { ...b, ...v } : v;
+    out[k] = plain(v) && (plain(b) || b === undefined) ? byEntry(plain(b) ? b : {}, v) : v;
   }
+  return out;
+}
+
+function byEntry(base: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...base, ...patch };
+  for (const [k, v] of Object.entries(patch)) if (v === undefined) delete out[k];
   return out;
 }
 

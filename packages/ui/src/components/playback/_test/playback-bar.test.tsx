@@ -99,7 +99,7 @@ describe('the playback bar', () => {
     expect(p.scrubber()).toBeNull();
     plain.goTo(1);
     flush();
-    expect(p.button('Show the animation’s scrubber')).not.toBeNull();
+    expect(p.button('Animation scrubber')).not.toBeNull();
     const s = story({ keepClip: true });
     const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} />);
     const group = m.container.querySelector('[aria-label=Animation]')!;
@@ -225,7 +225,7 @@ describe('the playback bar', () => {
     const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} foldable onExpand={(e) => told.push(e)} />);
     expect(m.bar()!.querySelector('[data-grow]')).toBeNull();
     expect(m.scrubber()).toBeNull();
-    const control = m.button('Show the animation’s scrubber')!;
+    const control = m.button('Animation scrubber')!;
     expect(control.getAttribute('aria-expanded')).toBe('false');
     control.click();
     flush();
@@ -233,6 +233,9 @@ describe('the playback bar', () => {
     expect(control.getAttribute('aria-expanded')).toBe('true');
     expect(control.getAttribute('data-tip')).toBe('Hide the animation’s scrubber');
     expect(m.scrubber()).not.toBeNull();
+    // the part opens as a disclosure does (sideways), named the same in both states
+    expect(document.getElementById(control.getAttribute('aria-controls')!)?.getAttribute('data-reveal')).toBe('side');
+    expect(control.getAttribute('aria-label')).toBe('Animation scrubber');
     expect(document.getElementById(control.getAttribute('aria-controls')!)?.contains(m.scrubber()!)).toBe(true);
     // folded while it plays: its progress under the control
     control.click();
@@ -242,20 +245,46 @@ describe('the playback bar', () => {
     expect(m.container.querySelector('[data-playing]')).not.toBeNull();
   });
 
+  it('two quick presses fold back, ahead of a host whose state follows later', () => {
+    const s = story();
+    s.goTo(1);
+    const host = new State(false);
+    const told: boolean[] = [];
+    // a read-only source the host updates later (a command): the presses do not wait for it
+    const m = mount(() => (
+      <PlaybackBar
+        sequence={s.sequence}
+        clip={s.clip}
+        foldable
+        expanded={host.asReadonly}
+        onExpand={(e) => told.push(e)}
+      />
+    ));
+    const control = m.button('Animation scrubber')!;
+    control.click();
+    control.click();
+    flush();
+    expect(told).toEqual([true, false]);
+    expect(control.getAttribute('aria-expanded')).toBe('false');
+    host.set(true);
+    flush();
+    expect(control.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it("the fold follows the host's state; one step has nothing beside it: the part shows, no control", () => {
     const s = story();
     s.goTo(1);
     const expanded = new State(true);
     const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} foldable expanded={expanded} />);
     expect(m.scrubber()).not.toBeNull();
-    m.button('Hide the animation’s scrubber')!.click();
+    m.button('Animation scrubber')!.click();
     flush();
     expect(expanded.value).toBe(false);
     expect(m.scrubber()).toBeNull();
     const one = new ReferenceStory({ steps: [{ title: 'Only', clip: 1, autoplay: false }] });
     stories.push(one);
     const o = mount(() => <PlaybackBar sequence={one.sequence} clip={one.clip} foldable />);
-    expect(o.button('Show the animation’s scrubber')).toBeNull();
+    expect(o.button('Animation scrubber')).toBeNull();
     expect(o.scrubber()).not.toBeNull();
   });
 

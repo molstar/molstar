@@ -186,7 +186,8 @@ prolly not show it at all for things that don't have the animation".
 - **Compact by default, the scrubber folded**: collapsed, the bar is its step controls (Previous, Play / Pause, Next,
   where it is: "3 / 8") and **one control, the animation** (`film`), only on a step that has one. A press (or Enter /
   Space on it) unfolds the animation's part after it: the scrubber, the time, the animation's button; pressed again it
-  folds (`aria-expanded`). While the animation plays folded, the control shows its progress as a hairline under its
+  folds (one name, "Animation scrubber", its state `aria-expanded`; Space and Enter on a focused control are its own,
+  never the canvas's keys). While the animation plays folded, the control shows its progress as a hairline under its
   icon, so a folded bar still says something plays. The choice is the person's, kept per viewer in the `layout` store
   (`playback.expanded`), never in a session or a snapshot. Why folded: most stories are read step by step; the
   scrubber is for the few who rewatch, and a corner over the canvas should cover little (`viewerSpec.playback.expanded`
@@ -252,7 +253,7 @@ a step without one        ┌────────────────┐
 
 **Defaults**: a story without animations: the step controls only; one step with one: the animation's control and its
 part, unfolded; empty: no bar; the Story card open: the bar is its step row, the corner empty. Dark: the bar is chrome,
-its ink the canvas's (stage). **Mock**: `UI/Components/Playback bar` (Full, Compact, Folded, Unfolded, NoAnimation,
+its ink the canvas's (stage). **Mock**: `UI/Components/Playback bar` (Folded, NoAnimation, InCard, Full, Compact,
 States, Frames, InStage, InStagePhone); bound in `Struct*/Viewer/MolViewSpec stories` (Animation in the card, Animation
 in the corner, MOTM1).
 

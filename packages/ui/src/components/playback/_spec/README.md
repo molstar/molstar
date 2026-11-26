@@ -91,11 +91,11 @@ story's scenes, a structure's models, a spin) is the app's.
   has one): then disabled with why (`labels.noAnimation`). Why nothing by default: what does not play has no controls;
   the bar grows from its start, so the step buttons stay put.
 - **The fold** (`foldable`): the clip's part folds behind the animation's control (`film`, a disclosure:
-  `aria-expanded`, `aria-controls` the part; its tooltip says what a press does), so folded the bar is its step controls
-  and that control, as wide as its buttons. `expanded` and `onExpand` as `Expandable`'s `open` and `onToggle` (a `State`
-  is set by the press: the host keeps it). Folded while it plays, a hairline under the control is its progress. With one
-  step there is nothing beside it: the part shows, no control. Why: most steps are read, not rewatched; a bar over a
-  canvas should cover little.
+  `aria-expanded`, `aria-controls` the part; one name, `labels.animationScrubber`, its tooltip what a press does; the
+  part opens sideways, `Show`'s `reveal`), so folded the bar is its step controls and that control, as wide as its
+  buttons. `expanded` and `onExpand` as `Expandable`'s `open` and `onToggle` (a `State` is set by the press: the host
+  keeps it). Folded while it plays, a hairline under the control is its progress. With one step there is nothing beside
+  it: the part shows, no control. Why: most steps are read, not rewatched; a bar over a canvas should cover little.
 - **`variant`**: `floating` (default) the pill; `inline` a row in a surface (a card's step row): no surface, no
   entrance, the row's width.
 - **The loop**: a toggle (pressed) where the model has `setLoop`; else a mark while it loops, never a dead toggle.

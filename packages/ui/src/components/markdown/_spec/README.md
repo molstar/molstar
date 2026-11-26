@@ -12,6 +12,8 @@ Its doc comment lists what it reads.
 - **Button links**: `[[label]](href)` (MolViewSpec's form) is the link of `[label](href)` with a button's surface
   (`.button`); the host and `onLink` get the same `href`. Why: the stories' descriptions write their command buttons
   this way, and a link that reads as literal text runs nothing.
+- **Destinations** hold balanced parentheses, four deep (CommonMark's rule, bounded): a story's MolScript query link is
+  encoded with `encodeURIComponent`, which leaves `(` and `)`.
 
 ## 2. Inline HTML
 

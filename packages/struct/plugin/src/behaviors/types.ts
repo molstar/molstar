@@ -62,11 +62,22 @@ export interface ModifierKeys {
   readonly meta: boolean;
 }
 
+/**
+ * What a picked visual links to (plugin › Events › Bindings): a step's key, or link commands (the link table's), as a
+ * MolViewSpec primitive carries them (`snapshot_key`, `molstar_markdown_commands`).
+ */
+export interface GestureLink {
+  readonly snapshotKey?: string;
+  readonly commands?: Readonly<Record<string, unknown>>;
+}
+
 /** A pointer gesture as the behaviors get it, before its event. */
 export interface GestureInput {
   readonly surface: string;
-  readonly gesture: 'click' | 'dblclick' | 'drag-start' | 'drag' | 'drag-end';
+  /** `click-link`: a click on a visual that links (`link`) first; a plain `click` when nothing takes it. */
+  readonly gesture: 'click' | 'click-link' | 'dblclick' | 'drag-start' | 'drag' | 'drag-end';
   readonly target?: unknown;
+  readonly link?: GestureLink;
   readonly viewId?: string;
   readonly modifiers: ModifierKeys;
   readonly button: number;
@@ -166,8 +177,11 @@ export interface StructBehaviorTable {}
 /** The gesture bindings: `<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id, `null` to do nothing. */
 export type Bindings = Readonly<Record<string, string | null>>;
 
-/** The keys over the commands' `shortcut`s: a command id → a key, a list of keys, `null` for none. */
-export type KeyTable = Readonly<Record<string, string | readonly string[] | null>>;
+/**
+ * The keys over the commands' `shortcut`s: a command id → a key, a list of keys, `null` for none; in an update,
+ * `undefined` removes the entry from that layer (the layer below shows again).
+ */
+export type KeyTable = Readonly<Record<string, string | readonly string[] | null | undefined>>;
 
 export type BehaviorId = keyof StructBehaviorTable & string;
 export type BehaviorParams<K extends BehaviorId> = StructBehaviorTable[K];

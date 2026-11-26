@@ -717,7 +717,8 @@ size), result, timing (F-LOG-1). The kept record of runs (F-HIST-6) is deferred;
   key in the plugin's scopes, it runs the command the keymap gives (the nearest scope's); its params are the table
   (`table`: command id → a key, a list of keys or `null`), what differs from the commands' `shortcut`s. **Three layers**,
   last wins: the command's default (`shortcut`), the host's (a patch of the table in `overrides`, or an `update`;
-  `null` removes a key), the person's remaps (a remap is `behavior.update` of the table, kept in the `keymap` store,
+  `null` removes a key; `undefined` removes the layer's entry, so the layer below shows again: a host's way back),
+  the person's remaps (a remap is `behavior.update` of the table, kept in the `keymap` store,
   and the keymap follows; garbage or a throwing store keeps nothing, EC-22). Keys are the plugin's (DOM-free); the
   viewer forwards keydowns to the plugin's key stream. Only the focused viewer reacts (EC-240). A key the behavior did
   not take is a `key` event (events.md).

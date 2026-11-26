@@ -305,8 +305,10 @@ describe('the story', () => {
     try {
       expect(binding('snapshot.toggle-play')).toMatchObject({ keys: ['k'], layer: 'table' });
     } finally {
-      await p.plugin.behaviors.update('core.behavior.keys', { table: { 'snapshot.toggle-play': null } });
+      // `undefined` removes the entry: the command's own key again, for the tests after this one
+      await p.plugin.behaviors.update('core.behavior.keys', { table: { 'snapshot.toggle-play': undefined } });
     }
+    expect(binding('snapshot.toggle-play')).toMatchObject({ keys: [' '], layer: 'command' });
   });
 
   it('clear asks first; a command needing a step is blocked without one', async () => {

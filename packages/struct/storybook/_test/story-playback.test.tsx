@@ -27,8 +27,6 @@ afterAll(async () => {
   await real?.dispose();
 });
 
-const flush = () => new Promise<void>((r) => setTimeout(r, 0));
-
 describe("the stories' playback bar", () => {
   it('one place at a time: auto is the card while it is open, else the corner; card, stage and off as named', () => {
     expect(playbackPlace('auto', true)).toBe('card');
@@ -47,7 +45,7 @@ describe("the stories' playback bar", () => {
     ));
     document.body.append(el);
     try {
-      await flush();
+      await real.plugin.settle();
       const rows = el.querySelectorAll('[data-real="step-row"]');
       expect(rows).toHaveLength(1);
       const bar = rows[0].querySelector('section[aria-label="Story"]')!;

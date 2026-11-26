@@ -545,7 +545,7 @@ export interface PlaybackBarProps {
   foldable?: boolean;
   /**
    * Unfolded, as `Expandable`'s `open`: a `State` is set by the control (the host keeps it, e.g. to remember it); a
-   * plain value is how it starts; a read-only state or a stream is followed (`onFold` updates its source). Default folded.
+   * plain value is how it starts; a read-only state or a stream is followed (`onExpand` updates its source). Default folded.
    */
   expanded?: State<boolean> | MaybeReactive<boolean>;
   /** Told the new state when the control is pressed: `true` unfolded. */
@@ -608,7 +608,11 @@ interface Fold {
 function foldOf(props: PlaybackBarProps, sequence: PlaybackSequenceModel): Fold {
   const v = props.expanded;
   const own = v instanceof State ? (v as State<boolean>) : !isState(v) && !toStream(v) ? new State(!!v) : undefined;
-  const expanded: ReadonlyState<boolean> = own ?? held<boolean>(v as MaybeReactive<boolean>, false);
+  const source: ReadonlyState<boolean> = own ?? held<boolean>(v as MaybeReactive<boolean>, false);
+  // What the control says now: a press turns it at once, ahead of a host whose state follows later (a command), so two
+  // quick presses fold back; a change of the source wins.
+  const expanded = new State(source.value);
+  effect(source, (e) => expanded.set(e));
   const folds = derive(sequence.count, (n) => n > 1);
   return {
     folds,
@@ -616,6 +620,7 @@ function foldOf(props: PlaybackBarProps, sequence: PlaybackSequenceModel): Fold 
     expanded,
     toggle: () => {
       const next = !expanded.value;
+      expanded.set(next);
       own?.set(next);
       props.onExpand?.(next);
     },
@@ -814,6 +819,7 @@ function ClipGroup(props: {
                 variant="ghost"
                 icon={<Icon name="film" />}
                 title={derive(fold.expanded, (e) => (e ? labels.hideAnimation : labels.showAnimation))}
+                aria-label={labels.animationScrubber}
                 aria-expanded={fold.expanded}
                 aria-controls={fold.id}
                 disabled={none}
@@ -823,7 +829,8 @@ function ClipGroup(props: {
           )}
         </Show>
       ) : null}
-      <Show when={open}>
+      {/* the fold opens as a disclosure does (sideways; the tokens are 0 under reduced motion) */}
+      <Show when={open} reveal={fold ? 'side' : false}>
         {() => (
           <span class={classes.barClip} id={fold?.id}>
             {part()}

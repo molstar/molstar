@@ -244,6 +244,9 @@ interface LazyStructViewerExtension {
   extensions are composed, overridden, left out and tested the same way.
 - **Two ways to the engine**: `engine` is the declarative registry part (as a feature's), `engineHook` the imperative
   escape hatch; [plugin-context.md](plugin-context.md) and [extensions.md](extensions.md) use the same names.
+- **A built-in's lazy engine part**: the `engine` shape a feature needs only for some runs (MolViewSpec's runtime
+  registry and behavior), loaded from its chunk and registered through a registrar at the first run that needs it,
+  undone at the feature's disposal: the extension host's route, for a built-in.
 
 ### Behaviors: what the plugin does on its own
 
@@ -422,6 +425,7 @@ config item now its params. Each has a Configuration row in that design.
 | `snapshots.behavior.stop-audio-on-step` | event `snapshot`, `applied` | `audio.stop` | none | off | markdown.md |
 | `annotation.behavior.offer-on-load` | event `loaded`, origin `person` | `annotation.offer` | none | on | formats.md |
 | `core.behavior.keep-light` | event `history` (committed, undone, redone) | `session.keep-light` (`safe`, `view`: writes the restore slot only; the store debounces) | none | off; the app's `?restore` on | persistence.md |
+| `snapshots.behavior.click-links` | gesture `canvas.click-link` (a click on a visual whose props link: `snapshotKey`, `markdownCommands`), plain, Interact mode | `snapshot.follow-link`: its step, else its link commands through the link table, each as `link` | none | on | markdown.md |
 | `core.behavior.pointer-bindings` | gestures `*`: every surface, before the event | the table's command for the gesture, surface, modifiers and click mode | `table`: the interaction matrix | on | events.md |
 | `core.behavior.keys` | keys `*`: every scope | the keymap's command for the key in the nearest scope | `table`: none over the commands' `shortcut`s | on | commands.md |
 

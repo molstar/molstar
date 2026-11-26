@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { StructBehavior } from '../../behaviors/types.js';
 import { Keys } from '../../features/keys/index.js';
+import { keyInputOf } from '../../features/keys/key-event.js';
 import { buildKeymap, candidates, keyId } from '../../features/keys/keymap.js';
 import { MemoryStorageArea, memoryStorage } from '../../persistence/storage.js';
 import type { StructPluginInternals } from '../../plugin.js';
@@ -328,3 +329,31 @@ describe('the keys’ layers', () => {
 function info() {
   return plugin.behaviors.list().find((b) => b.id === 'core.behavior.keys');
 }
+
+describe('a keydown as the key input', () => {
+  // a fake event in a canvas scope: the target's own attributes, its parent the scope
+  const scope = { getAttribute: (n: string) => (n === 'data-msui-scope' ? 'canvas' : null) };
+  const node = (tagName: string, attrs: Record<string, string> = {}, type?: string) => ({
+    tagName,
+    ...(type ? { type } : {}),
+    parentNode: scope,
+    getAttribute: (n: string) => attrs[n] ?? null,
+  });
+  const down = (key: string, target: object) =>
+    keyInputOf({ key, target, composedPath: () => [target, scope] } as never, false);
+
+  it('Space and Enter on a control they press (a button, a link, a check) are its own, never a command; elsewhere a key', () => {
+    for (const t of [
+      node('BUTTON'),
+      node('A', { href: '#x' }),
+      node('INPUT', {}, 'checkbox'),
+      node('DIV', { role: 'button' }),
+      node('SUMMARY'),
+    ]) {
+      expect(down(' ', t)).toBeUndefined();
+      expect(down('Enter', t)).toBeUndefined();
+    }
+    expect(down(' ', node('DIV'))).toMatchObject({ key: ' ', scope: 'canvas' });
+    expect(down(',', node('BUTTON'))).toMatchObject({ key: ',', scope: 'canvas' });
+  });
+});
