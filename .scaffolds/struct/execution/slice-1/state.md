@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `8ee0c7747`
+Branch: `struct-viewer`   Head: `5c0c0ed8d`
 
 ## Where it stands
 
@@ -15,7 +15,6 @@ recommended (listed in `gaps.md`), GATE 3 deferred, FINALIZE prepared for the au
 plan), not closed.
 
 Running (started 2026-11-25):
-- EXTHOST (`struct/exthost`, strong, `.claude/worktrees/exthost`): fix round.
 - TOOLS (`struct/tools`, fast, `.claude/worktrees/tools`): building.
 
 Lanes' own worktrees come without `node_modules`: the orchestrator makes the worktree and installs before a lane starts.

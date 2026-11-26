@@ -97,8 +97,9 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 
 ### Lazy loading
 
-- An extension may be lazy: its stub (part of the eager bundle) declares its id, command ids with their titles and
-  params' shapes, the formats it owns, its session kinds and v5 transformer ids, its behaviors' ids and labels, and
+- An extension may be lazy: its stub (part of the eager bundle) declares its id, command ids with their titles,
+  params' shapes and (optionally) effects (a menu pick then opens the form, and an effect makes a menu or key run one
+  run with one outcome), the formats it owns, its session kinds and v5 transformer ids, its behaviors' ids and labels, and
   each place with its `when` predicate and label. First use (a command, a file of its format, a session node of its kind, a place shown and opened)
   loads it, checks it against the stub, and replays the call (F-COMPOSE-5).
 - Failure is all or nothing: the stub is put back, a status error says why, the place shows a Retry, a later call
