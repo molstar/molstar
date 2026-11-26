@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `5c0c0ed8d`
+Branch: `struct-viewer`   Head: `6b167a7ad`
 
 ## Where it stands
 
@@ -15,7 +15,7 @@ recommended (listed in `gaps.md`), GATE 3 deferred, FINALIZE prepared for the au
 plan), not closed.
 
 Running (started 2026-11-25):
-- TOOLS (`struct/tools`, fast, `.claude/worktrees/tools`): building.
+- Nothing running: stage B's lanes merged; GATE 2's measurements, alone.
 
 Lanes' own worktrees come without `node_modules`: the orchestrator makes the worktree and installs before a lane starts.
 

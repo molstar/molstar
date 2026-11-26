@@ -27,7 +27,7 @@
 - [x] **SEQ** (`ec4c55cfb`) (`briefs/seq.md`, strong) the lazy sequence feature, SeqViewSpec, Seq\*'s headless subpath exports, the link
 - [x] **VOLPART** (`8ee0c7747`) (`briefs/volpart.md`, strong) volumes, levels, streaming; particles as one area
 - [x] **CMD** (`0e5245a2d`) (`briefs/cmd.md`, strong) the command menu's model, keys and bindings, tasks, `runTask`, busy
-- [ ] **TOOLS** (`briefs/tools.md`, fast) shapes, unit cell, clipping, move, superposition, transforms, the state tree
+- [x] **TOOLS** (`6b167a7ad`) (`briefs/tools.md`, fast) shapes, unit cell, clipping, move, superposition, transforms, the state tree
 - [x] **EXTHOST** (`5c0c0ed8d`) (`briefs/exthost.md`, strong) lazy stubs, the engine hook, extension session kinds, the places' models
 - [x] **ADAPTER** (`20b8feffa`) (`briefs/adapter.md`, fast) the real plugin in the Storybook with a fixture set; the MolViewSpec stories on it (after DATA's `data.load-mvs`)
 - [ ] GATE 2
