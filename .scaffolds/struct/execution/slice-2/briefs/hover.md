@@ -17,15 +17,20 @@ the channel of highest priority), views.md (Over the canvas; Hover label, F-FOCU
 
 **Items**, a commit at each, a test each that fails on the parent:
 
-1. **The hover lit on the canvas**: find why the hovered target isn't drawn in the browser viewer (the scheduler's
-   mark not reaching the engine, the mark applied to a stale canvas, the canvas host's picking, the hover's
-   granularity, a channel's priority); fix it at its cause through the bridge and ports. Proof: a test through the
-   engine's highlight state (the marked loci after a hover through the canvas host), headless where the engine allows;
-   the orchestrator looks in the pane.
+1. **The hover lit on the canvas, and a click that resolves** (the author, 2026-11-26: clicking a residue posts "The
+   target selects nothing in the structure" with Retry; "is that a bug or the behavior/model is not implemented yet?"
+   — a bug: in Interact mode a click focuses, interaction.md): find why the hovered target isn't drawn and why a
+   clicked residue's target resolves to nothing in the browser viewer — likely one cause (the canvas pick's loci
+   turned into a target that doesn't map onto the scene's structure: a component's or representation's substructure,
+   a stale ref, the granularity), or the scheduler's mark not reaching the engine; fix each at its cause through the
+   bridge and ports. Proof: a test through the
+   engine's highlight state (the marked loci after a hover through the canvas host), and a click on a residue of 1CBS
+   that runs the click's command with a target resolving to that residue, headless where the engine allows; the
+   orchestrator looks in the pane.
 2. **The label's place, configurable**: a viewer spec option for the hover label: beside the pointer (never under it,
    kept inside the stage), the bottom right corner (v5's; above the toolbar pill, never covering it), the top right
-   (the design's corner); default as the design (beside the pointer) unless v5's default is required by fidelity — say
-   which you chose and why. views.md's Over the canvas line amended; the viewer spec. Proof: tests per place (the model
+   (the design's corner); the default is the bottom right (the author, 2026-11-26: "bottom right the default, cursor
+   optional"). views.md's Over the canvas line amended; the viewer spec. Proof: tests per place (the model
    computes the rect from the stage's and the pointer's; jsdom has no layout).
 3. **Specs**: the plugin's Hover section if the cause was there; the viewer's Stage › Hover label. Proof: the sections.
 
@@ -52,4 +57,4 @@ scaffold's citation check.
 system (report the action and why; don't work around it), or the fix needs an engine change.
 
 **Report** (under 400 words): commits; the cause of item 1; each item with its proof; checks with exit codes and
-counts; the hover allocation numbers; the default place and why; the changelog text; what to look at in the pane.
+counts; the hover allocation numbers; the changelog text; what to look at in the pane.

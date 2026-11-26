@@ -8,10 +8,14 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   the residue isn't lit). The design draws it (interaction.md › Highlight channels: the `hover` channel through the
   engine's one highlight mark; the plugin's hover feature schedules it). Kind: bug. Owner: HOVER. Done when: the hovered
   target is lit in the viewer's canvas, a test through the engine's highlight state, looked at in the pane.
+- **A click on a residue resolves to nothing** (the author, 2026-11-26, screenshot: "The target selects nothing in the
+  structure" with Retry and Show after clicking LYS 86). The design focuses it in Interact mode. Kind: bug (likely the
+  hover's cause). Owner: HOVER. Done when: a click on a residue runs its command with a target resolving to it, a test.
 - **The hover label's place: beside the pointer or in a corner, configurable** (the author, 2026-11-26: "we should support
   position at cursor and at bottom right like it was in V5, configurable"). Kind: missing feature (v5's fidelity). Owner:
   HOVER. Done when: a viewer spec option places the label beside the pointer or in the bottom right (v5's), with the
-  design's top right kept as a choice; views.md's Over the canvas line amended; tests.
+  design's top right kept as a choice; the bottom right the default (the author: "bottom right the default, cursor
+  optional"); views.md's Over the canvas line amended; tests.
 
 ## Fixed
 
