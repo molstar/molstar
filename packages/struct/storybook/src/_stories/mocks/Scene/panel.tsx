@@ -59,7 +59,7 @@ function Stage() {
 export function SceneMock(props: SceneMockOptions & { notes: readonly string[]; width?: number; height?: string }) {
   const plugin: FakeStructPlugin = scenePlugin(props.scene);
   const ctx = new SceneCtx(plugin, props);
-  if (props.picked) plugin.commands.run('scene.pick', { node: props.picked });
+  if (props.picked) plugin.commands.run('scene.inspect', { node: props.picked });
   return (
     <MockFrame plugin={plugin} notes={props.notes} height={props.height ?? '760px'}>
       <Stage />

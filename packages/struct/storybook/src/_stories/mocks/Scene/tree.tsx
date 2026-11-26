@@ -306,7 +306,7 @@ export function SceneTree(props: { ctx: SceneCtx }) {
   // A row with a view of its own (the PAE plot, once loaded) opens it: Enter, a double-click.
   const activate = (r: RowDesc) => {
     if (r.id === 'x-pae' && ctx.node(r.id).value?.state === 'ok') ctx.run('stage-pane.open', { id: 'pae' });
-    else if (r.type === 'node') ctx.run('scene.pick', { node: r.id });
+    else if (r.type === 'node') ctx.run('scene.inspect', { node: r.id });
     else if (r.type === 'show-all') ctx.toggle(ctx.showAll, r.id!, true);
   };
   const tree = () => (
@@ -319,7 +319,7 @@ export function SceneTree(props: { ctx: SceneCtx }) {
       onToggle={(r, open) => ctx.setOpen(ctx.node(r.id!).value!, open)}
       selected={derive([ctx.picked, ctx.query], (p, q) => (q.trim() && p ? `q:${p}` : p))}
       onPick={(r) => {
-        if (r.type === 'node') ctx.run('scene.pick', { node: r.id });
+        if (r.type === 'node') ctx.run('scene.inspect', { node: r.id });
         else if (r.type === 'show-all') ctx.toggle(ctx.showAll, r.id!, true);
       }}
       onActivate={activate}

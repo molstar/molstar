@@ -57,6 +57,8 @@ together.
 | `DefaultStructPluginConfig`, `applyConfigPatch`, `StructPluginConfig`, `StructPluginConfigPatch`                                                                                                                                                     | the config                                                                                                                    | `config.ts`                                                 | V, T |
 | `StructCodeCatalog`, `codedError`, `isCodedError`, `StructCode`, `StructIssue`, …                                                                                                                                                                    | the codes, errors and the log's entries                                                                                       | `reporting/*`                                               | V, T |
 | `ScenePick`, `ScenePickArgs`, `SavedView`                                                                                                                                                                                                            | what `scene.pick` takes and answers; a named view (`camera.save-view`, `models.savedViews`)                                   | `features/scene/pick.ts`, `features/camera/model.ts`        | T    |
+| `SceneInspection`, `sceneDisplayLabels`                                                                                                                                                                                                              | what `scene.inspect` answers and `models.inspected` holds; a view's labels of siblings ("1CBS (2)")                           | `features/scene/inspect.ts`, `models/scene-labels.ts`       | T, V |
+| `LookParams`, `LookValues`                                                                                                                                                                                                                           | the look's params and values (`look.set`; drawn by the one form: Scene's Component options)                                   | `features/look/look-defaults.ts`                            | V, T |
 | `Target`, `TargetInput`, `ResolvedTarget`, `TargetReader`, `LabelProvider`, `StructEvents`, the models' types                                                                                                                                        | targets, labels, events, the areas' models (as exported)                                                                      | `selection/*`, `events/*`, `models/*`                       | T    |
 | **`/default`**                                                                                                                                                                                                                                       |                                                                                                                               |                                                             |      |
 | `DefaultStructPluginSpec`                                                                                                                                                                                                                            | the default spec, a fresh value                                                                                               | `spec-default.ts`                                           | V    |
@@ -1159,6 +1161,17 @@ truth, the model holds caches only.
   failed; a lazy group's `group(id, name)` is `idle`, `pending` or `ready` with a count.
 - **Tags** starting `struct:` are the plugin's own (a component's target) and kept off `SceneNode.tags`.
 
+### Inspect
+
+`scene.inspect { node: Ref | null }` (`features/scene/inspect.ts`): the node a scene view's inspector edits (the tree's
+picked row), `null` for none; effect `view`, safe, not recorded, no step, never in a session; it answers the inspection,
+and the same node again is `changed: false`; a ref that is no node is `struct.scene.not-found`.
+`plugin.models.inspected` holds it (`SceneInspection`: the node, its cell's params, their definition on the cell's data;
+an Entities row has neither), read again whenever the node's version moves, and undefined when the node goes (EC-37),
+not brought back by an undo. Why a command: a view, a host and an agent pick the same way, and other views follow one
+picked node (the state tree opens at it). Why not `scene.pick`: that is the canvas's (what is under a point). Why the
+definition here: a view never reaches the engine, and the full form is the cell's own params.
+
 ### Kinds
 
 - **A registry** (`kinds`, `registerKind`): the first kind whose `match` takes a cell makes its node; registered kinds
@@ -1225,16 +1238,16 @@ Every command is desired state (EC-9: the same call twice is `changed: false`) a
 catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.structure.*`, `struct.representation.*` and
 `struct.view.*` rows).
 
-| Feature          | Commands                                                                                                                                                     | Effect        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| `data`           | (the formats' engine entries; loads are the loading area's)                                                                                                  |               |
-| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`                                                              | commit / read |
-| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties` | commit        |
-| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                      | commit / read |
-| `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                             | commit        |
-| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                          | view / read   |
-| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                       | commit / view |
-| `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output        |
+| Feature          | Commands                                                                                                                                                     | Effect               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `data`           | (the formats' engine entries; loads are the loading area's)                                                                                                  |                      |
+| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`, `scene.inspect` (Inspect)                                   | commit / read / view |
+| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties` | commit               |
+| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                      | commit / read        |
+| `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                             | commit               |
+| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                          | view / read          |
+| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                       | commit / view        |
+| `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output               |
 
 - Camera moves need a view (`when`); `camera.set`, `camera.snapshot` and `camera.frame` work on the pending camera
   headless (plugin › Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone:

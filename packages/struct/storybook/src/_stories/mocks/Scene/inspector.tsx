@@ -252,7 +252,7 @@ function ReprInspector(props: { ctx: SceneCtx; id: string; narrow?: boolean }) {
         label="Label source"
         description="distance #2"
         trailing={
-          <Button variant="ghost" size="xs" onClick={() => ctx.run('scene.pick', { node: 'm1' })}>
+          <Button variant="ghost" size="xs" onClick={() => ctx.run('scene.inspect', { node: 'm1' })}>
             Edit in Measurements ›
           </Button>
         }

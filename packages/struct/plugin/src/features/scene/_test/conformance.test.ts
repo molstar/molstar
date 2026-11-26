@@ -31,6 +31,8 @@ describe('the scene conformance', () => {
       'scene.describe': { hidden: true },
       // a read; with no view attached it is blocked (the pick itself: `pick.test.ts`)
       'scene.pick': { point: [0, 0] },
+      // view state: the inspector's node
+      'scene.inspect': { node: one.cartoon },
       'structure.set-assembly': { structure: one.structure, assembly: 'model' },
       'structure.set-model': { structure: nmr.structure, model: 1 },
       'structure.set-symmetry': { structure: one.structure, symmetry: 'symmetry-mates', params: { radius: 2 } },

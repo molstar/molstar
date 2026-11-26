@@ -146,6 +146,15 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.scene.pick({ point: [10] });
   // @ts-expect-error: no such picking level
   await plugin.api.scene.pick({ point: [10, 20], granularity: 'atom' });
+  // the tree's picked row (`scene.inspect`): a node or none; the inspection its value, followed by `models.inspected`
+  const inspected = await plugin.api.scene.inspect({ node: 'ref' });
+  if (inspected.ok) void inspected.value?.node.kind;
+  await plugin.api.scene.inspect({ node: null });
+  // @ts-expect-error: `scene.inspect` takes a node, not a point
+  await plugin.api.scene.inspect({ point: [10, 20] });
+  // @ts-expect-error: a node is a ref
+  await plugin.api.scene.inspect({ node: 3 });
+  void plugin.models.inspected.value?.definition;
   const front = await plugin.api.camera.saveView({ name: 'Front' });
   if (front.ok && front.value) await plugin.api.camera.set({ camera: front.value.camera });
   // @ts-expect-error: `camera.save-view` needs a name
