@@ -184,7 +184,10 @@ A press becomes a click only if the pointer moved less than `viewerSpec.interact
 before release: past it, it was a rotate or a pan and does nothing to the selection (A5). A right-click (or a long
 press on touch) on an atom or residue opens the **atom menu** in both modes (ux-principles.md); on empty canvas, the
 canvas menu (Reset camera, Back, Select all, Clear selection, Hide (or Show) legends, Screenshot). Neither a right-click nor Escape resets the
-camera by itself.
+camera by itself. A left click on empty canvas is v5's (the author, 2026-11-26: "double click on empty space resets
+camera?"): in Interact it resets the camera, in Select it clears the selection (with its Restore; Cmd/Ctrl+click resets
+the camera), and a double click on nothing resets the camera in both modes (`canvas.click-empty@interact`,
+`canvas.dblclick-empty`: `camera.reset`); never an error.
 
 ### Code mocks
 

@@ -1731,29 +1731,36 @@ listening.
 
 `core.behavior.pointer-bindings` (the core's, on): every gesture on every surface reaches it before its event; its
 params are one table, `<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id, `null` for nothing. Gestures:
-`click`, `dblclick`, `click-empty` (a click on nothing), `click-link` (a click on a visual that links: its props'
-`snapshotKey` or `markdownCommands`, a MolViewSpec label: tried first, so focus does not also take it; a plain `click`
-when nothing takes it: the Select mode, a modifier, its behavior off), `drag`; modifiers `+alt`, `+mod` (Cmd or Ctrl),
-`+shift`, written in that order (a key is made canonical: `ctrl`, `cmd`, `meta` read as `mod`); the mode is the
-selection's (`models.selection.mode`, `config.interaction.clickMode` at start; `interact` without a selection). A
-gesture's binding is the first of: the surface's with the mode, the surface's, `*`'s with the mode, `*`'s. The command
-runs with the gesture's target (`{ target }`; `highlight.mark` with the surface as `owner`; a click on nothing with
-none). The default is the interaction matrix:
+`click`, `dblclick`, `click-empty` and `dblclick-empty` (on nothing: never the command of a click on something, run
+without its target), `click-link` (a click on a visual that links: its props' `snapshotKey` or `markdownCommands`, a
+MolViewSpec label: tried first, so focus does not also take it; a plain `click` when nothing takes it: the Select mode,
+a modifier, its behavior off), `drag`; modifiers `+alt`, `+mod` (Cmd or Ctrl), `+shift`, written in that order (a key is
+made canonical: `ctrl`, `cmd`, `meta` read as `mod`); the mode is the selection's (`models.selection.mode`,
+`config.interaction.clickMode` at start; `interact` without a selection). A gesture's binding is the first of: the
+surface's with the mode, the surface's, `*`'s with the mode, `*`'s. The command runs with the gesture's target
+(`{ target }`; `highlight.mark` with the surface as `owner`; a click on nothing with none). The default is the
+interaction matrix:
 
-| Key                         | Command            |
-| --------------------------- | ------------------ |
-| `canvas.click@interact`     | `focus.set`        |
-| `canvas.click@select`       | `selection.set`    |
-| `canvas.click-empty@select` | `selection.clear`  |
-| `canvas.dblclick`           | `focus.set`        |
-| `*.click+mod`               | `selection.toggle` |
-| `*.click+shift`             | `selection.extend` |
-| `sequence.click`            | `selection.set`    |
-| `sequence.dblclick`         | `focus.set`        |
-| `scene.dblclick`            | `focus.set`        |
-| `pae.click`                 | `selection.set`    |
-| `pae.drag`                  | `highlight.mark`   |
+| Key                             | Command            |
+| ------------------------------- | ------------------ |
+| `canvas.click@interact`         | `focus.set`        |
+| `canvas.click@select`           | `selection.set`    |
+| `canvas.click-empty@interact`   | `camera.reset`     |
+| `canvas.click-empty@select`     | `selection.clear`  |
+| `canvas.click-empty+mod@select` | `camera.reset`     |
+| `canvas.dblclick`               | `focus.set`        |
+| `canvas.dblclick-empty`         | `camera.reset`     |
+| `*.click+mod`                   | `selection.toggle` |
+| `*.click+shift`                 | `selection.extend` |
+| `sequence.click`                | `selection.set`    |
+| `sequence.dblclick`             | `focus.set`        |
+| `scene.dblclick`                | `focus.set`        |
+| `pae.click`                     | `selection.set`    |
+| `pae.drag`                      | `highlight.mark`   |
 
+- **A click on nothing is v5's** (its focus behavior's reset on empty): Interact resets the camera, Select clears the
+  selection (Cmd/Ctrl resets the camera there), a double click resets the camera in both modes. Why: a click on empty
+  canvas never runs a command that needs a target (it said "'selection' selects nothing").
 - **A tool on takes the canvas** (plugin › Tools › Tool mode): the table yields every canvas gesture to it, the other
   surfaces keep theirs.
 - **A binding to a command the composition lacks runs nothing** (kept as `null`: a less specific key never takes the

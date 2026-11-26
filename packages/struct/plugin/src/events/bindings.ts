@@ -23,15 +23,19 @@ declare module '../behaviors/types.js' {
 
 /**
  * The interaction matrix: Interact keeps a plain click for focus, Select selects; Shift+click extends and Cmd/Ctrl+click
- * toggles on every surface in both modes; a click on nothing clears the selection in Select mode; a double click
- * focuses. Gestures: `click`, `click-link` (a click on a visual that links; a plain `click` when nothing takes it),
- * `dblclick`, `click-empty` (a click on nothing), `drag`.
+ * toggles on every surface in both modes; a click on nothing resets the camera in Interact and clears the selection in
+ * Select (Cmd/Ctrl+click on nothing resets there), as v5's; a double click focuses, on nothing it resets the camera in
+ * both modes. Gestures: `click`, `click-link` (a click on a visual that links; a plain `click` when nothing takes it),
+ * `dblclick`, `click-empty` and `dblclick-empty` (on nothing), `drag`.
  */
 export const DefaultBindings: Bindings = {
   'canvas.click@interact': 'focus.set',
   'canvas.click@select': 'selection.set',
+  'canvas.click-empty@interact': 'camera.reset',
   'canvas.click-empty@select': 'selection.clear',
+  'canvas.click-empty+mod@select': 'camera.reset',
   'canvas.dblclick': 'focus.set',
+  'canvas.dblclick-empty': 'camera.reset',
   '*.click+mod': 'selection.toggle',
   '*.click+shift': 'selection.extend',
   'sequence.click': 'selection.set',
@@ -71,7 +75,9 @@ export function bindingFor(
   g: Pick<GestureInput, 'surface' | 'gesture' | 'modifiers' | 'target'>,
   mode: string,
 ): string | null | undefined {
-  const gesture = g.gesture === 'click' && g.target === undefined ? 'click-empty' : g.gesture;
+  // a click or a double click on nothing is its own gesture: never a command run without its target
+  const gesture =
+    g.target === undefined && (g.gesture === 'click' || g.gesture === 'dblclick') ? `${g.gesture}-empty` : g.gesture;
   const tail = `${gesture}${modifierSuffix(g.modifiers)}`;
   for (const key of [`${g.surface}.${tail}@${mode}`, `${g.surface}.${tail}`, `*.${tail}@${mode}`, `*.${tail}`]) {
     const v = table.get(key);
