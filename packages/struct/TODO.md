@@ -54,3 +54,4 @@
   stub commands' `params` and `effect`.
 - **Places, before slice 3 (EXTHOST)**: `PlacesModel` wired to the plugin and the viewer; a lazy viewer part's stub
   places (`when`, label) fed to it as stubs.
+- **`particles.set-targets` not built** (VOLPART): targets by file, PDB id or URL; `blocked` for a list read by tiles.

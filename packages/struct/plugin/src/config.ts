@@ -18,6 +18,8 @@ import { type SessionConfig, SessionConfigDefaults } from './session/types.js';
 import { type CanvasConfig, DefaultCanvasConfig } from './features/canvas/config.js';
 import { type DataConfig, DataConfigDefaults } from './load/config.js';
 import { type InteractionConfig, InteractionConfigDefaults } from './events/config.js';
+import { type VolumeConfig, VolumeConfigDefaults } from './features/volume/config.js';
+import { type ParticlesConfig, ParticlesConfigDefaults } from './features/particles/config.js';
 import { type SequenceConfig, SequenceConfigDefaults } from './features/sequence/config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
@@ -106,6 +108,8 @@ export type StructPluginConfig = CoreConfig &
   CanvasConfig &
   DataConfig &
   InteractionConfig &
+  VolumeConfig &
+  ParticlesConfig &
   SequenceConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
@@ -132,6 +136,8 @@ export function CoreConfigDefaults(): CoreConfig {
 export function DefaultStructPluginConfig(): StructPluginConfig {
   const selection = DefaultSelectionConfig();
   const interaction = InteractionConfigDefaults();
+  const data = DataConfigDefaults();
+  const volume = VolumeConfigDefaults();
   return {
     ...CoreConfigDefaults(),
     ...SecurityConfigDefaults(),
@@ -141,7 +147,11 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     ...SessionConfigDefaults(),
     ...DefaultLookConfig(),
     ...DefaultCanvasConfig(),
-    ...DataConfigDefaults(),
+    ...data,
+    // `config.data`: the loads' items and the volumes' (`config.data.volume`), one area
+    data: { ...data.data, ...volume.data },
+    volume: volume.volume,
+    ...ParticlesConfigDefaults(),
     ...SequenceConfigDefaults(),
     // `config.interaction`: the selection's items (click mode, select granularity) and the interaction's, one area
     events: interaction.events,

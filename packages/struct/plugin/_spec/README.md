@@ -67,7 +67,8 @@ areas are their `settings` params, and every composed part's label lines (`label
 registration (`input.registerHover`). `hover` (plugin › Interaction) is in the default spec only: the minimal one has no
 hover. The settings area of a feature is its id, or its `settingsArea` (the canvas feature's are `device`); two features
 giving one area fail creation, `struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export`
-(the export's rendering and encoders load with the first image).
+(the export's rendering and encoders load with the first image). `volume` and `particles` are the default spec's only
+(their engine parts load from chunks of their own: plugin › Volumes, plugin › Particles).
 
 ### Parts
 
@@ -191,17 +192,18 @@ behaving differently.
 
 ### Default behaviors
 
-| Id                                          | Trigger                                                                                                                                               | Effect                                                                                              | Params (default)                                         | On  |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --- |
-| `core.behavior.keep-light`                  | event `history`; steps while a keep runs kept once after it, when it read an older history                                                            | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none                                                     | off |
-| `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                 | `structure.compute-properties` (a commit)                                                           | `properties`: none                                       | off |
-| `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own)                               | `camera.frame` (everything)                                                                         | `when`: `first-load` (into an empty scene), `every-load` | on  |
-| `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                    | `table` (matrix)                                         | on  |
-| `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                     | the keymap's command for the key in the nearest scope (plugin › Keys)                               | `table`: none (the commands' own keys)                   | on  |
-| `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                              | `focus`: on, `load`: on                                  | on  |
-| `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                         | none                                                     | off |
+| Id                                          | Trigger                                                                                                                                               | Effect                                                                                                                                                                                     | Params (default)                                         | On  |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | --- |
+| `core.behavior.keep-light`                  | event `history`; steps while a keep runs kept once after it, when it read an older history                                                            | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`)                                                                                        | none                                                     | off |
+| `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                 | `structure.compute-properties` (a commit)                                                                                                                                                  | `properties`: none                                       | off |
+| `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own)                               | `camera.frame` (everything)                                                                                                                                                                | `when`: `first-load` (into an empty scene), `every-load` | on  |
+| `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                                                                                                           | `table` (matrix)                                         | on  |
+| `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                     | the keymap's command for the key in the nearest scope (plugin › Keys)                                                                                                                      | `table`: none (the commands' own keys)                   | on  |
+| `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
+| `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
+| `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
 
-The rest (tiles, the background following the UI, audio, annotations) register with their features.
+The rest (the background following the UI, audio, annotations) register with their features.
 
 ## Lifecycle
 
@@ -791,6 +793,18 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.trajectory.no-frame`             | failed    | {label} has no frame {frame}                                            | `trajectory.set-frame` past the frames                                                                                         |
 | `struct.trajectory.no-frames`            | failed    | {label} has no frames to play                                           | `trajectory.play` of a structure with one frame (EC-110)                                                                       |
 | `struct.trajectory.no-box`               | failed    | {label} has no periodic box                                             | `trajectory.set-periodic` of a structure whose frames have no box                                                              |
+| `struct.volume.too-large`                | failed    | {label} is {size}, past {max}: stream it or load it whole               | `data.load-volume` of a map past `config.data.volume.maxBytes` without `mode: 'whole'` (EC-352)                                |
+| `struct.volume.not-a-volume`             | failed    | {label} is {format}, not a map                                          | `data.load-volume` of a file whose format is not a volume format                                                               |
+| `struct.volume.no-entry`                 | failed    | {label} has no volume {entry} ({count} in the file)                     | `data.load-volume` with an `entry` past the volumes of the file                                                                |
+| `struct.volume.color-self`               | failed    | {label} cannot be colored by itself                                     | `volume.color-from` naming the volume itself as its source                                                                     |
+| `struct.volume.bad-matrix`               | failed    | A transform is 16 finite numbers, not {count}                           | `volume.transform` or `particles.transform` with a matrix that is not 16 finite numbers                                        |
+| `struct.volume.no-server`                | failed    | No density server to stream from                                        | `volume.set-streaming` on, with `config.volume.streaming.server` null                                                          |
+| `struct.volume.no-density`               | failed    | {label} has no density to stream                                        | `volume.set-streaming` on a structure the engine judges has no map (`probablyHasDensityMap`)                                   |
+| `struct.volume.stream-failed`            | failed    | {label}'s density could not be read: {message}                          | `volume.set-streaming` whose server's header failed (Retry: `retry: true`)                                                     |
+| `struct.particles.no-frames`             | failed    | {label} has no frames                                                   | `particles.set-frame` or `particles.play` on a list read without frames                                                        |
+| `struct.particles.no-frame`              | failed    | {label} has no frame {frame}                                            | `particles.set-frame` past the frames                                                                                          |
+| `struct.particles.no-tiles`              | failed    | {label} is not read by tiles                                            | `particles.set-tiles` on a list loaded whole                                                                                   |
+| `struct.particles.no-particle`           | failed    | {label} has no particle {particle}                                      | `particles.focus` with a particle index past the list                                                                          |
 | `struct.canvas.unknown-item`             | invalid   | No look item "{item}"                                                   | `canvas.set` naming a section or item the look lacks (`data.allowed`)                                                          |
 | `struct.export.bad-size`                 | invalid   | No image size "{size}"                                                  | `export.image` with a size not offered, or under `config.export.crop.minPx` a side                                             |
 | `struct.export.too-large`                | invalid   | {width} × {height} is past the bound of {maxPixels} pixels              | `export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)                     |
@@ -950,6 +964,14 @@ whole).
 | `config.files.mvsMultiple`                                               | `'merge'` (the later files' steps appended)                                                                                 |
 | `config.mvs.extensions`                                                  | on (read by the MolViewSpec feature)                                                                                        |
 | `config.trajectory.mode`, `secondsPerPass`                               | `'loop'`; 5                                                                                                                 |
+| `config.data.volume.isoLevel`                                            | 1.5 σ (`{ value: 1.5, unit: 'sigma' }`)                                                                                     |
+| `config.data.volume.maxBytes`                                            | 512 MB: a larger map is refused whole unless `mode: 'whole'` (EC-352)                                                       |
+| `config.data.volume.sources`                                             | `xray` (PDBe's density server, `dscif`), `emdb` (PDBe or RCSB, `ccp4`): URL templates by provider                           |
+| `config.volume.histogramBins`                                            | 64                                                                                                                          |
+| `config.volume.streaming.server`, `radius`, `detail`, `levels`           | PDBe's density server (`null`: none); 5 Å; 3; 2Fo-Fc 1.5 σ, Fo-Fc ±3 σ, EM recommended                                      |
+| `config.particles.star.tomograms`                                        | `'first'`                                                                                                                   |
+| `config.particles.playback.mode`, `secondsPerPass`                       | `'loop'`; 5                                                                                                                 |
+| `config.particles.focusRadius`                                           | 50 Å around one particle                                                                                                    |
 | `config.sequence.syncLimits.hover`, `select`, `residues`                 | Seq\*'s `DefaultSyncLimits` (2,000 runs, 20,000 positions; 20,000 runs, 200,000 positions); 50,000 (plugin › Sequence)      |
 
 `config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
@@ -1501,9 +1523,11 @@ change (a feature's `init`, a runtime).
 
 - **Detection**, in order: the format given (not `auto`); the name's extension (`.gz`, `.zip` looked through; several
   formats on one extension sniffed among themselves); the first bytes (each format's `sniff`, the engine's text CIF,
-  BinaryCIF, PDB, SDF and MOL2 told by theirs); else `struct.data.unknown-format`, listing the known formats (EC-52).
+  BinaryCIF, PDB, SDF, MOL2 and CCP4 told by theirs); else `struct.data.unknown-format`, listing the known formats
+  (EC-52).
 - **A format another command opens** (`StructFormat.command`: `session.open`, `data.load-mvs`) goes to that command with
-  its source, in the load's group.
+  its source, in the load's group. A map goes to `data.load-volume` when the volume feature is composed (plugin ›
+  Volumes); a particle list's read params are the load's `params` (plugin › Particles).
 - **A lazy owner's format** loads its owner first, then the file (F-LOAD-10, EC-54); an owner that cannot load fails the
   file `struct.data.lazy-format` naming the owner and why, nothing made; a later file retries.
 
@@ -1594,6 +1618,99 @@ and SeqViewSpec loading work with no UI (a host, a test).
   `set-legend`, `set-style`, `add-track`, `remove-track`, `set-colors`), ensembles (`config.sequence.ensemble`),
   `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
   the description, the `sequences` session level's save and open.
+
+## Volumes
+
+The `volume` feature (`src/features/volume/`, in the default composition, not the minimal one): the engine's map readers
+(CCP4/MRC, DSN6, Cube, DX, density-server CIF), the volume representations (isosurface, direct volume, slice, dots,
+segments) and their themes, and the volume and streaming transforms, registered by `init` from a chunk of their own; the
+runs from another, at the first run. Why: the minimal composition carries none of it.
+
+- **`data.load-volume`**: exactly one source (EC-244): `{ source, id }` (`config.data.volume.sources`: `xray`, `emdb`;
+  an unknown source is `struct.data.unknown-source`), `url`, `file` or `data`; one step, the load's result and `loaded`.
+  Each volume of the file (or `entry`'s, the others' cells gone in the step) gets an isosurface at `isoLevel` (default
+  `config.data.volume.isoLevel`, 1.5 σ; `unit: 'sigma'` is relative to the map's sigma). A file or data past
+  `config.data.volume.maxBytes` (data's size counted before decoding: UTF-8 bytes, base64's decoded length) is refused
+  before it is read, and a URL's read is bounded by it (it stops there): `struct.volume.too-large` (EC-352);
+  `mode: 'whole'` reads it anyway. A format that is not a map is `struct.volume.not-a-volume`.
+- **Any load of a map goes there**: `data.load-url`, `load-data`, `load-files` route a format of category `volume` to
+  `data.load-volume` (its source and format passed, in the load's group) when the feature is composed. Why: one level
+  and one bound for every way a map arrives.
+- **One node per map**: the map cell (`VolumeFrom…`) is the `volume` node; its decorators (custom properties, a
+  transform, a color volume, instances) are plumbing, the representations hang from the last one (`NodeDecorators`,
+  `tipOf`). Removing a map removes the data and parse cells it alone hangs from (`ownChain`).
+- **Commands**: `volume.add-representation` (`{ volume, type, params? }`: `isosurface`, `direct-volume`, `slice`,
+  `dots`, `segments`; `params` the type's, `colorTheme` and `sizeTheme` as `{ name, params? }`; returns its ref),
+  `set-representation` (a type change keeps the params both types have and the themes; the transfer function is the
+  direct volume's params), `set-isovalue` (a map: each of its representations that has a level; or one representation;
+  coalesced by id), `set-visibility`, `remove`, `color-from` (`{ ref, source }`: the representations' color theme
+  `external-volume` over `source` by ref, `null` back to `uniform`; itself is `struct.volume.color-self`), `transform`
+  (a `VolumeTransform` decorator, a column-major `Mat4` as 16 numbers; else `struct.volume.bad-matrix`), `list` (read).
+  Each is desired state: the same write twice is `changed: false` (EC-9).
+- **`plugin.models.volumes`**: each map node with its statistics (min, max, mean, sigma), its histogram
+  (`config.volume.histogramBins` bins over min to max, computed once per map object) and its representations; read again
+  only when an engine update touches a volume's cells.
+
+### Streaming
+
+`volume.set-streaming` (`{ structure, on?, view?, radius?, detail?, channels?, retry? }`, a commit) runs the engine's
+density streaming on a structure: off removes its streaming cells; on makes them (`InitVolumeStreaming`, the server
+`config.volume.streaming.server`; none is `struct.volume.no-server`) when the engine judges the structure has a map
+(`struct.volume.no-density` otherwise), then sets the behavior's view (`auto`, `selection`: around the focus,
+`camera-target`, `cell`), radius, detail and channel levels (σ) and the channels' eyes. A header that fails is
+`struct.volume.stream-failed`, nothing half-built; `retry: true` makes the cells again.
+
+- **Reads through the read policy**: the engine's own `fetch` (the server's header, the EMDB and PDBe APIs) is answered
+  by its asset manager in every composition (the security feature's `routeEngineFetch`, plugin › Security › Policy), so
+  the policy judges it as any read; the data queries are the engine's `managers.asset` reads already.
+- **A stream reads as the origin that set it up**: the run that turned it on binds its entries' locations on the server
+  to its origin (`bindScope`, by the stream's info cell: off, an undo or its structure removed unbinds them, a redo
+  binds them again), so a later query (a focus, the camera, a query firing during another run, a link's) is judged as
+  that origin, never as whichever run holds the lane. A person's grant covers the person's stream; a stream set up by a
+  `url` origin cannot read past that origin's grant. Why: security.md, never by the lane's run.
+- **A query in flight or queued at off or dispose** is the engine's to drop (`VolumeStreaming`'s queue): until it ends,
+  its `streaming` pending work holds `settle` (an engine change asked of the author).
+- **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
+  behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
+  fixture read and see `settle` wait for it.
+
+## Particles
+
+The `particles` feature (`src/features/particles/`, in the default composition, not the minimal one): the engine's
+opt-in particles registry (the formats of formats.md's table, the four representations and their themes, the list and
+tile transforms, the frames' animation) registered by `init` from a chunk of its own; the runs from another. A list
+loads like any file through `data.load-*`.
+
+- **The source form**: a load's `params` are the format's read params, written on the list's cell before anything draws
+  it; `particles.set-source` (`{ ref, params }`) writes them again on the reader's cell (a list's own, or its
+  trajectory's for a list of frames): the list is read in place, its node, representations and eye kept.
+- **One node per list**: the reader's list cell is the `particles` node; its decorators (targets, a transform) are
+  plumbing; its representations are `particles-representation` nodes, its cell (`ParticleListUnitcell3D`) a
+  `particles-cell` node under it. Its data, parse and trajectory cells are hidden.
+- **Commands**: `add-representation` (`{ list, type, params? }`: `spacefill`, `orientation`, `fibers`, `target`),
+  `set-representation` (a type change keeps what carries over; `params` hold `colorTheme`, `sizeTheme`), `set-source`,
+  `set-frame`, `play`, `stop`, `set-options` (viewing), `set-unit-cell` (`{ ref, visible?, color?, opacity? }`: made
+  when shown and the list has a cell), `set-tiles` (a list read by tiles: `follow`, `budget`, `maxParticles`,
+  `occlusion` on its tiles views; else `struct.particles.no-tiles`), `stream-tiles` (transient, unrecorded), `focus`
+  (`{ ref, particle? }`: `camera.set` on the list's bounding sphere or one particle, `config.particles.focusRadius`
+  around it; past the list `struct.particles.no-particle`), `transform`, `reset-transform` (a `TransformParticleList`
+  decorator), `set-visibility`, `remove`, `list` (read).
+- **Frames** (a list read from a trajectory: Simularium): the list cell's frame, written with one update in flight, the
+  latest asked winning (EC-111); viewing, never an undo step (`replacesData`). A list without frames is
+  `struct.particles.no-frames`, a frame past them `struct.particles.no-frame`. Playback on the clock port as a
+  trajectory's (`config.particles.playback`), skipping a tick while a lane run or group is open; playing a list stops a
+  structure's playback (one player at a time).
+- **`plugin.models.particles`**: each list's facts (the format, the count in the shown frame, orientations, fibers,
+  entities, compartments, the attributes with the list's own ranges, its cell), its targets (the format's own: id, name,
+  `ok` when mapped), its representations, its frames and playing state; facts computed once per list object, no pass
+  over the particles; read again only when an engine update touches a list's cells.
+- **Tiles follow the camera**: `particles.behavior.tiles-follow-camera` (plugin › Behaviors › Default behaviors) runs
+  `particles.stream-tiles` on each change of the default view's camera model (mirrored at most once a frame) while
+  `models.particles` holds a tiled list (`tiled`), one in flight; with none a move runs nothing (no run, no chunk, no
+  allocation: `tiles.quick.ts`); a pass steps each following tiles view the engine judges behind the camera
+  (`isParticleTilesViewBehind`).
+- **Reads**: a list's file is read whole through the asset manager (the read policy); a particle pack is not read by
+  range from a URL (the engine's range reads fetch directly: not offered until they move onto the manager).
 
 ## Session
 
@@ -1896,6 +2013,12 @@ TODO).
   with no scope.
 - **No body or headers** from `url`, `file` and `link` origins (or none): a file must not make its opener POST or send a
   header. Refused, `location-refused`.
+- **The engine's own `fetch`** (a density server's header, the EMDB and PDBe APIs, a state's snapshot) is answered by
+  the policy-checking manager (`routeEngineFetch`, by the security feature's `init`, per plugin; its disposal puts the
+  engine's own back only while the routed one is still there). Why: the engine never fetches unjudged.
+- **Bound reads** (`bindScope(prefix, scope)`): the engine's reads under a prefix judged as a scope bound to them (a
+  density stream's, by the origin that set it up), the latest binding winning, before the running command's scope; a
+  run's own view (`forScope`) is never bound.
 - **The inner manager's errors** are rethrown with their locations redacted (`redactText`), the original as `cause`.
 - **Redirects**: a redirect is a new read. A manager that follows by itself cannot re-judge a hop, so the grant says
   `follow` only where no hop could reach what the policy refuses (any host, private network allowed); elsewhere `error`,
