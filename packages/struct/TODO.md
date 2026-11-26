@@ -20,8 +20,7 @@
   engine's selection matches the model; faster slow keywords (ligand, backbone, sidechain: precomputed per-residue flags
   need an engine change); ambiguity's `allowed` at the outcome's top level (a `CommandRefusal` field in ui).
 - **Behaviors followups (BEHAVIORS-CODE)**: EC-390 for keys (a key naming a command the composition lacks) with
-  `core.behavior.keys`; a lazy part's behavior overrides are checked against its stub but not applied (no lazy load yet:
-  applied when the extension host loads it); the code mocks' `config.scene.switch.focus`, `properties.autoAttach` and
+  `core.behavior.keys`; the code mocks' `config.scene.switch.focus`, `properties.autoAttach` and
   `config.persist.restore.enabled` removed, `plugin.behaviors`'s `reset` worded as the person's layer forgotten,
   `@molstar/ui`'s group `scope` (the mock lane).
 - **Canvas followups (CANVAS)**: `config.camera.framePadding` declared, not applied (the engine's reset frames the
@@ -44,4 +43,10 @@
   load's `label` names the data cell, not the structure; AlphaFold DB by its API (the `afdb` template is pinned to
   `F1-model_v4`: a new version or fragment does not load); the MolViewSpec runtime's own chunk pulls shared modules'
   exports into the minimal entry (esbuild's splitting, about 4.5 kB gzipped: the minimal +127.7 kB with HOVER, over a
-  +120 kB bound); a lazy part's formats marked `loaded` by the extension host (`FormatRegistry.markLoaded`).
+  +120 kB bound).
+- **Extension host followups (EXTHOST)**: a MolViewSpec runtime extension through the registrar (the runtime has no
+  registry of its own); `settings`, `labels`, `presets` and `loadActions` of a lazy or mounted extension (read once at
+  creation: `struct.extension.not-applied`); a menu model's field formats rebuilt when a part is removed
+  (`MenuHost.remove` raises `version`, `onPart` is told only of additions); a stub command's run from the menu or a key
+  reports two outcomes (the proxy's and the replay's) where the plugin's `run` reports one; a mounted stub's generated
+  prefixes (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code).
