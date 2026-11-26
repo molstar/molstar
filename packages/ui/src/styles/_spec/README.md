@@ -150,11 +150,14 @@ Things that belong together visually share a column; each column is a token, so 
   of one pair of columns, so one label column fits them all and the values start on one column. Why: a card's look
   groups each with its own label column put their values on different columns.
 - **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
-  widest one's content, measured at the first layout and each resize), as many on a line as fit and sharing its width
-  (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`); a strip that does not fit wraps to lines on the same columns,
-  the last one left on them, never stretched or one choice centred alone. Why: a flex row that wrapped left "Plane"
-  alone in the middle of a second line, and shares by content made segments of every width (the author: "a wrapped strip
-  looks broken").
+  widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
+  `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);
+  a strip that does not fit wraps to lines on the same columns, the last one left on them, never stretched or one choice
+  centred alone. 7 or more choices, or a name longer than two words, is a `Select`. Why: a flex row that wrapped left
+  "Plane" alone in the middle of a second line, and shares by content made segments of every width (the author: "a
+  wrapped strip looks broken"). `Segmented` is one line (`grid-auto-flow: column`) and wraps (`data-wrap`, the grid
+  above) only when its measured line is past its width: a strip whose width is its content's (in a flex row, a corner)
+  has no width for `auto-fit` to fill, and collapsed to one choice a line.
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
   own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one

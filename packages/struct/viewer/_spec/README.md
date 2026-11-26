@@ -535,8 +535,8 @@ rules:
 - **L2 shared columns** (`columns`): a section's labelled rows on one value column (a form's subgrid, or several forms
   in a `FormGroup`); a narrow form, its labels over its values, is its own.
 - **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
-  wrapped lines on the first line's columns, the last left on them, never one segment centred alone; past seven choices
-  or two-word names, a `Select`.
+  wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
+  or a name longer than two words, is a `Select`.
 - **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`): a control's own label never cut;
   variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; no text past its box.
 - **L5 nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest surface or

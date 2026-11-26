@@ -181,7 +181,7 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
 | a strip of primary choices with icons (the common types)                      | `Segmented` `lg`, icon only with tooltips, under a caption naming its value (B1)                                                                                 |
 | 2–4 choices with icons (a mode, a side)                                       | `Segmented`, icon only with tooltips                                                                                                                             |
 | 2–6 short words                                                               | `Segmented` with text; past its width an even grid (B12, L3)                                                                                                    |
-| 7 or more choices, or names past two words                                    | `Select`                                                                                                                                                         |
+| 7 or more choices, or a name longer than two words                            | `Select`                                                                                                                                                         |
 | the common themes (painted choices)                                           | a swatch strip (`Swatches`) under a caption naming its value                                                                                                     |
 | a color                                                                       | a swatch with its value opening `ColorPicker`                                                                                                                    |
 | a number in a range                                                           | slider and number (`ParamsForm`'s numeric), the unit after it                                                                                                    |
@@ -333,8 +333,8 @@ it catches and one it passes). The rule names are the check's.
   over its values, is its own. Why: "forms indented apart from their labels".
 - **L3. A strip that does not fit is an even grid** (`strip-uneven`): every segment one width, the widest one's
   content (measured, `evenColumns`), as many on a line as fit and sharing its width; wrapped, its lines on the same
-  columns, the last line left on them, never stretched, never one segment centred alone. Past seven choices, or with
-  names past two words, the choice is a `Select` (B5). Decided over a select at a count: the even grid keeps every
+  columns, the last line left on them, never stretched, never one segment centred alone. 7 or more choices, or a name
+  longer than two words, is a `Select` (B5). Decided over a select at a count: the even grid keeps every
   choice one press away at the widths a panel has, and the shape is deliberate at any count. Why: Measure's "Plane"
   alone and centred on a second line, Show as's "Molecular surfa…" cut.
 - **L4. Text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`): a control's own label (a button,
