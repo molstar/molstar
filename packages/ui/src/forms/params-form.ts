@@ -8,6 +8,12 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type Changes, changesOf, paramAt, parsePath, valueAt, withValueAt } from './params-paths.js';
 
+/** What disables a row: the path that was disabled (the row's own, an ancestor's, '' the whole form's) and why. */
+export interface DisabledBy {
+  readonly path: string;
+  readonly reason: string;
+}
+
 export interface ParamsFormOptions<P extends PD.Params> {
   /** Called with the new values after each change (apply them, or keep them as a draft). */
   onChange?(values: PD.Values<P>, changed: keyof P & string): void;
@@ -29,6 +35,8 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #folds = new Map<string, State<boolean>>();
   readonly #errors = new State<Readonly<Record<string, string>>>({});
   readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
+  readonly #disabled = new State<Readonly<Record<string, string>>>({});
+  readonly #disabledBy = new Map<string, ReadonlyState<DisabledBy | undefined>>();
   #changes?: ReadonlyState<Changes>;
   readonly #changed = new Map<string, ReadonlyState<boolean>>();
   readonly #changedCount = new Map<string, ReadonlyState<number>>();
@@ -137,6 +145,39 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     const next = withValueAt(current, steps, value);
     this.#values.set(next);
     this.options.onChange?.(next, steps[0].name as keyof P & string);
+  }
+
+  /**
+   * Disables the form ('' as the path) or a field or group (its path) for a reason, or enables it again (`undefined`
+   * or empty): the form draws its controls disabled and says the reason, readable by assistive tech. Rows under a
+   * disabled group are disabled with it.
+   */
+  disable(path: string, reason: string | undefined): void {
+    const current = this.#disabled.value;
+    if ((current[path] ?? '') === (reason ?? '')) return;
+    const next = { ...current };
+    if (reason) next[path] = reason;
+    else delete next[path];
+    this.#disabled.set(next);
+  }
+
+  /** What disables the row at a path (its own reason, else the nearest ancestor's, else the form's), told when it changes. */
+  disabledBy(path: string): ReadonlyState<DisabledBy | undefined> {
+    let by = this.#disabledBy.get(path);
+    if (!by) {
+      by = derive(
+        this.#disabled,
+        (d): DisabledBy | undefined => {
+          for (let p = path; ; p = p.slice(0, Math.max(p.lastIndexOf('/'), p.lastIndexOf(':')))) {
+            if (d[p]) return { path: p, reason: d[p] };
+            if (!p) return undefined;
+          }
+        },
+        (a, b) => a?.path === b?.path && a?.reason === b?.reason,
+      );
+      this.#disabledBy.set(path, by);
+    }
+    return by;
   }
 
   /**

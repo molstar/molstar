@@ -8,7 +8,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Child, effect, For, Show, setAttr, setText, watch } from '../../dom/index.js';
+import { type Child, effect, For, Show, setAttr, setText, uniqueId, watch } from '../../dom/index.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
 import { state } from '../../state.js';
 import { Button } from '../button/button.js';
@@ -151,7 +151,12 @@ function ObjectListItem(props: {
           });
           return (
             <Nested level={props.level + 1}>
-              <FormRows form={form} level={props.level + 1} labels={props.labels} options={props.options} />
+              <FormRows
+                form={form}
+                level={props.level + 1}
+                labels={props.labels}
+                options={{ ...props.options, formId: uniqueId('msui-form') }}
+              />
             </Nested>
           );
         }}

@@ -136,3 +136,29 @@ export const Changed = render(() => (
     form_={{ changes: true }}
   />
 ));
+
+/**
+ * Disabled, with its reason (`ParamsFormModel.disable`): the first form has one field disabled (a line under it says
+ * why; its controls are described by it), the second a group (its rows go with it), the third the whole form (one line
+ * at its top, "Loading…").
+ */
+export const Disabled = render(() => {
+  const params = {
+    name: PD.Text('Chain A', { label: 'Name' }),
+    quality: PD.Select('auto', PD.arrayToOptions(['auto', 'high']), { label: 'Quality' }),
+    detail: PD.Group({ level: PD.Numeric(2, { min: 0, max: 4, step: 1 }) }, { isExpanded: true }),
+  };
+  const field = new ParamsFormModel(params);
+  field.disable('name', 'The name is taken from the file.');
+  const group = new ParamsFormModel(params);
+  group.disable('detail', 'Detail follows the quality.');
+  const whole = new ParamsFormModel(params);
+  whole.disable('', 'Loading…');
+  return (
+    <div style="display: grid; gap: var(--msui-space-4);">
+      <Demo form={field} />
+      <Demo form={group} />
+      <Demo form={whole} />
+    </div>
+  );
+});

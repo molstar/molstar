@@ -1,11 +1,12 @@
 /** @jsxImportSource @molstar/ui/dom */ /** * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info. * * @author David Sehnal <david.sehnal@gmail.com> */
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { Show, uniqueId } from '../../dom/index.js';
 import type { ParamsFormModel } from '../../forms/params-form.js';
 import { classes } from './_generated/params-form.module.css.js';
 import type { FieldBinding } from './field-binding.js';
 import { DefaultParamsFormLabels, type ParamsFormLabels } from './labels.js';
 import type { ParamsEditors } from './params-editors.js';
-import type { FormOptions } from './params-place.js';
+import { disabledId, type FormOptions } from './params-place.js';
 import { FormRows } from './params-rows.js';
 import { type ParamsSearch } from './params-search.js';
 
@@ -73,13 +74,29 @@ export function ParamsForm(props: {
     describe: props.describe,
     elsewhere: props.elsewhere,
     changes: props.changes,
+    formId: uniqueId('msui-form'),
   };
   const search = props.search;
   // The words the search leaves to the form's rows: folds open while any are left (a scope that took them all: none).
   const filter = search && derive(search, (s) => s?.query ?? '');
   return (
     <div class={classes.form}>
+      <FormDisabled form={props.form} formId={options.formId} />
       <FormRows form={props.form} filter={filter} search={search} level={0} labels={labels} options={options} />
     </div>
+  );
+}
+
+/** The reason the whole form is disabled (`ParamsFormModel.disable('', reason)`): one line at its top, while it is. */
+function FormDisabled(props: { form: ParamsFormModel<any>; formId: string }) {
+  const reason = derive(props.form.disabledBy(''), (d) => d?.reason);
+  return (
+    <Show when={reason}>
+      {(text) => (
+        <div class={classes.formNote} id={disabledId(props.formId, '')}>
+          {text}
+        </div>
+      )}
+    </Show>
   );
 }

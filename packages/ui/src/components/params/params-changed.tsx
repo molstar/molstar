@@ -27,7 +27,7 @@ export function ChangedMark(props: { place: Place; label: string }) {
           data-tip={place.labels.useDefault}
           onClick={(e) => {
             e.stopPropagation();
-            place.form.useDefault(path);
+            if (!place.form.disabledBy(path).value) place.form.useDefault(path);
           }}
         />
       )}

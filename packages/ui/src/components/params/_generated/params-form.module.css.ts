@@ -17,6 +17,7 @@ export const classes = {
   'expand': 'msui-params-params-form-expand',
   'field': 'msui-params-params-form-field',
   'fieldError': 'msui-params-params-form-fieldError',
+  'fieldNote': 'msui-params-params-form-fieldNote',
   'fields': 'msui-params-params-form-fields',
   'file': 'msui-params-params-form-file',
   'fileClear': 'msui-params-params-form-fileClear',
@@ -25,6 +26,7 @@ export const classes = {
   'fold': 'msui-params-params-form-fold',
   'foldHeader': 'msui-params-params-form-foldHeader',
   'form': 'msui-params-params-form-form',
+  'formNote': 'msui-params-params-form-formNote',
   'input': 'msui-params-params-form-input',
   'item': 'msui-params-params-form-item',
   'itemAction': 'msui-params-params-form-itemAction',
@@ -565,6 +567,35 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   &:focus-visible {
     outline: 2px solid var(--msui-focus);
   }
+}
+
+.msui-params-params-form-field > .msui-params-params-form-fieldNote {
+  margin-block: 0 var(--msui-space-1);
+  padding-inline: var(--msui-control-inset);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  grid-column: 2;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-params-params-form-formNote {
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  grid-column: 1 / -1;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-params-params-form-field[data-disabled] .msui-params-params-form-control {
+  opacity: .5;
 }
 }
 `);

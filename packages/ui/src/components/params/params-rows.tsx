@@ -19,7 +19,17 @@ import { ChangedMark } from './params-changed.js';
 import type { ParamEditor, ParamEditorContext } from './params-editors.js';
 import { ColorRow, control, Toggle, Unclaimed } from './params-fields.js';
 import { Collapsible, ExpandButton, PresetsRow, ScriptControl, SelectRow } from './params-folds.js';
-import { at, type FormOptions, hasRows, labelOf, Nested, type Place, searching } from './params-place.js';
+import {
+  at,
+  describeBy,
+  disabledId,
+  type FormOptions,
+  hasRows,
+  labelOf,
+  Nested,
+  type Place,
+  searching,
+} from './params-place.js';
 import { type ParamsSearch, searchRest } from './params-search.js';
 import { ObjectListRow } from './params-list.js';
 import { PresetsButton, presetIndex } from './presets.js';
@@ -215,28 +225,33 @@ function ParamRow(props: {
     const labelId = uniqueId('msui-field');
     const { head, block } = rowHead(label, labelId);
     const drawn = drawEditor(editor, { name, path: formPath, label, labelId, param, binding, labels: place.labels });
-    if (drawn != null) return withError(wrapper(<Row head={head}>{drawn}</Row>, block), place, labelId);
+    if (drawn != null)
+      return withDisabled(withError(wrapper(<Row head={head}>{drawn}</Row>, block), place, labelId), place);
   }
   // A group or a choice passes down the words its label and description do not match (as the search's walk): all of
   // them matched, all of its rows show.
   const inner = filter && derive(filter, (q) => searchRest(param.description ?? '', searchRest(label, q)));
   if (param.type === 'group') {
-    return wrapper(
-      <GroupControl
-        label={label}
-        param={param}
-        binding={binding}
-        filter={inner}
-        force={searching(filter)}
-        place={place}
-      />,
+    return withDisabled(
+      wrapper(
+        <GroupControl
+          label={label}
+          param={param}
+          binding={binding}
+          filter={inner}
+          force={searching(filter)}
+          place={place}
+        />,
+      ),
+      place,
+      false,
     );
   }
   // Its help (a description, a legend; for a theme choice, the chosen theme's): a ? after the label, opening under the
   // row. The label's text has an id: the row's control is labelled by it (every field has a name).
   const labelId = uniqueId('msui-field');
   const { head, block } = rowHead(label, labelId);
-  const wrap = (row: Child) => withError(wrapper(row, block), place, labelId);
+  const wrap = (row: Child) => withDisabled(withError(wrapper(row, block), place, labelId), place);
   switch (param.type) {
     case 'mapped':
       return wrap(
@@ -329,6 +344,49 @@ function ParamRow(props: {
 }
 
 /**
+ * A row disabled (`ParamsFormModel.disable`: its own, a group's above it, the form's): its controls disabled, the row
+ * marked (`data-disabled`), and the reason in a line under the row that disabled it, which every control it disables is
+ * described by (`aria-describedby`). A group's (`controls` false) leaves its rows to theirs: each is disabled by it.
+ */
+function withDisabled(el: HTMLElement, place: Place, controls = true): HTMLElement {
+  const path = place.path.slice(1);
+  const by = place.form.disabledBy(path);
+  const formId = place.options.formId;
+  let line: HTMLElement | undefined;
+  let text: Text | undefined;
+  let described: string | undefined;
+  watch([by], () => {
+    const d = by.value;
+    const own = d && d.path === path ? d : undefined;
+    if (own && !line) {
+      text = document.createTextNode('');
+      line = (
+        <div class={classes.fieldNote} id={disabledId(formId, path)}>
+          {text}
+        </div>
+      ) as HTMLElement;
+      el.firstElementChild?.after(line);
+    }
+    if (line && text) {
+      setText(text, own?.reason ?? '');
+      setAttr(line, 'hidden', !own);
+    }
+    setAttr(el, 'data-disabled', !!d);
+    if (!controls) return;
+    const next = d && disabledId(formId, d.path);
+    for (const c of el.querySelectorAll<HTMLButtonElement>(
+      `.${classes.control} :is(button, input, textarea, select)`,
+    )) {
+      c.disabled = !!d;
+      describeBy(c, described, false);
+      describeBy(c, next, true);
+    }
+    described = next;
+  });
+  return el;
+}
+
+/**
  * A field's error (visual-language B9; `ParamsFormModel.setError`, by the row's path): one line under its row, and its
  * control (what the label names) `aria-invalid` and described by that line. The line is made at the first error.
  */
@@ -343,7 +401,7 @@ function withError(el: HTMLElement, place: Place, labelId: string): HTMLElement 
     const message = error.value;
     for (const c of el.querySelectorAll(`[aria-labelledby~="${labelId}"]`)) {
       setAttr(c, 'aria-invalid', message ? 'true' : undefined);
-      setAttr(c, 'aria-describedby', message && line ? line.id : undefined);
+      describeBy(c, line?.id, !!message);
     }
   };
   onCleanup(() => observer?.disconnect());

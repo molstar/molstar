@@ -32,6 +32,8 @@ export interface Place {
 
 /** The host's say over a form's rows (`ParamsForm`'s props, by their path in the form: `group/name`). */
 export interface FormOptions {
+  /** The id of this form's views: what a disabled row's controls are described by is made from it. */
+  formId: string;
   /** Units of numbers by their param's name, at any depth. */
   units?: { readonly [name: string]: string };
   /** The editors that replace a row's control. */
@@ -70,4 +72,16 @@ export function searching(filter?: ReadonlyState<string>): ReadonlyState<boolean
 
 export function labelOf(name: string, param: PD.Any): string {
   return param.label || camelCaseToWords(name);
+}
+
+/** The id of the line that says why the form or the row at `path` is disabled. */
+export const disabledId = (formId: string, path: string) => `${formId}-disabled-${path.replace(/\W/g, '_')}`;
+
+/** Adds or removes an id from an element's `aria-describedby`. */
+export function describeBy(el: Element, id: string | undefined, on: boolean) {
+  if (!id) return;
+  const ids = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter((i) => i && i !== id);
+  if (on) ids.push(id);
+  if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+  else el.removeAttribute('aria-describedby');
 }

@@ -604,3 +604,35 @@
     outline: 2px solid var(--msui-focus);
   }
 }
+
+/* Why a row is disabled: one line under it, muted, at the value column. */
+.field > .fieldNote {
+  grid-column: 2;
+  margin-block: 0 var(--msui-space-1);
+  padding-inline: var(--msui-control-inset);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* Why the whole form is disabled: a line at its top. */
+.formNote {
+  grid-column: 1 / -1;
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* A disabled row's controls are quiet; the label stays readable. */
+.field[data-disabled] .control {
+  opacity: 0.5;
+}
