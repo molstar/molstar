@@ -19,7 +19,13 @@ import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/u
 import { ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StatusModel } from '@molstar/ui/status/status-model';
-import type { CanvasHost, StructPlugin, StructResult, StructView } from '@molstar/struct-plugin';
+import {
+  type CanvasHost,
+  codedError,
+  type StructPlugin,
+  type StructResult,
+  type StructView,
+} from '@molstar/struct-plugin';
 import { viewerExtension } from './commands.js';
 import { LayoutKeeper } from './layout.js';
 import { StagePanes } from './panes.js';
@@ -90,6 +96,9 @@ export async function createStructViewer(
   options: StructViewerOptions = {},
 ): Promise<StructViewer> {
   const places = resolvePlaces(spec);
+  // one viewer a plugin: its `view.*` commands and its layout store are the viewer's
+  if (plugin.extensions.list.value.some((e) => e.id === 'viewer'))
+    throw codedError('struct.viewer.plugin-taken', 'The plugin has a viewer already: dispose it first.');
   const undo: (() => void | Promise<void>)[] = [];
   const disposeAll = async () => {
     for (const u of undo.reverse()) await u();
@@ -276,7 +285,6 @@ export async function createStructViewer(
           shell={shell}
           main={main}
           busy={bridge.busy}
-          railToggle={!embedded || undefined}
           onDropFiles={(files) => void dropFiles(plugin, files)}
         />
       ),

@@ -44,6 +44,8 @@ host of the plugin like any other; what it needs that the root lacks is the plug
   `[data-struct-viewer]`, a UI root); Home at start when nothing is loaded and not embedded; the canvas attached when
   `options.canvasHost` is given and the plugin has no view. **Disposal** runs it backwards, writing the pending layout
   first. A creation that fails half way disposes what it made, then rejects (EC-241).
+- **One viewer a plugin**: a second fails creation, `struct.viewer.plugin-taken` (its `view.*` and its layout store are
+  the first's).
 - **Over any plugin**: a toolbar part whose `command` is not composed is not made; the minimal plugin gets the shell
   with what it has.
 
@@ -57,10 +59,18 @@ host of the plugin like any other; what it needs that the root lacks is the plug
   `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.next-theme`; effect
   `view`, never a step). They are the page's: the viewer mounts them on its plugin as the `viewer` extension and removes
   them with itself, so a headless plugin has none. A view is named by its part id or its last segment (`scene`); an
-  unknown one fails `struct.viewer.unknown-view`. Why: a host's rail, a key and ours do the same.
-- **Stage panes** (`stage-pane` parts, F-SHELL-17): a card in the panel's place (persistent); `view.pop-out` floats it
-  at the stage's top right, `stagePane.floating` (420 × 480, 12 px in), or at the box the person left it; `view.dock`
-  puts it back. Not a pane: `struct.viewer.not-a-pane`.
+  unknown one fails `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them.
+  Why: a host's rail, a key and ours do the same.
+- **Stage panes** (`stage-pane` parts, `panes.tsx`, F-SHELL-17): a card in the panel's place (persistent) or a window
+  over the canvas. `view.open` opens one where the person left it (the kept place: floating stays floating), else at
+  `stagePane.open`; `view.pop-out` floats it at its kept box, else at the stage's top right, `stagePane.floating` (420 ×
+  480, 12 px in); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out and Back to the panel
+  (docked; Back closes the pane, the panel shows), Dock (floating). One open pane shows its title only; two or more a
+  `Segmented` of their names over the body (never a second tab strip), switching keeps the others open, the list emptied
+  when none shows. Not a pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
+- **The rail's corner** (`rail-item` parts): an item with `corner` is the rail's last button in the shell's bottom-right
+  corner, kept when the rail runs short: the command menu's place, filled by MENU (`core.rail.commands`); other items
+  sit under the foot (the Theme item's place).
 - **The kept layout** (`LayoutKeeper`): the shell's `save()` and each pane's place (docked or floating, its box) in the
   plugin's `layout` store, written by `settings.set` 150 ms after the last change; read back at creation (restored
   before the parts register, so they land where the person left them). Embedded keeps nothing (F-SHELL-10). Never in a
@@ -77,12 +87,13 @@ host of the plugin like any other; what it needs that the root lacks is the plug
   width. The default pill: Select (its level as a badge and menu), Reset camera (Orient), Expand (Fullscreen, greyed
   with the page's reason), Canvas settings, More: Export.
 - **The bottom row** (`StageModel.row`): the selection bar's and the trajectory chip's slots, the newest nearest the
-  toolbar; none built in yet.
+  toolbar; none built in yet. `@molstar/ui`'s `StatusChips` are not used: the chips views.md names are these slots. The
+  status line is one, unscoped: the stage is one pane (a pane's status scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log), a refusal (a warning), a cancelled run
-  ("Cancelled … · nothing changed"); the viewer's own `view.*` say nothing. Running root tasks past
-  `config.reporting.tasks.showAfterMs`, with progress and Cancel (`plugin.models.tasks.cancel`). The busy overlay
-  (F-SHELL-12): the export's tiles, its Cancel the running task's.
+  ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show. Running root tasks
+  past `config.reporting.tasks.showAfterMs`, with progress and Cancel (`plugin.models.tasks.cancel`). The busy overlay
+  (F-SHELL-12): the export's tiles, its Cancel the running root task's, following the task list.
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`.
@@ -110,8 +121,9 @@ page's, and `@molstar/graphics` is the viewer's only for it (packages.md).
   `data-msui-theme`; the spec's until the person picks one (the rail's Theme menu, `view.next-theme`), then kept in the
   `layout` store (`theme`). The canvas is not themed: its chrome follows its own color (F-SHELL-14).
 - **Isolation** (F-THEME-2): the viewer's CSS (`ViewerCss`) is in `@molstar/ui`'s cascade layers (`msui.components`),
-  every rule under `[data-struct-viewer]`; registered with the UI's styles and adopted by the root's document or shadow
-  root. Why: a host's unlayered styles win, and another Mol\* UI on the page is untouched.
+  every rule under `[data-struct-viewer]`; registered with the UI's styles and adopted by the document or shadow root
+  the viewer is connected in, when it is (a hidden `struct-viewer-styles` element), never as a `<style>` in the host's
+  tree. Why: a host's unlayered styles win, and another Mol\* UI on the page is untouched.
 
 ## Visual language
 

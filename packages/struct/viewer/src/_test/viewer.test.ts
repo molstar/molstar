@@ -99,6 +99,21 @@ describe('createStructViewer', () => {
     expect(() => resolvePlaces({ ...d, cards: ['...', '...'] })).toThrow(/more than once/);
   });
 
+  it('a second viewer over one plugin fails with its code, the first untouched', async () => {
+    const a = host();
+    const first = await createStructViewer(plugin, a);
+    const b = host();
+    try {
+      await expect(createStructViewer(plugin, b)).rejects.toMatchObject({ code: 'struct.viewer.plugin-taken' });
+      expect(b.childElementCount).toBe(0);
+      expect(plugin.commands.get('view.open')).toBeDefined();
+    } finally {
+      await first.dispose();
+      a.remove();
+      b.remove();
+    }
+  });
+
   it('works over the minimal plugin: what it lacks is not shown', async () => {
     const minimal = await testStructPlugin();
     const el = host();
