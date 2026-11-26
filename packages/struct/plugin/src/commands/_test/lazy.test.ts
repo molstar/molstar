@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Lazy commands (plugin › Commands › Lazy): the stub is the definition, the chunk gives runs by id.
+// Lazy commands (plugin › Commands › Lazy): ui's lazy runs (commands §4.2.1) with the plugin's codes.
 
 import { describe, expect, it, vi } from 'vitest';
 import type { StructCommandContext } from '../types.js';
@@ -49,5 +49,12 @@ describe('lazyCommands', () => {
     resolve({});
     await expect(pending).rejects.toMatchObject({ code: 'struct.plugin.disposed' });
     expect(make).not.toHaveBeenCalled();
+  });
+
+  it('a failed load is struct.data.chunk-failed, and the next run loads again', async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({});
+    const [a] = lazyCommands([stub('x.a')], load, () => ({ 'x.a': async () => ({ data: 1 }) }));
+    await expect(run(a)).rejects.toMatchObject({ code: 'struct.data.chunk-failed' });
+    expect((await run(a)).data).toBe(1);
   });
 });

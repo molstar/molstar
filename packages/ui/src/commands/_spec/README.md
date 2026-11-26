@@ -8,6 +8,7 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 | ---------------------- | ------------------------------------------------------------------------------------------- |
 | `types.ts`             | `CommandDefinition`, groups, presets, results and outcomes, the ports (formats, preview, …) |
 | `registry.ts`          | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
+| `lazy-runs.ts`         | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
 | `query.ts`, `match.ts` | what typed text matches (§4.3), fuzzy scoring                                               |
 | `manager.ts`           | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
 | `run-queue.ts`         | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
@@ -200,6 +201,21 @@ holds `want()` while shown and derives with `registered`). One make's swaps, eve
 (`batch`): one made later reads the commands of one made before it, so a make derived from the lists (a menu's groups)
 settles in that change. `make` returning `undefined` keeps what was made; one that throws is logged, and the next change
 tries again. An unbound key makes nothing (`handleKey` runs at every keystroke).
+
+#### 4.2.1 Lazy runs
+
+`lazyRuns(stubs, load, make, { alive?, error? })` (`lazy-runs.ts`): a command whole but its `run` (the stub: id, title,
+params, `when`, `check`, a host's own fields: the one definition, listed, keyed and checked before anything loads), and a
+chunk that gives the runs by id. Generic over the definition (`CommandDefinition` or a host's own with a `run`).
+
+- **The first run loads** `load()` and keeps it; runs at once share one load; a failed load is not kept, so the next run
+  loads again. `make(chunk)` gives the runs once.
+- **Failures are errors with a code**, so a run's outcome carries it (§4.6): `load-failed`, `missing-run` (an id the
+  chunk lacks: never a `TypeError`), `disposed` (`alive()` false when the load settled: nothing is made over a gone
+  owner). The default error's code is `commands.lazy.<failure>`; a host passes `error(failure, { id, cause })` for its
+  own codes.
+- Why in ui: any app's rarely run commands cost the bundle their definitions only, and a stub never disagrees with its
+  code. Not §4.2's lazy commands: those are lists made from data; these are code loaded once.
 
 ### 4.3 Query
 
