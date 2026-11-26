@@ -169,14 +169,19 @@ describe('the files (viewer › Export › Session & state, Upload, Models)', ()
   });
 });
 
+/** The Export tab open (each test opens it: files' tests share their order only by shuffle's chance). */
+async function openTab() {
+  await loadExportPanel();
+  expect((await plugin.commands.run('view.export', {})).ok).toBe(true);
+  // the tab's view asked for the chunk when it mounted: awaiting it again lands after its mount (not a race)
+  await microtasks();
+  await loadExportPanel();
+  flush();
+}
+
 describe('the Export tab (viewer › Export)', () => {
   it('its sections in order; the preview with Auto-crop; the footer’s line, Copy and Download; a drag draws a crop', async () => {
-    await loadExportPanel();
-    expect((await plugin.commands.run('view.export', {})).ok).toBe(true);
-    // the tab's view asked for the chunk when it mounted: awaiting it again lands after its mount (not a race)
-    await microtasks();
-    await loadExportPanel();
-    flush();
+    await openTab();
     const panel = el.querySelector<HTMLElement>('[data-section="image"]')!.parentElement!;
     expect([...panel.querySelectorAll(':scope > [data-section]')].map((s) => s.getAttribute('data-section'))).toEqual([
       'image',
@@ -209,6 +214,7 @@ describe('the Export tab (viewer › Export)', () => {
   });
 
   it('Upload greyed with the reason; Geometry says why it is not here', async () => {
+    await openTab();
     const upload = el.querySelector<HTMLElement>('[data-section="upload"]')!;
     upload.querySelector<HTMLButtonElement>('button')!.click();
     flush();
