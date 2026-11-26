@@ -112,7 +112,7 @@ export function propsOfLook(look: CanvasLookPatch, now: Canvas3DProps): PartialC
   }
   if (clipping) {
     const c: Record<string, unknown> = {};
-    for (const k of ['radius', 'far', 'minNear'] as const) if (clipping[k] !== undefined) c[k] = clipping[k];
+    for (const k of ['radius', 'near', 'far', 'minNear'] as const) if (clipping[k] !== undefined) c[k] = clipping[k];
     if (Object.keys(c).length) out.cameraClipping = { ...now.cameraClipping, ...c };
     if (clipping.radiusFactor !== undefined) out.sceneRadiusFactor = clipping.radiusFactor;
     const g = mappedOf(clipping.ghost as LookEffect, now.clipGhost as Mapped, onDefaults(Canvas3DParams.clipGhost));

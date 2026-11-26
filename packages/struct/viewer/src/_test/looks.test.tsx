@@ -127,6 +127,7 @@ const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'varia
   'lighting.dof': ['depthOfField', 'depthOfField', 'same'],
   'lighting.fog': ['fog', 'fog', 'same'],
   'clipping.radius': ['clipping', 'radius', 'same'],
+  'clipping.near': ['clipping', 'near', 'same'],
   'clipping.far': ['clipping', 'far', 'same'],
   'clipping.minNear': ['clipping', 'minNear', 'same'],
   layout: { not: "the shell's (which panels show)" },

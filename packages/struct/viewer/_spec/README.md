@@ -506,8 +506,9 @@ parts. Each look section is the one form over the engine's params (`canvasLookPa
 device): an edit runs `canvas.set` with its section's patch (a press a gesture: a drag one step); the device's is
 `settings.set { area: 'device' }` per key. The forms follow the look and the device when they change elsewhere (an
 undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5's `SimpleSettingsParams` from its
-source): its look items are the engine's own params, the device's v5's groups; the trackball's spin is the device's (and
-the toolbar's Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
+source): its look items are the engine's own params (Clipping's Near beside Far, the engine's `cameraClipping.near`),
+the device's v5's groups; the trackball's spin is the device's (and the toolbar's Spin), the layout the shell's. The
+shell's card chrome holds its title, Close and Back.
 
 ## Export
 
