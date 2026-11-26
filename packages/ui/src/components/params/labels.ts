@@ -40,6 +40,17 @@ export interface ParamsFormLabels {
   readonly axis: (label: string | undefined, axis: string) => string;
   /** An interval's end. */
   readonly intervalEnd: (label: string | undefined, end: 'from' | 'to') => string;
+  /** A page's way back: to the form, or to the page it was opened from (a group's title). */
+  readonly back: string;
+  readonly backTo: (title: string) => string;
+  /** A fold's head: how many of its params differ from their defaults. */
+  readonly changed: (count: number) => string;
+  /** A changed row's mark: puts the row back to its default. */
+  readonly useDefault: string;
+  readonly useDefaultOf: (label: string) => string;
+  /** A param no editor claims: its value read-only, and the button to where a command or node edits it (EC-248). */
+  readonly openWhereItLives: string;
+  readonly openWhereItLivesOf: (label: string) => string;
   /** A line graph's points, and its editor's hint. */
   readonly points: (count: number) => string;
   readonly graphHint: string;
@@ -66,6 +77,13 @@ export const DefaultParamsFormLabels: ParamsFormLabels = {
   matrixCell: (label, row, column) => `${label}, row ${row}, column ${column}`,
   axis: (label, axis) => (label ? `${label} ${axis}` : axis),
   intervalEnd: (label, end) => `${label ? `${label} ` : ''}${end}`,
+  back: 'Back',
+  backTo: (title) => `Back to ${title}`,
+  changed: (n) => `${n} changed`,
+  useDefault: 'Use default',
+  useDefaultOf: (label) => `Use default for ${label}`,
+  openWhereItLives: 'Open where it lives',
+  openWhereItLivesOf: (label) => `Open where ${label} lives`,
   points: (n) => `${n} points`,
   graphHint: 'Drag a point · click to add · double-click to remove',
 };

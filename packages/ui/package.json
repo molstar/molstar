@@ -143,6 +143,11 @@
       "types": "./lib/components/params/number-input.d.ts",
       "import": "./lib/components/params/number-input.js"
     },
+    "./components/params/number-field": {
+      "molstar-src": "./src/components/params/number-field.tsx",
+      "types": "./lib/components/params/number-field.d.ts",
+      "import": "./lib/components/params/number-field.js"
+    },
     "./components/params/params-form": {
       "molstar-src": "./src/components/params/params-form.tsx",
       "types": "./lib/components/params/params-form.d.ts",
@@ -153,6 +158,13 @@
       "types": "./lib/components/params/presets.d.ts",
       "import": "./lib/components/params/presets.js"
     },
+    "./components/params/params-changed": null,
+    "./components/params/params-fields": null,
+    "./components/params/params-folds": null,
+    "./components/params/params-list": null,
+    "./components/params/params-place": null,
+    "./components/params/params-row-wrap": null,
+    "./components/params/params-rows": null,
     "./components/playback/playback": {
       "molstar-src": "./src/components/playback/playback.tsx",
       "types": "./lib/components/playback/playback.d.ts",
