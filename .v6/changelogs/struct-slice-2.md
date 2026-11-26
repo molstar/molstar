@@ -1,3 +1,4 @@
 ## Struct\*: the default UI
 
 - `@molstar/ui` params form: an editor registry (type, format, provider), a row for params no editor claims ("Open where it lives"), "N changed" and a changed mark with Use default, disabled forms and fields with a reason, paging past two levels, a select's choices filtered by the host (`choiceWhen`, no row when none applies), and `NumberField` (a number with its unit outside a form).
+- Struct\*: `@molstar/struct-plugin` exports every name a host writes: stock formats, representations and presets, behavior, scene, session, security and image types, and ports. The default spec, the optional features and their types move to `@molstar/struct-plugin/default` (with `readLink`). New entries: `/loci` (`toLoci`, a map per structure) and `/session-io` (`sessionCodecs`, `translateV5`). The minimal spec no longer includes snapshots.
