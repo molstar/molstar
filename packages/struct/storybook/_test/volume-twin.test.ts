@@ -12,6 +12,14 @@ import { createRealPlugin, type RealPlugin } from '../src/_stories/support/real-
 // The twin of the Volume mock's real stories: the same composition, the model alone (it is DOM-free), its map loaded by
 // `data.load-volume` from the committed fixture.
 
+/** Waits on the model's own state (it follows the plugin once each command and its read are done), never a sleep. */
+async function until(done: () => boolean) {
+  for (let i = 0; i < 200 && !done(); i++) {
+    await real.plugin.settle();
+    await Promise.resolve();
+  }
+}
+
 let real: RealPlugin;
 let m: VolumeMock;
 beforeAll(async () => {
@@ -51,14 +59,12 @@ describe('the Volume mock on the real plugin', () => {
   it('adds and removes a representation through the plugin', async () => {
     const n = m.reprs.value.length;
     m.run('volume.set-representation', { volume: m.volumes.value[0].id, type: 'slice' });
-    await new Promise((r) => setTimeout(r, 200));
-    await real.plugin.settle();
+    await until(() => m.reprs.value.length === n + 1);
     expect(m.reprs.value).toHaveLength(n + 1);
     const added = m.reprs.value[n];
     expect(added.type).toBe('slice');
     m.run('volume.remove', { node: added.id });
-    await real.plugin.settle();
-    await new Promise((r) => setTimeout(r, 100));
+    await until(() => m.reprs.value.length === n);
     expect(m.reprs.value).toHaveLength(n);
   });
 });

@@ -40,7 +40,12 @@ const shellStory = (
         const r = await createRealPlugin();
         if (gone) return void r.dispose();
         made = r;
-        if (!options.empty) await r.loadFixture('1cbs_full.bcif');
+        if (!options.empty) {
+          await r.loadFixture('1cbs_full.bcif');
+          // two real steps, so the Snapshots view lists the plugin's own
+          await r.surface.commands.run('snapshot.add', { title: 'Overview' });
+          await r.surface.commands.run('snapshot.add', { title: 'The ligand' });
+        }
         if (!gone) real.set(r);
       })();
       return (
