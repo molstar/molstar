@@ -1587,11 +1587,12 @@ pick (the measure tool's, a plot's) and a host's ask the same pass the pointer d
 2D surfaces light rows from both, each channel's color `config.interaction.channels.<name>.color` (unset: the theme's),
 a mark's tones `config.interaction.marks.tones`. **In 3D one highlight** (the engine has one mark): the channel of the
 highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40, measurement 35, search
-30, marks 10) draws it, every owner's marks together, written to the engine's highlight manager once a microtask
-(however many changes came; a settle source while pending) and only when what wins changed: its kind, name and version,
-or the scene (an engine update redraws, an undo and a redo too). The comparison reads numbers and names; a hover's pick
-goes to the engine as it gave it, with the hover level as the highlight's granularity (the engine makes the level's
-atoms). Selection is not a channel (plugin › Selection).
+30, marks 10) draws it, every owner's marks together, written to the engine's highlight manager (drawn on the attached
+canvas through the bridge's mark provider, plugin › Engine bridge) once a microtask (however many changes came; a settle
+source while pending) and only when what wins changed: its kind, name and version, or the scene (an engine update
+redraws, an undo and a redo too). The comparison reads numbers and names; a hover's pick goes to the engine as it gave
+it, with the hover level as the highlight's granularity (the engine makes the level's atoms). Selection is not a channel
+(plugin › Selection).
 
 ### Granularity
 
