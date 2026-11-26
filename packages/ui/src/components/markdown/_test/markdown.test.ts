@@ -41,6 +41,38 @@ describe('Markdown', () => {
   });
 });
 
+describe('button links', () => {
+  it('[[label]](!cmd) is a button-styled link the host runs; [label](!cmd) is unchanged', () => {
+    const calls: string[] = [];
+    const host: MarkdownHost = {
+      link: (href) => (href.startsWith('!') ? (e) => calls.push(`${href} ${e}`) : undefined),
+    };
+    const el = Markdown({
+      source: 'Go\n\n[[**⏵ Play**]](!play-snapshots) [[Stop]](!stop-animation) and [plain](!next-snapshot=1)',
+      host,
+    });
+    expect(el.textContent).not.toContain('](');
+    expect(el.textContent).not.toContain('[');
+    const [play, stop, plain] = [...el.querySelectorAll('a')];
+    expect(play.textContent).toBe('⏵ Play');
+    expect(play.querySelector('strong')).not.toBeNull();
+    expect(play.className).toBe(stop.className);
+    expect(play.className).not.toBe('');
+    expect(plain.className).toBe('');
+    play.click();
+    stop.click();
+    plain.click();
+    expect(calls).toEqual(['!play-snapshots click', '!stop-animation click', '!next-snapshot=1 click']);
+  });
+
+  it('a button link to a non-command goes to onLink like a link', () => {
+    const links: string[] = [];
+    const el = Markdown({ source: '[[Go]](#key)', onLink: (h) => links.push(h) });
+    el.querySelector('a')!.click();
+    expect(links).toEqual(['#key']);
+  });
+});
+
 describe('emphasis', () => {
   it('holds links and code: a command link in bold goes to the host', () => {
     const calls: string[] = [];
