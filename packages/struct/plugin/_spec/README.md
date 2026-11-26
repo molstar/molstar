@@ -1559,7 +1559,9 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
   surface's (none once it leaves). A hover is one object per surface, its `target`, `lines` and `label` made when read
   and kept until the next change; the state is told on each change with the same object. A canvas move is compared with
   the current one at the hover level by indices (structure, unit or model, residue or atom index), so a move within the
-  residue changes nothing. A pick's target is exact atoms (`bundle`, `structureHash`) of its structure's scene ref.
+  residue changes nothing. A bond is keyed by its first bond's two atoms and, once it changed, taken as its atoms (v5's
+  conversion; a click's too); a shape or a volume under the pointer is no hover yet. A pick's target is exact atoms
+  (`bundle`, `structureHash`) of its structure's scene ref.
 - **Order**: the state first, then `current`, then the `hover` channel, then the event (plugin › Events).
 - **One set of lines a hover**: the event and the state share the slot's lines while it holds that hover, so a provider
   runs once a hover, however many read it (the budget counts hovers, not reads).

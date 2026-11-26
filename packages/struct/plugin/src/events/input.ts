@@ -10,6 +10,7 @@
 // two clicks, then the double's binding (`config.events.doubleClick`; `wait` times on the clock port and is a settle
 // source while it waits). Hover goes to the one registered hover sink (the hover feature's) when composed.
 
+import type { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { KeyInput } from '@molstar/core/util/input/input-observer';
 import { isClickMove } from '@molstar/core/util/input/click-slop';
@@ -24,7 +25,7 @@ import { isManualClock, type StructClock } from '../engine/ports.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { codeMessage } from '../reporting/codes.js';
 import type { StructIssue } from '../reporting/log.js';
-import { NoPick, type PickKey, pickTarget, samePick, writePickKey } from '../selection/pick.js';
+import { NoPick, type PickKey, pickAtoms, pickTarget, samePick, writePickKey } from '../selection/pick.js';
 import type { Granularity, Target } from '../selection/types.js';
 import type { ClickEvent, DragEvent, InteractionSurface } from './types.js';
 
@@ -420,6 +421,8 @@ function linkOf(repr: unknown): { link?: GestureLink } {
 }
 
 /** The engine's pick as the gesture's atoms: element atoms only (a shape, a volume, nothing: empty space). */
-function lociOf(loci: unknown): { loci?: StructureElement.Loci } {
-  return StructureElement.Loci.is(loci) && !StructureElement.Loci.isEmpty(loci) ? { loci } : {};
+function lociOf(loci: Loci): { loci?: StructureElement.Loci } {
+  // a bond's two atoms, as the hover's (v5's conversion)
+  const atoms = pickAtoms(loci);
+  return atoms ? { loci: atoms } : {};
 }

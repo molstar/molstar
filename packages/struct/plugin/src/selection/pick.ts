@@ -14,6 +14,7 @@ import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
+import { Bond } from '@molstar/model/model/structure/structure/unit/bonds';
 import type { PluginContext } from '@molstar/plugin/context';
 import { structureHash } from './reader.js';
 import type { Granularity, Ref, Target } from './types.js';
@@ -91,9 +92,39 @@ export interface PickKey {
   structure: Structure | undefined;
   owner: object | undefined;
   index: number;
+  /** A bond's other atom at the level (its index there), -1 for atoms: an atom and its bond differ. */
+  other: number;
 }
 
-export const NoPick = (): PickKey => ({ structure: undefined, owner: undefined, index: -1 });
+export const NoPick = (): PickKey => ({ structure: undefined, owner: undefined, index: -1, other: -1 });
+
+/** The index of `element` of `unit` at `g`, -1 where the level keys by its owner alone. */
+function levelIndex(unit: Unit, element: number, g: Granularity): number {
+  switch (g) {
+    case 'element':
+      return element;
+    case 'residue':
+    case 'secondary-structure':
+      return Unit.isAtomic(unit) ? unit.residueIndex[element] : element;
+    case 'chain':
+      return Unit.isAtomic(unit) ? unit.chainIndex[element] : -1;
+    default:
+      return -1;
+  }
+}
+
+function writeAt(key: PickKey, structure: Structure, unit: Unit, element: number, g: Granularity): void {
+  key.structure = structure;
+  key.owner = g === 'model' ? unit.model : g === 'structure' ? structure : unit;
+  key.index = levelIndex(unit, element, g);
+}
+
+function clearKey(key: PickKey): void {
+  key.structure = undefined;
+  key.owner = undefined;
+  key.index = -1;
+  key.other = -1;
+}
 
 /**
  * Writes the key of `loci`'s first atom at `g` into `key`; reads indices only. A coarse level (entity, operator) keys
@@ -101,44 +132,31 @@ export const NoPick = (): PickKey => ({ structure: undefined, owner: undefined, 
  */
 export function writePickKey(key: PickKey, loci: StructureElement.Loci | undefined, g: Granularity): void {
   const first = loci?.elements[0];
-  if (!loci || !first || OrderedSet.size(first.indices) === 0) {
-    key.structure = undefined;
-    key.owner = undefined;
-    key.index = -1;
-    return;
-  }
+  if (!loci || !first || OrderedSet.size(first.indices) === 0) return clearKey(key);
   const unit = first.unit;
   // the first atom: `min` (an ordered set's first), never `getAt`: its sum is a heap number in the optimized code
-  const element = unit.elements[OrderedSet.min(first.indices)];
-  key.structure = loci.structure;
-  switch (g) {
-    case 'element':
-      key.owner = unit;
-      key.index = element;
-      return;
-    case 'residue':
-    case 'secondary-structure':
-      key.owner = unit;
-      key.index = Unit.isAtomic(unit) ? unit.residueIndex[element] : element;
-      return;
-    case 'chain':
-      key.owner = unit;
-      key.index = Unit.isAtomic(unit) ? unit.chainIndex[element] : -1;
-      return;
-    case 'model':
-      key.owner = unit.model;
-      key.index = -1;
-      return;
-    case 'structure':
-      key.owner = loci.structure;
-      key.index = -1;
-      return;
-    default:
-      key.owner = unit;
-      key.index = -1;
-  }
+  writeAt(key, loci.structure, unit, unit.elements[OrderedSet.min(first.indices)], g);
+  key.other = -1;
+}
+
+/** Writes the key of a bond pick (its first bond's two atoms at `g`) into `key`; reads indices only. */
+export function writeBondKey(key: PickKey, loci: Bond.Loci, g: Granularity): void {
+  const b = loci.bonds[0];
+  if (!b) return clearKey(key);
+  writeAt(key, loci.structure, b.aUnit, b.aUnit.elements[b.aIndex], g);
+  key.other = levelIndex(b.bUnit, b.bUnit.elements[b.bIndex], g);
 }
 
 export function samePick(a: PickKey, b: PickKey): boolean {
-  return a.structure === b.structure && a.owner === b.owner && a.index === b.index;
+  return a.structure === b.structure && a.owner === b.owner && a.index === b.index && a.other === b.other;
+}
+
+/**
+ * The engine's pick as atoms (plugin › Interaction › Granularity): an element pick as is, a bond's as its two atoms
+ * (v5's conversion), else none (a shape, a volume). Makes the atoms of a bond: called when the pick changed.
+ */
+export function pickAtoms(loci: Loci): StructureElement.Loci | undefined {
+  if (StructureElement.Loci.is(loci)) return StructureElement.Loci.isEmpty(loci) ? undefined : loci;
+  if (Bond.isLoci(loci) && loci.bonds.length > 0) return Bond.toStructureElementLoci(loci);
+  return undefined;
 }

@@ -10,6 +10,8 @@ import { MarkerAction } from '@molstar/core/util/marker-action';
 import type { Representation } from '@molstar/graphics/repr/representation';
 import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { Unit } from '@molstar/model/model/structure/structure/unit';
+import { Bond } from '@molstar/model/model/structure/structure/unit/bonds';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { ModifiersKeys } from '@molstar/core/util/input/input-observer';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -70,6 +72,39 @@ describe('the canvas marks', () => {
     hover(p.engine, Leave);
     await p.settle();
     expect(marks.at(-1)?.[1]).toBe(MarkerAction.RemoveHighlight);
+  });
+
+  it('a hovered bond lights and labels its atoms at the hover level, as v5 converts it; a click takes them too', async () => {
+    const unit = component.units[0] as Unit.Atomic;
+    // a peptide bond: its two atoms in two residues
+    const { a, b } = unit.bonds;
+    let k = 0;
+    while (unit.residueIndex[unit.elements[a[k]]] === unit.residueIndex[unit.elements[b[k]]]) k++;
+    const ai = a[k] as StructureElement.UnitIndex;
+    const bi = b[k] as StructureElement.UnitIndex;
+    const bond = Bond.Loci(component, [
+      Bond.Location(component, unit, ai, component, unit, bi),
+      Bond.Location(component, unit, bi, component, unit, ai),
+    ]);
+    const atoms = Bond.toStructureElementLoci(bond);
+    hover(p.engine, { current: { loci: bond }, buttons: 0, button: 0, modifiers: ModifiersKeys.None });
+    await p.settle();
+    expect(same(last(MarkerAction.Highlight)?.loci, residueOf(atoms))).toBe(true);
+    const h = p.models.hover.current.value!;
+    expect(h.target?.structures).toEqual([p.structureRef]);
+    expect(p.plugin.targets.resolve(h.target!).count.residues).toBe(2);
+    expect(h.label).toContain('2 residues');
+    // its first atom alone is another hover (one residue)
+    hover(p.engine, {
+      current: { loci: atomLoci(component, ai) },
+      buttons: 0,
+      button: 0,
+      modifiers: ModifiersKeys.None,
+    });
+    expect(p.plugin.targets.resolve(p.models.hover.current.value!.target!).count.residues).toBe(1);
+    click(p.engine, bond as never);
+    await p.settle();
+    expect(clicks.at(-1)?.target?.structures).toEqual([p.structureRef]);
   });
 
   it('the selection is marked, and on a representation made after it', async () => {

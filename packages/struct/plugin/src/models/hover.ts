@@ -11,6 +11,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import { Bond } from '@molstar/model/model/structure/structure/unit/bonds';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
 import type { ModifierKeys } from '../behaviors/types.js';
@@ -20,9 +21,11 @@ import {
   NoPick,
   onScene,
   type PickKey,
+  pickAtoms,
   pickTarget,
   samePick,
   structureRef,
+  writeBondKey,
   writePickKey,
 } from '../selection/pick.js';
 import { countsOf, type StructTargetReader } from '../selection/reader.js';
@@ -292,14 +295,23 @@ export class HoverModel implements StructHoverModel {
    */
   fromEngine(e: InteractivityManager.HoverEvent): void {
     const l = e.current.loci;
-    const pick = StructureElement.Loci.is(l) && !StructureElement.Loci.isEmpty(l) ? l : undefined;
     const level = this.#o.granularity();
     const slot = this.#canvas;
-    writePickKey(this.#probe, pick, level);
+    // a bond keyed by its atoms' indices; its atoms made only when the hover changed (v5's conversion)
+    const bond = Bond.isLoci(l);
+    if (bond) writeBondKey(this.#probe, l, level);
+    else
+      writePickKey(
+        this.#probe,
+        StructureElement.Loci.is(l) && !StructureElement.Loci.isEmpty(l) ? l : undefined,
+        level,
+      );
     if (slot.given === undefined && slot.level === level && samePick(this.#probe, slot.key)) return;
+    const pick = bond ? pickAtoms(l) : StructureElement.Loci.is(l) && this.#probe.owner !== undefined ? l : undefined;
     slot.key.structure = this.#probe.structure;
     slot.key.owner = this.#probe.owner;
     slot.key.index = this.#probe.index;
+    slot.key.other = this.#probe.other;
     slot.pick = pick;
     slot.level = level;
     slot.given = undefined;
