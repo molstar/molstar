@@ -671,3 +671,24 @@ describe('the built reactions as behaviors', () => {
     expect(info(p, 'core.behavior.keep-light')?.last).toMatchObject({ command: 'session.keep-light' });
   });
 });
+
+describe('params from the engine (plugin › Behaviors › Params)', () => {
+  it('a built-in’s params function is resolved once at composition, the engine up; a host’s is refused', async () => {
+    let seen: unknown;
+    const fromEngine: StructBehavior<{ radius: number }> = {
+      ...behavior('probe.behavior.engine', [{ event: 'command' }], () => {}),
+      params: async (ctx) => {
+        seen = ctx.engine;
+        return { radius: PD.Numeric(5) } as PD.For<{ radius: number }>;
+      },
+    } as StructBehavior<{ radius: number }>;
+    const p = await make({ features: [testFeature(), probeFeature([fromEngine])] });
+    expect(seen).toBe((p as StructPluginInternals).host.engine);
+    expect(info(p, 'probe.behavior.engine')?.params).toEqual({ radius: 5 });
+    expect((await p.behaviors.update('probe.behavior.engine', { radius: 8 })).ok).toBe(true);
+    expect((await p.behaviors.update('probe.behavior.engine', { radius: 'x' } as never)).ok).toBe(false);
+    const host = { ...fromEngine, id: 'host.behavior.engine' };
+    const r = await p.commands.run('behavior.register', { behavior: host });
+    expect(r).toMatchObject({ ok: false, code: 'invalid' });
+  });
+});

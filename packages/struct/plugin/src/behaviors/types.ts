@@ -121,6 +121,11 @@ export interface StructBehaviorContext {
   hasCommand(id: string): boolean;
 }
 
+/** What a built-in's params function reads: the engine, up (plugin › Behaviors › Params); never a host's. */
+export interface StructBehaviorParamsContext {
+  readonly engine: import('@molstar/plugin/context').PluginContext;
+}
+
 /** What `register` returns. */
 export interface BehaviorHandle<P extends object = object> {
   /** New params while registered, checked by the plugin before. */
@@ -135,8 +140,12 @@ export interface StructBehavior<P extends object = object> {
   /** The Settings row and the log's name for it. */
   readonly label: string;
   readonly description?: string;
-  /** Each with its default: the Settings form; an update is checked against them. */
-  readonly params: PD.For<P>;
+  /**
+   * Each with its default: the Settings form; an update is checked against them. A built-in feature's may be a
+   * function of the engine, resolved once at composition, the engine up (plugin › Behaviors › Params): params that are
+   * the engine's own (a representation's).
+   */
+  readonly params: PD.For<P> | ((ctx: StructBehaviorParamsContext) => PD.For<P> | Promise<PD.For<P>>);
   /** Its default on/off; on when omitted. */
   readonly enabled?: boolean;
   readonly triggers: readonly BehaviorTrigger[];

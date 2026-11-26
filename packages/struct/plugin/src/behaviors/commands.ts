@@ -95,6 +95,13 @@ export function behaviorCommands(registry: BehaviorRegistry): StructCommand<any,
       const b = args.behavior as StructBehavior<any> | undefined;
       if (!b || typeof b.register !== 'function' || typeof b.id !== 'string')
         return { message: '"behavior" takes a behavior.', code: 'struct.behavior.invalid', field: 'behavior' };
+      // params from the engine are a built-in's (plugin › Behaviors › Params)
+      if (typeof b.params === 'function')
+        return {
+          message: 'A host’s behavior has its params as values.',
+          code: 'struct.behavior.invalid',
+          field: 'behavior',
+        };
       if (registry.has(b.id)) {
         const code = 'struct.behavior.duplicate-id';
         const owner = registry.list().find((i) => i.id === b.id)?.owner ?? '';

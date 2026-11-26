@@ -266,11 +266,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
 }
 
 function sameOptions(a: FocusOptions, b: FocusOptions) {
-  return (
-    a.surroundings === b.surroundings &&
-    a.showInteractions === b.showInteractions &&
-    a.frame === b.frame
-  );
+  return a.surroundings === b.surroundings && a.showInteractions === b.showInteractions && a.frame === b.frame;
 }
 
 /**

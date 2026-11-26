@@ -27,6 +27,7 @@ import type {
   KeyInput,
   StructBehavior,
   StructBehaviorContext,
+  StructBehaviorParamsContext,
 } from './types.js';
 
 /** Where an occurrence comes from: the scope of the run that caused it (its origin) and the chain's depth. */
@@ -104,6 +105,15 @@ export interface BehaviorRegistryOptions {
   ambient(): Ambient | undefined;
   /** An id that is a command though not registered now (a generated one, EC-10): `hasCommand` says yes. */
   accepts?(id: string): boolean;
+}
+
+/** A built-in's behavior whose params are a function, with them resolved (static ones as they are). */
+export async function resolvedBehavior<B extends StructBehavior<any>>(
+  b: B,
+  ctx: StructBehaviorParamsContext,
+): Promise<B> {
+  if (typeof b.params !== 'function') return b;
+  return { ...b, params: await b.params(ctx) };
 }
 
 /** The person's kept layers (`settings` under `behaviors.<id>`, plugin › Behaviors › Layers). */
@@ -216,7 +226,15 @@ export class BehaviorRegistry {
    * Adds a behavior with the composition's patch (`overrides[id]`, or a host's params at register), then the person's
    * kept layer, and registers it when on. A duplicate id throws `struct.behavior.duplicate-id`.
    */
-  add(behavior: StructBehavior<any>, owner: string, patch: BehaviorLayer = {}, source: Source = HostSource): void {
+  add(given: StructBehavior<any>, owner: string, patch: BehaviorLayer = {}, source: Source = HostSource): void {
+    if (typeof given.params === 'function') {
+      const code = 'struct.behavior.invalid';
+      throw codedError(
+        code,
+        codeMessage(code, { id: given.id, problem: 'its params are a built-in’s, resolved at composition' }),
+      );
+    }
+    const behavior = given;
     if (this.#entries.has(behavior.id)) {
       const code = 'struct.behavior.duplicate-id';
       const other = this.#entries.get(behavior.id)!.owner;

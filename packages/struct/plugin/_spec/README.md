@@ -251,6 +251,13 @@ fails `struct.compose.duplicate-id`; an override of an id nobody registers, `str
 lazy part's checked against its stub's `behaviors`). `StructOverrides` is a closed set: behavior ids, built-in feature
 ids, `*.command.*`.
 
+- **Params from the engine**: a built-in feature's behavior may give its `params` as a function of the engine
+  (`StructBehaviorParamsContext`), awaited once at composition, after every feature's wiring, the engine up; static
+  params are unchanged. Why: a behavior whose params are the engine's own representation params (the focus's
+  surroundings, v5's groups) cannot list them before the engine is made. Never a host's or an extension's (the engine is
+  never public): `behavior.register` refuses one (`struct.behavior.invalid`); an override replacing one is compared by
+  id only.
+
 ### What is not a behavior
 
 A model keeping itself true (the scene following the engine, the selection following its structures, the engine's marks
@@ -1409,12 +1416,12 @@ PyMOL text. There are no "groups": a named selection is the group.
 `plugin.models.focus` (the `focus` feature): what is looked at closely, **transient**: never saved, never undone (a
 story step keeps the camera and a component instead).
 
-- `focus.set { target, surroundings | radius, frame, showInteractions }` resolves the target in one structure
-  (the live selection's first, said in the message, EC-72; any other target in several is ambiguous), writes the
-  engine's focus and frames the camera when `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). The same
-  again changes nothing (F-FOCUS-1). The same target with other options refocuses without framing, unless it turns
-  `frame` on: why, the inspector's options change the drawing, and the camera stays where the person put it (framing
-  again is `camera.frame`). What is stored is what it selects, never the live selection.
+- `focus.set { target, surroundings | radius, frame, showInteractions }` resolves the target in one structure (the live
+  selection's first, said in the message, EC-72; any other target in several is ambiguous), writes the engine's focus
+  and frames the camera when `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). The same again changes
+  nothing (F-FOCUS-1). The same target with other options refocuses without framing, unless it turns `frame` on: why,
+  the inspector's options change the drawing, and the camera stays where the person put it (framing again is
+  `camera.frame`). What is stored is what it selects, never the live selection.
 - `add`: the target joined to what is focused (a union of the two), when it is in the focused structure (v5's
   shift-click); in another structure it is focused alone. Why: the engine's focus is one loci, one structure.
 - The focused structure is the current rule's `focused` (plugin › Scene › Current structures).

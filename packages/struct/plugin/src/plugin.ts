@@ -15,7 +15,7 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
-import { BehaviorRegistry, paramsProblem } from './behaviors/registry.js';
+import { BehaviorRegistry, paramsProblem, resolvedBehavior } from './behaviors/registry.js';
 import type { CommandRunEvent, StructBehaviors } from './behaviors/types.js';
 import { toDefinition } from './commands/adapter.js';
 import { createApi } from './commands/api.js';
@@ -684,7 +684,11 @@ export async function createStructPlugin(
         },
         listen: (fn) => kept.group(BehaviorsArea.id).listen(fn),
       });
-    for (const { behavior, owner, patch } of composition.behaviors) {
+    for (const { behavior: given, owner, patch } of composition.behaviors) {
+      // a built-in's params from the engine (plugin › Behaviors › Params); an extension never gets the engine
+      const behavior = composition.extensions.has(owner)
+        ? given
+        : await resolvedBehavior(given, { engine: host.engine });
       const problem = patch.params ? paramsProblem(behavior, patch.params) : undefined;
       if (problem) {
         const code = 'struct.compose.invalid-options';
