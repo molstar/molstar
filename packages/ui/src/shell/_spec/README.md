@@ -14,6 +14,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                             |
 | `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)  |
 | `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                               |
+| `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                      |
 | `shell-view.tsx`                      | `ShellView`: the trees (the shell's, the main area's region), rail, windows, layers, F6 (§2.1, §3)   |
 | `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                   |
 
@@ -342,9 +343,10 @@ keeps its state (a canvas is not rebuilt).
 
 - **Card** (`home: 'card'`): one at a time, in the right column's place (its width, the rail beside it; with no column,
   340 px at the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a
-  `persistent` one), opening a page, or showing a docked view. Its own width (`cardWidth`, px): at least the column's,
-  at most half the shell (`50cqw`; an export's preview); none, the column's. The groups it covers are inert and paused
-  while it is open. Opened from the keyboard, its first control gets the focus; else the card itself (§4).
+  `persistent` one), opening a page, or showing a docked view. Its own width (`cardWidth`, px; `card-width.ts`): at
+  least the column's, at most half the shell's measured width (`ShellModel.width`), computed in the model (no container
+  query); none, the column's. The groups it covers are inert and paused while it is open. Opened from the keyboard, its
+  first control gets the focus; else the card itself (§4).
 - **Back in a card** (`OpenLayer.back`, `backTarget`, `back()`, the `view.back` command): a card opened while another is
   open remembers it, its anchor dropped (it may leave the page); a card already in the chain cuts the chain there (it
   never grows past the cards a person went through; shown again, a card keeps the one it came from). Its title bar shows

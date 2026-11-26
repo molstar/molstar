@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../dom/index.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
+import { ownCardWidth } from '../card-width.js';
 import { cornerRect, MinWindow } from '../layout.js';
 import { key, microtasks, type Mounted, mountShell, probeView } from './fixture.js';
 
@@ -25,21 +26,32 @@ afterEach(() => {
 });
 
 describe("a card's own width", () => {
-  it('a card with `cardWidth` asks for it, at least the column, at most half the shell; one without takes the column', async () => {
+  it('ownCardWidth: its own, at least the column, at most half the shell; unmeasured, its own', () => {
+    expect(ownCardWidth(640, 340, 1400)).toBe(640);
+    expect(ownCardWidth(640, 340, 1000)).toBe(500);
+    expect(ownCardWidth(640, 340, 500)).toBe(340);
+    expect(ownCardWidth(640, 340, 0)).toBe(640);
+  });
+
+  it("the card's element takes the computed width as the shell's width changes; one without stays the column's", async () => {
     m = mountShell([
       probeView('scene'),
       probeView('export', { home: 'card', cardWidth: 640 }),
       probeView('canvas', { home: 'card' }),
     ]);
+    m.shell.setWidth(1000);
     m.shell.show('export');
     flush();
     await microtasks();
     const card = m.q('[data-card="export"]')!;
-    expect(card.getAttribute('style')).toContain('clamp(var(--msui-shell-card, 340px), 640px, 50cqw)');
+    expect(card.style.width).toBe('500px');
+    m.shell.setWidth(1600);
+    flush();
+    expect(card.style.width).toBe('640px');
     m.shell.show('canvas');
     flush();
     await microtasks();
-    expect(m.q('[data-card="canvas"]')!.getAttribute('style') ?? '').not.toContain('clamp');
+    expect(m.q('[data-card="canvas"]')!.style.width).toBe('');
   });
 });
 

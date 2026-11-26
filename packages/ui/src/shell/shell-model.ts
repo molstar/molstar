@@ -1612,6 +1612,11 @@ export class ShellModel {
     return this.#area.asReadonly;
   }
 
+  /** The shell's own measured width (px; 0 while unmeasured, headless). */
+  get width(): ReadonlyState<number> {
+    return this.#width.asReadonly;
+  }
+
   get mode(): ReadonlyState<ShellMode> {
     return this.#mode;
   }
