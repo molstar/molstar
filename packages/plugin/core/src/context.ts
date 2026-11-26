@@ -210,7 +210,8 @@ export class PluginContext {
 
   /**
    * A canvas set by a subclass itself (not `initViewer`'s, e.g. a headless one) or attached: told as initialized, so
-   * what waits for it (`behaviors.canvas3d.initialized`, `.attached`, `canvas3dInitialized`) does
+   * what waits for it (`behaviors.canvas3d.initialized`, `.attached`, `canvas3dInitialized`: a behavior following the
+   * camera) does
    */
   protected canvas3dReady() {
     this.logCanvas3dFailures();

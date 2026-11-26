@@ -6,6 +6,7 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  * @author Herman Bergwerf <post@hbergwerf.nl>
  * @author Adam Midlik <midlik@gmail.com>
+ * @author Tadej Satler <tadej.satler@gmail.com>
  */
 
 import { BehaviorSubject, type Observable, Subject, debounceTime, merge } from 'rxjs';
@@ -108,6 +109,7 @@ export const Canvas3DParams = {
         { min: 0, max: 99, step: 1 },
         { label: 'Clipping', description: 'How much of the scene to show.' },
       ),
+      near: PD.Boolean(true, { description: 'Hide scene close to the camera' }),
       far: PD.Boolean(true, { description: 'Hide scene in the distance' }),
       minNear: PD.Numeric(
         1,
@@ -1040,6 +1042,7 @@ namespace Canvas3D {
         position: Vec3.create(0, 0, 100),
         mode: p.camera.mode,
         fog: p.cameraFog.name === 'on' ? p.cameraFog.params.intensity : 0,
+        clipNear: p.cameraClipping.near,
         clipFar: p.cameraClipping.far,
         minNear: p.cameraClipping.minNear,
         fov: degToRad(p.camera.fov),
@@ -1597,6 +1600,7 @@ namespace Canvas3D {
             ? { name: 'on' as const, params: { intensity: camera.state.fog } }
             : { name: 'off' as const, params: {} },
         cameraClipping: {
+          near: camera.state.clipNear,
           far: camera.state.clipFar,
           radius,
           minNear: camera.state.minNear,
@@ -1742,9 +1746,10 @@ namespace Canvas3D {
       // representations continue with the new context and update: visuals create again what was rendered or computed
       // with the previous context and geometry relying on what the new one lacks (see `GeometryUtils.isCompatible`),
       // the others change nothing
+      // pending work (`resources.pending`) till each is done: an image waits for what they draw (`ImagePass`)
       for (const repr of reprs.keys()) {
         repr.setGraphics?.(graphics);
-        repr
+        const updating = repr
           .createOrUpdate()
           .run()
           .then(() => {
@@ -1754,6 +1759,7 @@ namespace Canvas3D {
             console.error('Updating a representation for the new graphics context failed', e);
             representationFailed.next({ repr, error: e, reason: 'context' });
           });
+        graphics.resources.pending.track(updating, 'representation update for the new context');
       }
 
       const unowned = dropped.filter((o) => reprs.isDropped(o) && !reprs.owns(o));
@@ -1948,6 +1954,9 @@ namespace Canvas3D {
           if (newFog !== camera.state.fog) cameraState.fog = newFog;
         }
         if (props.cameraClipping !== undefined) {
+          if (props.cameraClipping.near !== undefined && props.cameraClipping.near !== camera.state.clipNear) {
+            cameraState.clipNear = props.cameraClipping.near;
+          }
           if (props.cameraClipping.far !== undefined && props.cameraClipping.far !== camera.state.clipFar) {
             cameraState.clipFar = props.cameraClipping.far;
           }
@@ -2066,7 +2075,11 @@ namespace Canvas3D {
         if (attribs.warmUp !== undefined) a.warmUp = attribs.warmUp;
       },
       getImagePass: (props: Partial<ImageProps> = {}) => {
-        const pass = new ImagePass(graphics, assetManager, renderer, scene, camera, helper, props);
+        const pass = new ImagePass(graphics, assetManager, renderer, scene, camera, helper, props, () => {
+          if (!scene.needsCommit && !helper.overlay.scene.needsCommit) return false;
+          commit(true);
+          return true;
+        });
         imagePasses.add(new WeakRef(pass));
         return pass;
       },
