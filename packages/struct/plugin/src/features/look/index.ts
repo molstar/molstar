@@ -25,7 +25,7 @@ import { StructPresetsModel } from './presets-model.js';
 import { themeCommands } from './theme-commands.js';
 import { PaletteLevel, StructThemesModel } from './themes.js';
 import { EngineWrappedPresets, type WrappedPreset } from './wrapped.js';
-import { LookRegistry } from './lazy.js';
+import { type LookNames, LookRegistry } from './lazy.js';
 
 export {
   CommonPresetParams,
@@ -157,6 +157,17 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
       };
     },
   };
+}
+
+/**
+ * Registers the names a document uses on demand (plugin › Themes › On demand), through the look's registry of the plugin
+ * with this composed config: what a loader calls before it builds what names them (a MolViewSpec's themes), so each is
+ * registered once and taken out at disposal. Returns the names still missing (all of them without the look).
+ */
+export async function ensureLookNames(config: object, names: LookNames): Promise<string[]> {
+  const registry = Parts.get(config)?.registry;
+  if (registry) return registry.names(names);
+  return [...(names.representations ?? []), ...(names.colorThemes ?? [])];
 }
 
 export const Look: BuiltInFeature<LookOptions> = featureWithOptions<LookOptions>(

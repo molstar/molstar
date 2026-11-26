@@ -648,6 +648,11 @@ export const SessionCodes = {
     message: 'The step "{key}" runs `{id}` on load: {message}',
     when: 'a step shown whose on-load command (run as `link`) failed or was refused',
   },
+  'struct.snapshot.link-failed': {
+    class: 'issue',
+    message: 'A link to "{key}" runs `{id}`: {message}',
+    when: 'a click on a visual that links (a MolViewSpec label): one of its link commands (run as `link`) failed or was refused',
+  },
   'struct.snapshot.apply-failed': {
     class: 'issue',
     message: 'The step "{key}" could not be shown: {message}',

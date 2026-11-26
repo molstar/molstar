@@ -104,3 +104,42 @@ export function registerEngine(registrar: EngineRegistrar, engine: EnginePartEng
   for (const b of engine.behaviors ?? []) registrar.behavior(b);
   for (const [item, value] of engine.config ?? []) registrar.config(item, value);
 }
+
+/** A built-in's engine part from a chunk of its own, registered at its first use (`lazyEnginePart`). */
+export interface LazyEnginePart {
+  /** Registers it once, through a registrar; later calls wait for the first; a failure undoes it, a later call retries. */
+  ensure(): Promise<void>;
+  /** Everything it registered, undone in reverse (the feature's disposal); twice is once. */
+  undo(): Promise<void>;
+}
+
+/**
+ * A built-in feature's engine part needed only by some of its runs (plugin › Engine › Lazy parts): the declarative
+ * `engine` shape, loaded and registered through a registrar at the first `ensure`, undone with the feature. Why: the
+ * engine spec carries none of it until a run needs it, and nothing it registered outlives the plugin's feature.
+ */
+export function lazyEnginePart(engine: PluginContext, load: () => Promise<EnginePartEngine>): LazyEnginePart {
+  let registration: EngineRegistration | undefined;
+  let ready: Promise<void> | undefined;
+  return {
+    ensure() {
+      ready ??= (async () => {
+        const part = await load();
+        registration = engineRegistration(engine);
+        registerEngine(registration.registrar, part);
+        await registration.settled();
+      })().catch(async (e: unknown) => {
+        await registration?.undo();
+        registration = undefined;
+        ready = undefined;
+        throw e;
+      });
+      return ready;
+    },
+    async undo() {
+      ready = undefined;
+      await registration?.undo();
+      registration = undefined;
+    },
+  };
+}

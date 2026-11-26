@@ -80,6 +80,11 @@ read links the same way.
 - **Keyboard and touch**: a command link is a button-like link in the tab order; focus is `enter`, blur is `leave`,
   Enter is `click`. On touch a tap is `click` only; highlight-only links (no click command) get a tap that shows the
   highlight until the next tap elsewhere (EC-364).
+- **A visual that links** (a MolViewSpec label's `snapshot_key` or `molstar_markdown_commands`, its representation's
+  props): a plain click in the Interact mode is the pointer input's `click-link` gesture, taken by
+  `snapshots.behavior.click-links`: its step (`snapshot.apply`), else its commands through the link table
+  (`snapshot.follow-link`, each run as `link`). Its own gesture, so the bindings' focus never also takes it (v5 skipped
+  focus for such a visual).
 - **The engine's own query action** highlights on enter only when `action` includes `focus` (an inverted check: with the
   default `action=highlight` nothing lights). The table follows the documented meaning; the engine is fixed in its own
   change.

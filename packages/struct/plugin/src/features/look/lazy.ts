@@ -58,6 +58,12 @@ export const LazyThemes: Readonly<Record<string, LazyTheme>> = {
   },
 };
 
+/** Names a document uses, by kind: what `LookRegistry.names` registers. */
+export interface LookNames {
+  readonly representations?: readonly string[];
+  readonly colorThemes?: readonly string[];
+}
+
 /** One plugin's registrations made on demand: each key loaded and registered once, all taken out at disposal. */
 export class LookRegistry {
   readonly #loaded = new Map<string, Promise<void>>();
@@ -93,6 +99,28 @@ export class LookRegistry {
     const registry = this.engine.representation.structure.themes.colorThemeRegistry;
     if (!registry.has(name) && LazyThemes[name]) await this.ensure(`theme:${name}`, LazyThemes[name].load);
     return registry.has(name);
+  }
+
+  /**
+   * The names a document uses (plugin › Themes › On demand), each registered if it can be: a lazy representation or
+   * theme, else one of the engine's other color themes (`engine-themes.ts`, loaded with the first such name). An
+   * unknown name is left to the engine (its registry's default, with its warning). Returns the names still missing.
+   */
+  async names(names: LookNames): Promise<string[]> {
+    const colors = this.engine.representation.structure.themes.colorThemeRegistry;
+    const missing: string[] = [];
+    await Promise.all([
+      ...(names.representations ?? []).map(async (type) => {
+        if (!(await this.representation(type))) missing.push(type);
+      }),
+      ...(names.colorThemes ?? []).map(async (name) => {
+        if (await this.theme(name)) return;
+        const load = (await import('./engine-themes.js')).EngineColorThemes[name];
+        if (load) await this.ensure(`theme:${name}`, load);
+        if (!colors.has(name)) missing.push(name);
+      }),
+    ]);
+    return missing;
   }
 
   dispose() {

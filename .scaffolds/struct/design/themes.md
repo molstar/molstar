@@ -59,6 +59,10 @@ interface ThemeInfo {
   row shows a quiet "Loading <theme>" (EC-311); a fetch that fails falls back to the previous theme with the error in
   the result.
 - **Lazy extensions' themes** are in their stub (name, label, category, kind) and load on first apply or preview.
+- **Names a document uses, on demand**: a loader hands the look the representation and color theme names a document
+  names (a MolViewSpec's `molstar_color_theme_name`, a session's) before it builds; the look registers each it can (its
+  lazy ones, else the engine's other color themes from a chunk of their own), once, undone at disposal. Why: one path for
+  every loader; a name the engine lacks is otherwise drawn by the registry's default.
 
 ### Painted previews
 

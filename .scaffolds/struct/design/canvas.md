@@ -53,6 +53,9 @@ Every canvas setting is one or the other; the canvas settings card shows both, m
   look. The device settings are the plugin's (one per page's graphics context).
 - **v5 sessions**: the engine's canvas props are split by this table on translation; device props are dropped with
   one info line (session.md, the v5 translator).
+- **The engine's own writes are the look's**: a snapshot step's canvas, a MolViewSpec runtime's reset set the view's
+  props through the engine; the look model follows them (their look items), so it stays the one owner. Why: what the
+  model missed its next draw undoes (a MolViewSpec's white background drawn black after a look edit).
 - **Quality**: representation quality is the scene's look (Component options, themes.md, F-LOOK-1), saved with the
   session; the device's lever on the cost is Pixel scale. A setting that is truly both is split into a look value and a
   device cap (Self-check).

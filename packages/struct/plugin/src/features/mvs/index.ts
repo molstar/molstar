@@ -6,11 +6,13 @@
 
 // The `mvs` feature (plugin › Loading › MolViewSpec): `.mvsj` and `.mvsx` as formats and `data.load-mvs`, which runs
 // the MolViewSpec runtime on the wrapped engine; its snapshots are the story's (plugin › Session › Snapshots). The
-// runtime and its engine behavior come with the first load (`load.ts`, a chunk of its own).
+// runtime and its engine part come with the first load (`load.ts`, a chunk of its own): the part registered through a
+// registrar (plugin › Engine › Lazy parts), undone at the feature's disposal.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
+import type { LazyEnginePart } from '../../extensions/registrar.js';
 import { lazyChunk } from '../../load/made.js';
 import type { LoadMvsArgs, LoadResult, StructFormat } from '../../load/types.js';
 import { optional } from '../../models/scene-edit.js';
@@ -24,6 +26,12 @@ declare module '../../commands/table.js' {
 }
 
 const loader = lazyChunk(() => import('./load.js'));
+
+/** Each plugin's runtime part (by its composed config): made by the first load, undone at the feature's disposal. */
+export interface MvsRuntimeSlot {
+  part?: LazyEnginePart;
+}
+const Runtimes = new WeakMap<object, MvsRuntimeSlot>();
 
 const ascii = (head: Uint8Array, n: number) => String.fromCharCode(...head.subarray(0, n));
 
@@ -78,7 +86,7 @@ export function mvsCommands(ctx: StructFeatureContext): StructCommand[] {
       };
     }) as unknown as NonNullable<StructCommand['check']>,
     async run(args, runCtx, signal, options) {
-      return (await loader()).loadMvs(ctx, args, {
+      return (await loader()).loadMvs(ctx, args, Runtimes.get(ctx.config) ?? {}, {
         signal,
         options,
         ...(runCtx.assets ? { assets: runCtx.assets } : {}),
@@ -94,4 +102,12 @@ export const Mvs: StructFeature = {
   depends: ['data-loads', 'snapshots'],
   formats: MvsFormats,
   commands: mvsCommands,
+  init(ctx) {
+    const slot: MvsRuntimeSlot = {};
+    Runtimes.set(ctx.config, slot);
+    return async () => {
+      Runtimes.delete(ctx.config);
+      await slot.part?.undo();
+    };
+  },
 };
