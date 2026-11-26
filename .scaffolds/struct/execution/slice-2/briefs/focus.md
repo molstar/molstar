@@ -2,7 +2,7 @@
 
 **Model**: fast (a Scene group over the plugin's focus model, v5's controls placed). **Base**: `struct-viewer` (`git
 reset --hard struct-viewer` first, then `git log --oneline -1` shows the head commit your launch names, or a later
-one; stop otherwise). Branch `struct/focus`. Beside you: LAYERS (ui's layer row, the Selection panel's layer lists).
+one; stop otherwise). Branch `struct/focus`. Beside you: QA-LAYOUT (layout rules, ui's patterns, views' CSS: keep your CSS to the shared patterns).
 
 **Why**: the author's look, 2026-11-26, at the Selection panel's Focus section: "the focus should be part of the
 'scene' ... to have a 'focus' category there." The design said "Focus has no panel" (views.md › Focus and
@@ -27,7 +27,7 @@ representation's options: surroundings radius, what is shown, interactions) and 
    representation (surroundings radius, components shown, interactions, …) reachable, each through the focus
    feature's command (a missing argument added). Proof: a table in your report (v5's option → where now) and tests.
 3. **Selection's Focus section**: stays the action on the selection (Focus, Keep this view) and says where the options
-   live. Don't edit `views/selection/` (LAYERS works there): name in your report the one-line change it needs.
+   live. Make that change in `views/selection/` (LAYERS merged; QA-LAYOUT may touch its CSS only).
 4. **Specs and design**: views.md › Focus and measurements amended (Focus is a Scene group; the author's word, date);
    the viewer's `_spec` › Scene. Proof: the sections.
 
@@ -38,7 +38,7 @@ design files.
 
 **Where**: a worktree on `struct/focus`. Touches the viewer's `views/scene/`, the plugin's `features/focus/` for a
 missing argument, their tests and specs, views.md's Focus lines, `Viewer/Scene` stories (a Focused story). Out of
-scope: `views/selection/`, `views/looks/`, ui's components. Headers: the repository's rule (`@author` of the git user,
+scope: `views/looks/`, ui's components (QA-LAYOUT's), the Selection panel beyond its Focus section. Headers: the repository's rule (`@author` of the git user,
 year range to 2026). Hot files never staged: the lockfile, manifests, configs, the work folder, `.v6/`,
 `packages/struct/TODO.md`. Never `git stash`. Write only in your worktree and your own temporary space. Never touch the
 network. Don't use the browser pane.
