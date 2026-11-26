@@ -339,11 +339,11 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   opacity: 0;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
 
-  .msui-shell-view-row:is(:hover, :focus-within) &, &[aria-expanded="true"], &:focus-visible {
+  .msui-shell-view-row:is(:hover, :focus-within, [aria-selected="true"]) &, &[aria-expanded="true"], &:focus-visible {
     opacity: 1;
   }
 
-  @media (hover: none) {
+  @media (hover: none), (pointer: coarse) {
     opacity: 1;
   }
 }

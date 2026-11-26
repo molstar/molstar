@@ -126,11 +126,13 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     coalesce: 'representation.update',
     params: () => ({ ref: PD.Text(''), path: PD.Text(''), value: PD.Value<unknown>(undefined) }),
     async run(args) {
-      nodeOf(scene(), args.ref, ['representation'], 'representation');
+      const node = nodeOf(scene(), args.ref, ['representation'], 'representation');
       const cell = cellOf(engine, args.ref);
-      const next = setPath(cell.transform.params as object, cell.params?.definition, args.path, args.value);
-      if (!(await updateCellParams(engine, args.ref, next))) return Unchanged(`'${args.path}' is already that`);
-      return Changed(`Set '${args.path}'`);
+      const definition = cell.params?.definition;
+      const next = setPath(cell.transform.params as object, definition, args.path, args.value);
+      const said = updateSentence(scene().get(node.parent ?? '')?.label ?? node.label, definition, args.path, next);
+      if (!(await updateCellParams(engine, args.ref, next))) return Unchanged(`${said.unchanged}`);
+      return Changed(said.changed);
     },
   };
 
@@ -166,6 +168,46 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
   };
 
   return [set, update, remove, setVisibility];
+}
+
+/**
+ * A representation update in the person's terms (plugin › Commands › Results: a sentence, never a param path): a type
+ * or theme switch names the choice ("Polymer shown as Ball & Stick", "Polymer colored by Uniform"), any other edit the
+ * param's label ("Polymer: Opacity changed").
+ */
+export function updateSentence(
+  what: string,
+  definition: PD.Params | undefined,
+  path: string,
+  next: object,
+): { changed: string; unchanged: string } {
+  const keys = path.split('.');
+  const top = keys[0];
+  const choice = (next as Record<string, { name?: string }>)[top]?.name;
+  const mapped = definition?.[top] as PD.Mapped<PD.NamedParams> | undefined;
+  const optionLabel = () => mapped?.select?.options.find(([v]) => v === choice)?.[1] ?? choice;
+  if ((keys.length === 1 || (keys.length === 2 && keys[1] === 'name')) && mapped?.type === 'mapped') {
+    const verb =
+      top === 'type'
+        ? 'shown as'
+        : top === 'colorTheme'
+          ? 'colored by'
+          : top === 'sizeTheme'
+            ? 'sized by'
+            : `${mapped.label ?? top}:`;
+    return { changed: `${what} ${verb} ${optionLabel()}`, unchanged: `${what} is already ${verb} ${optionLabel()}` };
+  }
+  let def: PD.Any | PD.Params | undefined = definition;
+  let obj: unknown = next;
+  for (const k of keys) {
+    def = def && childDefinition(def, obj as Record<string, unknown>, k);
+    obj = (obj as Record<string, unknown> | undefined)?.[k];
+  }
+  const leaf = keys.at(-1)!;
+  const label =
+    (def as PD.Any | undefined)?.label ??
+    leaf.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+  return { changed: `${what}: ${label} changed`, unchanged: `${what}: ${label} is already that` };
 }
 
 /**

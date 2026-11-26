@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Scene tree's nodes for this mock's structures, in the Scene mock's shape (`Mocks/Scene`, data.ts; views.md,
+// The Scene tree's nodes for this mock's structures, in the Scene mock's shape (`support/scene-mock/data.ts`; views.md,
 // Scene): each structure with Entities, Components (with their representation and atoms), Other (unit cell, density
 // streaming, extensions' rows), Focus and Measurements. The Sequence node is not a scene node here: its state is the
 // mock's own (sequence-model.ts), drawn as a row among these. Fake data, nothing DOM.

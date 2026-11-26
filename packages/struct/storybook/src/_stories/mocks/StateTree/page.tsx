@@ -27,7 +27,7 @@ import { domView, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewError, ViewFrame, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
-import { Frame } from '../Scene/inspector.js';
+import { Frame } from '../../support/scene-mock/inspector.js';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { type Cell, formOf, kindWord, type StateTreeCtx, transformerOf } from './model.js';
 

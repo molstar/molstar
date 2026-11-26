@@ -58,3 +58,36 @@ export const microtasks = async (n = 4) => {
   for (let i = 0; i < n; i++) await Promise.resolve();
   flush();
 };
+
+/** An mmCIF of one entity in `n` chains, an atom each (the crowded case's shape, small). */
+export function crowdedCif(n: number) {
+  const lines = [
+    'data_CROWD',
+    '_entry.id CROWD',
+    'loop_',
+    '_entity.id',
+    '_entity.type',
+    '_entity.pdbx_description',
+    "1 polymer 'capsid protein'",
+    'loop_',
+    '_atom_site.group_PDB',
+    '_atom_site.id',
+    '_atom_site.type_symbol',
+    '_atom_site.label_atom_id',
+    '_atom_site.label_comp_id',
+    '_atom_site.label_asym_id',
+    '_atom_site.label_entity_id',
+    '_atom_site.label_seq_id',
+    '_atom_site.Cartn_x',
+    '_atom_site.Cartn_y',
+    '_atom_site.Cartn_z',
+    '_atom_site.auth_asym_id',
+    '_atom_site.auth_seq_id',
+    '_atom_site.pdbx_PDB_model_num',
+  ];
+  for (let i = 0; i < n; i++) {
+    const chain = `C${i}`;
+    lines.push(`ATOM ${i + 1} C CA ALA ${chain} 1 1 ${i % 50}.0 ${Math.floor(i / 50)}.0 0.0 ${chain} 1 1`);
+  }
+  return `${lines.join('\n')}\n`;
+}

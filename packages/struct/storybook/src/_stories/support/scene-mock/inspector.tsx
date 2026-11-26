@@ -1,16 +1,19 @@
 /** @jsxImportSource @molstar/ui/dom */
 
+//
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, State tree, Volume,
+// Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The inspector of the picked row (views.md, The inspector's form; visual-language.md, the inspector example), below
+// The inspector of the picked row (viewer › Scene › Inspector), below
 // the tree at a fixed height, a view frame: the node's title and kind, the eye; the quick section (a captioned type
 // strip, captioned theme swatches, the theme's own quick view, opacity with its unit), then one select per choice (type,
-// color theme) with its params button. Every control is `@molstar/ui`'s; every edit runs a command (commands.md,
-// Parameter UI everywhere). The extension's plot is the viewer's part (a provider).
+// color theme) with its params button. Every control is `@molstar/ui`'s; every edit runs a command (viewer
+// › Scene). The extension's plot is the viewer's part (a provider).
 
 import { derive } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -24,8 +27,8 @@ import { type Child, domView, For, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewFrame, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
-import type { SceneNode } from '../../support/fake-plugin.js';
-import { themeLabel, typeLabel } from '../../support/fake-plugin.js';
+import type { SceneNode } from '../fake-plugin.js';
+import { themeLabel, typeLabel } from '../fake-plugin.js';
 import type { SceneCtx } from './context.js';
 import { PlddtBands } from '../../extensions/model-archive/ma-data.js';
 import { reprTypes, themeOf, type ThemeProvider, typeParams } from './data.js';
@@ -252,7 +255,7 @@ function ReprInspector(props: { ctx: SceneCtx; id: string; narrow?: boolean }) {
         label="Label source"
         description="distance #2"
         trailing={
-          <Button variant="ghost" size="xs" onClick={() => ctx.run('scene.pick', { node: 'm1' })}>
+          <Button variant="ghost" size="xs" onClick={() => ctx.run('scene.inspect', { node: 'm1' })}>
             Edit in Measurements ›
           </Button>
         }

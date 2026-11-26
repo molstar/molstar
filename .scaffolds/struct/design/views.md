@@ -159,7 +159,7 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
 **Defaults**: empty: only the glass and, if the host opens it, Home; nothing on the toolbar. Crowded (selection, a
 playing trajectory, two tasks): the bar and the toolbar share the bottom row; the status rises above them; on a stage
 under 560 px wide (configurable: `viewerSpec.layout.cornerRowBelowPx`) the corner takes its own row. Dark: the chrome's
-ink follows the canvas's color, not the theme. **Mock**: `Struct*/Viewer/Design/Mocks/Shell` (empty, desktop, compact,
+ink follows the canvas's color, not the theme. **Mock**: `Struct*/Viewer/Design/Viewer/Viewer` (empty, desktop, compact,
 landscape phone, embedded) and the chrome in `Mocks/Selection`, `Mocks/History` (the status column with a task) and
 `Mocks/Sequence` (the trajectory bar).
 
@@ -298,7 +298,7 @@ result's status line says so with **Load a copy** (`data.load-entry { …, copy:
 **Defaults**: empty as above; a load in flight shows the button busy and, past the task delay, the task with Cancel in
 the status line; a failed load is posted to the status line with its hint and Retry, and the well keeps its height
 (visual-language.md, B9; EC-51, EC-52); only a check on what is typed, before anything runs, stays at the field ("Enter
-an entry id."). Narrow: the sheet, the first action open. **Mock**: `Mocks/Home`.
+an entry id."). Narrow: the sheet, the first action open. **Mock**: `Viewer/Home` (the mock retired).
 
 ### Scene (core): the tree and the inspector
 
@@ -362,7 +362,7 @@ the tree is virtual (`@molstar/ui`'s `Tree`: one chevron, 12 px a level). Same n
 and long names (EC-31) as sketched. A type change re-renders the form in place, focus on the type strip (EC-38). An
 inspector edit is never overwritten mid-edit (EC-42); a picked node that goes closes the inspector (EC-37). Narrow: the
 inspector becomes a section under the row in the sheet. Dark: the color tiles keep their colors on a raised surface.
-**Mock**: `Mocks/Scene` (one structure; mesoscale; same names; lazy expand; type change; an extension row with a fetch).
+**Mock**: `Viewer/Scene` (the mock retired) (one structure; mesoscale; same names; lazy expand; type change; an extension row with a fetch).
 
 #### The inspector's form
 
@@ -409,7 +409,7 @@ EC-249). An edit in flight wins over a change from elsewhere until it is applied
 └───────────────────────────────────┘
 ```
 
-**Mock**: `Mocks/Scene` (its inspector: a cartoon's full options, switching type, an extension theme, deep nesting at the
+**Mock**: `Viewer/Scene` (the mock retired) (its inspector: a cartoon's full options, switching type, an extension theme, deep nesting at the
 narrow width) and `Struct*/Viewer/Design/Patterns/Inspector` (the order, a level's color tile opening the picker).
 
 ### Selection (optional): the selection and what you do with it
@@ -902,7 +902,7 @@ Each view above has its Defaults (empty, crowded, narrow, dark) and its mock. Ev
 1280 × 800 desktop, 390 × 844 compact, 844 × 390 landscape phone, light and dark, with fake data (1CBS, 4HHB, a
 mesoscale summary, an NMR ensemble, a map with two levels).
 
-**Mock**: `Struct*/Viewer/Design/Mocks/Shell` (the whole layout with the views as stand-ins: rail, sheet, cards in the
+**Mock**: `Struct*/Viewer/Design/Viewer/Viewer` (the whole layout with the views as stand-ins: rail, sheet, cards in the
 panel's place, the stage pane in the panel's place and floating, compact, landscape phone, embedded) and one mock per
 view, each in a `Docked` place on the right as the shell docks it: Scene (with its inspector), Selection, Commands,
 Export, StagePane, State tree, Home, Presets, Snapshots, Settings, History (with the Log), Help, Sequence (with the
