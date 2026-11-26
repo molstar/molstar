@@ -1887,8 +1887,9 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 ### Snapshots
 
 - **The list is the engine's** for now (its owner until the MolViewSpec runtime has a port): `plugin.models.snapshots`
-  (`steps`, `current`, `playing`, `transitionPlaying`, `lastRemoved`) reads it again after each engine update
-  (`followEngineList`) and after each of its commands; an entry without a key gets `step-<n>`.
+  (`steps`, `current`, `playing`, `transitionPlaying`, `lastRemoved`; the current step's transition read only for a
+  playback bar: `transitionTime`, `transitionDuration` in ms, 0 without one, `transitionLoop`) reads it again after each
+  engine update (`followEngineList`) and after each of its commands; an entry without a key gets `step-<n>`.
 - **A step** keeps its key, title, Markdown description, duration, picture, the levels it includes
   (`config.snapshot.include` on Add) and its content: a patch over the session's `data` level, or a full state past
   `config.session.fullRatio` of the base (`config.session.stepForm`); the rest of the engine's snapshot in its `engine`
@@ -1903,9 +1904,11 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs.
 - **Playback and transitions step on the clock port** (`StructFeatureContext.clock`), never the host's timers: a step
   shows for its duration (else the list's delay), the list wraps as the engine's does; a transition shows the frame its
-  time falls in. The step being shown is a settle source; one that fails stops playback
-  (`struct.snapshot.apply-failed`). Playback's steps are shown outside a command (no transaction, the redo list kept).
-  Each reaction is one named function (`followEngineList`, `playbackTick`, `transitionTick`).
+  time falls in, from `play-transition`'s `from` (at the end of one that does not loop, the start). A transition that
+  autoplays plays on the clock when its step shows (never the engine's timers) and keeps the story playing; `seek` holds
+  to the length and stops what plays (a scrub took over). The step being shown is a settle source; one that fails stops
+  playback (`struct.snapshot.apply-failed`). Playback's steps are shown outside a command (no transaction, the redo list
+  kept). Each reaction is one named function (`followEngineList`, `playbackTick`, `transitionTick`).
 
 ### Extensions
 

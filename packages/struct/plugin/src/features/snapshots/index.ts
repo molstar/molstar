@@ -49,8 +49,10 @@ declare module '../../commands/table.js' {
     'snapshot.previous': Cmd<NoArgs, { onLoad: readonly LinkCommand[] }>;
     'snapshot.play': Cmd<{ restart?: boolean; delayMs?: number }>;
     'snapshot.stop': Cmd<NoArgs>;
+    /** `time` (ms) held to the transition's length; what plays stops. */
     'snapshot.seek': Cmd<{ key?: string; time?: number }>;
-    'snapshot.play-transition': Cmd<{ key?: string }>;
+    /** From `from` (ms; default the start, and the start at the end of one that does not loop). */
+    'snapshot.play-transition': Cmd<{ key?: string; from?: number }>;
   }
 }
 
@@ -272,15 +274,15 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       return { message: 'Seeked' };
     },
   };
-  const playTransition: StructCommand<{ key?: string }> = {
+  const playTransition: StructCommand<{ key?: string; from?: number }> = {
     ...view,
     id: 'snapshot.play-transition',
     title: 'Play the transition',
     safe: true,
     when: some,
-    params: () => ({ key: optional(key()) }),
+    params: () => ({ key: optional(key()), from: optional(PD.Numeric(0, { min: 0 })) }),
     async run(args) {
-      return (await model.playTransition(args.key))
+      return (await model.playTransition(args.key, args.from))
         ? { message: 'Playing the transition' }
         : Unchanged('No transition');
     },

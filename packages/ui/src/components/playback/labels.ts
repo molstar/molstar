@@ -64,6 +64,21 @@ export interface PlaybackLabels {
   /** A speed as a choice says it: "1×". */
   speedValue: (speed: number) => string;
   mute: string;
+  /** The playback bar's name (playback §4). */
+  bar: string;
+  /** The bar's clip part: its name. */
+  animation: string;
+  /** The clip's button, by what a press does. */
+  playAnimation: string;
+  pauseAnimation: string;
+  replay: string;
+  /** The loop toggle's name; the loop mark's tooltip while it loops. */
+  loop: string;
+  looping: string;
+  /** The clip's part, disabled: why. */
+  noAnimation: string;
+  /** The bar's position as shown, 1-based ("3 / 8"; "–" for none). */
+  barPosition: (index: number, count: number) => string;
 }
 
 /** Time run, whole: "12 s", "1:05", "1:02:05". */
@@ -108,4 +123,13 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   speed: 'Speed',
   speedValue: (speed) => `${speed}×`,
   mute: 'Mute',
+  bar: 'Playback',
+  animation: 'Animation',
+  playAnimation: 'Play the animation',
+  pauseAnimation: 'Pause the animation',
+  replay: 'Replay the animation',
+  loop: 'Loop',
+  looping: 'Loops',
+  noAnimation: 'No animation in this step',
+  barPosition: (index, count) => `${index < 1 ? '–' : index} / ${count}`,
 };

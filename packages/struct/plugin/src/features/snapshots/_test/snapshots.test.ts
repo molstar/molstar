@@ -141,6 +141,78 @@ describe('the story', () => {
     expect(p.models.snapshots.transitionPlaying.value).toBe(false);
   });
 
+  const withTransition = async (key: string, o: { loop?: boolean; autoplay?: boolean } = {}) => {
+    await p.run('snapshot.add', { title: key });
+    const data = p.engine.state.data.getSnapshot();
+    await p.run('snapshot.set-transition', {
+      key,
+      transition: {
+        ...o,
+        frames: [
+          { durationInMs: 50, data },
+          { durationInMs: 50, data },
+        ],
+      },
+    });
+  };
+
+  it("the current step's transition is read: its length, loop and time (0 without one)", async () => {
+    await p.run('snapshot.add', { title: 'plain' });
+    await withTransition('t', { loop: true });
+    const s = p.models.snapshots;
+    await p.run('snapshot.apply', { key: 'plain' });
+    expect([s.transitionDuration.value, s.transitionTime.value, s.transitionLoop.value]).toEqual([0, 0, false]);
+    await p.run('snapshot.apply', { key: 't' });
+    expect([s.transitionDuration.value, s.transitionLoop.value]).toEqual([100, true]);
+  });
+
+  it('seek shows a time held to the length and stops what plays (a scrub took over)', async () => {
+    await withTransition('t');
+    const s = p.models.snapshots;
+    await p.run('snapshot.play-transition', { key: 't' });
+    expect(s.transitionPlaying.value).toBe(true);
+    await p.run('snapshot.seek', { time: 60 });
+    expect(s.transitionPlaying.value).toBe(false);
+    expect(s.transitionTime.value).toBe(60);
+    await p.run('snapshot.seek', { time: 5000 });
+    expect(s.transitionTime.value).toBe(100);
+    expect(clock.pendingFrames).toBe(0);
+  });
+
+  it('a transition plays from a time; from its end (no loop) it replays from the start', async () => {
+    await withTransition('t');
+    const s = p.models.snapshots;
+    await p.run('snapshot.apply', { key: 't' });
+    await p.run('snapshot.play-transition', { from: 40 });
+    clock.step(16);
+    clock.step(30);
+    expect(s.transitionTime.value).toBe(70);
+    clock.step(100);
+    expect(s.transitionPlaying.value).toBe(false);
+    expect(s.transitionTime.value).toBe(100);
+    await p.run('snapshot.play-transition', { from: 100 });
+    clock.step(16);
+    expect(s.transitionTime.value).toBe(0);
+    await p.run('snapshot.stop');
+  });
+
+  it('an autoplaying transition plays on the clock when its step shows, and keeps the story playing', async () => {
+    await p.run('snapshot.add', { title: 'a' });
+    await withTransition('t', { autoplay: true });
+    const s = p.models.snapshots;
+    await p.run('snapshot.apply', { key: 'a' });
+    await p.run('snapshot.play', { delayMs: 10 });
+    clock.step(16);
+    clock.step(20);
+    await p.settle();
+    expect(s.current.value).toBe('t');
+    expect(s.transitionPlaying.value).toBe(true);
+    expect(s.playing.value).toBe(true);
+    await p.run('snapshot.stop');
+    expect([s.playing.value, s.transitionPlaying.value]).toEqual([false, false]);
+    expect(clock.pendingFrames).toBe(0);
+  });
+
   it('clear asks first; a command needing a step is blocked without one', async () => {
     await expect(p.run('snapshot.next')).rejects.toMatchObject({ code: 'struct.snapshot.none' });
     await p.run('snapshot.add', { title: 'a' });

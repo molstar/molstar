@@ -27,9 +27,15 @@ export interface RealStageProps extends Omit<RealPluginOptions, 'stage'> {
   setup?: RealSetup;
   /** The right-hand panel. */
   panel?: (real: RealPlugin) => Child;
+  /** The stage's bottom row, centered over the canvas (a playback bar). */
+  chips?: (real: RealPlugin) => Child;
   notes?: readonly string[];
   height?: string;
 }
+
+/** The bottom row's middle, as the stage's: clear of the edges, taking no pointer but its content's. */
+const chips =
+  'position: absolute; left: var(--msui-space-3); right: var(--msui-space-3); bottom: var(--msui-space-3); display: flex; justify-content: center; pointer-events: none; z-index: 1;';
 
 const strip =
   'display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted);';
@@ -99,6 +105,17 @@ export function RealStage(props: RealStageProps) {
           </div>
         )}
       </Show>
+      {props.chips ? (
+        <Show when={real}>
+          {(r) => (
+            <div data-real="chips" style={chips}>
+              <div style="display: flex; justify-content: center; max-width: 100%; pointer-events: auto;">
+                {props.chips!(r)}
+              </div>
+            </div>
+          )}
+        </Show>
+      ) : null}
     </div>
   );
 
