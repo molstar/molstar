@@ -35,6 +35,12 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   for these in general"). Kind: look (rules). Owner: QA-LAYOUT. Done when: the layout rules in the visual-language
   spec, a Chrome check over every story at two widths and both themes, its findings fixed in shared patterns.
 
+- **A wrapped strip leaves one option alone and centred; picks reorder by arrows only** (the author, 2026-11-26, at
+  Measure after LAYERS: "this should obviously get drag and drop reorder", "the measure is broken too .. with the
+  'plane' position"). Kind: look (rules). Owner: QA-LAYOUT (added). Done when: a strip's overflow rule with a
+  deliberate shape (an even grid or a select), one reorder pattern (grip, drag, keys) for every reorderable list; the
+  check catches a lone centred segment; tests.
+
 ## Fixed
 
 LAYERS (`55e374283`):
