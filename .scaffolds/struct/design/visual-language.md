@@ -180,8 +180,8 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
 | a choice among many with a few common ones (a representation's type, a theme) | the regular select listing every choice, a params button beside it when the choice has params; the common ones as a strip of shortcuts in the quick section (B3) |
 | a strip of primary choices with icons (the common types)                      | `Segmented` `lg`, icon only with tooltips, under a caption naming its value (B1)                                                                                 |
 | 2–4 choices with icons (a mode, a side)                                       | `Segmented`, icon only with tooltips                                                                                                                             |
-| 2–4 short words                                                               | `Segmented` with text                                                                                                                                            |
-| 5 or more choices, or long names                                              | `Select`                                                                                                                                                         |
+| 2–6 short words                                                               | `Segmented` with text; past its width an even grid (B12, L3)                                                                                                    |
+| 7 or more choices, or names past two words                                    | `Select`                                                                                                                                                         |
 | the common themes (painted choices)                                           | a swatch strip (`Swatches`) under a caption naming its value                                                                                                     |
 | a color                                                                       | a swatch with its value opening `ColorPicker`                                                                                                                    |
 | a number in a range                                                           | slider and number (`ParamsForm`'s numeric), the unit after it                                                                                                    |
@@ -211,6 +211,13 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   they indicate state (e.g. hidden representation)"): a row's buttons (the eye, a retake, "…") show on its hover or
   keyboard focus, their place kept so nothing moves; a button that says the row's state (`rowState`: the eye of a hidden
   node) and a mark that is not a button (its own look, a spinner, a color dot) always show.
+
+- **A list that can be reordered is dragged** (the author, 2026-11-26, at Measure's picks with only up and down
+  arrows: "should obviously get drag and drop reorder"): every reorderable list (a target's style layers, Measure's
+  picks, snapshots) is `@molstar/ui`'s one pattern: `reorderRows` on the list, a grip (`ReorderGrip`, `data-grip`) on
+  each row shown on hover and focus, the drop line where it lands, and the grip's ArrowUp and ArrowDown as the
+  keyboard's path; never arrow buttons as the only control. Why: a list's order is set by moving its rows, as anywhere
+  else; buttons per row double the row's actions and move a row one place a press.
 
 - **A row is a thing; an action is a button** (the author, on "Clear the session" drawn as a row with a muted
   description: "the action and description are almost same font, no separator"): an action has a verb on a button
@@ -252,6 +259,12 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   nouns on tabs and titles; numbers with units and separators; selections in Mol\* words ("8 residues", "REA 200 | A");
   no implementation words (cell, transform, ref) outside the state tree; hints say what to do ("Drop a file here"), not
   what failed internally.
+
+- **A button names what happens next, in the person's words, never where it happens** (the author, 2026-11-26, on
+  Measure's "Measure on the canvas": "i don't know what 'measure on the canvas' is supposed to mean"): "Pick 1 more
+  atom", "Pick atoms to measure", "Switch to Select", never "Measure on the canvas" or "Select on the canvas"; a tool
+  that takes the next clicks says in its tooltip how it stops ("· Esc stops"). Why: the place is not the action, and a
+  person reads a button as what it will do.
 
 - **Markdown text** (descriptions, the Story card, Help; [markdown.md](markdown.md)): the body at the panel's text size
   and line height, headings a step or two above it (never above the card's title), paragraphs and lists on the 4 px
@@ -303,6 +316,41 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
 
 - **Every view in light, dark and contrast from the tokens alone**; nothing hard-coded but data colors. A swatch keeps
   its color; a thin edge separates it from a surface of its tone. Mocks and views are played in both themes.
+
+### B12. Layout: rules measured in a laid out page
+
+The author, 2026-11-26, at the Selection panel: "broken UI on all (paddings, overflows, ...)", "seems like we need
+better rules for these in general". jsdom lays nothing out, so these are measured in Chrome over every story at 1280
+and 390 px, light and dark, each fold opened in turn (`packages/struct/viewer/_layout/check.mjs`; each rule a fixture
+it catches and one it passes). The rule names are the check's.
+
+- **L1. One inset** (`inset`): a card's header, body, strips, swatches, forms and footer start on one left edge, the
+  header's text column; a block whose content ends on the trailing column (a footer's actions) may start past it,
+  never before. A section's body pads its blocks as a view's does: a strip, a field, a list, an empty line. Why:
+  "bodies flush to a card's edge under padded headers"; one edge reads as one thing.
+- **L2. Shared columns** (`inset`, the alignment sweep): a section's labelled rows share one label column and one
+  value column (the form's subgrid, foundations section 5); a labelled control outside a form (`Choices`' label) takes
+  the same columns. Why: "forms indented apart from their labels".
+- **L3. A strip that does not fit is an even grid** (`strip-uneven`): every segment one width, the widest one's
+  content (measured, `evenColumns`), as many on a line as fit and sharing its width; wrapped, its lines on the same
+  columns, the last line left on them, never stretched, never one segment centred alone. Past seven choices, or with
+  names past two words, the choice is a `Select` (B5). Decided over a select at a count: the even grid keeps every
+  choice one press away at the widths a panel has, and the shape is deliberate at any count. Why: Measure's "Plane"
+  alone and centred on a second line, Show as's "Molecular surfa…" cut.
+- **L4. Text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`): a control's own label (a button,
+  a segment, a tab, a choice) never shrinks below its words; variable text (a name, a description, a row's facts) that
+  does not fit is cut on purpose, faded (foundations section 2) or with an ellipsis, its whole text in its tooltip
+  (`data-tip-overflow`, a title); text never paints past its box. Why: "Molecular surfa…", "Ga…"; a menu row's
+  description painted over its label.
+- **L5. Nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest
+  surface or clipping box around it; no panel, card, menu or stage overlay scrolls sideways (a table or code in text,
+  a sequence, marked `data-scroll-x`, may); the page never scrolls sideways. Why: a cut box hides content, and a sideways scroll in a column is never
+  found.
+- **L6. Siblings in a row never overlap** (`overlap`). Why: a label under a value reads as neither.
+- **L7. Targets** (`small-target`): a press target is at least a line of text (16 px) either way at every width
+  (a fold's label, a switch, a legend's title); a control's box is 20 (B5). At phone width the compact density's 44 px
+  rows (B10) are the sheet's, not yet built: an open item. Why: a smaller target is missed, more so by a finger; 16,
+  not 20, since the inline targets of a form (a fold's label, a switch, help's toggle) are a text line high by design.
 
 ## Defaults
 
@@ -407,7 +455,8 @@ The gate plays every mock and view against these, light and dark, desktop and co
 7. A picked row is `@molstar/ui`'s selected row: no accent edge, no rounded box.
 8. Sections are wells (`Expandable`'s default); no ad-hoc box, none around a single row; only floating things shadowed.
 9. Icons from the one set at their role's size; sentence case; verbs on buttons; numbers with units and separators.
-10. Empty, loading and error look as B9 says; long text fades; nothing overflows at the narrowest width; toggling any
+10. Empty, loading and error look as B9 says; long text fades; nothing overflows at the narrowest width (B12, the
+    layout check: an empty list); toggling any
     control moves nothing above or beside it (press every switch and select and watch the rows).
 11. Dark and contrast from the tokens; data colors unchanged.
 12. Every scroll viewport ends on its frame's edge, its bar in the side gutter; no scroll inside a scroll.
