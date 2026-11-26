@@ -10,6 +10,7 @@ import { Zip } from '@molstar/core/util/zip/zip';
 import type { StructPluginConfigPatch } from '../../../config.js';
 import type { LoadEvent, LoadFilesResult, LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
+import { SecurityConfigDefaults } from '../../../security/config.js';
 import { judgeRead, testSecurityDefaults } from '../../../security/policy.js';
 import { testStructPlugin } from '../../../testing.js';
 import { Snapshots } from '../../snapshots/index.js';
@@ -238,6 +239,17 @@ describe('MolViewSpec reads go through the read policy as the file’s', () => {
     await q.dispose();
     const allowed = await make(hosts(true));
     await value(allowed.api.data.loadMvs({ data: single('https://files.test/1cbs_full.bcif') }));
+  });
+
+  it("in Node the plugin runs on Node's defaults: a document's link to an unlisted host is refused", async () => {
+    // no `document`: the config's default host is `node` (a server fetching what a file names is request forgery)
+    const host = SecurityConfigDefaults().security.host;
+    expect(host).toBe('node');
+    const q = await make({ security: { host } });
+    const r = await q.api.data.loadMvs({ data: single('https://files.test/1cbs_full.bcif') });
+    expect(r.ok).toBe(false);
+    expect(q.issues.value.some((i) => i.code === 'struct.security.location-refused')).toBe(true);
+    expect(q.models.scene.resolveStructures().refs).toHaveLength(0);
   });
 
   it("a MolViewSpec held in a session: the session's open reads its URLs as the file's", async () => {

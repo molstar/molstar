@@ -23,7 +23,10 @@ export type SecurityHost = 'app' | 'embedded' | 'node' | 'test';
 
 export interface SecurityConfig {
   security: {
-    /** Whose defaults apply: `embedded` (the library in a page or in Node); the app says `app`, a server `node`. */
+    /**
+     * Whose defaults apply: `embedded` in a page, `node` outside a browser (no `document`: a server fetching what a
+     * file names is request forgery); the app says `app`.
+     */
     host: SecurityHost;
     app: HostSecurityDefaults;
     embedded: HostSecurityDefaults;
@@ -42,10 +45,13 @@ export interface SecurityConfig {
   };
 }
 
+/** A page: a `document` (Node, a worker and a server have none). */
+export const inBrowser = () => typeof document !== 'undefined';
+
 export function SecurityConfigDefaults(): SecurityConfig {
   return {
     security: {
-      host: 'embedded',
+      host: inBrowser() ? 'embedded' : 'node',
       app: appSecurityDefaults(),
       embedded: embeddedSecurityDefaults(),
       node: nodeSecurityDefaults(),
@@ -68,6 +74,7 @@ export function securityInForce(config: SecurityConfig['security']): {
       ...(config.base !== undefined ? { base: config.base } : {}),
       ...(config.root !== undefined ? { root: config.root } : {}),
       dataUrlMaxBytes: config.dataUrlMaxBytes,
+      policyPath: `config.security.${config.host}`,
     },
   };
 }

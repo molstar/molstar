@@ -6,7 +6,7 @@
 
 import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { Task } from '@molstar/core/task';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { policyAssetManager, policyReader } from '../assets.js';
 import { readOriginOf } from '../codes.js';
 import {
@@ -129,10 +129,57 @@ describe('F-SEC-1: the app defaults', () => {
     expect(isPrivateNetwork(new URL('https://[2001:db8::1]/'))).toBe(false);
     expect(isPrivateNetwork(new URL('https://www.ebi.ac.uk/'))).toBe(false);
   });
+
+  it('private names, by name only (never resolved): a single label, .internal, .home.arpa, .lan', () => {
+    for (const host of ['intranet', 'printer.', 'db.internal', 'nas.home.arpa', 'router.lan', 'x.y.LAN'])
+      expect(isPrivateNetwork(new URL(`https://${host}/`)), host).toBe(true);
+    for (const host of ['www.ebi.ac.uk', 'lan.example.org', 'internal.example.org', 'home.arpa.example.org'])
+      expect(isPrivateNetwork(new URL(`https://${host}/`)), host).toBe(false);
+    expect(judgeRead('https://intranet/x.cif', 'file', appSecurityDefaults()).allowed).toBe(false);
+  });
 });
 
 describe('F-SEC-1: the embedded and Node defaults', () => {
-  it('embedded: url and file origins read the page host only; nothing asked', () => {
+  it('the browser defaults, app and embedded, read any public host for every origin; the private network from person and host only', () => {
+    const origins = ['person', 'host', 'url', 'file', 'link'] as const;
+    // in a page (a `document`): outside one, an embedding with no list keeps none (Node)
+    vi.stubGlobal('document', {});
+    const embeddedInPage = embeddedSecurityDefaults();
+    vi.unstubAllGlobals();
+    for (const [name, d] of [
+      ['app', appSecurityDefaults()],
+      ['embedded', embeddedInPage],
+    ] as const) {
+      for (const o of origins) {
+        expect(
+          judgeRead('https://www.ebi.ac.uk/pdbe/densities/x-ray/1tqn/cell?detail=3', o, d).allowed,
+          `${name} ${o}`,
+        ).toBe(true);
+        expect(d[o].credentials, `${name} ${o}`).toBe('omit');
+        const local = judgeRead('https://192.168.0.1/x.cif', o, d).allowed;
+        expect(local, `${name} ${o} private`).toBe(o === 'person' || o === 'host');
+      }
+    }
+    // the bounds kept: the app's 1 GB and 10 min, an embedding's 512 MB and 5 min
+    expect(appSecurityDefaults().file).toMatchObject({ maxBytes: 1024 ** 3, timeoutMs: 600_000 });
+    expect(embeddedSecurityDefaults().file).toMatchObject({ maxBytes: 512 * 1024 ** 2, timeoutMs: 300_000 });
+    // Node stays strict: nothing over the network unless listed
+    for (const o of origins)
+      expect(judgeRead('https://www.ebi.ac.uk/x.cif', o, nodeSecurityDefaults()).allowed).toBe(false);
+  });
+
+  it('outside a page, an embedding given no list or page keeps none for url, file and link (request forgery)', () => {
+    const d = embeddedSecurityDefaults();
+    for (const o of ['url', 'file', 'link'] as const)
+      expect(judgeRead('https://www.ebi.ac.uk/x.cif', o, d).allowed, o).toBe(false);
+    expect(judgeRead('https://www.ebi.ac.uk/x.cif', 'person', d).allowed).toBe(true);
+  });
+
+  it('an embedding that wants a list: url, file and link origins read it (or the page host) only; nothing asked', () => {
+    const listed = embeddedSecurityDefaults({ hosts: ['files.rcsb.org'] });
+    expect(judgeRead('https://files.rcsb.org/1cbs.cif', 'url', listed).allowed).toBe(true);
+    expect(judgeRead('https://www.ebi.ac.uk/1cbs.cif', 'url', listed).allowed).toBe(false);
+    expect(judgeRead('https://www.ebi.ac.uk/1cbs.cif', 'person', listed).allowed).toBe(true);
     const d = embeddedSecurityDefaults({ page: 'https://lab.example.org/page.html' });
     expect(judgeRead('https://lab.example.org/1cbs.cif', 'file', d).allowed).toBe(true);
     expect(judgeRead('https://files.rcsb.org/1cbs.cif', 'file', d)).toMatchObject({
@@ -265,7 +312,7 @@ describe('F-SEC-1: the policy-checking manager', () => {
       .resolve(Asset.Url(loc), 'string')
       .run()
       .catch((x) => x);
-    expect(e.message).toBe('https://localhost/a?…: localhost is on the private network');
+    expect(e.message).toMatch(/^https:\/\/localhost\/a\?…: localhost is on the private network \(allowed by listing/);
     expect(e.message).not.toContain('secret');
     expect(e.detail).toBe(loc);
   });
@@ -313,5 +360,26 @@ describe('F-SEC-1: the policy-checking manager', () => {
     await expect(
       policyReader(assets, { origin: 'file' }).readText('https://192.168.1.1/a.json', signal),
     ).rejects.toMatchObject({ code: 'struct.security.location-refused' });
+  });
+});
+
+describe('a refusal names the option that would allow it', () => {
+  const context = { policyPath: 'config.security.embedded' };
+  it("a host outside the list: the origin's hosts; a file's unknownHosts too", () => {
+    const d = embeddedSecurityDefaults({ hosts: ['files.rcsb.org'] });
+    expect(judgeRead('https://www.ebi.ac.uk/1tqn.ccp4', 'url', d, context)).toMatchObject({
+      reason:
+        "the host www.ebi.ac.uk is not allowed (allowed by listing www.ebi.ac.uk in config.security.embedded.url.hosts, or config.security.embedded.url.hosts: 'any')",
+    });
+    expect(judgeRead('https://www.ebi.ac.uk/1tqn.ccp4', 'file', d, context)).toMatchObject({
+      reason: expect.stringContaining("config.security.embedded.file.unknownHosts: 'allow'"),
+    });
+  });
+
+  it('the private network: the hosts list or privateNetwork', () => {
+    expect(judgeRead('https://10.0.0.1/x.cif', 'file', embeddedSecurityDefaults(), context)).toMatchObject({
+      reason:
+        "10.0.0.1 is on the private network (allowed by listing 10.0.0.1 in config.security.embedded.file.hosts, or config.security.embedded.file.privateNetwork: 'allow')",
+    });
   });
 });

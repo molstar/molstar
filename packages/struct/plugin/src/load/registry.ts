@@ -7,8 +7,9 @@
 // The format registry (plugin › Loading › Formats): what the plugin reads now, as one reactive list. The engine's
 // readers (its data format registry, the truth for them) mirrored first, then the features' own formats (MolViewSpec,
 // sessions), then a lazy extension's stub's (its reader is not here: a file of it waits for the extension host).
-// Detection, in order: the format given; the file's extension (`.gz`, `.zip` looked through); the first bytes, sniffed
-// by each format in the list's order; else a failure listing what it knows (EC-52, EC-55).
+// Detection, in order: the format given; the file's extension (`.gz`, `.zip` looked through; several readers of it
+// chosen as v5 chooses: the engine's auto order, each reader's `isApplicable` on the first bytes); the first bytes,
+// sniffed by each format in the list's order; else a failure listing what it knows (EC-52, EC-55).
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { getFileNameInfo } from '@molstar/core/util/file-info';
@@ -97,10 +98,12 @@ export class FormatRegistry {
         p.formats.map((f) => f.id.toLowerCase()),
       ),
     );
+    const order = this.#options.engine?.autoOrder ?? [];
     for (const { name, provider } of this.#options.engine?.list ?? []) {
       if (own.has(name.toLowerCase())) continue;
       const extensions = [...(provider.stringExtensions ?? []), ...(provider.binaryExtensions ?? [])];
       const sniff = EngineSniffers[name];
+      const test = provider.isApplicable;
       out.push({
         id: name,
         label: provider.label,
@@ -108,6 +111,8 @@ export class FormatRegistry {
         extensions,
         binary: !provider.stringExtensions?.length && !!provider.binaryExtensions?.length,
         ...(sniff ? { sniff } : {}),
+        rank: order.findIndex((e) => e.name === name),
+        ...(test ? { applies: (file: string, head: Uint8Array) => test(getFileNameInfo(file), head) } : {}),
         owner: 'engine',
         state: 'built-in',
       });
@@ -196,7 +201,8 @@ export class FormatRegistry {
       if (candidates.length === 1) return candidates[0];
       if (candidates.length > 1) {
         const head = input.head;
-        return (head && candidates.find((f) => f.sniff?.(head))) ?? candidates[0];
+        if (!head) return candidates[0];
+        return this.chooseAmong(candidates, input.name, head) ?? candidates[0];
       }
     }
     if (input.head) {
@@ -205,6 +211,38 @@ export class FormatRegistry {
       if (f) return f;
     }
     throw this.unknown(input.name ? `"${input.name}"` : 'the data');
+  }
+
+  /**
+   * Among the readers of one extension, v5's choice: the engine's readers in its auto order (priority, then
+   * registration), the first whose `isApplicable` takes the first bytes (none: it applies); then a feature's by its
+   * sniffer.
+   */
+  chooseAmong(candidates: readonly RegisteredFormat[], name: string, head: Uint8Array): RegisteredFormat | undefined {
+    const engine = candidates.filter((f) => f.owner === 'engine').sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+    let chosen: RegisteredFormat | undefined;
+    for (const f of engine) {
+      try {
+        if (!f.applies || f.applies(name, head)) {
+          chosen = f;
+          break;
+        }
+      } catch {
+        // a test that cannot read a prefix (a truncated BinaryCIF) does not apply
+      }
+    }
+    return chosen ?? candidates.find((f) => f.owner !== 'engine' && f.sniff?.(head));
+  }
+
+  /**
+   * The format before anything is read: the one given, else the one the name tells alone; none when the name has
+   * several readers (the first bytes choose among them, `detect` with `head`).
+   */
+  detectBeforeRead(input: { readonly format?: string; readonly name?: string }): RegisteredFormat | undefined {
+    if (input.format && input.format !== 'auto') return this.detect({ format: input.format });
+    if (!input.name) return undefined;
+    const candidates = this.byExtension(this.extensionOf(input.name));
+    return candidates.length === 1 ? candidates[0] : undefined;
   }
 
   /** The format the name alone tells (one format reads its extension), else none: the first bytes decide. */

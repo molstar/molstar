@@ -1929,10 +1929,11 @@ name). Why: the UI, a host and a link load by one path, with one undo step and o
 - **PDB and GRO** are every loading composition's (the minimal's too): `data-loads`' `init` registers them with the
   engine from a chunk of their own (`load/formats.ts`).
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD
-  `.xsc`), one step. Its readers (PSF, PRMTOP, TOP, DCD, XTC, TRR, NetCDF, LAMMPS, XSC) come from a chunk of their own,
-  registered with the engine by `init`, so the minimal composition carries none. `trajectory.set-frame` (viewing that
-  rebuilds the frame's data: `replacesData`), `play`, `stop`, `set-options` (`loop`, `palindrome`, `once`; seconds per
-  pass), `get` (read), `set-periodic` (a commit: whole, box, no jumps, off; no box: `struct.trajectory.no-box`).
+  `.xsc`), one step. Its readers (PSF, PRMTOP, TOP, DCD, XTC, TRR, NetCDF, LAMMPS, XSC) and the rest of v5's structure
+  files (CIF core, PDBQT, PQR, XYZ, LAMMPS data, MOL, SDF, MOL2: PubChem's entries are MOL) come from a chunk of their
+  own, registered with the engine by `init`, so the minimal composition carries none. `trajectory.set-frame` (viewing
+  that rebuilds the frame's data: `replacesData`), `play`, `stop`, `set-options` (`loop`, `palindrome`, `once`; seconds
+  per pass), `get` (read), `set-periodic` (a commit: whole, box, no jumps, off; no box: `struct.trajectory.no-box`).
   Playback steps on the clock port, outside a command, and skips a tick while a lane run or group is open (its frame
   would join that step); one frame update in flight, the latest asked wins (EC-111); one frame has nothing to play
   (EC-110). `plugin.models.trajectory` says what plays.
@@ -1959,7 +1960,9 @@ feature's format of an id the engine also reads is the feature's. The list is re
 change (a feature's `init`, a runtime).
 
 - **Detection**, in order: the format given (not `auto`); the name's extension (`.gz`, `.zip` looked through; several
-  formats on one extension sniffed among themselves); the first bytes (each format's `sniff`, the engine's text CIF,
+  formats on one extension chosen as v5 chooses, after the first bytes are read: the engine's readers in its auto order,
+  the first whose `isApplicable` takes them, so a `.cif` of fractional coordinates is CIF core and `.lammpstrj` the
+  coordinates; then a feature's by its sniffer); the first bytes (each format's `sniff`, the engine's text CIF,
   BinaryCIF, PDB, SDF, MOL2 and CCP4 told by theirs); else `struct.data.unknown-format`, listing the known formats
   (EC-52).
 - **A format another command opens** (`StructFormat.command`: `session.open`, `data.load-mvs`) goes to that command with
@@ -2582,10 +2585,11 @@ key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` 
   core's result (`checkLocation`'s `url` and `relative`), never from the raw string: the parser drops controls and tabs
   (`"\u0001https://…"`, `"ht\ttps://…"`, `"da\nta:…"` are what they read as). Why: a check on other text than the one
   read is no check.
-- **The private network** (localhost, `*.localhost`, `*.local`, a trailing dot dropped, loopback, link-local, RFC 1918,
-  shared, benchmarking, multicast and reserved IPv4, unique-local IPv6, and IPv4 inside IPv6: mapped, NAT64, 6to4) is
-  refused where the origin's policy says, unless the host is listed, and before any prompt: a file's opener is never
-  asked to allow a private address. A relative location is the page's own and is not judged as a host.
+- **The private network** (localhost, a single-label name, `*.localhost`, `*.local`, `*.internal`, `*.home.arpa`,
+  `*.lan`, a trailing dot dropped, loopback, link-local, RFC 1918, shared, benchmarking, multicast and reserved IPv4,
+  unique-local IPv6, and IPv4 inside IPv6: mapped, NAT64, 6to4) is refused where the origin's policy says, unless the
+  host is listed, and before any prompt: a file's opener is never asked to allow a private address. A relative location
+  is the page's own and is not judged as a host.
 - **The manager**: `policyAssetManager(inner, policy, { scope, onRefused })` wraps the `assets` port's manager;
   `resolve` of a URL is judged before the inner manager is asked, and the inner manager is told the grant's credentials,
   redirect rule and `maxBytes` (the stricter of the caller's and the grant's); a read past `timeoutMs` rejects (core's
@@ -2613,23 +2617,41 @@ key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` 
 
 ### Defaults
 
-Each is `config.security.<host>`, one policy per origin:
+Each is `config.security.<host>`, one policy per origin. The browser's two (the app's and an embedding's) allow by
+default; the options are for who wants less (below):
 
-|                                 | app                                                 | embedded                              | Node                                                   | tests                                  |
-| ------------------------------- | --------------------------------------------------- | ------------------------------------- | ------------------------------------------------------ | -------------------------------------- |
-| schemes                         | `https:`, `blob:`, `data:`, relative under the page | the same                              | `file:` under the root; `https:` when hosts are listed | `https:`, `fixture:`, `blob:`, `data:` |
-| hosts for `person`, `host`      | any                                                 | any                                   | listed                                                 | those a test names                     |
-| hosts for `url`, `file`, `link` | any                                                 | the host's list, else the page's host | listed                                                 | those a test names                     |
-| private network                 | refused for `url`, `file`, `link`                   | the same                              | refused unless listed                                  | as the app                             |
-| credentials                     | `omit`                                              | `omit`                                | `omit`                                                 | `omit`                                 |
-| redirects                       | `follow` (see Policy)                               | `follow`                              | `error`                                                | `error`                                |
-| unknown hosts of a file         | `ask`                                               | `refuse`                              | `refuse`                                               | `refuse`                               |
-| one read                        | 1 GB, 600 s                                         | 512 MB, 300 s                         | 1 GB, 600 s                                            | 1 GB, 600 s                            |
+|                                 | app                                                 | embedded                                      | Node                                                   | tests                                  |
+| ------------------------------- | --------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------ | -------------------------------------- |
+| schemes                         | `https:`, `blob:`, `data:`, relative under the page | the same                                      | `file:` under the root; `https:` when hosts are listed | `https:`, `fixture:`, `blob:`, `data:` |
+| hosts for `person`, `host`      | any                                                 | any                                           | listed                                                 | those a test names                     |
+| hosts for `url`, `file`, `link` | any                                                 | any; an embedding's list (`hosts`, or `page`) | listed                                                 | those a test names                     |
+| private network                 | refused for `url`, `file`, `link`                   | the same                                      | refused unless listed                                  | as the app                             |
+| credentials                     | `omit`                                              | `omit`                                        | `omit`                                                 | `omit`                                 |
+| redirects                       | `follow` (see Policy)                               | `follow`                                      | `error`                                                | `error`                                |
+| unknown hosts of a file         | `ask` (with a list)                                 | `refuse` (with a list)                        | `refuse`                                               | `refuse`                               |
+| one read                        | 1 GB, 600 s                                         | 512 MB, 300 s                                 | 1 GB, 600 s                                            | 1 GB, 600 s                            |
 
-Tests read through the fixture adapter, which never reaches the network: `fixture:` locations read (a location with no
-host is not judged as one), a public host only when a test names it, redirects refused. Why Node lists hosts: a server
-fetching what a file names is server-side request forgery. Why any public host in the app: reading public data without
-credentials is what the app is for; the harm is reaching what only the opener can.
+The app says `app` (`apps/struct-viewer`'s spec); the config's default is `embedded` in a page and `node` outside one
+(no `document`), and an embedding given no list or page outside a page keeps none for `url`, `file` and `link`. Tests
+read through the fixture adapter, which never reaches the network: `fixture:` locations read (a location with no host is
+not judged as one), a public host only when a test names it, redirects refused. Why any public host in the browser, for
+every origin: reading public data without credentials is what a viewer is for, and a file naming a public host can do no
+more than the person could; the harm is reaching what only the opener can, so the private network stays refused for what
+a file, a URL parameter or a link names (a page's reads into the person's own network). A host is judged by its name
+only: a DNS name is never resolved, so a public name pointing into the private network is not caught (the browser's own
+private-network rules are the guard there). Why Node lists hosts: a server fetching what a file names is server-side
+request forgery.
+
+### Options
+
+Who wants less sets them, one policy per origin under `config.security.<host>` (`StructSecurityPolicy`): `hosts` (a
+list, or `'any'`), `unknownHosts` (`'refuse'`, `'ask'`: the file's prompt, Allow once; `'allow'`), `privateNetwork`
+(`'refuse'`, `'allow'`), `credentials`, `redirect`, `maxBytes` and `timeoutMs`; besides them `base`, `root`,
+`dataUrlMaxBytes`, `bounds` and `linkCommands`. `embeddedSecurityDefaults({ hosts })` (or `{ page }`, the page's own
+host) is an embedding's list for `url`, `file` and `link` origins. A refusal names the option that would allow it, at
+the defaults in force ("… is not allowed (allowed by listing www.ebi.ac.uk in config.security.embedded.file.hosts, or
+config.security.embedded.file.hosts: 'any', or config.security.embedded.file.unknownHosts: 'allow')"). Why: a person who
+sees a refusal is told where to change it, without reading the code.
 
 ### Files
 

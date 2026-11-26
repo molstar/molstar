@@ -29,7 +29,10 @@ describe('F-SEC-1: the read seam on the engine', () => {
       code: 'struct.security.location-refused',
     });
     expect(plugin.issues.value.at(-1)).toMatchObject({ code: 'struct.security.location-refused', severity: 'warning' });
-    expect(plugin.issues.value.at(-1)?.message).toBe('https://127.0.0.1/x.cif: 127.0.0.1 is on the private network');
+    // the refusal names the option that would allow it, at the defaults in force (`config.security.test`)
+    expect(plugin.issues.value.at(-1)?.message).toBe(
+      "https://127.0.0.1/x.cif: 127.0.0.1 is on the private network (allowed by listing 127.0.0.1 in config.security.test.file.hosts, or config.security.test.file.privateNetwork: 'allow')",
+    );
   });
 });
 

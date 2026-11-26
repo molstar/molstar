@@ -213,6 +213,20 @@ the view draws it.
   `config.annotations.offer`; no line until then.
 - **Narrow**: the shell's sheet; Home keeps its parts.
 
+### Fidelity
+
+Home's wells are v5's load actions, proven by running them, not by a table (the author's look: a map is not the proof).
+
+- **What a well holds** (`home-fidelity.test.ts`): the live form's values before anything is typed, each case switched
+  as the view switches it, against v5's params through the same form model: every source, server, variant, encoding, map
+  type, detail and example id (PDB `1tqn`, the density's `1tqn` and `emd-8004`). Why the live form: a param's default
+  the form never holds (an optional id) is an empty field.
+- **The URLs** are v5's builders' (the plugin's `load/_test/v5-urls.test.ts`: v5's actions run over the engine).
+- **End to end** (`home-runs.test.ts`): each well run through its command over a recording fetch port (`testing`'s
+  `recordingAssets`), each URL answered with a fixture of its kind: the URL asked, the format read, the scene made (a
+  structure with its preset, a volume at 1.5 σ). Not headless: the EMDB header's contour level (XML, no `DOMParser` in
+  Node) and the picker and drop target themselves.
+
 ## Scene
 
 `views/scene/` (the `core.tab.scene` part, `fill`): the toolbar, the tree, the inspector of the picked row.
