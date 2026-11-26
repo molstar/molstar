@@ -9,11 +9,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The inspector of the picked row (views.md, The inspector's form; visual-language.md, the inspector example), below
+// The inspector of the picked row (viewer › Scene › Inspector), below
 // the tree at a fixed height, a view frame: the node's title and kind, the eye; the quick section (a captioned type
 // strip, captioned theme swatches, the theme's own quick view, opacity with its unit), then one select per choice (type,
-// color theme) with its params button. Every control is `@molstar/ui`'s; every edit runs a command (commands.md,
-// Parameter UI everywhere). The extension's plot is the viewer's part (a provider).
+// color theme) with its params button. Every control is `@molstar/ui`'s; every edit runs a command (viewer
+// › Scene). The extension's plot is the viewer's part (a provider).
 
 import { derive } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';

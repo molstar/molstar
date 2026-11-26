@@ -9,8 +9,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Scene toolbar (views.md, Scene; ux-principles.md 3, a family of commands opens the command menu at its group;
-// features.md F-LOOK-1): Preset and Styles open `@molstar/ui`'s command menu filtered to their group, Search shows the
+// The Scene toolbar (viewer › Scene › Toolbar: a family of commands opens the command menu at its group;
+// F-LOOK-1): Preset and Styles open `@molstar/ui`'s command menu filtered to their group, Search shows the
 // filter field in the toolbar's place, Component options is a popover of the look defaults (`look.set`).
 
 import { State } from '@molstar/core/reactive';

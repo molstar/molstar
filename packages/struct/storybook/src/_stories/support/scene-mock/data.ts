@@ -8,7 +8,7 @@
 // Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 //
 // The Scene mock's fake data: representation types and their params, color themes (built in and an extension's) as
-// providers (commands.md, Parameter UI everywhere), and the scenes the stories open. Params are the engine's
+// providers (drawn by the one form), and the scenes the stories open. Params are the engine's
 // `ParamDefinition`s, so the one form draws them.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
