@@ -455,14 +455,17 @@ the shell's Expand: each prevents the key it took), before the keymap (EC-345).
 
 ### Menus
 
-A right-click on the canvas (A5), or a press held on touch (`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`),
-listened once a canvas (attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no
-view, none): on something, the atom menu, titled by its label (`@molstar/ui`'s context menu `title`): Select, Add to
-selection, Focus, Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…,
-Measure from here (the atom under the pointer, picked again at `element`: the next pick of the measurement running, its
-kind kept; else the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the
-clipboard where there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when
-empty), Hide legends or Show legends (`view.legends`), Screenshot (the export card). Each row runs its command.
+A right-click on the canvas (A5; `rightClick`, `views/selection/canvas-menu.ts`: a right press within the click slop,
+`config.interaction.clickSlopPx`, the canvas's one click rule; a right drag, a pan, opens nothing; the browser's menu
+suppressed on the canvas either way; `contextmenu` at the press, macOS, waits for the release), or a press held on touch
+(`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`; a touch's `contextmenu` is left to it), listened once a canvas
+(attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
+something, the atom menu, titled by its label (`@molstar/ui`'s context menu `title`): Select, Add to selection, Focus,
+Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…, Measure from here
+(the atom under the pointer, picked again at `element`: the next pick of the measurement running, its kind kept; else
+the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the clipboard where
+there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Hide
+legends or Show legends (`view.legends`), Screenshot (the export card). Each row runs its command.
 
 ## Looks
 
