@@ -54,6 +54,21 @@ describe('shapes (F-SHAPE-1)', () => {
     await expect(p.run('shape.remove', { ref: box.repr })).rejects.toMatchObject({ code: 'struct.scene.not-found' });
   });
 
+  it('two shapes that share a provider: removing one keeps the provider (and its move), the last takes it', async () => {
+    const provider = p.engine.build().toRoot().apply(BoxShape3D, {});
+    const a = provider.apply(ShapeRepresentation3D, {});
+    const b = provider.apply(ShapeRepresentation3D, {});
+    await provider.commit();
+    await p.settle();
+    await p.run('shape.transform', { ref: a.ref, matrix: Mat4.fromTranslation(Mat4(), [1, 0, 0]) });
+    await p.run('shape.remove', { ref: a.ref });
+    expect(p.engine.state.data.cells.has(provider.ref)).toBe(true);
+    expect(p.engine.state.data.cells.has(b.ref)).toBe(true);
+    expect(p.models.scene.get(b.ref)).toMatchObject({ kind: 'shape' });
+    await p.run('shape.remove', { ref: b.ref });
+    expect(p.engine.state.data.cells.has(provider.ref)).toBe(false);
+  });
+
   it('a move writes the provider decorator once; the same matrix again and a reset say so', async () => {
     const box = await addBox();
     const m = Mat4.fromTranslation(Mat4(), [3, 0, 0]);
