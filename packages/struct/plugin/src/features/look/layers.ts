@@ -21,6 +21,7 @@ import { OverpaintStructureRepresentation3DFromBundle } from '@molstar/plugin/st
 import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/substance';
 import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
 import type { Cmd } from '../../commands/table.js';
+import type { ScriptExpression } from '../../selection/types.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
   isLayersTag,
@@ -301,19 +302,48 @@ export function layerReresolution(ctx: StructFeatureContext): (signal: AbortSign
   };
 }
 
-/** A layer's target and scope from a target input: a component node is its own target, scoped to it. */
+/** What the selection model gives a layer: each structure's part, and its atoms (`StructSelectionModel`). */
+interface SelectionParts {
+  readonly structures: ReadonlyState<readonly Ref[]>;
+  partTarget(ref: Ref): Target | undefined;
+  lociOf(ref: Ref): StructureElement.Loci | undefined;
+}
+
+/**
+ * A layer's target and scope from a target input: a component node is its own target, scoped to it. The live
+ * selection (plugin › Themes › Layers): each structure holds its own part, never another's (`per`): its address as an
+ * expression when it reads back, else its atoms as an expression of that structure (the engine's loci → expression).
+ */
 function layerTarget(
   ctx: StructFeatureContext,
   input: TargetInput,
   scope?: Ref,
-): { structures: readonly Ref[]; target: Target; scope?: Ref } {
+): { structures: readonly Ref[]; target: Target; scope?: Ref; per?: ReadonlyMap<Ref, Target> } {
   const scene = ctx.models.scene;
-  // the live parts read now (the selection's sentence, "Color [selection] [red]"): a layer keeps what they were, and
-  // what only the target reader compiles (an address, the selection's) as its expression, as a hide's layer
   const read = ctx.targets.readInput(input);
+  const a = read.select;
+  const selection = (ctx.models as { selection?: SelectionParts }).selection;
+  if (selection && ('selection' in a || ('live' in a && a.live === 'selection'))) {
+    const per = new Map<Ref, Target>();
+    for (const ref of read.structures === undefined || read.structures === 'current'
+      ? selection.structures.value
+      : read.structures.filter((r) => selection.structures.value.includes(r))) {
+      const part = selection.partTarget(ref);
+      if (!part) continue;
+      const expression =
+        'bundle' in part.select
+          ? (StructureElement.Loci.toExpression(selection.lociOf(ref)!) as ScriptExpression)
+          : toExpression(compileTarget(ctx.engine, part.select, (x) => ctx.targets.compile(x)));
+      per.set(ref, { select: { expression } });
+    }
+    if (per.size === 0) throw codedError('struct.selection.empty', 'Select something first');
+    const structures = [...per.keys()];
+    return { structures, target: per.get(structures[0])!, per, ...(scope ? { scope } : {}) };
+  }
+  // the focus's live part read now: a layer keeps what it was, compiled by the target reader
   let target = ctx.targets.snapshot(read);
   if (target !== read && !('bundle' in target.select)) {
-    const type = compileTarget(ctx.engine, target.select, (a) => ctx.targets.compile(a));
+    const type = compileTarget(ctx.engine, target.select, (x) => ctx.targets.compile(x));
     target = { ...target, select: { expression: toExpression(type) } };
   }
   if ('bundle' in target.select) {
@@ -331,6 +361,10 @@ function layerTarget(
   // the structures resolved now are the layer's: each structure keeps its own
   return { structures: structuresOf(scene, target), target: { select: target.select }, ...(scope ? { scope } : {}) };
 }
+
+/** A layer target's own part in a structure (the selection's), else the one target. */
+const targetIn = (t: { target: Target; per?: ReadonlyMap<Ref, Target> }, structure: Ref) =>
+  t.per?.get(structure) ?? t.target;
 
 export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;
@@ -378,13 +412,14 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       throw codedError('struct.scene.not-found', `No component '${args.scope}'`);
     }
     const value = normalizeValue(args.kind, args.value);
-    const { structures, target, scope } = layerTarget(ctx, args.target, args.scope);
+    const { structures, target: shared, scope, per } = layerTarget(ctx, args.target, args.scope);
     // sorted and once each, so the same types are the same place; none (or an empty list) is every type
     const types = args.types?.length ? [...new Set(args.types)].sort() : undefined;
     const refs: Ref[] = [];
     let changed = false;
     for (const structure of structures) {
       const layers = [...stored(structure)];
+      const target = per?.get(structure) ?? shared;
       const layer = { kind: args.kind, target, value, ...(scope ? { scope } : {}), ...(types ? { types } : {}) };
       const place = placeOf(engine, layer);
       const same =
@@ -465,7 +500,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       const next: StoredLayer = {
         ...layer,
         ...(args.value !== undefined ? { value: normalizeValue(layer.kind, args.value) } : {}),
-        ...(args.target !== undefined ? { target: layerTarget(ctx, args.target).target } : {}),
+        ...(args.target !== undefined ? { target: targetIn(layerTarget(ctx, args.target), structure) } : {}),
       };
       if (sameValue(next, layer)) return Unchanged('The layer is already so');
       const list = [...layers];
@@ -520,7 +555,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ target: optional(PD.Value<TargetInput>('')), structure: optional(PD.Text('')) }),
     async run(args) {
       let structures: readonly Ref[];
-      let key: string | undefined;
+      let keyOf: ((structure: Ref) => string) | undefined;
       if (args.structure !== undefined) {
         if (scene().get(args.structure)?.kind !== 'structure')
           throw codedError('struct.scene.not-found', `No structure '${args.structure}'`);
@@ -528,7 +563,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       } else if (args.target !== undefined) {
         const t = layerTarget(ctx, args.target);
         structures = t.structures;
-        key = componentKey(compileTarget(engine, t.target.select));
+        keyOf = (s) => componentKey(compileTarget(engine, targetIn(t, s).select));
       } else {
         structures = scene()
           .roots.value.filter((n) => n.kind === 'structure')
@@ -537,6 +572,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       let removed = 0;
       for (const s of structures) {
         const layers = stored(s);
+        const key = keyOf?.(s);
         const kept = key ? layers.filter((l) => componentKey(compileTarget(engine, l.target.select)) !== key) : [];
         if (kept.length === layers.length) continue;
         removed += layers.length - kept.length;

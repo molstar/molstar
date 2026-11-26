@@ -120,6 +120,9 @@ data
         └── layer #l3  kind: color         target: (chain A 10-17)   value: clear
 ```
 
+- **A layer of the live selection** (SELECTION's fix round, 2026-11-26): each structure holds its own part, never another
+  structure's: its address as an expression when it reads back, else its atoms as an expression of that structure; a
+  selection in two structures is one layer each, one step.
 - **Owned by the plugin** (A1): layers are the plugin's `looks` model, repr-native: `struct:layer` nodes under the
   structure's `looks` node in the session (session.md), never engine transformers; committed, undone, saved and
   addressable like components, and compiled into the engine (below).

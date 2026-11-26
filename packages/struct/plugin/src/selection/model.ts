@@ -308,6 +308,12 @@ export class StructSelectionModel {
     return this.#write(this.parts.value);
   }
 
+  /** One structure's part as a target: its address when it reads back, else its exact atoms (a layer's, per structure). */
+  partTarget(ref: Ref): Target | undefined {
+    const loci = this.parts.value.get(ref);
+    return loci ? this.#write(new Map([[ref, loci]])) : undefined;
+  }
+
   #write = (parts: Parts): Target => {
     const refs = [...parts.keys()];
     if (refs.length === 0) return { structures: [], select: { combine: 'union', of: [] } };

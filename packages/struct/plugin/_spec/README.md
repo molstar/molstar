@@ -2345,13 +2345,15 @@ creation; `look.get` reads them.
 ### Layers
 
 - A style layer (`color`, `transparency`, `emissive`, `substance`, `clipping`; no size: the engine has none) is a target
-  (a query, never atoms: `struct.layer.bad-target`), a value and an optional component scope. A live target (the
-  selection: "Color [selection] [red]", the Selection panel's and bar's sentence) is read when the layer is made
-  (`targets.snapshot`) and kept as its expression; an empty selection is `struct.selection.empty`. A structure's layers
-  are kept in order on its cell (`struct:layers:` tag): undo, a checkpoint and a session restore them with the tree.
-  `types` (v5's "representations") keeps a layer to representations of those types (sorted, once each; none or empty:
-  every type), part of its place. `looks.layers(structure)` lists them with their ref (`<structure>/looks/<id>`) and
-  whether the target matches anything (EC-313: one that matches nothing stays, marked).
+  (a query, never atoms: `struct.layer.bad-target`), a value and an optional component scope. A live target is read when
+  the layer is made and kept as its expression; the live selection ("Color [selection] [red]", the Selection panel's and
+  bar's sentence): each structure holds its own part, never another's (its address when it reads back, else its atoms as
+  that structure's expression; EC-274 colors), one layer per structure, one step; an empty selection is
+  `struct.selection.empty`. A structure's layers are kept in order on its cell (`struct:layers:` tag): undo, a
+  checkpoint and a session restore them with the tree. `types` (v5's "representations") keeps a layer to representations
+  of those types (sorted, once each; none or empty: every type), part of its place. `looks.layers(structure)` lists them
+  with their ref (`<structure>/looks/<id>`) and whether the target matches anything (EC-313: one that matches nothing
+  stays, marked).
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,

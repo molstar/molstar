@@ -143,7 +143,8 @@ views.md, Selection): the actions that take a target (`representation.color`, `r
 `focus.keep`) take `target: { select: { selection: true } }` (the live selection, resolved at run time; an alias of
 `asTarget()`), so one form serves the Selection panel's sections, the selection bar and the command menu. Each runs as
 one step and says what it acted on ("Colored 8 residues"); an empty selection makes them `blocked` with "Select
-something first" (EC-70).
+something first" (EC-70). A layer made from the live selection keeps each structure's own part (themes.md, Style
+layers; SELECTION's fix round, 2026-11-26).
 
 - **Color** is `representation.color { target, color }`, the sentence, compiled into a color style layer
   (themes.md, Style layers): the layers model is the truth, the bar and the section run the same command. A second
