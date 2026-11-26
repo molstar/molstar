@@ -150,4 +150,19 @@ describe('the places as a model', () => {
     expect(model.version.value).toBeGreaterThan(before);
     expect(model.shown('card', {})).toEqual([]);
   });
+
+  it('a loaded entry takes its stub’s place (the same id), and a place opened on the stub stays open on it', async () => {
+    const { p, model } = await placesOf();
+    model.add('viewer', [{ place: 'card', id: 'viewer.card.export' }]);
+    model.add('stand', [{ place: 'card', id: 'stand.card.fit', label: 'Fit' }], true);
+    model.open('card', 'stand.card.fit');
+    expect(model.shown('card', {})).toMatchObject([{ kind: 'entry' }, { kind: 'placeholder' }]);
+    await p.extensions.load('stand');
+    model.add('stand', [{ place: 'card', id: 'stand.card.fit', label: 'Fit', view: 'the form' }]);
+    expect(model.shown('card', {})).toMatchObject([
+      { kind: 'entry', entry: { id: 'viewer.card.export' } },
+      { kind: 'entry', entry: { id: 'stand.card.fit', view: 'the form' } },
+    ]);
+    expect(model.active('card', {})).toBe('stand.card.fit');
+  });
 });

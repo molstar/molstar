@@ -141,21 +141,29 @@ export class PlacesModel {
    * lazy owner's declared ones. An id taken fails `struct.compose.duplicate-id`. Returns the removal.
    */
   add(owner: string, entries: readonly PlaceEntry<any, any>[], stub = false): () => void {
+    // a loaded entry takes its own stub's place (the same id): its order kept, an open place on the id now on it
+    const replaced = (e: PlaceEntry) =>
+      stub ? -1 : this.#entries.findIndex((x) => x.stub && x.owner === owner && x.entry.id === e.id);
     const taken = new Set(this.#entries.map((e) => e.entry.id));
     for (const e of entries) {
-      if (taken.has(e.id)) {
+      if (taken.has(e.id) && replaced(e) < 0) {
         const code = 'struct.compose.duplicate-id';
         throw codedError(code, codeMessage(code, { id: e.id }), undefined, undefined, { id: e.id });
       }
       taken.add(e.id);
     }
     const added = entries.map((entry) => ({ owner, entry, stub }));
-    this.#entries.push(...added);
+    for (const a of added) {
+      const at = replaced(a.entry);
+      if (at >= 0) this.#entries.splice(at, 1, a);
+      else this.#entries.push(a);
+    }
     this.#bump();
     return () => {
       for (const a of added) {
         const i = this.#entries.indexOf(a);
         if (i >= 0) this.#entries.splice(i, 1);
+        this.#threw.delete(a.entry.id);
       }
       this.#bump();
     };
