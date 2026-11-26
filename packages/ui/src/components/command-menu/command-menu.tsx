@@ -90,7 +90,7 @@ export function CommandMenu(props: CommandMenuProps) {
   };
   return (
     <div
-      class={classes.scrim}
+      class={props.passThrough ? `${classes.scrim} ${classes.through}` : classes.scrim}
       data-placement={anchored ? 'anchored' : props.within ? 'within' : undefined}
       ref={(scrim: HTMLElement) => {
         // Anchored: under its button, inside the container (commands §5.1).

@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { ModifiersKeys } from '@molstar/core/util/input/input-observer';
+import { flush } from '@molstar/ui/dom';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { StructViewer } from '../index.js';
+import { loadCommandMenu } from '../views/menu/menu-view.js';
+import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+// The command menu closes however the focus moved (viewer › Escape; the author, 2026-11-26): Escape wherever the focus
+// is in the viewer, or on nothing (a press on the canvas leaves it on the page); a press outside it closes it and does
+// nothing else; a drag on the canvas turns the camera and leaves it.
+let plugin: StructPlugin;
+let viewer: StructViewer;
+let el: HTMLElement;
+let close: () => Promise<void>;
+const ran: string[] = [];
+beforeAll(async () => {
+  await loadCommandMenu();
+  plugin = await defaultPlugin();
+  ({ viewer, el, close } = await mountViewer(plugin));
+  await load1cbs(plugin);
+  plugin.events.command.subscribe((e) => ran.push(e.id));
+});
+afterAll(async () => {
+  await close();
+  await plugin.dispose();
+});
+afterEach(() => {
+  viewer.menu.close();
+  flush();
+  ran.length = 0;
+});
+
+const dialog = () => el.querySelector<HTMLElement>('[role="dialog"][aria-label="Commands"]');
+const openMenu = () => {
+  viewer.menu.open();
+  flush();
+  expect(dialog()).toBeTruthy();
+};
+const canvasBox = () => el.querySelector<HTMLElement>('[data-msui-stage-canvas]')!;
+
+describe('Escape closes the menu wherever the focus is', () => {
+  it('on the canvas, in a panel, on the page', () => {
+    for (const target of [
+      () => canvasBox(),
+      () => el.querySelector<HTMLElement>('nav button[aria-label]')!,
+      () => document.body,
+    ]) {
+      openMenu();
+      const t = target();
+      t.focus?.();
+      expect(key(t, 'Escape').defaultPrevented).toBe(true);
+      flush();
+      expect(dialog()).toBeNull();
+    }
+  });
+});
+
+describe('a press outside the menu', () => {
+  it('on a panel’s button closes it and does nothing else', async () => {
+    openMenu();
+    const scene = el.querySelector<HTMLButtonElement>('nav button[aria-label="Scene"]')!;
+    const shown = viewer.shell.layout.value;
+    scene.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    scene.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await microtasks();
+    flush();
+    expect(dialog()).toBeNull();
+    expect(ran).not.toContain('view.open');
+    expect(viewer.shell.layout.value).toEqual(shown);
+  });
+
+  it('a click on the canvas closes it and runs nothing; a drag on the canvas leaves it', async () => {
+    openMenu();
+    // a drag's press reaches the canvas (the camera turns); the menu stays
+    canvasBox().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    flush();
+    expect(dialog()).toBeTruthy();
+    // a click on nothing would reset the camera; on an atom focus it: the canvas's click while the menu is open is
+    // taken by the menu's closing
+    const engine = (
+      plugin as unknown as { host: { engine: { behaviors: { interaction: { click: { next(e: object): void } } } } } }
+    ).host.engine;
+    engine.behaviors.interaction.click.next({
+      current: { loci: { kind: 'empty-loci' } },
+      buttons: 1,
+      button: 1,
+      modifiers: ModifiersKeys.None,
+    });
+    await plugin.settle();
+    flush();
+    expect(dialog()).toBeNull();
+    expect(ran).not.toContain('camera.reset');
+    // closed, a click acts again
+    expect(viewer.menu.opened.value).toBeFalsy();
+  });
+});

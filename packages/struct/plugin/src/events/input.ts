@@ -207,7 +207,22 @@ export class StructInput implements EngineInputSink, PointerHooks {
     this.#sink?.sink.hover(e);
   }
 
+  /**
+   * A host takes the canvas's clicks while `take` says so (plugin › Events › Pointer): an overlay that a press outside
+   * closes (the viewer's command menu) closes on a click on the canvas, and the click does nothing else (no binding, no
+   * event). A drag never is a click: it turns the camera and leaves the overlay. Returns its removal.
+   */
+  takeCanvasClicks(take: () => boolean): () => void {
+    this.#takers.add(take);
+    return () => {
+      this.#takers.delete(take);
+    };
+  }
+
+  readonly #takers = new Set<() => boolean>();
+
   click(e: InteractivityManager.ClickEvent): void {
+    for (const take of this.#takers) if (take()) return;
     this.gesture({
       surface: 'canvas',
       gesture: 'click',

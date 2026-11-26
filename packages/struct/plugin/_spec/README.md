@@ -1789,6 +1789,11 @@ the engine's interaction behaviors, their replayed values skipped), and a surfac
 (`input.gesture`, `input.keyInput`). Payloads carry the plugin's `Target` (JSON-safe, what commands take); `loci()`
 makes the engine's atoms on request; a pointer event's `label` is made when read.
 
+- **A host takes the canvas's clicks** (`StructExtensionContext.canvasClicks.take(take)`, `input.takeCanvasClicks`):
+  while `take()` says so, a canvas click runs no binding and goes out as no event. Why: an overlay a press outside
+  closes (the viewer's command menu) closes on that click without it also focusing or resetting the camera; a drag is no
+  click, so the camera still turns.
+
 - **A click**: the bindings first (the command started), then `click` with `command` (the first a behavior started) and
   `count`. A surface that forwards where a press went `down` is judged by the engine's rule (`isClickMove`, core's
   `util/input/click-slop`) with `config.interaction.clickSlopPx` (4 px; 10 on touch): a mouse or pen moved under it, a

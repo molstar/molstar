@@ -372,7 +372,9 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
 - **A modal dialog over its positioned container** (a scrim fills it; what is behind stays visible for previews). Tab
   stays inside; closing gives the focus back to what opened it. The `done` outcome of its sentence's run closes it (not
   another command's: a key's, a host's, the run that opened it). Open, it holds `want()` (§4.2). Why a container, not
-  the viewport: a host places it over the part of the app it commands.
+  the viewport: a host places it over the part of the app it commands. With `passThrough` the scrim takes no pointer
+  (transparent; only the menu does): what is behind stays usable (a canvas turns) and the host closes the menu on a
+  press outside it by its own rule (the Struct\* viewer's: viewer › Command menu).
 - **Placement**: `centred` (the default) wherever it was opened from, on its container, or with `within` on that
   element's rect (a stage; `centreOn`, `placeWhenLaid`, `place.ts`: after layout, never from a zero rect, again as the
   scrim resizes; 560 wide less 16 px gutters, 12 % down; its whole width below `narrowBelow`); `anchored` under `anchor`

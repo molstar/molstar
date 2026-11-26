@@ -91,6 +91,10 @@ desktop, something loaded                                         rail (the righ
   left, the bottom ones): not over the legends' corner while they show.
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task
   (F-SHELL-12).
+- **Closing an overlay** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't have focus"):
+  Escape closes the topmost open overlay wherever the focus is in the viewer, in one order: what has the focus (a text
+  field's own Escape), the tool's drag, the tool, the topmost overlay, a panel; a press outside it closes it without
+  acting on what was pressed, except a drag on the canvas, which turns the camera and leaves it.
 
 **Views are entries.** `StructViewerSpec` lists every part in its one list of places (the panels' rail tabs, the
 cards, the toolbar's items, each place's parts), and the rail, the cards and the toolbar by id in `tabs`, `cards` and
