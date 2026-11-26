@@ -89,13 +89,17 @@ describe('a click on nothing', () => {
 
     it(`a double click on nothing resets the camera in ${mode}`, async () => {
       await p.run('selection.set-mode', { mode });
+      const ran: string[] = [];
+      const sub = p.plugin.events.command.subscribe((e) => ran.push(e.id));
       click(p.engine, undefined);
       click(p.engine, undefined);
       await p.settle();
-      // the second click's own binding first (Select: clear), then the double's: the camera reset
+      // the second click runs only the double's binding, and not the first click's command again: Interact one
+      // reset; Select one clear, then one reset
       expect(clicks.at(-1)?.count).toBe(2);
-      expect(standIn.moves.length).toBeGreaterThan(0);
-      expect(commands()).not.toContain('focus.set');
+      sub.unsubscribe();
+      expect(ran).toEqual(mode === 'interact' ? ['camera.reset'] : ['selection.clear', 'camera.reset']);
+      expect(standIn.moves).toHaveLength(1);
       expect(errors).toEqual([]);
     });
   }

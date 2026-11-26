@@ -149,6 +149,8 @@ export class StructInput implements EngineInputSink, PointerHooks {
   readonly #now: PickKey = NoPick();
   #lastTarget: string | undefined;
   #lastAt = -Infinity;
+  /** The command a first click on nothing ran: its double runs it not again (plugin › Events › A double click). */
+  #emptyRan: string | undefined;
   #waiting: { cancel: () => void } | undefined;
 
   constructor(options: StructInputOptions) {
@@ -326,8 +328,13 @@ export class StructInput implements EngineInputSink, PointerHooks {
       this.#emit('click', g, target, 2, command);
       return { click: true, ...(command ? { command } : {}) };
     }
-    const first = this.#run(g, target, 'click', count);
-    const second = count === 2 ? this.#run(g, target, 'dblclick', 2) : undefined;
+    // on nothing the second click runs only the double's binding, and not the command its first click ran (Interact:
+    // one reset; Select: one clear, then one reset; plugin › Events › A double click)
+    const onNothing = target === undefined && !g.link && !g.other;
+    const first = count === 2 && onNothing ? undefined : this.#run(g, target, 'click', count);
+    if (count === 1) this.#emptyRan = onNothing ? first : undefined;
+    const second =
+      count === 2 ? this.#run(g, target, 'dblclick', 2, onNothing ? this.#emptyRan : undefined) : undefined;
     const command = first ?? second;
     this.#emit('click', g, target, count, command);
     return { click: true, ...(command ? { command } : {}) };
@@ -388,7 +395,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
     return double ? 2 : 1;
   }
 
-  #run(g: PointerGesture, target: Target | undefined, gesture: GestureInput['gesture'], count: 1 | 2) {
+  #run(g: PointerGesture, target: Target | undefined, gesture: GestureInput['gesture'], count: 1 | 2, ran?: string) {
     const input: GestureInput = {
       surface: g.surface,
       gesture,
@@ -397,6 +404,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
       modifiers: g.modifiers ?? NoModifiers,
       button: g.button ?? 0,
       count,
+      ...(ran ? { ran } : {}),
     };
     // a click on a visual that links is a `click-link` first; one nothing takes (Select mode, a modifier, its behavior
     // off) is the plain click it is (plugin › Events › Bindings)

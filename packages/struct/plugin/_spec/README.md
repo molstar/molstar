@@ -1873,7 +1873,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   pick). `config.events.doubleClick`: `immediate` (each click runs at once, then the double's binding; the event's
   `command` the first of them) or `wait` (a click waits on the clock port's frames and runs only if no second follows;
   the second runs the double's only). A waiting click is a settle source: `settle()` waits for it, stepping a manual
-  clock. A surface's own second (`count: 2`) starts no third.
+  clock. A surface's own second (`count: 2`) starts no third. On nothing the second click runs only the double's
+  binding, and not the command its first click ran (`GestureInput.ran`): Interact one reset; Select one clear, then one
+  reset. Why: a reset or a clear run twice is a stutter.
 - **A drag** the canvas did not claim: the bindings' `drag`, then `drag` (`phase`).
 - **A key** (`mod+z` form, its scope): the nearest key behavior takes it (plugin › Behaviors); else `key`.
 - **Hover** goes to the one registered hover sink: the hover feature's, when composed (plugin › Interaction).
