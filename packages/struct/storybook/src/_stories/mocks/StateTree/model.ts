@@ -14,6 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { StatusModel } from '@molstar/ui/status/status-model';
 import { type CommandResult, FakeStructPlugin } from '../../support/fake-plugin.js';
+import type { RealPlugin } from '../../support/real-plugin.js';
 
 export type CellState = 'ok' | 'pending' | 'error';
 
@@ -187,6 +188,29 @@ export const transformers: Record<string, Transformer> = {
   },
 };
 
+/** A transformer the catalog above does not list (the engine has more): its id for a title, no apply list. */
+export function transformerOf(id: string): Transformer {
+  return transformers[id] ?? { title: id.replace(/^[^.]*\./, ''), icon: 'file', params: {} };
+}
+
+/**
+ * A cell's form. The mock's own cells have their transformer's params; a real cell has what the plugin reads (`state.get`
+ * gives values, never the transformer's definition), so its form is the flat ones: text, numbers, switches, and an
+ * asset's `url`. The nested ones (a representation's type and themes) have none here.
+ */
+export function formOf(c: Cell, real: boolean): PD.Params {
+  if (!real) return transformerOf(c.transformer).params;
+  const out: PD.Params = {};
+  for (const [k, v] of Object.entries(c.params)) {
+    if (typeof v === 'string') out[k] = PD.Text(v, { label: k });
+    else if (typeof v === 'number') out[k] = PD.Numeric(v, {}, { label: k });
+    else if (typeof v === 'boolean') out[k] = PD.Boolean(v, { label: k });
+    else if (v && typeof v === 'object' && typeof (v as { url?: unknown }).url === 'string')
+      out[k] = PD.Text((v as { url: string }).url, { label: k === 'url' ? 'Url' : k });
+  }
+  return out;
+}
+
 const defaults = (transformer: string) => PD.getDefaultValues(transformers[transformer].params) as Record<string, any>;
 
 export function makeCell(
@@ -350,15 +374,38 @@ export class StateTreeCtx {
   readonly networkUp = new State(false);
   readonly #past = new State<readonly Step[]>([]);
   readonly #future = new State<readonly Step[]>([]);
-  readonly undoLabel: ReadonlyState<string | undefined> = derive(this.#past, (p) => p[p.length - 1]?.label);
-  readonly redoLabel: ReadonlyState<string | undefined> = derive(this.#future, (f) => f[f.length - 1]?.label);
+  readonly undoLabel: ReadonlyState<string | undefined>;
+  readonly redoLabel: ReadonlyState<string | undefined>;
   readonly #byRef = new Map<string, ReadonlyState<Cell | undefined>>();
   #timers = new Set<ReturnType<typeof setTimeout>>();
   #serial = 0;
 
-  constructor(cells: readonly Cell[], options: { picked?: string; open?: readonly string[] } = {}) {
+  /** The real plugin, when the page shows its tree (the mock's cells are then none). */
+  readonly real: RealPlugin | undefined;
+  /** What `state.get` read of each cell: its params. */
+  readonly #read = new Map<string, Record<string, unknown>>();
+  #unlisten: (() => void) | undefined;
+
+  constructor(cells: readonly Cell[], options: { picked?: string; open?: readonly string[]; real?: RealPlugin } = {}) {
+    this.real = options.real;
     this.#cells = new State(cells);
     this.cells = this.#cells;
+    const history = options.real?.plugin.models.history;
+    this.undoLabel = history
+      ? derive(history.steps, (st) => st[st.length - 1]?.label)
+      : derive(this.#past, (p) => p[p.length - 1]?.label);
+    this.redoLabel = history
+      ? derive(history.redoable, (st) => st[st.length - 1]?.label)
+      : derive(this.#future, (f) => f[f.length - 1]?.label);
+    if (this.real) {
+      const model = this.real.plugin.models.stateTree;
+      this.#unlisten = model.revision.listen(() => this.#syncReal());
+      this.#syncReal();
+      this.expanded = new State<ReadonlySet<string>>(new Set(options.open ?? []));
+      // picked once its params are read (the form is made from them)
+      if (options.picked) void this.pick(options.picked);
+      return;
+    }
     this.expanded = new State<ReadonlySet<string>>(
       new Set(options.open ?? cells.filter((c) => !c.parent).map((c) => c.ref)),
     );
@@ -379,6 +426,7 @@ export class StateTreeCtx {
   }
 
   dispose() {
+    this.#unlisten?.();
     for (const t of this.#timers) clearTimeout(t);
     this.#timers.clear();
   }
@@ -397,6 +445,7 @@ export class StateTreeCtx {
    * line with its hint, Retry, and Show for its cell (visual-language.md B9); never under the form.
    */
   run(id: string, args: unknown = {}): CommandResult {
+    if (this.real) return this.#runReal(this.real, id, args);
     const r = this.plugin.commands.run(id, args);
     if (!r.ok && r.class !== 'invalid' && r.class !== 'aborted') {
       const node = (args as { node?: string }).node;
@@ -409,6 +458,95 @@ export class StateTreeCtx {
       });
     }
     return r;
+  }
+
+  /** The rows of `plugin.models.stateTree` as cells, with the params `state.get` read. */
+  #syncReal() {
+    const real = this.real!;
+    const nodes = real.plugin.models.stateTree.nodes;
+    this.#cells.set(
+      nodes.map((n) => ({
+        ref: n.ref,
+        transformer: n.transformer,
+        label: n.label,
+        parent: n.parent,
+        params: this.#read.get(n.ref) ?? {},
+        state: n.status,
+        ...(n.error ? { error: { message: n.error } } : {}),
+        hidden: n.hidden,
+        ghost: n.ghost,
+      })),
+    );
+  }
+
+  /** Reads a cell's params (`state.get`), then shows it picked: its form needs them. */
+  async pick(ref: string) {
+    if (!this.real) {
+      this.run('state.get', { node: ref });
+      this.picked.set(ref);
+      return;
+    }
+    await this.#hydrate(this.real, ref);
+    this.picked.set(ref);
+  }
+
+  async #hydrate(real: RealPlugin, ref: string) {
+    const got = await real.surface.commands.run('state.get', { ref });
+    if (!got.ok) return;
+    this.#read.set(ref, (got.value as { params?: Record<string, unknown> }).params ?? {});
+    this.#syncReal();
+  }
+
+  /** The mock's command ids as the plugin has them (`node` is `ref`; a retry is a forced update, no action). */
+  #runReal(real: RealPlugin, id: string, args: unknown): CommandResult {
+    const a = args as Record<string, any>;
+    let cmd = id;
+    let body: Record<string, unknown> = {};
+    let said: string | undefined;
+    if (id === 'state.get') {
+      void this.pick(a.node);
+      return { ok: true, changed: false };
+    } else if (id === 'state.update') {
+      // an asset's `url` is text in the form and `{ url, name }` in the cell
+      const was = this.#read.get(a.node) ?? {};
+      const params = Object.fromEntries(
+        Object.entries(a.params as Record<string, unknown>).map(([k, v]) => {
+          const old = was[k];
+          return [k, old && typeof old === 'object' && typeof v === 'string' ? { ...old, url: v } : v];
+        }),
+      );
+      body = { ref: a.node, params };
+      said = `Updated ${this.cell(a.node).value?.label ?? ''}`;
+    } else if (id === 'state.apply') {
+      body = { parent: a.parent, transformer: a.transformer };
+      said = `Added ${transformerOf(a.transformer).title}`;
+    } else if (id === 'state.run-action') {
+      cmd = 'state.update';
+      body = { ref: a.node, params: {}, force: true };
+    } else if (id === 'state.remove') {
+      body = { ref: a.node };
+      said = `Removed ${this.cell(a.node).value?.label ?? ''}`;
+    } else if (id === 'state.set-visibility') {
+      body = { selector: `#${a.node}`, visible: a.visible };
+    } else if (id !== 'history.undo' && id !== 'history.redo') {
+      return { ok: false, class: 'not-found', message: `No command '${id}'.` };
+    }
+    void real.surface.commands.run(cmd, body).then(async (r) => {
+      await real.plugin.settle();
+      if (!r.ok) {
+        // a run that failed is the status line's, with Retry (B9); a typed value the plugin refused is `invalid`
+        if (r.code !== 'invalid')
+          this.status.post(r.message, 'error', {
+            actions: [{ label: 'Retry', run: () => void this.run(id, args) }],
+          });
+        return;
+      }
+      if (said) this.status.post(said, 'success');
+      if (id === 'state.remove' && this.picked.value === a.node) this.picked.set(undefined);
+      const open = this.picked.value;
+      if (open && real.plugin.models.stateTree.get(open)) await this.#hydrate(real, open);
+    });
+    return { ok: true, changed: true };
   }
 
   /** Opens or closes a cell's children. */

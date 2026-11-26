@@ -29,7 +29,7 @@ import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewError, ViewFrame, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { Frame } from '../Scene/inspector.js';
 import { StatusLine } from '@molstar/ui/status/status-line';
-import { type Cell, kindWord, type StateTreeCtx, transformers } from './model.js';
+import { type Cell, formOf, kindWord, type StateTreeCtx, transformerOf } from './model.js';
 
 /** One shown row of the flattened tree (its open state is `ctx.expanded`'s: the row is kept when it toggles). */
 interface RowDesc {
@@ -80,10 +80,10 @@ function rowsOf(ctx: StateTreeCtx): ReadonlyState<readonly RowDesc[]> {
 
 /** The cell's menu: what can be applied under it, its actions, Remove (F-TREE-1). */
 function cellMenu(ctx: StateTreeCtx, c: Cell): ContextMenuItem[] {
-  const t = transformers[c.transformer];
+  const t = transformerOf(c.transformer);
   const items: ContextMenuItem[] = (t.apply ?? []).map((id) => ({
     id: `apply-${id}`,
-    label: `Add ${transformers[id].title}`,
+    label: `Add ${transformerOf(id).title}`,
     icon: 'plus',
     disabled: c.state === 'error' ? 'It failed: nothing can be built under it.' : undefined,
     run: () => ctx.run('state.apply', { parent: c.ref, transformer: id }),
@@ -154,7 +154,7 @@ function Mark(props: { icon: 'loader-circle' | 'circle-alert'; tip: string; fail
 function cellView(ctx: StateTreeCtx, row: RowDesc): TreeRowView {
   const cell = ctx.cell(row.ref);
   const c0 = cell.value!;
-  const t = transformers[c0.transformer];
+  const t = transformerOf(c0.transformer);
   const state = derive(cell, (c) => c?.state ?? 'ok');
   // The row says what the object says of itself (its description); the transformer's name is the cell's Details.
   return {
@@ -206,7 +206,7 @@ function CellTree(props: { ctx: StateTreeCtx }) {
           )}
           onToggle={(r, open) => ctx.setOpen(r.ref, open)}
           selected={ctx.picked}
-          onPick={(r) => ctx.run('state.get', { node: r.ref })}
+          onPick={(r) => void ctx.pick(r.ref)}
           onMenu={(r, at, anchor) => openMenuAt(ctx, r.ref, anchor, at)}
           aria-label="State tree"
           edge
@@ -223,7 +223,7 @@ function CellHead(props: { ctx: StateTreeCtx; cell: ReadonlyState<Cell | undefin
   const c0 = cell.value!;
   return (
     <ViewRow
-      icon={transformers[c0.transformer].icon}
+      icon={transformerOf(c0.transformer).icon}
       label={derive(cell, (c) => c?.label ?? '')}
       description={kindWord(c0)}
       trailing={
@@ -249,19 +249,26 @@ function CellHead(props: { ctx: StateTreeCtx; cell: ReadonlyState<Cell | undefin
 function ParamsWell(props: { ctx: StateTreeCtx; cell: ReadonlyState<Cell | undefined> }) {
   const { ctx, cell } = props;
   const c0 = cell.value!;
-  const t = transformers[c0.transformer];
-  const keys = Object.keys(t.params);
-  const defaults = PD.getDefaultValues(t.params) as Record<string, unknown>;
-  const form = new ParamsFormModel(t.params, { ...defaults, ...c0.params } as never);
-  const base = new State<Record<string, unknown>>({ ...defaults, ...c0.params });
+  const t = transformerOf(c0.transformer);
+  const def = formOf(c0, !!ctx.real);
+  const keys = Object.keys(def);
+  const defaults = PD.getDefaultValues(def) as Record<string, unknown>;
+  const formValues = (params: Record<string, unknown>) =>
+    ctx.real
+      ? Object.fromEntries(
+          keys.map((k) => [k, typeof params[k] === 'object' ? (params[k] as { url: string }).url : params[k]]),
+        )
+      : { ...defaults, ...params };
+  const form = new ParamsFormModel(def, formValues(c0.params) as never);
+  const base = new State<Record<string, unknown>>(formValues(c0.params));
   const stale = new State(false);
   const differs = (a: Record<string, unknown>, b: Record<string, unknown>) =>
-    keys.filter((k) => !PD.isParamEqual(t.params[k], a[k], b[k]));
+    keys.filter((k) => !PD.isParamEqual(def[k], a[k], b[k]));
   const dirty = derive([form.values, base], (v, b) => differs(v as never, b));
   watch([cell], () => {
     const c = cell.value;
-    if (!c || differs(c.params, base.value).length === 0) return;
-    const now = { ...defaults, ...c.params };
+    if (!c || differs(formValues(c.params), base.value).length === 0) return;
+    const now = formValues(c.params);
     const draft = form.values.value as Record<string, unknown>;
     if (differs(draft, now).length === 0) {
       // The draft is what the cell now is (our own Update): nothing is left to say.
@@ -281,7 +288,7 @@ function ParamsWell(props: { ctx: StateTreeCtx; cell: ReadonlyState<Cell | undef
   const reset = () => {
     const c = cell.value;
     if (!c) return;
-    const now = { ...defaults, ...c.params };
+    const now = formValues(c.params);
     base.set(now);
     form.load(now as never);
     stale.set(false);
@@ -329,7 +336,7 @@ function ParamsWell(props: { ctx: StateTreeCtx; cell: ReadonlyState<Cell | undef
 function DetailsWell(props: { cell: ReadonlyState<Cell | undefined> }) {
   const { cell } = props;
   const c0 = cell.value!;
-  const t = transformers[c0.transformer];
+  const t = transformerOf(c0.transformer);
   const flags = derive(cell, (c) =>
     [c?.hidden ? 'hidden' : '', c?.locked ? 'locked' : '', c?.ghost ? 'ghost' : ''].filter(Boolean).join(', '),
   );
@@ -471,17 +478,21 @@ export function MockControls(props: { ctx: StateTreeCtx }) {
       >
         Redo
       </Button>
-      <Button
-        size="xs"
-        disabled={derive(picked, (c) => c?.transformer !== 'ms-plugin.structure-representation-3d')}
-        title="The engine changes the picked representation by itself, outside any command"
-        onClick={() => ctx.picked.value && ctx.outsideEdit(ctx.picked.value)}
-      >
-        Change it elsewhere
-      </Button>
-      <Button size="xs" pressed={ctx.networkUp} onClick={() => ctx.networkUp.set(!ctx.networkUp.value)}>
-        Network up
-      </Button>
+      {ctx.real ? null : (
+        <>
+          <Button
+            size="xs"
+            disabled={derive(picked, (c) => c?.transformer !== 'ms-plugin.structure-representation-3d')}
+            title="The engine changes the picked representation by itself, outside any command"
+            onClick={() => ctx.picked.value && ctx.outsideEdit(ctx.picked.value)}
+          >
+            Change it elsewhere
+          </Button>
+          <Button size="xs" pressed={ctx.networkUp} onClick={() => ctx.networkUp.set(!ctx.networkUp.value)}>
+            Network up
+          </Button>
+        </>
+      )}
     </div>
   );
 }
