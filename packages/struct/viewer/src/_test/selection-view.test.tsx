@@ -48,7 +48,12 @@ const settle = async () => {
 
 async function open(options?: Parameters<typeof mountViewer>[2]) {
   m = await mountViewer(plugin, undefined, options);
-  const sub = plugin.events.command.subscribe((e) => ran.push({ id: e.id, args: e.args }));
+  // the views' runs; not the kept layout's write (`settings.set` a debounce after a layout change, landing inside a
+  // later test when the machine is slow)
+  const sub = plugin.events.command.subscribe((e) => {
+    if (!(e.id === 'settings.set' && (e.args as { area?: string }).area === 'layout'))
+      ran.push({ id: e.id, args: e.args });
+  });
   stop = () => sub.unsubscribe();
   await m.viewer.run('view.open', { view: 'selection' });
   await settle();
@@ -103,9 +108,8 @@ describe('the Selection panel (F-SEL-11)', () => {
     const runs = ran.length;
     button(section('focus'), 'Focus in Scene').click();
     await settle();
-    // one run: Scene opened (what Scene reads as it opens aside; the kept layout's write, `settings.set` a debounce
-    // after a layout change, lands within the settle only when the machine is slow: not this action's run)
-    expect(ran.slice(runs).filter((r) => r.id !== 'scene.read-node' && r.id !== 'settings.set')).toEqual([
+    // one run: Scene opened (what Scene reads as it opens aside)
+    expect(ran.slice(runs).filter((r) => r.id !== 'scene.read-node')).toEqual([
       { id: 'view.open', args: { view: 'scene' } },
     ]);
   });

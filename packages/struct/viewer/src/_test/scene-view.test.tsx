@@ -57,7 +57,12 @@ afterEach(async () => {
 async function open(loaded = true) {
   if (loaded) await load1cbs(plugin);
   m = await mountViewer(plugin);
-  const sub = plugin.events.command.subscribe((e) => ran.push({ id: e.id, args: e.args }));
+  // the views' runs; not the kept layout's write (`settings.set` a debounce after a layout change, landing inside a
+  // later test when the machine is slow)
+  const sub = plugin.events.command.subscribe((e) => {
+    if (!(e.id === 'settings.set' && (e.args as { area?: string }).area === 'layout'))
+      ran.push({ id: e.id, args: e.args });
+  });
   stop = () => sub.unsubscribe();
   await m.viewer.run('view.open', { view: 'scene' });
   await settle();
