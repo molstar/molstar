@@ -43,6 +43,14 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   (v5's fidelity). Owner: SUPERPOSE. Done when: per method, each structure's contribution pickable in the section, the
   atom pairs shown with the reason while unequal, every v5 option reachable; tests.
 
+- **Move is two commands** (the author, 2026-11-26: "the move section also needs the same treatment"). Kind: missing
+  feature (Prism's move; v5's transform). Owner: MOVE (after CLIPPING, reusing its gizmo binding). Done when: Prism's
+  handles and section, v5's transform params, Reset, Move… in Scene's rows; tests; looked at in the pane.
+- **Legends left v5's theme help** (the author, 2026-11-26: "the legends were part of 'theme help' before ... we
+  definitely need better UX for these overall"). Kind: look and fidelity. Owner: LOOKS (second round, item 5). Done
+  when: a theme's description and legend wherever a theme is chosen, the corner toggled, the legend UX described end
+  to end; tests.
+
 ## Fixed
 
 HOVER (`e96b83180`):

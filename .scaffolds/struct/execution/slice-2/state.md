@@ -14,7 +14,7 @@ Pace (the author, 2026-11-26): 2 lanes at once, a review the short third (loop.m
 
 1. HOVER merged; LOOKS in a second short round (the orchestrator's look); LAYERS running. Next when a slot frees:
    FOCUS (the author: Focus a Scene group), CLIPPING and SUPERPOSE after LAYERS (the Selection panel; each its own
-   section file, so they can run together), then HIST-LOG and SETTINGS.
+   section file, so they can run together), MOVE after CLIPPING (its gizmo binding), then HIST-LOG and SETTINGS.
 2. Then HELP and SNAPSHOTS (with G1-7's
    `models.session.summary`); EXPORT and SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
 3. G1-6: the heavy lane and the perf tier alone at a quiet moment (load under 3), before GATE 2. G1-8: stage B's FIX.
