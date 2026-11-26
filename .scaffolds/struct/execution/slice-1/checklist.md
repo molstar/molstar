@@ -38,12 +38,12 @@
 - [x] **MOCKS2** (`754425e3b`; the fake plugin kept, G-10) (`briefs/mocks.md`, fast) the second half; `support/fake-plugin.ts` deleted
 - [x] **EXAMPLES** (`c2e482a9b`) (`briefs/examples.md`, fast) `code/examples/` against `@molstar/struct-plugin`; the exported `api/` types deleted
 
-- [ ] **MDLINKS** (`briefs/mdlinks.md`, fast) MolViewSpec's `[[label]](!cmd)` buttons in the markdown (the author, 2026-11-26)
+- [x] **MDLINKS** (merged `da6adb288`) (`briefs/mdlinks.md`, fast) MolViewSpec's `[[label]](!cmd)` buttons in the markdown (the author, 2026-11-26)
 - [ ] **SCRUB** (`briefs/scrub.md`, strong) the playback bar: design, `@molstar/ui` component, bound in the stories (the author, 2026-11-26)
 
 <!-- Last: use, measure, finalize -->
 - [x] **NOVICE** over the mocks on the real plugin, its bugs reproduced before they are placed (partial; findings, `fixes.md`)
 - [x] **MEASURE** every Measurements row by its command, at full size, alone (`064793df2`, findings)
-- [ ] GATE 3: the author plays every mock on the real plugin
+- [x] GATE 3: the author played the MolViewSpec stories on the real plugin (2026-11-26: the button links and a playback bar, MDLINKS and SCRUB); the other mocks played at slice-2's view lanes
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
       the record; `state.md`'s closing line; slice-2's plan

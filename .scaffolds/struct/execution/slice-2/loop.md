@@ -1,0 +1,78 @@
+# Loop: slice-2
+
+Governs `plan.md`, item by item of `checklist.md`. It is [the method's loop](../../../_method/loop.md) (slice-1's
+fold-back B1–B10 applied), with slice-1's loop as the worked example ([../slice-1/loop.md](../slice-1/loop.md)); only
+what differs or must not be missed is here. Read this file and `state.md` before every step.
+
+## Before anything
+
+- **Gate 0 first**: nothing runs before the author answers `plan.md`'s questions; the answers become a dated line in
+  `plan.md`'s Re-plan and the briefs, in one commit.
+- **A cold pickup** (another account or session): read `state.md`, `checklist.md`, `../slice-1/gaps.md`,
+  `../slice-1/fixes.md`, `packages/struct/TODO.md`; `git log --oneline -20 struct-viewer`.
+
+## Rules that bit in slice-1
+
+- **3 lanes at once**; every agent counts (a review, a fix round, a measurement, the novice).
+- **Excluded test suites, every run** (the author, 2026-11-25): filtered to the touched folders, never an unfiltered
+  `vitest run`, and always
+  `--exclude '**/*particle*/**' --exclude '**/*particle*' --exclude 'packages/prism/**'`
+  (the particle tests take tens of GB; Prism is being removed). Every brief repeats the line.
+- **The orchestrator makes each worktree** and installs it before the lane starts:
+  `git worktree add -b struct/<lane> .claude/worktrees/<lane> struct-viewer` then
+  `pnpm -C .claude/worktrees/<lane> install --prefer-offline --frozen-lockfile`; dependencies the brief names are added
+  by the orchestrator first (lanes' manifest edits are refused).
+- **A conflicting merge is aborted**; the lane merges `struct-viewer` in and resolves.
+- **The scaffold's checks at every merge** (Checks, the last block): design citations in code and specs were missed
+  until they ran each time.
+- **One agent in the browser pane at a time**; a hidden pane is read by text, and `settle` there may wait for frames
+  that never come (`fixes.md`, carried).
+- **Native GL left to CI**; WebGPU runs locally on Dawn (`.cache/native`).
+- **Sizes grow**: trim first, then raise the bound with its cause in the merge commit. "Zero alloc" with judgment
+  (principles, hot-loop-allocations).
+- **Engine changes need the author's word** (ENGINE2's asks at Gate 0); the API's high-level shape is frozen, small
+  amendments recorded with their design; configurable when in doubt.
+- **Lane models**: strong for PUBLIC, CMDS, SHELL, ENGINE2 and their reviews; fast for FORMS, HOME and the view lanes
+  that port a mock onto built commands; a view that designs a command runs strong.
+
+## What this slice adds
+
+- **Drawn, so looked at**: every view lane is looked at by the orchestrator in a visible pane, light and dark, desktop
+  and phone, with real pointer events, against its mock and the UX principles; a screenshot counts only with a second
+  after the pointer moved off, or the DOM agreeing.
+- **A view lane deletes its mock at merge** (`packages/struct/storybook`), and any fake-plugin path it leaves unused;
+  the fake plugin goes with the last (G-10).
+- **A command a view needs**: CMDS's if two views need it, otherwise the view lane's, designed where its design is,
+  with probes in the plugin's `src/_test/api-types.ts`.
+- **The app** (`apps/struct-viewer`) from SHELL's merge: its build and its size run at every merge after.
+
+## Checks
+
+From the repository root, filtered to what the lane touched, with the excludes above.
+
+```sh
+pnpm test:unit <touched folders> --exclude '**/*particle*/**' --exclude '**/*particle*' --exclude 'packages/prism/**'
+pnpm test:medium <touched folders> --exclude '**/*particle*/**' --exclude '**/*particle*' --exclude 'packages/prism/**'   # after every wave, alone
+npx tsc -b
+npx tsc -p packages/struct/storybook/tsconfig.json
+pnpm lint
+pnpm format:check
+pnpm check:workspace
+node packages/ui/_measure/sizes.mjs
+node packages/struct/_measure/sizes.mjs
+# the scaffold's, after `git add .scaffolds packages/struct` on the merged tree
+for c in closed-work defaults-designed designs-in-specs no-design-citations file-size; do node .scaffolds/_method/_checks/$c.ts --instance .scaffolds/struct; done
+node .scaffolds/_method/_checks/links.ts
+node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/struct --allow '^(?!\.scaffolds/(principles|_method|struct)/)'
+```
+
+The heavy lane and the perf tier at gates only, alone, on a quiet machine (`uptime` under 3).
+
+## Stop and ask the author
+
+As the method's, plus: an engine change not agreed at Gate 0; a public API change past the frozen shape; a budget that
+needs a design changed; a permission refused (report it, never work around it).
+
+## Finalize
+
+As the method's: the work folder stays; `records/slice-2/` gets the record only.

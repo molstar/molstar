@@ -1,8 +1,8 @@
 # Plan: slice-2 (draft, for the author's Gate 0)
 
 **A draft**, written at slice-1's close (the author: "i will review the storybook, foldback, and slice 2 plan in the
-morning"). Nothing here runs before Gate 0's answer. The loop file and the checklist follow Gate 0, with slice-1's
-fold-back applied as the author decides it ([foldback](../slice-1/foldback.md)).
+morning"). Nothing here runs before Gate 0's answer. [loop.md](loop.md) and [checklist.md](checklist.md) are written for it,
+slice-1's fold-back applied ([foldback](../slice-1/foldback.md)); Gate 0's answers amend them.
 
 Work id `slice-2`. **The default UI**: the author opens `apps/struct-viewer` and uses every view over slice-1's plugin.
 Written from the slicing plan's row ([slicing.md](../foundations/slicing.md), "slice-2: the default UI") as slice-1

@@ -1,0 +1,38 @@
+# Checklist: slice-2
+
+<!-- Stage 0: the plan -->
+- [ ] GATE 0: `plan.md` agreed, its five questions answered (the author's words in the tick's commit); the briefs written
+
+<!-- Stage A: the surface and the shell (waves 1–2) -->
+- [ ] **PUBLIC** (`briefs/public.md`, strong) the root's public surface and its names sheet (G-11); stock formats and presets as values, `loci`; the root-only probe (B9); the origin sweep test (B2); examples on the root only; G-6's answer
+- [ ] **CMDS** (`briefs/cmds.md`, strong) the commands two or more views need: measurements, `representation.show`/`hide`, `scene.pick`, `camera.save-view`, the `sequence.*` family; probes and conformance
+- [ ] **FORMS** (`briefs/forms.md`, fast) every params-form row (slicing plan)
+- [ ] **SHELL** (`briefs/shell.md`, strong) the shell, the stage, `domPorts()`, `domCanvasHost` (replacing the Storybook's), `apps/struct-viewer`
+- [ ] **HOME** (`briefs/home.md`, fast) Home, its load actions and drop
+- [ ] **ENGINE2** (`briefs/engine2.md`, strong) the engine asks Gate 0 agrees (G2-2): click slop, streaming without a canvas, a state retry; each measured
+- [ ] **FIX** (`briefs/fix.md`) `fixes.md`'s open items (slice-1's three carried) after stage A
+- [ ] GATE 1
+
+<!-- Stage B: the views (waves 3–6); each deletes its mock at merge -->
+- [ ] **SCENE**
+- [ ] **MENU**
+- [ ] **SELECTION**
+- [ ] **LOOKS**
+- [ ] **HIST-LOG**
+- [ ] **SETTINGS**
+- [ ] **HELP**
+- [ ] **SNAPSHOTS** (with slice-1's playback bar)
+- [ ] **EXPORT**
+- [ ] **SEQ-BAND**
+- [ ] **VOLUME**
+- [ ] **PARTICLES**
+- [ ] **STATE-TREE**
+- [ ] **PLACES** (the fake plugin deleted with the last view)
+- [ ] GATE 2
+- [ ] **FIX** `fixes.md`'s open items after stage B
+
+<!-- Last -->
+- [ ] NOVICE over the app (desktop and phone, light and dark)
+- [ ] MEASURE (the slicing plan's slice-2 rows; minimal +140 kB; the viewer's bound from SHELL)
+- [ ] GATE 3: the author uses `apps/struct-viewer`
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate; the record in `records/slice-2/`; slice-3's plan; clean up

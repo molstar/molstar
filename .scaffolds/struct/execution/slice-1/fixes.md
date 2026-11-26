@@ -3,12 +3,8 @@
 ## Open
 
 Found by the novice pass (2026-11-26), reproduced by the orchestrator in the pane; carried to slice-2 (its SNAPSHOTS
-and SHELL lanes) unless the author says otherwise:
+and SHELL lanes):
 
-- **MolViewSpec's button links show as text** (`Struct*/Viewer/MolViewSpec stories/Animation`: "[[⏵ Play Snapshots]]
-  (!play-snapshots)" is a plain element, not a link; reproduced: the accessibility tree has a `generic`, no link). The
-  steps panel renders `[text](!cmd)` (FIX-B) but not MolViewSpec's `[[text]](!cmd)` buttons. Kind: bug (markdown).
-  Done when: the button form renders as a button that runs the command through `readLink`, with a test.
 - **Settle times out while the page draws no frames** (every MolViewSpec story in a hidden pane: "Not settled after
   30000 ms: frame: a frame asked for", 13 times; reproduced). A hidden page pauses animation frames, so a frame asked for
   never comes. Kind: bug or a design question (plugin-context.md, Settle: does a paused clock hold settle?). Done when:
@@ -17,6 +13,13 @@ and SHELL lanes) unless the author says otherwise:
   Storybook's stage, ADAPTER's `RealStage`). Done when: the stage stacks the panel under the canvas below 600 px.
 
 ## Fixed
+
+MDLINKS (`da6adb288`): the novice's button links.
+
+- **MolViewSpec's button links show as text** (`Struct*/Viewer/MolViewSpec stories/Animation`: "[[⏵ Play Snapshots]]
+  (!play-snapshots)" is a plain element, not a link; reproduced: the accessibility tree has a `generic`, no link). The
+  steps panel renders `[text](!cmd)` (FIX-B) but not MolViewSpec's `[[text]](!cmd)` buttons. Kind: bug (markdown).
+  Done when: the button form renders as a button that runs the command through `readLink`, with a test.
 
 Stage B's fix point (FIX-B, `45c3f44b3`):
 
