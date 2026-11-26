@@ -9,6 +9,9 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 ## Next
 
+**Pausing** (the author, 2026-11-26: "let's pause after the current tasks are done"): no new lane; FIDELITY and
+SELECTION finish (review, fix round, look, merge), then this file is rewritten for a cold pickup.
+
 Pace (the author, 2026-11-26): 2–3 agents at once, two lanes and a short third (loop.md).
 
 1. MENU merged (`a9cadefd8`); FIDELITY and SELECTION running (the author's look: v5's load actions and structure controls in full, the
