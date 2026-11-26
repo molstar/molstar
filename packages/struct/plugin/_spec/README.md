@@ -570,6 +570,8 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   entities' descriptions change. They enter the conformance suite as any command. The Select group carries the mode as
   its shared argument (`op`: Replace, Add, Subtract, Intersect; `@molstar/ui` commands §2.3): `selection.set` sits in
   it, and a generated command passes the mode it is given to `selection.set`.
+- **The look's groups**: Preset (`structure.apply-preset`, `preset.save-current`, `preset.remove-saved`) and Styles
+  (`representation.color-by`, `.color`, `.set-palette`, `.add-layer`), the families Scene's toolbar opens the menu at.
 
 ### Links
 
