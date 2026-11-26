@@ -73,6 +73,9 @@ what differs or must not be missed is here. Read this file and `state.md` before
   Measure's picks, superposition: LAYERS; looks, legends, the canvas card, settings: LOOKS; the shell, the app, the
   single file: SHELL; commands, history, the log: CMDS; Home, the load actions: FIDELITY (QA-FIDELITY's area now);
   hover: HOVER. Reviews stay fresh (a read not anchored on the lane's).
+- **Related work back to back** (the author, 2026-11-26: "preferably schedule related work after each other to keep the
+  cache warm"): the queue orders lanes so the same owner's lanes run consecutively and an area's follow-ups follow it,
+  while that agent's context is still cached.
 - **Nothing left running** (the author, 2026-11-26: "the converse is we create too many processes in the background,
   which is even worse"): a look's server is stopped when the look is done, one at a time; at each merge, `ps` for
   stray Storybook, Vite, esbuild and Vitest processes and stop those of no running lane.

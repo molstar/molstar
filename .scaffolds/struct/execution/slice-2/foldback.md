@@ -28,6 +28,8 @@ design, **S** a package `_spec`, **C** a check, **L** the next loop file (and `_
      SELECTION and LAYERS built the panel, `tool.set` and the picks list).
    - Where: `_method/loop.md` (lanes), `_method/state.md` (the owner map); slice-2's `loop.md` › Lanes reuse their
      owner's context (in force from 2026-11-26).
+   - Amended (the author, 2026-11-26: "preferably schedule related work after each other to keep the cache warm"):
+     the queue runs an owner's lanes back to back, an area's follow-ups right after it.
 2. **Layout is checked in a browser; jsdom proves structure, not looks.** (C, L, D)
    - Proposed: a view's look items are proven by a layout check in a real browser over every story at two widths and
      both themes (clipped text, overflow, inset alignment, a lone wrapped segment), a gate at every merge; the layout
