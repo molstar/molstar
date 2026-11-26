@@ -2,6 +2,12 @@
 
 ## Open
 
+- None.
+
+## Fixed
+
+Stage B's fix point (FIX-B, `45c3f44b3`):
+
 - **The command menu's model loops forever** (MOCKS1, 2026-11-26, `packages/struct/plugin` menu, CMD's). The default
   spec, `createStructMenu(plugin, {})`, then `plugin.commands.want()` (what `CommandMenu` does): `plugin.commands.commands`
   changes in a microtask loop, timers starve and the page freezes. Likely: `MenuGroups` calls
@@ -35,8 +41,6 @@
   when: the design and the code say one thing, the mocks with them.
 - **`selection.set-granularity`'s gestures** (MOCK-B, 2026-11-25): built `'select'` only, the mock five. Kind: drift.
   Done when: one of them follows the other with a design line.
-
-## Fixed
 
 - **hover-label's scroll test fails by order** (GROUP's shuffled runs, 2026-11-25, `packages/ui`). `stage/_test/hover-label.test.tsx`
   "is invalidated by a scroll…" fails alone with `--sequence.shuffle --sequence.seed=1795628756335`; red at GROUP's

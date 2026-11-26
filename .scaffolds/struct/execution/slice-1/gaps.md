@@ -19,8 +19,8 @@ its recommendation. The author answers "as recommended, except …".
   kept the scale line's default (on). **Recommended**: accept.
 - **G-5 The Storybook's real-plugin drift** (ADAPTER): the plugin has no DOM canvas host (the Storybook has its own
   until slice-2's viewer), no `models.audio`, snapshot steps do not drive the camera, markdown `!command` links are
-  text; the plugin's policy does not refuse `fixture:../x` (the Storybook's asset manager does). **Recommended**: the
-  camera on steps and the markdown links in stage B's FIX if small, the rest slice-2.
+  text; the plugin's policy does not refuse `fixture:../x` (the Storybook's asset manager does). **Done** at stage B's FIX: the camera on steps and the markdown links (click only). **Recommended**: the rest
+  slice-2.
 - **G-7 A task's cancel finds its run by state, not by signal** (CMD). ui's `CommandRun` exposes no signal, so a task
   claims the one unclaimed running run of its command (exact while one lane run runs at a time). **Recommended**: a
   `signal` on ui's `CommandRun` in slice-2 (a small `@molstar/ui` API addition), then a lookup.

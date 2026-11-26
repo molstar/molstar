@@ -31,7 +31,7 @@
 - [x] **EXTHOST** (`5c0c0ed8d`) (`briefs/exthost.md`, strong) lazy stubs, the engine hook, extension session kinds, the places' models
 - [x] **ADAPTER** (`20b8feffa`) (`briefs/adapter.md`, fast) the real plugin in the Storybook with a fixture set; the MolViewSpec stories on it (after DATA's `data.load-mvs`)
 - [x] GATE 2 (decided as recommended overnight, `gate-2.md`; the author's to reverse)
-- [ ] **FIX** (`briefs/fix.md`, fast) `fixes.md`'s open items after stage B
+- [x] **FIX** (`45c3f44b3`) (`briefs/fix.md`, strong this time) `fixes.md`'s open items after stage B
 
 <!-- Stage C: the mocks on the real plugin (wave 7) -->
 - [x] **MOCKS1** (`c56485b96`; most mocks on the fake plugin, G-10) (`briefs/mocks.md`, fast) the first half of the mocks on the real plugin
