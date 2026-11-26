@@ -2207,8 +2207,8 @@ load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
 
 ### Auto
 
-`auto` is a rule (`choose`), not a build: small, atomic detail with carbohydrate symbols; medium, atomic detail, or
-polymer and ligand when residues per polymer gap fall under `config.presets.auto.gapRatio`; large, polymer cartoon; huge
+`auto` is a rule (`choose`), not a build: small, atomic detail with carbohydrate symbols; medium, polymer and ligand when
+residues per polymer gap exceed `config.presets.auto.gapRatio` (always with no gap, as the engine's), else atomic detail; large, polymer cartoon; huge
 and gigantic, coarse surface, or `auto-lod` for a mesoscale model. A choice not composed falls back to polymer cartoon.
 A model with a confidence score is colored by `config.presets.auto.qualityThemeName` when `qualityTheme` is on (and the
 theme is composed). `appliedPreset` records `auto`, not its choice.
