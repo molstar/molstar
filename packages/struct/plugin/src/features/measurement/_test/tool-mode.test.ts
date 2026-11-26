@@ -172,6 +172,9 @@ describe('tool mode', () => {
       expect(p.models.tool.value).toBeUndefined();
     }
     expect(await kinds()).toEqual(['angle', 'dihedral', 'label']);
+    // the last kind is remembered (the M key): back to distance for the other tests
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
+    await p.run('tool.clear');
   });
 
   it('a pick is a command: a host picks as the canvas does; none on: blocked', async () => {
