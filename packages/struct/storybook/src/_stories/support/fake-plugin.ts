@@ -115,7 +115,7 @@ export class FakeStructPlugin {
     selection: ReadonlyState<SelectionSummary> & { history: ReadonlyState<readonly SelectionSummary[]> };
     focus: ReadonlyState<Target | undefined>;
     hover: ReadonlyState<{ surface: string; label: string; target?: Target } | undefined>;
-    /** Not a plugin model: the default UI's picked row (view state of the viewer). Kept here for the mocks. */
+    /** The tree's picked row: in the real viewer the Scene view's own state (`SceneTreeModel.picked`), no model. */
     picked: ReadonlyState<string | undefined>;
     /** Every run, newest last: what a mock shows in its "ran" strip. */
     runs: ReadonlyState<readonly CommandRun[]>;
@@ -173,10 +173,14 @@ export class FakeStructPlugin {
       this.#update(a.node, { visible: a.visible });
       return ok();
     });
-    this.register('scene.pick', (a: { node?: string }) => {
-      this.#picked.set(a.node);
+    // the tree's picked row, the view's state in the real viewer (no command): the mocks run the fake's
+    // `scene.inspect { node }` or its old `scene.pick { node }`
+    const pick = (a: { node?: string | null }) => {
+      this.#picked.set(a.node ?? undefined);
       return ok();
-    });
+    };
+    this.register('scene.inspect', pick);
+    this.register('scene.pick', pick);
     this.register('representation.update', (a: { node: string; params: Record<string, unknown> }) => {
       const n = this.node(a.node);
       if (!n?.repr) return { ok: false, class: 'not-found', message: `No representation '${a.node}'.` };

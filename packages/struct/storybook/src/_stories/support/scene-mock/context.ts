@@ -4,17 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Scene mock's plugin (the fake with the stand-in commands `commands.md` and `presets.md` name) and the context
+// The Scene mock's plugin (the fake with the stand-in commands the Scene view runs) and the context
 // its views share: the scene's nodes, one node as a state, the picked row, the tree's view state.
+//
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, State tree, Volume,
+// Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import {
-  type CommandResult,
-  FakeStructPlugin,
-  type SceneNode,
-  themeLabel,
-  typeLabel,
-} from '../../support/fake-plugin.js';
+import { type CommandResult, FakeStructPlugin, type SceneNode, themeLabel, typeLabel } from '../fake-plugin.js';
 import { themes, type ThemeProvider } from './data.js';
 import { registerLook } from './toolbar.js';
 
@@ -23,7 +20,7 @@ export interface Preset {
   title: string;
   group: string;
   description: string;
-  /** Not a pure preset: no hover preview, applies on click (presets.md, the engine's presets, wrapped). */
+  /** Not a pure preset: no hover preview, applies on click (plugin › Presets › Wrapped). */
   wrapped?: boolean;
   /** A reason it does not apply to this structure: listed greyed with it. */
   unavailable?: string;

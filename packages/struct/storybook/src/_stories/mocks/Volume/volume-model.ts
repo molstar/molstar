@@ -18,7 +18,7 @@ import type { TransferPoint, TransferPreset } from '@molstar/ui/components/trans
 import { StatusModel } from '@molstar/ui/status/status-model';
 import { FakeStructPlugin } from '../../support/fake-plugin.js';
 import { fixtureLocation, type RealPlugin } from '../../support/real-plugin.js';
-import { registerLook } from '../Scene/toolbar.js';
+import { registerLook } from '../../support/scene-mock/toolbar.js';
 import {
   colorThemeParams,
   defaultColorTheme,

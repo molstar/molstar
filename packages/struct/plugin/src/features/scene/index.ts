@@ -5,7 +5,8 @@
  */
 
 // The `scene` feature: `plugin.models.scene` and `plugin.models.properties`, the eye of any node and of a structure's
-// Components group, the scene in words; `scene.behavior.properties-on-load` (off) attaches properties on load.
+// Components group, the scene in words; `scene.behavior.properties-on-load` (off) attaches properties on load;
+// `scene.read-node`, a node's params for a view's form (`read-node.ts`).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -17,6 +18,8 @@ import type { Granularity } from '../../selection/types.js';
 import type { ScenePick, ScenePickArgs } from './pick.js';
 
 export type { ScenePick, ScenePickArgs } from './pick.js';
+export type { SceneNodeParams } from './read-node.js';
+import { readNodeCommand, type SceneNodeParams } from './read-node.js';
 import { InternalTagPrefix, StructSceneModel } from '../../models/scene.js';
 import { Changed, cellOf, nodeOf, optional, setCellVisible, Unchanged } from '../../models/scene-edit.js';
 import { StructPropertiesModel } from '../../models/scene-properties.js';
@@ -40,6 +43,8 @@ declare module '../../commands/table.js' {
     'scene.describe': Cmd<{ hidden?: boolean }, string>;
     /** What is under a point or along a ray, as a target and its label; `null` for nothing (or what is hidden). */
     'scene.pick': Cmd<ScenePickArgs, ScenePick | null>;
+    /** A node's own params and their definition (a view's form); `null` for a node without params. */
+    'scene.read-node': Cmd<{ node: Ref }, SceneNodeParams | null>;
   }
 }
 
@@ -201,7 +206,7 @@ export const Scene: StructFeature = {
     const properties = new StructPropertiesModel(ctx.engine, scene);
     return { scene, properties };
   },
-  commands: (ctx) => [...sceneCommands(ctx), ...pickStub(ctx)],
+  commands: (ctx) => [...sceneCommands(ctx), ...pickStub(ctx), readNodeCommand(ctx.engine, () => ctx.models.scene)],
   behaviors: [PropertiesOnLoad],
   init(ctx) {
     const { scene, properties } = ctx.models;

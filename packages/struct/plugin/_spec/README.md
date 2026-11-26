@@ -57,6 +57,8 @@ together.
 | `DefaultStructPluginConfig`, `applyConfigPatch`, `StructPluginConfig`, `StructPluginConfigPatch`                                                                                                                                                     | the config                                                                                                                    | `config.ts`                                                 | V, T |
 | `StructCodeCatalog`, `codedError`, `isCodedError`, `StructCode`, `StructIssue`, …                                                                                                                                                                    | the codes, errors and the log's entries                                                                                       | `reporting/*`                                               | V, T |
 | `ScenePick`, `ScenePickArgs`, `SavedView`                                                                                                                                                                                                            | what `scene.pick` takes and answers; a named view (`camera.save-view`, `models.savedViews`)                                   | `features/scene/pick.ts`, `features/camera/model.ts`        | T    |
+| `SceneNodeParams`, `sceneDisplayLabels`                                                                                                                                                                                                              | what `scene.read-node` answers; a view's labels of siblings ("1CBS (2)")                                                      | `features/scene/read-node.ts`, `models/scene-labels.ts`     | T, V |
+| `LookParams`, `LookValues`                                                                                                                                                                                                                           | the look's params and values (`look.set`; drawn by the one form: Scene's Component options)                                   | `features/look/look-defaults.ts`                            | V, T |
 | `Target`, `TargetInput`, `ResolvedTarget`, `TargetReader`, `LabelProvider`, `StructEvents`, the models' types                                                                                                                                        | targets, labels, events, the areas' models (as exported)                                                                      | `selection/*`, `events/*`, `models/*`                       | T    |
 | **`/default`**                                                                                                                                                                                                                                       |                                                                                                                               |                                                             |      |
 | `DefaultStructPluginSpec`                                                                                                                                                                                                                            | the default spec, a fresh value                                                                                               | `spec-default.ts`                                           | V    |
@@ -1159,6 +1161,14 @@ truth, the model holds caches only.
   failed; a lazy group's `group(id, name)` is `idle`, `pending` or `ready` with a count.
 - **Tags** starting `struct:` are the plugin's own (a component's target) and kept off `SceneNode.tags`.
 
+### Read a node
+
+`scene.read-node { node }` (`features/scene/read-node.ts`): a node's own params and their definition (`SceneNodeParams`,
+on the cell's data), what a view's form edits; `null` for a node without params; a ref that is no node is
+`struct.scene.not-found`. A read: safe, not recorded, no step. Why: a view never reaches the engine, and an inspector's
+full form is the cell's own params. What is picked is the view's, never the plugin's: two panes pick apart, and a host's
+or an agent's run never replaces a person's pick (`scene.pick` is the canvas's: what is under a point).
+
 ### Kinds
 
 - **A registry** (`kinds`, `registerKind`): the first kind whose `match` takes a cell makes its node; registered kinds
@@ -1228,7 +1238,7 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 | Feature          | Commands                                                                                                                                                     | Effect        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
 | `data`           | (the formats' engine entries; loads are the loading area's)                                                                                                  |               |
-| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`                                                              | commit / read |
+| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`, `scene.read-node` (Read a node)                             | commit / read |
 | `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties` | commit        |
 | `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                      | commit / read |
 | `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                             | commit        |

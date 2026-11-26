@@ -1,0 +1,305 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { derive, State } from '@molstar/core/reactive';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { changedPath, NodeInspector, SceneInspectorModel } from '../views/scene/scene-inspector.js';
+import { defaultPlugin, load1cbs } from './fixture.js';
+
+// Scene's inspector model (viewer › Scene › Inspector), headless: a real plugin. F-SCENE-5 (the picked node's form),
+// F-REPR-1…3 (type, theme, opacity and size), EC-37 (the node goes), EC-38 (a type change in place), EC-42 (an edit in
+// flight wins).
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+
+let model: SceneInspectorModel | undefined;
+let ran: { id: string; args: Record<string, unknown>; gesture?: string }[] = [];
+/** The tree's picked row, as the view's tree model holds it. */
+const picked = new State<string | undefined>(undefined);
+afterEach(async () => {
+  model?.dispose();
+  model = undefined;
+  ran = [];
+  picked.set(undefined);
+  await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.settle();
+});
+
+/** The inspector's reads settled (`scene.read-node`, then the node's next version). */
+async function read() {
+  await plugin.settle();
+  for (let k = 0; k < 3; k++) await model?.reading;
+}
+
+const run = (id: string, args: object = {}) =>
+  (plugin.commands as unknown as { run(id: string, args: object): Promise<never> }).run(id, args);
+
+function make(nodeOf?: ConstructorParameters<typeof SceneInspectorModel>[2]) {
+  model = new SceneInspectorModel(
+    {
+      plugin,
+      run: (id, args = {}, options) => {
+        ran.push({
+          id,
+          args: args as Record<string, unknown>,
+          ...(options?.gesture ? { gesture: options.gesture } : {}),
+        });
+        return (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<never> }).run(id, args, {
+          origin: 'person',
+          ...options,
+        });
+      },
+    },
+    picked,
+    nodeOf,
+  );
+  return model;
+}
+
+async function inspectCartoon() {
+  await load1cbs(plugin);
+  const cartoon = [...allNodes()].find((n) => n.kind === 'representation' && /cartoon/i.test(n.label))!;
+  picked.set(cartoon.id);
+  await read();
+  return cartoon.id;
+}
+
+function* allNodes() {
+  const scene = plugin.models.scene;
+  const visit = function* (id: string): Generator<ReturnType<typeof scene.get> & object> {
+    for (const c of [...scene.children(id).value, ...scene.children(id, 'components').value]) {
+      yield c;
+      yield* visit(c.id);
+    }
+  };
+  for (const r of scene.roots.value) {
+    yield r;
+    yield* visit(r.id);
+  }
+}
+
+describe('the scene inspector', () => {
+  it('changedPath: the deepest key two values part at; a mapped name', () => {
+    const a = { type: { name: 'cartoon', params: { alpha: 1, q: 'auto' } }, colorTheme: { name: 'x', params: {} } };
+    expect(changedPath(a, a)).toBeUndefined();
+    expect(changedPath(a, { ...a, type: { ...a.type, params: { ...a.type.params, alpha: 0.5 } } })).toBe(
+      'type.params.alpha',
+    );
+    expect(changedPath(a, { ...a, type: { name: 'spacefill', params: {} } })).toBe('type.name');
+  });
+
+  it('nothing inspected: no inspector; a node inspected: its header and full form', async () => {
+    const m = make();
+    expect(m.current.value).toBeUndefined();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    expect(i.node.value.id).toBe(id);
+    expect(i.kind).toBe('Representation');
+    expect(Object.keys(i.form!.params)).toEqual(expect.arrayContaining(['type', 'colorTheme', 'sizeTheme']));
+    expect(i.type.value).toBe('cartoon');
+    expect(i.types.map((t) => t.value)).toEqual(expect.arrayContaining(['cartoon', 'ball-and-stick', 'spacefill']));
+    expect(i.quick.value!.values.value).toMatchObject({ opacity: 100 });
+  });
+
+  it('F-REPR-1, EC-38, EC-249: a type from the strip switches in place, keeping what carries over (opacity)', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    await run('representation.update', { ref: id, path: 'type.params.alpha', value: 0.5 });
+    await read();
+    i.setType('spacefill');
+    await read();
+    expect(ran.at(-1)).toMatchObject({
+      id: 'representation.update',
+      args: { ref: id, path: 'type', value: { name: 'spacefill', params: { alpha: 0.5 } } },
+    });
+    expect(await readAlpha(id)).toBe(0.5);
+    expect(i.quick.value!.values.value).toMatchObject({ opacity: 50 });
+    expect(m.current.value).toBe(i);
+    expect(i.type.value).toBe('spacefill');
+    expect((i.form!.values.value.type as { name: string }).name).toBe('spacefill');
+  });
+
+  it('F-REPR-3: opacity in percent, as alpha by its path', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    i.quick.value!.setAt('opacity', 40);
+    await read();
+    expect(ran.at(-1)).toEqual({
+      id: 'representation.update',
+      args: { ref: id, path: 'type.params.alpha', value: 0.4 },
+    });
+    expect(await readAlpha(id)).toBe(0.4);
+  });
+
+  it('the full form: an edit runs the changed path only', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const form = m.current.value!.form!;
+    const type = form.values.value.type as { name: string; params: Record<string, unknown> };
+    form.setAt('type', { ...type, params: { ...type.params, alpha: 0.7 } });
+    await read();
+    expect(ran.at(-1)).toEqual({
+      id: 'representation.update',
+      args: { ref: id, path: 'type.params.alpha', value: 0.7 },
+    });
+  });
+
+  it('EC-42: a change from elsewhere waits while the person edits, then lands', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    i.setEditing(true);
+    await run('representation.update', { ref: id, path: 'type.params.alpha', value: 0.3 });
+    await read();
+    expect(i.quick.value!.values.value).toMatchObject({ opacity: 100 });
+    i.setEditing(false);
+    expect(i.quick.value!.values.value).toMatchObject({ opacity: 30 });
+  });
+
+  it('F-REPR-2: the swatches list the common themes that apply, painted; a theme runs colorTheme.name', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    for (let k = 0; k < 20 && !i.swatches.value.some((s) => s.colors.length); k++) await plugin.settle();
+    const values = i.swatches.value.map((s) => s.value);
+    expect(values).toEqual(expect.arrayContaining(['chain-id', 'uniform']));
+    expect(i.swatches.value.find((s) => s.value === 'chain-id')!.colors.length).toBeGreaterThan(0);
+    i.setTheme('uniform');
+    await read();
+    expect(ran.at(-1)).toEqual({
+      id: 'representation.update',
+      args: { ref: id, path: 'colorTheme.name', value: 'uniform' },
+    });
+    expect(i.theme.value).toBe('uniform');
+  });
+
+  it('EC-37: the inspected node goes, the inspector closes', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    await run('representation.remove', { ref: id });
+    await read();
+    expect(m.current.value).toBeUndefined();
+  });
+
+  it('a component: its header, no full form; a rename through component.rename', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    const comp = [...allNodes()].find((n) => n.kind === 'component')!;
+    picked.set(comp.id);
+    await read();
+    const i = m.current.value!;
+    expect(i.kind).toBe('Component');
+    expect(i.form).toBeUndefined();
+    i.rename('Protein');
+    await read();
+    expect(ran.at(-1)).toEqual({ id: 'component.rename', args: { ref: comp.id, label: 'Protein' } });
+    expect(i.node.value.label).toBe('Protein');
+  });
+
+  it('bug 1: a slider drag is one gesture: 20 updates are one undo step', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    const steps = plugin.models.history.steps.value.length;
+    i.beginGesture();
+    for (let k = 1; k <= 20; k++) i.quick.value!.setAt('opacity', 100 - k);
+    await plugin.settle();
+    i.endGesture();
+    // the next run ends the gesture's group
+    await run('scene.describe', {});
+    await read();
+    expect(ran.filter((r) => r.id === 'representation.update').every((r) => r.gesture === ran.at(-1)?.gesture)).toBe(
+      true,
+    );
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect((plugin.models.scene.get(id) && (await readAlpha(id))) as number).toBeCloseTo(0.8);
+  });
+
+  it('bug 3, EC-42: a lagging update does not move the quick section while a press is held; it lands at release', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    i.beginGesture();
+    await run('representation.update', { ref: id, path: 'type.params.alpha', value: 0.25 });
+    await read();
+    expect(i.quick.value!.values.value).toMatchObject({ opacity: 100 });
+    i.endGesture();
+    expect(i.quick.value!.values.value).toMatchObject({ opacity: 25 });
+  });
+
+  it('bug 2: the quick section follows the type: Cartoon → Ball & Stick → Cartoon, made again (Size only with a size factor; the default plugin registers no surface type)', async () => {
+    const m = make();
+    await inspectCartoon();
+    const i = m.current.value!;
+    const hasSize = () => 'sizeFactor' in (i.inspection.params as any).type.params;
+    const first = i.quick.value!;
+    expect(Object.keys(first.params)).toEqual(['opacity', 'size']);
+    i.setType('ball-and-stick');
+    await read();
+    const surface = i.quick.value!;
+    // made again for the new type, Size where it has a size factor
+    expect(surface).not.toBe(first);
+    expect('size' in surface.params).toBe(hasSize());
+    i.setType('cartoon');
+    await read();
+    expect(i.quick.value).not.toBe(surface);
+    expect(Object.keys(i.quick.value!.params)).toEqual(['opacity', 'size']);
+  });
+
+  it('an entity row: its header and eye (`contents.set-visibility`), no form', async () => {
+    await load1cbs(plugin);
+    const structure = plugin.models.scene.roots.value[0].id;
+    const entities = plugin.models.scene.children(structure, 'entities');
+    await plugin.settle();
+    const entity = entities.value[0];
+    const m = make((id) => derive(entities, (l) => l.find((n) => n.id === id)));
+    picked.set(entity.id);
+    await read();
+    const i = m.current.value!;
+    expect(i.kind).toBe('Entity');
+    expect(i.form).toBeUndefined();
+    i.toggleVisible();
+    await read();
+    expect(ran.at(-1)).toMatchObject({ id: 'contents.set-visibility', args: { structure, visible: false } });
+  });
+
+  it('EC-251: an edit on a page of the full form (past two levels) runs by its full path', async () => {
+    await load1cbs(plugin);
+    const node = [...allNodes()].find((n) => n.kind === 'representation')!;
+    const deep = PD.Group({ two: PD.Group({ three: PD.Group({ c: PD.Numeric(4) }) }) });
+    const i = new NodeInspector(
+      {
+        plugin,
+        run: (id, args = {}) => (ran.push({ id, args: args as never }), Promise.resolve({ ok: true } as never)),
+      },
+      { node, params: { one: { two: { three: { c: 4 } } } }, definition: { one: deep } },
+    );
+    i.form!.openPage('one/two/three');
+    expect(i.form!.pages.value).toEqual(['one/two/three']);
+    i.form!.setAt('one/two/three/c', 9);
+    expect(ran.at(-1)).toEqual({
+      id: 'representation.update',
+      args: { ref: node.id, path: 'one.two.three.c', value: 9 },
+    });
+    i.dispose();
+  });
+});
+
+async function readAlpha(id: string) {
+  const r = await run('scene.read-node', { node: id });
+  return (r as unknown as { value: { params: { type: { params: { alpha: number } } } } }).value.params.type.params
+    .alpha;
+}

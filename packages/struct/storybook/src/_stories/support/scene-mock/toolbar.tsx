@@ -1,13 +1,16 @@
 /** @jsxImportSource @molstar/ui/dom */
 
+//
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, State tree, Volume,
+// Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Scene toolbar (views.md, Scene; ux-principles.md 3, a family of commands opens the command menu at its group;
-// features.md F-LOOK-1): Preset and Styles open `@molstar/ui`'s command menu filtered to their group, Search shows the
+// The Scene toolbar (viewer › Scene › Toolbar: a family of commands opens the command menu at its group;
+// F-LOOK-1): Preset and Styles open `@molstar/ui`'s command menu filtered to their group, Search shows the
 // filter field in the toolbar's place, Component options is a popover of the look defaults (`look.set`).
 
 import { State } from '@molstar/core/reactive';
@@ -23,7 +26,7 @@ import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ViewToolbar } from '@molstar/ui/shell/view-frame';
-import type { CommandResult, FakeStructPlugin } from '../../support/fake-plugin.js';
+import type { CommandResult, FakeStructPlugin } from '../fake-plugin.js';
 import type { SceneCtx } from './context.js';
 
 // --- The look defaults (F-LOOK-1): the popover's form ---

@@ -308,7 +308,7 @@ export const FakePluginGaps: readonly Gap[] = [
   },
   {
     member: 'models.picked',
-    gap: "not a plugin model (the default UI's view state): a story that picks keeps it itself.",
+    gap: "not a plugin model: the real viewer's Scene view keeps its picked row (`SceneTreeModel.picked`) and reads the node's params by `scene.read-node`.",
   },
   {
     member: 'models.runs',
@@ -316,7 +316,7 @@ export const FakePluginGaps: readonly Gap[] = [
   },
   {
     member: 'commands: scene.pick',
-    gap: "the real one picks what is under a point or a ray (`{ point | ray, granularity? }` → a target and its label); the fake's `{ node }` is the default UI's picked row, its view state.",
+    gap: "the real one picks what is under a point or a ray (`{ point | ray, granularity? }` → a target and its label); the fake's `{ node }` is the tree's picked row, the Scene view's own state in the real viewer (no command).",
   },
   {
     member: "commands: the fake's arguments",

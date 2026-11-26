@@ -94,3 +94,16 @@ describe('representation.update, set-visibility, remove (F-REPR-2)', () => {
     });
   });
 });
+
+describe("representation.update's message (plugin › Commands › Results)", () => {
+  it("a sentence in the person's terms, never a param path", async () => {
+    const polymer = p.models.scene.get(one.polymer)!.label;
+    const type = await p.run('representation.update', { ref: one.cartoon, path: 'type.name', value: 'ball-and-stick' });
+    expect(type.message).toBe(`${polymer} shown as Ball & Stick`);
+    const theme = await p.run('representation.update', { ref: one.cartoon, path: 'colorTheme.name', value: 'uniform' });
+    expect(theme.message).toBe(`${polymer} colored by Uniform`);
+    const alpha = await p.run('representation.update', { ref: one.cartoon, path: 'type.params.alpha', value: 0.5 });
+    expect(alpha.message).toMatch(new RegExp(`^${polymer}: \\S.* changed$`));
+    for (const m of [type.message, theme.message, alpha.message]) expect(m).not.toMatch(/'|\.name|params\./);
+  });
+});
