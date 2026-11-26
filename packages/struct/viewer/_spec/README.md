@@ -585,8 +585,9 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
 - **Session & state**: Name, Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's), Thumbnail
   (v5's image: the view through `export.image`, 256 px, as a data URL) and Duration (v5's durationInMs), Save session
   (`form: 'archive'`) and Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**:
-  says it is the geo-export extension's (no command here). **Models**: `export.models` (mmCIF or BinaryCIF, the
-  structures or the selection).
+  with `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (glTF,
+  STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is the extension's. **Models**:
+  `export.models` (mmCIF or BinaryCIF, the structures or the selection).
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.

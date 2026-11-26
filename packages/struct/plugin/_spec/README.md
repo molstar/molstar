@@ -2034,8 +2034,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   the run's signal; it returns the state's own link `{ url: <server>/get/<id>, id }` (the id in the answer, else the
   newest entry of that name in `<server>/list`: v5's server answers nothing); blocked without a server (none by default)
   or with one not on https (a state is never sent in the clear, no mixed content), refused for a binary state. Both
-  outputs: no step. The work is a chunk. Geometry (glTF, STL, OBJ: v5's geo-export) is not here: its exporters are the
-  geo-export extension's, which the plugin does not depend on (TODO).
+  outputs: no step. The work is a chunk. Geometry (glTF/GLB, STL, OBJ, USDZ: v5's geo-export) is an extension's:
+  `@molstar/geo-export-extension/struct` (`GeometryExport`, `export.geometry { format?, name? }`, output: what the
+  canvas shows, its visible render objects, through the engine hook; blocked without a view, `struct.export.nothing`
+  with nothing shown; the exporters chunks of their own). The plugin does not depend on it; the app composes it.
 
 ### Headless
 

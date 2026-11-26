@@ -469,15 +469,48 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
           </>
         )}
       </Section>
-      <Section ctx={ctx} id="geometry" title="Geometry">
-        {() => (
-          <ViewEmpty>
-            {has('export.geometry')
-              ? 'glTF, STL, OBJ: what the canvas shows.'
-              : 'Not in this viewer: the geometry exporters (glTF, STL, OBJ) are the geo-export extension’s.'}
-          </ViewEmpty>
-        )}
-      </Section>
+      {has('export.geometry') ? (
+        <Section
+          ctx={ctx}
+          id="geometry"
+          title="Geometry"
+          footer={() => (
+            <Action
+              files={files}
+              command="export.geometry"
+              label="Export"
+              run={() => files.exportGeometry()}
+              say={say}
+            />
+          )}
+        >
+          {() => (
+            <>
+              <Segmented
+                options={[
+                  { value: 'glb', label: 'glTF' },
+                  { value: 'stl', label: 'STL' },
+                  { value: 'obj', label: 'OBJ' },
+                  { value: 'usdz', label: 'USDZ' },
+                ]}
+                value={files.geometryFormat}
+                aria-label="Format"
+              />
+              <p class="msui-muted" data-export-note="">
+                What the canvas shows, as a 3D file: glTF for most 3D tools, STL for printing, USDZ for AR.
+              </p>
+            </>
+          )}
+        </Section>
+      ) : (
+        <Section ctx={ctx} id="geometry" title="Geometry">
+          {() => (
+            <ViewEmpty>
+              Not in this viewer: the geometry exporters (glTF, STL, OBJ, USDZ) are the geo-export extension’s.
+            </ViewEmpty>
+          )}
+        </Section>
+      )}
       <Section
         ctx={ctx}
         id="models"

@@ -54,4 +54,39 @@ describe('the app', () => {
       el.remove();
     }
   });
+
+  it('composes the geometry export: `export.geometry` and the Export tab’s Geometry section with its formats', async () => {
+    expect(appPluginSpec().extensions?.map((e) => e.id)).toContain('geo-export');
+    const el = document.createElement('div');
+    document.body.append(el);
+    const { plugin, viewer } = await composeApp(el, '', {
+      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
+    });
+    try {
+      expect(plugin.commands.get('export.geometry')).toBeDefined();
+      expect((await plugin.commands.run('view.export', {})).ok).toBe(true);
+      const { loadExportPanel } = await import('@molstar/struct-viewer/views/export/export-view');
+      await loadExportPanel();
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+      const { flush } = await import('@molstar/ui/dom');
+      flush();
+      const geometry = el.querySelector<HTMLElement>('[data-section="geometry"]')!;
+      geometry.querySelector<HTMLButtonElement>('button')!.click();
+      flush();
+      expect([...geometry.querySelectorAll('[role="radio"]')].map((b) => b.textContent?.trim())).toEqual([
+        'glTF',
+        'STL',
+        'OBJ',
+        'USDZ',
+      ]);
+      // nothing loaded and no view: Export greyed with the command's reason
+      const action = [...geometry.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Export')!;
+      expect(action.getAttribute('aria-disabled')).toBe('true');
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
 });

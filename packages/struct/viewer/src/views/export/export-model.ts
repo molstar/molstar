@@ -701,6 +701,8 @@ export class ExportFilesModel {
   readonly uploadDescription = new State('');
   readonly modelFormat = new State<'mmcif' | 'bcif'>('mmcif');
   readonly modelSelection = new State(false);
+  /** Geometry's format (the geo-export extension's `export.geometry`, where composed). */
+  readonly geometryFormat = new State<'glb' | 'stl' | 'obj' | 'usdz'>('glb');
 
   constructor(
     private readonly plugin: StructPlugin,
@@ -775,6 +777,17 @@ export class ExportFilesModel {
       { origin: 'person' },
     );
     return r.ok ? `Uploaded the state: ${(r.value as { url: string }).url}` : r.message;
+  }
+
+  /** What the canvas shows as a 3D file (`export.geometry`: GLB, STL, OBJ, USDZ). */
+  async exportGeometry() {
+    // an extension's command: not in the plugin's typed table (the viewer does not depend on the extension)
+    const commands = this.plugin.commands as unknown as {
+      run(id: string, args: object, options: object): Promise<StructResult<StructFile>>;
+    };
+    return this.#save(
+      await commands.run('export.geometry', { format: this.geometryFormat.value }, { origin: 'person' }),
+    );
   }
 
   async exportModels() {

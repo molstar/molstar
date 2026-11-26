@@ -15,6 +15,7 @@ import {
   type StructPluginOptions,
   type StructPluginSpec,
 } from '@molstar/struct-plugin';
+import { GeometryExport } from '@molstar/geo-export-extension/struct';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import {
   createStructViewer,
@@ -26,9 +27,17 @@ import {
 } from '@molstar/struct-viewer';
 import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 
-/** The app's plugin spec: the default one, on the app's read policy (plugin › Security › Defaults: `app`). */
+/**
+ * The app's plugin spec: the default one, on the app's read policy (plugin › Security › Defaults: `app`), with the
+ * geometry export (the geo-export extension's `export.geometry`, its exporters loaded at the first export).
+ */
 export function appPluginSpec(): StructPluginSpec {
-  return { ...DefaultStructPluginSpec(), config: { security: { host: 'app' } } };
+  const spec = DefaultStructPluginSpec();
+  return {
+    ...spec,
+    extensions: [...(spec.extensions ?? []), GeometryExport],
+    config: { security: { host: 'app' } },
+  };
 }
 
 /** The app's ports: the page's, and its persistence key (the layout and the preferences are the app's to keep). */
