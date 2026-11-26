@@ -337,9 +337,13 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations":
     every registered type, read once from a representation's form by `scene.read-node`; none: All); Reset (v5's Reset
     color, Reset material) the kind's `clear`. Below, the layers of the selection's structures (every current one with
-    nothing selected): swatch, where, value, Remove (`representation.remove-layer`), Clear all
-    (`representation.clear-layers` per structure, one group: one step). A layer keeps each structure's own part of the
-    selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
+    nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec; `SelectionPanelModel.layerList`): each row's
+    value is its picture or control and edits in place: a pick in the swatch's picker or a change of an amount runs
+    `representation.update-layer { ref, value }` (a drag one gesture, one step: `viewer.run`'s `gesture`, the command
+    coalesces), the grip's drag or arrows `representation.move-layer { ref, to }` (the place among the structure's
+    layers), Remove always shown (`representation.remove-layer`), Clear all (`representation.clear-layers` per
+    structure, one group: one step). A layer keeps each structure's own part of the selection and says where it is
+    (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
   - **Show as**: the common types (Scene's strip), Add (beside the others) or Replace (`replace: true`: the others go);
     `representation.set { target: 'selection', type }`.
   - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):

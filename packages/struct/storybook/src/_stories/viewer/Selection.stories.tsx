@@ -81,7 +81,7 @@ const gestures = [
 /** Eight residues selected: the summary, the sections, the bar. */
 export const Selected = selectionStory({ select: 'A:10-17' }, [
   'check: the summary "8 residues" with "1CBS · 8 residues", Focus, Clear and … (Previous selection, History, Named selections, Save as…, Select all, Invert, Expand to, Around).',
-  'check: Color a selection: Color, transparency, glow is open; pick a swatch, Apply: the residues take the color and the layer is listed under the form (Remove, Clear all); Reset takes the kind back.',
+  'check: Color a selection: Color, transparency, glow is open; pick a swatch, Apply: the residues take the color and the layer is listed under the form as a row: a drawn swatch (press it for the picker: a pick recolors the layer), the target, the hex, the grip (drag, or the arrows on it, to reorder) and Remove always shown; Clear all under two; Reset takes the kind back.',
   'check: the bar over the canvas: "8 residues" as a menu, then Color (opens this section), Show as (the command menu on Show [selection] as …), Hide, Clear; Clear leaves "Selection cleared · Restore" for 8 s.',
   ...gestures,
 ]);
