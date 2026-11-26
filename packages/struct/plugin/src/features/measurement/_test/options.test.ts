@@ -83,6 +83,24 @@ describe('measurement.list (plugin › Measurements, Read)', () => {
   });
 });
 
+describe('measurement.add from the picks (F-MEAS-1)', () => {
+  it('too few picked: refused in the plugin, nothing made', async () => {
+    await p.run('selection.set', { target: 'A:1.CA', granularity: 'element' });
+    const r = await p.plugin.commands.run('measurement.add', { kind: 'angle' });
+    expect(r.ok).toBe(false);
+    expect(r.detail?.code).toBe('struct.measurement.needs-atoms');
+    expect(await list()).toEqual([]);
+    await p.run('selection.clear');
+  });
+
+  it('an undo of an add: the list is fresh, without it', async () => {
+    await add('distance', ['A:1.CA', 'A:2.CA']);
+    expect(await list()).toHaveLength(1);
+    await p.run('history.undo');
+    expect(await list()).toEqual([]);
+  });
+});
+
 describe('measurement.set-options { ref } (v5: each measurement its own options)', () => {
   const cases: readonly [string, Record<string, unknown>][] = [
     ['the label text', { customText: 'Salt bridge' }],

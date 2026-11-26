@@ -270,10 +270,14 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(a).toMatch(/^[A-Z]{3} 10 · A$/);
     await m.movePick(2, 0);
     expect(names()).toEqual([c, a, b]);
+    const numbers = () => names().map((n) => / (\d+) · /.exec(n)?.[1]);
+    expect(numbers()).toEqual(['30', '10', '20']);
     expect(runs.at(-1)).toEqual({ id: 'selection.move-addition', args: { index: 2, to: 0 } });
     const atoms = plugin.models.selection.summary.value.count.atoms;
     await m.removePick(0);
     expect(names()).toEqual([a, b]);
+    expect(numbers()).toEqual(['10', '20']);
+    expect(m.picks.value.map((x) => x.index)).toEqual([0, 1]);
     expect(runs.at(-1)).toEqual({ id: 'selection.remove-addition', args: { index: 0 } });
     // out of the picks only: what is selected stays
     expect(plugin.models.selection.summary.value.count.atoms).toBe(atoms);
@@ -394,12 +398,18 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     // Focus: the camera on its points' atoms
     m.menu(m.added.value[0])[2].run();
     await plugin.settle();
-    expect(runs.at(-1)?.id).toBe('camera.frame');
-    expect(runs.at(-1)?.args).toMatchObject({ target: { select: { combine: 'union' } } });
+    // its own atoms: the two points' exact bundles, in its one structure
+    const own = m.added.value[0];
+    const target = {
+      structures: [own.points[0].structure],
+      select: { combine: 'union', of: own.points.map((x) => x.target.select) },
+    };
+    expect(runs.at(-1)).toEqual({ id: 'camera.frame', args: { target } });
+    expect(own.points.map((x) => x.target.select)).toEqual(d.points.map((x) => x.target.select));
     // Select its points (v5's): the selection set to its atoms
     m.menu(m.added.value[0])[3].run();
     await plugin.settle();
-    expect(runs.at(-1)?.id).toBe('selection.set');
+    expect(runs.at(-1)).toEqual({ id: 'selection.set', args: { target, granularity: 'element' } });
     expect(plugin.models.selection.summary.value.count.atoms).toBe(2);
     // Remove: gone, its options closed
     m.menu(m.added.value[0])[4].run();
@@ -427,6 +437,20 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await m.refresh();
     expect(m.added.value[0].style.values.color).toBe(0x00ff00);
     for (const x of m.added.value) await m.remove(x.ref);
+  });
+
+  it('an undo of an add: the list read again, the measurement gone', async () => {
+    const m = model.measure;
+    await m.refresh();
+    for (const x of m.added.value) await m.remove(x.ref);
+    await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
+    await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
+    await m.add('distance');
+    expect(m.added.value).toHaveLength(1);
+    await plugin.api.history.undo();
+    await plugin.settle();
+    await m.refresh();
+    expect(m.added.value).toHaveLength(0);
   });
 
   it('the Points toggle: the measure tool on at its last kind (pressed), a press again ends it', async () => {
