@@ -426,8 +426,11 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     up, twist and three sizes, a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle; only
     the fields changed sent, one update in flight, the form following the cut after), In the scene (while drawn: the
     drawing's options). A Settings fold under the cuts: Cut by (pixel or instance; its meta "whole copies"), Solid
-    surface, Fade arrow, Ghost and its look while on (`clipping.settings`). Its reads are `clipping.list`,
-    `clipping.get-settings`, `clipping.representations` (reads: a refresh never closes a gesture).
+    surface, Fade arrow, Ghost and its look while on (`clipping.settings`). A press on a form is a gesture until its
+    release (a slider's drag: one step); a form holds what is being edited (an update in flight, a press held) and
+    reloads from the run's result after. The panel's reads run one at a time, the latest winning; its dispose awaits the
+    one in flight. Its reads are `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh
+    never closes a gesture).
   - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), C-alpha trace or all atoms
     (`traceOnly`, chains, TM-align, database); a row per loaded structure (EC-93): the reference first, then those moved
     onto it, then those left out, each with why ("5 residues", "its SIFTS mapping", "nothing selected in it"); five,

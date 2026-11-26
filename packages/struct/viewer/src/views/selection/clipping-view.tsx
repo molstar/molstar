@@ -29,6 +29,26 @@ import {
   settingsMeta,
 } from './clipping-model.js';
 
+/** A form whose press is a gesture until its release (a slider's drag: one undo step), as the canvas card's. */
+function Form(props: { model: ClippingSectionModel; form: Parameters<typeof ParamsForm>[0]['form'] }) {
+  const { model } = props;
+  const begin = () => {
+    model.beginGesture();
+    const end = () => {
+      window.removeEventListener('pointerup', end, true);
+      window.removeEventListener('pointercancel', end, true);
+      model.endGesture();
+    };
+    window.addEventListener('pointerup', end, true);
+    window.addEventListener('pointercancel', end, true);
+  };
+  return (
+    <div onPointerDown={begin} data-clip-form="">
+      <ParamsForm form={props.form} />
+    </div>
+  );
+}
+
 /** A fold closed at first, its meta after the title. */
 function Fold(props: { title: string; meta?: ReadonlyState<string>; children: () => Child }) {
   return (
@@ -174,8 +194,8 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
       <Show when={model.editor}>
         {(e) => (
           <>
-            <Fold title="Position and size">{() => <ParamsForm form={e.form} />}</Fold>
-            {cut.drawn ? <Fold title="In the scene">{() => <ParamsForm form={e.drawing} />}</Fold> : null}
+            <Fold title="Position and size">{() => <Form model={model} form={e.form} />}</Fold>
+            {cut.drawn ? <Fold title="In the scene">{() => <Form model={model} form={e.drawing} />}</Fold> : null}
           </>
         )}
       </Show>
@@ -240,7 +260,7 @@ export function ClippingBody(props: { model: ClippingSectionModel; selected: Rea
         </For>
       </div>
       <Fold title="Settings" meta={derive(model.settings, settingsMeta)}>
-        {() => <ParamsForm form={model.settingsForm} />}
+        {() => <Form model={model} form={model.settingsForm} />}
       </Fold>
     </>
   );

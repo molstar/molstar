@@ -22,6 +22,9 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { FocusKey, type FocusOffer, hasFocus, SceneFocus } from './scene-focus.js';
+import { GroupIcons, GroupLabels, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
+
+export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 
 /** The groups under a structure, in their order. */
 export type SceneGroup = 'trajectory' | 'entities' | 'sequence' | 'components' | 'other';
@@ -56,66 +59,6 @@ export interface SceneTreeHost {
   run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
   /** The first children of a long list shown before Show all (default 8, EC-35). */
   readonly showAllAfter?: number;
-}
-
-const Sections: readonly (readonly [SceneSection, string, readonly SceneNodeKind[]])[] = [
-  ['volumes', 'Volumes', ['volume']],
-  ['particles', 'Particles', ['particles']],
-  ['shapes', 'Shapes', ['shape']],
-  ['measurements', 'Measurements', ['measurement']],
-];
-
-export const GroupLabels: Readonly<Record<SceneGroup, string>> = {
-  trajectory: 'Trajectory',
-  entities: 'Entities',
-  sequence: 'Sequence',
-  components: 'Components',
-  other: 'Other',
-};
-export const SectionLabels: Readonly<Record<SceneSection, string>> = {
-  ...(Object.fromEntries(Sections.map(([s, label]) => [s, label])) as Record<SceneSection, string>),
-  focus: 'Focus',
-};
-
-const GroupIcons: Readonly<Record<string, string>> = {
-  trajectory: 'trajectory',
-  entities: 'list',
-  sequence: 'sequence',
-  components: 'layers',
-  other: 'folder-open',
-  volumes: 'volume',
-  particles: 'hexagon',
-  shapes: 'shapes',
-  measurements: 'ruler',
-  focus: 'focus',
-};
-
-/** A node's kind icon (a representation's by its type, read from its label: the engine names it by its type). */
-export function nodeIcon(n: SceneNode | undefined): string {
-  switch (n?.kind) {
-    case 'structure':
-      return 'structure';
-    case 'representation': {
-      const l = n.label.toLowerCase();
-      if (l.includes('cartoon')) return 'cartoon';
-      if (l.includes('ball')) return 'ball-and-stick';
-      if (l.includes('spacefill')) return 'spacefill';
-      return l.includes('surface') ? 'surface' : 'shapes';
-    }
-    case 'entity':
-      return 'pick-entity';
-    case 'chain':
-      return 'pick-chain';
-    case 'volume':
-    case 'volume-representation':
-      return 'volume';
-    case 'measurement':
-      return 'measure-distance';
-    case 'shape':
-      return 'shapes';
-    default:
-      return 'box';
-  }
 }
 
 /** Rows open until the person closes them: a structure, its Components, each component, a section. */

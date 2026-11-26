@@ -19,7 +19,37 @@ import type { ClippableInfo, ClipSettings, CutDrawing, CutInfo, CutShape } from 
 
 export interface ClippingHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object): Promise<StructResult>;
+  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+}
+
+let gestures = 0;
+
+/**
+ * A read run one at a time, the latest wins: a call while one runs joins it and makes it read once more after, so
+ * reads never interleave (two lists set out of order) and a caller awaits the state its own call asked for.
+ */
+export function latestWins(read: () => Promise<void>): { run(): Promise<void>; idle(): Promise<void> } {
+  let running: Promise<void> | undefined;
+  let again = false;
+  return {
+    run() {
+      if (running) {
+        again = true;
+        return running;
+      }
+      const loop = async () => {
+        do {
+          again = false;
+          await read();
+        } while (again);
+      };
+      running = loop().finally(() => {
+        running = undefined;
+      });
+      return running;
+    },
+    idle: () => running ?? Promise.resolve(),
+  };
 }
 
 export const CutShapeLabels: Readonly<Record<CutShape, string>> = {
@@ -258,20 +288,48 @@ export class ClippingSectionModel {
     this.types = derive(this.selectedRepresentations, (rs) => [...new Set(rs.map((r) => r.type))]);
     this.chosen = derive([this.types, this.excluded], (ts, ex) => ts.filter((t) => !ex.includes(t)));
     this.names = derive(this.representations, (rs) => new Map(rs.map((r) => [r.ref, r.label])));
-    this.settingsForm = editForm(
+    const settings = editForm(
       SettingsFormParams,
-      (v, fields) =>
-        this.#run('clipping.settings', Object.fromEntries([...fields].map((f) => [f, v[f as keyof typeof v]]))),
+      async (v, fields) => {
+        const r = await this.#edit(
+          'clipping.settings',
+          Object.fromEntries([...fields].map((f) => [f, v[f as keyof typeof v]])),
+        );
+        // the settings as the run left them: what the form reloads from
+        if (r.ok && r.value) this.settings.set(r.value as ClipSettings);
+      },
       () => this.settings.value as PD.Values<typeof SettingsFormParams> | undefined,
-    ).form;
+    );
+    this.settingsForm = settings.form;
+    this.#settingsBusy = settings.busy;
     this.editor = this.#editor;
     const follow = this.active.subscribe(() => this.#follow());
     this.#off = () => follow.unsubscribe();
   }
 
   readonly #off: () => void;
-  dispose() {
+  /** Ends it; a read in flight is awaited (it sets nothing after). */
+  async dispose() {
+    this.#disposed = true;
     this.#off();
+    await this.#refresh.idle();
+  }
+
+  readonly #settingsBusy: () => boolean;
+  /** A press in progress (a slider's drag): the forms' runs are one gesture, one step; the forms hold. */
+  #gesture: string | undefined;
+
+  /** A press began on a form (a slider's drag): its edits are one gesture until `endGesture`. */
+  beginGesture() {
+    this.#gesture = `clipping-${++gestures}`;
+  }
+  endGesture() {
+    this.#gesture = undefined;
+  }
+
+  /** A form's edit: within a press, one gesture (one step). */
+  #edit(id: string, args: object) {
+    return this.#host.run(id, args, this.#gesture ? { gesture: this.#gesture } : undefined);
   }
 
   #run(id: string, args: object = {}) {
@@ -288,15 +346,23 @@ export class ClippingSectionModel {
     return r.ok ? (r.value as T) : undefined;
   }
 
-  /** Reads the cuts, the settings and what can be cut (after each step: an undo too). */
-  async refresh(): Promise<void> {
+  readonly #refresh = latestWins(() => this.#read_());
+  #disposed = false;
+
+  /** Reads the cuts, the settings and what can be cut (after each step: an undo too); one at a time, the latest wins. */
+  refresh(): Promise<void> {
+    return this.#disposed ? Promise.resolve() : this.#refresh.run();
+  }
+
+  async #read_(): Promise<void> {
     const cuts = await this.#read<readonly CutInfo[]>('clipping.list');
     if (!cuts) return;
     this.cuts.set(cuts);
     const settings = await this.#read<ClipSettings>('clipping.get-settings');
     if (settings) {
       this.settings.set(settings);
-      this.settingsForm.load(settings as never);
+      // mid-edit (an update in flight, a press held) the form keeps what is being edited
+      if (!this.#settingsBusy() && !this.#gesture) this.settingsForm.load(settings as never);
     }
     this.representations.set((await this.#read<readonly ClippableInfo[]>('clipping.representations')) ?? []);
     const selected = this.#host.plugin.models.selection.summary.value.count.atoms > 0;
@@ -318,7 +384,7 @@ export class ClippingSectionModel {
       return;
     }
     if (now && now.cut === cut.ref && now.shape === cut.shape) {
-      if (!now.busy()) {
+      if (!now.busy() && !this.#gesture) {
         now.form.load(cutFormValues(cut) as never);
         if (cut.drawing) now.drawing.load(cut.drawing as never);
       }
@@ -328,7 +394,11 @@ export class ClippingSectionModel {
     const current = () => this.cuts.value.find((c) => c.ref === cut.ref);
     const { form, busy } = editForm(
       cutFormParams(shape),
-      (v, fields) => this.#run('clipping.update', { ref: cut.ref, params: cutUpdate(shape, v, fields) }),
+      async (v, fields) => {
+        await this.#edit('clipping.update', { ref: cut.ref, params: cutUpdate(shape, v, fields) });
+        // the cut as the run left it: what the form reloads from
+        await this.refresh();
+      },
       () => {
         const c = current();
         return c ? (cutFormValues(c) as never) : undefined;
@@ -336,12 +406,14 @@ export class ClippingSectionModel {
     );
     const drawing = editForm(
       DrawingFormParams,
-      (v, fields) =>
-        this.#run('clipping.show-cut', {
+      async (v, fields) => {
+        await this.#edit('clipping.show-cut', {
           ref: cut.ref,
           on: true,
           options: Object.fromEntries([...fields].map((f) => [f, v[f as keyof typeof v]])) as CutDrawing,
-        }),
+        });
+        await this.refresh();
+      },
       () => current()?.drawing as never,
     ).form;
     this.#editor.set({ cut: cut.ref, shape, form, drawing, busy });

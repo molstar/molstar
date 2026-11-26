@@ -46,7 +46,7 @@ beforeAll(async () => {
   model = new SelectionPanelModel({ plugin, run });
 });
 afterAll(async () => {
-  model.dispose();
+  await model.dispose();
   await plugin.dispose();
   setCanvasModule(undefined);
   clearFontAtlasCache();
@@ -395,6 +395,35 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await c.remove(cut.ref);
     expect(c.cuts.value).toEqual([]);
     c.keepNew.set(false);
+  });
+
+  it('F-CLIP-2 Clipping: a Settings slider dragged is one step; the form holds mid-edit, then follows', async () => {
+    const c = model.clipping;
+    await c.refresh();
+    const steps = plugin.models.history.steps.value.length;
+    const tick = async () => {
+      await new Promise((r) => setTimeout(r, 0));
+      await plugin.settle();
+    };
+    // a press on the form: its edits one gesture
+    c.beginGesture();
+    for (const v of [0.2, 0.3, 0.4]) {
+      c.settingsForm.setAt('ghostOpacity', v);
+      await tick();
+    }
+    // the same setting changed elsewhere while the press is held: the form keeps what is being edited
+    await plugin.api.clipping.settings({ ghostEdgeOpacity: 0.9 });
+    await c.refresh();
+    expect(c.settingsForm.values.value.ghostEdgeOpacity).toBe(0.5);
+    expect(c.settingsForm.values.value.ghostOpacity).toBe(0.4);
+    c.endGesture();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+    // released: it follows
+    await c.refresh();
+    expect(c.settingsForm.values.value.ghostEdgeOpacity).toBe(0.9);
+    await plugin.api.history.undo();
+    await plugin.api.history.undo();
+    await c.refresh();
   });
 
   it('F-CLIP-2 Clipping: nothing selected, + Add cuts everything drawn', async () => {

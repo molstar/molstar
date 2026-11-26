@@ -484,7 +484,7 @@ function Superpose(props: { model: SelectionPanelModel }) {
 /** The default Selection (a `rail-tab` part's view). */
 export const SelectionView = domView<StructViewContext>(({ ctx }) => {
   const model = new Model({ plugin: ctx.plugin, run: ctx.viewer.run }, ctx.viewer.spec.selection);
-  onCleanup(() => model.dispose());
+  onCleanup(() => void model.dispose());
   // the bar's Color, "Measure…", "Clip…" open their section here (`view.show-section`)
   const focus = ctx.focus.subscribe((s) => model.show(s));
   onCleanup(() => focus.unsubscribe());

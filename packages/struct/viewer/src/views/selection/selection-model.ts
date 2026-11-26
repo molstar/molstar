@@ -24,7 +24,7 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { StructLayerList } from '../looks/layer-list.js';
-import { ClippingSectionModel } from './clipping-model.js';
+import { ClippingSectionModel, latestWins } from './clipping-model.js';
 
 /** The action sections, in their order (viewer › Selection). */
 export type SelectionSectionId = 'color' | 'show-as' | 'component' | 'measure' | 'clipping' | 'superpose' | 'focus';
@@ -243,7 +243,10 @@ export class SelectionPanelModel {
 
   constructor(host: SelectionHost, options: SelectionPanelOptions = {}) {
     this.#host = host;
-    this.clipping = new ClippingSectionModel({ plugin: host.plugin, run: (id, args) => host.run(id, args) });
+    this.clipping = new ClippingSectionModel({
+      plugin: host.plugin,
+      run: (id, args, options) => host.run(id, args, options),
+    });
     const { plugin } = host;
     this.measureOptions = new ParamsFormModel(MeasureOptionParams, undefined, {
       onChange: (next, changed) => void this.#run('measurement.set-options', { values: { [changed]: next[changed] } }),
@@ -386,7 +389,14 @@ export class SelectionPanelModel {
   }
 
   /** Reads what the `list` commands know (cuts, superpositions); quietly nothing without them. */
-  async refresh(): Promise<void> {
+  refresh(): Promise<void> {
+    return this.#disposed ? Promise.resolve() : this.#refresh.run();
+  }
+
+  readonly #refresh = latestWins(() => this.#reread());
+  #disposed = false;
+
+  async #reread(): Promise<void> {
     const { plugin } = this.#host;
     const read = async <T>(id: string): Promise<T | undefined> => {
       if (!plugin.commands.get(id)) return undefined;
@@ -395,7 +405,7 @@ export class SelectionPanelModel {
     };
     await this.clipping.refresh();
     const sup = await read<readonly Superposed[]>('superposition.list');
-    if (sup) this.superposed.set(sup);
+    if (sup && !this.#disposed) this.superposed.set(sup);
   }
 
   /** Opens a section (the bar's "Measure…", `view.show-section`); with `oneOpen` the others fold. */
@@ -679,9 +689,12 @@ export class SelectionPanelModel {
   focusOptions = () => this.#run('view.open', { view: 'scene' });
   unfocus = () => this.#run('focus.clear');
 
-  dispose(): void {
-    this.clipping.dispose();
+  /** Ends it; a refresh in flight is awaited (it sets nothing after). */
+  async dispose(): Promise<void> {
+    this.#disposed = true;
     for (const off of this.#off.splice(0)) off();
+    await this.#refresh.idle();
+    await this.clipping.dispose();
   }
 }
 
