@@ -12,25 +12,23 @@
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginContext } from '@molstar/plugin/context';
-import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { nodeOf, Unchanged } from '../../models/scene-edit.js';
 import type { Ref, SceneNodeKind } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { shapeMatrix } from '../shape/index.js';
+import { matrixNow, MoveCommands, type MoveKind, moveAreaCommands } from './area.js';
 
-/** The kinds the handles move, and the command that writes each one's matrix. */
-export const MoveCommands = {
-  structure: { transform: 'structure.transform', reset: 'structure.reset-transform' },
-  shape: { transform: 'shape.transform', reset: 'shape.reset-transform' },
-  /** A volume has no reset of its own: the handles' Reset writes the identity through `volume.transform`. */
-  volume: { transform: 'volume.transform', reset: 'volume.transform' },
-  particles: { transform: 'particles.transform', reset: 'particles.reset-transform' },
-} as const;
-export type MoveKind = keyof typeof MoveCommands;
+export {
+  MoveCommands,
+  type MoveInfo,
+  type MoveKind,
+  type MovePlacement,
+  type MoveNudgeArgs,
+  type MoveSetArgs,
+} from './area.js';
+export type { MovePose } from './pose.js';
 
 export interface MoveTarget {
   readonly ref: Ref;
@@ -75,21 +73,6 @@ declare module '../../commands/table.js' {
     'move.start': Cmd<{ ref: Ref }>;
     'move.end': Cmd<Record<never, never>>;
   }
-}
-
-function structureMatrix(engine: PluginContext, ref: Ref): Mat4 {
-  const state = engine.state.data;
-  for (const c of state.tree.children.get(ref)?.values() ?? []) {
-    const cell = state.cells.get(c);
-    if (cell?.transform.transformer !== TransformStructureConformation) continue;
-    const t = (cell.transform.params as { transform?: { name: string; params: { data: Mat4; transpose: boolean } } })
-      .transform;
-    if (t?.name === 'matrix') {
-      const m = Mat4.clone(t.params.data);
-      return t.params.transpose ? Mat4.transpose(m, m) : m;
-    }
-  }
-  return Mat4.identity();
 }
 
 export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
@@ -145,16 +128,8 @@ export const Move: StructFeature = {
   id: 'move',
   title: 'Move by hand',
   depends: ['scene', 'structure', 'shape'],
-  models: (ctx) => ({
-    move: new MoveModel((t) =>
-      t.kind === 'structure'
-        ? structureMatrix(ctx.engine, t.ref)
-        : t.kind === 'shape'
-          ? shapeMatrix(ctx.engine, t.ref)
-          : undefined,
-    ),
-  }),
-  commands: moveCommands,
+  models: (ctx) => ({ move: new MoveModel((t) => matrixNow(ctx.engine, t.kind, t.ref)) }),
+  commands: (ctx) => [...moveCommands(ctx), ...moveAreaCommands(ctx)],
   init(ctx) {
     // the handles leave a node that is gone (an undo, a removal): wiring, the model's own state
     return ctx.engineData.listen((change) => {

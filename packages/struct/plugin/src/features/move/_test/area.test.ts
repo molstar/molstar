@@ -1,0 +1,182 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The move area (plugin › Tools › Move): what can be moved and where (`move.list`, `move.pose`), placed by a pose or
+// v5's matrix (`move.set`), nudged, reset; each write the model's own transform command, one step; headless.
+
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
+import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  clearScene,
+  load1cbs,
+  type SceneTestPlugin,
+  sceneFeatures,
+  sceneTestPlugin,
+} from '../../../models/_test/scene-fixture.js';
+import type { StructPluginInternals } from '../../../plugin.js';
+import { testStructPlugin } from '../../../testing.js';
+import { Shape } from '../../shape/index.js';
+import { Volume } from '../../volume/index.js';
+import { ccp4Map } from '../../volume/_test/fixtures.js';
+import { streamedFor } from '../area.js';
+import { Move, type MoveInfo, type MovePlacement } from '../index.js';
+
+let p: SceneTestPlugin;
+let one: Awaited<ReturnType<typeof load1cbs>>;
+beforeAll(async () => {
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Move] });
+});
+afterAll(async () => {
+  await p.dispose();
+});
+beforeEach(async () => {
+  one = await load1cbs(p.engine);
+  await p.settle();
+});
+afterEach(() => clearScene(p.engine));
+
+const steps = () => p.models.history.steps.value.length;
+const pose = async (ref = one.structure) => (await p.run<MovePlacement>('move.pose', { ref })).data!;
+const close = (a: readonly number[], b: readonly number[], digits = 3) =>
+  b.forEach((x, i) => expect(a[i]).toBeCloseTo(x, digits));
+
+describe('where a model is (move.list, move.pose)', () => {
+  it('a structure as loaded: its center where it was, no turn', async () => {
+    const list = (await p.run<readonly MoveInfo[]>('move.list')).data!;
+    expect(list.map((m) => [m.ref, m.kind])).toEqual([[one.structure, 'structure']]);
+    const now = await pose();
+    close(now.position, now.center);
+    expect(now.rotation).toEqual({ axis: [0, 0, 1], angle: 0 });
+    expect(Mat4.isIdentity(Mat4.fromArray(Mat4(), now.matrix as number[], 0))).toBe(true);
+  });
+});
+
+describe('move.set (a pose or v5’s matrix)', () => {
+  it('a position: the center goes there, one step, undone', async () => {
+    const { center } = await pose();
+    const before = steps();
+    const to = [center[0] + 10, center[1], center[2] - 5];
+    expect((await p.run('move.set', { ref: one.structure, position: to })).changed).toBe(true);
+    expect(steps()).toBe(before + 1);
+    close((await pose()).position, to);
+    expect((await p.run('move.set', { ref: one.structure, position: to })).changed).toBe(false);
+    await p.run('history.undo');
+    close((await pose()).position, center);
+  });
+
+  it('a turn (axis, degrees): about the center, which stays', async () => {
+    const { center } = await pose();
+    await p.run('move.set', { ref: one.structure, rotation: { axis: [0, 0, 2], angle: 90 } });
+    const now = await pose();
+    close(now.position, center);
+    close(now.rotation.axis, [0, 0, 1]);
+    expect(now.rotation.angle).toBeCloseTo(90, 3);
+  });
+
+  it('v5’s matrix: written as given', async () => {
+    const m = Mat4.fromTranslation(Mat4(), Vec3.create(3, 4, 5));
+    await p.run('move.set', { ref: one.structure, matrix: Array.from(m) });
+    close((await pose()).matrix, Array.from(m), 6);
+  });
+
+  it('a gesture’s runs (a drag of a number) are one step', async () => {
+    const { center } = await pose();
+    const before = steps();
+    for (const dx of [1, 2, 3]) {
+      await p.plugin.commands.run(
+        'move.set',
+        { ref: one.structure, position: [center[0] + dx, center[1], center[2]] },
+        { gesture: 'g-1' },
+      );
+    }
+    await p.run('move.reset', { ref: one.structure });
+    expect(steps()).toBe(before + 2);
+  });
+
+  it('numbers that are not a pose: refused before anything runs, naming the field', async () => {
+    const cases: [object, string][] = [
+      [{ position: [1, Number.NaN, 0] }, 'position'],
+      [{ rotation: { axis: [0, 0, 0], angle: 10 } }, 'rotation.axis'],
+      [{ rotation: { axis: [0, 0, 1], angle: 'x' } }, 'rotation.angle'],
+      [{ matrix: [1, 2, 3] }, 'matrix'],
+      [{ matrix: Array.from(Mat4.identity()), position: [0, 0, 0] }, 'matrix'],
+    ];
+    for (const [args, field] of cases) {
+      const r = await p.plugin.commands.run('move.set', { ref: one.structure, ...args } as never);
+      expect(r).toMatchObject({ ok: false, code: 'invalid', field });
+      expect(r.detail?.code).toBe('struct.move.bad-pose');
+    }
+  });
+});
+
+describe('move.nudge and move.reset', () => {
+  it('a nudge moves by and turns about the center as placed now; reset puts it back, one step', async () => {
+    const { center } = await pose();
+    await p.run('move.nudge', { ref: one.structure, by: [1, 0, 0] });
+    await p.run('move.nudge', { ref: one.structure, by: [1, 0, 0], turn: { axis: [0, 1, 0], angle: 30 } });
+    await p.run('move.nudge', { ref: one.structure, turn: { axis: [0, 1, 0], angle: 30 } });
+    const now = await pose();
+    close(now.position, [center[0] + 2, center[1], center[2]]);
+    expect(now.rotation.angle).toBeCloseTo(60, 3);
+    const before = steps();
+    expect((await p.run('move.reset', { ref: one.structure })).changed).toBe(true);
+    expect(steps()).toBe(before + 1);
+    expect(Mat4.isIdentity(Mat4.fromArray(Mat4(), (await pose()).matrix as number[], 0))).toBe(true);
+    expect((await p.run('move.reset', { ref: one.structure })).changed).toBe(false);
+  });
+
+  it('a shape loaded on its own is moved by its pose too', async () => {
+    const provider = p.engine.build().toRoot().apply(BoxShape3D, {});
+    const repr = provider.apply(ShapeRepresentation3D, {});
+    await provider.commit();
+    await p.settle();
+    const list = (await p.run<readonly MoveInfo[]>('move.list')).data!;
+    expect(list.map((m) => m.kind)).toEqual(['structure', 'shape']);
+    const { center } = await pose(repr.ref);
+    await p.run('move.nudge', { ref: repr.ref, by: [0, 2, 0] });
+    close((await pose(repr.ref)).position, [center[0], center[1] + 2, center[2]]);
+    close((await pose(repr.ref)).center, center);
+  });
+});
+
+describe('volumes', () => {
+  it('a volume loaded on its own: placed, reset (the identity through volume.transform)', async () => {
+    const q = (await testStructPlugin({ features: [Volume, Shape, Move] })) as StructPluginInternals;
+    const r = await q.api.data.loadVolume({ file: ccp4Map('blob.ccp4') });
+    await q.settle();
+    const ref = (r.value as { made: { kind: string; ref: string }[] }).made.find((m) => m.kind === 'volume')!.ref;
+    const at = (await q.commands.run('move.pose', { ref })).value as MovePlacement;
+    await q.commands.run('move.nudge', { ref, by: [5, 0, 0] });
+    close(((await q.commands.run('move.pose', { ref })).value as MovePlacement).position, [
+      at.position[0] + 5,
+      at.position[1],
+      at.position[2],
+    ]);
+    expect((await q.commands.run('move.reset', { ref })).ok).toBe(true);
+    close(((await q.commands.run('move.pose', { ref })).value as MovePlacement).position, at.position);
+    await q.dispose();
+  });
+
+  it('a volume streamed for a structure moves with it: its structure named', () => {
+    const cell = (ref: string, parent: string, transformer: string, type?: string) => ({
+      transform: { ref, parent, transformer: { id: transformer } },
+      obj: type ? { type: { name: type } } : undefined,
+    });
+    const cells = new Map([
+      ['root', cell('root', 'root', 'root')],
+      ['s', cell('s', 'root', 'ms-plugin.structure-from-model', 'Structure')],
+      ['info', cell('info', 's', 'ms-plugin.create-volume-streaming-info')],
+      ['behavior', cell('behavior', 'info', 'ms-plugin.create-volume-streaming-behavior')],
+      ['v', cell('v', 'behavior', 'ms-plugin.create-volume-streaming-visual', 'Volume')],
+      ['own', cell('own', 'root', 'ms-plugin.volume-from-ccp4', 'Volume')],
+    ]);
+    const engine = { state: { data: { cells, tree: { root: { ref: 'root' } } } } } as never;
+    expect(streamedFor(engine, 'v')).toBe('s');
+    expect(streamedFor(engine, 'own')).toBeUndefined();
+  });
+});

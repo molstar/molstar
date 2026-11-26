@@ -108,7 +108,14 @@ describe('move (F-MOVE-1)', () => {
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => !c.id.startsWith('move.')).map((c) => [c.id, 'not move']),
     );
-    const findings = await checkConformance(p.plugin, { cases: { 'move.start': { ref: one.structure } }, skip });
+    const cases = {
+      'move.start': { ref: one.structure },
+      'move.pose': { ref: one.structure },
+      'move.set': { ref: one.structure, position: [1, 2, 3] },
+      'move.nudge': { ref: one.structure, by: [1, 0, 0] },
+      'move.reset': { ref: one.structure },
+    };
+    const findings = await checkConformance(p.plugin, { cases, skip });
     expect(findings).toEqual([]);
   });
 });

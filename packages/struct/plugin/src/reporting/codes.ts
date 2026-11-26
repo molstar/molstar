@@ -1172,8 +1172,13 @@ export const ToolsCodes = {
   },
   'struct.move.not-movable': {
     class: 'invalid',
-    message: '"{label}" cannot be moved: there is no "{command}"',
-    when: "`move.start` of a node whose kind's transform command is not composed (volume, particles)",
+    message: '"{label}" cannot be moved: {reason}',
+    when: "a move of a node whose kind's transform command is not composed, a volume streamed for a structure, a shape without its own provider, particles read in tiles, a shape not drawn yet",
+  },
+  'struct.move.bad-pose': {
+    class: 'invalid',
+    message: '"{field}" takes {what}',
+    when: '`move.set` or `move.nudge` with a position, axis, angle or matrix that is not numbers (a zero axis; a matrix beside a pose)',
   },
   'struct.shape.not-movable': {
     class: 'invalid',
