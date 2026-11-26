@@ -23,7 +23,8 @@
   background: color-mix(in oklab, var(--msui-bg), transparent 70%);
 
   /* Anchored: the menu is placed under its button (`placeUnder`). */
-  &[data-placement="anchored"] {
+  &[data-placement="anchored"],
+  &[data-placement="within"] {
     padding: 0;
   }
 }

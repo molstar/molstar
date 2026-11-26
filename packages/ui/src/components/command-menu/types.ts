@@ -31,6 +31,13 @@ export interface CommandMenuProps {
   /** The element an anchored menu opens under. */
   anchor?: Element;
   /**
+   * What a centred menu is centred on (a stage), found from the scrim (commands §5.1): its rect, not the viewport's nor
+   * the scrim's container's; full width of it below `narrowBelow`.
+   */
+  within?(scrim: HTMLElement): Element | undefined;
+  /** The width of `within` below which the menu takes all of it. */
+  narrowBelow?: number;
+  /**
    * Where a command lives, for "Open in …" (⌥↵): the host's, over the command's own `view` (a host whose definitions do
    * not carry one: commands §5.3).
    */

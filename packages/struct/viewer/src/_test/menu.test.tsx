@@ -63,7 +63,8 @@ describe('opening (F-CMD-1)', () => {
     expect(d).toBeTruthy();
     // in the stage's overlays: centred over the stage, not anchored to its button
     expect(d!.closest('[data-msui-stage]')).toBeTruthy();
-    expect(d!.parentElement!.hasAttribute('data-placement')).toBe(false);
+    // centred on the stage's own rect (`centreOn`, placement tested in ui), not anchored to its button
+    expect(d!.parentElement!.getAttribute('data-placement')).toBe('within');
     corner().click();
     await microtasks();
     expect(dialog()).toBeNull();

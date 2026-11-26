@@ -6,7 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { effect, onCleanup, rememberFocus, Show, trapTab } from '../../dom/index.js';
+import { effect, observeResize, onCleanup, rememberFocus, Show, trapTab } from '../../dom/index.js';
+import { centreOn } from './place.js';
 import type { CommandInvocation } from '../../commands/invocation.js';
 import { state } from '../../state.js';
 import { classes } from './_generated/command-menu.module.css.js';
@@ -68,13 +69,29 @@ export function CommandMenu(props: CommandMenuProps) {
   let menu: HTMLElement | undefined;
   onCleanup(() => restore(menu));
   const anchored = props.placement === 'anchored' && props.anchor ? props.anchor : undefined;
+  // centred on what it commands (`within`: a stage), followed as that resizes
+  const centre = (scrim: HTMLElement) => {
+    const target = !anchored ? props.within?.(scrim) : undefined;
+    if (!target || !menu) return;
+    const box = centreOn(scrim.getBoundingClientRect(), target.getBoundingClientRect(), {
+      ...(props.narrowBelow !== undefined ? { narrowBelow: props.narrowBelow } : {}),
+    });
+    menu.style.position = 'absolute';
+    menu.style.left = `${box.left}px`;
+    menu.style.top = `${box.top}px`;
+    menu.style.width = `${box.width}px`;
+  };
   return (
     <div
       class={classes.scrim}
-      data-placement={anchored ? 'anchored' : undefined}
+      data-placement={anchored ? 'anchored' : props.within ? 'within' : undefined}
       ref={(scrim: HTMLElement) => {
         // Anchored: under its button, inside the container (commands §5.1).
         if (anchored) queueMicrotask(() => placeUnder(scrim, menu, anchored));
+        else if (props.within) {
+          queueMicrotask(() => centre(scrim));
+          observeResize(props.within(scrim), () => centre(scrim));
+        }
       }}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) props.onClose();

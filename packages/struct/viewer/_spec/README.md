@@ -144,7 +144,8 @@ only (the view measured 42 kB minified).
   select all, the clipboard) in a text field is the field's, never run on the scene. While the menu is open its keys are
   its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). The rail's corner item runs
   `view.open-commands`, as the key does.
-- **Narrow**: the menu takes its container's whole width when the container is narrower than it (ui's).
+- **Centred on the stage's own rect** (`within`: the stage element, ui's `centreOn`), not the viewport's nor the
+  shell's; below the stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.
 
 ## Home
 

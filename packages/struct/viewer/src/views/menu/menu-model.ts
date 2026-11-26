@@ -78,6 +78,8 @@ export class CommandMenuModel {
     spec: StructViewerMenuSpec = {},
     /** Opens a view (`view.open`), for Open in. */
     private readonly openView: (view: string, section?: string) => void = () => {},
+    /** The stage's narrow width (`layout.cornerRowBelowPx`): below it the menu takes the stage's whole width. */
+    readonly narrowBelow: number = 560,
   ) {
     this.#menu = createStructMenu<CommandFormView>(plugin, {
       groupMin: spec.groupMin ?? 3,

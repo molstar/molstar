@@ -51,7 +51,7 @@ defineStyles('components/command-menu/command-menu.module.css', `@layer msui.com
   position: absolute;
   inset: 0;
 
-  &[data-placement="anchored"] {
+  &[data-placement="anchored"], &[data-placement="within"] {
     padding: 0;
   }
 }

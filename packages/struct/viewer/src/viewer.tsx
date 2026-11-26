@@ -145,6 +145,7 @@ export async function createStructViewer(
       plugin,
       spec.menu,
       (v, section) => void run('view.open', { view: v, ...(section ? { section } : {}) }),
+      spec.layout?.cornerRowBelowPx ?? DefaultViewerLayout.cornerRowBelowPx,
     );
     undo.push(() => menu.dispose());
     const viewer: StructViewer = {

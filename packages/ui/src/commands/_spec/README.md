@@ -373,9 +373,11 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
   stays inside; closing gives the focus back to what opened it. The `done` outcome of its sentence's run closes it (not
   another command's: a key's, a host's, the run that opened it). Open, it holds `want()` (§4.2). Why a container, not
   the viewport: a host places it over the part of the app it commands.
-- **Placement**: `centred` (the default) wherever it was opened from; `anchored` under `anchor` (its button), kept
-  inside the container and locked to `group` (⌫ does not go up past it). Why centred by default: a menu anchored to its
-  button ends up too small. Which groups exist is the host's (a host shows a group only past a minimum of commands).
+- **Placement**: `centred` (the default) wherever it was opened from, on its container, or with `within` on that
+  element's rect (a stage; `centreOn`, `place.ts`: 560 wide less 16 px gutters, 12 % down; its whole width below
+  `narrowBelow`); `anchored` under `anchor` (its button), kept inside the container and locked to `group` (⌫ does not go
+  up past it). Why centred by default: a menu anchored to its button ends up too small. Which groups exist is the host's
+  (a host shows a group only past a minimum of commands).
 - **One input, a combobox that keeps the focus**: rows are `option`s in a `listbox`, captions `presentation`; the input
   names the highlighted one (`aria-activedescendant`). A polite status says what a search found once typing pauses.
 - **Browsing** (empty): Recent, the top-level groups (Browse), then the ungrouped commands under their categories'
