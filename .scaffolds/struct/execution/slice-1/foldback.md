@@ -33,7 +33,7 @@ From [findings.md](findings.md), [fixes.md](fixes.md), [gaps.md](gaps.md), [gate
 | EXAMPLES (compiling against the package) | — | the root's public surface (G-11) | — | — |
 | the author's use | — | first-class behaviors (the author's decision) | tooltip groups, the easing (two remarks) | — |
 | gates (Gate 0, GATE 1, GATE 2, the behaviors sheet) | — | — | — | 11 + 4 + 8 + 7 items, each answered in a line; GATE 2 decided overnight |
-| novice pass | (filled when it reports) | | | |
+| novice pass (partial) | 3 (button links as text; settle with no frames; the stories at phone width), reproduced | 1 (does a paused clock hold settle?) | 4 | 6 confusing, for slice-2's views |
 | measurements | — | — | — | the minimal bundle bound raised once (+120 → +140 kB, G-3), held after the specs split |
 
 The strong reviews found almost every bug and all the security ones; the order flakes came from shuffled runs on the

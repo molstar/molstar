@@ -39,7 +39,7 @@
 - [x] **EXAMPLES** (`c2e482a9b`) (`briefs/examples.md`, fast) `code/examples/` against `@molstar/struct-plugin`; the exported `api/` types deleted
 
 <!-- Last: use, measure, finalize -->
-- [ ] **NOVICE** over the mocks on the real plugin, its bugs reproduced before they are placed
+- [x] **NOVICE** over the mocks on the real plugin, its bugs reproduced before they are placed (partial; findings, `fixes.md`)
 - [ ] **MEASURE** every Measurements row by its command, at full size, alone
 - [ ] GATE 3: the author plays every mock on the real plugin
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
