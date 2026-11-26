@@ -75,6 +75,9 @@ what differs or must not be missed is here. Read this file and `state.md` before
   Measure's picks, superposition: LAYERS; looks, legends, the canvas card, settings: LOOKS; the shell, the app, the
   single file: SHELL; commands, history, the log: CMDS; Home, the load actions: FIDELITY (QA-FIDELITY's area now);
   hover: HOVER. Reviews stay fresh (a read not anchored on the lane's).
+- **Nothing left running** (the author, 2026-11-26: "the converse is we create too many processes in the background,
+  which is even worse"): a look's server is stopped when the look is done, one at a time; at each merge, `ps` for
+  stray Storybook, Vite, esbuild and Vitest processes and stop those of no running lane.
 - **A view lane deletes its mock at merge** (`packages/struct/storybook`), and any fake-plugin path it leaves unused;
   the fake plugin goes with the last (G-10).
 - **A command a view needs**: CMDS's if two views need it, otherwise the view lane's, designed where its design is,

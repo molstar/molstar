@@ -65,12 +65,15 @@ design, **S** a package `_spec`, **C** a check, **L** the next loop file (and `_
      network and the server's reads stay strict.
    - Why: the author, 2026-11-26: "allow things by default, and leave options for people who care about these".
    - Where: the plugin's security spec.
-8. **The orchestrator never stops what the author is looking at.** (L)
-   - Proposed: lane servers open in the orchestrator's own tab; before stopping a server or removing a worktree, check
-     no tab of the author's is on it.
-   - Why: the author's "The loader could not be fetched" came from the LAYERS Storybook stopped and its worktree
-     removed under the author's open tab.
-   - Where: `_method/loop.md` (the look).
+8. **Nothing is left running.** (L)
+   - Proposed: a server started for a look is stopped when the look is done, and a worktree's server before the
+     worktree goes; one look server at a time, re-pointed rather than another started; at each merge, a sweep for
+     stray dev servers and watchers (a lane's included). A tab of the author's left on a stopped server is the
+     lesser cost.
+   - Why: the author, 2026-11-26: "that's fine, stop it. the converse is we create too many processes in the
+     background, which is even worse" (after the loader error a stopped LAYERS Storybook caused in the author's tab);
+     the sweep found a Storybook from an old agent worktree running for four days.
+   - Where: `_method/loop.md` (the look; the merge).
 
 ## C. The earlier fold-backs' rules, checked against this work
 
