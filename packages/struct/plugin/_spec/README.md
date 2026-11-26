@@ -1745,11 +1745,14 @@ Selection is not a channel (plugin › Selection).
 The level a pick is made a target at, per gesture: `config.interaction.granularity.hover`, `select` (the selection
 model's level when composed, its toolbar's), `focus`, `measure`, `lasso` (residue, residue, residue, element, residue).
 **The picking level is one** (v5's): the hover and the canvas's clicks take the selection model's level when composed
-(the toolbar's menu, `selection.set-granularity`); `granularity.hover` is the hover's without it. Why: a chosen Chain
-that highlights a residue tells the person a click selects a residue. **All instances** (`element-instances`,
-`residue-instances`, `chain-instances`: v5's and Prism's) are the level in every instance (symmetry operator) of the
-structure, the engine's instance levels. Secondary structure is a residue until the engine has the level. A coarse level
-the hover compares by its unit or model (a move inside it can count as a new target: a label more, never a wrong one).
+(the toolbar's menu, `selection.set-granularity`), and so does the context menu's pick (`scene.pick` without a
+`granularity`); `granularity.hover` is the hover's (and the menu's) level without a Selection feature. Decided over a
+host switch (`levelSets`): one level, as v5's; a host wanting another hover level composes no Selection or passes
+`granularity`. Why: a chosen Chain that highlights a residue tells the person a click selects a residue. **All
+instances** (`element-instances`, `residue-instances`, `chain-instances`: v5's and Prism's) are the level in every
+instance (symmetry operator) of the structure, the engine's instance levels. Secondary structure is a residue until the
+engine has the level. A coarse level the hover compares by its unit or model (a move inside it can count as a new
+target: a label more, never a wrong one).
 
 - **A pick is of the scene's structure**: the canvas picks what a representation draws, a component's substructure (or
   the structure under its conformation transform); its target names the topmost structure cell (the engine's

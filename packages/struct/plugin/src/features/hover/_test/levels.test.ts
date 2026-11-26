@@ -13,7 +13,9 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { engineGranularity } from '../../../selection/pick.js';
 import type { Granularity } from '../../../selection/types.js';
+import { load1cbs, sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
+import { Hover } from '../index.js';
 import { atomLoci, click, hover, Leave, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
 
 // The picking level is one (plugin › Interaction › Granularity): the level chosen on the toolbar
@@ -60,4 +62,31 @@ describe('the chosen picking level', () => {
       expect(same(p.models.selection.parts.value.get(p.structureRef), at(pick, level))).toBe(true);
     });
   }
+});
+
+describe('without a Selection feature', () => {
+  it("the hover takes `config.interaction.granularity.hover` (the picking level is the selection's only when composed)", async () => {
+    const q = await sceneTestPlugin({
+      features: [...sceneFeatures(), Hover],
+      config: { interaction: { granularity: { hover: 'chain' } } },
+    });
+    try {
+      await load1cbs(q.engine);
+      await q.settle();
+      const structure = [...q.engine.state.data.cells.values()].find((c) => c.obj?.type.name === 'Structure')!.obj!
+        .data as Structure;
+      hover(q.engine, {
+        current: { loci: atomLoci(structure, 10) },
+        buttons: 0,
+        button: 0,
+        modifiers: ModifiersKeys.None,
+      });
+      const t = q.models.hover.current.value!.target!;
+      expect(q.plugin.targets.resolve(t).count.chains).toBe(1);
+      expect(q.plugin.targets.resolve(t).count.residues).toBeGreaterThan(100);
+      expect('selection' in q.models).toBe(false);
+    } finally {
+      await q.dispose();
+    }
+  });
 });
