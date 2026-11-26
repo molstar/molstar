@@ -282,22 +282,22 @@ function sessionPart(ctx: StructFeatureContext): SessionPart {
     kinds.push(...(f.session?.kinds ?? []));
     translators.push(...(f.session?.translate ?? []));
   }
-  const ext = ctx.extensions.session;
+  const ext = () => ctx.extensions.session;
   const placeholders = new State<readonly Placeholder[]>([]);
   let revision = 0;
   return {
     get transformers() {
-      return [...transformers, ...ext.transformers()];
+      return [...transformers, ...(ext()?.transformers() ?? [])];
     },
     get kinds() {
-      return [...kinds, ...ext.kinds()];
+      return [...kinds, ...(ext()?.kinds() ?? [])];
     },
     get translators() {
-      return [...translators, ...ext.translators()];
+      return [...translators, ...(ext()?.translators() ?? [])];
     },
-    languageRevision: () => ext.revision,
+    languageRevision: () => ext()?.revision ?? 0,
     async ensure(ids, v5) {
-      for (const owner of ext.owners(ids, v5)) await ctx.extensions.load(owner);
+      for (const owner of ext()?.owners(ids, v5) ?? []) await ctx.extensions.load(owner);
     },
     context: ctx.engine,
     placeholders: placeholders.asReadonly,

@@ -75,6 +75,9 @@ export interface StructExtensions {
 export interface ExtensionsPort {
   /** Loads the lazy owner of a format, a session kind or a command (EC-54, EC-140); a known loaded one at once. */
   load(owner: string): Promise<ExtensionLoadResult>;
-  /** The extensions' session kinds, transformers and v5 translators, and the lazy owners of those not loaded. */
-  readonly session: SessionContributions;
+  /**
+   * The extensions' session kinds, transformers and v5 translators, and the lazy owners of those not loaded; none
+   * before the host is loaded (a composition without extensions, nothing mounted yet).
+   */
+  readonly session: SessionContributions | undefined;
 }

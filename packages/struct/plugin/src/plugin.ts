@@ -50,7 +50,6 @@ import { StructTargetReader } from './selection/reader.js';
 import type { TargetReader } from './selection/types.js';
 import { codedError, isCodedError } from './reporting/errors.js';
 import type { ExtensionHost, ExtensionHostPorts } from './extensions/host.js';
-import { SessionContributions } from './extensions/session.js';
 import type { ExtensionInfo, StructExtensions } from './extensions/types.js';
 import { type StructIssue, StructLog } from './reporting/log.js';
 import {
@@ -277,8 +276,6 @@ export async function createStructPlugin(
     undo.push(() => runner.dispose());
     scopeLate = () => runner.scope();
     const ext: Record<string, Readonly<Record<string, object>>> = {};
-    // the extensions' session kinds and translators (plugin › Session › Extensions): what the session part reads
-    const sessionParts = new SessionContributions();
     // What is running (plugin › Reporting › Tasks): the runner's runs and groups, the engine's tasks, a host's own.
     const tasks = new StructTasks({
       commands: () => commands,
@@ -478,7 +475,9 @@ export async function createStructPlugin(
       extensions: {
         load: (owner) =>
           extHost?.load(owner) ?? Promise.resolve({ ok: false, code: 'not-found', message: `No extension "${owner}"` }),
-        session: sessionParts,
+        get session() {
+          return extHost?.session;
+        },
       },
     };
     // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition); each
@@ -526,7 +525,6 @@ export async function createStructPlugin(
         behaviors: registry,
         overrides: (spec.overrides ?? {}) as ExtensionHostPorts['overrides'],
         menu: menuHost,
-        session: sessionParts,
         config,
         report: (issue) => log.report(issue),
         task: (label, work) => runTask(label, () => work()),

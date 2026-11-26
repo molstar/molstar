@@ -24,7 +24,7 @@ import { codedError, isCodedError } from '../reporting/errors.js';
 import type { StructIssue } from '../reporting/log.js';
 import { isLazy, type LazyStructExtension, type StructExtension, type StructExtensionContext } from '../spec.js';
 import { engineRegistration, registerEngine } from './registrar.js';
-import type { SessionContributions } from './session.js';
+import { SessionContributions } from './session.js';
 import { commandProblem, type StubCommand, stubCommand, stubProblem } from './stub.js';
 import type { ExtensionInfo, ExtensionLoadResult, StructExtensions } from './types.js';
 
@@ -48,7 +48,6 @@ export interface ExtensionHostPorts {
   /** The spec's overrides by id (a lazy part's behaviors' applied when it loads). */
   readonly overrides: Readonly<Record<string, null | object | undefined>>;
   readonly menu: MenuHost;
-  readonly session: SessionContributions;
   /** The composed config: what the format registry (the data-loads feature's, when composed) is found by. */
   readonly config: StructPluginConfig;
   /** `plugin.extensions.list`'s state, written here. */
@@ -85,6 +84,8 @@ const NotApplied = ['settings', 'labels', 'presets', 'loadActions'] as const;
 export class ExtensionHost implements StructExtensions {
   readonly #ports: ExtensionHostPorts;
   readonly #entries = new Map<string, Entry>();
+  /** The extensions' session parts (plugin › Session › Extensions): the session feature reads them through its port. */
+  readonly session = new SessionContributions();
   #disposed = false;
 
   constructor(ports: ExtensionHostPorts) {
@@ -104,7 +105,7 @@ export class ExtensionHost implements StructExtensions {
       const undo: Undo[] = [];
       try {
         await this.#hook(ext, undo, false);
-        undo.push(this.#ports.session.add(ext.id, ext.session));
+        undo.push(this.session.add(ext.id, ext.session));
       } catch (e) {
         await runUndo(undo);
         throw failure(ext.id, e);
@@ -215,7 +216,7 @@ export class ExtensionHost implements StructExtensions {
       entry.proxies.set(c.id, proxy);
     }
     undo.push(p.commands.register([...entry.proxies.values()].map((x) => x.definition)));
-    undo.push(p.session.declare(stub.id, stub.stub.session));
+    undo.push(this.session.declare(stub.id, stub.stub.session));
     if (mounted && stub.stub.formats?.length) {
       const formats = formatsOf(p.config);
       if (formats) undo.push(formats.add(stub.id, stub.stub.formats, true));
@@ -342,7 +343,7 @@ export class ExtensionHost implements StructExtensions {
       const formats = formatsOf(p.config);
       if (formats && lazy) undo.push(formats.markLoaded(id));
       else if (formats && ext.formats?.length) undo.push(formats.add(id, ext.formats, false));
-      undo.push(p.session.add(id, ext.session));
+      undo.push(this.session.add(id, ext.session));
       const skipped = NotApplied.filter((k) => ext[k] !== undefined);
       if (skipped.length) {
         const code = 'struct.extension.not-applied';
