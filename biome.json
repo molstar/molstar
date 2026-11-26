@@ -1249,6 +1249,37 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/extensions/geo-export/src/struct.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "Struct*'s geometry export imports only core, io, graphics and the Struct* plugin (no plugin-ui, no Prism)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "javascript": {

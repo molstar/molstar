@@ -879,6 +879,9 @@ importers:
       '@molstar/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@molstar/geo-export-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/geo-export
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../../packages/struct/plugin
@@ -2347,6 +2350,9 @@ importers:
       '@molstar/prism-viewer':
         specifier: workspace:*
         version: link:../../prism/viewer
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
