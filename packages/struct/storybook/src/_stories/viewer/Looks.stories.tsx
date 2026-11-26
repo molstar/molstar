@@ -91,6 +91,22 @@ export const Styles = looksStory({ then: (v) => void v.menu.open({ group: 'style
   ...common,
 ]);
 
+/** Styles' Add style layer with layers applied: its sentence and the layers already there, as ui's layer list. */
+export const StyleLayers = looksStory(
+  {
+    then: async (v) => {
+      await v.run('representation.add-layer', { target: 'polymer', kind: 'transparency', value: 0.5 });
+      await v.run('representation.add-layer', { target: 'ligand', kind: 'transparency', value: 0.3 });
+      void v.menu.open({ command: 'representation.add-layer' });
+    },
+  },
+  [
+    "check: under Add style layer's sentence, the layers applied (transparency on the polymer, on the ligand), each a row of ui's layer list: its grip (drag, or the grip's arrows), the value edited in place, Remove; Clear all under them.",
+    'check: a move says where the layer went ("2 of 2") to a screen reader; each edit, move or removal is one step in the ran strip.',
+    ...common,
+  ],
+);
+
 /** Color by: the theme picker as painted tiles. */
 export const ColorBy = looksStory(
   { then: (v) => void v.menu.open({ command: 'representation.color-by', values: { target: 'polymer' } }) },

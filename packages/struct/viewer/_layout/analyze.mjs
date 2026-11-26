@@ -7,7 +7,8 @@
 // The layout rules (viewer › Visual language › Layout, L1 to L7) measured in a laid out page. `analyzeLayout` runs in
 // the page (Playwright serializes it: it must not close over anything), and returns the breaks it finds, each with its
 // rule, a stable selector and what was measured. `markFolds` and `openFold` open the folds one by one (a section's
-// header, a `<details>`), not a menu or a popover.
+// header, a `<details>`); `markPopups` marks a trigger of each kind of menu and popover, `markHoverOnly` the rows whose
+// parts show only under the pointer (the check forces their hover). Right to left, the rules are read mirrored.
 
 /**
  * Marks the closed folds in the page (a section's header, a `<details>`'s summary; not a menu, a listbox or a tree
@@ -61,6 +62,57 @@ export function openFold(index) {
 }
 
 /**
+ * Marks a trigger of each kind of menu, listbox, dialog or popover (`aria-haspopup`, one closed and pressable) as
+ * `data-layout-popup`, numbered from 0; returns how many. One of a kind: the same trigger in every row opens the same
+ * popover, laid out by the same rules. Only a trigger on top where it is pressed (not under a modal's scrim).
+ */
+export function markPopups() {
+  const kinds = new Set();
+  let n = 0;
+  for (const el of document.querySelectorAll('[aria-haspopup]:not([aria-haspopup="false"])')) {
+    if (el.getAttribute('aria-expanded') === 'true' || el.matches(':disabled, [aria-disabled="true"]')) continue;
+    if (el.closest('[data-layout-skip], [data-mock="banner"], [data-mock="notes"], [data-mock="controls"]')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!top || !(el === top || el.contains(top))) continue;
+    const cls = [...el.classList].filter((c) => c.startsWith('msui-')).join('.');
+    const kind = `${el.tagName}|${el.getAttribute('role') ?? ''}|${el.getAttribute('aria-haspopup')}|${cls}`;
+    if (kinds.has(kind)) continue;
+    kinds.add(kind);
+    el.setAttribute('data-layout-popup', String(n++));
+  }
+  return n;
+}
+
+/** Whether the popup trigger marked `index` still has its popup open (Escape did not close it). */
+export function popupOpen(index) {
+  return document.querySelector(`[data-layout-popup="${index}"]`)?.getAttribute('aria-expanded') === 'true';
+}
+
+/**
+ * Marks the ancestors (up to 4 levels) of what is laid out but not shown (opacity 0, `visibility: hidden`: a row's
+ * actions shown on hover or focus) as `data-layout-hover`, for the check to force their `:hover` and `:focus-within`;
+ * returns how many it marked.
+ */
+export function markHoverOnly() {
+  let n = 0;
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest('svg *, [data-layout-skip]')) continue;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || !(Number(s.opacity) === 0 || s.visibility === 'hidden')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 2 || r.height <= 2) continue;
+    for (let a = el.parentElement, i = 0; a && a !== document.body && i < 4; a = a.parentElement, i++) {
+      if (a.hasAttribute('data-layout-hover')) continue;
+      a.setAttribute('data-layout-hover', '');
+      n++;
+    }
+  }
+  return n;
+}
+
+/**
  * The breaks of the layout rules in the page: `{ rule, selector, text, detail }` each. `tolerance`: pixels a box may
  * pass another's (subpixel layout and rounding); `minTarget`: the smallest press target.
  */
@@ -86,6 +138,11 @@ export function analyzeLayout(options) {
     }
     return parts.join(' > ');
   };
+  // right to left, a row starts at its right edge: `start` and `end` read a box's edges in the line's direction, as
+  // growing numbers either way
+  const rtl = getComputedStyle(document.body).direction === 'rtl';
+  const start = (r) => (rtl ? -r.right : r.left);
+  const end = (r) => (rtl ? -r.left : r.right);
   const textOf = (el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
   const report = (rule, el, detail) => {
     const selector = stableSelector(el);
@@ -95,10 +152,11 @@ export function analyzeLayout(options) {
     findings.push({ rule, selector, text: textOf(el), detail });
   };
 
+  // what shows: `aria-hidden` and `inert` content is drawn all the same (a decoration, what a modal covers); what is
+  // laid out but transparent shows under the pointer (`markHoverOnly`: measured again with its hover forced)
   const visible = (el) => {
     const s = getComputedStyle(el);
     if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false;
-    if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
     const r = el.getBoundingClientRect();
     // a visually hidden live region (1 px, clipped) is for the screen reader
     return r.width > 2 && r.height > 2;
@@ -174,8 +232,12 @@ export function analyzeLayout(options) {
       }
     } else if (text.length > 0 && !clips(s)) {
       const t = textRect(text);
-      if (t.right > r.right + tol) {
-        report('text-spill', el, `text to ${Math.round(t.right)} past its box's ${Math.round(r.right)}`);
+      if (end(t) > end(r) + tol) {
+        report(
+          'text-spill',
+          el,
+          `text to ${Math.round(Math.abs(end(t)))} past its box's ${Math.round(Math.abs(end(r)))}`,
+        );
       }
     }
 
@@ -225,7 +287,7 @@ export function analyzeLayout(options) {
           (ccs.textOverflow === 'ellipsis' || (ccs.maskImage && ccs.maskImage !== 'none'));
         const past = shows && !cutOnPurpose ? Math.max(r.right - cr.right, cr.left - r.left) : 0;
         // a box past its clipping container is cut; the text inside it is reported by itself
-        if (past > tol && r.width <= window.innerWidth) {
+        if (past > tol) {
           report('past-container', el, `${Math.round(past)} px past ${stableSelector(c)}`);
         }
       }
@@ -264,8 +326,8 @@ export function analyzeLayout(options) {
       const first = rs.filter((x) => Math.abs(x.top - top) <= tol);
       if (segs.length > first.length) {
         const widths = rs.map((x) => x.width);
-        const columns = first.map((x) => x.left);
-        const offColumn = rs.findIndex((x) => !columns.some((c) => Math.abs(c - x.left) <= tol));
+        const columns = first.map(start);
+        const offColumn = rs.findIndex((x) => !columns.some((c) => Math.abs(c - start(x)) <= tol));
         // collapsed: one segment a line in a well its container had room to widen (a strip in a row, a corner, a grid
         // cell sized to its content: an auto-fit grid with no width of its own)
         let room = 0;
@@ -346,7 +408,7 @@ export function analyzeLayout(options) {
         if (width >= 236) report('columns', form, `its labels over their values at ${Math.round(width)} px`);
         continue;
       }
-      const x = Math.round(control.getBoundingClientRect().left);
+      const x = Math.round(start(control.getBoundingClientRect()));
       if (![...columns.keys()].some((k) => Math.abs(k - x) <= tol)) columns.set(x, control);
     }
     if (columns.size > 1) {
@@ -364,7 +426,7 @@ export function analyzeLayout(options) {
       // a block whose content ends on the trailing column and starts past the inset is aligned to the end (a footer's
       // actions): only one starting before the inset or off it on the start side breaks the rule
       const pr = part.getBoundingClientRect();
-      const endAligned = left > inset && contentRight(part) >= pr.right - 2 * (inset - pr.left) - tol;
+      const endAligned = left > inset && contentEnd(part) >= end(pr) - 2 * (inset - start(pr)) - tol;
       if (Number.isFinite(left) && (left < inset - tol || (left > inset + tol && !endAligned))) {
         report(
           'inset',
@@ -375,25 +437,25 @@ export function analyzeLayout(options) {
     }
   }
 
-  /** Where a block's content ends: its rightmost text, icon, control or painted box. */
-  function contentRight(root) {
-    let right = -Infinity;
+  /** Where a block's content ends (in the line's direction): its last text, icon, control or painted box. */
+  function contentEnd(root) {
+    let last = -Infinity;
     for (const el of [root, ...root.querySelectorAll('*')]) {
       if (!visible(el)) continue;
       const t = ownText(el);
-      if (t.length) right = Math.max(right, textRect(t).right);
+      if (t.length) last = Math.max(last, end(textRect(t)));
       if (el.matches('svg, img, canvas, input, textarea, button'))
-        right = Math.max(right, el.getBoundingClientRect().right);
+        last = Math.max(last, end(el.getBoundingClientRect()));
     }
-    return right;
+    return last;
   }
 
-  /** Where a block's content starts: its leftmost text, icon, control or painted box. */
+  /** Where a block's content starts (in the line's direction): its first text, icon, control or painted box. */
   function contentLeft(root) {
     return contentStart(root).left;
   }
 
-  /** Where a block's content starts and what starts it: its leftmost text, icon slot, icon, control or painted box. */
+  /** Where a block's content starts and what starts it: its first text, icon slot, icon, control or painted box. */
   function contentStart(root) {
     let left = Infinity;
     let at;
@@ -407,7 +469,7 @@ export function analyzeLayout(options) {
       // an icon slot is the start of a row's content, kept when empty (a row's anatomy)
       if (el.classList.contains('msui-slot') && el !== root) {
         const r = el.getBoundingClientRect();
-        if (r.width > 0) take(r.left, el);
+        if (r.width > 0) take(start(r), el);
         return;
       }
       if (!visible(el)) return;
@@ -424,11 +486,11 @@ export function analyzeLayout(options) {
         el.matches('svg, img, canvas, input, textarea') ||
         (painted && el.matches('button, [role="radiogroup"], [role="radio"]'))
       ) {
-        take(r.left, el);
+        take(start(r), el);
         return;
       }
       const t = ownText(el);
-      if (t.length) take(textRect(t).left, el);
+      if (t.length) take(start(textRect(t)), el);
       for (const k of el.children) walk(k);
     };
     walk(root);

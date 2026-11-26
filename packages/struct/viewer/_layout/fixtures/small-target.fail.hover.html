@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- The layout check's fixture (small-target, fail): a row's action shown only on hover, smaller than a line of text (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 240px; margin: 16px; background: #eee; }
+button { height: 24px; font: inherit; }
+.row { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
+.row .act { opacity: 0; width: 10px; height: 10px; padding: 0; }
+.row:hover .act, .row:focus-within .act { opacity: 1; }
+</style></head><body>
+<div class="panel"><div class="row"><span>Polymer</span><button class="act" aria-label="Remove"></button></div></div>
+</body></html>

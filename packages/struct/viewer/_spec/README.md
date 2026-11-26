@@ -522,13 +522,20 @@ picks). Why: one gesture for every ordered list (the author: "should obviously g
 ### Layout
 
 Measured in Chrome, not in jsdom (which lays nothing out): `node packages/struct/viewer/_layout/check.mjs` builds the
-Storybook (or takes `--storybook <dir>`), serves it on 127.0.0.1 (any other request refused), opens every
-`struct-viewer-*` story (not the `*-do-dont` pages, which draw breaks on purpose) at 1280 and 390 px, light and dark,
-measures it as it opens and with each fold opened in turn (`analyze.mjs`), and exits 1 naming the story, width, theme,
-rule and element. A story's harness (`data-mock` banner, notes, controls; the commands-run strip) is not measured; a
-story that draws a frame of a fixed size wider than the page (a desktop mock, an embedded host, a phone held sideways)
-is measured at that size. Its fixtures (`fixtures/<rule>.fail.html` caught, `<rule>.pass.html` clean) run first. The
-rules:
+Storybook (or takes `--storybook <dir>`), serves it on 127.0.0.1 (any other origin refused, compared exactly; no service
+worker, no WebSocket), opens every `struct-viewer-*` story (not the `*-do-dont` pages, which draw breaks on purpose) at
+1280 and 390 px, light and dark, and right to left at 1280 light, and measures it (`analyze.mjs`): as it opens, with
+each fold opened in turn (every one: no cap, a page bounded by its time), with each kind of menu or popover its triggers
+open (`aria-haspopup`, one trigger of a kind), and with its hover-only parts' hover forced; `aria-hidden` and `inert`
+content is drawn, so measured. A story over the real plugin is laid out when its own settle resolves
+(`__molstarStorySettle`: the plugin's settle and the frames after, again while a round ran a command), a mock when its
+DOM is still; the fonts are awaited again after a fold, a popover or a resize. It exits 1 naming the story, width,
+theme, direction, rule and element, or when no story matches. A story's harness (`data-mock` banner, notes, controls;
+the commands-run strip) is not measured. Only a frame marked `data-layout-frame` (a desktop mock, an embedded host, a
+phone held sideways: its px width inline) widens the page, and such pages are listed at the end; a declared width alone
+never hides an overflow. The browser, the server and a Storybook it built go when it ends, however it ends (a throw,
+SIGINT, SIGTERM). Its fixtures (`fixtures/<rule>.fail[.<case>].html` caught, `<rule>.pass[.<case>].html` clean) run
+first. The rules:
 
 - **L1 one inset** (`inset`): a section's parts start on its header's text column; a block ending on the trailing column
   (a footer's actions) may start past it, never before.

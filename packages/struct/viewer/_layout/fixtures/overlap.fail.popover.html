@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- The layout check's fixture (overlap, fail): a popover's rows over each other, measured once its trigger opens it (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 240px; margin: 16px; background: #eee; }
+button { height: 24px; font: inherit; }
+.pop { position: absolute; top: 60px; left: 16px; width: 200px; background: #fff; box-shadow: 0 2px 8px #0004; display: none; }
+.pop.open { display: grid; grid-template-columns: 1fr; }
+.pop > div { grid-area: 1 / 1; padding: 4px; }
+</style></head><body>
+<div class="panel"><button id="t" aria-haspopup="menu" aria-expanded="false">Styles</button></div>
+<div class="pop" id="p" role="menu"><div>Transparency on the polymer</div><div>Wiggle on the ligand</div></div>
+<script>
+const t = document.getElementById('t');
+const p = document.getElementById('p');
+const set = (open) => { p.classList.toggle('open', open); t.setAttribute('aria-expanded', String(open)); };
+t.addEventListener('click', () => set(t.getAttribute('aria-expanded') !== 'true'));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+</script>
+</body></html>
