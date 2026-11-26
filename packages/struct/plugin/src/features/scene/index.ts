@@ -13,6 +13,7 @@ import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { lazyCommands } from '../../commands/lazy.js';
+import type { Granularity } from '../../selection/types.js';
 import type { ScenePick, ScenePickArgs } from './pick.js';
 
 export type { ScenePick, ScenePickArgs } from './pick.js';
@@ -220,7 +221,8 @@ export const Scene: StructFeature = {
 
 /** `scene.pick`: its stub here (the cheap checks), its code a chunk (`pick.ts`, plugin › Commands › Lazy). */
 function pickStub(ctx: StructFeatureContext): StructCommand[] {
-  const { engine } = ctx;
+  const { engine, config } = ctx;
+  type V3 = readonly [number, number, number];
   return lazyCommands(
     [
       {
@@ -233,10 +235,10 @@ function pickStub(ctx: StructFeatureContext): StructCommand[] {
         record: false,
         when: () => (engine.canvas3d ? true : { message: 'No view is attached', code: 'struct.view.none' }),
         params: () => ({
-          view: optional(PD.Text('main')),
+          view: optional(PD.Text(config.views.defaultId)),
           point: optional(PD.Value<readonly [number, number]>([0, 0])),
-          ray: optional(PD.Value<object>({})),
-          granularity: optional(PD.Text('residue')),
+          ray: optional(PD.Value<{ origin: V3; direction: V3 }>({ origin: [0, 0, 0], direction: [0, 0, -1] })),
+          granularity: optional(PD.Select<Granularity>('residue', PD.arrayToOptions([...PickLevels]))),
         }),
         check: (a) =>
           (a.point === undefined) !== (a.ray === undefined)
@@ -246,6 +248,19 @@ function pickStub(ctx: StructFeatureContext): StructCommand[] {
               : 'A point or a ray, not both',
       },
     ],
-    async () => (await import('./pick.js')).pickCommands(ctx),
+    () => import('./pick.js'),
+    (m) => m.pickRuns(ctx),
   );
 }
+
+/** The levels a pick is made a target at. */
+const PickLevels: readonly Granularity[] = [
+  'element',
+  'residue',
+  'secondary-structure',
+  'chain',
+  'entity',
+  'model',
+  'structure',
+  'operator',
+];

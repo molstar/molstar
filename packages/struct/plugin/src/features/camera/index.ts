@@ -247,11 +247,15 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
         category: 'Camera',
         effect: 'commit',
         view: true,
-        params: () => ({ name: PD.Text(''), ...viewParam }),
+        needs: ['camera'],
+        params: () => ({ name: PD.Text(''), view: optional(PD.Text(config.views.defaultId)) }),
         check: (args) => ((args.name as string).trim() ? undefined : 'A view needs a name'),
       },
     ],
-    async () => (await import('./saved-views.js')).savedViewCommands(ctx, SavedViews.get(ctx.config)!),
+    () => import('./saved-views.js'),
+    // the model, there while the plugin is (a dispose during the load makes nothing)
+    (m) => m.savedViewRuns(ctx, SavedViews.get(ctx.config)!),
+    () => SavedViews.has(ctx.config),
   );
 
   return [frame, reset, back, orient, setProjection, snapshot, set, ...saveView];

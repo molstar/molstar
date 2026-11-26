@@ -12,7 +12,7 @@
 // layers of the hide's value count as hides. The representation feature's lazy chunk (its stubs in `index.ts`).
 
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { CommandRuns } from '../../commands/lazy.js';
 import type { StructCommand, StructResult } from '../../commands/types.js';
 import { Changed, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
@@ -25,7 +25,7 @@ import { componentKey, lociOf } from '../component/target.js';
 /** A hide's transparency: none of the target is drawn. */
 const Hidden = 1;
 
-export function hideCommands(ctx: StructFeatureContext): StructCommand[] {
+export function hideRuns(ctx: StructFeatureContext): CommandRuns {
   const { engine, targets } = ctx;
 
   /** The target with its live parts read now (a layer stores a query, never the live selection) and its structures. */
@@ -75,60 +75,42 @@ export function hideCommands(ctx: StructFeatureContext): StructCommand[] {
     return { ...Changed(label), label };
   };
 
-  const params = () => ({ target: PD.Value<TargetInput>('selection') });
+  const hide: StructCommand<{ target: TargetInput }>['run'] = async (args, _c, signal, options) => {
+    const { target, structures, key } = resolve(args.target);
+    // hidden already where every structure has a hide at this place
+    if (structures.every((s) => hides(s).some((h) => !h.clear && h.key === key)))
+      return Unchanged('It is hidden already');
+    return inGroup('Hide', options.signal ?? signal, [
+      ['representation.add-layer', { target, kind: 'transparency', value: Hidden }],
+    ]);
+  };
 
-  const hide: StructCommand<{ target: TargetInput }> = {
-    id: 'representation.hide',
-    title: 'Hide',
-    category: 'Representation',
-    effect: 'commit',
-    needs: ['look'],
-    params,
-    async run(args, _c, signal, options) {
-      const { target, structures, key } = resolve(args.target);
-      // hidden already where every structure has a hide at this place
-      if (structures.every((s) => hides(s).some((h) => !h.clear && h.key === key)))
-        return Unchanged('It is hidden already');
-      return inGroup('Hide', options.signal ?? signal, [
-        ['representation.add-layer', { target, kind: 'transparency', value: Hidden }],
+  const show: StructCommand<{ target: TargetInput }>['run'] = async (args, _c, signal, options) => {
+    const { target, structures, key, loci } = resolve(args.target);
+    const own = structures.flatMap((s) => hides(s).filter((h) => h.key === key));
+    // a wider hide that covers some of the target: a `clear` over the target
+    const covers = (s: Ref) => {
+      const data = ctx.models.scene.structureData(s);
+      const atoms = loci.get(s);
+      return hides(s).some(
+        (h) =>
+          !h.clear &&
+          h.key !== key &&
+          !!data &&
+          !!atoms &&
+          StructureElement.Loci.areIntersecting(lociOf(h.type, data), atoms),
+      );
+    };
+    const wider = structures.filter(covers);
+    if (own.length === 0 && wider.length === 0) return Unchanged('Nothing hides it');
+    const runs: [string, object][] = own.map((h) => ['representation.remove-layer', { ref: h.ref }]);
+    if (wider.length)
+      runs.push([
+        'representation.add-layer',
+        { target: { ...target, structures: wider }, kind: 'transparency', value: 'clear' },
       ]);
-    },
+    return inGroup('Show', options.signal ?? signal, runs);
   };
 
-  const show: StructCommand<{ target: TargetInput }> = {
-    id: 'representation.show',
-    title: 'Show',
-    category: 'Representation',
-    effect: 'commit',
-    needs: ['look'],
-    params,
-    async run(args, _c, signal, options) {
-      const { target, structures, key, loci } = resolve(args.target);
-      const own = structures.flatMap((s) => hides(s).filter((h) => h.key === key));
-      // a wider hide that covers some of the target: a `clear` over the target
-      const covers = (s: Ref) => {
-        const data = ctx.models.scene.structureData(s);
-        const atoms = loci.get(s);
-        return hides(s).some(
-          (h) =>
-            !h.clear &&
-            h.key !== key &&
-            !!data &&
-            !!atoms &&
-            StructureElement.Loci.areIntersecting(lociOf(h.type, data), atoms),
-        );
-      };
-      const wider = structures.filter(covers);
-      if (own.length === 0 && wider.length === 0) return Unchanged('Nothing hides it');
-      const runs: [string, object][] = own.map((h) => ['representation.remove-layer', { ref: h.ref }]);
-      if (wider.length)
-        runs.push([
-          'representation.add-layer',
-          { target: { ...target, structures: wider }, kind: 'transparency', value: 'clear' },
-        ]);
-      return inGroup('Show', options.signal ?? signal, runs);
-    },
-  };
-
-  return [hide, show];
+  return { 'representation.hide': hide, 'representation.show': show } as unknown as CommandRuns;
 }

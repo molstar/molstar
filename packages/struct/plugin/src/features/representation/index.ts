@@ -220,8 +220,10 @@ function hideStubs(ctx: StructFeatureContext): StructCommand[] {
     needs: ['look'],
     params: () => ({ target: PD.Value<TargetInput>('selection') }),
   });
-  return lazyCommands([stub('representation.hide', 'Hide'), stub('representation.show', 'Show')], async () =>
-    (await import('./hide.js')).hideCommands(ctx),
+  return lazyCommands(
+    [stub('representation.hide', 'Hide'), stub('representation.show', 'Show')],
+    () => import('./hide.js'),
+    (m) => m.hideRuns(ctx),
   );
 }
 

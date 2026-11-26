@@ -85,6 +85,11 @@ describe('scene.pick', () => {
     expect((await pick({ point: [10, 20] })).value).toBeNull();
   });
 
+  it('a level not among the levels is refused by the stub, before the chunk runs', async () => {
+    const r = await pick({ point: [0, 0], granularity: 'bogus' });
+    expect(r).toMatchObject({ ok: false, code: 'invalid', field: 'granularity' });
+  });
+
   it('a point or a ray, exactly one; another view is not found', async () => {
     expect(await pick({})).toMatchObject({ ok: false, code: 'invalid' });
     expect(await pick({ point: [0, 0], ray: { origin: [0, 0, 0], direction: [0, 0, 1] } })).toMatchObject({

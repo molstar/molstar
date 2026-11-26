@@ -472,10 +472,12 @@ its probes.
 
 ### Lazy
 
-`lazyCommands(stubs, load)` (`commands/lazy.ts`): a feature keeps a command's stub (id, title, effect, params, the cheap
-`when` and `check`) and its code in a chunk loaded at the first run (`lazyChunk`: a failed load is
-`struct.data.chunk-failed`, tried again next run). `representation.hide`/`show`, `scene.pick` and `camera.save-view` are
-lazy in their minimal features. Why: the minimal bundle carries their stubs only.
+`lazyCommands(stubs, load, make, alive?)` (`commands/lazy.ts`): one definition, the stub, in the feature (id, title,
+effect, params, `when`, `check`, `needs`); the chunk gives only the runs by id (`make`), made once at the first run
+(`lazyChunk`: a failed load is `struct.data.chunk-failed`, tried again next run). An id the chunk lacks is
+`struct.data.chunk-failed`; a plugin disposed during the load makes nothing (`alive`: `struct.plugin.disposed`).
+`representation.hide`/`show`, `scene.pick` and `camera.save-view` are lazy in their minimal features. Why: the minimal
+bundle carries their definitions only, and a stub never disagrees with its code.
 
 ### Conformance
 
