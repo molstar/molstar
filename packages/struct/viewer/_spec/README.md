@@ -170,7 +170,8 @@ only (the view measured 42 kB minified).
   the canvas's keys, never sees it). **A press outside it** closes it and does nothing else: on the page's chrome (a
   panel, the toolbar, the rail, its own corner item) the press and its click are held; on the canvas a click is taken by
   the plugin's `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it turns the camera and
-  leaves the menu.
+  leaves the menu. **Not modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's
+  key goes back into its input; closing gives the focus back to what opened it.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
   stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.

@@ -380,15 +380,21 @@ export async function createStructViewer(
     root.addEventListener('pointerdown', onPress, true);
     root.addEventListener('click', onClick, true);
     // focus on nothing (a press on the canvas leaves it on the page's body): Escape is still the viewer's while its
-    // menu is open
+    // menu is open, and Tab or the menu's key goes back into the menu (it is not modal: viewer › Command menu)
     const doc = root.ownerDocument;
     const onPageKey = (e: KeyboardEvent) => {
       const t = e.target;
-      if (e.key !== 'Escape' || e.defaultPrevented || !menu.opened.value) return;
+      if (e.defaultPrevented || !menu.opened.value) return;
       if (t !== doc.body && t !== doc.documentElement && t !== doc) return;
-      // one press, one rung, in the order (the tool's drag and the tool, then the menu); the engine's window listener
-      // (the canvas's keys, which end a tool too) never sees a press taken here
-      if (!chrome.escape(e)) menu.close();
+      if (e.key === 'Tab' || isMenuKey(plugin, e)) {
+        const input = root.querySelector<HTMLElement>('[role="dialog"][aria-label="Commands"] [role="combobox"]');
+        if (!input) return;
+        input.focus();
+      } else if (e.key === 'Escape') {
+        // one press, one rung, in the order (the tool's drag and the tool, then the menu); the engine's window
+        // listener (the canvas's keys, which end a tool too) never sees a press taken here
+        if (!chrome.escape(e)) menu.close();
+      } else return;
       e.preventDefault();
       e.stopPropagation();
     };

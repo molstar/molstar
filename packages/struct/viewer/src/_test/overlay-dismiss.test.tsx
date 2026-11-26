@@ -93,6 +93,43 @@ describe('Escape on the page with a tool on and the menu open', () => {
   });
 });
 
+describe('the menu is not modal (viewer › Command menu)', () => {
+  it('after a canvas drag Tab or its key goes back into it; closing gives the focus back to what opened it', async () => {
+    const opener = el.querySelector<HTMLElement>('nav button[aria-label]')!;
+    opener.focus();
+    openMenu();
+    await microtasks();
+    expect(dialog()!.hasAttribute('aria-modal')).toBe(false);
+    const combobox = () => dialog()!.querySelector('[role="combobox"]');
+    expect(document.activeElement).toBe(combobox());
+    const box = canvasBox();
+    const drag = () => {
+      const at = (type: string, x: number) =>
+        box.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 10 }));
+      at('pointerdown', 10);
+      at('pointermove', 30);
+      at('pointermove', 60);
+      at('pointerup', 60);
+      // a press on the canvas leaves the focus on the page's body
+      (document.activeElement as HTMLElement).blur();
+      flush();
+      expect(dialog()).toBeTruthy();
+      expect(document.activeElement).toBe(document.body);
+    };
+    drag();
+    expect(key(document.body, 'Tab').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(combobox());
+    drag();
+    expect(key(document.body, 'k', { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(dialog()).toBeTruthy();
+    expect(document.activeElement).toBe(combobox());
+    drag();
+    key(document.body, 'Escape');
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+});
+
 describe('a press outside the menu', () => {
   it('on a panel’s button closes it and does nothing else', async () => {
     openMenu();
