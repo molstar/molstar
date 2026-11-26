@@ -88,3 +88,5 @@
   `state.apply` by name), Boxify volume streaming (the box made permanent: `volume.set-streaming`), and Explode, Unwind
   assembly, the structure's bounding box and theme strength (not loaded by the plugin). Owners: STATE-TREE, VOLUME,
   LOOKS' successors.
+- **Focus: dim the rest** (FOCUS, slice-2): an engine "dim the rest" mode (dimming follows only selection marks);
+  `dimRest` was dropped from the focus behavior until then (v5's focus never dimmed).
