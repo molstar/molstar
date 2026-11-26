@@ -38,7 +38,14 @@ declare module '../../commands/table.js' {
   interface StructCommandTable {
     /** "Show [target] as [type]": the target's component, made if it is not there. */
     /** `label`: the name of the component it makes for the target (none there yet: v5's "component with representation"). */
-    'representation.set': Cmd<{ target: TargetInput; type: string; params?: object; label?: string }>;
+    /** `replace`: the component's representations of other types removed (the Selection panel's Replace). */
+    'representation.set': Cmd<{
+      target: TargetInput;
+      type: string;
+      params?: object;
+      label?: string;
+      replace?: boolean;
+    }>;
     /** The changed path; a slider coalesces to one step by `ref` + `path`. */
     'representation.update': Cmd<{ ref: Ref; path: string; value: unknown }>;
     'representation.remove': Cmd<{ ref: Ref }>;
@@ -65,7 +72,13 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     return PD.Group(registry.get(type).getParams(engine.representation.structure.themes, data));
   };
 
-  const set: StructCommand<{ target: TargetInput; type: string; params?: object; label?: string }> = {
+  const set: StructCommand<{
+    target: TargetInput;
+    type: string;
+    params?: object;
+    label?: string;
+    replace?: boolean;
+  }> = {
     id: 'representation.set',
     needs: ['loaded-structure'],
     title: 'Show as',
@@ -78,6 +91,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
       type: PD.Text('cartoon'),
       params: optional(typeParams(typeof values?.type === 'string' ? values.type : 'cartoon') ?? PD.Value<object>({})),
       label: optional(PD.Text('')),
+      replace: optional(PD.Boolean(false)),
     }),
     reshapes: ['type'],
     async run(args) {
@@ -91,7 +105,16 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
       );
       let added = 0;
       let updated = 0;
+      // Replace: the other types go once the type is there, in the same step
+      const drop: string[] = [];
       for (const component of refs) {
+        if (args.replace)
+          for (const n of scene().children(component).value)
+            if (
+              n.kind === 'representation' &&
+              (cellOf(engine, n.id).transform.params as ReprParams).type.name !== args.type
+            )
+              drop.push(n.id);
         const data = cellOf(engine, component).obj?.data as Structure | undefined;
         const desired = createStructureRepresentationParams(engine, data, {
           type: args.type as never,
@@ -118,7 +141,12 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
           .commit();
         added++;
       }
-      if (added + updated + components.length === 0) return Unchanged(`Already shown as ${args.type}`);
+      if (drop.length) {
+        const b = engine.build();
+        for (const ref of drop) b.delete(ref);
+        await b.commit();
+      }
+      if (added + updated + drop.length + components.length === 0) return Unchanged(`Already shown as ${args.type}`);
       return Changed(`Shown as ${args.type}`);
     },
   };
