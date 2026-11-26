@@ -12,7 +12,13 @@ import { readFileSync } from 'node:fs';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import { Task } from '@molstar/core/task';
 import type { DataType } from '@molstar/core/util/data-source';
-import { type AssetManagerProvider, type ManualClock, manualClock, type StructStorage } from './engine/ports.js';
+import {
+  type AssetManagerProvider,
+  type ManualClock,
+  manualClock,
+  type StructMediaPort,
+  type StructStorage,
+} from './engine/ports.js';
 import { createStructPlugin, type StructPlugin } from './plugin.js';
 import type { StructPluginSpec } from './spec.js';
 import { MinimalStructPluginSpec } from './spec-minimal.js';
@@ -23,8 +29,8 @@ export { manualClock, type ManualClock };
 const FixtureDir = new URL('../../../../data/examples/', import.meta.url);
 
 /**
- * An asset manager over fixtures only: a URL whose last segment names one of `names` (or `fixture:<name>`) reads that
- * file; any other URL fails at once, never fetched.
+ * An asset manager over fixtures only: a URL whose last segment names one of `names` (or `fixture:<name>`; a name in a
+ * folder by its last segment) reads that file; any other URL fails at once, never fetched.
  */
 class FixtureAssetManager extends DefaultAssetManager {
   readonly #files = new Map<string, Asset.File>();
@@ -44,14 +50,16 @@ class FixtureAssetManager extends DefaultAssetManager {
         .split(/[?#]/)[0]
         .split('/')
         .pop() ?? '';
-    if (!this.names.includes(name)) {
+    // a fixture in a folder (`audio/x.mp3`) is named by its last segment too
+    const path = this.names.find((n) => n === name || n.endsWith(`/${name}`));
+    if (!path) {
       return Task.create(`Read ${asset.url}`, async () => {
         throw new Error(`Not a fixture: ${asset.url} (tests never reach the network)`);
       });
     }
     let file = this.#files.get(name);
     if (!file) {
-      const bytes = readFileSync(new URL(name, FixtureDir));
+      const bytes = readFileSync(new URL(path, FixtureDir));
       file = Asset.File(new File([bytes], name));
       this.#files.set(name, file);
     }
@@ -76,6 +84,8 @@ export interface TestStructPluginOptions {
   readonly clock?: ManualClock;
   /** What is kept between plugins (one `MemoryStorageArea` shared by several): in memory for the run by default. */
   readonly storage?: StructStorage;
+  /** The media port (a fake player); none by default, as headless. */
+  readonly media?: StructMediaPort;
 }
 
 /** The minimal spec plus what a test names, Node-safe ports, fixture assets, a manual clock. */
@@ -94,6 +104,7 @@ export function testStructPlugin(options: TestStructPluginOptions = {}): Promise
       assets: fixtureAssets(...(options.fixtures ?? [])),
       clock: options.clock ?? manualClock(),
       ...(options.storage ? { storage: options.storage } : {}),
+      ...(options.media ? { media: options.media } : {}),
     },
   );
 }

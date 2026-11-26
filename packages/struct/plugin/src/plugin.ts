@@ -37,6 +37,7 @@ import {
   type AssetReadSeam,
   memoryStorage,
   type StructClock,
+  type StructMediaPort,
   type StructStorage,
 } from './engine/ports.js';
 import type { SettleOptions, SettleResult, SettleSource } from './engine/settle.js';
@@ -77,6 +78,8 @@ export interface StructPluginOptions {
   storage?: StructStorage;
   /** Namespaces storage; one plugin per key on a page. Default none. */
   persistKey?: string;
+  /** What plays a description's audio. Default none: `audio.*` is unsupported (headless). */
+  media?: StructMediaPort;
 }
 
 /** A view on a canvas: one in v6 ('main'), the API plural. */
@@ -454,6 +457,7 @@ export async function createStructPlugin(
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
       lazy: composition.parts.filter(isLazy),
       clock: host.clock,
+      ...(options.media ? { media: options.media } : {}),
       events: {
         wants: (kind) => registry.wants(kind),
         emit: (kind, event) => after.emit(kind, event, runner.current()),

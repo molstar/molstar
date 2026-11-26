@@ -27,6 +27,7 @@ import { Measurement } from './features/measurement/index.js';
 import { Selection } from './features/selection/index.js';
 import { QueryLanguages } from './selection/languages.js';
 import { Snapshots } from './features/snapshots/index.js';
+import { Audio } from './features/audio/index.js';
 import { Session } from './session/index.js';
 import { DataLoads } from './features/data-loads/index.js';
 import { Trajectory } from './features/trajectory/index.js';
@@ -63,6 +64,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Measurement,
       Session,
       Snapshots,
+      Audio,
       Look,
       DataLoads,
       Trajectory,
@@ -83,7 +85,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
 
 export { MinimalStructPluginSpec } from './spec-minimal.js';
 export { Core, Focus, Hover, Keys, Measurement, QueryLanguages, Security, Selection, Settings };
-export { DataLoads, Mvs, Trajectory };
+export { Audio, DataLoads, Mvs, Trajectory };
 export { Sequence };
 // Move is opt-in (F-MOVE-1): a host adds it beside Shape
 export { Clipping, Move, Shape, StateTree, Superposition };

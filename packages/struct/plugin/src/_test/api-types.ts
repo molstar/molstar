@@ -156,6 +156,17 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: `snapshot.set-key` needs `to`
   await plugin.api.snapshot.setKey({ key: 'a' });
   void plugin.models.snapshots.steps.value[0]?.include;
+  // Audio (plugin › Models › Audio): one player, its model's state a closed set.
+  await plugin.api.audio.play({ src: 'narration.mp3' });
+  // @ts-expect-error: `audio.play` needs its src
+  await plugin.commands.run('audio.play', {});
+  await plugin.api.audio.toggle({});
+  // @ts-expect-error: a src is a location
+  await plugin.api.audio.toggle({ src: 1 });
+  await plugin.api.audio.close();
+  const audioState: 'idle' | 'loading' | 'playing' | 'paused' | 'failed' = plugin.models.audio.state.value;
+  void audioState;
+  void (plugin.models.audio.time.value + plugin.models.audio.duration.value);
   void plugin.models.session.placeholders.value.length;
 
   // Behaviors are typed by id: their params, and only the ids the table has (plugin › Behaviors).

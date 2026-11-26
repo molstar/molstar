@@ -19,6 +19,7 @@ import { type CanvasConfig, DefaultCanvasConfig } from './features/canvas/config
 import { type DataConfig, DataConfigDefaults } from './load/config.js';
 import { type InteractionConfig, InteractionConfigDefaults } from './events/config.js';
 import { type VolumeConfig, VolumeConfigDefaults } from './features/volume/config.js';
+import { type MarkdownConfig, MarkdownConfigDefaults } from './features/audio/config.js';
 import { type ParticlesConfig, ParticlesConfigDefaults } from './features/particles/config.js';
 import { type SequenceConfig, SequenceConfigDefaults } from './features/sequence/config.js';
 import { type ClippingConfig, ClippingConfigDefaults } from './features/clipping/config.js';
@@ -112,6 +113,7 @@ export type StructPluginConfig = CoreConfig &
   InteractionConfig &
   VolumeConfig &
   ParticlesConfig &
+  MarkdownConfig &
   SequenceConfig &
   ClippingConfig &
   SuperpositionConfig;
@@ -156,6 +158,7 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     data: { ...data.data, ...volume.data },
     volume: volume.volume,
     ...ParticlesConfigDefaults(),
+    ...MarkdownConfigDefaults(),
     ...SequenceConfigDefaults(),
     ...ClippingConfigDefaults(),
     ...SuperpositionConfigDefaults(),

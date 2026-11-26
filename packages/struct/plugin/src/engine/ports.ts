@@ -119,3 +119,41 @@ export function assetsPort(provider?: AssetManagerProvider, seam?: AssetReadSeam
     return { manager, disposeWithPlugin: given.disposeWithPlugin ?? true };
   };
 }
+
+// --- media ------------------------------------------------------------------------------------------------------
+
+/** What the media port plays: bytes the plugin read through the policy (plugin › Ports, Models › Audio). */
+export interface StructMediaSource {
+  /** The location the description named (what the player shows; never read again). */
+  readonly name: string;
+  readonly bytes: Uint8Array;
+  /** The media type when known (an archive entry's data URI says it). */
+  readonly type?: string;
+}
+
+/** What a player reports: its position and length (seconds), the end reached, a failure's words. */
+export interface StructMediaState {
+  readonly time: number;
+  readonly duration: number;
+  readonly ended: boolean;
+  readonly error?: string;
+}
+
+/** One opened source. `play` rejects when the host refuses (a browser's autoplay rule) or the media cannot play. */
+export interface StructMediaPlayer {
+  play(): Promise<void>;
+  pause(): void;
+  /** Moves to `time` (seconds); a player that cannot seek leaves it out (a stop then only pauses). */
+  seek?(time: number): void;
+  /** Each change of its state; returns the unlisten. */
+  onState(listener: (state: StructMediaState) => void): () => void;
+  dispose(): void;
+}
+
+/**
+ * `options.media`: plays audio a description links to (plugin › Ports). None by default: headless, `audio.*` is
+ * `struct.audio.unsupported`; the DOM host's plays through an `HTMLAudioElement`.
+ */
+export interface StructMediaPort {
+  open(source: StructMediaSource): StructMediaPlayer;
+}

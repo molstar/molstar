@@ -27,7 +27,7 @@ import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
-import type { AssetReadSeam, StructClock, StructStorage } from './engine/ports.js';
+import type { AssetReadSeam, StructClock, StructMediaPort, StructStorage } from './engine/ports.js';
 import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import type { PointerHooks } from './events/input.js';
@@ -111,6 +111,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly lazy: readonly LazyStructExtension[];
   /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
   readonly clock: StructClock;
+  /** The media port (plugin › Ports): what plays a description's audio; none headless. */
+  readonly media?: StructMediaPort;
   /** The attached views, the engine's side (plugin › Lifetime, Views): what the canvas and camera follow. */
   readonly views: ReadonlyState<readonly EngineView[]>;
   /** The attached canvas's events (woken, drew, its backend changed): what mirrors the camera once a frame. */

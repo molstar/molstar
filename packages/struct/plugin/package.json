@@ -52,7 +52,8 @@
     "./features/clipping/_test/*": null,
     "./features/move/_test/*": null,
     "./features/superposition/_test/*": null,
-    "./features/state-tree/_test/*": null
+    "./features/state-tree/_test/*": null,
+    "./features/audio/_test/*": null
   },
   "files": [
     "lib",

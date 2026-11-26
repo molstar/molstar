@@ -58,7 +58,7 @@ interface StructPluginSpec {
 
 The spec says what the plugin can do and is plain, shareable data; **the options give one instance its ports**, the
 host's side of every effect ([plugin-context.md](plugin-context.md), Ports). **The plugin's defaults are Node-safe**
-(no DOM: a manual clock, bytes returned, memory storage, no canvas), so `createStructPlugin(spec)` alone works in Node
+(no DOM: a manual clock, bytes returned, memory storage, no canvas, no media), so `createStructPlugin(spec)` alone works in Node
 and in a browser; the DOM ports are `@molstar/struct-viewer`'s `domPorts()`, which the viewer's hosts and the app pass.
 
 ```ts
@@ -68,12 +68,13 @@ interface StructPluginOptions {
   clock?: StructClock;                // now, frames; default: a manual clock (frames when stepped or asked)
   files?: StructFileSink;             // saving a file; default: the bytes returned ({ name, bytes })
   canvas?: CanvasHostFactory;         // default: none (headless); `headlessCanvasHost()` for images in Node
+  media?: StructMediaPort;            // plays a description's audio (markdown.md); default: none, `audio.*` unsupported
   policy?: AssetPolicy;               // the read policy (security.md); default: the library's
   persistKey?: string;                // namespaces storage; one plugin per key on a page (Several plugins)
 }
 
-// @molstar/struct-viewer: the DOM ports (the DOM host's frames, an anchor download, the DOM canvas, key scoping
-// to the viewer's subtree); the app adds `browserStorage()`.
+// @molstar/struct-viewer: the DOM ports (the DOM host's frames, an anchor download, the DOM canvas, an
+// `HTMLAudioElement` player, key scoping to the viewer's subtree); the app adds `browserStorage()`.
 const ports = domPorts();
 
 // The engine's own factory shape, passed through to it unchanged: one manager serves the engine (transforms,
@@ -747,7 +748,7 @@ export async function exampleApp() {
       config: { ...DefaultStructPluginConfig(), ...urlOptions.config },
     },
     {
-      ...domPorts(), // the DOM clock, download, canvas host and key scoping
+      ...domPorts(), // the DOM clock, download, canvas host, media player and key scoping
       storage: browserStorage(), // the app keeps settings, keymap, layout; the library does not
       persistKey: 'struct-viewer',
     },
@@ -788,7 +789,7 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
 | `config` | `DefaultStructPluginConfig()`: every `config.<area>.<item>` row of the drafts | read by creation, the URL and Settings alike | a host's patch |
 | `options.assets` | a new `DefaultAssetManager` per plugin, disposed with it | one cache, one place for network options | a host's manager, shared with `disposeWithPlugin: false` |
 | `options.storage` | in memory for the run | a library keeps nothing unless asked | `browserStorage()` (the app's), a host's store |
-| `options.clock`, `options.files`, `options.canvas` | Node-safe: a manual clock, bytes returned, no canvas | the plugin is headless | `domPorts()` (`@molstar/struct-viewer`) |
+| `options.clock`, `options.files`, `options.canvas`, `options.media` | Node-safe: a manual clock, bytes returned, no canvas, no media (`audio.*` unsupported) | the plugin is headless | `domPorts()` (`@molstar/struct-viewer`) |
 | `viewerSpec.layout.mode` | `auto` (desktop or compact by width, below `viewerSpec.layout.compactBelowPx`) | one layout for any width; embedding is the host's decision, not the width's | `desktop`, `compact`, `embedded` (the host's option only) |
 | `viewerSpec.splash` | on (the glass mark) | the only splash | off (the URL's `splash=off`) |
 | the app's lazy extensions | the five with large bundles: command language, Model Archive, volume and segmentation, kinemage, video export | parity with a small first load | any extension eager or lazy (`lazy(stub)` in the app's list) |
