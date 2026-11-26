@@ -505,4 +505,35 @@ describe('Scene', () => {
       DomProbe.on = undefined;
     }
   });
+
+  it('F-FOCUS: the Focus group: an offer focuses, the focused row with Keep this view and Unfocus, its options in the inspector', async () => {
+    await open();
+    const focusKey = (k: string) =>
+      scene().querySelector(`[data-scene-key="${k}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
+    expect(row(/^Focus/)).toBeDefined();
+    const rea = rows().find((r) => rowText(r).startsWith('REA'))!;
+    await click(rea);
+    expect(ran.filter((x) => x.id === 'focus.set').at(-1)).toBeDefined();
+    const focused = focusKey('focus:current');
+    expect(focused).toBeDefined();
+    expect(rowText(focused)).toMatch(/^REA/);
+    expect(button(focused, 'Keep this view')).toBeDefined();
+    expect(button(focused, 'Unfocus')).toBeDefined();
+    // picked: its options in the inspector, the radius among them
+    await click(focused);
+    expect(inspector().textContent).toContain('Surroundings');
+    const label = [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].find(
+      (e) => e.textContent === 'Surroundings',
+    )!;
+    const input = inspector().querySelector<HTMLInputElement>(`input[type="text"][aria-labelledby~="${label.id}"]`)!;
+    input.value = '9';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    flush();
+    await settle();
+    expect(plugin.models.focus.current.value?.options.surroundings).toBe(9);
+    await click(button(focusKey('focus:current'), 'Unfocus'));
+    expect(plugin.models.focus.current.value).toBeUndefined();
+    expect(focusKey('focus:current')).toBeFalsy();
+    expect(inspector().textContent).toContain('Pick a row to see it here.');
+  });
 });
