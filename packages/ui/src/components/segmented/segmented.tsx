@@ -128,7 +128,11 @@ export function Segmented<T>(props: SegmentedProps<T>) {
   });
 
   return (
-    <div class={props.class ? `${classes.segmented} ${props.class}` : classes.segmented} data-size={props.size ?? 'md'}>
+    <div
+      class={props.class ? `${classes.segmented} ${props.class}` : classes.segmented}
+      data-size={props.size ?? 'md'}
+      data-strip=""
+    >
       {props.label ? (
         <Caption
           label={props.label}

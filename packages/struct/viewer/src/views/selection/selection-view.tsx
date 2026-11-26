@@ -16,6 +16,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
+import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
@@ -204,66 +205,71 @@ function ColorSection(props: { model: SelectionPanelModel }) {
             }
           </Show>
           <Show when={model.layerOn}>{(form) => <ParamsForm form={form} />}</Show>
-          <div class="msui-list" data-layers="">
-            <For each={model.layers} by={(l) => l.ref}>
-              {(l) => (
-                <ViewRow
-                  icon={l.kind === 'color' && typeof l.value === 'number' ? <Swatch color={l.value} /> : 'paintbrush'}
-                  label={l.where}
-                  description={layerWords(l.kind, l.value)}
-                  trailing={
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      icon={<Icon name="x" />}
-                      title="Remove"
-                      onClick={() => void model.removeLayer(l.ref)}
-                    />
-                  }
-                />
-              )}
-            </For>
-            <Show when={derive(model.layers, (l) => l.length > 1)}>
-              {() => (
-                <Button variant="ghost" size="xs" onClick={() => void model.clearLayers()}>
-                  Clear all
-                </Button>
-              )}
-            </Show>
-          </div>
+          <LayerList model={model.layerList} />
         </>
       )}
     </Section>
   );
 }
 
-/** A layer's color: a data color (visual-language › Lint: a data color is the one inline color). */
-function Swatch(props: { color: number }) {
-  // visual-language-ignore: a layer's own color, data
-  return <span data-swatch="" style={{ background: hex(props.color) }} />;
-}
-
-function layerWords(kind: string, value: unknown): string {
-  if (value === 'clear') return `${kind} reset`;
-  if (kind === 'color' && typeof value === 'number') return hex(value);
-  if (typeof value === 'number') return `${kind} ${Math.round(value * 100)} %`;
-  return kind === 'substance' ? 'material' : kind;
+/** The parts picked for a measurement, in the order added (the last ones are measured): each its words, up, down, remove. */
+function PickedParts(props: { model: SelectionPanelModel }) {
+  const { model } = props;
+  return (
+    <div class="msui-list" data-picked="">
+      <ViewRow
+        plain
+        label={derive(model.picked, (n) =>
+          n === 0 ? 'Nothing picked yet: pick on the canvas or in the sequence' : `${n} picked, in the order added`,
+        )}
+      />
+      <For each={derive(model.pickedParts, (l) => l.map((p) => p.index))} by={(i) => i}>
+        {(index) => {
+          const part = derive(model.pickedParts, (l) => l[index]);
+          const last = derive(model.pickedParts, (l) => l.length - 1);
+          return (
+            <ViewRow
+              icon="mouse-pointer-click"
+              label={derive(part, (p) => `${index + 1}. ${p?.label ?? ''}`)}
+              description={derive(part, (p) => (p?.measured ? 'measured' : ''))}
+              trailing={
+                <>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    icon={<Icon name="chevron-up" />}
+                    title="Move up"
+                    disabled={index === 0}
+                    onClick={() => void model.movePick(index, index - 1)}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    icon={<Icon name="chevron-down" />}
+                    title="Move down"
+                    disabled={derive(last, (l) => index >= l)}
+                    onClick={() => void model.movePick(index, index + 1)}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    icon={<Icon name="x" />}
+                    title="Remove"
+                    onClick={() => void model.removePick(index)}
+                  />
+                </>
+              }
+            />
+          );
+        }}
+      </For>
+    </div>
+  );
 }
 
 /** The panel's sections in order: each its form and Apply. */
 function Sections(props: { model: SelectionPanelModel }) {
   const { model } = props;
-  const kinds = derive(model.picked, (n) =>
-    MeasureKinds.map(([value, label, need]) => ({
-      value,
-      label,
-      ...(value === 'distance' || value === 'angle' || value === 'dihedral'
-        ? n < need
-          ? { disabled: `A ${value} needs ${need} atoms, ${n} picked` }
-          : {}
-        : {}),
-    })),
-  );
   return (
     <ExpandableList>
       <ColorSection model={model} />
@@ -306,16 +312,28 @@ function Sections(props: { model: SelectionPanelModel }) {
         id="measure"
         label="Add"
         apply={() => model.measure()}
-        secondary={{ label: 'Measure on the canvas', onClick: () => void model.measureOnCanvas() }}
         trailing={count(model.measurements)}
       >
         {() => (
           <>
-            <ViewRow
-              plain
-              label={derive(model.picked, (n) => `${n} atom${n === 1 ? '' : 's'} picked, in the order added`)}
+            <Segmented
+              options={MeasureKinds.map(([value, label]) => ({ value, label }))}
+              value={model.measureKind}
+              label="Measure"
             />
-            <Show when={kinds}>{(o) => <Segmented options={o} value={model.measureKind} label="Measure" />}</Show>
+            <Show when={model.measureWhy}>{(why) => <ViewRow plain label={why} />}</Show>
+            <PickedParts model={model} />
+            <div class="msui-block">
+              {/* the next step while a measurement cannot be added yet: the canvas takes the picks; one button, so the
+                  focus stays when that changes */}
+              <Button
+                variant={derive(model.measureWhy, (w) => (w ? 'primary' : 'default'))}
+                icon={<Icon name="ruler" />}
+                onClick={() => void model.measureOnCanvas()}
+              >
+                Measure on the canvas
+              </Button>
+            </div>
             <ParamsForm form={model.measureOptions} />
             <div class="msui-list" data-measurements="">
               <For each={model.measurements} by={(m) => m.ref}>

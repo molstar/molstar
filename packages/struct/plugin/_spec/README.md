@@ -840,10 +840,11 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.target.unknown-language`         | invalid   | No query language "{language}" is composed                              | a query in a language no composed feature brings                                                                               |
 | `struct.target.ambiguous`                | invalid   | It selects atoms in {count} structures: name one                        | a target meant for one structure resolving in several, on its field                                                            |
 | `struct.selection.empty`                 | invalid   | Select something first                                                  | the live selection read where it is empty: named, made a component, measured (EC-70)                                           |
+| `struct.selection.no-addition`           | invalid   | No picked part {n}                                                      | `selection.move-addition` or `.remove-addition` past the additions                                                             |
 | `struct.selection.no-history`            | invalid   | No earlier selection                                                    | `selection.previous` or `.restore` past the history                                                                            |
 | `struct.selection.no-named`              | not-found | No named selection "{name}"                                             | `selection.apply-named` or `.remove-named` of a name not saved                                                                 |
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
-| `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | points that are not single atoms, or too few added to the selection (F-MEAS-1)                                                 |
+| `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | too few points, or too few added to the selection (F-MEAS-1)                                                                   |
 | `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
 | `struct.tool.unknown`                    | invalid   | No tool "{tool}"                                                        | `tool.set` of a tool no part declares                                                                                          |
 | `struct.tool.failed`                     | failed    | {message}                                                               | a tool's command failed with no code                                                                                           |
@@ -1364,7 +1365,9 @@ selections are the saved form.
   units, or with no pick, it is a plain add. Every pick sets `lastPicked`; a clear unsets it.
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
   bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
-  toggle off or an intersect drops those no longer selected.
+  toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
+  `selection.remove-addition { index }` drops one from the picks only (what is selected stays: v5's history entry
+  removed); both `view`, a place past the list or a `to` that is not finite is `struct.selection.no-addition`.
 - **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
   newest first (`config.selection.historySize`, 10; 0 off); `selection.previous` restores the newest,
   `.restore { index }` any, the current one taking its place.
@@ -1425,11 +1428,12 @@ story step keeps the camera and a component instead).
 The `measurement` feature: a measurement addresses its atoms **by bundle and structure** (exact atoms, never a query),
 made by the engine's measurement manager as scene nodes (`measurement`) in their own group.
 
-- `measurement.add-distance`, `.add-angle`, `.add-dihedral` take their points (`a`…`d`), each one atom in one structure;
-  without points they measure from the selection's additions, the last 2, 3 or 4, each one atom
+- `measurement.add-distance`, `.add-angle`, `.add-dihedral` take their points (`a`…`d`), each a part in one structure
+  (an atom, a residue, a chain: the measurement is between the parts' centers, as the engine's manager measures any
+  loci); without points they measure from the selection's additions, the last 2, 3 or 4, each one addition
   (`config.selection.measureFrom`: `additions`; `additions-or-range` lets a distance take a single range's first and
   last atoms). Else `struct.measurement.needs-atoms` ("A distance needs 2 atoms"). Why: a range has no order the person
-  chose.
+  chose; a residue pick is one point.
 - `.add-label`, `.add-orientation`, `.add-plane` take a target, the selection by default.
 - The same kind over the same atoms returns the existing one, `changed: false` (F-MEAS-2).
 - `.set-visibility`, `.remove` (with its atoms' selection cell), `.list` (`ref`, `label`, `kind`), `.set-options`

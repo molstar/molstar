@@ -15,7 +15,7 @@ import type { StructPlugin, Target } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
-import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
 beforeAll(async () => {
@@ -134,6 +134,91 @@ describe('the Selection panel (F-SEL-11)', () => {
     await plugin.api.representation.clearLayers({});
   });
 
+  it('an applied layer is a row: its target as the label, its color drawn as a swatch that opens a picker', async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await open();
+    button(section('color'), 'Apply').click();
+    await settle();
+    const row = section('color').querySelector<HTMLElement>('[data-layers] [data-id]')!;
+    expect(row.textContent).toContain('1CBS');
+    // the swatch is a drawn tile (a button), not a bare `data-swatch` span
+    expect(row.querySelector('[data-swatch]')).toBeNull();
+    const tile = row.querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!;
+    expect(tile.getAttribute('style')).toMatch(/--msui-tile-paint: #[0-9a-f]{6}/);
+    expect(row.querySelector('button[aria-label=Remove]')).not.toBeNull();
+    await plugin.api.representation.clearLayers({});
+  });
+
+  it('a pick in the row’s picker runs `representation.update-layer` with the color: one undo step, the row follows', async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await open();
+    button(section('color'), 'Apply').click();
+    await settle();
+    const rowOf = () => section('color').querySelector<HTMLElement>('[data-layers] [data-id]')!;
+    const steps = plugin.models.history.steps.value.length;
+    rowOf().querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!.click();
+    await settle();
+    document.querySelector<HTMLElement>('[role=dialog] [aria-label="229, 72, 77"]')!.click();
+    await settle();
+    const update = ran.filter((r) => r.id === 'representation.update-layer');
+    expect(update.map((r) => r.args)).toEqual([expect.objectContaining({ value: 0xe5484d })]);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect(rowOf().textContent).toContain('#e5484d');
+    expect(rowOf().querySelector('button[aria-haspopup=dialog]')!.getAttribute('style')).toMatch(/#e5484d/);
+    await plugin.api.representation.clearLayers({});
+  });
+
+  it('a transparency layer’s slider: a drag is one undo step (`update-layer` coalesced by the gesture)', async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await plugin.api.representation.addLayer({ target: 'selection', kind: 'transparency', value: 0.4 });
+    await open();
+    await settle();
+    const range = section('color').querySelector<HTMLInputElement>('[data-layers] input[type=range]')!;
+    expect(range.value).toBe('40');
+    const steps = plugin.models.history.steps.value.length;
+    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    for (const v of ['50', '60', '70']) {
+      range.value = v;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+      await settle();
+    }
+    window.dispatchEvent(new Event('pointerup'));
+    expect(
+      ran.filter((r) => r.id === 'representation.update-layer').map((r) => (r.args as { value: number }).value),
+    ).toEqual([0.5, 0.6, 0.7]);
+    // the next command ends the gesture's step: the three updates and the clear are two steps
+    await plugin.api.representation.clearLayers({});
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+  });
+
+  it('reorder runs `representation.move-layer` (the arrows on the grip); remove and Clear all are commands', async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await plugin.api.representation.addLayer({ target: 'selection', kind: 'color', value: 0xe5484d });
+    await plugin.api.selection.set({ target: 'A:20-25' });
+    await plugin.api.representation.addLayer({ target: 'selection', kind: 'transparency', value: 0.4 });
+    await plugin.api.selection.set({ target: 'A:10-25' });
+    await open();
+    await settle();
+    const rows = () => [...section('color').querySelectorAll<HTMLElement>('[data-layers] [data-id]')];
+    const [first, second] = rows().map((r) => r.dataset.id);
+    key(rows()[1].querySelector('[data-grip]')!, 'ArrowUp');
+    await settle();
+    expect(ran.filter((r) => r.id === 'representation.move-layer').map((r) => r.args)).toEqual([
+      { ref: second, to: 0 },
+    ]);
+    expect(rows().map((r) => r.dataset.id)).toEqual([second, first]);
+    rows()[0].querySelector<HTMLButtonElement>('button[aria-label=Remove]')!.click();
+    await settle();
+    expect(ran.filter((r) => r.id === 'representation.remove-layer').map((r) => r.args)).toEqual([{ ref: second }]);
+    expect(rows().length).toBe(1);
+    await plugin.api.representation.clearLayers({});
+  });
+
   it('F-MEAS-1 a section asked for opens (`view.show-section`); the others fold', async () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
@@ -141,7 +226,63 @@ describe('the Selection panel (F-SEL-11)', () => {
     const header = (id: string) => section(id).querySelector('[aria-expanded]') as HTMLElement;
     expect(header('measure').getAttribute('aria-expanded')).toBe('true');
     expect(header('color').getAttribute('aria-expanded')).toBe('false');
-    expect(section('measure').textContent).toContain('0 atoms picked');
+    expect(section('measure').textContent).toContain('Nothing picked yet');
+  });
+
+  it('Measure lists the picked parts in order (label, up, down, remove), says why a kind cannot be added, and offers the canvas', async () => {
+    await plugin.api.selection.set({ target: 'A:10', granularity: 'residue' });
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
+    await settle();
+    const rows = () => [...section('measure').querySelectorAll<HTMLElement>('[data-picked] .msui-row')].slice(1);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain('1. 1CBS');
+    // a kind is never greyed away from the canvas tool: the reason is shown, the canvas is the primary next step
+    expect(section('measure').textContent).toContain('A distance needs 2, 1 picked');
+    const canvas = button(section('measure'), 'Measure on the canvas');
+    expect(canvas.className).toMatch(/primary/);
+    await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
+    await plugin.api.selection.add({ target: 'A:30', granularity: 'residue' });
+    await settle();
+    expect(rows()).toHaveLength(3);
+    const labels = () => rows().map((r) => r.querySelector('[data-tip-part]')?.textContent);
+    const [a, b, c] = labels();
+    button(rows()[2], 'Move up').click();
+    await settle();
+    expect(ran.filter((r) => r.id === 'selection.move-addition').map((r) => r.args)).toEqual([{ index: 2, to: 1 }]);
+    expect(labels().map((l) => l?.replace(/^\d+\. /, ''))).toEqual([a, c, b].map((l) => l?.replace(/^\d+\. /, '')));
+    // three picks made it an angle (the kind follows the count): all three; a distance measures the last two
+    expect(rows().map((r) => r.textContent?.includes('measured'))).toEqual([true, true, true]);
+    [...section('measure').querySelectorAll<HTMLElement>('[role=radio]')]
+      .find((b) => b.textContent === 'Distance')!
+      .click();
+    await settle();
+    expect(rows().map((r) => r.textContent?.includes('measured'))).toEqual([false, true, true]);
+    const atoms = plugin.models.selection.summary.value.count.atoms;
+    button(rows()[0], 'Remove').click();
+    await settle();
+    expect(ran.some((r) => r.id === 'selection.remove-addition')).toBe(true);
+    expect(ran.some((r) => r.id === 'selection.remove')).toBe(false);
+    expect(rows()).toHaveLength(2);
+    // out of the picks only: what is selected stays
+    expect(plugin.models.selection.summary.value.count.atoms).toBe(atoms);
+    expect(button(rows()[0], 'Move up').hasAttribute('disabled')).toBe(true);
+  });
+
+  it('Measure on the canvas is one button: its variant follows the reason, the focus stays when it flips', async () => {
+    await plugin.api.selection.set({ target: 'A:10', granularity: 'residue' });
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
+    await settle();
+    const canvas = button(section('measure'), 'Measure on the canvas');
+    canvas.focus();
+    expect(canvas.className).toMatch(/primary/);
+    await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
+    await settle();
+    // two picked: a distance can be added, the button is the default one, the very same element, still focused
+    expect(button(section('measure'), 'Measure on the canvas')).toBe(canvas);
+    expect(canvas.className).not.toMatch(/primary/);
+    expect(document.activeElement).toBe(canvas);
   });
 
   it('the summary menu (…): its rows; Save as… opens the name row', async () => {

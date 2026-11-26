@@ -38,11 +38,13 @@
   }
 }
 
-/* The well: equal columns sharing the width, each at least its segment's content (a label is never cut). */
+/* The well: segments sharing the width equally, each at least its content (a label is never cut, styles §2); a strip
+   that does not fit wraps to a second row instead of overflowing the panel (`Select` is the choice when the options
+   are many). */
 .well {
-  display: grid;
-  grid-auto-columns: minmax(max-content, 1fr);
-  grid-auto-flow: column;
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--msui-space-1);
   padding: var(--msui-segmented-pad);
   border-radius: var(--msui-segmented-radius);
   background: var(--msui-surface-sunken);
@@ -53,11 +55,15 @@
 .segment {
   --msui-icon-size: var(--msui-segmented-icon);
 
+  /* Equal shares of a row, none narrower than its content: the wrapping is decided on that width. */
+  flex: 1 1 0;
+  /* A wrapped last row of one segment would stretch across the strip: at most half (its text still wins, min-width). */
+  max-width: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--msui-icon-gap);
-  min-width: var(--msui-segmented-height);
+  min-width: max-content;
   height: var(--msui-segmented-height);
   padding: 0 var(--msui-control-inset);
   /* Concentric with the well (styles §6). */
@@ -67,6 +73,7 @@
 
   /* Icons only: square at least, the icon centered. */
   [data-icons] > & {
+    min-width: var(--msui-segmented-height);
     padding: 0;
   }
 

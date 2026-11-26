@@ -12,6 +12,7 @@
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import { type LayerItem, LayerListModel } from '@molstar/ui/components/layer-row/layer-list-model';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import {
   type Granularity,
@@ -61,8 +62,8 @@ export interface SuperposeRow {
 
 export interface SelectionHost {
   readonly plugin: StructPlugin;
-  /** A command as the person's (`viewer.run`): its result goes to the status line. */
-  run(id: string, args?: object): Promise<StructResult>;
+  /** A command as the person's (`viewer.run`): its result goes to the status line; a gesture's runs are one step. */
+  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
 }
 
 /** The summary block: what is selected in Mol* words, a line per structure. */
@@ -189,7 +190,9 @@ export class SelectionPanelModel {
   /** The representation types the layer is on (none: every one): every registered type once read (`scene.read-node`). */
   readonly layerOn = new State(new ParamsFormModel(layerOnParams(ShowTypes)));
   /** The style layers on the selection's structures (on every current one with nothing selected). */
-  readonly layers: ReadonlyState<readonly { ref: Ref; kind: string; value: unknown; where: string }[]>;
+  readonly layers: ReadonlyState<readonly LayerItem[]>;
+  /** The layers as a list to edit in place (`@molstar/ui`'s layer row): every change a command (viewer › Selection). */
+  readonly layerList: LayerListModel;
 
   // Show as; Make a component
   readonly showType = new State<string>('ball-and-stick');
@@ -205,6 +208,12 @@ export class SelectionPanelModel {
   readonly measureOptions: ParamsFormModel<typeof MeasureOptionParams>;
   /** The atoms picked for a measurement: the selection's additions, in the order added (F-SEL-12). */
   readonly picked: ReadonlyState<number>;
+  /** The picked parts, in order, each with its words (what a measurement takes, F-SEL-12); the last ones are measured. */
+  readonly pickedParts: ReadonlyState<
+    readonly { readonly index: number; readonly label: string; readonly measured: boolean }[]
+  >;
+  /** Why the kind picked cannot be added yet ("An angle needs 3, 1 picked"); none when it can. */
+  readonly measureWhy: ReadonlyState<string | undefined>;
   /** The measurements made (the scene's), newest last. */
   readonly measurements: ReadonlyState<readonly { ref: Ref; label: string }[]>;
 
@@ -261,6 +270,22 @@ export class SelectionPanelModel {
           : { text: 'Click atoms or residues, or type a target (⌘K).', selectOnCanvas: false },
     );
     this.picked = derive(selection.additions, (a) => a.length);
+    // the last n picks are what the kind picked measures (a geometric kind: its count)
+    this.pickedParts = derive([selection.additions, this.measureKind], (_, kind) => {
+      const loci = selection.additionLoci();
+      const need = byAtoms(kind) ? MeasureKinds.find((k) => k[0] === kind)![2] : 0;
+      return loci.map((a, i) => ({
+        index: i,
+        label: `${label(a.ref)} ${selection.addressOf(a.loci, 4) ?? 'part'}`,
+        measured: i >= loci.length - need && loci.length >= need,
+      }));
+    });
+    this.measureWhy = derive([this.picked, this.measureKind], (n, kind) => {
+      const need = MeasureKinds.find((k) => k[0] === kind)![2];
+      return byAtoms(kind) && n < need
+        ? `${kind === 'angle' ? 'An' : 'A'} ${kind} needs ${need}, ${n} picked`
+        : undefined;
+    });
     const empty = derive(selection.summary, (s) => s.count.atoms === 0);
     // every structure loaded (`scene.current` narrows to the selection's while there is one)
     const loaded = derive(scene.roots, (roots) => roots.filter((n) => n.kind === 'structure').map((n) => n.id));
@@ -305,7 +330,7 @@ export class SelectionPanelModel {
       this.#off.push(() => x.unsubscribe());
     };
     sub(where, (refs: readonly Ref[]) => layerLists.set(looks ? refs.map((r) => looks.layers(r)) : []));
-    const flat = new State<readonly { ref: Ref; kind: string; value: unknown; where: string }[]>([]);
+    const flat = new State<readonly LayerItem[]>([]);
     let subs: (() => void)[] = [];
     const read = () =>
       flat.set(
@@ -317,6 +342,8 @@ export class SelectionPanelModel {
               value: l.value,
               // the layer's own words (its atoms as an address, plugin › Themes › Layers)
               where: `${label(l.structure)} ${l.where}`,
+              // layers are ordered per structure
+              group: l.structure,
             }),
           ),
         ),
@@ -330,6 +357,12 @@ export class SelectionPanelModel {
       for (const s of subs) s();
     });
     this.layers = flat.asReadonly;
+    this.layerList = new LayerListModel(this.layers, {
+      update: (ref, value, gesture) => void this.#run('representation.update-layer', { ref, value }, gesture),
+      move: (ref, to) => void this.#run('representation.move-layer', { ref, to }),
+      remove: (ref) => void this.removeLayer(ref),
+      clear: () => void this.clearLayers(),
+    });
     this.superposeRows = derive(
       [selection.byStructure, loaded, this.method, this.reference],
       (by, current, method, picked) => {
@@ -420,8 +453,8 @@ export class SelectionPanelModel {
     return this.#label(ref);
   }
 
-  #run(id: string, args: object = {}) {
-    return this.#host.run(id, args);
+  #run(id: string, args: object = {}, gesture?: string) {
+    return this.#host.run(id, args, gesture ? { gesture } : undefined);
   }
 
   // --- The summary ------------------------------------------------------------------------------------------------
@@ -625,6 +658,10 @@ export class SelectionPanelModel {
   }
 
   measure = () => this.#run('measurement.add', { kind: this.measureKind.value });
+  /** A picked part out of the picks only: what is selected stays (`selection.remove-addition`). */
+  removePick = (index: number) => this.#run('selection.remove-addition', { index });
+  /** A picked part one place up or down: the last ones are measured, in order (`selection.move-addition`). */
+  movePick = (index: number, to: number) => this.#run('selection.move-addition', { index, to });
   /** The Measure tool on the canvas (`tool.set`), at the kind picked. */
   measureOnCanvas = () => this.#run('tool.set', { tool: 'measure', args: { kind: this.measureKind.value } });
   removeMeasurement = (ref: Ref) => this.#run('measurement.remove', { ref });

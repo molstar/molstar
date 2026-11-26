@@ -18,12 +18,12 @@ import { defaultPlugin, load1cbs } from './fixture.js';
 
 let plugin: StructPlugin;
 const runs: { id: string; args: object }[] = [];
-const run = (id: string, args: object = {}): Promise<StructResult> => {
+const run = (id: string, args: object = {}, options?: { gesture?: string }): Promise<StructResult> => {
   runs.push({ id, args });
   return (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<StructResult> }).run(
     id,
     args,
-    { origin: 'person' },
+    { origin: 'person', ...options },
   );
 };
 let model: SelectionPanelModel;
@@ -206,6 +206,93 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     model.measureOptions.set('distanceUnitLabel', 'nm');
     await plugin.settle();
     expect(runs.at(-1)).toEqual({ id: 'measurement.set-options', args: { values: { distanceUnitLabel: 'nm' } } });
+    await plugin.api.representation.clearLayers({});
+  });
+
+  it('the layer list edits in place through the commands: update with a gesture is one step, move reorders, remove', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await model.applyLayer();
+    await plugin.api.selection.set({ target: 'A:20-25' });
+    model.layerKind.set('transparency');
+    await model.applyLayer();
+    await plugin.api.selection.set({ target: 'A:10-25' });
+    await plugin.settle();
+    const [color, transparency] = model.layers.value;
+    expect([color.kind, transparency.kind]).toEqual(['color', 'transparency']);
+    expect(color.group).toBe(transparency.group);
+    const steps = plugin.models.history.steps.value.length;
+    model.layerList.beginGesture();
+    model.layerList.setAmount(transparency.ref, 0.6);
+    await plugin.settle();
+    model.layerList.setAmount(transparency.ref, 0.8);
+    await plugin.settle();
+    model.layerList.endGesture();
+    expect(runs.filter((r) => r.id === 'representation.update-layer').map((r) => r.args)).toEqual([
+      { ref: transparency.ref, value: 0.6 },
+      { ref: transparency.ref, value: 0.8 },
+    ]);
+    expect(model.layers.value[1].value).toBe(0.8);
+    model.layerList.move(transparency.ref, 0);
+    await plugin.settle();
+    expect(runs.at(-1)).toEqual({ id: 'representation.move-layer', args: { ref: transparency.ref, to: 0 } });
+    expect(model.layers.value.map((l) => l.ref)).toEqual([transparency.ref, color.ref]);
+    // the gesture's two updates and the move: two steps
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+    model.layerList.remove(color.ref);
+    await plugin.settle();
+    expect(model.layers.value.map((l) => l.ref)).toEqual([transparency.ref]);
+    model.layerKind.set('color');
+    await plugin.api.representation.clearLayers({});
+  });
+
+  it('Measure’s picks: listed in order with their words, moved and removed by command; residue to residue is a distance', async () => {
+    await plugin.api.selection.set({ target: 'A:10', granularity: 'residue' });
+    expect(model.measureWhy.value).toBe('A distance needs 2, 1 picked');
+    model.measureKind.set('angle');
+    expect(model.measureWhy.value).toBe('An angle needs 3, 1 picked');
+    await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
+    await plugin.api.selection.add({ target: 'A:30', granularity: 'residue' });
+    expect(model.measureWhy.value).toBeUndefined();
+    const words = () => model.pickedParts.value.map((p) => p.label);
+    expect(words()).toHaveLength(3);
+    expect(words().every((w) => w.startsWith('1CBS '))).toBe(true);
+    const [a, b, c] = words();
+    await model.movePick(2, 0);
+    expect(words()).toEqual([c, a, b]);
+    expect(runs.at(-1)).toEqual({ id: 'selection.move-addition', args: { index: 2, to: 0 } });
+    // the kind follows the count (3: angle, measuring all three); a distance measures the last two
+    expect(model.pickedParts.value.map((p) => p.measured)).toEqual([true, true, true]);
+    model.measureKind.set('distance');
+    expect(model.pickedParts.value.map((p) => p.measured)).toEqual([false, true, true]);
+    const atoms = plugin.models.selection.summary.value.count.atoms;
+    await model.removePick(0);
+    expect(words()).toEqual([a, b]);
+    expect(runs.at(-1)).toEqual({ id: 'selection.remove-addition', args: { index: 0 } });
+    expect(plugin.models.selection.summary.value.count.atoms).toBe(atoms);
+    model.measureKind.set('distance');
+    // two residues, no atoms: the distance between their centers (v5)
+    const r = await model.measure();
+    expect(r.ok, r.message).toBe(true);
+    await plugin.settle();
+    expect(model.measurements.value.map((m) => m.label)).toHaveLength(1);
+    await model.removeMeasurement(model.measurements.value[0].ref);
+  });
+
+  it('a gesture ends when another command runs: two gestures with their own ids are two steps, never merged', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    model.layerKind.set('transparency');
+    await model.applyLayer();
+    await plugin.settle();
+    const [layer] = model.layers.value;
+    const steps = plugin.models.history.steps.value.length;
+    for (const gesture of ['one', 'two']) {
+      await run('representation.update-layer', { ref: layer.ref, value: gesture === 'one' ? 0.2 : 0.7 }, { gesture });
+      await run('representation.update-layer', { ref: layer.ref, value: gesture === 'one' ? 0.3 : 0.8 }, { gesture });
+    }
+    // closed by a command with no gesture
+    await run('selection.clear');
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+    model.layerKind.set('color');
     await plugin.api.representation.clearLayers({});
   });
 

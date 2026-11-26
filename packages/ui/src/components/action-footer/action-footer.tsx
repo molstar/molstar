@@ -89,7 +89,7 @@ export function ActionFooter(props: ActionFooterProps) {
       {props.info !== undefined ? <span class={classes.info}>{props.info}</span> : null}
       {props.secondary ? (
         <button type="button" class={classes.secondary} disabled={busy} onClick={() => props.secondary?.onClick()}>
-          <span>{props.secondary.label}</span>
+          <span class={classes.secondaryLabel}>{props.secondary.label}</span>
         </button>
       ) : null}
       {props.onApply ? (

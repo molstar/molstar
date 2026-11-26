@@ -216,6 +216,12 @@
   & .stack {
     flex-grow: 0;
   }
+
+  /* A strip (a `Segmented`, a `Swatches`: `data-strip`) is a block too: at the inset, as the forms and rows around it,
+     so a section's strips, forms and footer share one left edge (styles §8.3). */
+  & > [data-strip] {
+    padding-inline: var(--msui-inner);
+  }
 }
 
 /* Tools for the whole view: a row high, its text at the inset (the surface pad is the body's). */

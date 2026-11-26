@@ -212,8 +212,9 @@ describe('measurements', () => {
     await p.run('measurement.set-options', { values: { distanceUnitLabel: 'Å' } });
   });
 
-  it('a point that names a residue, not an atom, needs atoms', async () => {
-    await expect(p.run('measurement.add-distance', { a: 'A:1', b: 'A:2.CA' })).rejects.toMatchObject({
+  it('a point that names a residue is a point (its center, as v5); a missing point still needs atoms', async () => {
+    expect((await p.run('measurement.add-distance', { a: 'A:1', b: 'A:2' })).changed).toBe(true);
+    await expect(p.run('measurement.add-distance', { a: 'A:1' })).rejects.toMatchObject({
       code: 'struct.measurement.needs-atoms',
     });
   });

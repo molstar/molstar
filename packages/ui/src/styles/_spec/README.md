@@ -262,15 +262,18 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **Text on one column**, the view's padding plus a block's own (`--msui-inner`): 6 + 8 = 14. The header pads its start
   by the same sum; each block in the body (a section's header, a form, a list's rows, `ViewToolbar`, `ViewEmpty`,
   `ViewError`, `ViewHeading`) pads `--msui-inner` inside the body's padding; any other block (a strip under its caption,
-  a caption, a plot, a preview), in a body or a section's well, takes `.msui-block`, which pads the same. A view never
-  pads its own content again. **A slot that takes another's content** (a section's body, a popover, the command menu's
-  own form) pads as the view does, never zero, so a form or a row lands on the column and a `.msui-block` with it; a
-  block that pads nothing (a bare strip) is the one mistake left, and it shows as a block left of the column. Why: the
-  container owns the column; a slot that leaves it to its content puts the content on its edge. A field at either end of
-  a `ViewToolbar` (a search) is the exception: it pads its own text, so its box sits at the block edge, in line with the
-  sections' wells, and its text still lands on the column; so does a labelled button at its start (its icon on the
-  column, over the rows' icons). It is the toolbar's direct child, never wrapped (the toolbar stretches it): a wrapper
-  hides it from the rule and puts its box on the column, its text a step right of it.
+  a caption, a plot, a preview), in a body or a section's well, takes `.msui-block`, which pads the same; a strip
+  (`Segmented`, `Swatches`: `data-strip` on its root) that is a direct child of a `ViewStack` or a section's body gets
+  it from the container, so a section's strips, forms and footer share one left edge. A strip that does not fit wraps to
+  a second row (`Segmented`), never overflows. A view never pads its own content again. **A slot that takes another's
+  content** (a section's body, a popover, the command menu's own form) pads as the view does, never zero, so a form or a
+  row lands on the column and a `.msui-block` with it; a block that pads nothing (a bare strip) is the one mistake left,
+  and it shows as a block left of the column. Why: the container owns the column; a slot that leaves it to its content
+  puts the content on its edge. A field at either end of a `ViewToolbar` (a search) is the exception: it pads its own
+  text, so its box sits at the block edge, in line with the sections' wells, and its text still lands on the column; so
+  does a labelled button at its start (its icon on the column, over the rows' icons). It is the toolbar's direct child,
+  never wrapped (the toolbar stretches it): a wrapper hides it from the rule and puts its box on the column, its text a
+  step right of it.
 - **Trailing controls end on one column**, a unit inside the text column's mirror (18 from the right edge): where a
   field's chevron ends (the view's padding, the form's `--msui-inner`, the unit a field keeps after its chevron: 6 + 8 +
   4). The header pads its end by the same 14 and a sm icon button's 12 icon sits 4 inside it; an `Expandable`'s chevron:

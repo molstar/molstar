@@ -342,19 +342,29 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations":
     every registered type, read once from a representation's form by `scene.read-node`; none: All); Reset (v5's Reset
     color, Reset material) the kind's `clear`. Below, the layers of the selection's structures (every current one with
-    nothing selected): swatch, where, value, Remove (`representation.remove-layer`), Clear all
-    (`representation.clear-layers` per structure, one group: one step). A layer keeps each structure's own part of the
-    selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
+    nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec; `SelectionPanelModel.layerList`): each row's
+    value is its picture or control and edits in place: a pick in the swatch's picker or a change of an amount runs
+    `representation.update-layer { ref, value }` (a drag one gesture, one step: `viewer.run`'s `gesture`, a text unique
+    to the press that ends when another command runs, no `endGesture`; the command coalesces), the grip's drag or arrows
+    `representation.move-layer { ref, to }` (the place among the structure's layers), Remove always shown
+    (`representation.remove-layer`), Clear all (`representation.clear-layers` per structure, one group: one step). A
+    layer keeps each structure's own part of the selection and says where it is (plugin › Themes › Layers). The wiggle
+    layer (v5's) is the looks lane's.
   - **Show as**: the common types (Scene's strip), Add (beside the others) or Replace (`replace: true`: the others go);
     `representation.set { target: 'selection', type }`.
   - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
     `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
     shown as the type).
-  - **Measure and label**: the atoms picked (the selection's additions, in the order added, F-SEL-12), the kinds
-    (Distance, Angle, Dihedral, Label, Orientation, Plane; a geometric one greyed with "A distance needs 2 atoms, 1
-    picked", EC-90), the kind following the count; Add `measurement.add { kind }`; the options (distance unit, text
-    color: each change one `measurement.set-options`); **Measure on the canvas** turns the measure tool on at the kind
-    (`tool.set`); the measurements made (the scene's) with Remove.
+  - **Measure and label**: the parts picked (the selection's additions, in the order added, F-SEL-12) as rows, each its
+    words (structure and address), up, down (`selection.move-addition { index, to }`) and Remove
+    (`selection.remove-addition`: out of the picks only, the selection unchanged), the last ones the kind picked
+    measures (its count, as the engine takes them) marked "measured"; the kinds (Distance, Angle, Dihedral, Label,
+    Orientation, Plane), always selectable, the one picked saying why it cannot be added yet in a line ("An angle needs
+    3, 1 picked", EC-90: not greyed, since the canvas tool takes any kind with none picked); the kind follows the count;
+    a part is a point at its center (a residue pick measures as v5 does: `measurement.add` takes any part). **Measure on
+    the canvas** (`tool.set`, at the kind) is a button in the body, primary while Add is greyed (the next step); Add
+    `measurement.add { kind }`; the options (distance unit, text color: each change one `measurement.set-options`); the
+    measurements made (the scene's) with Remove.
   - **Clipping**: Clip to it (`clipping.add` of the selection) or Keep it whole in the newest cut
     (`clipping.keep-whole`; none: "Add a cut first"); the cuts (`clipping.list`) with Remove.
   - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), C-alpha trace or all atoms

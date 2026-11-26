@@ -71,11 +71,19 @@ describe('measurement.add', () => {
     expect(r).toMatchObject({ ok: false, code: 'invalid', field: 'targets' });
     expect(r.message).toBe('A angle needs 3 atoms, 2 given');
     expect(r.detail?.code).toBe('struct.measurement.needs-atoms');
-    // a residue where an atom goes
-    await expect(p.run('measurement.add', { kind: 'distance', targets: ['A:1', 'A:2.CA'] })).rejects.toMatchObject({
-      code: 'struct.measurement.needs-atoms',
-    });
     expect(await kinds()).toEqual([]);
+  });
+
+  it('a part is a point (v5: the center of a residue): residue to residue, and the residues added to the selection', async () => {
+    const r = await p.run('measurement.add', { kind: 'distance', targets: ['A:1', 'A:2'] });
+    expect(r.changed).toBe(true);
+    expect(await kinds()).toEqual(['distance']);
+    // without points: the last two additions, a residue each
+    await p.run('selection.set', { target: 'A:10' });
+    await p.run('selection.add', { target: 'A:20' });
+    const again = await p.run('measurement.add', { kind: 'distance' });
+    expect(again.changed).toBe(true);
+    expect(await kinds()).toEqual(['distance', 'distance']);
   });
 
   it('undo of an added measurement removes it; redo brings it back', async () => {
