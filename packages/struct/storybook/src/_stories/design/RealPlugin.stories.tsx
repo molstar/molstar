@@ -22,7 +22,7 @@ type Story = StoryObj;
 
 const RealPluginNotes = [
   "check: the plugin is `createStructPlugin` over `DefaultStructPluginSpec()`; its canvas is attached to the stage by a DOM canvas host made in `support/real-plugin.ts` (the viewer's DOM ports are slice 2), its assets a fixture manager over `data/examples`, its clock the animation frame.",
-  'check: every load below is the command `data.load-url` on `fixture:<name>`, origin `host`, judged by the read policy (`config.security`: `fixture:` and the listed hosts only; none here); the strip under the stage lists each run.',
+  'check: every load below is the command `data.load-url` on `fixture:<name>`, origin `host`, judged by the read policy (`config.security`: the app's, any public host, plus `fixture:`); the strip under the stage lists each run.',
   'gap: see `FakePluginGaps` in `support/real-plugin.ts` (each member of the fake plugin the real one lacks), checked by `real-plugin.test.ts`.',
 ];
 

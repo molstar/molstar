@@ -27,8 +27,7 @@ import {
   type StructView,
 } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec, readLink } from '@molstar/struct-plugin/default';
-// the tests' policy: `/testing` reads files (Node), so the story takes it from its module
-import { testSecurityDefaults } from '@molstar/struct-plugin/security/policy';
+import { appSecurityDefaults } from '@molstar/struct-plugin/security/policy';
 import { domCanvasHost, domMediaPort, frameClock } from '@molstar/struct-viewer';
 
 // --- The fixture set (the repository's files) ---
@@ -99,24 +98,25 @@ export const servedAssets: AssetManagerProvider = () => ({ manager: new ServedFi
 // --- The read policy ---
 
 /**
- * The stories' read policy (`config.security`), the same for every origin (the host's own loads and what a MolViewSpec
- * file names): the schemes `fixture:`, `https:` and `data:` only, `https:` of the listed hosts only, redirects refused
- * (as the tests' defaults: a listed host redirecting elsewhere is not followed). `data:` for a story's inline audio (the
- * Audio story's narration), within the policy's `dataUrlMaxBytes`; no `blob:`. The one place the Storybook reaches the
- * network is the MolViewSpec stories (their hosts listed with them).
+ * The stories' read policy (`config.security`): the app's (plugin › Security › Defaults: any public host for every
+ * origin, the private network for `person` and `host` only), plus `fixture:` (the files the Storybook serves). With
+ * `hosts`, `url`, `file` and `link` origins read those only, as an embedding that wants a list.
  */
-export function storyPolicyDefaults(hosts: readonly string[] = []) {
-  const base = testSecurityDefaults({ hosts });
+export function storyPolicyDefaults(hosts?: readonly string[]) {
+  const base = appSecurityDefaults();
   return Object.fromEntries(
-    Object.entries(base).map(([origin, p]) => [
-      origin,
-      { ...p, schemes: ['https:', 'fixture:', 'data:'], redirect: 'error' } satisfies StructSecurityPolicy,
-    ]),
+    Object.entries(base).map(([origin, p]) => {
+      const listed = hosts && origin !== 'person' && origin !== 'host';
+      return [
+        origin,
+        { ...p, schemes: [...p.schemes, 'fixture:'], ...(listed ? { hosts } : {}) } satisfies StructSecurityPolicy,
+      ];
+    }),
   ) as unknown as typeof base;
 }
 
-export function storySecurity(hosts: readonly string[] = []): StructPluginConfigPatch {
-  return { security: { host: 'embedded', embedded: storyPolicyDefaults(hosts) } };
+export function storySecurity(hosts?: readonly string[]): StructPluginConfigPatch {
+  return { security: { host: 'app', app: storyPolicyDefaults(hosts) } };
 }
 
 // --- The plugin ---
@@ -124,7 +124,7 @@ export function storySecurity(hosts: readonly string[] = []): StructPluginConfig
 export interface RealPluginOptions {
   /** The stage the canvas fills; none: no view (the headless twin). */
   readonly stage?: HTMLElement;
-  /** The hosts the plugin may read over the network (the MolViewSpec stories'); none: fixtures only. */
+  /** The hosts `url`, `file` and `link` origins may read (the MolViewSpec stories'); none: any public host. */
   readonly hosts?: readonly string[];
   /** The ports a twin swaps: the tests' fixture assets and manual clock. */
   readonly assets?: AssetManagerProvider;

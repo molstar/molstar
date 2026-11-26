@@ -26,6 +26,8 @@ describe('the app', () => {
 
   it('composes the default plugin, the page ports and the default viewer; embedded by the URL only', () => {
     expect(appPluginSpec().features.map((f) => f.id)).toContain('snapshots');
+    // the app's read policy: any public host for every origin (plugin › Security › Defaults)
+    expect(appPluginSpec().config).toMatchObject({ security: { host: 'app' } });
     expect(appPorts()).toMatchObject({ persistKey: 'struct-viewer' });
     expect(appViewerSpec(readUrlOptions('')).layout?.mode).toBe('auto');
     expect(appViewerSpec(readUrlOptions('?embedded=1')).layout?.mode).toBe('embedded');
@@ -42,6 +44,7 @@ describe('the app', () => {
     const sub = plugin.events.command.subscribe((e) => runs.push({ id: e.id, origin: e.origin }));
     try {
       expect(el.querySelector('[data-struct-viewer]')).toBeTruthy();
+      expect(plugin.config.security.host).toBe('app');
       expect(await loaded).toBe(true);
       expect(runs).toContainEqual({ id: 'data.load-entry', origin: 'url' });
     } finally {

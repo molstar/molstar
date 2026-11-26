@@ -46,6 +46,8 @@ export interface ReadContext {
   readonly root?: string;
   /** `config.security.dataUrlMaxBytes`: 16 MB. */
   readonly dataUrlMaxBytes?: number;
+  /** Where the defaults in force are configured (`config.security.app`): what a refusal names as the option. */
+  readonly policyPath?: string;
 }
 
 /** What a read is allowed with: the location resolved and what the manager is told on every read. */
@@ -105,31 +107,38 @@ const trusted = (o: ReadOrigin) => o === 'person' || o === 'host';
 /**
  * The app's (`config.security.app`): any public host for every origin (reading public data without credentials is what
  * the app is for), the private network only for what the person typed or the host asked, one prompt for a file's
- * unknown hosts, 1 GB and 10 min a read.
+ * unknown hosts (with a list), 1 GB and 10 min a read.
  */
 export function appSecurityDefaults(): HostSecurityDefaults {
   return byOrigin((o) => policy({ privateNetwork: trusted(o) ? 'allow' : 'refuse' }));
 }
 
 /**
- * An embedding's (`config.security.embedded`): `url`, `file` and `link` origins read the host's list, else the page's
- * own host; nothing asked; 512 MB and 5 min a read.
+ * The hosts `url`, `file` and `link` origins read when an embedding wants a list: `hosts`, else the page's own host
+ * (`page`); neither, any (undefined).
+ */
+function embeddingList(options: { hosts?: readonly string[]; page?: string }): readonly string[] | undefined {
+  if (options.hosts) return options.hosts;
+  if (!options.page) return undefined;
+  try {
+    return [new URL(options.page).host];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * An embedding's (`config.security.embedded`): as the app's, any public host for every origin and the private network
+ * only for `person` and `host`; an embedding that wants a list gives `hosts` (or `page`, its own host) and `url`,
+ * `file` and `link` origins read those only; nothing asked; 512 MB and 5 min a read.
  */
 export function embeddedSecurityDefaults(
   options: { hosts?: readonly string[]; page?: string } = {},
 ): HostSecurityDefaults {
-  let pageHost: string[] = [];
-  if (options.page) {
-    try {
-      pageHost = [new URL(options.page).host];
-    } catch {
-      pageHost = [];
-    }
-  }
-  const listed = options.hosts ?? pageHost;
+  const listed = embeddingList(options);
   return byOrigin((o) =>
     policy({
-      hosts: trusted(o) ? 'any' : listed,
+      hosts: trusted(o) || !listed ? 'any' : listed,
       privateNetwork: trusted(o) ? 'allow' : 'refuse',
       unknownHosts: 'refuse',
       maxBytes: 512 * MB,
@@ -275,6 +284,17 @@ function redirectFor(p: StructSecurityPolicy): 'follow' | 'error' {
 }
 
 /**
+ * What would allow a refused host, named in the refusal (plugin › Security › Options): the origin's `hosts` listing
+ * it, or `'any'`; a file's `unknownHosts: 'allow'`; the private network's `privateNetwork: 'allow'`.
+ */
+function allowIt(origin: ReadOrigin, host: string, why: 'host' | 'private', context: ReadContext): string {
+  const at = `${context.policyPath ?? 'config.security.<defaults>'}.${origin}`;
+  if (why === 'private') return ` (allowed by listing ${host} in ${at}.hosts, or ${at}.privateNetwork: 'allow')`;
+  const unknown = origin === 'file' ? `, or ${at}.unknownHosts: 'allow'` : '';
+  return ` (allowed by listing ${host} in ${at}.hosts, or ${at}.hosts: 'any'${unknown})`;
+}
+
+/**
  * Judges one read: `location` read by `origin` under `defaults`. `blobs` are the `blob:` locations the plugin made (a
  * dropped file); `archives` the `arcp:` archives the plugin opened (an `.mvsx`'s entries, read as the file's);
  * `scope.allowedHosts` the hosts the person allowed for this open.
@@ -330,12 +350,18 @@ export function judgeRead(
   // a relative location is the page's own: the base was chosen by the host. The private network first: it is never
   // the person's to allow from a file's prompt, only the host's to list
   if (!relative && !listed && p.privateNetwork === 'refuse' && isPrivateNetwork(url))
-    return refuse('struct.security.location-refused', `${url.host} is on the private network`);
+    return refuse(
+      'struct.security.location-refused',
+      `${url.host} is on the private network${allowIt(origin, url.host, 'private', context)}`,
+    );
   if (!relative && p.hosts !== 'any' && !listed && !options.allowedHosts?.has(url.host)) {
     if (p.unknownHosts === 'ask' && origin === 'file')
       return refuse('struct.security.host-unconfirmed', `the host ${url.host} is not confirmed`, url.host);
     if (p.unknownHosts !== 'allow' || origin !== 'file')
-      return refuse('struct.security.location-refused', `the host ${url.host} is not allowed`);
+      return refuse(
+        'struct.security.location-refused',
+        `the host ${url.host} is not allowed${allowIt(origin, url.host, 'host', context)}`,
+      );
   }
   return grant(checked.url);
 }

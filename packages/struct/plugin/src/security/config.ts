@@ -68,6 +68,7 @@ export function securityInForce(config: SecurityConfig['security']): {
       ...(config.base !== undefined ? { base: config.base } : {}),
       ...(config.root !== undefined ? { root: config.root } : {}),
       dataUrlMaxBytes: config.dataUrlMaxBytes,
+      policyPath: `config.security.${config.host}`,
     },
   };
 }

@@ -11,6 +11,7 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import type { LoadResult, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { entryLocation } from '@molstar/struct-plugin/load/entries';
+import { embeddedSecurityDefaults } from '@molstar/struct-plugin/security/policy';
 import { ccp4Map, densityServerCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { HomeModel, type HomeWell } from '../views/home/home-model.js';
 
@@ -204,5 +205,31 @@ describe('the other wells', () => {
     expect(r?.ok).toBe(true);
     expect(recorded.reads.length).toBe(from);
     expect(plugin.models.scene.roots.value.map((n) => n.kind)).toContain('structure');
+  });
+});
+
+describe("Home's density download is the person's: judged as origin person", () => {
+  it('reads where an embedding lists nothing for url, file and link; the run says person', async () => {
+    const port = recordingAssets(serve);
+    // an embedding that wants a list, and lists nothing: only a person's and the host's reads go out
+    const strict = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      assets: port,
+      config: { security: { host: 'embedded', embedded: embeddedSecurityDefaults({ hosts: [] }) } },
+    });
+    const model = new HomeModel({ plugin: strict, shows: () => false, openScene: () => {} });
+    const origins: string[] = [];
+    const sub = strict.events.command.subscribe((e) => origins.push(`${e.id} ${e.origin}`));
+    try {
+      const r = await model.wells.value.find((w) => w.action.command === 'data.load-volume')!.run();
+      expect(r?.ok).toBe(true);
+      expect(port.reads[0]).toBe('https://www.ebi.ac.uk/pdbe/coordinates/files/1tqn.ccp4');
+      expect(origins).toContain('data.load-volume person');
+    } finally {
+      sub.unsubscribe();
+      model.dispose();
+      await strict.dispose();
+    }
   });
 });

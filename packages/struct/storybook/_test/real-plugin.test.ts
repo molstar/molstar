@@ -48,9 +48,11 @@ describe('the real plugin of the stories', () => {
     expect(runs.every((r) => r.ok && r.origin === 'host')).toBe(true);
   });
 
-  it('refuses what is not a fixture or a listed host: the network is never reached', async () => {
+  it("reads any public host on the app's policy; the twin's fixture port never reaches the network", async () => {
     const r = await real.plugin.api.data.loadUrl({ url: 'https://www.ebi.ac.uk/pdbe/entry-files/download/1cbs.bcif' });
+    // judged allowed (a person's read), then failed by the fixture port: not a refusal of the policy
     expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).not.toContain('struct.security');
     const fixture = await real.plugin.api.data.loadUrl({ url: 'fixture:missing.cif' });
     expect(fixture.ok).toBe(false);
   });
@@ -159,8 +161,8 @@ describe("the fake plugin's gaps", () => {
 });
 
 describe("the stories' read policy", () => {
-  const defaults = storyPolicyDefaults(['www.ebi.ac.uk']);
-  const judge = (location: string, origin: ReadOrigin = 'file') => judgeRead(location, origin, defaults);
+  const judge = (location: string, origin: ReadOrigin = 'file', hosts?: readonly string[]) =>
+    judgeRead(location, origin, storyPolicyDefaults(hosts));
 
   it('refuses a fixture location outside the set (the policy names no host for `fixture:`): the manager fails it', async () => {
     const manager = new ServedFixtureAssets();
@@ -171,17 +173,21 @@ describe("the stories' read policy", () => {
     }
   });
 
-  it('allows a listed host, a fixture and a data URI, and refuses the rest', () => {
-    for (const origin of ['person', 'host', 'file', 'link'] as const) {
-      const ok = judge('https://www.ebi.ac.uk/pdbe/entry-files/download/1cbs.bcif', origin);
-      expect(ok.allowed).toBe(true);
-      // a redirect is refused: the grant says `error`, so a listed host cannot send the read elsewhere
-      expect((ok as { redirect: string }).redirect).toBe('error');
+  it("the app's, plus fixtures: any public host and a data URI for every origin, the private network from a person only", () => {
+    for (const origin of ['person', 'host', 'url', 'file', 'link'] as const) {
+      expect(judge('https://www.ebi.ac.uk/pdbe/densities/x-ray/1tqn/cell?detail=3', origin).allowed, origin).toBe(true);
       expect(judge('fixture:1crn.cif', origin).allowed).toBe(true);
+      expect(judge('data:audio/mpeg;base64,AAAA', origin).allowed).toBe(true);
+      expect(judge('https://192.168.0.1/x.cif', origin).allowed).toBe(origin === 'person' || origin === 'host');
     }
-    expect(judge('https://example.org/x.cif').allowed).toBe(false);
-    // `data:` for a story's inline audio, within the policy's bound; never `blob:`
-    expect(judge('data:audio/mpeg;base64,AAAA').allowed).toBe(true);
+    // never a blob the plugin did not make
     expect(judge('blob:https://www.ebi.ac.uk/1234').allowed).toBe(false);
+  });
+
+  it("with hosts (the MolViewSpec stories'), a file's reads are listed; a person's are not", () => {
+    const hosts = ['www.ebi.ac.uk'];
+    expect(judge('https://www.ebi.ac.uk/x.cif', 'file', hosts).allowed).toBe(true);
+    expect(judge('https://example.org/x.cif', 'file', hosts).allowed).toBe(false);
+    expect(judge('https://example.org/x.cif', 'person', hosts).allowed).toBe(true);
   });
 });

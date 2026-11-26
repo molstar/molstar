@@ -26,9 +26,9 @@ import {
 } from '@molstar/struct-viewer';
 import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 
-/** The app's plugin spec: the default one. */
+/** The app's plugin spec: the default one, on the app's read policy (plugin › Security › Defaults: `app`). */
 export function appPluginSpec(): StructPluginSpec {
-  return DefaultStructPluginSpec();
+  return { ...DefaultStructPluginSpec(), config: { security: { host: 'app' } } };
 }
 
 /** The app's ports: the page's, and its persistence key (the layout and the preferences are the app's to keep). */

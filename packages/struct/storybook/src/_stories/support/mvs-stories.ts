@@ -11,7 +11,7 @@
 import { Stories } from '@molstar/mvs-stories-example/stories';
 
 /**
- * The hosts the stories read over the network (the one place the Storybook reaches it): the structures (PDBe), and the
+ * The hosts the stories read over the network (their file's reads listed to these): the structures (PDBe), and the
  * audio files of the stories that play sound (the repository's raw files). `mvs-stories.test.ts` checks that every
  * location a story's nodes read is on one of them.
  */
