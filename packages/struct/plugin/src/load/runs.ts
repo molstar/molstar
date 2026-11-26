@@ -48,6 +48,7 @@ function loadContext(h: LoadHost, signal: AbortSignal, options: StructRunOptions
     scene: ctx.models.scene,
     signal,
     options,
+    extensions: ctx.extensions,
   };
 }
 

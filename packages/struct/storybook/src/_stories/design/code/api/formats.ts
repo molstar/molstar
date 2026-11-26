@@ -73,11 +73,13 @@ export interface LoadVolumeArgs {
   source?: 'xray' | 'emdb' | (string & {});
   id?: string;
   url?: string;
+  file?: File;
+  data?: string | Uint8Array;
   format?: string;
   /** Default 1.5 σ. */
   isoLevel?: { value: number; unit: 'sigma' | 'absolute' };
-  /** Streamed past `config.data.volume.maxBytes`. */
-  mode?: 'auto' | 'streamed' | 'whole';
+  /** `auto`: refused past `config.data.volume.maxBytes` (stream it: `volume.set-streaming`); `whole` reads it anyway. */
+  mode?: 'auto' | 'whole';
   /** Which volume of a multi-volume file. */
   entry?: number;
 }

@@ -216,13 +216,15 @@ interface StructViewerExtension {
 interface LazyStructExtension {
   id: string; title: string;
   stub: {                             // declared before the code loads
-    commands?: Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>[];
-    owns?: { formats?: string[]; fileExtensions?: string[]; sniff?(head: Uint8Array): boolean;
-             sessionKinds?: string[]; transformers?: string[] };
+    commands?: (Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>
+                & Partial<Pick<StructCommand, 'params' | 'effect'>>)[];   // params: the form before load
+    formats?: StructFormat[];                                // the formats it owns (EC-54, EC-57: known before load)
+    session?: { kinds?: string[]; v5?: string[] };           // its session kinds and v5 transformer ids
+    generated?: { prefix: string; key?: RegExp }[];          // its generated commands' ids (EC-10)
     behaviors?: Pick<StructBehavior, 'id' | 'label'>[];  // registered when it loads; overrides checked against these
   };
   load(): Promise<StructExtension>;
-  preload?: boolean;
+  preload?: boolean;                  // not built in slice-1 (packages/struct/TODO.md)
 }
 
 // Marks a stub as lazy in a composition's list (the app's `lazy(stub)`).

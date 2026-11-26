@@ -8,10 +8,10 @@ for how. Every section a design names has its heading here; a section its area h
 
 - **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`,
   `behaviors` (plugin › Behaviors), `models`, `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`;
-  the areas add theirs (`events`, `targets`, `on`, `runTask`). A `StructView` is its `id`, `size`, `camera` (plugin ›
-  Canvas › Camera), `canvas` (its look) and `image()` (plugin › Canvas › Image). Nothing public returns or accepts the
-  engine, a cell, an rxjs observable or an immutable.js value; the implementation's internals (`host`, `runner`, `log`)
-  are the plugin's own modules' and its tests'.
+  the areas add theirs (`events`, `targets`, `on`, `runTask`, `extensions`: plugin › Extensions). A `StructView` is its
+  `id`, `size`, `camera` (plugin › Canvas › Camera), `canvas` (its look) and `image()` (plugin › Canvas › Image).
+  Nothing public returns or accepts the engine, a cell, an rxjs observable or an immutable.js value; the
+  implementation's internals (`host`, `runner`, `log`) are the plugin's own modules' and its tests'.
 - **Entries**: `@molstar/struct-plugin` (the public surface, `src/index.ts`), `@molstar/struct-plugin/testing` (Node:
   `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/engine/canvas-host`
   (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules).
@@ -65,9 +65,10 @@ preferences are always there. A built-in's `assets(ctx)` gives a read seam, made
 spec's order over the host's `readSeam`. A built-in's context lists the composed built-ins (`composed`): the settings
 areas are their `settings` params, and every composed part's label lines (`labels`), and the pointer input's one hover
 registration (`input.registerHover`). `hover` (plugin › Interaction) is in the default spec only: the minimal one has no
-hover; so are the tools (plugin › Tools). The settings area of a feature is its id, or its `settingsArea` (the canvas
-feature's are `device`); two features giving one area fail creation, `struct.compose.duplicate-settings-area`. Both
-specs list `camera`, `canvas` and `export` (the export's rendering and encoders load with the first image).
+hover. The settings area of a feature is its id, or its `settingsArea` (the canvas feature's are `device`); two features
+giving one area fail creation, `struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export`
+(the export's rendering and encoders load with the first image). `volume` and `particles` are the default spec's only
+(their engine parts load from chunks of their own: plugin › Volumes, plugin › Particles).
 
 ### Parts
 
@@ -191,26 +192,27 @@ behaving differently.
 
 ### Default behaviors
 
-| Id                                          | Trigger                                                                                                                                               | Effect                                                                                              | Params (default)                                         | On  |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --- |
-| `core.behavior.keep-light`                  | event `history`; steps while a keep runs kept once after it, when it read an older history                                                            | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`) | none                                                     | off |
-| `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                 | `structure.compute-properties` (a commit)                                                           | `properties`: none                                       | off |
-| `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own)                               | `camera.frame` (everything)                                                                         | `when`: `first-load` (into an empty scene), `every-load` | on  |
-| `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                    | `table` (matrix)                                         | on  |
-| `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                     | the keymap's command for the key in the nearest scope (plugin › Keys)                               | `table`: none (the commands' own keys)                   | on  |
-| `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                              | `focus`: on, `load`: on                                  | on  |
-| `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                         | none                                                     | off |
+| Id                                          | Trigger                                                                                                                                               | Effect                                                                                                                                                                                     | Params (default)                                         | On  |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | --- |
+| `core.behavior.keep-light`                  | event `history`; steps while a keep runs kept once after it, when it read an older history                                                            | `session.keep-light` (safe, view; it reads the tree once no lane run or group is open: `runs.idle`)                                                                                        | none                                                     | off |
+| `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                 | `structure.compute-properties` (a commit)                                                                                                                                                  | `properties`: none                                       | off |
+| `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own)                               | `camera.frame` (everything)                                                                                                                                                                | `when`: `first-load` (into an empty scene), `every-load` | on  |
+| `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                                                                                                           | `table` (matrix)                                         | on  |
+| `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                     | the keymap's command for the key in the nearest scope (plugin › Keys)                                                                                                                      | `table`: none (the commands' own keys)                   | on  |
+| `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
+| `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
+| `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
 
-The rest (tiles, the background following the UI, audio, annotations) register with their features.
+The rest (the background following the UI, audio, annotations) register with their features.
 
 ## Lifecycle
 
 - **Creation** (`createStructPlugin(spec, options)`): the config patched over the defaults; the spec checked
   (Composition › Parts); the engine host made (plugin › Engine; `options.assets`, `clock`, `readSeam`); the runner, the
   history and the manager (its `groupHooks` the runner's); each feature's `models`, then every feature's `commands`
-  (overridden, adapted, registered at once), its `groups`, then each feature's `init` (awaited: it may be async), all in
-  the composed order; then the composed behaviors (plugin › Behaviors › Composed); then it resolves. No canvas until
-  `attachCanvas`.
+  (overridden, adapted, registered at once), its `groups`, then the lazy parts' stubs and the eager extensions' engine
+  hooks (plugin › Extensions), then each feature's `init` (awaited: it may be async), all in the composed order; then
+  the composed behaviors (plugin › Behaviors › Composed); then it resolves. No canvas until `attachCanvas`.
 - **All or nothing** (EC-241): a throw in a feature's `models`, `commands` or `init` disposes what was made, in reverse,
   and rejects with `struct.compose.feature-failed` (`data.id` the feature, `detail` its message); a coded composition
   error passes as it is.
@@ -785,7 +787,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.behavior.listener-threw`         | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
 | `struct.data.source`                     | invalid   | One source: {problem}                                                   | a load with no source or two (EC-244): the field names the one at fault                                                        |
 | `struct.data.unknown-format`             | failed    | No reader for {what}: the known formats are {formats}                   | a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55)                       |
-| `struct.data.lazy-format`                | failed    | {format} is read by "{owner}", which is not loaded yet                  | a file of a lazy part's format before the extension host loads it (EC-54)                                                      |
+| `struct.data.lazy-format`                | failed    | {format} is read by "{owner}", which could not load: {why}              | a file of a lazy part's format whose owner the extension host could not load (EC-54, EC-220)                                   |
 | `struct.data.unknown-source`             | invalid   | No database "{source}": {known}                                         | `data.load-entry` with a source `config.data.entries` lacks (`field: source`)                                                  |
 | `struct.data.no-hierarchy`               | failed    | No hierarchy preset "{id}": {ids}                                       | a structure load naming a hierarchy preset the loads do not build                                                              |
 | `struct.data.not-a-model`                | failed    | {format} is not a model or a topology                                   | `data.load-trajectory` whose model's format reads neither                                                                      |
@@ -807,6 +809,18 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.trajectory.no-frame`             | failed    | {label} has no frame {frame}                                            | `trajectory.set-frame` past the frames                                                                                         |
 | `struct.trajectory.no-frames`            | failed    | {label} has no frames to play                                           | `trajectory.play` of a structure with one frame (EC-110)                                                                       |
 | `struct.trajectory.no-box`               | failed    | {label} has no periodic box                                             | `trajectory.set-periodic` of a structure whose frames have no box                                                              |
+| `struct.volume.too-large`                | failed    | {label} is {size}, past {max}: stream it or load it whole               | `data.load-volume` of a map past `config.data.volume.maxBytes` without `mode: 'whole'` (EC-352)                                |
+| `struct.volume.not-a-volume`             | failed    | {label} is {format}, not a map                                          | `data.load-volume` of a file whose format is not a volume format                                                               |
+| `struct.volume.no-entry`                 | failed    | {label} has no volume {entry} ({count} in the file)                     | `data.load-volume` with an `entry` past the volumes of the file                                                                |
+| `struct.volume.color-self`               | failed    | {label} cannot be colored by itself                                     | `volume.color-from` naming the volume itself as its source                                                                     |
+| `struct.volume.bad-matrix`               | failed    | A transform is 16 finite numbers, not {count}                           | `volume.transform` or `particles.transform` with a matrix that is not 16 finite numbers                                        |
+| `struct.volume.no-server`                | failed    | No density server to stream from                                        | `volume.set-streaming` on, with `config.volume.streaming.server` null                                                          |
+| `struct.volume.no-density`               | failed    | {label} has no density to stream                                        | `volume.set-streaming` on a structure the engine judges has no map (`probablyHasDensityMap`)                                   |
+| `struct.volume.stream-failed`            | failed    | {label}'s density could not be read: {message}                          | `volume.set-streaming` whose server's header failed (Retry: `retry: true`)                                                     |
+| `struct.particles.no-frames`             | failed    | {label} has no frames                                                   | `particles.set-frame` or `particles.play` on a list read without frames                                                        |
+| `struct.particles.no-frame`              | failed    | {label} has no frame {frame}                                            | `particles.set-frame` past the frames                                                                                          |
+| `struct.particles.no-tiles`              | failed    | {label} is not read by tiles                                            | `particles.set-tiles` on a list loaded whole                                                                                   |
+| `struct.particles.no-particle`           | failed    | {label} has no particle {particle}                                      | `particles.focus` with a particle index past the list                                                                          |
 | `struct.canvas.unknown-item`             | invalid   | No look item "{item}"                                                   | `canvas.set` naming a section or item the look lacks (`data.allowed`)                                                          |
 | `struct.export.bad-size`                 | invalid   | No image size "{size}"                                                  | `export.image` with a size not offered, or under `config.export.crop.minPx` a side                                             |
 | `struct.export.too-large`                | invalid   | {width} × {height} is past the bound of {maxPixels} pixels              | `export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)                     |
@@ -826,6 +840,15 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.keys.invalid`                    | issue     | Keys skipped, not keys: {keys}                                          | a keys table entry that reads as no key                                                                                        |
 | `struct.task.aborted`                    | aborted   | The task "{label}" was cancelled                                        | `plugin.runTask` aborted: its promise rejects, never logged                                                                    |
 | `struct.task.failed`                     | issue     | The task "{label}" failed: {message}                                    | `plugin.runTask`'s work threw: logged, its promise rejects                                                                     |
+| `struct.extension.failed`                | failed    | "{id}" could not load: {message}                                        | a lazy part's load or a mount threw; what it registered is undone, the stub stays, a later use retries (EC-220)                |
+| `struct.extension.stale`                 | failed    | A newer version is available: reload ("{id}" could not load)            | a lazy part's chunk is gone (a deploy since the page loaded) (EC-220)                                                          |
+| `struct.extension.stub-mismatch`         | failed    | "{id}" does not match its stub: {problem}                               | a lazy part loaded with a command, behavior, format, prefix or session kind its stub does not declare (EC-220)                 |
+| `struct.extension.not-applied`           | issue     | "{id}" brings parts applied only at creation, left out: {parts}         | a lazy or mounted extension with settings, labels, presets or load actions (a warning)                                         |
+| `struct.place.when-threw`                | issue     | The place entry "{id}" is left out: its `when` failed: {message}        | a place entry's `when` threw: left out, said once (a warning)                                                                  |
+| `struct.extension.duplicate-format`      | error     | The format "{name}" is read by "{a}" and "{b}"                          | a mount: a format id another part reads                                                                                        |
+| `struct.extension.unknown`               | failed    | No extension "{id}"                                                     | `plugin.extensions.load` of an id nothing composed or mounted                                                                  |
+| `struct.extension.unmounted`             | failed    | "{id}" was removed while it loaded                                      | a lazy part unmounted while its load was in flight: what the load did is undone                                                |
+| `struct.extension.in-use`                | failed    | "{id}" is needed by "{by}": remove that first                           | the removal of a mounted extension another mounted one depends on                                                              |
 
 ## Errors
 
@@ -957,6 +980,14 @@ whole).
 | `config.files.mvsMultiple`                                               | `'merge'` (the later files' steps appended)                                                                                 |
 | `config.mvs.extensions`                                                  | on (read by the MolViewSpec feature)                                                                                        |
 | `config.trajectory.mode`, `secondsPerPass`                               | `'loop'`; 5                                                                                                                 |
+| `config.data.volume.isoLevel`                                            | 1.5 σ (`{ value: 1.5, unit: 'sigma' }`)                                                                                     |
+| `config.data.volume.maxBytes`                                            | 512 MB: a larger map is refused whole unless `mode: 'whole'` (EC-352)                                                       |
+| `config.data.volume.sources`                                             | `xray` (PDBe's density server, `dscif`), `emdb` (PDBe or RCSB, `ccp4`): URL templates by provider                           |
+| `config.volume.histogramBins`                                            | 64                                                                                                                          |
+| `config.volume.streaming.server`, `radius`, `detail`, `levels`           | PDBe's density server (`null`: none); 5 Å; 3; 2Fo-Fc 1.5 σ, Fo-Fc ±3 σ, EM recommended                                      |
+| `config.particles.star.tomograms`                                        | `'first'`                                                                                                                   |
+| `config.particles.playback.mode`, `secondsPerPass`                       | `'loop'`; 5                                                                                                                 |
+| `config.particles.focusRadius`                                           | 50 Å around one particle                                                                                                    |
 | `config.sequence.syncLimits.hover`, `select`, `residues`                 | Seq\*'s `DefaultSyncLimits` (2,000 runs, 20,000 positions; 20,000 runs, 200,000 positions); 50,000 (plugin › Sequence)      |
 | `config.clipping.variant`                                                | `'pixel'` (what a cut written makes its representations cut by; or `'instance'`)                                            |
 | `config.clipping.placement.minRadius`, `room`, `smallFraction`           | 12 Å; 4 Å; 0.5 of what is drawn (plugin › Tools › Clipping)                                                                 |
@@ -1588,10 +1619,13 @@ change (a feature's `init`, a runtime).
 
 - **Detection**, in order: the format given (not `auto`); the name's extension (`.gz`, `.zip` looked through; several
   formats on one extension sniffed among themselves); the first bytes (each format's `sniff`, the engine's text CIF,
-  BinaryCIF, PDB, SDF and MOL2 told by theirs); else `struct.data.unknown-format`, listing the known formats (EC-52).
+  BinaryCIF, PDB, SDF, MOL2 and CCP4 told by theirs); else `struct.data.unknown-format`, listing the known formats
+  (EC-52).
 - **A format another command opens** (`StructFormat.command`: `session.open`, `data.load-mvs`) goes to that command with
-  its source, in the load's group.
-- **A lazy owner's format** fails `struct.data.lazy-format` naming the owner until the extension host loads it (EC-54).
+  its source, in the load's group. A map goes to `data.load-volume` when the volume feature is composed (plugin ›
+  Volumes); a particle list's read params are the load's `params` (plugin › Particles).
+- **A lazy owner's format** loads its owner first, then the file (F-LOAD-10, EC-54); an owner that cannot load fails the
+  file `struct.data.lazy-format` naming the owner and why, nothing made; a later file retries.
 
 ### MolViewSpec
 
@@ -1680,6 +1714,100 @@ and SeqViewSpec loading work with no UI (a host, a test).
   `set-legend`, `set-style`, `add-track`, `remove-track`, `set-colors`), ensembles (`config.sequence.ensemble`),
   `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
   the description, the `sequences` session level's save and open.
+
+## Volumes
+
+The `volume` feature (`src/features/volume/`, in the default composition, not the minimal one): the engine's map readers
+(CCP4/MRC, DSN6, Cube, DX, density-server CIF), the volume representations (isosurface, direct volume, slice, dots,
+segments) and their themes, and the volume and streaming transforms, registered by `init` from a chunk of their own; the
+runs from another, at the first run. Why: the minimal composition carries none of it.
+
+- **`data.load-volume`**: exactly one source (EC-244): `{ source, id }` (`config.data.volume.sources`: `xray`, `emdb`;
+  an unknown source is `struct.data.unknown-source`), `url`, `file` or `data`; one step, the load's result and `loaded`.
+  Each volume of the file (or `entry`'s, the others' cells gone in the step) gets an isosurface at `isoLevel` (default
+  `config.data.volume.isoLevel`, 1.5 σ; `unit: 'sigma'` is relative to the map's sigma). A file or data past
+  `config.data.volume.maxBytes` (data's size counted before decoding: UTF-8 bytes, base64's decoded length) is refused
+  before it is read, and a URL's read is bounded by it (it stops there): `struct.volume.too-large` (EC-352);
+  `mode: 'whole'` reads it anyway. A format that is not a map is `struct.volume.not-a-volume`.
+- **Any load of a map goes there**: `data.load-url`, `load-data`, `load-files` route a format of category `volume` to
+  `data.load-volume` (its source and format passed, in the load's group) when the feature is composed. Why: one level
+  and one bound for every way a map arrives.
+- **One node per map**: the map cell (`VolumeFrom…`) is the `volume` node; its decorators (custom properties, a
+  transform, a color volume, instances) are plumbing, the representations hang from the last one (`NodeDecorators`,
+  `tipOf`). Removing a map removes the data and parse cells it alone hangs from (`ownChain`).
+- **Commands**: `volume.add-representation` (`{ volume, type, params? }`: `isosurface`, `direct-volume`, `slice`,
+  `dots`, `segments`; `params` the type's, `colorTheme` and `sizeTheme` as `{ name, params? }`; returns its ref),
+  `set-representation` (a type change keeps the params both types have and the themes; the transfer function is the
+  direct volume's params), `set-isovalue` (a map: each of its representations that has a level; or one representation;
+  coalesced by id), `set-visibility`, `remove`, `color-from` (`{ ref, source }`: the representations' color theme
+  `external-volume` over `source` by ref, `null` back to `uniform`; itself is `struct.volume.color-self`), `transform`
+  (a `VolumeTransform` decorator, a column-major `Mat4` as 16 numbers; else `struct.volume.bad-matrix`), `list` (read).
+  Each is desired state: the same write twice is `changed: false` (EC-9).
+- **`plugin.models.volumes`**: each map node with its statistics (min, max, mean, sigma), its histogram
+  (`config.volume.histogramBins` bins over min to max, computed once per map object) and its representations; read again
+  only when an engine update touches a volume's cells.
+
+### Streaming
+
+`volume.set-streaming` (`{ structure, on?, view?, radius?, detail?, channels?, retry? }`, a commit) runs the engine's
+density streaming on a structure: off removes its streaming cells; on makes them (`InitVolumeStreaming`, the server
+`config.volume.streaming.server`; none is `struct.volume.no-server`) when the engine judges the structure has a map
+(`struct.volume.no-density` otherwise), then sets the behavior's view (`auto`, `selection`: around the focus,
+`camera-target`, `cell`), radius, detail and channel levels (σ) and the channels' eyes. A header that fails is
+`struct.volume.stream-failed`, nothing half-built; `retry: true` makes the cells again.
+
+- **Reads through the read policy**: the engine's own `fetch` (the server's header, the EMDB and PDBe APIs) is answered
+  by its asset manager in every composition (the security feature's `routeEngineFetch`, plugin › Security › Policy), so
+  the policy judges it as any read; the data queries are the engine's `managers.asset` reads already.
+- **A stream reads as the origin that set it up**: the run that turned it on binds its entries' locations on the server
+  to its origin (`bindScope`, by the stream's info cell: off, an undo or its structure removed unbinds them, a redo
+  binds them again), so a later query (a focus, the camera, a query firing during another run, a link's) is judged as
+  that origin, never as whichever run holds the lane. A person's grant covers the person's stream; a stream set up by a
+  `url` origin cannot read past that origin's grant. Why: a run's origin travels with the run, never the lane's
+  (Security).
+- **A query in flight or queued at off or dispose** is the engine's to drop (`VolumeStreaming`'s queue): until it ends,
+  its `streaming` pending work holds `settle` (an engine change asked of the author).
+- **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
+  behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
+  fixture read and see `settle` wait for it.
+
+## Particles
+
+The `particles` feature (`src/features/particles/`, in the default composition, not the minimal one): the engine's
+opt-in particles registry (the particle formats of the Loading section, the four representations and their themes, the
+list and tile transforms, the frames' animation) registered by `init` from a chunk of its own; the runs from another. A
+list loads like any file through `data.load-*`.
+
+- **The source form**: a load's `params` are the format's read params, written on the list's cell before anything draws
+  it; `particles.set-source` (`{ ref, params }`) writes them again on the reader's cell (a list's own, or its
+  trajectory's for a list of frames): the list is read in place, its node, representations and eye kept.
+- **One node per list**: the reader's list cell is the `particles` node; its decorators (targets, a transform) are
+  plumbing; its representations are `particles-representation` nodes, its cell (`ParticleListUnitcell3D`) a
+  `particles-cell` node under it. Its data, parse and trajectory cells are hidden.
+- **Commands**: `add-representation` (`{ list, type, params? }`: `spacefill`, `orientation`, `fibers`, `target`),
+  `set-representation` (a type change keeps what carries over; `params` hold `colorTheme`, `sizeTheme`), `set-source`,
+  `set-frame`, `play`, `stop`, `set-options` (viewing), `set-unit-cell` (`{ ref, visible?, color?, opacity? }`: made
+  when shown and the list has a cell), `set-tiles` (a list read by tiles: `follow`, `budget`, `maxParticles`,
+  `occlusion` on its tiles views; else `struct.particles.no-tiles`), `stream-tiles` (transient, unrecorded), `focus`
+  (`{ ref, particle? }`: `camera.set` on the list's bounding sphere or one particle, `config.particles.focusRadius`
+  around it; past the list `struct.particles.no-particle`), `transform`, `reset-transform` (a `TransformParticleList`
+  decorator), `set-visibility`, `remove`, `list` (read).
+- **Frames** (a list read from a trajectory: Simularium): the list cell's frame, written with one update in flight, the
+  latest asked winning (EC-111); viewing, never an undo step (`replacesData`). A list without frames is
+  `struct.particles.no-frames`, a frame past them `struct.particles.no-frame`. Playback on the clock port as a
+  trajectory's (`config.particles.playback`), skipping a tick while a lane run or group is open; playing a list stops a
+  structure's playback (one player at a time).
+- **`plugin.models.particles`**: each list's facts (the format, the count in the shown frame, orientations, fibers,
+  entities, compartments, the attributes with the list's own ranges, its cell), its targets (the format's own: id, name,
+  `ok` when mapped), its representations, its frames and playing state; facts computed once per list object, no pass
+  over the particles; read again only when an engine update touches a list's cells.
+- **Tiles follow the camera**: `particles.behavior.tiles-follow-camera` (plugin › Behaviors › Default behaviors) runs
+  `particles.stream-tiles` on each change of the default view's camera model (mirrored at most once a frame) while
+  `models.particles` holds a tiled list (`tiled`), one in flight; with none a move runs nothing (no run, no chunk, no
+  allocation: `tiles.quick.ts`); a pass steps each following tiles view the engine judges behind the camera
+  (`isParticleTilesViewBehind`).
+- **Reads**: a list's file is read whole through the asset manager (the read policy); a particle pack is not read by
+  range from a URL (the engine's range reads fetch directly: not offered until they move onto the manager).
 
 ## Session
 
@@ -1771,8 +1899,14 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 
 ### Extensions
 
-A feature's `session` (`FeatureSession`): `transformers`, `kinds`, `translate` (v5 translators by v5 id). Built-in
-features only for now; extensions' parts join with the extension host.
+A feature's `session` (`FeatureSession`): `transformers`, `kinds`, `translate` (v5 translators by v5 id). The built-in
+features' are read at creation; an extension's (eager, loaded or mounted) join while it is active
+(`SessionContributions`), and the language is built again when they change. Opening checks the tree's bounds, its step
+count and its version first (a refused session loads nothing), then reads its kinds: a kind a lazy stub declares
+(`stub.session.kinds`) loads its owner before the tree is checked (EC-140); a v5 file's transformer ids that a stub
+declares (`stub.session.v5`) load it before the file is translated, with its translators (EC-160). An owner that fails
+to load leaves its nodes placeholders (its failure in the log); a kind with no owner is a placeholder
+(`struct.session.unknown-kind`).
 
 ### MolViewSpec
 
@@ -1976,6 +2110,12 @@ TODO).
   with no scope.
 - **No body or headers** from `url`, `file` and `link` origins (or none): a file must not make its opener POST or send a
   header. Refused, `location-refused`.
+- **The engine's own `fetch`** (a density server's header, the EMDB and PDBe APIs, a state's snapshot) is answered by
+  the policy-checking manager (`routeEngineFetch`, by the security feature's `init`, per plugin; its disposal puts the
+  engine's own back only while the routed one is still there). Why: the engine never fetches unjudged.
+- **Bound reads** (`bindScope(prefix, scope)`): the engine's reads under a prefix judged as a scope bound to them (a
+  density stream's, by the origin that set it up), the latest binding winning, before the running command's scope; a
+  run's own view (`forScope`) is never bound.
 - **The inner manager's errors** are rethrown with their locations redacted (`redactText`), the original as `cause`.
 - **Redirects**: a redirect is a new read. A manager that follows by itself cannot re-judge a hop, so the grant says
   `follow` only where no hop could reach what the policy refuses (any host, private network allowed); elsewhere `error`,
@@ -2087,8 +2227,106 @@ opening a session never changes a preference.
 
 ## Extensions
 
-_EXTHOST writes this section._
+The extension host (`src/extensions/`): an extension is a feature from another package (plugin › Composition), eager or
+lazy, composed at creation or mounted at run time. `plugin.extensions` lists each (`ExtensionInfo`: id, title, `lazy`,
+`mounted`, `state` `stub` | `loading` | `loaded` | `failed`, the last failure), loads a lazy one (`load(id)`, what first
+use and Retry run; never throws: `{ ok }` or `{ ok: false, code, message }`, `code` a catalog code; an id unknown:
+`struct.extension.unknown`) and mounts one (`mount`). Built features reach it through `StructFeatureContext.extensions`
+(a lazy owner's `load`, the session part: none until the host loads). The host's code is its own chunk: loaded at
+creation only when the composition has a lazy part or an eager extension with a hook or a session part, else at the
+first `mount`. Why: a composition without extensions carries only the stub check and the facade.
+
+- **An extension's context is the narrow one** (`StructExtensionContext`): no engine, no guards, no checkpoint levels;
+  its behaviors' owner is its id. A lazy built-in (a stub in `features`) gets the built-in's context when it loads.
+- **What is applied at run time** (a lazy load, a mount): `engine`, `engineHook`, `models` (`models.ext[id]`),
+  `commands` (its overrides applied), its menu part (`groups`, `menu`), `init`, `behaviors` (their overrides applied),
+  `formats`, `session`. `settings`, `labels`, `presets` and `loadActions` are read once at creation: an extension
+  bringing them later is told so once (`struct.extension.not-applied`, a warning) and they are left out. The rule (slice
+  2): a lazy extension declares its settings area and label sources in its stub, or the composition refuses those parts
+  on it. A read seam (`assets`, `readPolicy`) is a built-in's only: `struct.compose.policy-not-built-in`.
+- **All or nothing** (EC-220): an activation checks first, then runs in that order; a throw anywhere undoes what it did,
+  in reverse (`init`'s disposal, then every behavior it owns, those `init` registered before a throw too, the menu part,
+  the commands, the models, the hook and the registrar), and fails `struct.extension.failed`
+  (`"<id>" could not load: <message>`); a coded composition error passes as it is. A removal (disposal, unmount) runs
+  the same undo.
 
 ### Engine hook
 
+- **`engine` and `engineHook` are an extension's only routes to the engine.** `engine` (registry entries, dynamic
+  behaviors, config items) is composed into the engine spec at creation (plugin › Engine); a lazy or mounted one's goes
+  through the registrar when it activates. `engineHook({ engine, registrar, models })` runs once, at creation (an eager
+  extension, before the features' `init`) or when it loads or mounts; it may be async and may return its own undo.
+- **The registrar** (`EngineRegistrar`, `engineRegistration`): `registryEntry` (the engine's `register`: checked against
+  what is registered, a conflict throws and changes nothing; undone exactly), `behavior` (a cell of the behavior tree in
+  its category; a cell that fails fails the activation; deleted when it goes), `config` (a stack per item and engine
+  over the value before the first: one extension's undo leaves a later one's value, the last puts back the earlier
+  value), `add(undo)`. Everything is undone in reverse when the extension goes; twice is once. Why: the list of
+  extensions with a hook is the list of what must move when the engine is replaced, and nothing an extension did
+  outlives it.
+- A MolViewSpec runtime extension has no registrar method yet (the runtime has no registry of its own): TODO.
+
 ### Lazy
+
+- **A stub composes** (F-COMPOSE-5): `LazyStructExtension.stub` declares its commands (id, title, category, group,
+  shortcut, scope, and optionally `params`, their shape, and `effect`), behaviors (id, label), formats, generated
+  prefixes and `session` (`kinds`, the `v5` transformer ids it translates). Its commands are registered as proxies (an
+  override's `null` leaves one out, a patch's title and key apply): listed, keyed, run. Declared `params` are checked
+  before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a loaded command's do. Its formats
+  are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors' overrides are checked at creation and
+  applied when it loads.
+- **First use loads it**: a run of one of its commands (the plugin's `run` loads first, then runs: one outcome, the
+  loaded command's), from the menu, a key or a group (the stub's own run: with a declared `effect`, the runner's run in
+  its lane, which loads and runs the loaded command in place, its `check` first: one run, one outcome, its signal, so a
+  cancel while it loads runs nothing; without, beside the lane, a load then a replay through the manager with the
+  caller's signal, a group's run joining the group: two outcomes, the stub's and the replay's), a file of its format
+  (plugin › Loading › Formats), a session naming its kinds or v5 transformers (plugin › Session › Extensions),
+  `plugin.extensions.load`, a place's Retry. Calls while it loads share one load. The load is a task (`models.tasks`,
+  `Loading <title>`).
+- **Checked against the stub** before anything changes (its id, behaviors, formats, prefixes, session kinds with its
+  transformers' kinds, v5 translators: one it does not declare), and its commands once made (one undeclared, or one
+  declared and missing): `struct.extension.stub-mismatch` naming them.
+- **A failure keeps the stub** (EC-220): the state `failed` with its error, an error issue in the log naming the
+  extension, the call `failed` with `detail.code` the failure's; the next use retries (no background retry). A chunk
+  gone after a deploy (the bundlers' "dynamically imported module" errors) is `struct.extension.stale`: "A newer version
+  is available: reload". A plugin disposed meanwhile: `struct.plugin.disposed`; the part unmounted meanwhile:
+  `struct.extension.unmounted`; either way what the load did is undone. Disposal never waits for a chunk.
+- **A loaded command's effect is its stub's** when the stub declares one, else `struct.extension.stub-mismatch`.
+- **Session kinds** a stub declares are names; a transformer's kind is its id with the first dot a colon (`stand.marker`
+  is `stand:marker`; plugin › Session › Data), checked so against the stub.
+
+### Mount
+
+- **`plugin.extensions.mount(extension)`** (F-COMPOSE-6): an eager one activated at once, all or nothing (its failure
+  rejects); a lazy one declared as a stub (its commands, its formats `lazy`, its kinds). Resolves with its removal: an
+  async function that undoes what it registered (the stub's too); twice is once. An id composed or mounted fails
+  `struct.compose.duplicate-id`; a dependency neither composed nor loaded, `struct.compose.missing-dependency`; a format
+  id another part reads, `struct.extension.duplicate-format`; after disposal, `struct.plugin.disposed` (before any host
+  is made). A lazy mount is all or nothing too: a stub whose formats fail takes its commands back.
+- **Concurrency**: one host per plugin, whatever asks for it at once (its creation memoized; disposal meanwhile disposes
+  it). An id is taken from the moment its mount starts: a second mount of it is refused (`struct.compose.duplicate-id`)
+  until the first ends; a failed one frees it. Loads of one part share one load.
+- **Dependent mounts**: a mounted extension's `depends` are kept; the removal of one another mounted extension needs is
+  refused (`struct.extension.in-use`, naming it) until that one is removed. Disposal removes in reverse order of
+  mounting, so dependents go first.
+- A mounted extension's commands are registered and unregistered with the manager; its format list entries come and go
+  with it (`FormatRegistry.add`), the list read again once its engine readers are gone.
+
+### Places
+
+The places' contracts as a headless model (`PlacesModel`, `src/extensions/places.ts`; the viewer draws them): the one
+list (`PlaceNames`, the design's places in kebab case) and each place's rules (`PlaceContracts`).
+
+- **What a place shows** (`shown(place, ctx)`): its entries in the order added (the viewer's built-ins first, then each
+  extension's as composed), each whose `when` holds for the context, asked again for each (EC-40, EC-222). A `when` that
+  throws leaves the entry out, said once (`struct.place.when-threw`, a warning; EC-123, EC-321).
+- **A lazy owner's entry** (added as a stub) shows as a placeholder (its label, the owner's state, its error, `retry()`:
+  `plugin.extensions.load`) until the owner loads; then only its loaded entries show (EC-220). A loaded entry with the
+  stub's id (`<owner>.<kind>.<name>`) takes the stub's place in the order, and a place open on the id stays open on it.
+- The model is not wired to the plugin or the viewer yet, and a lazy viewer part's stub places (`when`, label) are fed
+  by the viewer: TODO (before slice 3).
+- **Exclusive places** (a card, a tool mode, an export output, the rail's tabs): `open` closes the one before; `close`
+  ends it. A conditional tab whose `when` turns false while open gives way to the one opened before it (EC-209).
+- **Grouped places** (a canvas overlay by its corner): each group's first `maxPerGroup`
+  (`viewerSpec.overlay.maxPerCorner`, 2) shown, the rest behind its button.
+- An entry id twice fails `struct.compose.duplicate-id` (but a loaded entry over its stub's); `add` returns the removal
+  (an unmounted extension's entries), which forgets their `when` warnings.

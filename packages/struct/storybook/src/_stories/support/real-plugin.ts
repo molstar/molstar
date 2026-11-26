@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The real Struct* plugin in a story (storybook.md, Headless twins): `createStructPlugin` over the default spec with the
+// The real Struct* plugin in a story, beside its headless twin: `createStructPlugin` over the default spec with the
 // story's ports: a fixture asset manager over the repository's files (`data/examples`, served with the Storybook), a
 // DOM canvas attached to the stage, a clock on animation frames. The same surface the fake plugin gives the mocks where
 // the plugin has it (`surface`), and the members it lacks listed in `FakePluginGaps`. The twin runs `createRealPlugin`
 // headless: the same composition, its ports the tests' (`testStructPlugin`'s fixture assets, a manual clock, no stage).
-// The DOM ports are the viewer's (plugin-context.md, Ports; slice 2): until it lands, the canvas host is made here.
+// The DOM ports are the viewer's (slice 2): until it lands, the canvas host is made here.
 
 import { State, type ReadonlyState } from '@molstar/core/reactive';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';

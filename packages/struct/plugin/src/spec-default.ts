@@ -38,6 +38,8 @@ import { Move } from './features/move/index.js';
 import { Shape } from './features/shape/index.js';
 import { StateTree } from './features/state-tree/index.js';
 import { Superposition } from './features/superposition/index.js';
+import { Volume } from './features/volume/index.js';
+import { Particles } from './features/particles/index.js';
 import type { StructPluginSpec } from './spec.js';
 
 /** Everything built in. The areas' features join this list at their merges. */
@@ -65,6 +67,8 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       DataLoads,
       Trajectory,
       Mvs,
+      Volume,
+      Particles,
       Sequence,
       Hover,
       Keys,
@@ -83,3 +87,4 @@ export { DataLoads, Mvs, Trajectory };
 export { Sequence };
 // Move is opt-in (F-MOVE-1): a host adds it beside Shape
 export { Clipping, Move, Shape, StateTree, Superposition };
+export { Particles, Volume };

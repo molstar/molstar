@@ -30,6 +30,7 @@ import { builtInTransformers } from './transformers.js';
 import type {
   SavedFile,
   SessionKind,
+  V5Translator,
   SessionLevel,
   SessionOpenArgs,
   SessionOpenReport,
@@ -253,9 +254,17 @@ export async function clearSession(engine: PluginContext, part: SessionPart) {
 
 /** One plugin's session part: its language, its placeholders (a checkpoint level: an undone open takes them back). */
 export interface SessionPart {
-  /** What the language is built from, at the first save or open (`languageOf`). */
+  /**
+   * What the language is built from, at the first save or open (`languageOf`): the built-ins' and the active
+   * extensions' (plugin › Session › Extensions), built again when `languageRevision` moves.
+   */
   readonly transformers: readonly StateTransformer[];
   readonly kinds: readonly SessionKind[];
+  /** The active extensions' v5 translators. */
+  readonly translators: readonly V5Translator[];
+  readonly languageRevision: () => number;
+  /** Loads the lazy owners of these kinds (or v5 transformer ids) first (EC-140); a failed one is logged by its load. */
+  ensure(ids: Iterable<string>, v5?: boolean): Promise<void>;
   /** What a definition's params read (the engine). */
   readonly context: unknown;
   readonly placeholders: ReadonlyState<readonly Placeholder[]>;
@@ -267,15 +276,29 @@ export interface SessionPart {
 function sessionPart(ctx: StructFeatureContext): SessionPart {
   const transformers = [...builtInTransformers()];
   const kinds: SessionKind[] = [];
+  const translators: V5Translator[] = [];
   for (const f of ctx.composed) {
     transformers.push(...(f.session?.transformers ?? []));
     kinds.push(...(f.session?.kinds ?? []));
+    translators.push(...(f.session?.translate ?? []));
   }
+  const ext = () => ctx.extensions.session;
   const placeholders = new State<readonly Placeholder[]>([]);
   let revision = 0;
   return {
-    transformers,
-    kinds,
+    get transformers() {
+      return [...transformers, ...(ext()?.transformers() ?? [])];
+    },
+    get kinds() {
+      return [...kinds, ...(ext()?.kinds() ?? [])];
+    },
+    get translators() {
+      return [...translators, ...(ext()?.translators() ?? [])];
+    },
+    languageRevision: () => ext()?.revision ?? 0,
+    async ensure(ids, v5) {
+      for (const owner of ext()?.owners(ids, v5) ?? []) await ctx.extensions.load(owner);
+    },
     context: ctx.engine,
     placeholders: placeholders.asReadonly,
     lastOpen: new State<SessionOpenReport | undefined>(undefined),

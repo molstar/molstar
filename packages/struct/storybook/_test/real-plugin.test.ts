@@ -33,6 +33,8 @@ afterAll(async () => {
 
 describe('the real plugin of the stories', () => {
   it('loads each fixture, read through the policy', async () => {
+    // only this test's runs: the others may run first (shuffled)
+    const start = real.surface.runs.value.length;
     for (const name of FixtureNames) {
       const before = real.plugin.models.scene.roots.value.length;
       const r = await real.loadFixture(name);
@@ -40,7 +42,7 @@ describe('the real plugin of the stories', () => {
       await real.plugin.settle();
       expect(real.plugin.models.scene.roots.value.length, name).toBeGreaterThan(before);
     }
-    const runs = real.surface.runs.value.filter((r) => r.id === 'data.load-url');
+    const runs = real.surface.runs.value.slice(start).filter((r) => r.id === 'data.load-url');
     expect(runs.map((r) => (r.args as { url: string }).url)).toEqual(FixtureNames.map(fixtureLocation));
     expect(runs.every((r) => r.ok && r.origin === 'host')).toBe(true);
   });

@@ -30,6 +30,7 @@ import { securityPartOf } from '../features/security/index.js';
 import { redactLocation, redactText } from '../security/text.js';
 import { cellRefs, madeSince } from './made.js';
 import type { FormatRegistry } from './registry.js';
+import type { ExtensionsPort } from '../extensions/types.js';
 import type {
   LoadFile,
   LoadResult,
@@ -54,6 +55,8 @@ export interface LoadContext {
    * `loaded`, so the load's leaves them out of its own.
    */
   readonly announced: Set<Ref>;
+  /** The extension host: a file of a lazy owner's format loads that owner first (EC-54). */
+  readonly extensions?: Pick<ExtensionsPort, 'load'>;
 }
 
 /** A source, one of three (EC-244). */
@@ -91,7 +94,7 @@ export async function fileHead(file: LoadFile, n: number, maxBytes: number): Pro
 }
 
 /** The name detection reads: a URL's path, a file's name, data's given name. */
-function nameOf(source: Source): string | undefined {
+export function nameOf(source: Source): string | undefined {
   if ('url' in source) return source.url.split(/[?#]/)[0];
   if ('file' in source) return source.file.name;
   return source.name;
@@ -144,7 +147,7 @@ function dataOf(ctx: LoadContext, source: { data: string | Uint8Array; binary?: 
 }
 
 /** The data cell of a source, read through the engine (its asset manager, judged by the lane run's scope). */
-async function dataCell(
+export async function dataCell(
   ctx: LoadContext,
   source: Source,
   format: RegisteredFormat | undefined,
@@ -176,8 +179,36 @@ async function dataCell(
   });
 }
 
+/**
+ * A URL's data cell with its read bounded by `maxBytes` (a map's `config.data.volume.maxBytes`, EC-352): read once
+ * through the engine's manager with the bound, so a larger body stops at it (the policy's `bound-exceeded`), held,
+ * then the engine's download cell of the same asset reads the held bytes (a session keeps the URL, not the bytes).
+ */
+export async function boundedUrlCell(
+  ctx: LoadContext,
+  url: string,
+  maxBytes: number,
+  label: string | undefined,
+): Promise<StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.Data.Response>> {
+  const refused = refusalOf(ctx, url);
+  if (refused) throw refused;
+  const asset = Asset.Url(url);
+  const held = await ctx.engine.runTask(ctx.engine.managers.asset.resolve(asset, 'binary', { maxBytes }));
+  try {
+    return checked(
+      await ctx.engine.builders.data.download({
+        url: asset,
+        isBinary: true,
+        ...(label !== undefined ? { label } : {}),
+      }),
+    );
+  } finally {
+    held.dispose();
+  }
+}
+
 /** The first bytes of what a data cell holds (detection's sniff). */
-function headOf(cell: StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.Data.Response>): Uint8Array {
+export function headOf(cell: StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.Data.Response>): Uint8Array {
   const data = cell.cell?.obj?.data;
   return data === undefined ? new Uint8Array(0) : Sniffable.of(data as Sniffable).header;
 }
@@ -189,14 +220,35 @@ function bytesOf(cell: StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.
   return data as string | Uint8Array;
 }
 
+/**
+ * A lazy owner's format: the owner loaded first (the extension host, EC-54, F-LOAD-10), the format read again; its
+ * failure is the load's. Any other format as it is.
+ */
+export async function loadedFormat(ctx: LoadContext, format: RegisteredFormat): Promise<RegisteredFormat> {
+  if (format.state !== 'lazy' || !ctx.extensions) return format;
+  const r = await ctx.extensions.load(format.owner);
+  if (!r.ok) {
+    const code = 'struct.data.lazy-format';
+    const message = codeMessage(code, { format: format.label, owner: format.owner, why: r.message });
+    throw codedError(code, message, r.message, undefined, { format: format.id, owner: format.owner, cause: r.code });
+  }
+  return ctx.formats.get(format.id) ?? format;
+}
+
 /** The engine reader of a registered format, or why there is none (a lazy owner's: the extension host, EC-54). */
-function readerOf(ctx: LoadContext, format: RegisteredFormat): DataFormatProvider {
+export function readerOf(ctx: LoadContext, format: RegisteredFormat): DataFormatProvider {
   if (format.state === 'lazy') {
     const code = 'struct.data.lazy-format';
-    throw codedError(code, codeMessage(code, { format: format.label, owner: format.owner }), undefined, undefined, {
-      format: format.id,
-      owner: format.owner,
-    });
+    throw codedError(
+      code,
+      codeMessage(code, { format: format.label, owner: format.owner, why: 'not loaded' }),
+      undefined,
+      undefined,
+      {
+        format: format.id,
+        owner: format.owner,
+      },
+    );
   }
   if (!ctx.engine.dataFormats.has(format.id)) throw ctx.formats.unknown(`format "${format.id}"`);
   return ctx.engine.dataFormats.get(format.id)!;
@@ -223,12 +275,22 @@ export async function openWith(
         : { data: dataOf(ctx, source) };
   const before = cellRefs(ctx.engine);
   const copied = copy && format.category !== 'session' ? { copy } : {};
-  const r = await scope.run(format.command!, { ...passed, ...copied, ...extra });
+  const r = await scope.run(commandOf(ctx, format)!, { ...passed, ...copied, ...extra });
   if (!r.ok)
     throw codedError(r.detail?.code ?? 'struct.data.load-failed', r.message, undefined, undefined, r.detail?.data);
   const made = madeSince(ctx.engine, before);
   for (const m of made.made) ctx.announced.add(m.ref);
   return { ...made, skipped: (r.value as Partial<LoadResult> | undefined)?.skipped ?? [], issues: [] };
+}
+
+/**
+ * The command a format opens through: its own (`session.open`, `data.load-mvs`), or a map's `data.load-volume` when the
+ * volume feature is composed (its iso level and size bound, plugin › Volumes).
+ */
+function commandOf(ctx: LoadContext, format: RegisteredFormat): string | undefined {
+  if (format.command) return format.command;
+  if (format.category !== 'volume') return undefined;
+  return ctx.commands.commands.value.some((c) => c.id === 'data.load-volume') ? 'data.load-volume' : undefined;
 }
 
 function presetId(choice: PresetChoice | undefined): { id: string; params?: object } | undefined {
@@ -315,7 +377,7 @@ export async function loadSource(
   ctx: LoadContext,
   scope: StructGroupScope,
   source: Source,
-  options: StructureLoadOptions & { readonly format?: string },
+  options: StructureLoadOptions & { readonly format?: string; readonly params?: object },
 ): Promise<LoadResult> {
   const name = nameOf(source);
   // the format given, or told by the name (no read yet): a session or a MolViewSpec URL goes to its command whole
@@ -325,15 +387,16 @@ export async function loadSource(
   } catch (e) {
     if (options.format && options.format !== 'auto') throw e;
   }
-  if (format?.command) return openWith(ctx, scope, format, source, options.copy);
+  if (format && commandOf(ctx, format)) return openWith(ctx, scope, format, source, options.copy, extraOf(format));
   const before = cellRefs(ctx.engine);
   const data = await dataCell(ctx, source, format, options.label);
   if (!format) format = ctx.formats.detect({ head: headOf(data) });
-  if (format.command) {
+  format = await loadedFormat(ctx, format);
+  if (commandOf(ctx, format)) {
     // sniffed as a format another command opens: its bytes go there, the cell read for it goes
     const bytes = bytesOf(data);
     await ctx.engine.build().delete(data.ref).commit();
-    return openWith(ctx, scope, format, { data: bytes }, options.copy);
+    return openWith(ctx, scope, format, { data: bytes }, options.copy, extraOf(format));
   }
   const reader = readerOf(ctx, format);
   const issues: StructIssue[] = [];
@@ -345,9 +408,28 @@ export async function loadSource(
     await applyPreset(ctx, scope, structures, options.preset);
   } else {
     const parsed = await reader.parse(ctx.engine, data);
+    // a particle list's read params (its source form, plugin › Particles): on the list before anything draws it
+    if (options.params && format.category === 'particles') await withSourceParams(ctx, parsed, options.params);
     await reader.visuals?.(ctx.engine, parsed);
   }
   return { ...madeSince(ctx.engine, before), skipped: [], issues };
+}
+
+/** What a routed format's command is told beside its source: the format, so it is not detected again. */
+function extraOf(format: RegisteredFormat): object | undefined {
+  return format.command ? undefined : { format: format.id };
+}
+
+/** A parsed particle list's cell given the read params over its own (`params`: the format's, the source form). */
+async function withSourceParams(ctx: LoadContext, parsed: unknown, params: object) {
+  const list = (parsed as { list?: StateObjectSelector }).list;
+  const cell = list && ctx.engine.state.data.cells.get(list.ref);
+  if (!cell) return;
+  await ctx.engine
+    .build()
+    .to(list.ref)
+    .update({ ...(cell.transform.params as object), ...params })
+    .commit();
 }
 
 /** The ids of one text or a list (EC-53): commas or white space; shorter than `minLength` dropped unless numeric. */
@@ -392,6 +474,7 @@ async function trajectoryPart(ctx: LoadContext, part: TrajectorySource) {
   }
   const data = await dataCell(ctx, source, format, undefined);
   format ??= ctx.formats.detect({ head: headOf(data) });
+  format = await loadedFormat(ctx, format);
   return {
     format,
     parsed: (await readerOf(ctx, format).parse(ctx.engine, data)) as Record<string, StateObjectSelector>,

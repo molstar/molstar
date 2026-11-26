@@ -7,7 +7,7 @@
   (or the parent link) on ui's `CommandRun` would replace that lookup (slice-2, with the run-parent link).
 - **Keys in `@molstar/ui`'s keymap** (CMD, slice-1): the plugin's keys are `core.behavior.keys`; ui's `Keymap`,
   `KeysModel` and the menu rows' caps still read a command's one `shortcut` and their own layers. The viewer feeds ui
-  the plugin's keymap (`models.keys`), or ui takes several keys per command (packages.md's row; slice-2).
+  the plugin's keymap (`models.keys`), or ui takes several keys per command (slice-2).
 - **`@molstar/ui`'s `LogEntry` gains `code`, `context`, `action`, `count`**: then the plugin's extras map goes
   (slice-2).
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.
@@ -20,8 +20,7 @@
   engine's selection matches the model; faster slow keywords (ligand, backbone, sidechain: precomputed per-residue flags
   need an engine change); ambiguity's `allowed` at the outcome's top level (a `CommandRefusal` field in ui).
 - **Behaviors followups (BEHAVIORS-CODE)**: EC-390 for keys (a key naming a command the composition lacks) with
-  `core.behavior.keys`; a lazy part's behavior overrides are checked against its stub but not applied (no lazy load yet:
-  applied when the extension host loads it); the code mocks' `config.scene.switch.focus`, `properties.autoAttach` and
+  `core.behavior.keys`; the code mocks' `config.scene.switch.focus`, `properties.autoAttach` and
   `config.persist.restore.enabled` removed, `plugin.behaviors`'s `reset` worded as the person's layer forgotten,
   `@molstar/ui`'s group `scope` (the mock lane).
 - **Canvas followups (CANVAS)**: `config.camera.framePadding` declared, not applied (the engine's reset frames the
@@ -52,4 +51,18 @@
   drawing (`clipping.show-cut`) is a `shape` node in the scene (the shape kind has no tags to skip it by); `move.start`
   takes `volume` and `particles` nodes whose `*.transform` commands the volume and particles features bring;
   `superposition.by-database` is unproven on a positive path (no example file has a SIFTS mapping); after `history.undo`
-  of `component.rename` the scene node's label stays stale (found by the state tree's tests, the scene's).
+  of `component.rename` the scene node's label stays stale (found by the state tree's tests, the scene's). +120 kB
+  bound).
+- **Extension host followups (EXTHOST)**: a MolViewSpec runtime extension through the registrar (the runtime has no
+  registry of its own); `settings`, `labels`, `presets` and `loadActions` of a lazy or mounted extension (read once at
+  creation: `struct.extension.not-applied`): the rule, slice 2: a lazy extension declares its settings area and label
+  sources in its stub, or the composition refuses those parts on it; a menu model's field formats rebuilt when a part is
+  removed (`MenuHost.remove` raises `version`, `onPart` is told only of additions); a stub command without a declared
+  `effect` reports two outcomes from the menu or a key (the stub's and the replay's); a mounted stub's generated
+  prefixes (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code) and the
+  stub commands' `params` and `effect`.
+- **Places, before slice 3 (EXTHOST)**: `PlacesModel` wired to the plugin and the viewer; a lazy viewer part's stub
+  places (`when`, label) fed to it as stubs.
+- **`particles.set-targets` not built** (VOLPART): targets by file, PDB id or URL; `blocked` for a list read by tiles.
+- **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; the design keeps it as a
+  configuration item): load after `ready`, idle.

@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The real Struct* plugin in the Storybook (storybook.md, Headless twins): the default spec, fixtures read through the read
+// The real Struct* plugin in the Storybook, beside its headless twin: the default spec, fixtures read through the read
 // policy, a DOM canvas, a frame clock. The mocks swap onto it one by one (MOCKS1, MOCKS2); the fake plugin stays until then.
 
 import { Button } from '@molstar/ui/components/button/button';

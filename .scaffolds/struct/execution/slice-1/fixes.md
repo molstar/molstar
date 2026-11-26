@@ -2,6 +2,10 @@
 
 ## Open
 
+- **Hover's "core's lines" test bounded by wall-clock** (EXTHOST's runs, twice, 2026-11-26, `packages/struct/plugin`
+  `features/hover/_test/hover.test.ts`): its label budget is a real clock; it fails under load, passes alone. Kind: bug
+  (a quick test with a clock: the root AGENTS.md's rule). Done when: the budget read from the clock port, the test on a
+  manual clock; the wall-clock bound, if kept, in `itWithin` (heavy).
 - **Tests that depend on order outside Struct\*'s plugin** (SEQ's shuffled run, seed 1795650943023, 2026-11-26):
   `packages/struct/storybook` `real-plugin.test.ts` (its tests share one plugin: a run count depends on order;
   reproduces in its folder); `seq/viewer` `header-race.test.ts` and `sequences` `tiles/server.test.ts` (pass alone).

@@ -9,7 +9,7 @@
 // A story's frame around the real plugin: its canvas on the left, a panel on the right (the story's steps, or the
 // scene's roots), the commands the plugin ran under it and the story's notes. The plugin is made once the stage is in
 // the document (the canvas measures it) and disposed with the story. Its views read `plugin.models` and run commands
-// through `plugin.commands`, never the engine (storybook.md, Headless twins: the story and its twin differ in ports).
+// through `plugin.commands`, never the engine (the story and its headless twin differ in ports only).
 
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';

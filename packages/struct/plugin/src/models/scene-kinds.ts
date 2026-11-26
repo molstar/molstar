@@ -7,6 +7,7 @@
 // The built-in scene kinds (plugin › Scene › Kinds): which engine cells become which nodes. A cell no kind matches is
 // plumbing and hidden (data, parse, trajectory, model, a conformation transform, custom properties).
 
+import type { StateObjectCell } from '@molstar/core/state';
 import type { CellView, SceneKind } from './scene-types.js';
 
 /** The engine's built-in transformer ids the kinds match on. */
@@ -18,7 +19,34 @@ export const EngineTransformers = {
   structureRepresentation: 'ms-plugin.structure-representation-3d',
   volumeRepresentation: 'ms-plugin.volume-representation-3d',
   transformConformation: 'ms-plugin.transform-structure-conformation',
+  particlesRepresentation: 'ms-plugin.particles-representation-3d',
+  particlesUnitCell: 'ms-plugin.particle-list-unitcell-3d',
+  particlesFromTrajectory: 'ms-plugin.particle-list-from-trajectory',
+  particlesTilesView: 'ms-plugin.particle-tiles-view',
 } as const;
+
+/**
+ * The volume and particle-list decorators (a transform, a color volume, custom properties, targets): what they make
+ * is the same map or list, so they are plumbing under its node, never a second node.
+ */
+export const NodeDecorators: ReadonlySet<string> = new Set([
+  'ms-plugin.volume-transform',
+  'ms-plugin.assign-color-volume',
+  'ms-plugin.volume-instances',
+  'ms-plugin.custom-volume-properties',
+  'ms-plugin.transform-particle-list',
+  'ms-plugin.particle-list-with-targets',
+]);
+
+/** A cell that is a volume node: a map, not a decorator over one. */
+export function isVolumeNodeCell(cell: StateObjectCell): boolean {
+  return cell.obj?.type.name === EngineObjectTypes.volume && !NodeDecorators.has(cell.transform.transformer.id);
+}
+
+/** A cell that is a particle-list node: a list, not a decorator over one. */
+export function isParticlesNodeCell(cell: StateObjectCell): boolean {
+  return cell.obj?.type.name === EngineObjectTypes.particleList && !NodeDecorators.has(cell.transform.transformer.id);
+}
 
 /** The engine's object type names the kinds match on. */
 export const EngineObjectTypes = {
@@ -72,10 +100,10 @@ export const MeasurementKind: SceneKind = {
   label: (c) => c.objectLabel,
 };
 
-/** A volume, a root; one node per volume. */
+/** A volume, a root; one node per volume (its decorators are plumbing). */
 export const VolumeKind: SceneKind = {
   kind: 'volume',
-  match: (c) => c.objectType === EngineObjectTypes.volume,
+  match: (c) => c.objectType === EngineObjectTypes.volume && !NodeDecorators.has(c.transformer),
   parent: () => undefined,
   label: (c) => c.objectLabel,
 };
@@ -95,9 +123,10 @@ export const ShapeKind: SceneKind = {
   label: (c) => c.objectLabel,
 };
 
+/** A particle list, a root; one node per list: the list cell's (its decorators are plumbing, plugin › Particles). */
 export const ParticlesKind: SceneKind = {
   kind: 'particles',
-  match: (c) => c.objectType === EngineObjectTypes.particleList,
+  match: (c) => c.objectType === EngineObjectTypes.particleList && !NodeDecorators.has(c.transformer),
   parent: () => undefined,
   label: (c) => c.objectLabel,
 };
@@ -105,6 +134,14 @@ export const ParticlesKind: SceneKind = {
 export const ParticlesRepresentationKind: SceneKind = {
   kind: 'particles-representation',
   match: (c) => c.objectType === EngineObjectTypes.particleRepresentation,
+  parent: () => 'skip-to-parent',
+  label: (c) => c.objectLabel,
+};
+
+/** A list's cell (its box: eye, color, opacity), under the list; a shape otherwise, so matched before shapes. */
+export const ParticlesCellKind: SceneKind = {
+  kind: 'particles-cell',
+  match: (c) => c.transformer === EngineTransformers.particlesUnitCell,
   parent: () => 'skip-to-parent',
   label: (c) => c.objectLabel,
 };
@@ -122,6 +159,7 @@ export const BuiltInSceneKinds: readonly SceneKind[] = [
   VolumeRepresentationKind,
   ParticlesKind,
   ParticlesRepresentationKind,
+  ParticlesCellKind,
   ShapeKind,
 ];
 

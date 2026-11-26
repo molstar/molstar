@@ -1,0 +1,215 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { LoadEvent, LoadResult } from '../../../load/types.js';
+import type { StructPluginInternals } from '../../../plugin.js';
+import { testStructPlugin } from '../../../testing.js';
+import { Volume } from '../index.js';
+import { ccp4Map, MemoryAssets } from './fixtures.js';
+import { manualClock } from '../../../engine/ports.js';
+import { createStructPlugin } from '../../../plugin.js';
+import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
+
+// One plugin for the file, reset by `session.clear` (plugin › Testing); maps of 8³ values made here.
+let p: StructPluginInternals;
+beforeAll(async () => {
+  p = (await testStructPlugin({ features: [Volume] })) as StructPluginInternals;
+});
+afterAll(() => p.dispose());
+beforeEach(async () => {
+  await p.commands.run('session.clear', { confirm: true });
+  await p.settle();
+});
+
+async function value<T>(r: Promise<{ ok: boolean; value?: unknown; message?: string; detail?: unknown }>) {
+  const out = await r;
+  if (!out.ok) throw Object.assign(new Error(out.message), { detail: out.detail });
+  return out.value as T;
+}
+
+const steps = () => p.models.history.steps.value.length;
+const load = (name = 'blob.ccp4', more: object = {}) =>
+  value<LoadResult>(p.api.data.loadVolume({ file: ccp4Map(name), ...more }));
+
+type Repr = {
+  type: { name: string; params: { isoValue?: unknown } };
+  colorTheme: { name: string; params: { volume?: { ref?: string } } };
+};
+const params = (ref: string) => p.host.engine.state.data.cells.get(ref)!.transform.params as Repr;
+const reprOf = (r: LoadResult) => r.made.find((m) => m.kind === 'volume-representation')!.ref;
+const volumeOf = (r: LoadResult) => r.made.find((m) => m.kind === 'volume')!.ref;
+
+describe('data.load-volume', () => {
+  it('a map is one step: one volume node, an isosurface at 1.5 σ, its statistics and histogram; `loaded` once', async () => {
+    const before = steps();
+    const heard: LoadEvent[] = [];
+    const off = p.registry.listen('loaded', (e) => heard.push(e as LoadEvent));
+    const r = await load();
+    off();
+    await p.settle();
+    expect(r.made.map((m) => m.kind)).toEqual(['volume', 'volume-representation']);
+    expect(steps()).toBe(before + 1);
+    expect(params(reprOf(r)).type).toMatchObject({
+      name: 'isosurface',
+      params: { isoValue: { kind: 'relative', relativeValue: 1.5 } },
+    });
+    // one scene root for the map: its custom properties are plumbing, not a second volume
+    expect(p.models.scene.roots.value.map((n) => n.kind)).toEqual(['volume']);
+    const [row] = p.models.volumes.value;
+    expect(row).toMatchObject({ ref: volumeOf(r), representations: [reprOf(r)] });
+    expect(row.stats.max).toBeCloseTo(1, 5);
+    expect(row.histogram).toHaveLength(p.config.volume.histogramBins);
+    expect(row.histogram.reduce((a, b) => a + b, 0)).toBe(9 ** 3);
+    expect(heard).toHaveLength(1);
+    expect(heard[0].made.map((m) => m.kind)).toContain('volume');
+    expect(await value(p.api.volume.list())).toEqual([{ ref: row.ref, label: row.label }]);
+  });
+
+  it('a map opened by any load goes through it: its level, absolute when asked', async () => {
+    const before = steps();
+    const r = await value<LoadResult>(p.api.data.loadFiles({ files: [ccp4Map('dropped.ccp4')] }));
+    expect(params(reprOf(r)).type.params.isoValue).toEqual({ kind: 'relative', relativeValue: 1.5 });
+    const abs = await load('abs.ccp4', { isoLevel: { value: 0.5, unit: 'absolute' } });
+    expect(params(reprOf(abs)).type.params.isoValue).toEqual({ kind: 'absolute', absoluteValue: 0.5 });
+    // one undo step each
+    expect(steps()).toBe(before + 2);
+  });
+
+  it('a map past the bound is refused before it is read (EC-352); `whole` reads it; one source only (EC-244)', async () => {
+    const small = (await testStructPlugin({
+      features: [Volume],
+      config: { data: { volume: { maxBytes: 1_000 } } },
+    })) as StructPluginInternals;
+    try {
+      const refused = await small.api.data.loadVolume({ file: ccp4Map('big.ccp4') });
+      expect(refused).toMatchObject({ ok: false, detail: { code: 'struct.volume.too-large' } });
+      expect(small.models.history.steps.value).toHaveLength(0);
+      const whole = await small.api.data.loadVolume({ file: ccp4Map('big.ccp4'), mode: 'whole' });
+      expect(whole.ok).toBe(true);
+    } finally {
+      await small.dispose();
+    }
+    const two = await p.api.data.loadVolume({ file: ccp4Map('a.ccp4'), url: 'fixture:a.ccp4' });
+    expect(two).toMatchObject({ ok: false, code: 'invalid' });
+    const unknown = await p.api.data.loadVolume({ source: 'nowhere', id: '1cbs' });
+    expect(unknown).toMatchObject({ ok: false, code: 'invalid', detail: { code: 'struct.data.unknown-source' } });
+  });
+
+  it('what is not a map fails, nothing made; an entry past the file fails', async () => {
+    const before = steps();
+    const pdb = await p.api.data.loadVolume({
+      data: 'ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N\n',
+      format: 'pdb',
+    });
+    expect(pdb).toMatchObject({ ok: false, detail: { code: 'struct.volume.not-a-volume' } });
+    const entry = await p.api.data.loadVolume({ file: ccp4Map('one.ccp4'), entry: 3 });
+    expect(entry).toMatchObject({ ok: false, detail: { code: 'struct.volume.no-entry' } });
+    expect(p.host.engine.state.data.cells.size).toBe(1);
+    expect(steps()).toBe(before);
+  });
+});
+
+describe('the volume commands', () => {
+  it('set-isovalue on a map sets each level; on one representation that one; the same twice changes nothing', async () => {
+    const r = await load();
+    const repr = reprOf(r);
+    const slice = await value<{ ref: string }>(p.api.volume.addRepresentation({ volume: volumeOf(r), type: 'slice' }));
+    expect(params(slice.ref).type.name).toBe('slice');
+    const set = await p.api.volume.setIsovalue({ ref: volumeOf(r), value: 2, unit: 'sigma' });
+    expect(set).toMatchObject({ ok: true, result: { changed: true } });
+    expect(params(repr).type.params.isoValue).toEqual({ kind: 'relative', relativeValue: 2 });
+    const again = await p.api.volume.setIsovalue({ ref: volumeOf(r), value: 2, unit: 'sigma' });
+    expect(again).toMatchObject({ ok: true, result: { changed: false } });
+    await p.api.volume.setIsovalue({ ref: repr, value: 0.25, unit: 'absolute' });
+    expect(params(repr).type.params.isoValue).toEqual({ kind: 'absolute', absoluteValue: 0.25 });
+    await p.commands.run('history.undo');
+    expect(params(repr).type.params.isoValue).toEqual({ kind: 'relative', relativeValue: 2 });
+  });
+
+  it('set-representation keeps what carries over across a type change; a theme by name', async () => {
+    const r = await load();
+    const repr = reprOf(r);
+    await value(p.api.volume.setRepresentation({ ref: repr, params: { alpha: 0.5 } }));
+    expect((params(repr).type.params as { alpha?: number }).alpha).toBe(0.5);
+    // (the direct volume and its transfer function draw on a GPU only: the native GL lane's)
+    await value(p.api.volume.setRepresentation({ ref: repr, type: 'dots' }));
+    expect(params(repr).type.name).toBe('dot');
+    expect((params(repr).type.params as { alpha?: number }).alpha).toBe(0.5);
+    const theme = { colorTheme: { name: 'volume-value' } };
+    await value(p.api.volume.setRepresentation({ ref: repr, params: theme }));
+    expect(params(repr).colorTheme.name).toBe('volume-value');
+    const same = await p.api.volume.setRepresentation({ ref: repr, params: { alpha: 0.5 } });
+    expect(same).toMatchObject({ ok: true, result: { changed: false } });
+  });
+
+  it('color-from colors by another volume (`external-volume`, by ref); never itself; `null` back to uniform', async () => {
+    const a = await load('a.ccp4');
+    const b = await load('b.ccp4');
+    await value(p.api.volume.colorFrom({ ref: volumeOf(a), source: volumeOf(b) }));
+    const theme = params(reprOf(a)).colorTheme;
+    expect(theme.name).toBe('external-volume');
+    expect(theme.params.volume?.ref).toBe(volumeOf(b));
+    const self = await p.api.volume.colorFrom({ ref: volumeOf(a), source: volumeOf(a) });
+    expect(self).toMatchObject({ ok: false, detail: { code: 'struct.volume.color-self' } });
+    await value(p.api.volume.colorFrom({ ref: volumeOf(a), source: null }));
+    expect(params(reprOf(a)).colorTheme.name).toBe('uniform');
+  });
+
+  it('transform places the map by a decorator (no second node); a matrix of 15 numbers fails', async () => {
+    const r = await load();
+    const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0, 0, 1];
+    await value(p.api.volume.transform({ ref: volumeOf(r), matrix: m }));
+    await p.settle();
+    expect(p.models.scene.roots.value.map((n) => n.kind)).toEqual(['volume']);
+    expect(p.models.volumes.value[0].representations).toEqual([reprOf(r)]);
+    const same = await p.api.volume.transform({ ref: volumeOf(r), matrix: m });
+    expect(same).toMatchObject({ ok: true, result: { changed: false } });
+    const bad = await p.api.volume.transform({ ref: volumeOf(r), matrix: m.slice(1) });
+    expect(bad).toMatchObject({ ok: false, detail: { code: 'struct.volume.bad-matrix' } });
+  });
+
+  it('the eye and remove: removing a map leaves none of its cells; not a volume is not found', async () => {
+    const r = await load();
+    await value(p.api.volume.setVisibility({ ref: volumeOf(r), visible: false }));
+    expect(p.host.engine.state.data.cells.get(volumeOf(r))!.state.isHidden).toBe(true);
+    await value(p.api.volume.remove({ ref: volumeOf(r) }));
+    await p.settle();
+    expect(p.host.engine.state.data.cells.size).toBe(1);
+    expect(p.models.volumes.value).toEqual([]);
+    const missing = await p.api.volume.remove({ ref: 'nothing' });
+    expect(missing).toMatchObject({ ok: false, detail: { code: 'struct.scene.not-found' } });
+  });
+});
+
+describe('EC-352: a map past `config.data.volume.maxBytes` is never loaded whole silently', () => {
+  it('refused however it arrives: an extensionless URL, data, a bounded read of its own URL', async () => {
+    const map = ccp4Map('big').bytes;
+    const q = (await createStructPlugin(
+      {
+        features: [...MinimalStructPluginSpec().features, Volume],
+        config: { security: { host: 'test' }, data: { volume: { maxBytes: 1_000 } } },
+      },
+      { assets: () => ({ manager: new MemoryAssets({ 'fixture:map': map }) }), clock: manualClock() },
+    )) as StructPluginInternals;
+    try {
+      // told by its first bytes, routed to the map load, refused there
+      const url = await q.api.data.loadUrl({ url: 'fixture:map' });
+      expect(url).toMatchObject({ ok: false, detail: { code: 'struct.volume.too-large' } });
+      const data = await q.api.data.loadData({ data: map, format: 'ccp4' });
+      expect(data).toMatchObject({ ok: false, detail: { code: 'struct.volume.too-large' } });
+      // its own URL read with the bound: the read stops there
+      const own = await q.api.data.loadVolume({ url: 'fixture:map' });
+      expect(own).toMatchObject({ ok: false, detail: { code: 'struct.volume.too-large' } });
+      expect(q.host.engine.state.data.cells.size).toBe(1);
+      expect(q.models.history.steps.value).toHaveLength(0);
+      // `whole` reads it
+      expect(await q.api.data.loadVolume({ url: 'fixture:map', mode: 'whole' })).toMatchObject({ ok: true });
+    } finally {
+      await q.dispose();
+    }
+  });
+});

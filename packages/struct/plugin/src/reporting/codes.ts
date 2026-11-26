@@ -811,8 +811,8 @@ export const DataCodes = {
   },
   'struct.data.lazy-format': {
     class: 'failed',
-    message: '{format} is read by "{owner}", which is not loaded yet',
-    when: "a file of a lazy part's format before the extension host loads it (EC-54)",
+    message: '{format} is read by "{owner}", which could not load: {why}',
+    when: "a file of a lazy part's format whose owner the extension host could not load (EC-54, EC-220)",
   },
   'struct.data.unknown-source': {
     class: 'invalid',
@@ -945,6 +945,70 @@ export const InteractionCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The volumes' and the particle lists' (plugin › Volumes, plugin › Particles). */
+export const VolumeCodes = {
+  'struct.volume.too-large': {
+    class: 'failed',
+    message: '{label} is {size}, past {max}: stream it or load it whole',
+    when: "`data.load-volume` of a map past `config.data.volume.maxBytes` without `mode: 'whole'` (EC-352)",
+  },
+  'struct.volume.not-a-volume': {
+    class: 'failed',
+    message: '{label} is {format}, not a map',
+    when: '`data.load-volume` of a file whose format is not a volume format',
+  },
+  'struct.volume.no-entry': {
+    class: 'failed',
+    message: '{label} has no volume {entry} ({count} in the file)',
+    when: '`data.load-volume` with an `entry` past the volumes of the file',
+  },
+  'struct.volume.color-self': {
+    class: 'failed',
+    message: '{label} cannot be colored by itself',
+    when: '`volume.color-from` naming the volume itself as its source',
+  },
+  'struct.volume.bad-matrix': {
+    class: 'failed',
+    message: 'A transform is 16 finite numbers, not {count}',
+    when: '`volume.transform` or `particles.transform` with a matrix that is not 16 finite numbers',
+  },
+  'struct.volume.no-server': {
+    class: 'failed',
+    message: 'No density server to stream from',
+    when: '`volume.set-streaming` on, with `config.volume.streaming.server` null',
+  },
+  'struct.volume.no-density': {
+    class: 'failed',
+    message: '{label} has no density to stream',
+    when: '`volume.set-streaming` on a structure with no entry id the server knows',
+  },
+  'struct.volume.stream-failed': {
+    class: 'failed',
+    message: "{label}'s density could not be read: {message}",
+    when: "`volume.set-streaming` whose server's header failed (Retry: `retry: true`)",
+  },
+  'struct.particles.no-frames': {
+    class: 'failed',
+    message: '{label} has no frames',
+    when: '`particles.set-frame` or `particles.play` on a list read without frames',
+  },
+  'struct.particles.no-frame': {
+    class: 'failed',
+    message: '{label} has no frame {frame}',
+    when: '`particles.set-frame` past the frames',
+  },
+  'struct.particles.no-tiles': {
+    class: 'failed',
+    message: '{label} is not read by tiles',
+    when: '`particles.set-tiles` on a list loaded whole',
+  },
+  'struct.particles.no-particle': {
+    class: 'failed',
+    message: '{label} has no particle {particle}',
+    when: '`particles.focus` with a particle index past the list',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** The command menu, keys and tasks (plugin › Commands › Menu, plugin › Keys, plugin › Reporting › Tasks). */
 export const CommandSurfaceCodes = {
   'struct.compose.duplicate-format': {
@@ -1068,6 +1132,55 @@ export const ToolsCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The extension host (plugin › Extensions): a lazy part's load, a mount. */
+export const ExtensionCodes = {
+  'struct.extension.failed': {
+    class: 'failed',
+    message: '"{id}" could not load: {message}',
+    when: 'a lazy part’s load or a mount threw; what it registered is undone, the stub stays, a later use retries (EC-220)',
+  },
+  'struct.extension.stale': {
+    class: 'failed',
+    message: 'A newer version is available: reload ("{id}" could not load)',
+    when: 'a lazy part’s chunk is gone (a deploy since the page loaded) (EC-220)',
+  },
+  'struct.extension.stub-mismatch': {
+    class: 'failed',
+    message: '"{id}" does not match its stub: {problem}',
+    when: 'a lazy part loaded with a command, behavior, format, prefix or session kind its stub does not declare (EC-220)',
+  },
+  'struct.extension.not-applied': {
+    class: 'issue',
+    message: '"{id}" brings parts applied only at creation, left out: {parts}',
+    when: 'a lazy or mounted extension with settings, labels, presets or load actions (a warning)',
+  },
+  'struct.place.when-threw': {
+    class: 'issue',
+    message: 'The place entry "{id}" is left out: its `when` failed: {message}',
+    when: 'a place entry’s `when` threw: left out, said once (a warning)',
+  },
+  'struct.extension.unknown': {
+    class: 'failed',
+    message: 'No extension "{id}"',
+    when: '`plugin.extensions.load` of an id nothing composed or mounted',
+  },
+  'struct.extension.unmounted': {
+    class: 'failed',
+    message: '"{id}" was removed while it loaded',
+    when: 'a lazy part unmounted while its load was in flight: what the load did is undone',
+  },
+  'struct.extension.in-use': {
+    class: 'failed',
+    message: '"{id}" is needed by "{by}": remove that first',
+    when: 'the removal of a mounted extension another mounted one depends on',
+  },
+  'struct.extension.duplicate-format': {
+    class: 'error',
+    message: 'The format "{name}" is read by "{a}" and "{b}"',
+    when: 'a mount: a format id another part reads',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -1085,7 +1198,9 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...CanvasCodes,
   ...DataCodes,
   ...InteractionCodes,
+  ...VolumeCodes,
   ...CommandSurfaceCodes,
+  ...ExtensionCodes,
   ...ToolsCodes,
 };
 
@@ -1095,3 +1210,23 @@ export function codeMessage(code: keyof typeof StructCodeCatalog, values: Readon
   const template = entry?.message ?? code;
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
 }
+
+/** A code of the catalog: what an outcome that names one is typed by. */
+export type StructCatalogCode =
+  | keyof typeof ComposeCodes
+  | keyof typeof EngineCodes
+  | keyof typeof PluginCodes
+  | keyof typeof CommandCodes
+  | keyof typeof HistoryCodes
+  | keyof typeof SecurityCodes
+  | keyof typeof PersistenceCodes
+  | keyof typeof SceneCodes
+  | keyof typeof SelectionCodes
+  | keyof typeof SessionCodes
+  | keyof typeof LookCodes
+  | keyof typeof BehaviorCodes
+  | keyof typeof CanvasCodes
+  | keyof typeof DataCodes
+  | keyof typeof InteractionCodes
+  | keyof typeof CommandSurfaceCodes
+  | keyof typeof ExtensionCodes;

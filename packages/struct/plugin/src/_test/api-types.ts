@@ -11,7 +11,7 @@
 import { createStructMenu } from '../commands/menu.js';
 import type { StructCommand } from '../commands/types.js';
 import type { StructPlugin } from '../plugin.js';
-import type { StructOverrides } from '../spec.js';
+import type { LazyStructExtension, StructExtension, StructOverrides } from '../spec.js';
 
 export async function probes(plugin: StructPlugin) {
   // Results are typed by id.
@@ -309,6 +309,33 @@ export async function eventProbes(plugin: StructPlugin) {
   // @ts-expect-error: the hover state is read-only
   if (h) h.label = '';
 
+  // Volumes: a load's sources and level, the representations' types, streaming's views.
+  const vol = await plugin.api.data.loadVolume({ source: 'xray', id: '1cbs', isoLevel: { value: 1.5, unit: 'sigma' } });
+  if (vol.ok) void vol.value?.made;
+  // @ts-expect-error: an iso level is in sigma or absolute
+  await plugin.api.data.loadVolume({ url: 'a.ccp4', isoLevel: { value: 1, unit: 'rms' } });
+  const added = await plugin.api.volume.addRepresentation({ volume: 'v', type: 'slice' });
+  if (added.ok) void added.value?.ref;
+  // @ts-expect-error: no volume representation 'cartoon'
+  await plugin.api.volume.addRepresentation({ volume: 'v', type: 'cartoon' });
+  // @ts-expect-error: `volume.set-isovalue` needs its unit
+  await plugin.api.volume.setIsovalue({ ref: 'v', value: 1 });
+  // @ts-expect-error: a streaming view is auto, selection, camera-target or cell
+  await plugin.api.volume.setStreaming({ structure: 's', view: 'everywhere' });
+  void plugin.models.volumes.value[0]?.stats.sigma;
+  // Particles: the representations' types, frames, the list's facts.
+  // @ts-expect-error: no particle representation 'isosurface'
+  await plugin.api.particles.addRepresentation({ list: 'l', type: 'isosurface' });
+  // @ts-expect-error: `particles.set-frame` needs its frame
+  await plugin.api.particles.setFrame({ ref: 'l' });
+  const lists = await plugin.api.particles.list();
+  if (lists.ok) void lists.value?.[0]?.frames;
+  void plugin.models.particles.value[0]?.frames?.playing;
+  // The tiles behavior, by its id.
+  await plugin.behaviors.setEnabled('particles.behavior.tiles-follow-camera', false);
+  // @ts-expect-error: `particles.focus` takes one particle's index, not a list's ref
+  await plugin.api.particles.focus({ ref: 'l', particle: 'p1' });
+
   // A generated id runs untyped (plugin › Commands › Generated): any args, an `unknown` value.
   const chain = await plugin.commands.run('selection.set.chain.A', { anything: true });
   // @ts-expect-error: a generated command's value is unknown, never a typed result
@@ -353,6 +380,42 @@ export async function eventProbes(plugin: StructPlugin) {
   plugin.models.tasks.begin;
   // @ts-expect-error: nor the engine's
   plugin.models.tasks.engine([]);
+
+  // Extensions (plugin › Extensions): the hook sees the engine, the registrar and the models; a stub declares its
+  // session kinds and v5 ids as strings; a mount resolves with its removal; the list is read-only.
+  const ext: StructExtension = {
+    id: 'probe-ext',
+    title: 'Probe',
+    engineHook({ engine, registrar, models }) {
+      void engine.dataFormats;
+      void models.history;
+      registrar.add(() => {});
+      // @ts-expect-error: the registrar takes registry entries, not strings
+      registrar.registryEntry('formats');
+      return () => {};
+    },
+    models(ctx) {
+      // @ts-expect-error: an extension's own context has no engine (its hook has)
+      void ctx.engine;
+      return {};
+    },
+  };
+  const stub: LazyStructExtension = {
+    id: 'probe-lazy',
+    title: 'Probe',
+    stub: { session: { kinds: ['probe-lazy:node'], v5: ['probe-lazy.v5'] } },
+    load: async () => ext,
+  };
+  // @ts-expect-error: a stub's session kinds are their names, not kinds with params
+  const badStub: LazyStructExtension = { ...stub, stub: { session: { kinds: [{ kind: 'x' }] } } };
+  void badStub;
+  const remove: () => Promise<void> = await plugin.extensions.mount(stub);
+  await remove();
+  const loaded = await plugin.extensions.load('probe-lazy');
+  // @ts-expect-error: a failed load has its code and message; a loaded one none
+  if (loaded.ok) void loaded.message;
+  // @ts-expect-error: the list is read-only
+  plugin.extensions.list.set([]);
 
   // the sequence feature (plugin › Sequence)
   const svs = await plugin.commands.run('data.load-svs', { data: '{}' });

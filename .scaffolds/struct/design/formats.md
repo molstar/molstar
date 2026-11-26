@@ -65,7 +65,9 @@ F-EXT-JSONCIF-1, F-EXT-CMDL-3, F-EXT-WWPDB-1. Edge cases: EC-50 … EC-60, EC-14
   loaded is said, not loaded again, unless a copy is asked (EC-50).
 - **Trajectories**: a topology or model plus a coordinates file (and optionally a box file); one step (F-LOAD-5).
 - **Volumes**: with iso levels (absolute or relative to sigma, default 1.5 σ), which volume of a multi-volume file,
-  lazy reading of only what the view needs (F-LOAD-6, EC-60).
+  lazy reading of only what the view needs (F-LOAD-6, EC-60). Streaming is `volume.set-streaming` on a structure (the
+  density server's view around it), never a mode of `data.load-volume`: a map past `config.data.volume.maxBytes` is
+  refused with the hint to stream it or load it whole (`mode: 'auto' | 'whole'`; VOLPART, 2026-11-26).
 - **Shapes and others** (kinemage, G3D, JSON-CIF, scripts) are formats of their extensions.
 - **Particle lists** are the particles feature's formats (lazy: F-LOAD-10), one list per file (F-PART-1):
 
@@ -194,7 +196,7 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 |---|---|---|---|
 | Download structure | `data.load-entry` | source (PDB, PDB-IHM, AlphaFold DB, Model Archive), ids | assembly, representation preset, models as frames or as structures (F-TRAJ-5), the database provider (F-LOAD-13) |
 | Open files | `data.load-files` (`plugin.api.data.loadFiles`) | the picker and its drop target | format (`auto`), label, models, assembly; a particle format's read params once the format is known (the source form, F-PART-7) |
-| Download density | `data.load-volume` | source (the entry's map from the density server: 2Fo-Fc and Fo-Fc, or EMDB), id | the iso level (1.5 σ, F-LOAD-6), streamed or whole (past `config.data.volume.maxBytes`, EC-352) |
+| Download density | `data.load-volume` | source (the entry's map from the density server: 2Fo-Fc and Fo-Fc, or EMDB), id | the iso level (1.5 σ, F-LOAD-6), whole past `config.data.volume.maxBytes` (EC-352; streamed is `volume.set-streaming`) |
 | Download file | `data.load-url` | URL, format (`auto`) | binary (`auto`), label, models, assembly; a particle format's read params, as Open files |
 | Load trajectory | `data.load-trajectory` | model (file or URL, with its format), coordinates (file or URL, with its format) | periodic boxes file |
 | Download | `data.load-data` | data (text or base64), format | binary, label |
