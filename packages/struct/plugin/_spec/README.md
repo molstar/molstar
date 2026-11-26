@@ -1457,8 +1457,14 @@ density streaming on a structure: off removes its streaming cells; on makes them
 
 - **Reads through the read policy**: the engine's own `fetch` (the server's header, the EMDB and PDBe APIs) is answered
   by its asset manager in every composition (the security feature's `routeEngineFetch`, plugin › Security › Policy), so
-  the policy judges it as any read; the data queries are the engine's `managers.asset` reads already. A query outside a
-  run (a focus moving the box) is judged with no scope.
+  the policy judges it as any read; the data queries are the engine's `managers.asset` reads already.
+- **A stream reads as the origin that set it up**: the run that turned it on binds its entries' locations on the server
+  to its origin (`bindScope`, by the stream's info cell: off, an undo or its structure removed unbinds them, a redo
+  binds them again), so a later query (a focus, the camera, a query firing during another run, a link's) is judged as
+  that origin, never as whichever run holds the lane. A person's grant covers the person's stream; a stream set up by a
+  `url` origin cannot read past that origin's grant. Why: security.md, never by the lane's run.
+- **A query in flight or queued at off or dispose** is the engine's to drop (`VolumeStreaming`'s queue): until it ends,
+  its `streaming` pending work holds `settle` (an engine change asked of the author).
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
   behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
   fixture read and see `settle` wait for it.
@@ -1797,6 +1803,9 @@ TODO).
 - **The engine's own `fetch`** (a density server's header, the EMDB and PDBe APIs, a state's snapshot) is answered by
   the policy-checking manager (`routeEngineFetch`, by the security feature's `init`, per plugin; its disposal puts the
   engine's own back only while the routed one is still there). Why: the engine never fetches unjudged.
+- **Bound reads** (`bindScope(prefix, scope)`): the engine's reads under a prefix judged as a scope bound to them (a
+  density stream's, by the origin that set it up), the latest binding winning, before the running command's scope; a
+  run's own view (`forScope`) is never bound.
 - **The inner manager's errors** are rethrown with their locations redacted (`redactText`), the original as `cause`.
 - **Redirects**: a redirect is a new read. A manager that follows by itself cannot re-judge a hop, so the grant says
   `follow` only where no hop could reach what the policy refuses (any host, private network allowed); elsewhere `error`,

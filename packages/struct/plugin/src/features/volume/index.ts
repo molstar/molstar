@@ -23,6 +23,8 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
 import type { IsoLevel } from './config.js';
 import { type VolumeInfo, VolumesModel } from './model.js';
+import { StreamingScopes } from './streaming-scopes.js';
+import { securityPartOf } from '../security/index.js';
 
 export type { IsoLevel } from './config.js';
 export type { VolumeInfo } from './model.js';
@@ -315,7 +317,12 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
   ];
 }
 
-const Parts = new WeakMap<object, VolumesModel>();
+const Parts = new WeakMap<object, { model: VolumesModel; streams: StreamingScopes }>();
+
+/** The streams' read scopes of the plugin whose config this is (the runs bind and read them). */
+export function streamsOf(config: object): StreamingScopes | undefined {
+  return Parts.get(config)?.streams;
+}
 
 export const Volume: StructFeature = {
   id: 'volume',
@@ -323,19 +330,25 @@ export const Volume: StructFeature = {
   depends: ['data-loads', 'scene'],
   models(ctx) {
     const model = new VolumesModel(ctx.engine, ctx.config.volume.histogramBins);
-    Parts.set(ctx.config, model);
+    const streams = new StreamingScopes(ctx.engine, () => securityPartOf(ctx.config)?.assets);
+    Parts.set(ctx.config, { model, streams });
     return { volumes: model.state };
   },
   commands: volumeCommands,
   async init(ctx) {
-    const model = Parts.get(ctx.config)!;
+    const { model, streams } = Parts.get(ctx.config)!;
     // the readers, representations, themes and transforms from their own chunk; the format list read again
     const { VolumeEngineEntries } = await import('./engine.js');
     const unregister = VolumeEngineEntries.map((entry) => ctx.engine.register(entry));
     formatsOf(ctx.config)?.refresh();
-    const sub = ctx.engineData.subscribe((change) => model.update(change));
+    const sub = ctx.engineData.subscribe((change) => {
+      model.update(change);
+      streams.update(change);
+    });
     return () => {
       sub.unsubscribe();
+      // a stream's reads in flight end, its queued ones are refused: nothing reads after the plugin
+      streams.dispose();
       for (const u of unregister) u();
       formatsOf(ctx.config)?.refresh();
       model.dispose();

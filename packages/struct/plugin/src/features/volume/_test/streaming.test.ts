@@ -16,6 +16,8 @@ import { createStructPlugin, type StructPluginInternals } from '../../../plugin.
 import { MinimalStructPluginSpec } from '../../../spec.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { Volume } from '../index.js';
+import { testSecurityDefaults } from '../../../security/policy.js';
+import { fetchData } from '@molstar/core/util/data-source';
 import { densityHeader } from './fixtures.js';
 
 // Density streaming on fixture reads only (plugin › Volumes › Streaming): the density server is `fixture:ds`, its
@@ -29,6 +31,10 @@ class StreamingAssets extends DefaultAssetManager {
   #open: () => void = () => {};
   gate = Promise.resolve();
   header = true;
+
+  constructor(readonly server = 'fixture:ds') {
+    super();
+  }
 
   /** The data reads from now on wait for `letGo`. */
   hold() {
@@ -49,17 +55,25 @@ class StreamingAssets extends DefaultAssetManager {
     const file = (name: string, bytes: Uint8Array | string) => Asset.File(new File([bytes as BlobPart], name));
     if (url === 'fixture:1cbs_full.bcif')
       return super.resolve(file('1cbs_full.bcif', readFileSync(new URL('1cbs_full.bcif', Examples))), type, options);
-    if (url === 'fixture:ds/x-ray/1cbs') {
+    if (url === `${this.server}/x-ray/1cbs`) {
       if (!this.header)
         return Task.create(`Read ${url}`, async () => {
           throw new Error('404: no such entry');
         });
       return super.resolve(file('header.json', JSON.stringify(densityHeader())), type, options);
     }
-    if (url.startsWith('fixture:ds/x-ray/1cbs/')) {
-      // the data: held until released (not a density-server file: its parse fails and is logged)
+    if (url.startsWith(`${this.server}/x-ray/1cbs/`)) {
+      // the data: held until released (not a density-server file: its parse fails and is logged); as a network read,
+      // it ends when its signal aborts
+      const signal = typeof options === 'object' ? options.signal : undefined;
       return Task.create(`Read ${url}`, async (ctx) => {
-        await this.gate;
+        await Promise.race([
+          this.gate,
+          new Promise<never>((_, reject) => {
+            if (signal?.aborted) reject(signal.reason);
+            signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+          }),
+        ]);
         return super.resolve(file('data.bcif', new Uint8Array(16)), type, options).runInContext(ctx);
       });
     }
@@ -81,13 +95,23 @@ afterEach(async () => {
   p = undefined;
 });
 
+/** A server on a public host the test's policy lets `person` and `host` read, no other origin. */
+const Granted = 'https://ds.example.org';
+const grantedToPerson = () => {
+  const open = testSecurityDefaults({ hosts: ['ds.example.org'] });
+  return { ...testSecurityDefaults(), person: open.person, host: open.host };
+};
+
 async function make(server: string | null = 'fixture:ds') {
-  const assets = new StreamingAssets();
+  const assets = new StreamingAssets(server ?? 'fixture:ds');
   const spec = MinimalStructPluginSpec();
   p = (await createStructPlugin(
     {
       features: [...spec.features, Volume],
-      config: { security: { host: 'test' }, volume: { streaming: { server } } },
+      config: {
+        security: { host: 'test', ...(server === Granted ? { test: grantedToPerson() } : {}) },
+        volume: { streaming: { server } },
+      },
     },
     { assets: () => ({ manager: assets }), clock: manualClock() },
   )) as StructPluginInternals;
@@ -169,5 +193,83 @@ describe('volume.set-streaming', () => {
     const g = (r.value as LoadResult).structures[0];
     const nothing = await gro.q.api.volume.setStreaming({ structure: g });
     expect(nothing).toMatchObject({ ok: false, detail: { code: 'struct.volume.no-density' } });
+  });
+});
+
+describe('a stream reads as the origin that set it up (never the lane run’s)', () => {
+  const dataReads = (a: StreamingAssets) => a.reads.filter((u) => u.startsWith(`${a.server}/x-ray/1cbs/`)).length;
+  const focusFirstResidue = (q: StructPluginInternals, structure: string) => {
+    const s = q.host.engine.state.data.cells.get(structure)!.obj!.data as Structure;
+    q.host.engine.managers.structure.focus.setFromLoci(
+      StructureElement.Loci.firstResidue(StructureElement.Loci.all(s)),
+    );
+  };
+  const streamCells = (q: StructPluginInternals) =>
+    [...q.host.engine.state.data.cells.values()].filter((c) => c.transform.transformer.id.includes('streaming-info'))
+      .length;
+  const refused = (q: StructPluginInternals) =>
+    q.issues.value.filter((i) => i.code === 'struct.security.location-refused');
+
+  it("a person's stream keeps reading outside any run, and during a link run, by the person's grant", async () => {
+    const { q, assets } = await make(Granted);
+    const structure = await load1cbs(q);
+    expect(await q.api.volume.setStreaming({ structure, view: 'selection' })).toMatchObject({ ok: true });
+    // outside any run: a focus moves the box; the read is the person's (a file's would be refused)
+    const before = dataReads(assets);
+    focusFirstResidue(q, structure);
+    await until(() => dataReads(assets) > before);
+    expect((await q.settle({ frames: false })).settled).toBe(true);
+    // during a link's run: still the person's
+    const during = dataReads(assets);
+    await q.commands.group(
+      'a link',
+      async () => {
+        q.host.engine.managers.structure.focus.clear();
+        focusFirstResidue(q, structure);
+        await until(() => dataReads(assets) > during);
+      },
+      undefined,
+      { origin: 'link' },
+    );
+    await q.settle({ frames: false });
+    expect(refused(q)).toEqual([]);
+  });
+
+  it("a stream set up by a URL's origin cannot read past that origin's grant", async () => {
+    const { q, assets } = await make(Granted);
+    const structure = await load1cbs(q);
+    const r = await q.commands.run('volume.set-streaming', { structure }, { origin: 'url' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.volume.stream-failed' } });
+    // refused before the read: the server never asked
+    expect(assets.reads.filter((u) => u.startsWith(Granted))).toEqual([]);
+    expect(refused(q).length).toBeGreaterThan(0);
+  });
+
+  it('off, an undo and a dispose unbind its reads; the fetch is put back on dispose', async () => {
+    const { q, assets } = await make(Granted);
+    const structure = await load1cbs(q);
+    await q.api.volume.setStreaming({ structure, view: 'selection' });
+    // undone: its cells go, its locations no longer the person's (a read there now is judged as no one's: refused)
+    expect(await q.commands.run('history.undo')).toMatchObject({ ok: true });
+    expect(streamCells(q)).toBe(0);
+    const manager = q.host.engine.managers.asset;
+    await expect(manager.resolve(Asset.Url(`${Granted}/x-ray/1cbs`), 'json').run()).rejects.toMatchObject({
+      code: 'struct.security.location-refused',
+    });
+    // redone: bound again, the person's
+    expect(await q.commands.run('history.redo')).toMatchObject({ ok: true });
+    await q.settle({ frames: false });
+    expect(streamCells(q)).toBe(1);
+    const read = await manager.resolve(Asset.Url(`${Granted}/x-ray/1cbs`), 'json').run();
+    read.dispose();
+    // off: unbound again
+    await q.api.volume.setStreaming({ structure, on: false });
+    await expect(manager.resolve(Asset.Url(`${Granted}/x-ray/1cbs`), 'json').run()).rejects.toMatchObject({
+      code: 'struct.security.location-refused',
+    });
+    void assets;
+    await q.dispose();
+    p = undefined;
+    expect(q.host.engine.fetch).toBe(fetchData);
   });
 });

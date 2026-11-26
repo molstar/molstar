@@ -49,8 +49,16 @@ import { codedError } from '../../reporting/errors.js';
 import { redactText } from '../../security/text.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
+import { readScopeOf } from '../security/index.js';
+import { urlCombine } from '@molstar/core/util/url';
 import type { IsoLevel } from './config.js';
-import { EngineReprTypes, type LoadVolumeArgs, type SetStreamingArgs, type VolumeReprType } from './index.js';
+import {
+  EngineReprTypes,
+  type LoadVolumeArgs,
+  type SetStreamingArgs,
+  streamsOf,
+  type VolumeReprType,
+} from './index.js';
 
 type Return<R = unknown> = Promise<StructCommandReturn<R>>;
 type ReprParams = {
@@ -435,13 +443,22 @@ function defaultsOfView(current: VolumeStreaming.Params, name: string): object {
   return name === 'auto' || name === 'selection-box' ? { radius: 5, bottomLeft: [0, 0, 0], topRight: [0, 0, 0] } : {};
 }
 
-export async function setStreaming(ctx: StructFeatureContext, args: SetStreamingArgs, signal: AbortSignal): Return {
+export async function setStreaming(
+  ctx: StructFeatureContext,
+  args: SetStreamingArgs,
+  signal: AbortSignal,
+  options: StructRunOptions,
+): Return {
   const { engine, config } = ctx;
+  // who the stream reads as from now on: this run's origin (plugin › Volumes › Streaming)
+  const scope = readScopeOf(options.scope ?? { origin: options.origin ?? 'person' })!;
   const structure = nodeOf(ctx.models.scene, args.structure, ['structure'], 'structure');
   const server = config.volume.streaming.server;
   let info = childOf(engine, structure.id, InfoTransformer);
   if (args.on === false) {
     if (!info) return Unchanged(`'${structure.label}' streams no density`);
+    // its reads no longer bound (a query in flight ends as the engine's: dropping it is the engine's, plugin › Volumes)
+    streamsOf(ctx.config)?.end(info.transform.ref);
     await removeCell(engine, info.transform.ref);
     return Changed(`'${structure.label}': density off`);
   }
@@ -459,6 +476,7 @@ export async function setStreaming(ctx: StructFeatureContext, args: SetStreaming
         'Retry',
       );
     }
+    streamsOf(ctx.config)?.end(info.transform.ref);
     await removeCell(engine, info.transform.ref);
     info = undefined;
   }
@@ -507,6 +525,11 @@ export async function setStreaming(ctx: StructFeatureContext, args: SetStreaming
         'Retry',
       );
     }
+    const data = info.obj?.data as { serverUrl: string; entries: { kind: string; dataId: string }[] } | undefined;
+    const prefixes = (data?.entries ?? []).map((e) =>
+      urlCombine(data!.serverUrl, `${e.kind}/${e.dataId.toLowerCase()}`),
+    );
+    streamsOf(ctx.config)?.adopt(info.transform.ref, prefixes, scope);
     made = true;
   }
   const behavior = childOf(engine, info.transform.ref, BehaviorTransformer);

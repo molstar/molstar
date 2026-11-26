@@ -28,6 +28,11 @@ export interface PolicyAssetManager extends AssetManager {
   check(location: string, origin: ReadOrigin): { allowed: true } | ReadRefusal;
   /** The same manager with every read judged as `scope` (a load that knows who asked). */
   forScope(scope: ReadScope): AssetManager;
+  /**
+   * The engine's own reads under `prefix` judged as `scope` (a streaming behavior's, by the origin it was set up with),
+   * never by whichever run holds the lane; the latest binding of a prefix wins. Returns its removal.
+   */
+  bindScope(prefix: string, scope: ReadScope): () => void;
 }
 
 export interface PolicyAssetManagerOptions {
@@ -135,14 +140,14 @@ export function policyAssetManager(
   }
 
   function resolveIn<T extends Parameters<AssetManager['resolve']>[1]>(
-    scope: () => ReadScope,
+    scope: (url: string) => ReadScope,
     asset: Asset,
     type: T,
     store?: boolean | AssetManager.ResolveOptions,
   ) {
     if (!Asset.isUrl(asset)) return inner.resolve(asset, type, store);
     return Task.create(`Read ${redactLocation(asset.url)}`, async (ctx) => {
-      const j = judge(asset, scope());
+      const j = judge(asset, scope(asset.url));
       const given = typeof store === 'object' ? store.signal : undefined;
       const t = target(asset, j.url);
       const h = t === asset ? held(asset) : undefined;
@@ -159,11 +164,15 @@ export function policyAssetManager(
     });
   }
 
-  function openRangeIn(scope: () => ReadScope, asset: Asset, o: RangeReadOptions = {}): Task<AssetRangeReader> {
+  function openRangeIn(
+    scope: (url: string) => ReadScope,
+    asset: Asset,
+    o: RangeReadOptions = {},
+  ): Task<AssetRangeReader> {
     const open = inner.openRange!;
     if (!Asset.isUrl(asset)) return open(asset, o);
     return Task.create(`Open ${redactLocation(asset.url)}`, async (ctx) => {
-      const j = judge(asset, scope());
+      const j = judge(asset, scope(asset.url));
       const reader = await within(asset.url, j, o.signal, (signal) =>
         open(target(asset, j.url), { ...o, ...mergedOptions(undefined, j, signal), pageSize: o.pageSize }).runInContext(
           ctx,
@@ -177,7 +186,7 @@ export function policyAssetManager(
     });
   }
 
-  function view(scope: () => ReadScope): AssetManager {
+  function view(scope: (url: string) => ReadScope): AssetManager {
     return {
       get assets() {
         return inner.assets;
@@ -199,10 +208,23 @@ export function policyAssetManager(
     };
   }
 
-  const fromRunner = () => options.scope?.() ?? FileScope;
+  // the engine's reads by prefix: bound to the origin that set them up (`bindScope`), else the running command's
+  const bindings: { prefix: string; scope: ReadScope }[] = [];
+  const fromRunner = (url: string): ReadScope => {
+    for (let i = bindings.length - 1; i >= 0; i--) if (url.startsWith(bindings[i].prefix)) return bindings[i].scope;
+    return options.scope?.() ?? FileScope;
+  };
   return Object.assign(view(fromRunner), {
     check: (location: string, origin: ReadOrigin) => policy.check(location, origin),
     forScope: (scope: ReadScope) => view(() => scope),
+    bindScope: (prefix: string, scope: ReadScope) => {
+      const binding = { prefix, scope };
+      bindings.push(binding);
+      return () => {
+        const i = bindings.indexOf(binding);
+        if (i >= 0) bindings.splice(i, 1);
+      };
+    },
   });
 }
 
