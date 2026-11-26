@@ -469,6 +469,38 @@ export async function indexedUrl(ctx: LoadContext, url: string, field: string, i
 }
 
 /**
+ * An archive at a URL as files (v5's `DownloadFile` `zip` and `gzip`): judged by the read policy, read once through
+ * the engine's manager: a zip's entries (empty ones left out), or a gzip inflated, named without its `.gz`.
+ */
+export async function archiveFiles(
+  ctx: LoadContext,
+  url: string,
+  kind: 'zip' | 'gzip',
+): Promise<{ name: string; bytes: Uint8Array }[]> {
+  const refused = refusalOf(ctx, url);
+  if (refused) throw refused;
+  const asset = Asset.Url(url);
+  const manager = ctx.engine.managers.asset;
+  if (kind === 'zip') {
+    const held = await ctx.engine.runTask(manager.resolve(asset, 'zip'));
+    try {
+      return Object.entries(held.data)
+        .filter(([, b]) => b instanceof Uint8Array && b.length > 0)
+        .map(([name, bytes]) => ({ name, bytes }));
+    } finally {
+      held.dispose();
+    }
+  }
+  const held = await ctx.engine.runTask(manager.resolve(asset, 'binary', { decompress: true }));
+  try {
+    const name = (url.split(/[?#]/)[0].split('/').pop() || 'file').replace(/\.gz$/i, '');
+    return [{ name, bytes: held.data.slice() }];
+  } finally {
+    held.dispose();
+  }
+}
+
+/**
  * Several mmCIF entries as one trajectory, each a frame (v5's `asTrajectory`): every URL judged first, then one blob
  * read, parsed by the mmCIF reader, its hierarchy and preset as any structure load's.
  */

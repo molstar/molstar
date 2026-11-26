@@ -13,10 +13,12 @@ import type { StructGroupScope } from '../commands/table.js';
 import type { StructCommandReturn, StructRunOptions } from '../commands/types.js';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
+import type { StructIssue } from '../reporting/log.js';
 import type { StructFeatureContext } from '../spec.js';
 import { cellRefs, loadEvent, madeSince, sceneEmpty } from './made.js';
 import { type EntryLocation, entryLocation } from './entries.js';
 import {
+  archiveFiles,
   entryIds,
   indexedUrl,
   type LoadContext,
@@ -149,19 +151,26 @@ export async function runEntry(h: LoadHost, args: LoadEntryArgs, signal: AbortSi
   const label = todo.map((t) => t.id.toUpperCase()).join(', ');
   return asStep(h, label, signal, options, async (scope, lc) => {
     const already = [...skipped];
-    const files: { id: string; url: string; binary: boolean }[] = [];
+    const files: { id: string; url: string; binary: boolean; label: string }[] = [];
     for (const t of todo) {
       const url = t.index ? await indexedUrl(lc, t.url, t.index, t.id) : t.url;
       if (t.index && !args.copy && loadedUrl(engine, url)) already.push({ what: t.id, reason: 'loaded already' });
-      else files.push({ id: t.id, url, binary: t.binary });
+      else files.push({ id: t.id, url, binary: t.binary, label: t.label });
     }
     let out: LoadResult = { ...Empty, skipped: already };
-    // v5's `asTrajectory`: one trajectory of every entry, read by the mmCIF reader
+    // v5's `asTrajectory`: one trajectory of every entry, read by the mmCIF reader; another source's entries load one
+    // by one, said (never silently ignored)
     if (args.asTrajectory && files.length && source.format === 'mmcif') {
       return merge(out, await loadAsTrajectory(lc, scope, files, { ...args, label: args.label || label }));
     }
+    if (args.asTrajectory && files.length) {
+      const code = 'struct.data.no-trajectory';
+      const issue: StructIssue = { code, severity: 'warning', message: codeMessage(code, { source: source.label }) };
+      out = { ...out, issues: [...out.issues, issue] };
+    }
     for (const f of files) {
-      const o = { ...args, format: source.format, label: args.label || f.id.toUpperCase() };
+      // v5's name of the download ("PDBe: 1tqn (updated cif)")
+      const o = { ...args, format: source.format, label: args.label || f.label };
       out = merge(out, await loadSource(lc, scope, { url: f.url, binary: f.binary }, o));
     }
     return out;
@@ -174,6 +183,18 @@ export async function runUrl(h: LoadHost, args: LoadUrlArgs, signal: AbortSignal
     return nothing([{ what: args.url, reason: 'loaded already' }], args.url);
   }
   const name = args.label || args.url.split(/[?#]/)[0].split('/').pop() || args.url;
+  if (args.format === 'zip' || args.format === 'gzip') {
+    // v5's `DownloadFile` archives: the files read, then the files dispatcher opens each (its formats detected)
+    const kind = args.format;
+    const has = (id: string) => h.ctx.commands.commands.value.some((c) => c.id === id);
+    return asStep(h, name, signal, options, async (scope, lc) => {
+      const files = await archiveFiles(lc, args.url, kind);
+      const dispatcher = await import('./files.js');
+      const plan = await dispatcher.planFiles(h.formats, files, undefined, h.ctx.config, has);
+      const { format: _format, ...rest } = args;
+      return dispatcher.runFiles(lc, scope, plan, rest);
+    });
+  }
   return asStep(h, name, signal, options, (scope, lc) =>
     loadSource(lc, scope, { url: args.url, binary: args.binary ?? 'auto' }, args),
   );

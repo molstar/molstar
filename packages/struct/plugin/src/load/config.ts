@@ -16,6 +16,8 @@ export interface EntryFile {
   /** Its name in a choice ("Updated (bcif)"). */
   readonly label?: string;
   readonly url: string;
+  /** What a download of it is called, v5's ("PDBe: {id} (updated cif)"; the template's placeholders). */
+  readonly name?: string;
   /** Default the source's. */
   readonly binary?: boolean;
   /**
@@ -53,10 +55,14 @@ export interface EntrySourceConfig {
    * Set, it is read instead of `servers`.
    */
   readonly url?: string | Readonly<Record<string, string>>;
+  /** What a download of its one template is called, v5's ("SWISS-MODEL: {id}"). */
+  readonly name?: string;
   /** The servers, by id: the default is `config.data.providers.pdb` where the source has it, else the first. */
   readonly servers?: Readonly<Record<string, EntryServer>>;
   /** The id as the database's files name it (PDB-IHM's `PDBDEV_` padding; a version suffix dropped). */
   readonly idOf?: (id: string) => string;
+  /** What a download is called when a template cannot say it (PDB-IHM's: a PDB id's or the `PDBDEV_` id). */
+  readonly labelOf?: (id: string) => string;
   readonly format: string;
   readonly binary: boolean;
 }
@@ -87,11 +93,14 @@ export interface DataConfig {
 }
 
 /** `cif` or `bcif` of one template each (PDB-IHM's, RCSB's encoding). */
-const encodings = (cif: string, bcif: string): EntryChoice => ({
+const encodings = (cif: string, bcif: string, name?: string): EntryChoice => ({
   arg: 'encoding',
   label: 'Encoding',
   default: 'bcif',
-  files: { cif: { label: 'cif', url: cif, binary: false }, bcif: { label: 'bcif', url: bcif, binary: true } },
+  files: {
+    cif: { label: 'cif', url: cif, binary: false, ...(name ? { name: `${name} (cif)` } : {}) },
+    bcif: { label: 'bcif', url: bcif, binary: true, ...(name ? { name: `${name} (bcif)` } : {}) },
+  },
 });
 
 /** A PDB id (`1abc`) as is, else a PDB-IHM `PDBDEV_` id padded to eight digits (v5's). */
@@ -99,6 +108,12 @@ function pdbIhmId(id: string): string {
   if (/^[1-9][A-Z0-9]{3}$/i.test(id)) return id.toLowerCase();
   const upper = id.toUpperCase();
   return upper.startsWith('PDBDEV_') ? upper : `PDBDEV_${upper.padStart(8, '0')}`;
+}
+
+/** A PDB-IHM download's name, v5's: `PDB-IHM: <PDB id>`, else the `PDBDEV_` id. */
+function pdbIhmLabel(id: string): string {
+  const upper = id.toUpperCase();
+  return /^[1-9][A-Z0-9]{3}$/.test(upper) ? `PDB-IHM: ${upper}` : pdbIhmId(id);
 }
 
 /** The sources of v5's `DownloadStructure`, its labels, descriptions and example ids. */
@@ -122,29 +137,37 @@ export function DataConfigDefaults(): DataConfig {
                     label: 'Updated (bcif)',
                     url: 'https://www.ebi.ac.uk/pdbe/entry-files/download/{id_lower}.bcif',
                     binary: true,
+                    name: 'PDBe: {id} (updated cif)',
                   },
                   updated: {
                     label: 'Updated',
                     url: 'https://www.ebi.ac.uk/pdbe/static/entry/{id_lower}_updated.cif',
                     binary: false,
+                    name: 'PDBe: {id} (updated cif)',
                   },
                   archival: {
                     label: 'Archival',
                     url: 'https://www.ebi.ac.uk/pdbe/static/entry/{id_lower}.cif',
                     binary: false,
+                    name: 'PDBe: {id} (cif)',
                   },
                 },
               },
             },
             rcsb: {
               label: 'RCSB PDB',
-              choice: encodings('https://files.rcsb.org/download/{ID}.cif', 'https://models.rcsb.org/{ID}.bcif'),
+              choice: encodings(
+                'https://files.rcsb.org/download/{ID}.cif',
+                'https://models.rcsb.org/{ID}.bcif',
+                'RCSB PDB: {id}',
+              ),
             },
             pdbj: {
               label: 'PDBj',
               file: {
                 url: 'https://data.pdbjlc1.pdbj.org/pub/pdb/data/structures/divided/mmCIF/{id_hash}/{id_lower}.cif',
                 binary: false,
+                name: 'PDBj: {id} (cif)',
               },
             },
           },
@@ -161,6 +184,7 @@ export function DataConfigDefaults(): DataConfig {
             },
           },
           idOf: pdbIhmId,
+          labelOf: pdbIhmLabel,
           format: 'mmcif',
           binary: false,
         },
@@ -169,6 +193,7 @@ export function DataConfigDefaults(): DataConfig {
           description: 'Loads the best homology model or experimental structure',
           id: { label: 'UniProtKB AC(s)', description: 'One or more comma/space separated ACs.', example: 'Q9Y2I8' },
           url: 'https://swissmodel.expasy.org/repository/uniprot/{ID}.pdb',
+          name: 'SWISS-MODEL: {id}',
           format: 'pdb',
           binary: false,
         },
@@ -194,12 +219,14 @@ export function DataConfigDefaults(): DataConfig {
                     url: 'https://www.alphafold.ebi.ac.uk/api/prediction/{id}',
                     index: 'cifUrl',
                     binary: false,
+                    name: 'AlphaFold DB: {id}',
                   },
                   bcif: {
                     label: 'bcif',
                     url: 'https://www.alphafold.ebi.ac.uk/api/prediction/{id}',
                     index: 'bcifUrl',
                     binary: true,
+                    name: 'AlphaFold DB: {id}',
                   },
                 },
               },
@@ -219,6 +246,7 @@ export function DataConfigDefaults(): DataConfig {
           },
           // without `www.`: that host does not answer a browser's cross-origin request
           url: 'https://modelarchive.org/doi/10.5452/{id_lower}.cif',
+          name: 'Model Archive: {id}',
           format: 'mmcif',
           binary: false,
         },
@@ -227,6 +255,7 @@ export function DataConfigDefaults(): DataConfig {
           description: 'Loads 3D conformer from PubChem.',
           id: { label: 'PubChem ID', description: 'One or more comma/space separated IDs.', example: '2244,2245' },
           url: 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/CID/{id}/record/SDF/?record_type=3d',
+          name: 'PubChem: {id}',
           format: 'mol',
           binary: false,
         },

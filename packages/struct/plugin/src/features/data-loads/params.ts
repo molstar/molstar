@@ -27,54 +27,66 @@ export function choice(given: unknown, select: PD.Select<any>): PD.Any {
   return PD.Value<unknown>(select.defaultValue, { label: select.label, description: select.description });
 }
 
-/** v5's common structure params (`RootStructureDefinition`'s, without the bond providers'). */
-const commonStructure = () => ({
-  dynamicBonds: PD.Optional(
+/** v5's common structure params (`RootStructureDefinition`'s): `bonds` the engine's bond providers' choice. */
+const commonStructure = (bonds?: PD.Any): PD.Params => ({
+  dynamicBonds: optional(
     PD.Boolean(false, {
       description:
         'Ensure bonds are recalculated upon model changes. Also enables calculation of inter-unit bonds in water molecules and ions.',
     }),
   ),
-  mergeBySymmetry: PD.Optional(
+  mergeBySymmetry: optional(
     PD.Boolean(false, {
       description: 'Merge structure units that share the same symmetry operator into a single unit.',
     }),
   ),
+  ...(bonds ? { bonds: optional(bonds) } : {}),
 });
 
 const ijk = { x: 'I', y: 'J', z: 'K' };
 
+/** v5's symmetry-assembly generators: each its operators (an index, a shift) and its asym ids; editable lists. */
+const generators = () =>
+  PD.ObjectList(
+    {
+      operators: PD.ObjectList(
+        {
+          index: PD.Select(0, [] as [number, string][]),
+          shift: PD.Vec3(Vec3(), { step: 1 }, { label: 'IJK', fieldLabels: ijk }),
+        },
+        (e) => `${e.index + 1}_${e.shift.map((a) => a + 5).join('')}`,
+        { defaultValue: [] as { index: number; shift: Vec3 }[] },
+      ),
+      asymIds: PD.MultiSelect([] as string[], [] as [string, string][]),
+    },
+    (e) => `${e.asymIds.length} asym ids, ${e.operators.length} operators`,
+    { defaultValue: [] as { operators: { index: number; shift: Vec3 }[]; asymIds: string[] }[] },
+  );
+
 /**
- * v5's structure type before a model is read (`RootStructureDefinition.getParams(undefined, 'auto').type`): auto,
- * model, symmetry mates, symmetry by indices or by assembly; an assembly is `assembly` (no model, no ids to list).
+ * v5's structure type before a model is read (`RootStructureDefinition.getParams(undefined, 'auto', plugin).type`):
+ * auto, model, symmetry mates, symmetry by indices or by assembly, each with v5's common params (the bonds the engine's
+ * providers); an assembly is `assembly` (no model, no ids to list).
  */
-export function structureTypeParam() {
+export function structureTypeParam(bonds?: PD.Any) {
   return PD.MappedStatic(
     'auto',
     {
-      auto: PD.Group(commonStructure()),
-      model: PD.Group(commonStructure()),
+      auto: PD.Group(commonStructure(bonds)),
+      model: PD.Group(commonStructure(bonds)),
       'symmetry-mates': PD.Group(
-        { radius: PD.Numeric(5, { min: 0, max: 50, step: 1 }), ...commonStructure() },
+        { radius: PD.Numeric(5, { min: 0, max: 50, step: 1 }), ...commonStructure(bonds) },
         { isFlat: true },
       ),
       symmetry: PD.Group(
         {
           ijkMin: PD.Vec3(Vec3.create(-1, -1, -1), { step: 1 }, { label: 'Min IJK', fieldLabels: ijk }),
           ijkMax: PD.Vec3(Vec3.create(1, 1, 1), { step: 1 }, { label: 'Max IJK', fieldLabels: ijk }),
-          ...commonStructure(),
+          ...commonStructure(bonds),
         },
         { isFlat: true },
       ),
-      'symmetry-assembly': PD.Group(
-        {
-          generators: PD.Value<readonly { operators: readonly { index: number; shift: Vec3 }[]; asymIds: string[] }[]>(
-            [],
-          ),
-          ...commonStructure(),
-        },
-        { isFlat: true },
-      ),
+      'symmetry-assembly': PD.Group({ generators: generators(), ...commonStructure(bonds) }, { isFlat: true }),
     },
     {
       options: [
@@ -89,23 +101,30 @@ export function structureTypeParam() {
 }
 
 /** The representation presets the plugin composes (the look's catalog), or none without the look. */
-function presetOptions(ctx: StructCommandContext): [string, string][] {
-  const presets = (
-    ctx.models as { presets?: { catalog: { value: readonly { id: string; kind: string; title: string }[] } } }
-  ).presets;
-  return (presets?.catalog.value ?? []).filter((p) => p.kind === 'representation').map((p) => [p.id, p.title]);
+function presetOptions(ctx: StructCommandContext): [string, string, string?][] {
+  type Info = { id: string; kind: string; title: string; group?: string };
+  const presets = (ctx.models as { presets?: { catalog: { value: readonly Info[] } } }).presets;
+  // v5's options keep the presets' groups (`[id, name, group]`)
+  return (presets?.catalog.value ?? [])
+    .filter((p) => p.kind === 'representation')
+    .map((p): [string, string, string?] => (p.group ? [p.id, p.title, p.group] : [p.id, p.title]));
 }
 
 /**
  * The structure options every structure load takes: v5's `options` (`type`, the representation preset, `asTrajectory`
  * for an entry) and the plugin's own (label, hierarchy, assembly, models, a copy, visuals).
  */
-export function structureParams(ctx: StructCommandContext, defaultPreset: string, v: Values): PD.Params {
+export function structureParams(
+  ctx: StructCommandContext,
+  defaultPreset: string,
+  v: Values,
+  bonds?: PD.Any,
+): PD.Params {
   const presets = presetOptions(ctx);
   const preset = presets.some(([id]) => id === defaultPreset) ? defaultPreset : (presets[0]?.[0] ?? defaultPreset);
   return {
     label: optional(PD.Text('', { label: 'Label', description: 'A name for what is loaded; empty for its own.' })),
-    type: optional(structureTypeParam()),
+    type: optional(structureTypeParam(bonds)),
     preset: optional(
       presets.length && typeof v.preset !== 'object'
         ? choice(
@@ -166,6 +185,16 @@ export function formatParam(
 }
 
 /**
+ * `data.load-url`'s format, v5's `DownloadFile`'s: the registry's formats (the first the default), then Zip and Gzip
+ * (an archive's files, an inflated file, each opened by the files dispatcher); `auto` an added option (detection), never
+ * the default. A host that names none is detected (the param is optional).
+ */
+export function urlFormatParam(formats: FormatRegistry, given: unknown) {
+  const options: [string, string][] = [...formatOptions(formats), ['zip', 'Zip'], ['gzip', 'Gzip'], ['auto', 'Auto']];
+  return choice(given, PD.Select(options[0][0], options, { label: 'Format' }));
+}
+
+/**
  * `data.load-entry`'s params by the source and the server given (v5's `DownloadStructure`, flat): the source, the ids
  * (the source's id label, description and example as the default), the server, the server's choice (PDBe's `variant`,
  * an `encoding`), `asTrajectory` and the structure options.
@@ -173,7 +202,7 @@ export function formatParam(
 /** What the entry params read of the config. */
 type EntryConfig = Pick<DataConfig, 'data'> & { readonly presets: { readonly defaultRepresentation: string } };
 
-export function entryParams(ctx: StructCommandContext, config: EntryConfig, v: Values): PD.Params {
+export function entryParams(ctx: StructCommandContext, config: EntryConfig, v: Values, bonds?: PD.Any): PD.Params {
   const entries = config.data.entries;
   const ids = Object.keys(entries);
   const sourceId =
@@ -233,7 +262,7 @@ export function entryParams(ctx: StructCommandContext, config: EntryConfig, v: V
     asTrajectory: optional(
       PD.Boolean(false, { label: 'As Trajectory', description: 'Load all entries into a single trajectory.' }),
     ),
-    ...structureParams(ctx, config.presets.defaultRepresentation, v),
+    ...structureParams(ctx, config.presets.defaultRepresentation, v, bonds),
   };
 }
 

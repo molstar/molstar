@@ -879,6 +879,11 @@ export const DataCodes = {
     message: 'Not an entry id: "{id}" (letters, digits, _ . - only)',
     when: "`data.load-entry` with an id that would change the template's path, query or host (`field: ids`)",
   },
+  'struct.data.no-trajectory': {
+    class: 'issue',
+    message: '{source} entries load one by one: as a trajectory reads mmCIF only',
+    when: '`data.load-entry` with `asTrajectory` on a source not of mmCIF files (a warning; each entry loaded alone)',
+  },
   'struct.data.origin-refused': {
     class: 'failed',
     message: 'An engine load action is not offered to a {origin} run',

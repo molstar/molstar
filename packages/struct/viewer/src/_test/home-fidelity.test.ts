@@ -71,11 +71,12 @@ function compare(command: string, names: Readonly<Record<string, string>>, notCa
 
 describe("Home's wells are v5's actions, field by field", () => {
   it("Download structure: DownloadStructure's sources, ids, servers, variants, encodings and options", () => {
-    // v5's ids of two sources; its URL source is the Download file well's; a model's bond providers are set after
+    // v5's ids of two sources (the plugin's from before v5's fidelity); its URL source is the Download file well's;
+    // the bonds are v5's (the engine's providers)
     const r = compare(
       'data.load-entry',
       { 'source:alphafolddb': 'source:afdb', 'source:modelarchive': 'source:model-archive' },
-      /^source:url|\/bonds(:|\/|$)|^source$/,
+      /^source:url/,
     );
     expect(r.count).toBeGreaterThan(40);
     expect(r.missing).toEqual([]);
@@ -85,26 +86,21 @@ describe("Home's wells are v5's actions, field by field", () => {
   });
 
   it("Download density: DownloadDensity's sources, ids, servers, map type and detail", () => {
-    // v5's ids of two sources; v5's default is PDBe's maps, the plugin's the density server (`xray`); a URL is Download
-    // file's
-    const r = compare(
-      'data.load-volume',
-      { 'source:pdb-emd-ds': 'source:emd-ds', 'source:pdb-xray-ds': 'source:xray' },
-      /^source:url|^source$/,
-    );
+    // v5's ids and default (PDBe's maps); a URL is the Download file well's
+    const r = compare('data.load-volume', {}, /^source:url/);
     expect(r.missing).toEqual([]);
     expect(r.differ).toEqual([]);
   });
 
-  it("Download file: DownloadFile's url, format and binary; visuals in Options", () => {
-    const r = compare(
-      'data.load-url',
-      { isBinary: 'options/binary', visuals: 'options/visuals' },
-      /^format$|^isBinary$/,
-    );
+  it("Download file: DownloadFile's url, format (its first the default, Zip and Gzip), isBinary and visuals", () => {
+    const r = compare('data.load-url', {}, /^$/);
     expect(r.missing).toEqual([]);
+    expect(r.differ).toEqual([]);
     const form = BuiltInWells['data.load-url'].params(plugin);
-    expect(Object.keys(form)).toEqual(['url', 'format', 'options']);
+    expect(Object.keys(form)).toEqual(['url', 'format', 'isBinary', 'visuals', 'options']);
+    const ours = (form.format as PD.Select<string>).options.map((o) => o[0]);
+    const theirs = (v5['data.load-url'].format as PD.Select<string>).options.map((o) => o[0]);
+    expect(ours).toEqual(expect.arrayContaining(theirs));
   });
 
   it("Open files: OpenFiles' files, format and visuals", () => {

@@ -20,6 +20,7 @@ import { VolumeTransform } from '@molstar/plugin/state/transforms/volume/ops';
 import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
 import type { StructCommandReturn, StructRunOptions } from '../../commands/types.js';
 import { entryLocation } from '../../load/entries.js';
+import { volumeSourceId } from './config.js';
 import { asStep } from '../../load/runs.js';
 import { cellRefs, madeSince } from '../../load/made.js';
 import {
@@ -79,13 +80,14 @@ const sizeOf = (file: { name: string; bytes?: Uint8Array; size?: number }) =>
 function sourceOf(ctx: StructFeatureContext, args: LoadVolumeArgs): { source: Source; format?: string; label: string } {
   const { config } = ctx;
   if (args.id !== undefined) {
-    const entry = config.data.volume.sources[args.source ?? 'xray'];
+    const entry = config.data.volume.sources[volumeSourceId(args.source ?? 'pdb-xray')];
     // the check refused a server the source lacks (plugin › Loading › Entries)
     const at = entryLocation(entry, args.id, args, config.data.providers.pdb, { detail: args.detail ?? 3 })!;
     return {
       source: { url: at.url, binary: at.binary },
       format: args.format && args.format !== 'auto' ? args.format : entry.format,
-      label: args.label || args.id.toUpperCase(),
+      // v5's name of the download ("PDBe X-ray map: 1tqn")
+      label: args.label || at.label,
     };
   }
   const format = args.format && args.format !== 'auto' ? args.format : undefined;

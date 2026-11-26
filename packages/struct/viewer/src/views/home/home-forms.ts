@@ -168,17 +168,23 @@ function entryIdPath(v: Values): string {
 }
 
 /** A load's own fields first, every other param of its command in Options (folded). */
-function arranged(params: PD.Params, main: readonly string[], replace: PD.Params = {}): PD.Params {
+/** A command's args named otherwise in v5's action (`binary` is v5's `isBinary`), by the form's name. */
+const V5Head: Readonly<Record<string, string>> = { binary: 'isBinary' };
+const headName = (k: string) => V5Head[k] ?? k;
+
+/** A load's own fields first (as v5's action has them, by v5's names), every other param of its command in Options. */
+function arranged(params: PD.Params, main: readonly string[]): PD.Params {
   const head: PD.Params = {};
-  for (const k of main) if (replace[k] ?? params[k]) head[k] = held(replace[k] ?? params[k]);
+  for (const k of main) if (params[k]) head[headName(k)] = held(params[k]);
   return { ...head, options: optionsGroup(params, main) };
 }
 
+/** The args of an arranged form: its own fields as v5's action sends them, the options when changed. */
 function arrangedArgs(v: Values, plugin: StructPlugin, id: string, main: readonly string[]): Values {
   const params = arranged(commandParams(plugin, id), main);
   const out: Values = {};
   for (const k of main) {
-    const x = v[k];
+    const x = v[headName(k)];
     if (x === undefined || x === null || (typeof x === 'string' && !x.trim())) continue;
     out[k] = typeof x === 'string' && k !== 'data' ? x.trim() : x;
   }
@@ -227,7 +233,8 @@ function volumeForm(plugin: StructPlugin): PD.Params {
   };
 }
 
-const UrlMain = ['url', 'format'];
+/** v5's `DownloadFile`: its URL, format, `isBinary` and `visuals`. */
+const UrlMain = ['url', 'format', 'binary', 'visuals'];
 const DataMain = ['data', 'format'];
 
 /** The built-in actions by command: each its command's params, arranged as v5's action (plugin › Loading › Params). */
@@ -273,8 +280,7 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
   'data.load-url': {
     label: 'Load',
     signature: formatSignature,
-    params: (plugin) =>
-      arranged(commandParams(plugin, 'data.load-url'), UrlMain, { url: PD.Url('', { label: 'URL' }) }),
+    params: (plugin) => arranged(commandParams(plugin, 'data.load-url'), UrlMain),
     check: (v) => (urlOf(v.url) ? undefined : { path: 'url', message: 'Enter the address of a file.' }),
     args: (v, plugin) => {
       const out = arrangedArgs({ ...v, url: urlOf(v.url) }, plugin, 'data.load-url', UrlMain);

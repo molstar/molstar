@@ -66,7 +66,7 @@ export interface LoadEntryArgs extends StructureLoadOptions {
 
 export interface LoadUrlArgs extends StructureLoadOptions, ReadParams {
   readonly url: string;
-  /** A format id; default `auto`. */
+  /** A format id, `zip` (each of the archive's files) or `gzip` (the file inflated), v5's; none or `auto`: detected. */
   readonly format?: string;
   readonly binary?: boolean | 'auto';
 }

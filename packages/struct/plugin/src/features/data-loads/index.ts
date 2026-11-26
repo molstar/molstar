@@ -33,7 +33,7 @@ import { entryServers, hasServerChoice } from '../../load/entries.js';
 import { optional } from '../../models/scene-edit.js';
 import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { choice, entryParams, formatParam, structureParams, trajectoryParams } from './params.js';
+import { choice, entryParams, formatParam, structureParams, trajectoryParams, urlFormatParam } from './params.js';
 
 /** What a load runs: loaded at the first load. */
 const runs = lazyChunk(() => import('../../load/runs.js'));
@@ -122,7 +122,9 @@ function load<A extends object, R>(
 export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegistry): StructCommand[] {
   const { config } = ctx;
   const h: LoadHost = { ctx, formats };
-  // the commands' params read the config, the registry and the presets (plugin › Loading › Params)
+  // the commands' params read the config, the registry, the presets and the engine's bond providers (plugin › Loading ›
+  // Params)
+  const bonds = () => ctx.engine.bondProviders.getParam(undefined) as PD.Any;
   return [
     load<LoadEntryArgs, LoadResult>(
       h,
@@ -130,7 +132,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
         id: 'data.load-entry',
         title: 'Download structure',
         // v5's `DownloadStructure`, flat: its params follow the source and the server (plugin › Loading › Params)
-        params: (c, v) => entryParams(c, config, v),
+        params: (c, v) => entryParams(c, config, v, bonds()),
         reshapes: ['source', 'provider'],
         check: checks<LoadEntryArgs>((args) => {
           const source = args.source ?? 'pdb';
@@ -165,25 +167,26 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-url',
         title: 'Download file',
-        // v5's `DownloadFile` and `DownloadStructure`'s URL source
+        // v5's `DownloadFile` and `DownloadStructure`'s URL source: its URL, format, `isBinary` (`binary`, false the
+        // default, `auto` an added option: detection) and `visuals`
         params: (c, v) => ({
-          url: PD.Text('', { label: 'URL' }),
-          format: optional(formatParam(formats, v.format)),
+          url: PD.Url('', { label: 'URL' }),
+          format: optional(urlFormatParam(formats, v.format)),
           binary: optional(
             choice(
               v.binary,
               PD.Select<boolean | 'auto'>(
-                'auto',
+                false,
                 [
+                  [false, 'No'],
+                  [true, 'Yes'],
                   ['auto', 'Auto'],
-                  [true, 'Binary'],
-                  [false, 'Text'],
                 ],
                 { label: 'Is Binary' },
               ),
             ),
           ),
-          ...structureParams(c, config.presets.defaultRepresentation, v),
+          ...structureParams(c, config.presets.defaultRepresentation, v, bonds()),
           ...readParams(),
         }),
         reshapes: ['preset', 'hierarchy', 'format'],
@@ -205,7 +208,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
           binary: optional(
             PD.Boolean(false, { label: 'Base64', description: 'The data is base64 text of a binary file.' }),
           ),
-          ...structureParams(c, config.presets.defaultRepresentation, v),
+          ...structureParams(c, config.presets.defaultRepresentation, v, bonds()),
           ...readParams(),
         }),
         reshapes: ['preset', 'hierarchy', 'format', 'data'],
@@ -222,7 +225,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
         params: (c, v) => ({
           files: PD.Value<LoadFilesArgs['files']>([], { label: 'Files' }),
           format: optional(formatParam(formats, v.format)),
-          ...structureParams(c, config.presets.defaultRepresentation, v),
+          ...structureParams(c, config.presets.defaultRepresentation, v, bonds()),
           ...readParams(),
         }),
         reshapes: ['preset', 'hierarchy', 'format'],

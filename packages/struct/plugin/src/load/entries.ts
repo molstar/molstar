@@ -20,7 +20,8 @@ const ProviderLabels: Readonly<Record<string, string>> = { pdbe: 'PDBe', rcsb: '
  * provider names), else its `servers`.
  */
 export function entryServers(source: EntrySourceConfig): Readonly<Record<string, EntryServer>> {
-  if (typeof source.url === 'string') return { '': { label: source.label, file: { url: source.url } } };
+  if (typeof source.url === 'string')
+    return { '': { label: source.label, file: { url: source.url, ...(source.name ? { name: source.name } : {}) } } };
   if (source.url) {
     const byProvider = Object.entries(source.url).map(([k, url]) => [
       k,
@@ -84,6 +85,8 @@ export function entryUrl(template: string, id: string, values: Readonly<Record<s
 /** What one id of an entry load reads: its URL (an index's, when `index` names the field), binary or not. */
 export interface EntryLocation {
   readonly id: string;
+  /** What the download is called, v5's ("PDBe: 1tqn (updated cif)"); the id upper case where the source says none. */
+  readonly label: string;
   readonly url: string;
   readonly binary: boolean;
   readonly index?: string;
@@ -107,5 +110,6 @@ export function entryLocation(
   if (!file) return undefined;
   if (!EntryId.test(id)) throw badId(id);
   const url = entryUrl(file.url, source.idOf ? source.idOf(id) : id, values);
-  return { id, url, binary: file.binary ?? source.binary, ...(file.index ? { index: file.index } : {}) };
+  const label = source.labelOf ? source.labelOf(id) : file.name ? entryUrl(file.name, id) : id.toUpperCase();
+  return { id, label, url, binary: file.binary ?? source.binary, ...(file.index ? { index: file.index } : {}) };
 }

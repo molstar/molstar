@@ -22,7 +22,7 @@ import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
-import type { IsoLevel } from './config.js';
+import { type IsoLevel, volumeSourceId } from './config.js';
 import { type VolumeInfo, VolumesModel } from './model.js';
 import { StreamingScopes } from './streaming-scopes.js';
 import { securityPartOf } from '../security/index.js';
@@ -45,10 +45,10 @@ export type StreamChannels = Readonly<Record<string, { readonly on: boolean; rea
  */
 export interface LoadVolumeArgs {
   /**
-   * With `id`, v5's sources: `pdb-xray` (PDBe's map files), `emd-ds` and `xray` (the density servers: the entry's 2Fo-Fc
-   * and Fo-Fc), or `emdb` (its map files); default `xray`.
+   * With `id`, v5's sources: `pdb-xray` (PDBe's map files, the default), `pdb-emd-ds` and `pdb-xray-ds` (the density
+   * servers), or `emdb` (its map files); `emd-ds` and `xray` are accepted for the last two servers.
    */
-  readonly source?: 'pdb-xray' | 'emd-ds' | 'xray' | 'emdb' | (string & {});
+  readonly source?: 'pdb-xray' | 'pdb-emd-ds' | 'pdb-xray-ds' | 'emdb' | 'emd-ds' | 'xray' | (string & {});
   readonly id?: string;
   /** The server (`pdbe`, `rcsb`); default `config.data.providers.pdb` where the source has it, else its first. */
   readonly provider?: string;
@@ -163,7 +163,9 @@ function lazily<A extends object, R>(
 function densityParams(config: StructFeatureContext['config'], v: Readonly<Record<string, unknown>>) {
   const sources = config.data.volume.sources;
   const ids = Object.keys(sources);
-  const sourceId = typeof v.source === 'string' && Object.hasOwn(sources, v.source) ? v.source : 'xray';
+  const given = typeof v.source === 'string' ? volumeSourceId(v.source) : undefined;
+  const sourceId =
+    given && Object.hasOwn(sources, given) ? given : Object.hasOwn(sources, 'pdb-xray') ? 'pdb-xray' : ids[0];
   const source = sources[sourceId] ?? sources[ids[0]];
   const servers = entryServers(source);
   const named = typeof v.provider === 'string' && v.provider ? v.provider : undefined;
@@ -173,8 +175,9 @@ function densityParams(config: StructFeatureContext['config'], v: Readonly<Recor
   const choice = server?.choice;
   return {
     source: optional(
+      // an alias (`xray`) or an unknown source is the check's to resolve or refuse
       known(v.source, ids)
-        ? PD.Select(Object.hasOwn(sources, 'xray') ? 'xray' : ids[0], options, { label: 'Source' })
+        ? PD.Select(Object.hasOwn(sources, 'pdb-xray') ? 'pdb-xray' : ids[0], options, { label: 'Source' })
         : PD.Text(''),
     ),
     id: optional(PD.Text(source?.id?.example ?? '', { label: source?.id?.label ?? 'Id' })),
@@ -243,7 +246,8 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
           const problem = loadSourceProblem(args);
           if (problem || args.id === undefined) return problem;
           const sources = config.data.volume.sources;
-          const source = args.source ?? 'xray';
+          // v5's default; the plugin's earlier ids accepted (`VolumeSourceAliases`)
+          const source = volumeSourceId(args.source ?? 'pdb-xray');
           if (!Object.hasOwn(sources, source)) {
             const code = 'struct.data.unknown-source';
             const known = Object.keys(sources);

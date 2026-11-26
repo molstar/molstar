@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { VolumeConfigDefaults } from '../../features/volume/config.js';
 import type { StructPlugin } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
+import { DefaultStructPluginSpec } from '../../spec-default.js';
 import { DataConfigDefaults } from '../config.js';
 import { entryLocation } from '../entries.js';
 import type { LoadResult } from '../types.js';
@@ -19,7 +20,7 @@ const at = (source: string, id: string, args: object = {}, fallback = 'pdbe') =>
 // Every URL below is the one v5's `DownloadStructure` builds (`packages/plugin/core/src/state/actions/structure.ts`).
 describe("data.load-entry builds v5's URLs, offline", () => {
   it('PDB at PDBe: Updated (bcif) by default, Updated, Archival', () => {
-    expect(at('pdb', '1TQN')).toEqual({
+    expect(at('pdb', '1TQN')).toMatchObject({
       id: '1TQN',
       url: 'https://www.ebi.ac.uk/pdbe/entry-files/download/1tqn.bcif',
       binary: true,
@@ -65,7 +66,7 @@ describe("data.load-entry builds v5's URLs, offline", () => {
   });
 
   it('SWISS-MODEL: the UniProt accession, upper case, a PDB file', () => {
-    expect(at('swissmodel', 'q9y2i8')).toEqual({
+    expect(at('swissmodel', 'q9y2i8')).toMatchObject({
       id: 'q9y2i8',
       url: 'https://swissmodel.expasy.org/repository/uniprot/Q9Y2I8.pdb',
       binary: false,
@@ -74,7 +75,7 @@ describe("data.load-entry builds v5's URLs, offline", () => {
   });
 
   it('AlphaFold DB: the prediction API read first, its bcifUrl or cifUrl; a version suffix dropped', () => {
-    expect(at('afdb', 'Q8W3K0')).toEqual({
+    expect(at('afdb', 'Q8W3K0')).toMatchObject({
       id: 'Q8W3K0',
       url: 'https://www.alphafold.ebi.ac.uk/api/prediction/Q8W3K0',
       binary: true,
@@ -133,10 +134,10 @@ describe("data.load-volume builds v5's URLs, offline", () => {
   });
 
   it('the density servers, PDBe and RCSB PDB, with the detail', () => {
-    expect(vol('xray', '1TQN')).toBe('https://www.ebi.ac.uk/pdbe/densities/x-ray/1tqn/cell?detail=3');
-    expect(vol('xray', '1TQN', { provider: 'rcsb' }, 5)).toBe('https://maps.rcsb.org/x-ray/1tqn/cell?detail=5');
-    expect(vol('emd-ds', 'EMD-8004')).toBe('https://www.ebi.ac.uk/pdbe/densities/emd/emd-8004/cell?detail=3');
-    expect(vol('emd-ds', 'emd-8004', { provider: 'rcsb' })).toBe('https://maps.rcsb.org/em/emd-8004/cell?detail=3');
+    expect(vol('pdb-xray-ds', '1TQN')).toBe('https://www.ebi.ac.uk/pdbe/densities/x-ray/1tqn/cell?detail=3');
+    expect(vol('pdb-xray-ds', '1TQN', { provider: 'rcsb' }, 5)).toBe('https://maps.rcsb.org/x-ray/1tqn/cell?detail=5');
+    expect(vol('pdb-emd-ds', 'EMD-8004')).toBe('https://www.ebi.ac.uk/pdbe/densities/emd/emd-8004/cell?detail=3');
+    expect(vol('pdb-emd-ds', 'emd-8004', { provider: 'rcsb' })).toBe('https://maps.rcsb.org/em/emd-8004/cell?detail=3');
   });
 });
 
@@ -222,5 +223,153 @@ describe("v5's options", () => {
     const r = await p.api.data.loadEntry({ ids: '1cbs', visuals: false });
     if (!r.ok) throw new Error(r.message);
     expect((r.value as LoadResult).made.map((m) => m.kind)).not.toContain('representation');
+  });
+});
+
+// v5's names of the downloads (`DownloadStructure`'s, `DownloadDensity`'s labels).
+describe("each download is named as v5's", () => {
+  it('the entries: by server and file', () => {
+    expect(at('pdb', '1tqn')?.label).toBe('PDBe: 1tqn (updated cif)');
+    expect(at('pdb', '1tqn', { variant: 'archival' })?.label).toBe('PDBe: 1tqn (cif)');
+    expect(at('pdb', '1tqn', { provider: 'rcsb' })?.label).toBe('RCSB PDB: 1tqn (bcif)');
+    expect(at('pdb', '1tqn', { provider: 'rcsb', encoding: 'cif' })?.label).toBe('RCSB PDB: 1tqn (cif)');
+    expect(at('pdb', '1tqn', { provider: 'pdbj' })?.label).toBe('PDBj: 1tqn (cif)');
+    expect(at('pdb-ihm', '8zzc')?.label).toBe('PDB-IHM: 8ZZC');
+    expect(at('pdb-ihm', '00000012')?.label).toBe('PDBDEV_00000012');
+    expect(at('swissmodel', 'Q9Y2I8')?.label).toBe('SWISS-MODEL: Q9Y2I8');
+    expect(at('afdb', 'Q8W3K0')?.label).toBe('AlphaFold DB: Q8W3K0');
+    expect(at('model-archive', 'ma-bak-cepc-0003')?.label).toBe('Model Archive: ma-bak-cepc-0003');
+    expect(at('pubchem', '2244')?.label).toBe('PubChem: 2244');
+  });
+
+  it('the maps: by source and server', () => {
+    const sources = VolumeConfigDefaults().data.volume.sources;
+    const label = (s: string, id: string, args: object = {}) => entryLocation(sources[s], id, args, 'pdbe')?.label;
+    expect(label('pdb-xray', '1tqn')).toBe('PDBe X-ray map: 1tqn');
+    expect(label('pdb-emd-ds', 'emd-8004')).toBe('PDBe EMD Density Server: emd-8004');
+    expect(label('pdb-emd-ds', 'emd-8004', { provider: 'rcsb' })).toBe('RCSB PDB EMD Density Server: emd-8004');
+    expect(label('pdb-xray-ds', '1tqn')).toBe('PDBe X-ray Density Server: 1tqn');
+    expect(label('pdb-xray-ds', '1tqn', { provider: 'rcsb' })).toBe('RCSB PDB X-ray Density Server: 1tqn');
+  });
+
+  it("a load's download carries the name", async () => {
+    const q = await testStructPlugin({
+      fixtures: ['1cbs_updated.cif'],
+      config: {
+        data: {
+          entries: {
+            pdb: {
+              servers: {
+                pdbe: {
+                  choice: {
+                    default: 'updated',
+                    files: { updated: { url: 'fixture:{id_lower}_updated.cif', binary: false } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    try {
+      const r = await q.api.data.loadEntry({ ids: '1cbs' });
+      if (!r.ok) throw new Error(r.message);
+      const cells = [
+        ...(
+          q as unknown as { host: { engine: { state: { data: { cells: Map<string, any> } } } } }
+        ).host.engine.state.data.cells.values(),
+      ];
+      const download = cells.find((c) => c.transform.transformer.id === 'ms-plugin.download');
+      expect(download?.obj?.label).toBe('PDBe: 1cbs (updated cif)');
+    } finally {
+      await q.dispose();
+    }
+  });
+});
+
+describe("v5's ids and defaults", () => {
+  it("the density's sources are v5's ids in v5's order, `pdb-xray` the default; the earlier ids accepted", async () => {
+    const sources = VolumeConfigDefaults().data.volume.sources;
+    expect(Object.keys(sources)).toEqual(['pdb-xray', 'pdb-emd-ds', 'pdb-xray-ds', 'emdb']);
+    const q = await testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
+    try {
+      const def = q.commands.get('data.load-volume')!;
+      const params = def.params!(q.commands.context.value, {} as never);
+      expect(params.source).toMatchObject({ defaultValue: 'pdb-xray' });
+      expect(params.type).toMatchObject({ defaultValue: '2fofc' });
+      // an alias is the check's: an earlier id still reads its source's params
+      const alias = def.params!(q.commands.context.value, { source: 'xray' } as never);
+      expect(alias.detail).toBeDefined();
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it("the structure type carries v5's bonds and editable symmetry-assembly generators; the presets keep their groups", async () => {
+    const q = await testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
+    try {
+      const params = q.commands.get('data.load-entry')!.params!(q.commands.context.value, {} as never);
+      const type = params.type as unknown as { map(n: string): { params: Record<string, { type: string }> } };
+      expect(type.map('model').params.bonds.type).toBe('mapped');
+      expect(type.map('symmetry-assembly').params.generators.type).toBe('object-list');
+      const preset = params.preset as unknown as { options: (readonly string[])[] };
+      const grouped = q.models.presets.catalog.value.filter((p) => p.kind === 'representation' && p.group);
+      for (const p of grouped) expect(preset.options.find((o) => o[0] === p.id)?.[2]).toBe(p.group);
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it("DownloadFile's formats: the registry's first the default, then Zip and Gzip; Auto an added option", async () => {
+    const q = await testStructPlugin();
+    try {
+      const format = q.commands.get('data.load-url')!.params!(q.commands.context.value, {} as never)
+        .format as unknown as {
+        defaultValue: string;
+        options: [string, string][];
+      };
+      const ids = format.options.map((o) => o[0]);
+      expect(ids.slice(-3)).toEqual(['zip', 'gzip', 'auto']);
+      expect(format.defaultValue).toBe(ids[0]);
+      expect(format.defaultValue).not.toBe('auto');
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it('a zip opens each of its files through the dispatcher', async () => {
+    const q = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      fixtures: ['mvs/1h9t.mvsx'],
+    });
+    try {
+      // a MolViewSpec archive: its `index.mvsj` opened from the archive reads its structure, which the tests' policy
+      // refuses (never the network): the archive was read and its files dispatched
+      const r = await q.api.data.loadUrl({ url: 'fixture:1h9t.mvsx', format: 'zip' });
+      expect(r.ok).toBe(false);
+      expect(r.message).toContain('1h9t_updated.cif');
+      expect(r.message).toContain('not allowed');
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it('`asTrajectory` on a source not of mmCIF files says so, each entry loaded alone', async () => {
+    const q = await testStructPlugin({
+      fixtures: ['trajectory/protein.pdb'],
+      config: {
+        data: { entries: { traj: { label: 'Plain PDB', url: 'fixture:{id}.pdb', format: 'pdb', binary: false } } },
+      },
+    });
+    try {
+      const r = await q.api.data.loadEntry({ ids: 'protein', source: 'traj', asTrajectory: true });
+      if (!r.ok) throw new Error(r.message);
+      expect((r.value as LoadResult).issues.map((i) => i.code)).toContain('struct.data.no-trajectory');
+      expect((r.value as LoadResult).structures).toHaveLength(1);
+    } finally {
+      await q.dispose();
+    }
   });
 });
