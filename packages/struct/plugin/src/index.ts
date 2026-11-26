@@ -108,6 +108,7 @@ export { Camera, type SavedView } from './features/camera/index.js';
 export { Canvas } from './features/canvas/index.js';
 export { Component } from './features/component/index.js';
 export { Core } from './features/core/index.js';
+export type { ActiveTool, StructTool, ToolLevel, ToolRun } from './features/tools/tool.js';
 export { Data, type DataOptions } from './features/data/index.js';
 export { DataLoads } from './features/data-loads/index.js';
 export { Export } from './features/export/index.js';

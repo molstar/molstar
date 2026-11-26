@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import {
   activity,
   bind,
@@ -19,6 +19,8 @@ import {
   setAttr,
   setStyle,
 } from '../dom/index.js';
+import { Button } from '../components/button/button.js';
+import { Icon } from '../components/icon/icon.js';
 import { onThemeChange } from '../components/logo/theme-change.js';
 import { classes } from './_generated/stage.module.css.js';
 import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
@@ -240,4 +242,35 @@ export function Stage(props: StageProps) {
   on(root, 'gesturechange', holdGesture);
   on(root, 'gestureend', holdGesture);
   return root;
+}
+
+export interface StageHintProps {
+  /** The hint while there is one ("Click two atoms for a distance · Escape to end"); none: nothing shows. */
+  readonly text: ReadonlyState<string | undefined>;
+  /** The end button's action (the tool's end) and its name. */
+  onEnd(): void;
+  readonly endLabel?: string;
+}
+
+/**
+ * A tool's hint over the canvas (stage §3.3), for a stage's `overlays`: a raised pill at the top centre, its text whole
+ * (it wraps), and an end button; a polite live region, so a reader hears it change. Only while `text` has one.
+ */
+export function StageHint(props: StageHintProps) {
+  return (
+    <Show when={derive(props.text, (t) => t !== undefined)}>
+      {() => (
+        <div class={classes.hint} role="status" aria-live="polite" data-stage-hint="">
+          <span class={classes.hintText}>{derive(props.text, (t) => t ?? '')}</span>
+          <Button
+            variant="ghost"
+            size="xs"
+            icon={<Icon name="x" />}
+            title={props.endLabel ?? 'End (Escape)'}
+            onClick={() => props.onEnd()}
+          />
+        </div>
+      )}
+    </Show>
+  );
 }

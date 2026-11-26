@@ -8,7 +8,8 @@
 // stands for (the context, the commands, the history, the log); its commands are undo, redo and the move to a step,
 // refused with their reason and code (`when`) while there is nothing to move (plugin › History). Its behaviors:
 // `core.behavior.keep-light` (off) keeps the scene for the next visit after each step; `core.behavior.pointer-bindings`
-// runs a gesture's command (plugin › Events › Bindings). The keys are the `keys` feature's (plugin › Keys).
+// runs a gesture's command (plugin › Events › Bindings). The keys are the `keys` feature's (plugin › Keys), the tools
+// the `tools` feature's (plugin › Tools › Tool mode).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandRefusal } from '@molstar/ui/commands/types';

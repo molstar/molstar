@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
 
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
@@ -55,6 +56,34 @@ describe('openContextMenu', () => {
     document.body.append(plain);
     openContextMenu(plain, { x: 0, y: 0 }, [{ id: 'a', label: 'Plain', run: () => {} }]);
     expect(plain.querySelector('[role="menuitem"]')!.children).toHaveLength(2);
+  });
+
+  it('a title row: muted, no item, the arrows skip it, the menu labelled by it; a picture in the icon slot', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    openContextMenu(
+      root,
+      { x: 0, y: 0 },
+      [
+        { id: 'a', label: 'Red', picture: { color: 'rgb(225, 87, 89)' }, run: () => {} },
+        { id: 'b', label: 'Own', picture: () => <i data-own="" />, run: () => {} },
+        { id: 'c', label: 'Plain', run: () => {} },
+      ],
+      undefined,
+      { title: 'ALA 12 | A' },
+    );
+    const m = root.querySelector('[role="menu"]')!;
+    expect(m.getAttribute('aria-label')).toBe('ALA 12 | A');
+    expect(m.firstElementChild?.textContent).toBe('ALA 12 | A');
+    expect(m.firstElementChild?.getAttribute('role')).toBe('presentation');
+    const rows = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    expect(rows).toHaveLength(3);
+    // the first item has the focus, not the title
+    expect(document.activeElement).toBe(rows[0]);
+    expect((rows[0].querySelector('span > span') as HTMLElement).style.background).toBe('rgb(225, 87, 89)');
+    expect(rows[1].querySelector('[data-own]')).not.toBeNull();
+    // the slot is kept for the row with neither
+    expect(rows[2].children).toHaveLength(3);
   });
 
   it('greys a disabled item with its reason (its tooltip and description), opens past it, reaches it by the arrows, and does not run it', () => {

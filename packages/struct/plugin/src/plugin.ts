@@ -475,6 +475,7 @@ export async function createStructPlugin(
         keyInput: (key, modifiers, scope) => input.keyInput(key, modifiers, scope),
       },
       labels: eager.flatMap((p) => p.labels ?? []),
+      tools: eager.flatMap((p) => p.tools ?? []),
       engineData: host.bridge.data,
       views: host.views.views,
       canvasEvents: host.bridge.canvas,
@@ -785,8 +786,10 @@ export async function createStructPlugin(
       dispose() {
         if (disposed) return disposing;
         disposed = true;
-        // What is in flight stops first, while what it runs on is still there.
-        disposing = runner.stop().then(disposeAll);
+        // A tool on ends first (its `end` runs, plugin › Tools › Tool mode); then what is in flight stops, while what it
+        // runs on is still there.
+        const tool = (models as Partial<StructModels>).tool?.value;
+        disposing = (tool ? manager.run('tool.clear', {}).then(() => runner.stop()) : runner.stop()).then(disposeAll);
         return disposing;
       },
       host,

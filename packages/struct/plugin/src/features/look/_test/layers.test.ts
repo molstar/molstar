@@ -47,6 +47,19 @@ describe('style layers (F-REPR-5)', () => {
     expect(again.changed).toBe(false);
   });
 
+  it('`types` (v5’s "representations"): only those types’ representations get the layer; another type is its own place', async () => {
+    await p.run('representation.color', { target: 'polymer', color: 0xff0000, types: ['spacefill'] });
+    expect(layers().map((l) => l.types)).toEqual([['spacefill']]);
+    // the cartoon is not a spacefill: no layer cell on it
+    expect(compiled(one.cartoon)).toEqual([]);
+    await p.run('representation.color', { target: 'polymer', color: 0x00ff00, types: ['cartoon'] });
+    expect(layers().map((l) => l.value)).toEqual([0xff0000, 0x00ff00]);
+    expect(compiled(one.cartoon)[0].values).toEqual([0x00ff00]);
+    // an empty list is every type, as none
+    await p.run('representation.add-layer', { target: 'polymer', kind: 'transparency', value: 0.5, types: [] });
+    expect(layers().at(-1)?.types).toBeUndefined();
+  });
+
   it('kinds stack in order; move, update, remove and clear are one step each and undo exactly', async () => {
     const start = tree();
     await p.run('representation.color', { target: 'polymer', color: 0xff0000 });

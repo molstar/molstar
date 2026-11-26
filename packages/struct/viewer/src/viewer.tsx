@@ -45,6 +45,7 @@ import { statusBridge } from './status.js';
 import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot, viewerStylesElement } from './theme.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
+import { selectionChrome } from './views/selection/selection-bar-view.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -282,6 +283,9 @@ export async function createStructViewer(
     const storyOpen = derive(shell.card, (c) => c?.ref === 'core.card.story');
     const toolbar = toolbarGroups(viewer, places.toolbar);
     let canvasEl: HTMLElement | undefined;
+    // the selection bar, the tool's hint and the canvas's menus (viewer › Selection › Bar, menus)
+    const chrome = selectionChrome(viewer);
+    undo.push(() => chrome.dispose());
     const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
       <StructStage
         viewer={viewer}
@@ -291,10 +295,18 @@ export async function createStructViewer(
         pane={m.pane}
         splash={spec.splash !== false}
         openLog={() => void run('view.open', { view: 'core.tab.history' })}
-        canvasRef={(el) => (canvasEl = el)}
+        canvasRef={(el) => {
+          canvasEl = el;
+          chrome.attach(el);
+        }}
         storyOpen={storyOpen}
-        row={Row}
-        overlays={<CommandMenuLayer model={menu} />}
+        row={chrome.row}
+        overlays={
+          <>
+            {chrome.overlay()}
+            <CommandMenuLayer model={menu} />
+          </>
+        }
       />
     );
     const themeSub = theme.subscribe((t) => root.setAttribute('data-msui-theme', t));
@@ -312,7 +324,11 @@ export async function createStructViewer(
         return;
       }
       if (fieldKeepsChord(e)) return;
+      // a tool is a rung of Escape's ladder wherever the focus is (inner layers took theirs first: EC-345)
+      if (chrome.escape(e)) return e.preventDefault();
       if (plugin.commands.handleKey(e)) e.preventDefault();
+      // the viewer's own keys after the keymap's (M: the measure tool at its last kind)
+      else if (chrome.key(e)) e.preventDefault();
     };
     root.addEventListener('keydown', onKey);
     undo.push(() => root.removeEventListener('keydown', onKey));
@@ -371,9 +387,6 @@ function isMenuKey(plugin: StructPlugin, e: KeyboardEvent): boolean {
   const chord = c ? plugin.commands.shortcut(c) : undefined;
   return !!chord && chordMatches(chord, e, isMac());
 }
-
-/** No built-in slot in the bottom row yet: the selection bar and the trajectory's chip bring theirs. */
-const Row: Readonly<Record<string, () => Child>> = {};
 
 const ThemeLabels: Readonly<Record<UiTheme, string>> = {
   auto: 'Auto (system)',

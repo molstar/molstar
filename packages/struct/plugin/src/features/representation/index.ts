@@ -37,7 +37,15 @@ import { ensureComponents, type TargetInput } from '../component/index.js';
 declare module '../../commands/table.js' {
   interface StructCommandTable {
     /** "Show [target] as [type]": the target's component, made if it is not there. */
-    'representation.set': Cmd<{ target: TargetInput; type: string; params?: object }>;
+    /** `label`: the name of the component it makes for the target (none there yet: v5's "component with representation"). */
+    /** `replace`: the component's representations of other types removed (the Selection panel's Replace). */
+    'representation.set': Cmd<{
+      target: TargetInput;
+      type: string;
+      params?: object;
+      label?: string;
+      replace?: boolean;
+    }>;
     /** The changed path; a slider coalesces to one step by `ref` + `path`. */
     'representation.update': Cmd<{ ref: Ref; path: string; value: unknown }>;
     'representation.remove': Cmd<{ ref: Ref }>;
@@ -64,7 +72,13 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     return PD.Group(registry.get(type).getParams(engine.representation.structure.themes, data));
   };
 
-  const set: StructCommand<{ target: TargetInput; type: string; params?: object }> = {
+  const set: StructCommand<{
+    target: TargetInput;
+    type: string;
+    params?: object;
+    label?: string;
+    replace?: boolean;
+  }> = {
     id: 'representation.set',
     needs: ['loaded-structure'],
     title: 'Show as',
@@ -76,28 +90,37 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
       target: PD.Value<TargetInput>(''),
       type: PD.Text('cartoon'),
       params: optional(typeParams(typeof values?.type === 'string' ? values.type : 'cartoon') ?? PD.Value<object>({})),
+      label: optional(PD.Text('')),
+      replace: optional(PD.Boolean(false)),
     }),
     reshapes: ['type'],
     async run(args) {
       if (!engine.representation.structure.registry.has(args.type)) {
         throw codedError('struct.representation.unknown-type', `No representation type '${args.type}'`);
       }
-      const { refs, added: components } = await ensureComponents(ctx, args.target);
+      const { refs, added: components } = await ensureComponents(
+        ctx,
+        args.target,
+        args.label ? { label: args.label } : {},
+      );
       let added = 0;
       let updated = 0;
+      // Replace: the other types go once the type is there, in the same step
+      const drop: string[] = [];
       for (const component of refs) {
+        const existing = scene()
+          .children(component)
+          .value.filter((n) => {
+            if (n.kind !== 'representation') return false;
+            const same = (cellOf(engine, n.id).transform.params as ReprParams).type.name === args.type;
+            if (!same && args.replace) drop.push(n.id);
+            return same;
+          })[0];
         const data = cellOf(engine, component).obj?.data as Structure | undefined;
         const desired = createStructureRepresentationParams(engine, data, {
           type: args.type as never,
           typeParams: args.params as never,
         }) as unknown as ReprParams;
-        const existing = scene()
-          .children(component)
-          .value.find(
-            (n) =>
-              n.kind === 'representation' &&
-              (cellOf(engine, n.id).transform.params as ReprParams).type.name === args.type,
-          );
         if (existing) {
           const params = cellOf(engine, existing.id).transform.params as ReprParams;
           if (!args.params || sameValue(params.type.params, { ...params.type.params, ...args.params })) continue;
@@ -112,7 +135,12 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
           .commit();
         added++;
       }
-      if (added + updated + components.length === 0) return Unchanged(`Already shown as ${args.type}`);
+      if (drop.length) {
+        const b = engine.build();
+        for (const ref of drop) b.delete(ref);
+        await b.commit();
+      }
+      if (added + updated + drop.length + components.length === 0) return Unchanged(`Already shown as ${args.type}`);
       return Changed(`Shown as ${args.type}`);
     },
   };

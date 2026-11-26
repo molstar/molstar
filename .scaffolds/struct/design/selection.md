@@ -110,7 +110,7 @@ interface SelectionModel {
 - **Operations** (`selection.set`, `.add`, `.remove`, `.toggle`, `.extend`, `.invert`, `.expand`, `.around`,
   `.clear`) take a target and the granularity; each is one model write and one marks update per frame (coalesced).
 - **Extend** (Shift+click, `selection.extend`): from `lastPicked` to the target along the sequence (or the structure's
-  order for non-polymers), added to the selection; with no earlier pick it is a plain add (`Mocks/Selection`). Every
+  order for non-polymers), added to the selection; with no earlier pick it is a plain add (`Viewer/Selection` (the mock retired)). Every
   pick and toggle sets `lastPicked`; a clear unsets it. One grammar on every surface and in both modes
   (ux-principles.md, 2).
 - **Additions** (F-SEL-12) are the order of what was added, used by measurements and superposition; bounded
@@ -143,7 +143,8 @@ views.md, Selection): the actions that take a target (`representation.color`, `r
 `focus.keep`) take `target: { select: { selection: true } }` (the live selection, resolved at run time; an alias of
 `asTarget()`), so one form serves the Selection panel's sections, the selection bar and the command menu. Each runs as
 one step and says what it acted on ("Colored 8 residues"); an empty selection makes them `blocked` with "Select
-something first" (EC-70).
+something first" (EC-70). A layer made from the live selection keeps each structure's own part (themes.md, Style
+layers; SELECTION's fix round, 2026-11-26).
 
 - **Color** is `representation.color { target, color }`, the sentence, compiled into a color style layer
   (themes.md, Style layers): the layers model is the truth, the bar and the section run the same command. A second
@@ -249,7 +250,7 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 What the selection draws is the default UI's, in [views.md](views.md): the selection bar on the stage (the summary,
 Color, Show as, Clear, the mode), the Selection panel (the structures with their counts, named selections, the actions'
 sections; Superpose's reference the first of the selection's structures, five listed then "Show all (N)", EC-368), the
-Select-mode hint in one line, and Restore after a clear (`viewerSpec.restoreMs`). **Mock**: `Mocks/Selection`.
+Select-mode hint in one line, and Restore after a clear (`viewerSpec.restoreMs`). **Mock**: `Viewer/Selection` (the mock retired).
 **Precedent**: a 3D editor's selection bar over the viewport, its actions beside the selection.
 
 ## Features

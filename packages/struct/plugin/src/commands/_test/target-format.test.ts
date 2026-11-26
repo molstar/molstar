@@ -114,3 +114,25 @@ describe('one row per text', () => {
     }
   });
 });
+
+describe('EC-13: the selection’s count in its commands’ completions', () => {
+  it('the `selection` row says what is selected now; nothing selected, it says so', async () => {
+    const row = () => TargetFormat.complete('', ctx()).find((c) => c.value === 'selection')?.detail;
+    await p.api.selection.clear();
+    expect(row()).toBe('the current selection · nothing selected');
+    await p.api.selection.set({ target: 'ligand' });
+    expect(row()).toMatch(/^the current selection · \d+ residues? · \d+ atoms$/);
+    await p.api.selection.clear();
+  });
+
+  it('a Select › By chain row counts what it would select, for its highlighted row', async () => {
+    const menu = createStructMenu(p);
+    try {
+      const chain = p.commands.get('selection.set.chain.A');
+      const count = await chain?.count?.({}, ctx(), new AbortController().signal);
+      expect(count).toMatch(/^\d+ residues · \d+ atoms$/);
+    } finally {
+      menu.dispose();
+    }
+  });
+});

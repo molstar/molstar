@@ -59,6 +59,7 @@ together.
 | `StructCodeCatalog`, `codedError`, `isCodedError`, `StructCode`, `StructIssue`, …                                                                                                                                                                    | the codes, errors and the log's entries                                                                                       | `reporting/*`                                               | V, T |
 | `ScenePick`, `ScenePickArgs`, `SavedView`                                                                                                                                                                                                            | what `scene.pick` takes and answers; a named view (`camera.save-view`, `models.savedViews`)                                   | `features/scene/pick.ts`, `features/camera/model.ts`        | T    |
 | `SceneNodeParams`, `sceneDisplayLabels`                                                                                                                                                                                                              | what `scene.read-node` answers; a view's labels of siblings ("1CBS (2)")                                                      | `features/scene/read-node.ts`, `models/scene-labels.ts`     | T, V |
+| `StructTool`, `ActiveTool`, `ToolRun`, `ToolLevel`                                                                                                                                                                                                   | a tool a part declares (`StructFeature.tools`), the one on (`models.tool`), what it runs, its picks' level                    | `features/tools/tool.ts`                                    | T    |
 | `LookParams`, `LookValues`                                                                                                                                                                                                                           | the look's params and values (`look.set`; drawn by the one form: Scene's Component options)                                   | `features/look/look-defaults.ts`                            | V, T |
 | `Target`, `TargetInput`, `ResolvedTarget`, `TargetReader`, `LabelProvider`, `StructEvents`, the models' types                                                                                                                                        | targets, labels, events, the areas' models (as exported)                                                                      | `selection/*`, `events/*`, `models/*`                       | T    |
 | **`/default`**                                                                                                                                                                                                                                       |                                                                                                                               |                                                             |      |
@@ -123,14 +124,14 @@ stores, `settings.*` and `storage.*`) follow `core` in both specs: the read poli
 A built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
 run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
 context lists the composed built-ins (`composed`): the settings areas are their `settings` params, and every composed
-part's label lines (`labels`), and the pointer input's one hover registration (`input.registerHover`). `hover` (plugin ›
-Interaction) is in the default spec only: the minimal one has no hover. The settings area of a feature is its id, or its
-`settingsArea` (the canvas feature's are `device`); two features giving one area fail creation,
-`struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export` (the export's rendering and
-encoders load with the first image). `volume` and `particles` are the default spec's only (their engine parts load from
-chunks of their own: plugin › Volumes, plugin › Particles). `audio` (plugin › Models › Audio) is the default spec's
-only, its player a chunk of its own. `snapshots` (the story, its playback and links, plugin › Session › Snapshots) is
-the default spec's only: a minimal host shows no story. Why: the bundle bound (12 kB gzipped).
+part's label lines (`labels`) and tools (`tools`), and the pointer input's one hover registration
+(`input.registerHover`). `hover` (plugin › Interaction) is in the default spec only: the minimal one has no hover. The
+settings area of a feature is its id, or its `settingsArea` (the canvas feature's are `device`); two features giving one
+area fail creation, `struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export` (the
+export's rendering and encoders load with the first image). `volume` and `particles` are the default spec's only (their
+engine parts load from chunks of their own: plugin › Volumes, plugin › Particles). `audio` (plugin › Models › Audio) is
+the default spec's only, its player a chunk of its own. `snapshots` (the story, its playback and links, plugin › Session
+› Snapshots) is the default spec's only: a minimal host shows no story. Why: the bundle bound (12 kB gzipped).
 
 ### Parts
 
@@ -265,6 +266,7 @@ behaving differently.
 | `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                 | `structure.compute-properties` (a commit)                                                                                                                                                  | `properties`: none                                       | off |
 | `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own)                               | `camera.frame` (everything)                                                                                                                                                                | `when`: `first-load` (into an empty scene), `every-load` | on  |
 | `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                                                                                                           | `table` (matrix)                                         | on  |
+| `tools.behavior.canvas`                     | gesture `canvas.click`, key `canvas`, while a tool is on                                                                                              | `tool.pick` with the click's target; Escape: `tool.clear` (plugin › Tools › Tool mode)                                                                                                     | none                                                     | on  |
 | `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                     | the keymap's command for the key in the nearest scope (plugin › Keys)                                                                                                                      | `table`: none (the commands' own keys)                   | on  |
 | `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
 | `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                       | `snapshot.follow-link`: its `snapshotKey`'s step, else its link commands (each run as `link`)                                                                                              | none                                                     | on  |
@@ -533,20 +535,20 @@ The command menu's model, DOM-free; `@molstar/ui`'s `CommandMenu` draws it (`src
   empty: a host's `run` relies on each command's `check` (target commands read their targets there).
 - **`createStructMenu(plugin, { groupMin?, prefixes?, forms? })`** (`@molstar/struct-plugin/commands/menu`, apart from
   the main entry, so a host that draws no menu carries none of it). The first one installs the formats port
-  (`menuFormats`: `target` built in, read by the target reader: live words, named selections, the composed keywords by
-  fuzzy match, two addresses to fill on an empty field; a text the reader refuses, a broken query with its position, is
-  `invalid` on its field for `run` and the sentence alike; a query's language is its second control, shown only while
-  the text reads as a query (EC-5), its value the qualified text; a keyword, address or query that selects nothing is
-  `notFound` (`not-found` for a host, a warning in the sentence) naming where it looked; a query's completion is
-  explained (its language, what it selects, where); a target in two structures or more lists one row per structure,
-  `@<ref>: <target>`, named as the scene's rows name them ("1CBS", "1CBS (2)"); then each part's `menu.formats`) and the
-  shown groups (`MenuGroups`, a lazy contribution after every part's own: a group only while it holds `groupMin`
-  commands at any depth, 3, the viewer's `menu.groupMin`, 0 all; made again on the next read after the commands change;
-  a smaller group's commands browse as ungrouped ones; a group with a shared argument always stays). Each menu holds its
-  `groupMin` until `dispose`, the latest still held applying. Its prefixes: the parts' `menu.prefixes(ctx)` then the
-  host's, a char once (a later one `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out), read
-  again when a lazy part loads; a command's own form by id, opaque (the viewer's view), found only while its command is
-  registered.
+  (`menuFormats`: `target` built in, read by the target reader: live words (`selection` with what is selected now,
+  EC-13), named selections, the composed keywords by fuzzy match, two addresses to fill on an empty field; a text the
+  reader refuses, a broken query with its position, is `invalid` on its field for `run` and the sentence alike; a
+  query's language is its second control, shown only while the text reads as a query (EC-5), its value the qualified
+  text; a keyword, address or query that selects nothing is `notFound` (`not-found` for a host, a warning in the
+  sentence) naming where it looked; a query's completion is explained (its language, what it selects, where); a target
+  in two structures or more lists one row per structure, `@<ref>: <target>`, named as the scene's rows name them
+  ("1CBS", "1CBS (2)"); then each part's `menu.formats`) and the shown groups (`MenuGroups`, a lazy contribution after
+  every part's own: a group only while it holds `groupMin` commands at any depth, 3, the viewer's `menu.groupMin`, 0
+  all; made again on the next read after the commands change; a smaller group's commands browse as ungrouped ones; a
+  group with a shared argument always stays). Each menu holds its `groupMin` until `dispose`, the latest still held
+  applying. Its prefixes: the parts' `menu.prefixes(ctx)` then the host's, a char once (a later one
+  `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out), read again when a lazy part loads; a
+  command's own form by id, opaque (the viewer's view), found only while its command is registered.
 
 ### Generated
 
@@ -566,10 +568,11 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   run), never per change, and returns `undefined` when nothing it lists changed. Their groups join the parts'.
 - **The selection's**: `selection.set.chain.<auth id>` and `selection.set.entity.<id>` for the current structures, in
   Select › By chain, By entity; each runs `selection.set` with an expression of its chain or entity (an id a text would
-  misread, `AA` or `1`, selects what it names), `view` and `safe` as `selection.set`; made again when the ids or the
-  entities' descriptions change. They enter the conformance suite as any command. The Select group carries the mode as
-  its shared argument (`op`: Replace, Add, Subtract, Intersect; `@molstar/ui` commands §2.3): `selection.set` sits in
-  it, and a generated command passes the mode it is given to `selection.set`.
+  misread, `AA` or `1`, selects what it names), `view` and `safe` as `selection.set`, its `count` on its highlighted row
+  ("12 residues · 96 atoms", EC-13); made again when the ids or the entities' descriptions change. They enter the
+  conformance suite as any command. The Select group carries the mode as its shared argument (`op`: Replace, Add,
+  Subtract, Intersect; `@molstar/ui` commands §2.3): `selection.set` sits in it, and a generated command passes the mode
+  it is given to `selection.set`.
 - **The look's groups**: Preset (`structure.apply-preset`, `preset.save-current`, `preset.remove-saved`) and Styles
   (`representation.color-by`, `.color`, `.set-palette`, `.add-layer`), the families Scene's toolbar opens the menu at.
 
@@ -822,6 +825,8 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
 | `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | points that are not single atoms, or too few added to the selection (F-MEAS-1)                                                 |
 | `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
+| `struct.tool.unknown`                    | invalid   | No tool "{tool}"                                                        | `tool.set` of a tool no part declares                                                                                          |
+| `struct.tool.failed`                     | failed    | {message}                                                               | a tool's command failed with no code                                                                                           |
 | `struct.move.not-movable`                | invalid   | "{label}" cannot be moved: there is no "{command}"                      | `move.start` of a node whose kind's transform command is not composed (volume, particles)                                      |
 | `struct.shape.not-movable`               | invalid   | "{label}" cannot be moved: it has no provider of its own                | `shape.transform` or `shape.reset-transform` of a shape with no provider (a unit cell)                                         |
 | `struct.shape.no-param`                  | invalid   | "{label}" has no param "{param}"                                        | `shape.update` of a param the representation does not have                                                                     |
@@ -1278,7 +1283,7 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 | `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`, `scene.read-node` (Read a node)                                                                                                                                                                                                                                                                                                                                             | commit / read |
 | `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.apply-hierarchy` (v5's hierarchy preset on a loaded structure), `.compute-properties` (`params` by property: v5's per-property params, computed again with them); `.list-properties` (a read: the providers that apply, each `ready` also when the engine's data has it, a failure's issue, its own params; `StructurePropertyRow`) | commit / read |
 | `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                                                                                                                                                                                                                                                                                                                                      | commit / read |
-| `representation` | `representation.set` (its `params` the type's own, a group made again for another type: v5's every param), `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`; `color-by` (its `params` the theme's own, likewise)                                                                                                                                                                                                                   | commit        |
+| `representation` | `representation.set` (its `params` the type's own, a group made again for another type: v5's every param; `label` names the component it makes, `replace` removes its other types in the same step), `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`; `color-by` (its `params` the theme's own, likewise)                                                                                                                         | commit        |
 | `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                                                                                                                                                                                                                                                                                                                                          | view / read   |
 | `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                                                                                                                                                                                                                                                                                                                                       | commit / view |
 | `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                                                                                                                                                                                                                                                                                                                                 | output        |
@@ -1419,9 +1424,8 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
   once it is made, and a failed add fails the pick with its code, the tool keeping the picks before it. A pick of a
   structure gone is dropped (the tool waits for another). Escape on the canvas scope ends it while it measures
   (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's ladder). Picks are commands: nothing runs
-  per pointer move. The canvas's clicks do not reach it yet: the pointer bindings take every canvas click (`focus.set`,
-  `selection.set`) and no tool claims them (`tool.set`, TODO). Why commands: a view's own pick (`scene.pick`), a host
-  and a test pick the same way.
+  per pointer move. On the canvas it is the `measure` tool (plugin › Tools › Tool mode): its clicks are its picks. Why
+  commands: a view's own pick (`scene.pick`), a host and a test pick the same way.
 
 ## Tools
 
@@ -1432,6 +1436,37 @@ features need: `shape.transform` and `shape.reset-transform` (F-MOVE-1 moves a s
 and `particles.transform` only), `clipping.keep-whole { target? }` (the atoms kept: the selection by default),
 `superposition.*` take `targets` (what each structure contributes) and answer a `SuperposeResult`, `state.*` accept a
 selector where a ref goes.
+
+### Tool mode
+
+A **tool** claims the canvas's clicks while it is on (`src/features/tools/`, the `tools` feature's:
+`plugin.models.tool`, `ActiveTool`: id, title, hint, level, args). A part declares its tools (`StructFeature.tools`,
+`StructTool`: id, title, `hint(args)`, `granularity`, and the commands it runs: `start(args)`, `pick(target, args)`,
+`end(args)`); a lazy extension's are not applied at run time (said, as its labels). Why one feature: one tool at a time
+whoever declares it. Why the default spec's, not the core's: the minimal plugin declares no tool, so it carries none of
+this (the minimal bundle's bound); the pointer input, the bindings and the dispose read `models.tool` as optional, and
+`measurement` depends on `tools`. The `tool.*` runs are a lazy chunk (`tool-runs.ts`, plugin › Commands › Lazy).
+
+- `tool.set { tool?, args? }` turns one on: none named, the last one on (else the first declared), its args the tool's
+  last (the M key; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends first
+  (its `end`), then its `start`; a tool no part declares is `struct.tool.unknown` (`data.tools`: those composed).
+  `tool.clear` ends it (nothing on: `changed: false`). `tool.pick { target }` runs its `pick` (no tool on: `blocked`).
+  All `view`, unrecorded, no step; `set` and `pick` declare `queues` (a pick may make what the tool makes: a
+  measurement, its own step). A tool's command runs as the tool's run does (origin, signal: inside a group, the
+  group's); its failure is the run's, with its code, else `struct.tool.failed`.
+- **The canvas is the tool's** while it is on (`tools.behavior.canvas`): a canvas click on something runs `tool.pick`
+  with its target, whatever the modifiers, and never a double click's (the pointer input counts each click alone); the
+  pointer bindings yield every canvas gesture (plugin › Events › Bindings), so a tool's clicks never change the
+  selection or the focus (EC-345); a click on nothing does nothing. The target is made at the tool's level
+  (`config.interaction.granularity.<granularity>`; the selection's when it names none). Escape on the canvas runs
+  `tool.clear` (the first rung of the viewer's ladder); other surfaces keep their bindings.
+- **The measure tool** (`measure`, the measurement feature's): `tool.set { tool: 'measure', args: { kind } }` (distance
+  by default) starts the kind (`measurement.start`); a pick is `measurement.pick`, or after a measurement was made a
+  `measurement.start { kind, from }` of the next; picks at `config.interaction.granularity.measure` (element); its end
+  cancels the picks made (`measurement.cancel`); a `measurement.cancel` from elsewhere turns the tool off too.
+- **Origins**: the `tool.*` commands are not `safe`: a link never runs one (a refused run); a person, a host or a script
+  (an agent) does. **Disposal**: a tool on ends first (its `end` runs), before the runner stops. Its hint: "Click two
+  atoms for a distance · Escape to end".
 
 ### Shapes
 
@@ -1630,6 +1665,8 @@ none). The default is the interaction matrix:
 | `pae.click`                 | `selection.set`    |
 | `pae.drag`                  | `highlight.mark`   |
 
+- **A tool on takes the canvas** (plugin › Tools › Tool mode): the table yields every canvas gesture to it, the other
+  surfaces keep theirs.
 - **A binding to a command the composition lacks runs nothing** (kept as `null`: a less specific key never takes the
   gesture). A default one is skipped silently (the minimal spec's); a host's or a person's is said in one info issue,
   again when the set changes (`struct.binding.missing-command`, EC-390).
@@ -1654,10 +1691,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   attach (`followCanvas`; XR keeps the engine's 20). Why: one value and one rule for what a click is, wherever the press
   was.
 - **A double click**: a second click on the same target (by pick at the select level, else by value) within
-  `config.events.doubleClickMs` (300), or a surface's `count: 2`. `config.events.doubleClick`: `immediate` (each click
-  runs at once, then the double's binding; the event's `command` the first of them) or `wait` (a click waits on the
-  clock port's frames and runs only if no second follows; the second runs the double's only). A waiting click is a
-  settle source: `settle()` waits for it, stepping a manual clock. A surface's own second (`count: 2`) starts no third.
+  `config.events.doubleClickMs` (300), or a surface's `count: 2`; never on the canvas while a tool is on (each click its
+  pick). `config.events.doubleClick`: `immediate` (each click runs at once, then the double's binding; the event's
+  `command` the first of them) or `wait` (a click waits on the clock port's frames and runs only if no second follows;
+  the second runs the double's only). A waiting click is a settle source: `settle()` waits for it, stepping a manual
+  clock. A surface's own second (`count: 2`) starts no third.
 - **A drag** the canvas did not claim: the bindings' `drag`, then `drag` (`phase`).
 - **A key** (`mod+z` form, its scope): the nearest key behavior takes it (plugin › Behaviors); else `key`.
 - **Hover** goes to the one registered hover sink: the hover feature's, when composed (plugin › Interaction).
@@ -2350,10 +2388,17 @@ creation; `look.get` reads them.
 ### Layers
 
 - A style layer (`color`, `transparency`, `emissive`, `substance`, `clipping`; no size: the engine has none) is a target
-  (a query, never atoms: `struct.layer.bad-target`), a value and an optional component scope. A structure's layers are
-  kept in order on its cell (`struct:layers:` tag): undo, a checkpoint and a session restore them with the tree.
-  `looks.layers(structure)` lists them with their ref (`<structure>/looks/<id>`) and whether the target matches anything
-  (EC-313: one that matches nothing stays, marked).
+  (a query, never atoms: `struct.layer.bad-target`), a value and an optional component scope. A live target is read when
+  the layer is made and kept as its expression; the live selection ("Color [selection] [red]", the Selection panel's and
+  bar's sentence): each structure holds its own part, never another's (its address when it reads back, else its atoms as
+  that structure's expression; EC-274 colors), one layer per structure, one step; an empty selection is
+  `struct.selection.empty`. The conversion is the selection model's (`layerTarget`), so the minimal plugin, which has no
+  selection, never carries it. A structure's layers are kept in order on its cell (`struct:layers:` tag): undo, a
+  checkpoint and a session restore them with the tree. `types` (v5's "representations") keeps a layer to representations
+  of those types (sorted, once each; none or empty: every type), part of its place. `looks.layers(structure)` lists them
+  with their ref (`<structure>/looks/<id>`) and whether the target matches anything (EC-313: one that matches nothing
+  stays, marked) and where it is (`where`: its atoms as an address of a few ranges, else their count; read when asked;
+  the address is the selection model's `addressOf`: without the selection, the count).
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,

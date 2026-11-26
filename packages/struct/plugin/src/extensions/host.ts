@@ -85,7 +85,7 @@ const StaleChunk =
   /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
 
 /** What an extension's part the host does not apply at run time names (said once, a warning). */
-const NotApplied = ['settings', 'labels', 'presets', 'loadActions'] as const;
+const NotApplied = ['settings', 'labels', 'tools', 'presets', 'loadActions'] as const;
 
 export class ExtensionHost implements StructExtensions {
   readonly #ports: ExtensionHostPorts;

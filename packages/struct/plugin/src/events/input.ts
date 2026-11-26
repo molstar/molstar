@@ -258,11 +258,19 @@ export class StructInput implements EngineInputSink, PointerHooks {
       const moved = touch && g.path !== undefined ? g.path : Math.hypot(g.page[0] - g.down[0], g.page[1] - g.down[1]);
       if (!isClickMove(touch ? 'touch' : 'pointer', moved, o.config.interaction.clickSlopPx)) return { click: false };
     }
-    const target = g.target ?? (g.loci ? pickTarget(o.engine, g.loci, this.#granularity()) : undefined);
+    const target = g.target ?? (g.loci ? pickTarget(o.engine, g.loci, this.#granularity(g.surface)) : undefined);
     if (!isClick) {
       const command = this.#run(g, target, g.gesture, 1);
       this.#emit('drag', g, target, 1, command);
       return { click: false, ...(command ? { command } : {}) };
+    }
+    // a tool's clicks are each a pick, never a double click's (plugin › Tools › Tool mode)
+    if (g.surface === 'canvas' && this.#tool()) {
+      this.#cancelWaiting();
+      this.#lastAt = -Infinity;
+      const command = this.#run(g, target, 'click', 1);
+      this.#emit('click', g, target, 1, command);
+      return { click: true, ...(command ? { command } : {}) };
     }
     const count = g.count ?? this.#count(g, target);
     // a surface's own double click: its second starts no third
@@ -319,10 +327,21 @@ export class StructInput implements EngineInputSink, PointerHooks {
     for (const fn of this.#settleListeners) fn();
   }
 
-  /** The level a click's pick is made a target at: the selection's (its toolbar level), else the config's. */
-  #granularity(): Granularity {
+  /**
+   * The level a click's pick is made a target at: the tool's on the canvas while one is on (plugin › Tools › Tool mode),
+   * else the selection's (its toolbar level), else the config's.
+   */
+  #granularity(surface?: string): Granularity {
+    const level = surface === 'canvas' ? this.#tool()?.granularity : undefined;
+    const config = this.#o.config.interaction.granularity;
+    if (level && level !== 'select') return config[level];
     const selection = (this.#o.models as { selection?: { granularity: { value: Granularity } } }).selection;
-    return selection?.granularity.value ?? this.#o.config.interaction.granularity.select;
+    return selection?.granularity.value ?? config.select;
+  }
+
+  /** The tool on, which takes the canvas's clicks (the core's `models.tool`). */
+  #tool() {
+    return (this.#o.models as Partial<Pick<StructModels, 'tool'>>).tool?.value;
   }
 
   /** 2 when the last click was on the same target (by pick, else by value) within the double-click time. */

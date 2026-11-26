@@ -11,6 +11,7 @@ import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Focus } from '../../focus/index.js';
 import { Measurement } from '../index.js';
+import { Tools } from '../../tools/index.js';
 import { Selection } from '../../selection/index.js';
 import {
   clearScene,
@@ -26,7 +27,7 @@ let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
   fakeFont();
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Measurement] });
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Tools, Measurement] });
 });
 afterAll(async () => {
   await p.dispose();

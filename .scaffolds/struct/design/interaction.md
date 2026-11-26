@@ -51,6 +51,10 @@ scene row / band / summary / command ──► Target ────────�
   The bindings read the click mode (`models.selection.mode`): in Interact a plain click focuses and a modifier
   selects; in Select a plain click selects and a double click focuses (ux-principles.md, 2). Shift+click extends and
   Cmd/Ctrl+click toggles in both modes and on every surface.
+- **A tool** (`tool.set`, G1-1, SELECTION, 2026-11-26) claims the canvas's clicks while it is on: the bindings yield the
+  canvas to it (`core.behavior.tool`), each click on something is its pick (`tool.pick`, at its level, any modifier,
+  never a double click), so its clicks never change the selection (EC-345); Escape on the canvas, `tool.clear` or
+  another tool end it, and the bindings act again.
 - **A plot in a stage pane** (a PAE matrix, a contact map) is a surface like the band: its crosshair is `hover.set`
   with the pair's target, so it lights every surface; a box dragged on it is `highlight.mark` owned by the plot (two
   tones: the aligned and the scored range); a click on a cell selects the pair (`selection.set`, an act with Restore
@@ -64,7 +68,7 @@ The level a pick is normalized to before it becomes a target:
 |---|---|---|
 | hover | residue | `config.interaction.granularity.hover` |
 | click (select) | residue | `config.interaction.granularity.select` |
-| click with the measure tool | element | `config.interaction.granularity.measure` |
+| click with the measure tool (any tool on: its level; G1-1, SELECTION, 2026-11-26) | element | `config.interaction.granularity.measure` |
 | double-click (focus) | residue | `config.interaction.granularity.focus` |
 | drag (lasso, when built) | residue | `config.interaction.granularity.lasso` |
 

@@ -13,6 +13,7 @@ its sections (`dom §2.2`). The code is the truth for how.
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
 | `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `workQueue`, `latest`, `drag` (§6)                   |
 | `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
+| `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
 | `probe.ts`                                                       | `DomProbe`, `DomCounts` (§9)                                                                                       |
 
@@ -151,6 +152,10 @@ its sections (`dom §2.2`). The code is the truth for how.
   alone, and does not stop it, so the shell clears its overlay; a drop already taken by a target inside it (default
   prevented) is left to that one. Why: the files are one gesture, and a well that is a drop target must not leave the
   overlay on. A drag over allocates nothing (`drop-target.quick.ts`).
+- **`longPress(el, { onPress, ms?, slopPx? })`** (`long-press.ts`): a touch or pen press held `ms` (500) without moving
+  past `slopPx` (10) calls `onPress` at its client point; a mouse is left to its right-click; once it fired, the
+  `contextmenu` and `click` the browser sends for that press are prevented. Why: iOS sends no `contextmenu`, so a view's
+  menu on touch is this one gesture, never each view's own timer.
 
 ## 7. Elements, views, focus
 

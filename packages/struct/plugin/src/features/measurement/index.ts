@@ -27,6 +27,7 @@ import {
   MeasureNeeds,
   MeasureToolModel,
   measureToolCommands,
+  MeasureToolMode,
   ToolKeys,
 } from './tool.js';
 
@@ -373,7 +374,7 @@ const Tools = new WeakMap<object, MeasureToolModel>();
 export const Measurement: StructFeature = {
   id: 'measurement',
   title: 'Measurements',
-  depends: ['selection'],
+  depends: ['selection', 'tools'],
   models(ctx) {
     const tool = new MeasureToolModel();
     Tools.set(ctx.config, tool);
@@ -381,6 +382,7 @@ export const Measurement: StructFeature = {
   },
   commands: (ctx) => [...measurementCommands(ctx), ...measureToolCommands(ctx, Tools.get(ctx.config)!)],
   behaviors: [ToolKeys],
+  tools: [MeasureToolMode],
   init(ctx) {
     const tool = Tools.get(ctx.config)!;
     // a pick of a structure gone is dropped: the tool waits for another (a target removed mid-pick)

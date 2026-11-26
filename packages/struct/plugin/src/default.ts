@@ -31,6 +31,7 @@ export { Representation } from './features/representation/index.js';
 export { Scene } from './features/scene/index.js';
 export { Security } from './features/security/index.js';
 export { Selection } from './features/selection/index.js';
+export { Tools } from './features/tools/index.js';
 export { Sequence } from './features/sequence/index.js';
 export { Settings } from './features/settings/index.js';
 export { Shape } from './features/shape/index.js';
