@@ -41,6 +41,9 @@
 - **Volume streaming's in-flight abort** (ENGINE2, for the author): reachable only by a direct `unregister` or
   `dispose`; off and undo wait behind the read in the engine's state queue, and the engine's dispose does not unregister
   data-tree behaviors. A cancellable state update or data-tree disposal would be an engine change.
+- **`check:workspace` in a fresh worktree** (slice-2's FIX): `registry-compare` and `composition-check` read built
+  `lib/` (`plugin/core/lib/default-spec.js`, `extensions/backgrounds/lib/images/cells.jpg`); a build step in the check
+  or a source mode for both is a decision.
 - **Loading followups (DATA)**: the engine's other hierarchy presets (unit cell, supercell, crystal contacts) at load; a
   load's `label` names the data cell, not the structure; AlphaFold DB by its API (the `afdb` template is pinned to
   `F1-model_v4`: a new version or fragment does not load); the MolViewSpec runtime's own chunk pulls shared modules'

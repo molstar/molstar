@@ -10,7 +10,7 @@
 - [x] **SHELL** (`90fe383a8`) (`briefs/shell.md`, strong) the shell, the stage, `domPorts()`, `domCanvasHost` (replacing the Storybook's), `apps/struct-viewer`
 - [ ] **HOME** (`briefs/home.md`, fast) Home, its load actions and drop
 - [x] **ENGINE2** (`2b94d6366`) (`briefs/engine2.md`, strong) the engine asks Gate 0 agrees (G2-2): click slop, streaming without a canvas, a state retry; each measured
-- [ ] **FIX** (`briefs/fix.md`) `fixes.md`'s open items (slice-1's three carried) after stage A
+- [x] **FIX** (`28f25d29f`) (`briefs/fix.md`) `fixes.md`'s open items (slice-1's three carried) after stage A
 - [ ] GATE 1
 
 <!-- Stage B: the views (waves 3–6); each deletes its mock at merge -->
