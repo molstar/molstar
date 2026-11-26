@@ -27,7 +27,7 @@ afterEach(async () => {
   await close?.();
   close = undefined;
   await plugin.commands.run('session.clear', { confirm: true });
-  await plugin.commands.run('storage.clear', { confirm: true } as never).catch(() => undefined);
+  await plugin.commands.run('storage.clear', { confirm: true });
   await plugin.settle();
 });
 

@@ -30,6 +30,7 @@ afterEach(async () => {
   close = undefined;
   vi.useRealTimers();
   await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.commands.run('storage.clear', { confirm: true });
   await plugin.settle();
 });
 

@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -21,6 +21,10 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await plugin?.dispose();
+});
+// each test starts with nothing kept (a theme kept by one would be the next one's)
+beforeEach(async () => {
+  await plugin.commands.run('storage.clear', { confirm: true });
 });
 
 const theme = () => (plugin.models.settings.group('layout').value as { theme?: string }).theme;
