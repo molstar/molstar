@@ -14,12 +14,12 @@ import type { Loci } from '@molstar/model/model/loci';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { PluginContext } from '@molstar/plugin/context';
 import { MultiStructureSelectionFromBundle } from '@molstar/plugin/state/transforms/structure/selection';
-import { printPartName } from '../../selection/address.js';
+import { printPartName } from '../../selection/names.js';
 import { bundleTarget, structureRef } from '../../selection/pick.js';
 import type { Ref, Target } from '../../selection/types.js';
 import type { MeasureKind } from './tool.js';
 
-/** A measurement's point: the structure it is in, its name ("CA · ARG 111 · A"), its exact atoms. */
+/** A measurement's point: the structure it is in, its name ("CA · ARG 108 [auth 111] · A"), its exact atoms. */
 export interface MeasurePoint {
   readonly structure: Ref;
   readonly name: string;

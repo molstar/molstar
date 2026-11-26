@@ -38,7 +38,7 @@ export const MeasureKinds: readonly (readonly [MeasureKind, string, IconName, nu
 /** A point: the selection's addition at `index` (in the order picked), its name and structure. */
 export interface MeasurePick {
   readonly index: number;
-  /** "CA · ARG 111 · A", "REA 200 · A (label B)". */
+  /** "CA · ARG 108 [auth 111] · A", "REA 200 · B [auth A]" (v5's form). */
   readonly name: string;
   readonly structure: string;
 }

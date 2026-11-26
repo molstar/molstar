@@ -1402,8 +1402,10 @@ selections are the saved form.
   toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
   `selection.remove-addition { index }` drops one from the picks only (what is selected stays: v5's history entry
   removed); both `view`, a place past the list or a `to` that is not finite is `struct.selection.no-addition`. A pick in
-  words is the model's `nameOf(loci)` (`printPartName`: "CA · ARG 111 · A", "ARG 111 (label 108) · A", larger its
-  address), the name `measurement.list` gives a point.
+  words is the model's `nameOf(loci)` (`selection/names.ts`, one printer for every view naming a residue or a chain:
+  v5's `lociLabel` form, the label numbering first and the author's in brackets where it differs, "ARG 108 [auth 111]",
+  a chain "B [auth A]", an atom by its label atom id, "CA · ARG 108 [auth 111] · A"; larger, its address), the name
+  `measurement.list` gives a point.
 - **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
   newest first (`config.selection.historySize`, 10; 0 off); `selection.previous` restores the newest,
   `.restore { index }` any, the current one taking its place.
@@ -1503,12 +1505,12 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
 - `.set-visibility`, `.remove` (with its atoms' selection cell), `.list`, `.set-options`, all `commit` but `list`
   (`read`).
 - **Read** (`read.ts`): `.list` gives each measurement its `ref`, `label`, `kind`, `value` ("3.42 Å", "109.47°": a
-  distance in its own unit; none for a label, orientation, plane), `points` (each its structure, its name, "CA · ARG 111
-  · A", "REA 200 · A (label B)": the label numbering beside the author's where they differ, and its exact atoms as a
-  target), `visible`, and `style`: its own options (v5's per-measurement params) as values and the engine's definitions
-  relabelled, the kind's `MeasureStyleKeys` in order (distance: Label text, Unit, Text color, Text size, Line color,
-  Line width; angle, dihedral: Label text, Text color, Text size, Color, Line width; label: the text three; orientation,
-  plane: Color, Size). Why one read: a view lists, names and edits from it without the engine.
+  distance in its own unit; none for a label, orientation, plane), `points` (each its structure, its name in v5's form,
+  "CA · ARG 108 [auth 111] · A", "REA 200 · B [auth A]" (`nameOf`), and its exact atoms as a target), `visible`, and
+  `style`: its own options (v5's per-measurement params) as values and the engine's definitions relabelled, the kind's
+  `MeasureStyleKeys` in order (distance: Label text, Unit, Text color, Text size, Line color, Line width; angle,
+  dihedral: Label text, Text color, Text size, Color, Line width; label: the text three; orientation, plane: Color,
+  Size). Why one read: a view lists, names and edits from it without the engine.
 - `.set-options { values }`: every measurement's (the manager's `distanceUnitLabel`, `textColor`, as v5's options);
   `{ ref, values }`: that measurement's own, merged into its params, one engine update. An option the kind has not is
   refused before anything runs (`invalid`, `field: 'values'`, `struct.measurement.no-option`). It coalesces: a gesture's

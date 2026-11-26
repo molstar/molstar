@@ -429,8 +429,8 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     the measure tool's toggle (the pointer's icon, "Pick points on the canvas · Esc stops", pressed while the tool is
     on: `tool.set { tool: 'measure' }` at its last kind, a press again `tool.clear`; the toolbar's More › Measure is the
     same tool). Each point is a selection's addition, in the order picked (F-SEL-12), its number in the icon slot, its
-    name (the selection model's `nameOf`: "CA · ARG 111 · A", "REA 200 · A (label B)", the label numbering beside the
-    author's where they differ) and its structure; its grip (drag, or the arrows on it:
+    name (the selection model's `nameOf`: "CA · ARG 108 [auth 111] · A", "REA 200 · B [auth A]", v5's form: the label
+    numbering first, the author's where they differ) and its structure; its grip (drag, or the arrows on it:
     `selection.move-addition { index, to }`; Visual language › Reordering) and Remove (`selection.remove-addition`: out
     of the picks only, the selection unchanged). None picked: how to pick (the canvas, the sequence). **Measure**: a row
     per kind (Distance, Angle, Dihedral, Label, Orientation, Plane: a `role="button"` row, Enter or Space), saying what
