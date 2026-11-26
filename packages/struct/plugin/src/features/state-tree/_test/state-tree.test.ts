@@ -8,6 +8,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { StateTransform } from '@molstar/core/state';
+import { vi } from 'vitest';
 import { checkConformance } from '../../../commands/conformance.js';
 import {
   clearScene,
@@ -32,6 +34,16 @@ const Flaky = PluginStateTransform.BuiltIn({
     if (params.n > flaky.max) throw new Error('flaky');
     return new SO.Data.String(`n=${params.n}`, { label: 'Flaky' });
   },
+});
+
+const FlakyChild = PluginStateTransform.BuiltIn({
+  name: 'struct-test-flaky-child',
+  display: 'Flaky child',
+  from: SO.Data.String,
+  to: SO.Data.String,
+  params: { k: PD.Numeric(1) },
+})({
+  apply: ({ a }) => new SO.Data.String(`${a.data}!`, { label: 'Child' }),
 });
 
 let p: SceneTestPlugin;
@@ -199,6 +211,66 @@ describe('state.* commands (F-TREE-1)', () => {
     expect(p.models.history.steps.value.length).toBe(steps);
     // retrying what did not fail says so
     expect((await p.run('state.update', { ref: failed.ref, params: {}, force: true })).message).toMatch(/did not fail/);
+  });
+
+  /** A failing cell with a tagged child under it, made by the engine's builder. */
+  async function failedWithChild() {
+    flaky.max = 0;
+    const parent = p.engine.build().toRoot().apply(Flaky, { n: 1 });
+    const child = parent.apply(FlakyChild, { k: 7 }, { tags: ['kept-tag'], ref: 'retry-child' });
+    await parent.commit();
+    await p.settle();
+    return { parent: parent.ref, child: child.ref };
+  }
+
+  it('a retry keeps the child cell\u2019s ref, tag and params, and the child builds once the parent does', async () => {
+    const { parent, child } = await failedWithChild();
+    expect(tree().get(child)).toMatchObject({ parent, tags: ['kept-tag'] });
+    flaky.max = Number.POSITIVE_INFINITY;
+    await p.run('state.update', { ref: parent, params: {}, force: true });
+    expect(tree().failed).toBe(0);
+    expect(tree().get(child)).toMatchObject({ ref: child, parent, tags: ['kept-tag'], status: 'ok' });
+    expect(p.engine.state.data.cells.get(child)!.transform.params).toEqual({ k: 7 });
+  });
+
+  it('a retry whose commit throws leaves the tree as it was', async () => {
+    const { parent, child } = await failedWithChild();
+    const before = JSON.stringify(StateTransform.toJSON(p.engine.state.data.tree.transforms.get(parent)));
+    const treeBefore = p.engine.state.data.tree;
+    const real = p.engine.build.bind(p.engine);
+    let calls = 0;
+    const spy = vi.spyOn(p.engine, 'build').mockImplementation(() => {
+      const b = real();
+      if (calls++ > 0) return b;
+      const commit = b.commit.bind(b);
+      // the commit applies, then throws: the retry must put it back
+      b.commit = (async () => {
+        await commit();
+        throw new Error('commit broke');
+      }) as typeof b.commit;
+      return b;
+    });
+    await expect(p.run('state.update', { ref: parent, params: {}, force: true })).rejects.toThrow(/commit broke/);
+    spy.mockRestore();
+    await p.settle();
+    expect(JSON.stringify(StateTransform.toJSON(p.engine.state.data.tree.transforms.get(parent)))).toBe(before);
+    expect(p.engine.state.data.tree.transforms.get(child)!.parent).toBe(parent);
+    expect(p.engine.state.data.tree.transforms.size).toBe(treeBefore.transforms.size);
+    expect(tree().failed).toBe(1);
+  });
+
+  it('undo after a retry gives the tree before the step that preceded it', async () => {
+    const doc = () => JSON.stringify(tree().nodes.map((n) => [n.ref, n.hidden]));
+    const first = doc();
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
+    const { parent } = await failedWithChild();
+    flaky.max = Number.POSITIVE_INFINITY;
+    const steps = p.models.history.steps.value.length;
+    await p.run('state.update', { ref: parent, params: {}, force: true });
+    expect(p.models.history.steps.value.length).toBe(steps);
+    await p.run('history.undo');
+    expect(doc()).toBe(first);
+    expect(tree().get(parent)).toBeUndefined();
   });
 
   it('an update whose values make the cell fail keeps the cell’s values', async () => {

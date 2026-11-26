@@ -120,12 +120,29 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  /** Runs a failed cell again: it and what hung from it re-added, the cell with a new version. */
+  /**
+   * Runs a failed cell again: it and what hung from it removed and added back in one commit, the cell with a new
+   * version (refs, tags and params kept). A commit that throws puts the tree back as it was.
+   */
   const retry = async (ref: Ref) => {
+    const before = state().tree;
     const b = engine.build();
     const removed = b.currentTree.remove(ref);
-    for (const [i, t] of removed.entries()) b.currentTree.add(i === 0 ? StateTransform.withParams(t, t.params) : t);
-    await b.commit();
+    // parents before children, whatever order the removal listed them in
+    const pending = removed.map((t) => (t.ref === ref ? StateTransform.withParams(t, t.params) : t));
+    const added = new Set<string>();
+    while (pending.length) {
+      const at = pending.findIndex((t) => t.ref === ref || added.has(t.parent));
+      b.currentTree.add(pending[at]);
+      added.add(pending[at].ref);
+      pending.splice(at, 1);
+    }
+    try {
+      await b.commit();
+    } catch (e) {
+      await engine.runTask(state().updateTree(before, { canUndo: false }));
+      throw e;
+    }
   };
 
   const update: StructCommand<{ ref: string; path?: string; params: object; force?: boolean }> = {

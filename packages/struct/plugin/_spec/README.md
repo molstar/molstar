@@ -1296,10 +1296,12 @@ where.
 `state.get` reads a node with its params and the actions it offers (or every node); `.update { ref, path?, params }`
 writes at the dotted `path` (the value whole there) or merges into the params, coalescing a slider by `ref` + `path`; a
 failed cell is never updated (`struct.state.failed-cell`, the cell keeps its values), and an update whose values make
-the cell fail is put back. `force: true` retries a failed cell and is no step: the cell and what hung from it are added
-again with a new version. `.apply`, `.run-action` (by the action's name), `.remove`. A `ref` is a ref or a selector that
-matches one node: none is `struct.state.not-found`, several `struct.state.ambiguous` listing them in `data.matches`.
-`.set-visibility { selector }` acts on every match as one step. `root` is the tree's root where a node is applied to.
+the cell fail is put back. `force: true` retries a failed cell and is no step (`changed: false`: a `changed` run is a
+step, and a retry is nothing the person edited; the message says whether it ran or failed again): the cell and what hung
+from it are added again with a new version. `.apply`, `.run-action` (by the action's name), `.remove`. A `ref` is a ref
+or a selector that matches one node: none is `struct.state.not-found`, several `struct.state.ambiguous` listing them in
+`data.matches`. `.set-visibility { selector }` acts on every match as one step. `root` is the tree's root where a node
+is applied to.
 
 ## Interaction
 
