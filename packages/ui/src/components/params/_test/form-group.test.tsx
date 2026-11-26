@@ -52,8 +52,15 @@ describe('FormGroup', () => {
     // the group is the forms' size container; a form in it is none, or its subgrid would be laid out alone (Chrome:
     // every label over its value)
     expect(flat).toContain('container-type: inline-size');
-    const form = flat.slice(flat.indexOf('& > .msui-params-params-form-form {'));
-    expect(form).toContain('grid-template-columns: subgrid');
-    expect(form).toContain('container-type: normal');
+    // a form in the group or in a part of it (`FormGroupSection`) is a subgrid with no containment of its own
+    const form = flat.slice(flat.indexOf('& > .msui-params-params-form-form,'));
+    const forms = form.slice(0, form.indexOf('}'));
+    expect(forms).toContain('& > .msui-params-params-form-part > .msui-params-params-form-form {');
+    expect(forms).toContain('container-type: normal');
+    expect(forms).toContain('grid-template-columns: subgrid');
+    // a part is on the group's columns too, any child of it across both
+    const part = flat.slice(flat.indexOf('& > .msui-params-params-form-part {'));
+    expect(part).toContain('grid-template-columns: subgrid');
+    expect(part).toContain('& > * { grid-column: 1 / -1; }');
   });
 });

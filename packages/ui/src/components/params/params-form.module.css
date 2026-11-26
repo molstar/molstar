@@ -38,9 +38,22 @@
     grid-column: 1 / -1;
   }
 
-  & > .form {
+  & > .form,
+  & > .part > .form {
     container-type: normal;
     grid-template-columns: subgrid;
+  }
+
+  /* A part of the group (`FormGroupSection`: a named section, its own rows and forms): on the group's columns too. */
+  & > .part {
+    display: grid;
+    grid-template-columns: subgrid;
+    row-gap: var(--msui-space-1);
+    min-width: 0;
+
+    & > * {
+      grid-column: 1 / -1;
+    }
   }
 }
 

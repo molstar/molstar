@@ -148,8 +148,9 @@ Things that belong together visually share a column; each column is a token, so 
   first grip. A list that can be reordered is dragged: arrows are the keyboard's path, never buttons as the only
   control. Why: every reorderable list looks and moves the same, and no view styles the gesture's marks again.
 - **Forms of one section share columns** (`FormGroup`, params-form): several `ParamsForm`s in one section are subgrids
-  of one pair of columns, so one label column fits them all and the values start on one column. Why: a card's look
-  groups each with its own label column put their values on different columns.
+  of one pair of columns, so one label column fits them all and the values start on one column; a section of the group
+  with its own rows (`FormGroupSection`, named) keeps its forms on those columns. Why: a card's look groups each with
+  its own label column put their values on different columns.
 - **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
   widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
   `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);

@@ -35,6 +35,19 @@ export function FormGroup(props: { children: Child }) {
 }
 
 /**
+ * A part of a `FormGroup`: a section of its own (named, `aria-label`), its forms still on the group's columns and any
+ * other child (a row, a note) across both (styles §5, one label column). Use it for a section that holds a form among
+ * others of one view (the focus's options and its surroundings' params).
+ */
+export function FormGroupSection(props: { label: string; children: Child }) {
+  return (
+    <section class={classes.part} aria-label={props.label}>
+      {props.children}
+    </section>
+  );
+}
+
+/**
  * The form for a `ParamsFormModel`, laid out as the classic UI's (v5 `ParameterControls`), at every level: essentials
  * first, the rest under "Advanced"; a choice (PD.Mapped) with its chosen case's params behind a sliders button; groups
  * folded unless flat. Each row is a view of its own field (a derived state of it: a change of another field wakes it

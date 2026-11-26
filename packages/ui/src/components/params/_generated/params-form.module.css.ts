@@ -42,6 +42,7 @@ export const classes = {
   'numeric': 'msui-params-params-form-numeric',
   'page': 'msui-params-params-form-page',
   'pageTitle': 'msui-params-params-form-pageTitle',
+  'part': 'msui-params-params-form-part',
   'presets': 'msui-params-params-form-presets',
   'range': 'msui-params-params-form-range',
   'row': 'msui-params-params-form-row',
@@ -76,9 +77,20 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
     grid-column: 1 / -1;
   }
 
-  & > .msui-params-params-form-form {
+  & > .msui-params-params-form-form, & > .msui-params-params-form-part > .msui-params-params-form-form {
     grid-template-columns: subgrid;
     container-type: normal;
+  }
+
+  & > .msui-params-params-form-part {
+    grid-template-columns: subgrid;
+    row-gap: var(--msui-space-1);
+    min-width: 0;
+    display: grid;
+
+    & > * {
+      grid-column: 1 / -1;
+    }
   }
 }
 

@@ -16,7 +16,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup, FormGroupSection, ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
@@ -410,52 +410,56 @@ function SourceView(props: { source: StructureSource }) {
   return (
     <ViewStack gap="blocks">
       <ViewHeading>Source</ViewHeading>
-      {source.hierarchy ? (
-        <div class="msui-block" style="display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px;">
-          <ParamsForm form={source.hierarchy} />
-          <Button
-            variant="ghost"
-            size="sm"
-            title="Apply the hierarchy preset"
-            onClick={() => void source.applyHierarchy()}
-          >
-            Apply
-          </Button>
-        </div>
-      ) : null}
-      {source.type ? <ParamsForm form={source.type} /> : null}
-      <For each={derive(source.model, (m) => (m ? [m] : []))} by={(m) => m}>
-        {(m) => <ParamsForm form={m} />}
-      </For>
-      <Show when={derive(source.properties, (p) => (p.length ? p : undefined))}>
-        {(rows) => (
-          <div class="msui-list" data-scene-properties="">
-            {rows.map((p) => (
-              <>
-                <ViewRow
-                  plain
-                  label={p.label}
-                  description={p.issue?.message ?? PropertyStates[p.state] ?? p.state}
-                  trailing={
-                    p.state === 'computing' ? null : (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        rowState
-                        title={`${p.state === 'ready' ? 'Compute again' : 'Compute'} ${p.label}`}
-                        onClick={() => void source.compute(p.id)}
-                      >
-                        {p.state === 'ready' ? 'Apply' : 'Compute'}
-                      </Button>
-                    )
-                  }
-                />
-                {p.form ? <ParamsForm form={p.form} /> : null}
-              </>
-            ))}
+      {/* the hierarchy, the type, the model and the properties on one pair of columns (viewer › Layout L2); Apply under
+          its form */}
+      <FormGroup>
+        {source.hierarchy ? <ParamsForm form={source.hierarchy} /> : null}
+        {source.hierarchy ? (
+          <div class="msui-block" style="display: flex; justify-content: end;">
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Apply the hierarchy preset"
+              onClick={() => void source.applyHierarchy()}
+            >
+              Apply
+            </Button>
           </div>
-        )}
-      </Show>
+        ) : null}
+        {source.type ? <ParamsForm form={source.type} /> : null}
+        <For each={derive(source.model, (m) => (m ? [m] : []))} by={(m) => m}>
+          {(m) => <ParamsForm form={m} />}
+        </For>
+        <Show when={derive(source.properties, (p) => (p.length ? p : undefined))}>
+          {(rows) => (
+            <FormGroupSection label="Custom properties">
+              {rows.map((p) => (
+                <>
+                  <ViewRow
+                    plain
+                    label={p.label}
+                    description={p.issue?.message ?? PropertyStates[p.state] ?? p.state}
+                    trailing={
+                      p.state === 'computing' ? null : (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          rowState
+                          title={`${p.state === 'ready' ? 'Compute again' : 'Compute'} ${p.label}`}
+                          onClick={() => void source.compute(p.id)}
+                        >
+                          {p.state === 'ready' ? 'Apply' : 'Compute'}
+                        </Button>
+                      )
+                    }
+                  />
+                  {p.form ? <ParamsForm form={p.form} /> : null}
+                </>
+              ))}
+            </FormGroupSection>
+          )}
+        </Show>
+      </FormGroup>
     </ViewStack>
   );
 }
@@ -683,10 +687,11 @@ function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: S
         </div>
       }
     >
-      <ViewStack gap="sections">
+      {/* the focus's options and its surroundings' params on one pair of columns (viewer › Layout L2) */}
+      <FormGroup>
         <ParamsForm form={options.form} units={{ surroundings: 'Å' }} />
         <FocusSurroundings ctx={props.ctx} run={props.run} />
-      </ViewStack>
+      </FormGroup>
     </PinnedHeader>
   );
 }
@@ -699,7 +704,7 @@ function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost[
   const model = new FocusSurroundingsModel({ plugin: props.ctx.plugin, run: props.run });
   onCleanup(() => model.dispose());
   return (
-    <section aria-label="Surroundings" data-focus-surroundings="">
+    <FormGroupSection label="Surroundings">
       {/* the switch first, on or off: always at the top of the section */}
       <ViewRow
         icon="focus"
@@ -714,7 +719,7 @@ function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost[
       <Show when={derive(model.on, (on) => on === true)}>
         {() => <Show when={model.form}>{(form) => <ParamsForm form={form} />}</Show>}
       </Show>
-    </section>
+    </FormGroupSection>
   );
 }
 
