@@ -2018,12 +2018,14 @@ save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB
 brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks first,
 `struct.session.confirm-required`); `sequences` and `selections` are written by their areas.
 
-- **Levels** (`session/levels.ts`): a feature gives its own document level as the canvas gives its looks
-  (`provideSessionLevel`: a node kind, its items' kind and param, the save's include it goes with, ids as refs or not);
-  a save writes each non-empty one, an open replaces each (a level the session lacks is emptied), `session.clear`
-  empties them. `camera-views` (the camera's named views, with `camera`) and `sequence-bands` (the band per loaded
-  structure, with `sequences`, ids the structures'). Why a registry: the session's code stays lazy and owns no feature's
-  state.
+- **Levels**: a checkpoint level with a `session` descriptor (`CheckpointSession`: its node kind, its items' kind and
+  param, the save's include it goes with, ids as refs or not, its value as items and back) is a level of a saved
+  session; save and open walk the checkpoint levels (one registry). A save writes each non-empty one; an open restores
+  each the session has and leaves one it lacks as it is (as the core's levels); `session.clear` empties them. A root
+  level whose feature this composition lacks is kept opaque (`plugin.models.session`'s part, a checkpoint level of its
+  own) and saved back unchanged (EC-141), one `struct.session.unknown-kind` issue each on open. `camera-views` (the
+  camera's named views, with `camera`) and `sequence-bands` (the bands of the loaded structures, with `sequences`, ids
+  the structures'). The looks stay on their own provider (`session/looks.ts`: TODO, a level like these).
 
 ### Data
 

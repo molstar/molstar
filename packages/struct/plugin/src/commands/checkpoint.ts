@@ -12,6 +12,29 @@
 import type { StateTree } from '@molstar/core/state';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { HistoryPort } from '@molstar/ui/history/history-model';
+import type { SessionLevel } from '../session/types.js';
+
+/** One item of a level in a saved session: its id (a structure's ref when `refs`), its value (plain data). */
+export interface SessionLevelItem {
+  readonly id: string;
+  readonly value: unknown;
+}
+
+/**
+ * How a level is written in a saved session and read back (plugin › Session, Levels): its node kind, its items' kind
+ * and param, the save's include it goes with, ids as refs or not, and its value as items and back.
+ */
+export interface CheckpointSession {
+  readonly kind: string;
+  readonly item: string;
+  readonly param: string;
+  readonly include: SessionLevel;
+  readonly refs?: boolean;
+  /** The level's value (its `checkpoint()`'s) as items. */
+  items(value: unknown): readonly SessionLevelItem[];
+  /** Items as the level's value (what `restore` takes). */
+  value(items: readonly SessionLevelItem[]): unknown;
+}
 
 /** A level of the session the plugin keeps itself (named selections, sequences' edits): saved and restored with it. */
 export interface CheckpointLevel {
@@ -22,6 +45,8 @@ export interface CheckpointLevel {
   /** Its state now, as a value nothing later changes. */
   checkpoint(): unknown;
   restore(saved: unknown): void | Promise<void>;
+  /** How a saved session keeps it, when it does. */
+  readonly session?: CheckpointSession;
 }
 
 export interface Checkpoint {

@@ -453,7 +453,7 @@ export async function createStructPlugin(
         idle: () => runner.idle(),
       },
       commands,
-      checkpoint: { add: (level) => runner.levels.add(level) },
+      checkpoint: { add: (level) => runner.levels.add(level), list: () => runner.levels.list },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
       lazy: composition.parts.filter(isLazy),
       clock: host.clock,

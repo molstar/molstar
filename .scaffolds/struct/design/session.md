@@ -70,7 +70,7 @@ session                     version, title, description, requires (extensions an
 | transient | hover, highlight, the live selection, focus, a preview, a drag, open panels, a running animation's frame | no | no |
 
 A saved view is a commit (`camera.save-view`: authored, undone, saved with `camera`), unlike the camera's position,
-which is the view's (`view`: saved, never undone); the bands are saved with `sequences` (amendment, CMDS, 2026-11-26).
+which is the view's (`view`: saved, never undone); the bands are saved with `sequences`. A level whose feature the opening composition lacks is kept as it was and saved back unchanged; a session without a level leaves that level as it is (amendment, CMDS, 2026-11-26).
 
 Layout and preferences are neither: they are the viewer's, kept in the preferences store, never in a session. The canvas's device settings (pixel scale, backend, antialiasing, frame-rate cap, XR) are preferences (canvas.md, The look and the device).
 Selection and focus are transient while a person works; a selection they name ("Save as selection") becomes a

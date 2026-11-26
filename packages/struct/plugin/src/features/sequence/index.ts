@@ -27,7 +27,6 @@ import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { SequenceRuntime } from './runtime.js';
-import { provideSessionLevel } from '../../session/levels.js';
 import { bandCommands, DefaultBand, type SequenceBand, type SequenceChains, type SequenceStyle } from './band.js';
 
 export { BandTracks, DefaultBand, type SequenceBand, type SequenceChains, type SequenceStyle } from './band.js';
@@ -368,20 +367,19 @@ export const Sequence: StructFeature = {
         // a plain record: the level's value is compared and saved as JSON
         checkpoint: () => Object.fromEntries(model.bands.value),
         restore: (saved) => model.setBands(new Map(Object.entries(saved as Record<Ref, SequenceBand>))),
-      }),
-      // and a level of the session, by structure (plugin › Session, Levels)
-      provideSessionLevel(ctx.engine, {
-        kind: 'sequence-bands',
-        item: 'band',
-        param: 'band',
-        include: 'sequences',
-        refs: true,
-        // the bands of the structures loaded now
-        read: () =>
-          [...model.bands.value]
-            .filter(([id]) => ctx.models.scene.structureData(id))
-            .map(([id, value]) => ({ id, value })),
-        apply: (items) => model.setBands(new Map(items.map((i) => [i.id, i.value as SequenceBand]))),
+        // and a level of a saved session, by structure: the bands of the structures loaded (plugin › Session, Levels)
+        session: {
+          kind: 'sequence-bands',
+          item: 'band',
+          param: 'band',
+          include: 'sequences',
+          refs: true,
+          items: (bands) =>
+            Object.entries(bands as Record<Ref, SequenceBand>)
+              .filter(([id]) => ctx.models.scene.structureData(id))
+              .map(([id, value]) => ({ id, value })),
+          value: (items) => Object.fromEntries(items.map((i) => [i.id, i.value])),
+        },
       }),
       // Seq*'s spec beside the engine's tree in every checkpoint (plugin › Sequence, History)
       ctx.checkpoint.add({

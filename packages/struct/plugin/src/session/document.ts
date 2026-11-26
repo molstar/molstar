@@ -11,6 +11,7 @@
 import type { Node, Value } from '@molstar/core/repr/tree';
 import { StateTransform } from '@molstar/core/state';
 import type { PluginContext } from '@molstar/plugin/context';
+import { codeMessage } from '../reporting/codes.js';
 import type { StructIssue } from '../reporting/log.js';
 import type { SessionLanguage } from './language.js';
 import { SessionVersion } from './language.js';
@@ -19,12 +20,15 @@ import { refToId } from './ref-id.js';
 import { stepKeys } from './meta.js';
 import { stepEntry, stepNode } from './steps.js';
 import { looksOf } from './looks.js';
-import { sessionLevelsOf } from './levels.js';
+import type { CheckpointLevel } from '../commands/checkpoint.js';
 
 export { stepKeys } from './meta.js';
 import type { SessionConfig, SessionLevel } from './types.js';
 import { decodeValue, encodeValue } from './values.js';
 import { dataLevel, liveCells, type SessionWriter } from './write.js';
+
+/** The session's own levels: any other root child is a feature's level (owned, or kept opaque). */
+const CoreLevels = new Set(['data', 'scene', 'behaviors', 'sequences', 'selections', 'view', 'snapshots', 'assets']);
 
 /** The view a camera is kept for when none is named (one view in v6). */
 export const MainView = 'main';
@@ -76,6 +80,10 @@ export interface WriteOptions {
   readonly title?: string;
   readonly placeholders: readonly Placeholder[];
   readonly config: SessionConfig['session'];
+  /** The checkpoint levels: those with a `session` are written. */
+  readonly levels?: readonly CheckpointLevel[];
+  /** Levels of an opened session whose feature is absent: written back unchanged. */
+  readonly passthrough?: readonly Node[];
 }
 
 /** The plugin's state as one session tree (its assets in the writer). */
@@ -86,21 +94,26 @@ export function writeSession(engine: PluginContext, w: SessionWriter, o: WriteOp
   if (has('data')) children.push(data);
   if (has('scene')) children.push(sceneLevel(engine, w));
   if (has('behaviors')) children.push(behaviorsLevel(engine, w));
-  // the features' own levels (the named views, the sequence bands): document state beside the engine's
+  // the checkpoint levels a session keeps (the named views, the sequence bands): document state beside the engine's
   const enc = { asset: (a: Parameters<SessionWriter['engineAsset']>[0]) => w.engineAsset(a), dropped: () => {} };
-  for (const part of sessionLevelsOf(engine)) {
-    if (!has(part.include)) continue;
-    const items = part.read();
+  const written = new Set<string>();
+  for (const level of o.levels ?? []) {
+    const d = level.session;
+    if (!d || !has(d.include)) continue;
+    const items = d.items(level.checkpoint());
     if (!items.length) continue;
+    written.add(d.kind);
     children.push({
-      kind: part.kind,
+      kind: d.kind,
       children: items.map((i) => ({
-        kind: part.item,
-        id: part.refs ? refToId(i.id) : i.id,
-        params: { [part.param]: encodeValue(i.value, enc) ?? null },
+        kind: d.item,
+        id: d.refs ? refToId(i.id) : i.id,
+        params: { [d.param]: encodeValue(i.value, enc) ?? null },
       })),
     });
   }
+  // an opened session's levels this composition lacks, saved back as they were (EC-141)
+  for (const n of o.passthrough ?? []) if (!written.has(n.kind)) children.push(n);
   const manager = engine.managers.snapshot;
   const entries = manager.state.entries.toArray();
   const keys = stepKeys(entries);
@@ -137,6 +150,8 @@ export interface ApplyResult {
   readonly cells: number;
   readonly placeholders: Placeholder[];
   readonly stale: number;
+  /** The levels this composition lacks, kept opaque. */
+  readonly passthrough: readonly Node[];
 }
 
 /**
@@ -150,6 +165,7 @@ export async function applySession(
   lang: SessionLanguage,
   reader: SessionReader,
   report: (issue: StructIssue) => void,
+  levels: readonly CheckpointLevel[] = [],
 ): Promise<ApplyResult> {
   const ctx = { asset: (id: string) => reader.asset(id), ref: (id: string) => reader.ref(id) };
   const scene = child(root, 'scene');
@@ -245,17 +261,30 @@ export async function applySession(
   // the engine's list has no setter for its delay yet (its own TODO): its state written as the manager does
   if (typeof delay === 'number')
     (manager as unknown as { updateState(s: object): void }).updateState({ nextSnapshotDelayInMs: delay });
-  // the features' own levels: an open replaces them (a level the session lacks is emptied)
-  for (const part of sessionLevelsOf(engine)) {
-    const level = child(root, part.kind);
-    part.apply(
-      (level?.children ?? [])
-        .filter((n) => n.kind === part.item && n.id !== undefined)
-        .map((n) => ({
-          id: part.refs ? reader.ref(n.id!) : n.id!,
-          value: decodeValue(n.params?.[part.param] ?? null, ctx),
-        })),
-    );
+  // the checkpoint levels a session keeps: an open replaces those it has, a level it lacks stays as it is (as the
+  // core's do); a level whose feature this composition lacks is kept opaque and saved back (EC-141), said once
+  const owned = new Set<string>();
+  for (const level of levels) {
+    const d = level.session;
+    if (!d) continue;
+    owned.add(d.kind);
+    const node = child(root, d.kind);
+    if (!node) continue;
+    const items = (node.children ?? [])
+      .filter((n) => n.kind === d.item && n.id !== undefined)
+      .map((n) => ({ id: d.refs ? reader.ref(n.id!) : n.id!, value: decodeValue(n.params?.[d.param] ?? null, ctx) }));
+    await level.restore(d.value(items));
+  }
+  const passthrough: Node[] = [];
+  for (const n of root.children ?? []) {
+    if (CoreLevels.has(n.kind) || owned.has(n.kind)) continue;
+    passthrough.push(n);
+    report({
+      code: 'struct.session.unknown-kind',
+      severity: 'warning',
+      message: codeMessage('struct.session.unknown-kind', { kind: n.kind }),
+      source: n.kind,
+    });
   }
   const view = child(root, 'view');
   const current = view?.params?.current;
@@ -266,5 +295,5 @@ export async function applySession(
   if (camera?.params?.snapshot && engine.canvas3d) {
     engine.canvas3d.camera.setState(decodeValue(camera.params.snapshot, ctx) as never);
   }
-  return { cells, placeholders, stale };
+  return { cells, placeholders, stale, passthrough };
 }

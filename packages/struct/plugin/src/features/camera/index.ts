@@ -31,7 +31,6 @@ import {
   toCameraState,
 } from './model.js';
 import { lazyCommands } from '../../commands/lazy.js';
-import { provideSessionLevel } from '../../session/levels.js';
 import type { ReadonlyState } from '@molstar/core/reactive';
 
 export { CameraModel, type CameraState, type SavedView } from './model.js';
@@ -329,21 +328,20 @@ export const CameraFeature: StructFeature = {
       revision: () => saved.revision,
       checkpoint: () => saved.state.value,
       restore: (list) => saved.set(list as readonly SavedView[]),
-    });
-    // and a level of the session (plugin › Session, Levels)
-    const offSession = provideSessionLevel(engine, {
-      kind: 'camera-views',
-      item: 'saved-view',
-      param: 'camera',
-      include: 'camera',
-      read: () => saved.state.value.map((v) => ({ id: v.name, value: v.camera })),
-      apply: (items) => saved.set(items.map((i) => ({ name: i.id, camera: i.value as CameraState }))),
+      // and a level of a saved session (plugin › Session, Levels)
+      session: {
+        kind: 'camera-views',
+        item: 'saved-view',
+        param: 'camera',
+        include: 'camera',
+        items: (list) => (list as readonly SavedView[]).map((v) => ({ id: v.name, value: v.camera })),
+        value: (items) => items.map((i) => ({ name: i.id, camera: i.value as CameraState })),
+      },
     });
     return () => {
       drew.unsubscribe();
       views.unsubscribe();
       offLevel();
-      offSession();
       Models.delete(ctx.config);
       SavedViews.delete(ctx.config);
     };

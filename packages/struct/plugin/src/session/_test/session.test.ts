@@ -57,9 +57,32 @@ describe('save and open', () => {
     expect(a.models.sequence.band(one.structure).chains).toEqual(['A']);
     await a.run('history.undo');
     expect(a.models.savedViews.value.map((v) => v.name)).toEqual(['Other']);
-    // a session without them empties them
-    await open(a, await save(b));
-    expect(a.models.savedViews.value).toEqual([]);
+  });
+
+  it('EC-141: a band and a named view saved by the default spec, opened by the minimal and saved again, equal by value', async () => {
+    const one = await load1cbs(a.engine);
+    await a.settle();
+    await a.run('camera.save-view', { name: 'Front' });
+    await a.run('sequence.set-chains', { structure: one.structure, chains: ['A'] });
+    const first = await save(a);
+    const report = await open(b, first);
+    // the band's feature is absent: its level kept as it was, said once
+    expect(report.issues.filter((i) => i.code === 'struct.session.unknown-kind')).toHaveLength(1);
+    expect(b.models.savedViews.value.map((v) => v.name)).toEqual(['Front']);
+    const again = await save(b);
+    const [x, y] = [await treeOf(first.bytes), await treeOf(again.bytes)];
+    expect(sessionCodecs.sexpr.print(y)).toBe(sessionCodecs.sexpr.print(x));
+  });
+
+  it('a session saved without `camera` leaves the named views as they are', async () => {
+    await load1cbs(a.engine);
+    await a.settle();
+    await a.run('camera.save-view', { name: 'Front' });
+    const file = await save(a, { include: ['data', 'scene'] });
+    expect(sessionCodecs.sexpr.print(await treeOf(file.bytes))).not.toContain('(camera-views');
+    await a.run('camera.save-view', { name: 'Other' });
+    await open(a, file);
+    expect(a.models.savedViews.value.map((v) => v.name)).toEqual(['Front', 'Other']);
   });
 
   it('a session saved by the default spec opened by the minimal and saved again is equal by value (EC-141)', async () => {
