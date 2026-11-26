@@ -56,6 +56,11 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **`pnpm check:layout`** (the author, 2026-11-26: "add the layout check as pnpm check:layout too"). Owner: the
   orchestrator at QA-LAYOUT's merge (the root manifest).
 
+- **Two cross-file flakes** (FOCUS's runs, 2026-11-26): looks "Color by's help" fails in full runs and passes alone;
+  seq/viewer theme "unchanged theme keeps the version" failed in two shuffled full runs. Kind: test order (files share
+  their registry, `isolate: false`). Owner: EXPORT (LOOKS' agent, first item) for the looks one; the seq one with it,
+  as the same kind. Done when: each file restores what it changes; ten full shuffled runs without either.
+
 ## Fixed
 
 FOCUS (`399ac09e3`):
