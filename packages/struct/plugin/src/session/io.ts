@@ -167,6 +167,8 @@ export async function saveSession(
   const root = writeSession(engine, w, {
     include: args.include ?? config.session.include,
     ...(args.title ? { title: args.title } : {}),
+    ...(args.thumbnail ? { thumbnail: args.thumbnail } : {}),
+    ...(args.durationMs !== undefined ? { durationMs: args.durationMs } : {}),
     placeholders: part.placeholders.value,
     config: config.session,
     levels: part.levels(),

@@ -189,6 +189,24 @@ describe('one image path: export.image and StructView.image', () => {
     expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 100, y: 0, width: 100, height: 100 });
   });
 
+  it("the path tracer's options (v5's): extra iterations over the canvas's, the iteration's target time; else the config's", async () => {
+    const fake = fakeImagePass();
+    const standIn = withImagePass(standInCanvasHost(), fake);
+    await p.plugin.attachCanvas(standIn.host);
+    const ill = () => fake.props.at(-1)!.illumination as { maxIterations: number; targetFps: number };
+    await p.run('export.image', { size: { width: 64, height: 48 }, format: 'rgba' });
+    // `config.illumination.exportIterations`: 128, the pass's log2
+    expect(ill().maxIterations).toBe(7);
+    const own = standIn.props.illumination;
+    await p.run('export.image', {
+      size: { width: 64, height: 48 },
+      format: 'rgba',
+      illumination: { extraIterations: 2, targetIterationTimeMs: 500 },
+    });
+    expect(ill().maxIterations).toBe(Math.ceil(Math.log2(2 ** (own.maxIterations + 2) * own.rendersPerFrame[1])));
+    expect(ill().targetFps).toBe(2);
+  });
+
   it('a crop box reads only its part of the frame; auto crops to the content box', async () => {
     const fake = fakeImagePass();
     const view = await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);

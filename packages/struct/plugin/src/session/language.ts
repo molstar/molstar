@@ -149,6 +149,8 @@ export function buildSessionLanguage(
         title: str('A title'),
         description: str('A description'),
         requires: any('Extensions and their versions'),
+        thumbnail: str("A picture of it: a PNG data URL (v5's image)"),
+        'duration-ms': { type: 'number', doc: "How long it shows as a step of a story (v5's durationInMs)" },
       }),
       data: level("The scene: the engine's cells", ['session', 'step'], undefined, 'forbidden'),
       scene: level("The scene's options: component options, interactivity", ['session', 'step'], {

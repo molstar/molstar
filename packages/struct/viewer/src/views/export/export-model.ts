@@ -83,10 +83,12 @@ export function shownPrint(p: PrintSize): PrintSize {
   return { ...p, width: +round(p.width, step).toFixed(2), height: +round(p.height, step).toFixed(2) };
 }
 
-/** A crop kept inside the frame, at least `min` of it a side. */
-export function clampCrop(c: CropBox, min = 0.02): CropBox {
-  const width = Math.min(1, Math.max(min, c.width));
-  const height = Math.min(1, Math.max(min, c.height));
+/** A crop kept inside the frame, at least `min` of it a side (a fraction, or one an axis: `minPx` of the frame). */
+export function clampCrop(c: CropBox, min: number | { readonly x: number; readonly y: number } = 0.02): CropBox {
+  const mx = typeof min === 'number' ? min : min.x;
+  const my = typeof min === 'number' ? min : min.y;
+  const width = Math.min(1, Math.max(mx, c.width));
+  const height = Math.min(1, Math.max(my, c.height));
   return {
     x: Math.min(1 - width, Math.max(0, c.x)),
     y: Math.min(1 - height, Math.max(0, c.y)),
@@ -99,49 +101,75 @@ export function clampCrop(c: CropBox, min = 0.02): CropBox {
  * The image's options as one form (v5's screenshot params, the design's order): Resolution with its Custom and Print
  * rows shown for their case, Format and its quality, Transparent, Axes, Scale, Legend, Name.
  */
-export const ImageParams = {
-  resolution: PD.Select<Resolution>('viewport', Resolutions as [Resolution, string][], { label: 'Resolution' }),
-  width: PD.Numeric(
-    1920,
-    { min: 16, max: 16384, step: 1 },
-    { label: 'Width (px)', hideIf: (v: any) => v.resolution !== 'custom' },
-  ),
-  height: PD.Numeric(
-    1080,
-    { min: 16, max: 16384, step: 1 },
-    { label: 'Height (px)', hideIf: (v: any) => v.resolution !== 'custom' },
-  ),
-  printWidth: PD.Numeric(
-    180,
-    { min: 1, max: 2000, step: 0.1 },
-    { label: 'Width', hideIf: (v: any) => v.resolution !== 'print' },
-  ),
-  printHeight: PD.Numeric(
-    120,
-    { min: 1, max: 2000, step: 0.1 },
-    { label: 'Height', hideIf: (v: any) => v.resolution !== 'print' },
-  ),
-  unit: PD.Select<PrintUnit>(
-    'mm',
-    [
-      ['mm', 'mm'],
-      ['in', 'in'],
-    ],
-    { label: 'Unit', hideIf: (v: any) => v.resolution !== 'print' },
-  ),
-  dpi: PD.Numeric(300, { min: 36, max: 2400, step: 1 }, { label: 'DPI', hideIf: (v: any) => v.resolution !== 'print' }),
-  format: PD.Select<ImageFormat>('png', Formats as [ImageFormat, string][], { label: 'Format' }),
-  quality: PD.Numeric(
-    0.9,
-    { min: 0, max: 1, step: 0.01 },
-    { label: 'Quality', hideIf: (v: any) => v.format === 'png' },
-  ),
-  transparent: PD.Boolean(false, { label: 'Transparent', hideIf: (v: any) => v.format === 'jpeg' }),
-  axes: PD.Boolean(false, { label: 'Axes' }),
-  scale: PD.Boolean(false, { label: 'Scale' }),
-  legend: PD.Boolean(false, { label: 'Legend', description: 'The color themes in use' }),
-  name: PD.Text('', { label: 'Name', placeholder: 'molstar-image' }),
-};
+export function imageParams(formats: readonly ImageFormat[] = ['png', 'jpeg', 'webp']) {
+  return {
+    resolution: PD.Select<Resolution>('viewport', Resolutions as [Resolution, string][], { label: 'Resolution' }),
+    width: PD.Numeric(
+      1920,
+      // v5's minimum
+      { min: 128, max: 16384, step: 1 },
+      { label: 'Width (px)', hideIf: (v: any) => v.resolution !== 'custom' },
+    ),
+    height: PD.Numeric(
+      1080,
+      { min: 128, max: 16384, step: 1 },
+      { label: 'Height (px)', hideIf: (v: any) => v.resolution !== 'custom' },
+    ),
+    printWidth: PD.Numeric(
+      180,
+      { min: 1, max: 2000, step: 0.1 },
+      { label: 'Width', hideIf: (v: any) => v.resolution !== 'print' },
+    ),
+    printHeight: PD.Numeric(
+      120,
+      { min: 1, max: 2000, step: 0.1 },
+      { label: 'Height', hideIf: (v: any) => v.resolution !== 'print' },
+    ),
+    unit: PD.Select<PrintUnit>(
+      'mm',
+      [
+        ['mm', 'mm'],
+        ['in', 'in'],
+      ],
+      { label: 'Unit', hideIf: (v: any) => v.resolution !== 'print' },
+    ),
+    dpi: PD.Numeric(
+      300,
+      { min: 36, max: 2400, step: 1 },
+      { label: 'DPI', hideIf: (v: any) => v.resolution !== 'print' },
+    ),
+    // only the formats the platform encodes (WebP where the browser writes it)
+    format: PD.Select<ImageFormat>('png', Formats.filter(([f]) => formats.includes(f)) as [ImageFormat, string][], {
+      label: 'Format',
+    }),
+    quality: PD.Numeric(
+      0.9,
+      { min: 0, max: 1, step: 0.01 },
+      { label: 'Quality', hideIf: (v: any) => v.format === 'png' },
+    ),
+    transparent: PD.Boolean(false, { label: 'Transparent', hideIf: (v: any) => v.format === 'jpeg' }),
+    axes: PD.Boolean(false, { label: 'Axes' }),
+    scale: PD.Boolean(false, { label: 'Scale' }),
+    legend: PD.Boolean(false, { label: 'Legend', description: 'The color themes in use' }),
+    name: PD.Text('', { label: 'Name', placeholder: 'molstar-image' }),
+    // v5's path tracer options, for an image with the look's illumination on
+    extraIterations: PD.Numeric(
+      1,
+      { min: 0, max: 5, step: 1 },
+      {
+        label: 'Extra iterations',
+        description: "The path tracer's iterations doubled this many times (with the look's illumination on)",
+      },
+    ),
+    targetIterationTimeMs: PD.Numeric(
+      300,
+      { min: 100, max: 3000, step: 10 },
+      { label: 'Iteration time (ms)', description: 'How long an iteration of the path tracer may take' },
+    ),
+  };
+}
+/** The image's options with every format (the platform's are `imageParams(formats)`). */
+export const ImageParams = imageParams();
 export type ImageValues = PD.Values<typeof ImageParams>;
 
 /** The Image section's options (the viewer spec's `export`). */
@@ -152,6 +180,8 @@ export interface ExportImageOptions {
   readonly previewPx?: number;
   /** The preview again this long after what it shows changed (ms, 300). */
   readonly debounceMs?: number;
+  /** The formats the platform encodes (`imageFormats()` in a page); default all three. */
+  readonly formats?: readonly ImageFormat[];
 }
 
 /** A preview's picture: raw RGBA. */
@@ -160,6 +190,13 @@ export interface PreviewImage {
   readonly width: number;
   readonly height: number;
   readonly transparent: boolean;
+}
+
+/** A PNG as a `data:` URL. */
+export function pngDataUrl(png: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(bin)}`;
 }
 
 /** A state's changes after its current value. */
@@ -186,6 +223,8 @@ export class ExportImageModel {
   readonly scale = new State(false);
   readonly legend = new State(false);
   readonly name = new State('');
+  /** v5's path tracer options, sent with the look's illumination on. */
+  readonly illumination = new State({ extraIterations: 1, targetIterationTimeMs: 300 });
   /** v5's Auto-crop: the render's own content box. */
   readonly autoCrop = new State(false);
   /** A box drawn on the preview; none: the whole frame. */
@@ -201,6 +240,7 @@ export class ExportImageModel {
   /** The footer's line: "867 × 1290 px · PNG". */
   readonly output: ReadonlyState<string>;
   readonly #blocked = new State<string | undefined>(undefined);
+  readonly #lit: ReadonlyState<boolean>;
   /** The preview's state: the plugin's export model's (`idle`, `rendering`, `settled`, `stale`). */
   readonly preview: ReadonlyState<ExportPreview>;
   /** The PNG to copy by hand where the clipboard takes no image (v5's fallback, EC-192); none once dismissed. */
@@ -229,9 +269,16 @@ export class ExportImageModel {
       maxWaitMs: options.maxWaitMs ?? 2000,
       previewPx: options.previewPx ?? 320,
       debounceMs: options.debounceMs ?? 300,
+      formats: options.formats ?? ['png', 'jpeg', 'webp'],
     };
     this.animation = plugin.commands.get('video.export') !== undefined;
-    this.form = new ParamsFormModel(ImageParams, PD.getDefaultValues(ImageParams), {
+    // the look's illumination on: the path tracer's options go with the request
+    const lookState = (plugin.models as { canvas?: { look(v: string): ReadonlyState<CanvasLook> } }).canvas?.look(
+      'main',
+    );
+    this.#lit = lookState ? derive(lookState, (l) => !!l.illumination?.on) : new State(false);
+    const params = imageParams(options.formats ?? ['png', 'jpeg', 'webp']);
+    this.form = new ParamsFormModel(params, PD.getDefaultValues(params), {
       onChange: (v, changed) => this.#fromForm(v, changed),
     });
     this.request = derive(
@@ -247,6 +294,8 @@ export class ExportImageModel {
         legend: this.legend,
         autoCrop: this.autoCrop,
         crop: this.crop,
+        illumination: this.illumination,
+        lit: this.#lit,
       },
       (v) => {
         const size: ImageRequest['size'] =
@@ -267,6 +316,7 @@ export class ExportImageModel {
           ...(v.transparent && v.format !== 'jpeg' ? { transparent: true } : {}),
           ...(Object.keys(overlays).length ? { overlays } : {}),
           ...(v.autoCrop ? { crop: 'auto' as const } : v.crop ? { crop: { ...v.crop } } : {}),
+          ...(v.lit ? { illumination: { ...v.illumination } } : {}),
         };
       },
     );
@@ -441,17 +491,60 @@ export class ExportImageModel {
     this.scale.set(v.scale);
     this.legend.set(v.legend);
     this.name.set(v.name);
+    this.illumination.set({ extraIterations: v.extraIterations, targetIterationTimeMs: v.targetIterationTimeMs });
+  }
+
+  /** The smallest crop a side, as fractions of the frame: `config.export.crop.minPx` of its pixels. */
+  #minCrop(): { x: number; y: number } {
+    const p = this.plan.value;
+    const minPx = this.plugin.config.export.crop.minPx;
+    return isPlan(p) ? { x: Math.min(1, minPx / p.width), y: Math.min(1, minPx / p.height) } : { x: 0.02, y: 0.02 };
+  }
+
+  /** The frame's pixels a side (the plan's), for a key's step. */
+  #frame(): { width: number; height: number } {
+    const p = this.plan.value;
+    return isPlan(p) ? p : { width: 100, height: 100 };
   }
 
   setCrop(box: CropBox | undefined) {
     this.autoCrop.set(false);
-    this.crop.set(box && clampCrop(box));
+    this.crop.set(box && clampCrop(box, this.#minCrop()));
   }
 
-  /** The crop moved by a step (keys on the preview: a hundredth). */
-  nudge(dx: number, dy: number) {
+  /** v5's Reset crop: the whole frame, Auto-crop off. */
+  resetCrop() {
+    this.setCrop(undefined);
+  }
+
+  /**
+   * v5's Crop: once, the settled preview's content box with a tenth of its size around it (v5's padding), then a box
+   * like a drawn one (moved, resized). Waits for the preview to settle (`maxWaitMs`); none without a picture.
+   */
+  async cropToContent(): Promise<boolean> {
+    await this.settled();
+    const img = this.previewImage.value;
+    if (!img) return false;
+    this.setCrop(this.#contentCrop(img, 0.1));
+    return true;
+  }
+
+  /** The crop moved by frame pixels (the arrows: 1, Shift 10). */
+  nudge(dxPx: number, dyPx: number) {
     const c = this.crop.value;
-    if (c) this.crop.set(clampCrop({ ...c, x: c.x + dx, y: c.y + dy }));
+    const f = this.#frame();
+    if (c) this.crop.set(clampCrop({ ...c, x: c.x + dxPx / f.width, y: c.y + dyPx / f.height }, this.#minCrop()));
+  }
+
+  /** The crop's right and bottom edges moved by frame pixels, its top-left corner kept (Alt+arrows). */
+  resizeCrop(dwPx: number, dhPx: number) {
+    const c = this.crop.value;
+    if (!c) return;
+    const f = this.#frame();
+    const min = this.#minCrop();
+    const width = Math.min(1 - c.x, Math.max(min.x, c.width + dwPx / f.width));
+    const height = Math.min(1 - c.y, Math.max(min.y, c.height + dhPx / f.height));
+    this.crop.set({ ...c, width, height });
   }
 
   /** Asks the command (its dry run) whether it can run now: what the footer greys Download with. */
@@ -575,19 +668,29 @@ export function viewportOf(json: unknown): Record<string, unknown> | string {
 }
 
 /** The other sections' actions: each a command, its file to the save port. */
-/** What a saved session holds (v5's Save options, `session.save`'s `include`): its levels, all by default. */
+/**
+ * What a saved session holds (v5's Save options, `session.save`'s `include` and its root): the levels, all by default
+ * (v5's canvas3d and interactivity are the scene's, its camera the camera's); v5's image (a thumbnail of the view) and
+ * durationInMs (the step's duration).
+ */
 export const SessionParams = {
   include: PD.MultiSelect<SessionLevel>(
     ['data', 'scene', 'behaviors', 'sequences', 'selections', 'camera'],
     [
       ['data', 'Data'],
-      ['scene', 'Scene'],
+      ['scene', 'Scene (look, interactivity)'],
       ['behaviors', 'Behaviors'],
       ['sequences', 'Sequences'],
       ['selections', 'Selections'],
       ['camera', 'Camera'],
     ],
     { label: 'Include', description: 'What of the scene goes into the file' },
+  ),
+  thumbnail: PD.Boolean(true, { label: 'Thumbnail', description: 'A picture of the view in the file (v5’s image)' }),
+  durationMs: PD.Numeric(
+    1500,
+    { min: 0, max: 600_000, step: 100 },
+    { label: 'Duration (ms)', description: 'How long it shows as a step of a story (v5’s durationInMs)' },
   ),
 };
 
@@ -627,16 +730,42 @@ export class ExportFilesModel {
     return `Saved ${file.name}`;
   }
 
-  /** The session (an archive: the scene with its data) or the state (a tree: how to build it again). */
+  /**
+   * The session (an archive: the scene with its data) or the state (a tree: how to build it again), with v5's Save
+   * options: the thumbnail (the view through `export.image`, 256 px on its long side; none without a view) and the
+   * duration.
+   */
   async saveSession(form: 'archive' | 'tree') {
     const title = this.sessionName.value.trim();
+    const v = this.session.values.value;
+    const thumbnail = v.thumbnail ? await this.#thumbnail() : undefined;
     return this.#save(
       await this.plugin.commands.run(
         'session.save',
-        { form, include: this.session.values.value.include, ...(title ? { title } : {}) },
+        {
+          form,
+          include: v.include,
+          durationMs: v.durationMs,
+          ...(title ? { title } : {}),
+          ...(thumbnail ? { thumbnail } : {}),
+        },
         { origin: 'person' },
       ),
     );
+  }
+
+  /** The view as a small PNG data URL (v5's image), through the one image path; none without a view. */
+  async #thumbnail(): Promise<string | undefined> {
+    const view = this.plugin.views.value[0];
+    if (!view || !this.plugin.commands.get('export.image')) return undefined;
+    const [w, h] = view.size.value;
+    const k = 256 / Math.max(w, h, 1);
+    const r = await this.plugin.commands.run('export.image', {
+      size: { width: Math.max(32, Math.round(w * k)), height: Math.max(32, Math.round(h * k)) },
+      format: 'png',
+    });
+    if (!r.ok || !(r.value instanceof Uint8Array)) return undefined;
+    return pngDataUrl(r.value);
   }
 
   async upload(): Promise<string> {

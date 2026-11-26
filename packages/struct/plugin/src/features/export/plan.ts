@@ -31,6 +31,12 @@ export interface ImageRequest {
   format?: 'png' | 'jpeg' | 'webp' | 'rgba';
   /** JPEG, WebP. */
   quality?: number;
+  /**
+   * The path tracer, when the look's illumination is on (v5's screenshot options): `extraIterations` doubles its
+   * iterations that many times over the canvas's (0–5; none: `config.illumination.exportIterations`),
+   * `targetIterationTimeMs` the time an iteration may take (100–3,000).
+   */
+  illumination?: { extraIterations?: number; targetIterationTimeMs?: number };
   signal?: AbortSignal;
 }
 

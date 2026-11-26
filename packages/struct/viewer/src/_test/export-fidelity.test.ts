@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
+import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   cameraFacts,
@@ -25,9 +26,12 @@ import { defaultPlugin, load1cbs } from './fixture.js';
 let plugin: StructPlugin;
 const saved: StructFile[] = [];
 const ports: ExportPorts = { save: (f) => void saved.push(f), copyText: async () => {} };
+// a view with no GPU: each row runs for real through the one image path
+const fake = fakeImagePass();
 beforeAll(async () => {
   plugin = await defaultPlugin();
   await load1cbs(plugin);
+  await plugin.attachCanvas(withImagePass(standInCanvasHost([400, 300]), fake).host);
 });
 afterAll(() => plugin.dispose());
 
@@ -98,9 +102,20 @@ const V5Screenshot: Record<string, () => void | Promise<void>> = {
     expect(m.request.value.overlays).toEqual({ scale: true });
     expect(Object.keys((DeviceParams.cameraHelper as { params: object }).params)).toContain('scale');
   },
-  illumination: () => {
-    // v5's extra iterations of the path tracer for a screenshot: not here (the image path renders the look as it is)
-    expect(Object.keys(ImageParams)).not.toContain('illumination');
+  illumination: async () => {
+    // v5's extra iterations and iteration time of the path tracer: the image's, sent with the look's illumination on
+    const m = image();
+    m.form.set('extraIterations', 3);
+    m.form.set('targetIterationTimeMs', 500);
+    expect(m.request.value.illumination).toBeUndefined();
+    await plugin.commands.run('canvas.set', { look: { illumination: { on: true } } } as never);
+    try {
+      expect(m.request.value.illumination).toEqual({ extraIterations: 3, targetIterationTimeMs: 500 });
+      await m.render();
+      expect((fake.props.at(-1)!.illumination as { targetFps: number }).targetFps).toBe(2);
+    } finally {
+      await plugin.commands.run('canvas.set', { look: { illumination: { on: false } } } as never);
+    }
   },
 };
 
@@ -110,18 +125,39 @@ describe("v5's screenshot (packages/plugin/core/src/util/viewport-screenshot.ts)
   });
   for (const [k, run] of Object.entries(V5Screenshot)) it(`v5 ${k}`, run);
 
-  it('v5 Auto-crop, Crop, Reset crop, Copy, Download', async () => {
+  it('v5 Auto-crop, Crop (once, then editable), Reset crop, Copy, Download: each run over the view', async () => {
     const m = image();
+    // Auto-crop: its box only once the preview settled
     m.autoCrop.set(true);
     expect(m.request.value.crop).toBe('auto');
-    m.setCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
-    expect(m.request.value.crop).toEqual({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
-    m.setCrop(undefined);
+    await m.renderPreview();
+    const auto = m.autoBox.value!;
+    expect(auto.width).toBeLessThan(1);
+    // Crop: the content box with v5's tenth around it, once; then a box like a drawn one
+    expect(await m.cropToContent()).toBe(true);
+    const box = m.crop.value!;
+    expect(m.autoCrop.value).toBe(false);
+    expect(box.width).toBeGreaterThan(auto.width);
+    expect(box.x).toBeLessThan(auto.x);
+    m.nudge(4, 0);
+    expect(m.crop.value!.x).toBeCloseTo(box.x + 4 / 400, 10);
+    expect(m.request.value.crop).toEqual(m.crop.value);
+    // Reset crop: the whole frame
+    m.resetCrop();
     expect(m.request.value.crop).toBeUndefined();
-    // Copy, as Download, runs the image path: no view in Node (export-preview.test.ts copies over a stand-in view)
-    await expect(m.copy()).rejects.toThrow('No view is attached');
-    // Download runs export.image: no view in Node, refused with the reason the footer shows
-    await expect(m.download()).rejects.toThrow('No view is attached');
+    // Copy and Download: the image path's PNG, to the clipboard port and the save port
+    const copied: Promise<Blob>[] = [];
+    const c = new ExportImageModel(plugin, { ...ports, copyImage: (png) => (copied.push(png), png.then(() => {})) });
+    expect(await c.copy()).toBe('Copied the image');
+    expect((await copied[0]).type).toBe('image/png');
+    expect(await m.download()).toBe('Saved molstar-image.png');
+    expect(saved.at(-1)!.type).toBe('image/png');
+    m.dispose();
+    c.dispose();
+  });
+
+  it("v5's Custom minimum (128 px a side)", () => {
+    expect([ImageParams.width.min, ImageParams.height.min]).toEqual([128, 128]);
   });
 
   it('v5 camera info (Position … Radius) and Copy MVS JSON', async () => {
@@ -135,10 +171,23 @@ describe("v5's screenshot (packages/plugin/core/src/util/viewport-screenshot.ts)
 });
 
 describe("v5's state and Prism's Export sections → the Export tab's sections", () => {
-  it('v5 Save state (.molj) and Save session (.molx) with Save Options → Session & state (.molsj, .molsx; include)', async () => {
+  it('v5 Save state (.molj) and Save session (.molx) with Save Options → Session & state (.molsj, .molsx)', async () => {
     const m = new ExportFilesModel(plugin, ports);
+    // v5's options: the levels (canvas3d and interactivity the scene's), image (a thumbnail), durationInMs
     m.session.set('include', ['data', 'scene']);
+    m.session.set('durationMs', 3000);
     expect(await m.saveSession('tree')).toMatch(/\.molsj$/);
+    const root = JSON.parse(new TextDecoder().decode(saved.at(-1)!.bytes)) as {
+      params: Record<string, unknown>;
+      children: { kind: string }[];
+    };
+    expect(root.params['duration-ms']).toBe(3000);
+    expect(String(root.params.thumbnail)).toMatch(/^data:image\/png;base64,/);
+    expect(root.children.map((c) => c.kind)).toEqual(expect.arrayContaining(['data', 'scene']));
+    expect(root.children.map((c) => c.kind)).not.toContain('behaviors');
+    m.session.set('thumbnail', false);
+    await m.saveSession('tree');
+    expect(JSON.parse(new TextDecoder().decode(saved.at(-1)!.bytes)).params.thumbnail).toBeUndefined();
   });
 
   it('v5 Remote States’ Upload → Upload to the state server (greyed without one)', () => {

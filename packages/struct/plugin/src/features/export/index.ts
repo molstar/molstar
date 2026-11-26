@@ -153,6 +153,7 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
       overlays: optional(PD.Value<NonNullable<ImageRequest['overlays']>>({})),
       format: optional(PD.Select('png', PD.arrayToOptions(['png', 'jpeg', 'webp', 'rgba'] as const))),
       quality: optional(PD.Numeric(0.92, { min: 0, max: 1 })),
+      illumination: optional(PD.Value<NonNullable<ImageRequest['illumination']>>({})),
     }),
     // headless a dry run is `models.export.resolve` (the manager asks `when` of a dry run too); a second export waits
     // in the lane (`config.export.queue: 'wait'`) or is blocked while one is in flight (`refuse`)

@@ -76,6 +76,10 @@ export interface SessionSaveArgs {
   include?: readonly SessionLevel[];
   to?: 'file' | 'storage';
   title?: string;
+  /** A picture of the view in the file (v5's image): a PNG data URL the caller made (the Export view's, small). */
+  thumbnail?: string;
+  /** How long it shows as a step of a story (v5's durationInMs). */
+  durationMs?: number;
 }
 
 /** A file the plugin made: what the files port saves (Node: returned). */

@@ -19,6 +19,7 @@ import {
   ExportImageModel,
   type ExportPorts,
 } from '../views/export/export-model.js';
+import { imageFormats } from '../views/export/export-panel.js';
 import { loadExportPanel } from '../views/export/export-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -132,6 +133,40 @@ describe('the image’s options (viewer › Export › Image)', () => {
       unit: 'mm',
       dpi: 300,
     });
+  });
+
+  it('the crop’s keys as the design has them: 1 frame px (Shift 10), Alt moves the right and bottom edges; ≥ minPx', () => {
+    const m = new ExportImageModel(plugin, ports);
+    // no view: the viewport is `config.camera.headlessSize`, 1024 × 768
+    m.setCrop({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
+    m.nudge(1, 0);
+    expect(m.crop.value!.x).toBeCloseTo(0.25 + 1 / 1024, 10);
+    m.nudge(0, 10);
+    expect(m.crop.value!.y).toBeCloseTo(0.25 + 10 / 768, 10);
+    m.resizeCrop(10, -1);
+    expect(m.crop.value).toMatchObject({ x: 0.25 + 1 / 1024 });
+    expect(m.crop.value!.width).toBeCloseTo(0.5 + 10 / 1024, 10);
+    expect(m.crop.value!.height).toBeCloseTo(0.5 - 1 / 768, 10);
+    // never under `config.export.crop.minPx` (32) a side
+    m.resizeCrop(-100_000, -100_000);
+    expect(m.crop.value!.width).toBeCloseTo(32 / 1024, 10);
+    expect(m.crop.value!.height).toBeCloseTo(32 / 768, 10);
+    m.setCrop({ x: 0, y: 0, width: 0.001, height: 0.001 });
+    expect(m.crop.value!.width).toBeCloseTo(32 / 1024, 10);
+  });
+
+  it('WebP offered only where the page encodes it; JPEG and PNG everywhere', () => {
+    const page = (webp: boolean) =>
+      ({
+        createElement: () => ({
+          toDataURL: (t: string) => (webp && t === 'image/webp' ? 'data:image/webp;x' : 'data:,'),
+        }),
+      }) as unknown as Document;
+    expect(imageFormats(page(true))).toEqual(['png', 'jpeg', 'webp']);
+    expect(imageFormats(page(false))).toEqual(['png', 'jpeg']);
+    const m = new ExportImageModel(plugin, ports, { formats: imageFormats(page(false)) });
+    const options = (m.form.params.format as { options: [string, string][] }).options.map(([f]) => f);
+    expect(options).toEqual(['png', 'jpeg']);
   });
 
   it('Copy with no view: refused with the reason (the image path’s); nothing shown to copy by hand', async () => {

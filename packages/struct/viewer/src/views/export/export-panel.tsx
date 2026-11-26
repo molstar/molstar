@@ -28,7 +28,15 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StructViewContext } from '../../spec.js';
 import { ViewerRoot } from '../../theme.js';
-import { type CropBox, cameraFacts, ExportFilesModel, ExportImageModel, type ExportPorts } from './export-model.js';
+import {
+  type CropBox,
+  cameraFacts,
+  ExportFilesModel,
+  ExportImageModel,
+  type ExportPorts,
+  type ImageFormat,
+  pngDataUrl,
+} from './export-model.js';
 
 // The preview and the camera's facts (layout only, viewer › Visual language): the preview at the panel's width in the
 // frame's aspect, the crop dashed with the outside dimmed, the chip at its corner; the facts on two columns, a value cut
@@ -61,6 +69,8 @@ defineStyles(
   }
   ${R} [data-export-autocrop] {
     position: absolute;
+    display: flex;
+    gap: var(--msui-space-1);
     top: var(--msui-space-1);
     right: var(--msui-space-1);
   }
@@ -135,11 +145,15 @@ export function browserPorts(): ExportPorts {
   };
 }
 
-/** A PNG as a `data:` URL (no object URL to revoke: shown until dismissed). */
-function pngUrl(png: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
-  return `data:image/png;base64,${btoa(bin)}`;
+/** The formats this page encodes: PNG and JPEG everywhere, WebP where the browser writes it (Safari before 14 did not). */
+export function imageFormats(doc: Document | undefined = globalThis.document): ImageFormat[] {
+  let webp = false;
+  try {
+    webp = !!doc && doc.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp');
+  } catch {
+    webp = false;
+  }
+  return webp ? ['png', 'jpeg', 'webp'] : ['png', 'jpeg'];
 }
 
 /** A section's open state kept for the session (the shell's per view). */
@@ -183,12 +197,14 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
     surface.addEventListener('pointermove', move);
     surface.addEventListener('pointerup', up);
   };
+  // the design's keys: arrows move the box a frame pixel (Shift: 10), Alt+arrows its right and bottom edges
   const key = (e: KeyboardEvent) => {
-    const step = e.shiftKey ? 0.1 : 0.01;
+    const step = e.shiftKey ? 10 : 1;
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (d) {
       e.preventDefault();
-      model.nudge(d[0], d[1]);
+      if (e.altKey) model.resizeCrop(d[0], d[1]);
+      else model.nudge(d[0], d[1]);
     } else if (e.key === 'Delete' || e.key === 'Backspace') model.setCrop(undefined);
   };
   const pc = (v: number) => `${+(v * 100).toFixed(3)}%`;
@@ -207,6 +223,16 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
         <Button size="xs" pressed={model.autoCrop} onClick={() => model.autoCrop.set(!model.autoCrop.value)}>
           Auto-crop
         </Button>
+        <Button size="xs" onClick={() => void model.cropToContent()}>
+          Crop
+        </Button>
+        <Show when={derive([model.crop, model.autoCrop], (c, a) => !!c || a)}>
+          {() => (
+            <Button size="xs" onClick={() => model.resetCrop()}>
+              Reset crop
+            </Button>
+          )}
+        </Show>
       </span>
     </div>
   ) as HTMLElement;
@@ -259,7 +285,7 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
             <p class="msui-muted" data-export-note="">
               No clipboard for images here: copy the image by hand (right-click, Copy image), or Download.
             </p>
-            <img src={pngUrl(png)} alt="The image to copy" />
+            <img src={pngDataUrl(png)} alt="The image to copy" />
             <Button size="sm" onClick={() => model.copyFallback.set(undefined)}>
               Done
             </Button>
@@ -378,7 +404,10 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
   const ports = browserPorts();
   const say = (t: string) => viewer.status.post(t);
   const maxWaitMs = viewer.spec.export?.frame?.maxWaitMs;
-  const image = new ExportImageModel(plugin, ports, maxWaitMs !== undefined ? { maxWaitMs } : {});
+  const image = new ExportImageModel(plugin, ports, {
+    formats: imageFormats(),
+    ...(maxWaitMs !== undefined ? { maxWaitMs } : {}),
+  });
   onCleanup(() => image.dispose());
   const files = new ExportFilesModel(plugin, ports);
   const has = (id: string) => plugin.commands.get(id) !== undefined;

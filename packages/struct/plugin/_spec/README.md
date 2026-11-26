@@ -931,6 +931,7 @@ creation, `attachCanvas` or `settle` reject with.
 | ---------------------------------------  | --------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------            |
 | `struct.session.source`                  | invalid   | One source, not {sources}                                               | `session.open` with no source or two (EC-246 style: the field names one)                                                       |
 | `struct.session.unsupported`             | invalid   | {what} is not here yet                                                  | `session.save` to storage, `session.open` from storage or a server (slice-2)                                                   |
+| `struct.session.bad-thumbnail`           | invalid   | A thumbnail is a PNG data URL of at most {maxBytes} bytes               | `session.save` with a thumbnail that is not one                                                                                |
 | `struct.session.unknown-level`           | invalid   | No level "{level}"                                                      | a save or a step naming a level the session has not                                                                            |
 | `struct.session.not-a-session`           | failed    | Not a session: {why}                                                    | open: the bytes are no session, v5 session or archive of one; nothing changes                                                  |
 | `struct.session.newer`                   | failed    | A session of version {version}: this viewer reads {ours}                | open: a newer major version; nothing changes                                                                                   |
@@ -1994,8 +1995,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   request (`struct.export.untileable`). The grid is known when the frame resolves.
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background (never the shown one), the request's
-  transparency and overlays (axes, scale drawn into the pixels), illumination at `config.illumination.exportIterations`.
-  The canvas, its props, the scene and the camera are untouched; the export is never a step (`output`).
+  transparency and overlays (axes, scale drawn into the pixels), illumination at `config.illumination.exportIterations`,
+  or, a person's choice on the request, v5's `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's
+  iterations doubled that many times, an iteration's target time as the tracer's `targetFps`). The canvas, its props,
+  the scene and the camera are untouched; the export is never a step (`output`).
 - **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
   rendered); `auto` is the render's content box (pixels not the background's, or not transparent), at least `minPx` a
   side. PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's
@@ -2372,7 +2375,10 @@ snapshots, assets. `plugin.models.session`: the placeholders, the last open's re
 language, codecs, patches, the archive) is `session/io.ts` (`@molstar/struct-plugin/session/io`), loaded at the first
 save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). The `session` feature
 brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks first,
-`struct.session.confirm-required`); `sequences` and `selections` are written by their areas.
+`struct.session.confirm-required`); `sequences` and `selections` are written by their areas. A save may carry v5's
+`image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at most 1 MB: `struct.session.bad-thumbnail`)
+and `durationMs`, in the root as `thumbnail` and `duration-ms`. v5's `canvas3d` and `interactivity` are the `scene`
+level's; its `canvas3dContext` is not saved (the device is never the session's), nor `animation` (no animation yet).
 
 - **Levels**: a checkpoint level with a `session` descriptor (`CheckpointSession`: its node kind, its items' kind and
   param, the save's include it goes with, ids as refs or not, its value as items and back) is a level of a saved

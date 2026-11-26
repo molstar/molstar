@@ -81,6 +81,10 @@ function sceneLevel(engine: PluginContext, w: SessionWriter): Node {
 export interface WriteOptions {
   readonly include: readonly SessionLevel[];
   readonly title?: string;
+  /** A PNG data URL (v5's image). */
+  readonly thumbnail?: string;
+  /** v5's durationInMs. */
+  readonly durationMs?: number;
   readonly placeholders: readonly Placeholder[];
   readonly config: SessionConfig['session'];
   /** The checkpoint levels: those with a `session` are written. */
@@ -147,7 +151,12 @@ export function writeSession(engine: PluginContext, w: SessionWriter, o: WriteOp
   if (assets.length) children.push({ kind: 'assets', children: assets });
   return {
     kind: 'session',
-    params: { version: SessionVersion, ...(o.title ? { title: o.title } : {}) },
+    params: {
+      version: SessionVersion,
+      ...(o.title ? { title: o.title } : {}),
+      ...(o.thumbnail ? { thumbnail: o.thumbnail } : {}),
+      ...(o.durationMs !== undefined ? { 'duration-ms': o.durationMs } : {}),
+    },
     children,
   };
 }

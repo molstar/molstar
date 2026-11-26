@@ -565,22 +565,28 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   look and the view's size, its `preview`); the preview (the same `export.image` path, raw RGBA at 320 px on its long
   side, again 300 ms after the request, the look, the camera or the plan changed, while the section is shown: `watch`):
   a change marks a settled preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending
-  flag: a change mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped; a drag starts or moves it,
-  arrows nudge, Delete clears); Auto-crop is `crop: 'auto'`, its box shown only once the preview settled (the content
-  box of its picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs`
-  (2,000), then the render crops itself; the options as one form (`ImageParams`: Resolution with its Custom and Print
-  rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where shown (back and
-  forth keeps the pixels); Format and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`;
-  Name, the file's); the footer (ui's `ActionFooter`: the output line as its info, Copy as its second action, Download
-  greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at once, in the gesture, its
-  PNG a promise (Safari takes a write only there); without a clipboard for images, or the write refused, the PNG is
-  shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
+  flag: a change mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least
+  `config.export.crop.minPx` a side; a drag starts or moves it, arrows move it a frame pixel (Shift: 10), Alt+arrows its
+  right and bottom edges, Delete clears; v5's Crop fits the settled preview's content box with a tenth around it once,
+  then it is a box like a drawn one; Reset crop shown while there is one); Auto-crop is `crop: 'auto'`, its box shown
+  only once the preview settled (the content box of its picture, EC-195), and Download with it waits for the settle up
+  to `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
+  (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change
+  converting the numbers, the exact size held and rounded only where shown (back and forth keeps the pixels); Format
+  (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale,
+  Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration time, sent as
+  `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its info, Copy as
+  its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
+  once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
+  write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera); Copy MVS camera, Save viewport (`camera.snapshot` as
   JSON), Load viewport (ui's file field; checked before `camera.set`: `viewportOf`, a file is untrusted); a value cut
   fades with its whole text a tooltip (`data-tip-overflow`).
-- **Session & state**: Name, Include (`session.save`'s levels), Save session (`form: 'archive'`) and Save state
-  (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**: says it is the geo-export extension's
-  (no command here). **Models**: `export.models` (mmCIF or BinaryCIF, the structures or the selection).
+- **Session & state**: Name, Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's), Thumbnail
+  (v5's image: the view through `export.image`, 256 px, as a data URL) and Duration (v5's durationInMs), Save session
+  (`form: 'archive'`) and Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**:
+  says it is the geo-export extension's (no command here). **Models**: `export.models` (mmCIF or BinaryCIF, the
+  structures or the selection).
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.

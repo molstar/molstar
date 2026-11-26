@@ -518,6 +518,11 @@ export const SessionCodes = {
     message: '{what} is not here yet',
     when: '`session.save` to storage, `session.open` from storage or a server (slice-2)',
   },
+  'struct.session.bad-thumbnail': {
+    class: 'invalid',
+    message: 'A thumbnail is a PNG data URL of at most {maxBytes} bytes',
+    when: '`session.save` with a thumbnail that is not one',
+  },
   'struct.session.unknown-level': {
     class: 'invalid',
     message: 'No level "{level}"',
