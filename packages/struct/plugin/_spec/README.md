@@ -1595,6 +1595,9 @@ engine's own "clip everything" objects are no cuts.
   what it cuts.
 - `.apply { ref, representations, on }`: the cut on or off those representations, one step; never off every one
   (`struct.clipping.last-representation`: remove it instead). `.update`'s `representations` is the whole set at once.
+- `.representations { target? }` (a read): what a cut can be on, each its ref, type and name ("Cartoon of Polymer"), of
+  the target's structures (none: every one). `.get-settings` (a read) answers the settings: a view refreshing after each
+  step never closes a gesture, as a commit would.
 - `.list` (`CutInfo`: ref, its number, label, shape, flip, position, normal, twist, scale, a cone's angle, its
   representations, drawn, the atoms kept); `.remove`, `.clear`.
 - `.settings { variant?, solidSurface?, fadeNormal?, ghost?, ghostColor?, ghostOpacity?, ghostEdgeOpacity?, ghostResolution? }`

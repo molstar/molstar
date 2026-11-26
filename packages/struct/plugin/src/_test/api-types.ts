@@ -603,6 +603,11 @@ export async function eventProbes(plugin: StructPlugin) {
   // @ts-expect-error: the variant is pixel or instance
   await plugin.api.clipping.settings({ variant: 'voxel' });
   void plugin.models.clipping.fadeNormal.value;
+  const can = await plugin.api.clipping.representations({ target: 'ligand' });
+  if (can.ok) void can.value?.[0].type.length;
+  await plugin.api.clipping.showCut({ ref: 'clip-a', on: true, options: { wallOpacity: 0.3 } });
+  // @ts-expect-error: a drawing's option is the clip volumes shape's
+  await plugin.api.clipping.showCut({ ref: 'clip-a', on: true, options: { glow: 1 } });
   // @ts-expect-error: `move.start` names its node
   await plugin.api.move.start();
   const handles = plugin.models.move.active.value;
