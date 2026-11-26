@@ -23,7 +23,7 @@ import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, effect, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StructViewContext } from '../../spec.js';
@@ -39,6 +39,7 @@ defineStyles(
   `@layer msui.components {
   ${R} [data-export-preview] {
     position: relative;
+    margin-inline: var(--msui-inner);
     min-height: calc(40 * var(--msui-unit));
     overflow: hidden;
     border-radius: var(--msui-radius-md);
@@ -81,6 +82,10 @@ defineStyles(
     font-family: var(--msui-font-mono);
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  ${R} [data-export-note] {
+    margin: 0;
+    padding-inline: var(--msui-inner);
   }
   ${R} [data-export-camera-actions] {
     display: flex;
@@ -392,7 +397,7 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
           <>
             {text(files.sessionName, 'Name', 'From the loaded entries')}
             <ParamsForm form={files.session} />
-            <p class="msui-muted">
+            <p class="msui-muted" data-export-note="">
               A session keeps the data in the file; a state says how to build the scene again (the data load from where
               they came from).
             </p>
@@ -416,11 +421,11 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
       </Section>
       <Section ctx={ctx} id="geometry" title="Geometry">
         {() => (
-          <p class="msui-muted" data-export-reason="">
+          <ViewEmpty>
             {has('export.geometry')
               ? 'glTF, STL, OBJ: what the canvas shows.'
               : 'Not in this viewer: the geometry exporters (glTF, STL, OBJ) are the geo-export extension’s.'}
-          </p>
+          </ViewEmpty>
         )}
       </Section>
       <Section
