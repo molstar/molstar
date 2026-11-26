@@ -1589,13 +1589,14 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
   the view attached next applies it. Moves that need geometry (`frame`, `reset`, `orient`, `back`) need a view
   (`struct.view.none`).
-- **Saved views** (`saved-views.ts`, composed by the `focus` feature: the default spec only):
-  `camera.save-view { name, view? }` (a `commit`, one step labelled by the name) keeps the view's camera (the drawn one,
-  else the pending one) under a trimmed name in `plugin.models.savedViews`, in the order first saved; the same name
-  replaces its camera (the same camera: `changed: false`); no name is `invalid`. The list is the `camera-views`
-  checkpoint level: undone and redone. A view restores one with `camera.set { camera }` (no second restore command). Not
-  yet in a saved session (the session's `view` level writes the main camera only: TODO). Why the document: a saved view
-  is authored, as a snapshot's camera is.
+- **Saved views** (the camera feature's: the model and the `camera-views` level in `index.ts`, `model.ts`; the command a
+  lazy one, its code `saved-views.ts`): `camera.save-view { name, view? }` (a `commit`, one step labelled by the name)
+  keeps the view's camera (the drawn one, else the pending one) under a trimmed name in `plugin.models.savedViews`, in
+  the order first saved; the same name replaces its camera (the same camera: `changed: false`); no name is `invalid`.
+  The list is the `camera-views` checkpoint level: undone and redone. A view restores one with `camera.set { camera }`
+  (no second restore command). Saved and opened as the session's `camera-views` level (with `camera`; plugin › Session,
+  Levels). Why the document: a saved view is authored, as a snapshot's camera is, unlike the camera's position (the
+  view's: saved, never undone).
 
 ### Image
 
@@ -1836,8 +1837,8 @@ and SeqViewSpec loading work with no UI (a host, a test).
   unknown one is drawn as Seq\* draws it.
 - **Not built**: secondary structure and extensions' tracks (F-SEQ-4), track order and visibility apart from removal,
   ensembles (`config.sequence.ensemble`), `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under
-  `sequence.*`, ligands and branched units in the description, the `sequences` and `sequence-bands` session levels' save
-  and open.
+  `sequence.*`, ligands and branched units in the description, the `sequences` session level's save and open (the
+  `sequence-bands` level is saved and opened, with `sequences`: the bands of the structures loaded).
 
 ## Volumes
 
@@ -1943,6 +1944,13 @@ language, codecs, patches, the archive) is `session/io.ts` (`@molstar/struct-plu
 save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). The `session` feature
 brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks first,
 `struct.session.confirm-required`); `sequences` and `selections` are written by their areas.
+
+- **Levels** (`session/levels.ts`): a feature gives its own document level as the canvas gives its looks
+  (`provideSessionLevel`: a node kind, its items' kind and param, the save's include it goes with, ids as refs or not);
+  a save writes each non-empty one, an open replaces each (a level the session lacks is emptied), `session.clear`
+  empties them. `camera-views` (the camera's named views, with `camera`) and `sequence-bands` (the band per loaded
+  structure, with `sequences`, ids the structures'). Why a registry: the session's code stays lazy and owns no feature's
+  state.
 
 ### Data
 

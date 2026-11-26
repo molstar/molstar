@@ -37,6 +37,7 @@ import type {
   SessionSaveArgs,
 } from './types.js';
 import { SessionLevels } from './types.js';
+import { sessionLevelsOf } from './levels.js';
 
 /** What saving and opening run: loaded at the first save or open (the language, codecs, patches, the archive). */
 const io = () => import('./io.js');
@@ -239,7 +240,8 @@ function isEmpty(engine: PluginContext, part: SessionPart) {
   return (
     state.tree.children.get(StateTransform.RootRef).size === 0 &&
     part.placeholders.value.length === 0 &&
-    engine.managers.snapshot.state.entries.size === 0
+    engine.managers.snapshot.state.entries.size === 0 &&
+    sessionLevelsOf(engine).every((l) => l.read().length === 0)
   );
 }
 
@@ -250,6 +252,8 @@ export async function clearSession(engine: PluginContext, part: SessionPart) {
   await b.commit();
   engine.managers.snapshot.clear();
   part.setPlaceholders([]);
+  // the features' own levels too (the named views, the bands)
+  for (const l of sessionLevelsOf(engine)) l.apply([]);
 }
 
 /** One plugin's session part: its language, its placeholders (a checkpoint level: an undone open takes them back). */

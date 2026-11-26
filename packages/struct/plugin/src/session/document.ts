@@ -19,6 +19,7 @@ import { refToId } from './ref-id.js';
 import { stepKeys } from './meta.js';
 import { stepEntry, stepNode } from './steps.js';
 import { looksOf } from './looks.js';
+import { sessionLevelsOf } from './levels.js';
 
 export { stepKeys } from './meta.js';
 import type { SessionConfig, SessionLevel } from './types.js';
@@ -85,6 +86,21 @@ export function writeSession(engine: PluginContext, w: SessionWriter, o: WriteOp
   if (has('data')) children.push(data);
   if (has('scene')) children.push(sceneLevel(engine, w));
   if (has('behaviors')) children.push(behaviorsLevel(engine, w));
+  // the features' own levels (the named views, the sequence bands): document state beside the engine's
+  const enc = { asset: (a: Parameters<SessionWriter['engineAsset']>[0]) => w.engineAsset(a), dropped: () => {} };
+  for (const part of sessionLevelsOf(engine)) {
+    if (!has(part.include)) continue;
+    const items = part.read();
+    if (!items.length) continue;
+    children.push({
+      kind: part.kind,
+      children: items.map((i) => ({
+        kind: part.item,
+        id: part.refs ? refToId(i.id) : i.id,
+        params: { [part.param]: encodeValue(i.value, enc) ?? null },
+      })),
+    });
+  }
   const manager = engine.managers.snapshot;
   const entries = manager.state.entries.toArray();
   const keys = stepKeys(entries);
@@ -229,6 +245,18 @@ export async function applySession(
   // the engine's list has no setter for its delay yet (its own TODO): its state written as the manager does
   if (typeof delay === 'number')
     (manager as unknown as { updateState(s: object): void }).updateState({ nextSnapshotDelayInMs: delay });
+  // the features' own levels: an open replaces them (a level the session lacks is emptied)
+  for (const part of sessionLevelsOf(engine)) {
+    const level = child(root, part.kind);
+    part.apply(
+      (level?.children ?? [])
+        .filter((n) => n.kind === part.item && n.id !== undefined)
+        .map((n) => ({
+          id: part.refs ? reader.ref(n.id!) : n.id!,
+          value: decodeValue(n.params?.[part.param] ?? null, ctx),
+        })),
+    );
+  }
   const view = child(root, 'view');
   const current = view?.params?.current;
   if (typeof current === 'string' && keys.has(reader.stepKey(current)))

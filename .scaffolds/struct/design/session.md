@@ -53,7 +53,9 @@ session                     version, title, description, requires (extensions an
 │                           the data palette, look defaults, component options, interactivity committed
 ├── behaviors               settings of the engine's behaviors that differ from defaults    committed
 ├── sequences               the sequence view: a SeqViewSpec subtree in its own language     committed
+├── sequence-bands          per structure: the band's chains, tracks, letters' colors         committed
 ├── selections              named selections, as queries                                     committed
+├── camera-views            named views: a camera kept under a name                          committed
 ├── view                    cameras by view id ('main'), the current snapshot                saved, not undone
 ├── snapshots               the story: steps over the levels above                           saved, not undone
 └── assets                  the asset index: id, kind (url | file), name, size, hash         saved
@@ -63,9 +65,12 @@ session                     version, title, description, requires (extensions an
 
 | Place | What | Saved | Undone |
 |---|---|---|---|
-| committed | `data`, `scene`, `behaviors`, `sequences`, `selections` | yes | yes: a checkpoint is the engine's state-tree snapshot for `data` plus a revision of the plugin's levels ([plugin-context.md](plugin-context.md), Undo) |
+| committed | `data`, `scene`, `behaviors`, `sequences`, `sequence-bands`, `selections`, `camera-views` | yes | yes: a checkpoint is the engine's state-tree snapshot for `data` plus a revision of the plugin's levels ([plugin-context.md](plugin-context.md), Undo) |
 | saved view | `view` (camera, current snapshot), `snapshots`, `assets` | yes | no: viewing is not editing; the snapshot list's edits are not undone either (plugin-context.md, Undo) |
 | transient | hover, highlight, the live selection, focus, a preview, a drag, open panels, a running animation's frame | no | no |
+
+A saved view is a commit (`camera.save-view`: authored, undone, saved with `camera`), unlike the camera's position,
+which is the view's (`view`: saved, never undone); the bands are saved with `sequences` (amendment, CMDS, 2026-11-26).
 
 Layout and preferences are neither: they are the viewer's, kept in the preferences store, never in a session. The canvas's device settings (pixel scale, backend, antialiasing, frame-rate cap, XR) are preferences (canvas.md, The look and the device).
 Selection and focus are transient while a person works; a selection they name ("Save as selection") becomes a

@@ -37,6 +37,30 @@ const open = async (p: SceneTestPlugin, file: SavedFile) =>
   (await p.run<SessionOpenReport>('session.open', { file: { name: file.name, bytes: file.bytes } })).data!;
 
 describe('save and open', () => {
+  it('the named views and the sequence bands are levels: saved, opened, an open undone takes them back', async () => {
+    const one = await load1cbs(a.engine);
+    await a.settle();
+    await a.run('camera.set', { camera: { position: [0, 0, 80] } });
+    await a.run('camera.save-view', { name: 'Front' });
+    await a.run('sequence.set-chains', { structure: one.structure, chains: ['A'] });
+    const views = a.models.savedViews.value;
+    const file = await save(a);
+    const text = sessionCodecs.sexpr.print(await treeOf(file.bytes));
+    expect(text).toContain('(camera-views');
+    expect(text).toContain('(sequence-bands');
+    await a.run('session.clear', { confirm: true });
+    await clearScene(a.engine);
+    await a.run('camera.save-view', { name: 'Other' });
+    await open(a, file);
+    expect(a.models.savedViews.value).toEqual(views);
+    expect(a.models.sequence.band(one.structure).chains).toEqual(['A']);
+    await a.run('history.undo');
+    expect(a.models.savedViews.value.map((v) => v.name)).toEqual(['Other']);
+    // a session without them empties them
+    await open(a, await save(b));
+    expect(a.models.savedViews.value).toEqual([]);
+  });
+
   it('a session saved by the default spec opened by the minimal and saved again is equal by value (EC-141)', async () => {
     const one = await load1cbs(a.engine);
     await a.run('scene.set-visibility', { node: one.cartoon, visible: false });
