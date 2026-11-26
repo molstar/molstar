@@ -8,10 +8,12 @@
  */
 
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
+import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
+import { classes } from '../_generated/params-form.module.css.js';
 import { ParamsForm } from '../params-form.js';
 import { fieldNamed } from './named.js';
 
@@ -143,6 +145,28 @@ describe('ParamsForm object list', () => {
     container.querySelectorAll<HTMLButtonElement>('button[aria-label=Remove]')[0].click();
     await flush();
     expect((form.values.value as any).channels).toEqual([{ name: 'renamed', level: 5 }]);
+  });
+
+  it("an item with a color shows it as a swatch and its channels, never a raw 0xffffff (a light's list)", async () => {
+    const form = new ParamsFormModel({
+      light: PD.ObjectList(
+        { color: PD.Color(Color(0xffffff)), intensity: PD.Numeric(0.6) },
+        (o) => Color.toHexString(o.color),
+        { defaultValue: [{ color: Color(0xffffff), intensity: 0.6 }] },
+      ),
+      named: PD.ObjectList({ name: PD.Text('a'), color: PD.Color(Color(0xff0000)) }, (o) => o.name, {
+        defaultValue: [{ name: 'Key', color: Color(0xff0000) }],
+      }),
+    });
+    const container = mount(form);
+    await flush();
+    const [light, named] = [...container.querySelectorAll<HTMLElement>(`.${classes.itemRow}`)];
+    expect(light.textContent).not.toContain('0xffffff');
+    expect(light.querySelector(`.${classes.itemLabel}`)!.textContent).toBe('255, 255, 255');
+    expect(light.querySelector<HTMLElement>(`.${classes.swatch}`)!.style.background).toBeTruthy();
+    // a label of its own stays, the swatch before it
+    expect(named.querySelector(`.${classes.itemLabel}`)!.textContent).toBe('Key');
+    expect(named.querySelector(`.${classes.swatch}`)).not.toBeNull();
   });
 
   it("an open item's form follows the item at its place: a remove, a load elsewhere; its edits replace that item", async () => {

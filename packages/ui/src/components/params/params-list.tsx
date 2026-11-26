@@ -8,10 +8,11 @@
 
 import { derive } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Child, effect, For, Show, setAttr, setText, uniqueId, watch } from '../../dom/index.js';
+import { type Child, effect, For, Show, setAttr, setStyle, setText, uniqueId, watch } from '../../dom/index.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
 import { state } from '../../state.js';
 import { Button } from '../button/button.js';
+import { colorToHex, colorToRgb } from '../color/color-picker.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/params-form.module.css.js';
 import { Row } from './extra-controls.js';
@@ -86,6 +87,28 @@ export function ObjectListRow(props: {
   );
 }
 
+/** An item's color, as its summary shows it: the element's first color param. */
+function colorKeyOf(element: PD.Params): string | undefined {
+  for (const [k, p] of Object.entries(element)) if (p.type === 'color') return k;
+  return undefined;
+}
+
+/** A label that is a color written raw (`0xffffff`, `#ffffff`): read as its channels instead. */
+const RawColor = /^(0x|#)[0-9a-f]{6}$/i;
+
+/**
+ * An item's summary: its label; with a color, the swatch before it, and a label that is only the
+ * color written raw shows its channels, the way a color row does. Why: `0xffffff` says nothing a person reads.
+ */
+export function itemSummary(param: PD.ObjectList<any>, item: unknown): { label: string; color?: number } {
+  if (item === undefined) return { label: '' };
+  const label = param.getLabel(item);
+  const key = colorKeyOf(param.element);
+  const color = key ? ((item as Record<string, unknown>)[key] as number | undefined) : undefined;
+  if (typeof color !== 'number') return { label };
+  return { label: RawColor.test(label.trim()) ? colorToRgb(color) : label, color };
+}
+
 function ObjectListItem(props: {
   param: PD.ObjectList<any>;
   binding: FieldBinding<unknown[] | undefined>;
@@ -100,6 +123,7 @@ function ObjectListItem(props: {
   // The item at this index now (the entries are by index: a list changed elsewhere puts another item here).
   const item = derive(binding.value, (v) => v?.[index]);
   const labelText = document.createTextNode('');
+  const swatch = colorKeyOf(param.element) ? ((<span class={classes.swatch} />) as HTMLElement) : null;
   const edit = (
     <Button
       variant="ghost"
@@ -117,6 +141,7 @@ function ObjectListItem(props: {
     <div class={classes.item}>
       {/* A click anywhere on the row opens or closes the item's params (the sliders say so; remove does not). */}
       <div class={classes.itemRow} onClick={() => open.set(!open.value)}>
+        {swatch}
         <span class={classes.itemLabel}>{labelText}</span>
         {edit}
         <Button
@@ -164,9 +189,10 @@ function ObjectListItem(props: {
     </div>
   ) as HTMLElement;
   // The item's label only: a change of another item in the list wakes this watch no further.
-  const label = derive(item, (v) => (v !== undefined ? param.getLabel(v) : ''));
+  const label = derive(item, (v) => itemSummary(param, v));
   watch([label, open], () => {
-    setText(labelText, label.value);
+    setText(labelText, label.value.label);
+    if (swatch && label.value.color !== undefined) setStyle(swatch, 'background', colorToHex(label.value.color));
     setAttr(root, 'data-open', open.value);
     setAttr(edit, 'aria-expanded', String(open.value));
   });
