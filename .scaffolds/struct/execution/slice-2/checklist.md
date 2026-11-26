@@ -14,6 +14,7 @@
 - [x] GATE 1 (`gate-1.md`; the author: G1-5 to a common library, "rest as recommended")
 
 <!-- Stage B: the views (waves 3–6); each deletes its mock at merge -->
+- [ ] **FIDELITY** (`briefs/fidelity.md`, strong; the author's look, 2026-11-26) v5's load actions in full through the plugin's commands and Home; the panel header as one ui pattern
 - [ ] **SCENE**
 - [ ] **MENU**
 - [ ] **SELECTION**

@@ -4,7 +4,16 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
-(none)
+- **A panel's header is not centred on the rail's row** (the author, 2026-11-26, screenshots of Scene's header: the
+  title and ✕ sit above the rail icon's centre line). Kind: look. Owner: FIDELITY. Done when: the shell's panel header
+  is one `@molstar/ui` pattern whose row height and centre match the rail's, used by every view, with a test of the
+  shared tokens; looked at in the pane.
+- **Home's Download structure lost v5's details** (the author, 2026-11-26, against v5's "PDB Id(s) 1tqn, Server PDBe,
+  Variant Updated (bcif)"). v5's `DownloadStructure` (`packages/plugin/core/src/state/actions/structure.ts`): per source
+  an example id, a labelled id field with its description, the server with its variant, encodings (PDB-IHM, AlphaFold
+  DB), SWISS-MODEL, PubChem, URL with format, the options (as trajectory, …). Built: a Server select only, an empty id;
+  `data.load-entry` has no variant or encoding. Kind: missing design (fidelity). Owner: FIDELITY. Done when: every v5
+  load action's params reachable from Home and the plugin's commands, field by field, with tests.
 
 ## Fixed
 

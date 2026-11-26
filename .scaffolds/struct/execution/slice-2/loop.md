@@ -44,6 +44,14 @@ what differs or must not be missed is here. Read this file and `state.md` before
 
 ## What this slice adds
 
+- **v5's fidelity kept** (the author, 2026-11-26: "we should not loose “fidelity” of the details that already
+  worked well in V5. We are building a better UI/UX, but details should be accessible"): every view lane's brief names
+  the v5 actions and controls it replaces (`packages/plugin/core/src/state/actions/`, `packages/plugin/ui/src/`) and
+  keeps each parameter, option, default and example value reachable, behind a fold if need be; a missing command
+  argument is added to the plugin's command; its review compares against v5 field by field; v5's state actions stay
+  usable from the state tree (STATE-TREE).
+- **Panel chrome is one pattern** (the author, 2026-11-26): a panel's header (title and close) is centred on the rail's
+  row beside it, in `@molstar/ui`'s shell, used by every view.
 - **Drawn, so looked at**: every view lane is looked at by the orchestrator in a visible pane, light and dark, desktop
   and phone, with real pointer events, against its mock and the UX principles; a screenshot counts only with a second
   after the pointer moved off, or the DOM agreeing.
