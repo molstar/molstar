@@ -344,14 +344,19 @@ export namespace VolumeStreaming {
     /** The last job queued and the pending work it holds until the queue runs dry (`PluginContext.pendingWork`). */
     private lastJob = 0;
     private streamingDone: (() => void) | undefined = undefined;
+    /** Unregistered or disposed: nothing more is queued or run, its reads aborted (`stop`). */
+    private stopped = false;
+    private readonly reads = new AbortController();
 
     /** Queues `job`, replacing a queued one; counted as `streaming` until the last job queued has run. */
     private enqueue(job: () => Promise<void>) {
+      if (this.stopped) return;
       const id = ++this.lastJob;
       this.streamingDone ??= this.plugin.pendingWork.begin('streaming', 'volume streaming');
       this.updateQueue.enqueue(async () => {
         try {
-          await job();
+          // stopped while queued: its cells are gone
+          if (!this.stopped) await job();
         } finally {
           if (id === this.lastJob) {
             this.streamingDone?.();
@@ -359,6 +364,16 @@ export namespace VolumeStreaming {
           }
         }
       });
+    }
+
+    /** Drops the queued job and aborts the read in flight; the pending work is released now, not when they end. */
+    private stop() {
+      if (this.stopped) return;
+      this.stopped = true;
+      this.lastJob++;
+      this.reads.abort();
+      this.streamingDone?.();
+      this.streamingDone = undefined;
     }
 
     /** The camera's moves, at most every 500 ms, as snapshots whose target or distance changed. */
@@ -405,7 +420,9 @@ export namespace VolumeStreaming {
       if (entry) return entry.data;
 
       const urlAsset = Asset.getUrlAsset(this.plugin.managers.asset, url);
-      const asset = await this.plugin.runTask(this.plugin.managers.asset.resolve(urlAsset, 'binary'));
+      const asset = await this.plugin.runTask(
+        this.plugin.managers.asset.resolve(urlAsset, 'binary', { signal: this.reads.signal }),
+      );
       const data = await this.parseCif(asset.data);
       if (!data) return;
 
@@ -496,6 +513,7 @@ export namespace VolumeStreaming {
     }
 
     unregister() {
+      this.stop();
       let entry = this.cache.entries.first;
       while (entry) {
         entry.value.data.asset.dispose();
@@ -739,6 +757,11 @@ export namespace VolumeStreaming {
         opacity: i.opacity,
         isoValue: i.isoValue.kind === 'relative' ? i.isoValue : Volume.IsoValue.toRelative(i.isoValue, stats),
       };
+    }
+
+    override dispose() {
+      this.stop();
+      super.dispose();
     }
 
     getDescription() {

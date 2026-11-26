@@ -981,7 +981,7 @@ quiescence signal, so each source is listed:
 | the engine's tasks              | `PluginContext.pendingWork` (`TaskManager` counts each run; `runningCount`)                                                                          | `task`          |
 | the engine's commands           | `pendingWork` (`PluginCommandManager` from dispatch to resolve, by id; `inFlight`); named by their place in `PluginCommands` (`engine State.Update`) | `command`       |
 | the focus representation        | `pendingWork` (its update after the focus is set)                                                                                                    | `focus`         |
-| volume streaming                | `pendingWork` (until the last job queued has run)                                                                                                    | `streaming`     |
+| volume streaming                | `pendingWork` (until the last job queued has run, or the stream goes)                                                                                | `streaming`     |
 | scheduled immediates and timers | `pendingWork.schedule`                                                                                                                               | `scheduled`     |
 | the bridge's writes             | collected and not written                                                                                                                            | `bridge`        |
 | a frame (with `frames`)         | the canvas not idle (`Canvas3D.isIdle`) or a state animation; on a manual clock settle steps it a frame (`frameMs`)                                  | `frame`         |
@@ -1902,8 +1902,11 @@ density streaming on a structure: off removes its streaming cells; on makes them
   streaming needs no view. Without the camera feature the engine reads its canvas (Mol\* 5.x); no canvas either streams
   the whole cell. Why: the model is the camera's one owner (plugin › Canvas › Camera), and a headless plugin streams as
   a viewer does.
-- **A query in flight or queued at off or dispose** is the engine's to drop (`VolumeStreaming`'s queue): until it ends,
-  its `streaming` pending work holds `settle` (an engine change asked of the author).
+- **A stream that goes drops its queue**: the engine's behavior, unregistered or disposed (off, an undo, its structure
+  removed), drops its queued query, aborts the read in flight and releases its `streaming` pending work at once; a query
+  never runs against removed cells. A read in flight holds the engine's state queue, so off and an undo come after it.
+  At the plugin's dispose the stream's scopes end its reads (the engine's dispose does not unregister the data tree's
+  behaviors).
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
   behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
   fixture read and see `settle` wait for it.

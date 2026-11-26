@@ -212,6 +212,39 @@ describe('streaming headless: the camera model, no canvas', () => {
   });
 });
 
+describe('a stream that goes drops its queue', () => {
+  const dataReads = (a: StreamingAssets) => a.reads.filter((u) => u.startsWith('fixture:ds/x-ray/1cbs/')).length;
+  const behaviorOf = (q: StructPluginInternals) =>
+    [...q.host.engine.state.data.cells.values()].find((c) =>
+      c.transform.transformer.id.includes('create-volume-streaming-behavior'),
+    )!.obj!.data as { unregister(): void };
+
+  it('a query in flight and one queued: unregistered, the read is aborted, the queued never reads, settle released', async () => {
+    const { q, assets } = await make();
+    const structure = await load1cbs(q);
+    await q.api.volume.setStreaming({ structure, view: 'selection' });
+    await q.settle({ frames: false });
+    const engine = q.host.engine;
+    const s = engine.state.data.cells.get(structure)!.obj!.data as Structure;
+    const all = StructureElement.Loci.all(s);
+    // one in flight (its read held), one queued behind it
+    assets.hold();
+    const reads = dataReads(assets);
+    engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstResidue(all));
+    await until(() => dataReads(assets) > reads);
+    engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstElement(all));
+    const pending = await q.settle({ timeoutMs: 20, onTimeout: 'resolve', frames: false });
+    expect(pending.pending.map((w) => w.kind)).toContain('streaming');
+
+    behaviorOf(q).unregister();
+    // released at once: nothing of the stream holds settle, the held read aborted, the queued one never reads
+    expect((await q.settle({ frames: false })).settled).toBe(true);
+    assets.letGo();
+    await q.settle({ frames: false });
+    expect(dataReads(assets)).toBe(reads + 1);
+  });
+});
+
 describe('a stream reads as the origin that set it up (never the lane run’s)', () => {
   const dataReads = (a: StreamingAssets) => a.reads.filter((u) => u.startsWith(`${a.server}/x-ray/1cbs/`)).length;
   const focusFirstResidue = (q: StructPluginInternals, structure: string) => {
