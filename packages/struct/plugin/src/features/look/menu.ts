@@ -22,10 +22,12 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { TargetInput } from '../component/target.js';
 import { type PresetApplyMode, structuresFor } from './apply.js';
 import type { PresetInfo } from './presets-model.js';
+import { type ThemeLegend, themeLegends } from './legends.js';
 import { type PresetPreview, PresetPreviewModel, shownComponents } from './preview.js';
 import { failed, QuickStyles, styleCommands } from './styles.js';
 import { type PaintedLook, type PaintedPart, PresetLooks, thumbnailOf } from './thumbnails.js';
 
+export type { ThemeLegend } from './legends.js';
 export type { PresetPreview } from './preview.js';
 export { QuickStyles, type QuickStyleId, type WiggleMode } from './styles.js';
 
@@ -36,6 +38,8 @@ export interface StructLookMenuModel {
   setScope(target: TargetInput | undefined): void;
   /** The preset whose row rests now, previewed (a transient overlay, never a commit). */
   readonly preview: ReadonlyState<PresetPreview | undefined>;
+  /** The legends of the themes the visible representations are colored by (plugin › Themes › Legends). */
+  readonly legends: ReadonlyState<readonly ThemeLegend[]>;
 }
 
 declare module '../../commands/types.js' {
@@ -202,6 +206,7 @@ export const LookMenu: StructFeature = {
       scope: scope.asReadonly,
       setScope: (t) => scope.set(t),
       preview: preview.shown,
+      legends: themeLegends(ctx),
     };
     return { lookMenu };
   },

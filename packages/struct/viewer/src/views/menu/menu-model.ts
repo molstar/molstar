@@ -148,6 +148,8 @@ export class CommandMenuModel {
     const group = request.group !== undefined && this.#shown(request.group) ? request.group : undefined;
     this.commands.close();
     this.#values = request.values;
+    // a family's rows run without a sentence: their target is the look menu's scope (plugin › Presets › Menu)
+    this.#scope(request.values?.target as string | undefined);
     this.#opened.set({
       direct: false,
       ...(group !== undefined ? { group } : {}),
@@ -161,6 +163,7 @@ export class CommandMenuModel {
   close(): void {
     if (!this.#opened.value) return;
     this.#values = undefined;
+    this.#scope(undefined);
     this.commands.close();
     this.#opened.set(undefined);
   }
@@ -175,6 +178,11 @@ export class CommandMenuModel {
     this.#activeSub.unsubscribe();
     this.close();
     this.#menu.dispose();
+  }
+
+  #scope(target: string | undefined) {
+    const looks = (this.plugin.models as { lookMenu?: { setScope(t: string | undefined): void } }).lookMenu;
+    looks?.setScope(target);
   }
 
   #shown(group: string): boolean {

@@ -44,6 +44,7 @@ import { bindStage, StructStage, toolbarGroups } from './stage.js';
 import { statusBridge } from './status.js';
 import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot, viewerStylesElement } from './theme.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
+import { StageLooks } from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
@@ -294,7 +295,12 @@ export async function createStructViewer(
         canvasRef={(el) => (canvasEl = el)}
         storyOpen={storyOpen}
         row={Row}
-        overlays={<CommandMenuLayer model={menu} />}
+        overlays={
+          <>
+            <StageLooks plugin={plugin} spec={spec.legends} />
+            <CommandMenuLayer model={menu} />
+          </>
+        }
       />
     );
     const themeSub = theme.subscribe((t) => root.setAttribute('data-msui-theme', t));

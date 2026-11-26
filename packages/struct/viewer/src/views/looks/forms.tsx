@@ -1,0 +1,104 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The Styles group's own forms (viewer › Looks): Color by as painted tiles (every theme of the engine, by category,
+// "Applies to some" last, the picked theme's legend under them; its params in the Options fold), and the palette as
+// painted tiles with a custom list. Each writes through the invocation, so the run, the preview and `check` see it.
+
+import { derive, State } from '@molstar/core/reactive';
+import type { CommandFormView, CommandViewProps } from '@molstar/ui/components/command-menu/types';
+import { Legend } from '@molstar/ui/components/legend/legend';
+import { Swatches } from '@molstar/ui/components/swatches/swatches';
+import { TextInput } from '@molstar/ui/components/text-input/text-input';
+import { For, onCleanup, Show } from '@molstar/ui/dom';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { Palettes, paletteTile, readPalette, ThemeTilesModel } from './looks-model.js';
+
+/** The plugin's models and commands, as the menu's manager holds them (its context's models; itself the commands). */
+const pluginOf = (props: CommandViewProps): Pick<StructPlugin, 'models' | 'commands'> | undefined => {
+  const models = (props.manager.context.value as { models?: StructPlugin['models'] }).models;
+  return models && { models, commands: props.manager as unknown as StructPlugin['commands'] };
+};
+
+/** Color by (`representation.color-by`): the themes as tiles painted on this structure, then the picked one's legend. */
+export const ColorByForm: CommandFormView = {
+  fields: ['theme'],
+  render: (props) => {
+    const plugin = pluginOf(props);
+    if (!plugin?.models.themes) return null;
+    const model = new ThemeTilesModel(plugin);
+    void model.loadAll();
+    onCleanup(() => model.dispose());
+    const theme = derive(props.invocation.state, (s) =>
+      typeof s.values.theme === 'string' ? s.values.theme : undefined,
+    );
+    const legend = derive(theme, (t) => (t ? model.legend(t) : undefined));
+    return (
+      <div data-theme-tiles="" style="display: grid; gap: var(--msui-space-2);">
+        <For each={model.groups} by={(g) => g.title}>
+          {(g) => (
+            <Swatches
+              label={g.title}
+              options={g.tiles.map((t) => ({
+                value: t.name,
+                label: t.needs ? `${t.label} (needs ${t.needs})` : t.label,
+                colors: t.colors,
+              }))}
+              value={theme}
+              onChange={(name) => props.invocation.set('theme', name, { stay: true })}
+            />
+          )}
+        </For>
+        <Show when={legend}>{(l) => <Legend items={l.items} ramps={l.ramps} />}</Show>
+      </div>
+    );
+  },
+};
+
+/** Set palette (`representation.set-palette`): the named palettes painted from their colors, and a custom list. */
+export const PaletteForm: CommandFormView = {
+  fields: ['palette'],
+  render: (props) => {
+    const value = derive(props.invocation.state, (s) =>
+      Array.isArray(s.values.palette) ? 'custom' : s.values.palette,
+    );
+    const custom = new State('');
+    const options = [
+      ...Palettes.map((p) => ({ value: p.id as string, label: p.label, colors: paletteTile(p.id) })),
+      { value: 'custom', label: 'Custom', colors: ['#ffffff', '#c9cdd3', '#262626'] },
+    ];
+    const setCustom = (text: string) => {
+      custom.set(text);
+      const colors = readPalette(text);
+      props.invocation.set('palette', colors, { stay: true });
+    };
+    return (
+      <div data-palette-form="" style="display: grid; gap: var(--msui-space-2);">
+        <Swatches
+          label="Palette"
+          options={options}
+          value={value as never}
+          onChange={(v: string) =>
+            v === 'custom' ? setCustom(custom.value) : props.invocation.set('palette', v, { stay: true })
+          }
+        />
+        <Show when={derive(value, (v) => v === 'custom')}>
+          {() => (
+            <TextInput
+              size="sm"
+              aria-label="Custom palette colors"
+              placeholder="#4e79a7, #f28e2b, teal…"
+              value={custom}
+              onInput={setCustom}
+            />
+          )}
+        </Show>
+      </div>
+    );
+  },
+};

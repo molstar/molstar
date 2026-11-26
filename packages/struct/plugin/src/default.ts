@@ -54,6 +54,7 @@ export {
   type QuickStyleId,
   QuickStyles,
   type StructLookMenuModel,
+  type ThemeLegend,
   type WiggleMode,
 } from './features/look/menu.js';
 export {

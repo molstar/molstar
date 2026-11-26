@@ -134,10 +134,12 @@ only (the view measured 42 kB minified).
   (EC-6, `struct.command.nothing-loaded`); a failed run keeps the sentence with its error, the caret at the field it
   names (EC-8); a target in two structures, run as typed, fails on its field naming them (`struct.target.ambiguous`).
 - **Own forms** (`views/menu/forms.tsx`, `viewerSpec.menu.forms`' default, `@molstar/ui` commands §5.4): Show as
-  (`representation.set`) with its type strip, Color by (`representation.color-by`) with the plugin's themes by category,
-  each `Choices` two columns narrow and four from 360 px; each draws its field's choices and writes through the
-  invocation. What they replace of v5's controls stays whole: the type's and the theme's every param are the commands'
-  `params` groups, in the Options fold (EC-2).
+  (`representation.set`) with its type strip (`Choices` two columns narrow and four from 360 px); Color by
+  (`representation.color-by`) and the palette (`representation.set-palette`) as painted tiles (Looks); each draws its
+  field's choices and writes through the invocation. What they replace of v5's controls stays whole: the type's and the
+  theme's every param are the commands' `params` groups, in the Options fold (EC-2).
+- **The look's scope**: opened at a group with `values.target`, the menu sets `plugin.models.lookMenu`'s scope (the
+  Preset and Styles rows run without a sentence, so they read it), and clears it when it closes.
 - **Opened while open**: the menu goes first, then opens where asked (the view closes the invocation it showed).
 - **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
   is prevented (mod+S, mod+O, mod+K never reach the browser); a ⌘/Ctrl chord a text field acts on itself (undo, redo,
@@ -241,7 +243,8 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   the selection (`component.modify`), Rename (a field over its row, Enter runs `component.rename`), Remove; a
   representation: Select, Remove (its params: the inspector's full form); an entity or chain: Focus, Select; a volume, a
   measurement: Remove. Assembly, Crystal symmetry, the model index and the hierarchy presets are the structure and
-  trajectory lanes'; preset preview, keep-mine, thumbnails and Save look as preset the looks lane's; Undo is History's.
+  trajectory lanes'; a preset's preview, the mode, thumbnails and Save look as preset are the menu's Preset group
+  (Looks); Undo is History's.
 - **Lazy rows** (an entity, a chain) are no scene model nodes: the tree reads them from their lists (`node(id)`).
 - **Search** (F-SCENE-4) takes the toolbar's place: the matches by label in tree order, flat, over every node and the
   rows a lazy group computed; none: "Nothing matches 'xyz'." with Clear. Escape on an empty field or ✕ closes it.
@@ -300,6 +303,42 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
   editor claims shows its value with "Open where it lives" (EC-248), which opens the state tree at the node and path
   (`view.open { view: 'state-tree', context: { node, path } }`), offered only with the state tree's commands.
 - **Contributed sections**: the `inspector-section` slot, the picked node the context's `subject`.
+
+## Looks
+
+`views/looks/`: the look's pieces over the plugin's `look-menu` (plugin › Presets › Menu). Models with no DOM
+(`looks-model.ts`, `canvas-card-model.ts`), tested in Node; the views draw them.
+
+- **Preset and Styles**: the command menu at the `preset` and `styles` groups (Scene's toolbar, Command menu). Preset's
+  rows are the plugin's (`structure.apply-preset.<id>`): the presets' groups as captions, each row's painted thumbnail
+  and description in ui's row, the mode as the group's toggle in the menu's head; a pure row's rest previews it on the
+  canvas, and the stage's corner says "Preview: <title>" while it shows. Styles: Color by, Color, the palette, a style
+  layer, Wiggle (v5's Dynamics, Uncertainty, Clear), the quick styles' rows (Default, Illustrative, Stylized). Save look
+  as preset is `preset.save-current`'s sentence.
+- **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
+  first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
+  last; each tile painted from `themes.preview` (16 colors of its strip as a gradient; a placeholder until painted, or
+  for a theme that needs data), one preview at a time; the picked theme's legend under the tiles. The theme's own params
+  stay in the Options fold (v5's every param).
+- **The palette** (`representation.set-palette`'s own form): Default, Standard (each theme's own: painted as the chain
+  theme's list), Colorblind safe, painted from their colors, and Custom: colors typed as text (`#rrggbb`, `rgb()`, a CSS
+  name, by commas or spaces), set as a list.
+- **Legends** (`stage-looks.tsx`, in the stage's overlays): the legends of the themes the visible representations are
+  colored by (`lookMenu.legends`; uniform none), in the stage's top-right corner on the raised surface (the same in both
+  UI themes), at most `viewerSpec.legends.max` (3), each table at most 12 items then "… n more", a gradient a ramp;
+  `viewerSpec.legends.show: false` hides them. Nothing there takes the pointer.
+
+### Canvas settings
+
+The card (`core.card.canvas`, the toolbar's Canvas settings): `CanvasCardModel`'s sections as expandable wells, in the
+design's order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of
+field, bloom), Marking, Camera, Clipping, then This device (folded, marked: a preference, neither undone nor saved),
+then extensions' `canvas-section` parts. Each look section is the one form over the engine's params (`canvasLookParams`,
+plugin › Canvas › Look and device): an edit runs `canvas.set` with its section's patch (a press a gesture: a drag one
+step); the device's is `settings.set { area: 'device' }` per key. The forms follow the look and the device when they
+change elsewhere (an undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a table test against v5's
+`SimpleSettingsParams`): its look items are the engine's own params; trackball spin is the toolbar's, the layout the
+shell's. The shell's card chrome holds its title, Close and Back.
 
 ## Ports
 

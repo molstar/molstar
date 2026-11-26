@@ -8,7 +8,8 @@
 
 // The default viewer's parts (viewer › Layout, Stage): the rail's tabs, the cards and the toolbar's buttons. The panels are
 // stand-ins that say what they are until their view lane replaces them in this list (Selection, …); Home is
-// `views/home/`'s, Scene `views/scene/`'s; the toolbar's buttons are the shell's and the stage's own, each a command.
+// `views/home/`'s, Scene `views/scene/`'s, the canvas settings card `views/looks/`'s; the toolbar's buttons are the
+// shell's and the stage's own, each a command.
 
 import { derive } from '@molstar/core/reactive';
 import { formatChord } from '@molstar/ui/commands/keys';
@@ -21,6 +22,7 @@ import type { Granularity } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution, StructViewContext } from './spec.js';
 import { HomeView } from './views/home/home-view.js';
+import { CanvasCardView } from './views/looks/canvas-card.js';
 import { SceneView } from './views/scene/scene-view.js';
 import type { StructViewer } from './viewer.js';
 
@@ -131,7 +133,7 @@ export function DefaultParts(): PlaceContribution[] {
       id: 'core.card.canvas',
       label: 'Canvas settings',
       icon: 'sliders-horizontal',
-      view: standIn('The look of the canvas.'),
+      view: CanvasCardView,
     },
     // the toolbar's pill: mode · camera, expand · canvas settings · more (viewer › Stage)
     {

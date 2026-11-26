@@ -72,7 +72,7 @@ async function rest(id: string) {
   return { preview: p.models.lookMenu.preview.value, count: commands().browsing.value?.count };
 }
 
-describe('the Preset group (F-STRUCT-5, presets.md › Menu)', () => {
+describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
   it('a row per representation preset, in the Preset group, with its thumbnail and description', () => {
     const group = commands().groups.value.find((g) => g.id === 'preset');
     expect(group?.shared).toMatchObject({ name: 'mode', default: 'keep-mine' });
@@ -221,5 +221,23 @@ describe('every color theme (v5’s list)', () => {
     for (const n of ['hydrophobicity', 'molecule-type', 'illustrative', 'occupancy', 'partial-charge'])
       expect(names()).toContain(n);
     expect(r.data!.themes).toBe(names().length);
+  });
+});
+
+describe('the legends of the themes in use (plugin › Themes › Legends)', () => {
+  it('one per theme and params of the visible representations, uniform none; again after a change', async () => {
+    await p.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    const legends = () => p.models.lookMenu.legends.value;
+    const themes = legends().map((l) => l.theme);
+    expect(themes).toContain('element-symbol');
+    expect(new Set(themes).size).toBe(themes.length);
+    const element = legends().find((l) => l.theme === 'element-symbol')!;
+    expect(element.structures).toEqual([one.structure]);
+    expect(element.legend.items.length).toBeGreaterThan(0);
+    await p.run('representation.color-by', { target: 'all', theme: 'uniform' });
+    expect(legends()).toEqual([]);
+    await p.run('representation.color-by', { target: 'all', theme: 'chain-id' });
+    expect(legends().map((l) => l.theme)).toEqual(['chain-id']);
+    expect(legends()[0].label).toBe('Chain Id');
   });
 });

@@ -2424,6 +2424,13 @@ list), `standard` (each theme's own, the earlier Mol\* one), `colorblind` (Okabe
 `palette` choice); a preset's and `color-by`'s categorical themes draw from it. A new scene starts with
 `config.themes.palette.default`.
 
+### Legends
+
+`lookMenu.legends` (the `look-menu` feature's, `features/look/legends.ts`): one legend per color theme and params the
+visible representations are colored by (a node and its scene ancestors shown), in the order first met, with the
+structures it is used on; uniform has none. Computed on read, again after the engine's data changed. Why the plugin's:
+the theme's legend needs its provider and the structure: the plugin gives colors, the view draws.
+
 ### Previews
 
 `themes.preview(structure, theme)`: the colors a theme gives at most `config.themes.preview.maxElements` elements of the
