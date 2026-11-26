@@ -14,6 +14,7 @@ import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
+import type { HoverPlacement } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { PlaybackOptions } from './playback.js';
 import { DefaultMenuForms } from './views/menu/forms.js';
@@ -152,11 +153,24 @@ export interface StructViewerSpec {
   readonly selection?: SelectionPanelOptions;
   /** How long every Restore stays (ms, 8,000): a cleared selection's in the bar. */
   readonly restoreMs?: number;
+  /**
+   * Where the hover label shows (viewer › Stage › Hover label): `bottom-right` (default, above the toolbar), `top-right`
+   * (below the band), `cursor` (beside the pointer), `auto` (the bottom right, beside the pointer on a small stage).
+   */
+  readonly hoverLabel?: HoverLabelPlace;
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
   readonly stagePane?: {
     readonly open?: 'panel' | 'floating';
     readonly floating?: { readonly width: number; readonly height: number; readonly inset: number };
   };
+}
+
+/** Where the hover label shows (`StructViewerSpec.hoverLabel`). */
+export type HoverLabelPlace = 'bottom-right' | 'top-right' | 'cursor' | 'auto';
+
+/** The stage's placement for a hover label place (`@molstar/ui`'s names: its bottom right is `corner`). */
+export function hoverPlacement(place: HoverLabelPlace | undefined): HoverPlacement {
+  return place === undefined || place === 'bottom-right' ? 'corner' : place;
 }
 
 /** The stage pane's floating box by default: a square plot at the stage's top right, 12 px in (viewer › Layout). */
@@ -187,6 +201,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },
     selection: { summary: { namedStructures: 3 }, oneOpen: true, superposeReference: 'first' },
     restoreMs: 8000,
+    hoverLabel: 'bottom-right',
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
   };
 }

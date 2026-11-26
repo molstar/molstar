@@ -81,8 +81,9 @@ desktop, something loaded                                         rail (the righ
 - **Pages**: the full main area, opaque, for what needs room: the state tree (expert).
 - **Over the canvas** (the stage's chrome only): bottom left the status column, bottom right the toolbar, the stage's
   bottom row shared by the selection bar and the trajectory's chip (one slot each, side by side, the newest nearest the
-  toolbar), the top left the playback bar (a story's steps, a trajectory's frames; below), the hover label in the top
-  right corner or beside the pointer, the glass mark when empty (F-SHELL-1, F-SHELL-11, F-SHELL-13).
+  toolbar), the top left the playback bar (a story's steps, a trajectory's frames; below), the hover label in the bottom
+  right corner above the toolbar (v5's; the default), the top right corner or beside the pointer
+  (`viewerSpec.hoverLabel`), the glass mark when empty (F-SHELL-1, F-SHELL-11, F-SHELL-13).
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task
   (F-SHELL-12).
 
@@ -959,6 +960,7 @@ stories for the layout.
 | `config.particles.playback` | loop, 5 s per pass | as a trajectory's (F-TRAJ-2) | any mode and seconds |
 | `viewerSpec.settings.debounceMs` | 150 ms | a settings edit is one step, not one per keystroke | any |
 | `config.snapshot.playDelayMs` | 1,500 ms | a story reads at that pace (F-SNAP-3) | per list or per snapshot; per call (`snapshot.play`) |
+| `viewerSpec.hoverLabel` | `bottom-right`: above the toolbar's pill, never covering it (v5's) | the author: "bottom right the default, cursor optional"; a corner label never sits on what is hovered | `top-right` (below the band), `cursor` (beside the pointer, never under it, kept inside the stage), `auto` (beside the pointer on a small stage) |
 | `viewerSpec.playback.place` | `auto`: the Story card's step row while the card is open, else the stage's top-left corner | the step buttons beside the text they step; the canvas clear while reading; a closed card still playable; one bar at a time | `card` (the card only), `stage` (the corner only), `off` (a host's own) |
 | `viewerSpec.playback.expanded` | off: the scrubber folded behind the animation's control (the person's choice kept per viewer in `layout`, `playback.expanded`); a one-step story unfolded | most read step by step; a corner over the canvas covers little | on |
 | `viewerSpec.playback.layout` | `full`; `compact` under `layout.compactBelowPx` | every part where there is room | `compact` always |

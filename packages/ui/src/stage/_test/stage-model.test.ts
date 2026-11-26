@@ -147,6 +147,8 @@ describe('StageModel', () => {
     // Chosen, it stays whatever the size.
     stage.setHoverPlacement('corner');
     expect(stage.hoverAt.value).toBe('corner');
+    stage.setHoverPlacement('top-right');
+    expect(stage.hoverAt.value).toBe('top-right');
     stage.dispose();
   });
 

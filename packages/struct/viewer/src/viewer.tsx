@@ -35,6 +35,7 @@ import {
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
   DefaultViewerLayout,
+  hoverPlacement,
   type StructViewContext,
   type StructViewerSpec,
   type UiTheme,
@@ -119,6 +120,7 @@ export async function createStructViewer(
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,
       compactWidth: spec.layout?.cornerRowBelowPx ?? DefaultViewerLayout.cornerRowBelowPx,
+      hoverPlacement: hoverPlacement(spec.hoverLabel),
     });
     undo.push(() => stage.dispose());
     const run = (id: string, args: object = {}) =>

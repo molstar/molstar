@@ -40,6 +40,13 @@
   width: max-content;
 }
 
+/* At the top right, below the band (the design's corner): its offset parent is the stage's chrome layer. */
+.top {
+  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-stage-edge, var(--msui-space-2)));
+  right: var(--msui-stage-edge, var(--msui-space-2));
+  width: max-content;
+}
+
 /* The lines, at most `--msui-hover-label-height` tall: past it the label is cut and fades over its last lines (it takes
    no pointer, so it cannot scroll). The fade is placed from the top: a shorter label is never faded, with no measuring.
    On the body, not the label: a mask on the label would clip its edge and shadow. */
