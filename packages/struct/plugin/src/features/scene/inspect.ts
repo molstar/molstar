@@ -62,7 +62,11 @@ export class SceneInspectedModel {
       return;
     }
     const cell = this.engine.state.data.cells.get(node.id);
-    this.#value.set({ node, params: cell?.transform.params as object | undefined, definition: cell?.params?.definition });
+    this.#value.set({
+      node,
+      params: cell?.transform.params as object | undefined,
+      definition: cell?.params?.definition,
+    });
   }
 
   dispose() {
