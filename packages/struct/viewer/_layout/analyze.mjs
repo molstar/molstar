@@ -323,7 +323,13 @@ export function analyzeLayout(options) {
         const c = r.querySelector(':scope > .msui-params-params-form-control');
         return l && c && visible(c) && l.getBoundingClientRect().top + 4 < c.getBoundingClientRect().top;
       });
-      if (stacked) continue;
+      if (stacked) {
+        // only a form really under the narrow width (220 px inside its padding) stacks: a wider one stacked is broken
+        // (a subgrid laid out alone, a container query on the wrong box)
+        const width = form.getBoundingClientRect().width;
+        if (width >= 236) report('columns', form, `its labels over their values at ${Math.round(width)} px`);
+        continue;
+      }
       const x = Math.round(control.getBoundingClientRect().left);
       if (![...columns.keys()].some((k) => Math.abs(k - x) <= tol)) columns.set(x, control);
     }

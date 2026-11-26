@@ -48,6 +48,12 @@ describe('FormGroup', () => {
     const at = css.indexOf('.msui-params-params-form-group {');
     const rule = css.slice(at, css.indexOf('\n}', at));
     expect(rule).toContain('grid-template-columns: fit-content(50%) minmax(0, 1fr)');
-    expect(rule.replace(/\s+/g, ' ')).toContain('& > .msui-params-params-form-form { grid-template-columns: subgrid;');
+    const flat = rule.replace(/\s+/g, ' ');
+    // the group is the forms' size container; a form in it is none, or its subgrid would be laid out alone (Chrome:
+    // every label over its value)
+    expect(flat).toContain('container-type: inline-size');
+    const form = flat.slice(flat.indexOf('& > .msui-params-params-form-form {'));
+    expect(form).toContain('grid-template-columns: subgrid');
+    expect(form).toContain('container-type: normal');
   });
 });

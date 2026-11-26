@@ -23,8 +23,11 @@
 }
 
 /* Forms of one section on one pair of columns (`FormGroup`): the form's own columns, sized by every form's labels; each
-   form a subgrid of them (its padding the inset as before), anything else across both. */
+   form a subgrid of them (its padding the inset as before), anything else across both. The group is the forms' size
+   container (their labels' `cqi`, the narrow form's queries): a form that is one stays out of its parent's grid, so its
+   own containment is dropped here, or its subgrid would be laid out alone and stack every label over its value. */
 .group {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   column-gap: var(--msui-space-3);
@@ -36,6 +39,7 @@
   }
 
   & > .form {
+    container-type: normal;
     grid-template-columns: subgrid;
   }
 }

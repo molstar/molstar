@@ -70,6 +70,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   min-width: 0;
   display: grid;
+  container-type: inline-size;
 
   & > * {
     grid-column: 1 / -1;
@@ -77,6 +78,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
   & > .msui-params-params-form-form {
     grid-template-columns: subgrid;
+    container-type: normal;
   }
 }
 

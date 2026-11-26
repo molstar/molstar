@@ -69,10 +69,32 @@ const mime = {
   '.wasm': 'application/wasm',
 };
 
+/** `@molstar/ui`'s sources, for the fixtures that lay out its real CSS. */
+const UiSrc = path.join(root, 'packages/ui/src');
+
+/**
+ * The CSS a fixture asks for as `/ui-css/<path under ui's src>`: `foundations.css` as it is, a CSS module's generated
+ * text (`_generated/<name>.module.css.ts`, its class names as the components write them), so a fixture lays out the
+ * components' real rules.
+ */
+async function uiCss(rel) {
+  const file = path.resolve(UiSrc, rel);
+  if (!file.startsWith(UiSrc + path.sep)) throw new Error('outside ui');
+  const text = await fs.promises.readFile(file, 'utf8');
+  if (!file.endsWith('.ts')) return text;
+  const at = text.indexOf('`', text.lastIndexOf('defineStyles('));
+  return text
+    .slice(at + 1, text.lastIndexOf('`'))
+    .replace(/\\`/g, '`')
+    .replace(/\\\\/g, '\\');
+}
+
 function serve(dir) {
   const server = http.createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (pathname.startsWith('/ui-css/'))
+        return res.writeHead(200, { 'content-type': 'text/css' }).end(await uiCss(pathname.slice('/ui-css/'.length)));
       const resolved = path.resolve(dir, `.${pathname}`);
       if (resolved !== dir && !resolved.startsWith(dir + path.sep)) return res.writeHead(403).end();
       const stat = await fs.promises.stat(resolved);
@@ -204,6 +226,7 @@ async function checkFixtures(browser) {
     .readdirSync(dir)
     .filter((f) => f.endsWith('.html'))
     .sort()) {
+    // `<rule>.<fail|pass>[.<case>].html`
     const [rule, kind] = file.split('.');
     const findings = await measure(page, `${origin}/${file}`, 390);
     count++;
