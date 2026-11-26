@@ -118,7 +118,8 @@ describe("v5's screenshot (packages/plugin/core/src/util/viewport-screenshot.ts)
     expect(m.request.value.crop).toEqual({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
     m.setCrop(undefined);
     expect(m.request.value.crop).toBeUndefined();
-    expect(await m.copy()).toMatch(/Download instead/);
+    // Copy, as Download, runs the image path: no view in Node (export-preview.test.ts copies over a stand-in view)
+    await expect(m.copy()).rejects.toThrow('No view is attached');
     // Download runs export.image: no view in Node, refused with the reason the footer shows
     await expect(m.download()).rejects.toThrow('No view is attached');
   });

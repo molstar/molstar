@@ -134,9 +134,10 @@ describe('the image’s options (viewer › Export › Image)', () => {
     });
   });
 
-  it('Copy without a clipboard for images says to download instead', async () => {
+  it('Copy with no view: refused with the reason (the image path’s); nothing shown to copy by hand', async () => {
     const m = new ExportImageModel(plugin, ports);
-    expect(await m.copy()).toBe('No clipboard for images here: Download instead');
+    await expect(m.copy()).rejects.toThrow('No view is attached');
+    expect(m.copyFallback.value).toBeUndefined();
   });
 });
 

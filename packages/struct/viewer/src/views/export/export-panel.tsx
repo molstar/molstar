@@ -83,6 +83,20 @@ defineStyles(
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  ${R} [data-export-copy-fallback] {
+    display: grid;
+    gap: var(--msui-space-2);
+    justify-items: start;
+  }
+  ${R} [data-export-copy-fallback] img {
+    display: block;
+    max-width: calc(100% - 2 * var(--msui-inner));
+    margin-inline: var(--msui-inner);
+    border-radius: var(--msui-radius-md);
+  }
+  ${R} [data-export-copy-fallback] > button {
+    margin-inline-start: var(--msui-inner);
+  }
   ${R} [data-export-note] {
     margin: 0;
     padding-inline: var(--msui-inner);
@@ -113,12 +127,19 @@ export function browserPorts(): ExportPorts {
     },
     ...(clip && ClipItem
       ? {
-          copyImage: (bytes: Uint8Array) =>
-            clip.write([new ClipItem({ 'image/png': new Blob([bytes as BlobPart], { type: 'image/png' }) })]),
+          // the item made now, in the gesture; its data a promise (Safari)
+          copyImage: (png: Promise<Blob>) => clip.write([new ClipItem({ 'image/png': png })]),
         }
       : {}),
     ...(clip ? { copyText: (text: string) => clip.writeText(text) } : {}),
   };
+}
+
+/** A PNG as a `data:` URL (no object URL to revoke: shown until dismissed). */
+function pngUrl(png: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(bin)}`;
 }
 
 /** A section's open state kept for the session (the shell's per view). */
@@ -232,6 +253,19 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
         />
       ) : null}
       <Preview model={model} image={image} />
+      <Show when={model.copyFallback}>
+        {(png) => (
+          <div data-export-copy-fallback="">
+            <p class="msui-muted" data-export-note="">
+              No clipboard for images here: copy the image by hand (right-click, Copy image), or Download.
+            </p>
+            <img src={pngUrl(png)} alt="The image to copy" />
+            <Button size="sm" onClick={() => model.copyFallback.set(undefined)}>
+              Done
+            </Button>
+          </div>
+        )}
+      </Show>
       <FormGroup>
         <ParamsForm form={model.form} />
       </FormGroup>

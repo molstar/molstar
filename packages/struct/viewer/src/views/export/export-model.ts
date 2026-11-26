@@ -24,8 +24,12 @@ import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
 /** What the view lends the models: saving a file, copying an image or text. */
 export interface ExportPorts {
   save(file: StructFile): Promise<void> | void;
-  /** Copies a PNG; none where the page has no clipboard for images ("Download instead"). */
-  copyImage?(bytes: Uint8Array): Promise<void>;
+  /**
+   * Copies a PNG given as a promise: the clipboard's item is made at once, inside the person's gesture (Safari takes a
+   * write only there, its data a promise); none where the page has no clipboard for images (the image shown to copy by
+   * hand instead, EC-192).
+   */
+  copyImage?(png: Promise<Blob>): Promise<void>;
   copyText?(text: string): Promise<void>;
 }
 
@@ -199,6 +203,8 @@ export class ExportImageModel {
   readonly #blocked = new State<string | undefined>(undefined);
   /** The preview's state: the plugin's export model's (`idle`, `rendering`, `settled`, `stale`). */
   readonly preview: ReadonlyState<ExportPreview>;
+  /** The PNG to copy by hand where the clipboard takes no image (v5's fallback, EC-192); none once dismissed. */
+  readonly copyFallback = new State<Uint8Array | undefined>(undefined);
   /** The preview's last picture (raw RGBA at the preview's size). */
   readonly previewImage = new State<PreviewImage | undefined>(undefined);
   /** Auto-crop's box, claimed only once the preview settled (EC-195); none meanwhile. */
@@ -478,12 +484,24 @@ export class ExportImageModel {
     return `Saved ${name}`;
   }
 
-  /** Copies the image as PNG (the clipboard's format); without a clipboard, says to download instead. */
-  async copy(): Promise<string> {
-    if (!this.ports.copyImage) return 'No clipboard for images here: Download instead';
-    const bytes = await this.render({ ...this.request.value, format: 'png' });
-    await this.ports.copyImage(bytes);
-    return 'Copied the image';
+  /**
+   * Copies the image as PNG (the clipboard's format): the port's item is made before anything is awaited (the person's
+   * gesture still open: Safari), with the render as its promise. Without a clipboard for images, or when the write is
+   * refused, the PNG is shown to copy by hand (`copyFallback`, v5's; EC-192).
+   */
+  copy(): Promise<string> {
+    const png = this.render({ ...this.request.value, format: 'png' });
+    const byHand = (bytes: Uint8Array) => {
+      this.copyFallback.set(bytes);
+      return 'No clipboard for images here: copy the image shown, or Download';
+    };
+    if (!this.ports.copyImage) return png.then(byHand);
+    const blob = png.then((b) => new Blob([b as BlobPart], { type: 'image/png' }));
+    return this.ports.copyImage(blob).then(
+      () => 'Copied the image',
+      // refused (no permission, not focused): the image by hand, when it rendered
+      () => png.then(byHand),
+    );
   }
 }
 

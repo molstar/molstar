@@ -572,8 +572,9 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where shown (back and
   forth keeps the pixels); Format and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`;
   Name, the file's); the footer (ui's `ActionFooter`: the output line as its info, Copy as its second action, Download
-  greyed with `export.image`'s refusal or its dry run's). Copy renders PNG to the clipboard port, else "Download
-  instead". What an action did goes to the status line.
+  greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at once, in the gesture, its
+  PNG a promise (Safari takes a write only there); without a clipboard for images, or the write refused, the PNG is
+  shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera); Copy MVS camera, Save viewport (`camera.snapshot` as
   JSON), Load viewport (ui's file field; `camera.set`).
 - **Session & state**: Name, Include (`session.save`'s levels), Save session (`form: 'archive'`) and Save state
@@ -582,8 +583,8 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.
-- **Ports** (`ExportPorts`): `save(file)` (the page's download), `copyImage`, `copyText` (the clipboard where it takes
-  them); a test passes its own.
+- **Ports** (`ExportPorts`): `save(file)` (the page's download), `copyImage(png: Promise<Blob>)`, `copyText` (the
+  clipboard where it takes them); a test passes its own.
 
 ## Ports
 

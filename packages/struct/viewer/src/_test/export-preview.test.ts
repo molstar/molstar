@@ -148,3 +148,43 @@ describe('the image’s block is live', () => {
     }
   });
 });
+
+describe('Copy (Safari’s clipboard; EC-192 without one)', () => {
+  const isPng = (b: Uint8Array) => [...b.subarray(1, 4)].join() === [0x50, 0x4e, 0x47].join();
+
+  it('the clipboard’s item is made at once, its PNG a promise (Safari takes a write only in the gesture)', async () => {
+    const given: Promise<Blob>[] = [];
+    const m = new ExportImageModel(plugin, {
+      save: () => {},
+      copyImage: (png) => {
+        given.push(png);
+        return png.then(() => {});
+      },
+    });
+    const done = m.copy();
+    // before anything was awaited: the port has its promise
+    expect(given).toHaveLength(1);
+    expect(given[0]).toBeInstanceOf(Promise);
+    expect(await done).toBe('Copied the image');
+    const blob = await given[0];
+    expect(blob.type).toBe('image/png');
+    expect(isPng(new Uint8Array(await blob.arrayBuffer()))).toBe(true);
+    expect(m.copyFallback.value).toBeUndefined();
+    m.dispose();
+  });
+
+  it('no clipboard for images, or the write refused: the PNG shown to copy by hand (v5’s), Done dismisses it', async () => {
+    const none = new ExportImageModel(plugin, { save: () => {} });
+    expect(await none.copy()).toBe('No clipboard for images here: copy the image shown, or Download');
+    expect(isPng(none.copyFallback.value!)).toBe(true);
+    none.copyFallback.set(undefined);
+    const refused = new ExportImageModel(plugin, {
+      save: () => {},
+      copyImage: () => Promise.reject(new DOMException('Document is not focused', 'NotAllowedError')),
+    });
+    expect(await refused.copy()).toMatch(/^No clipboard for images here/);
+    expect(isPng(refused.copyFallback.value!)).toBe(true);
+    none.dispose();
+    refused.dispose();
+  });
+});
