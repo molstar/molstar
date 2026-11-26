@@ -12,8 +12,8 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 2 lanes at once, a review the short third (loop.md). Resumed after a pause.
 
-1. The quality pass (the author, 2026-11-26): LOOKS merged; LAYERS in its fix round, then merge; then
-   QA-LAYOUT and QA-FIDELITY as the two lanes; new feature lanes wait. After: FOCUS, CLIPPING and SUPERPOSE (each its
+1. The quality pass (the author, 2026-11-26): LOOKS merged; QA-FIDELITY running; LAYERS in its fix round, then
+   merge, then QA-LAYOUT (both change ui's strips); new feature lanes wait. After: FOCUS, CLIPPING and SUPERPOSE (each its
    own section file), MOVE after CLIPPING, then HIST-LOG and SETTINGS, under the new gates (loop.md).
 2. Then HELP and SNAPSHOTS (with G1-7's
    `models.session.summary`); EXPORT and SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
