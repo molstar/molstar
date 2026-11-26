@@ -20,6 +20,8 @@ afterEach(() => {
 
 describe('ReorderGrip', () => {
   it('a grip, named; ArrowUp and ArrowDown step its row, the focus follows to the row it moved to; an end stays', async () => {
+    // another file's lists may have made the region: start without it
+    document.querySelector('[data-reorder-live]')?.remove();
     const box = document.createElement('div');
     document.body.append(box);
     const steps: number[] = [];
@@ -47,12 +49,25 @@ describe('ReorderGrip', () => {
     const grip = (id: string) => box.querySelector<HTMLElement>(`[data-id="${id}"] [data-grip]`)!;
     expect(grip('1').getAttribute('aria-label')).toBe('Move 1');
     expect(grip('1').tagName).toBe('BUTTON');
+    // its keys, said to assistive tech
+    expect(grip('1').getAttribute('aria-keyshortcuts')).toBe('ArrowUp ArrowDown');
+    const live = document.querySelector<HTMLElement>('[data-reorder-live]')!;
+    expect(live.getAttribute('role')).toBe('status');
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent).toBe('');
     grip('1').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     await Promise.resolve();
     expect(steps).toEqual([-1]);
     expect(document.activeElement).toBe(grip('0'));
+    // where the row went: the row with id 0 is the first of three
+    expect(live.textContent).toBe('1 of 3');
     grip('0').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     await Promise.resolve();
     expect(steps).toEqual([-1]);
+    // an end: nothing moved, nothing said
+    expect(live.textContent).toBe('1 of 3');
+    grip('0').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    await Promise.resolve();
+    expect(live.textContent).toBe('2 of 3');
   });
 });

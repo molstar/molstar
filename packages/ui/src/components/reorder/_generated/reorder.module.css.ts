@@ -10,6 +10,7 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'grip': 'msui-reorder-grip',
+  'live': 'msui-reorder-live',
 } as const;
 
 defineStyles('components/reorder/reorder.module.css', `@layer msui.components {
@@ -32,6 +33,15 @@ defineStyles('components/reorder/reorder.module.css', `@layer msui.components {
     outline: var(--msui-picked-ring);
     outline-offset: var(--msui-picked-offset);
   }
+}
+
+.msui-reorder-live {
+  clip-path: inset(50%);
+  white-space: nowrap;
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
 }
 }
 `);
