@@ -768,6 +768,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.view.attach-failed`              | error     | The canvas could not be attached                                        | `attachCanvas`: the engine refused the canvas                                                                                  |
 | `struct.plugin.disposed`                 | failed    | The plugin is disposed                                                  | a run after `dispose`                                                                                                          |
 | `struct.plugin.settle-timeout`           | error     | Not settled after {ms} ms: {pending}                                    | `settle` past its timeout, naming what is pending                                                                              |
+| `struct.plugin.clock-paused`             | issue     | The clock draws no frames (a hidden page): settle does not wait for them | `settle` with a frame asked for on a paused clock: told once per pause                                                         |
 | `struct.command.effect`                  | issue     | "{id}" is a {effect} command but changed the document                   | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes                                |
 | `struct.command.needs-missing`           | blocked   | "{id}" needs {needs}                                                    | a need of the command is not composed (`data`: the needs)                                                                      |
 | `struct.history.nothing-to-undo`         | blocked   | Nothing to undo                                                         | `history.undo` with no step                                                                                                    |
@@ -1009,6 +1010,9 @@ quiescence signal, so each source is listed:
   each pending kind and label, the list on `error.pending`; `resolve` returns `{ settled: false, pending }`).
 - Sources with a change signal wake the wait; the rest are read again every `pollMs` (4). Settle waits on real timers;
   under fake timers its timeout message says so.
+- **A paused clock** (`StructClock.paused`, read live: a hidden page, whose animation frames never come) holds no
+  frame: settle neither lists nor drives the frame and does not wait for it, so it resolves, and reports
+  `struct.plugin.clock-paused` once per pause (not once per settle). The DOM clock is paused while `document.hidden`.
 - An abort is checked before settle resolves, so an aborted signal never reads as settled.
 
 ## Performance

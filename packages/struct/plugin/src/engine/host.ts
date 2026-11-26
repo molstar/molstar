@@ -49,6 +49,8 @@ export interface EngineHostOptions {
   readonly clock?: StructClock;
   readonly finalize?: (spec: PluginSpec) => PluginSpec;
   readonly settle?: Partial<SettleConfig>;
+  /** Told once per pause when settle skips a frame because the clock is paused (plugin › Settle). */
+  readonly onClockPaused?: () => void;
   readonly views?: Partial<ViewsConfig>;
   /** The canvas's click slop (`config.interaction.clickSlopPx`), see `EngineBridgeOptions`. */
   readonly clickSlopPx?: EngineBridgeOptions['clickSlopPx'];
@@ -65,7 +67,7 @@ export async function createEngineHost(options: EngineHostOptions): Promise<Engi
   const bridge = new EngineBridge(engine, options.clickSlopPx ? { clickSlopPx: options.clickSlopPx } : {});
   const loop = new EngineLoop(engine, clock, bridge.canvas);
   const views = new EngineViews(engine, bridge, loop, { ...DefaultViewsConfig, ...options.views });
-  const sources = engineSettleSources(engine, bridge, loop, clock, settleConfig);
+  const sources = engineSettleSources(engine, bridge, loop, clock, settleConfig, options.onClockPaused);
   let disposed = false;
 
   return {

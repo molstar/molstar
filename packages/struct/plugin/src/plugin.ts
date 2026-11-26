@@ -268,6 +268,13 @@ export async function createStructPlugin(
       ...(options.clock ? { clock: options.clock } : {}),
       ...(spec.finalize ? { finalize: spec.finalize } : {}),
       settle: config.settle,
+      onClockPaused: () =>
+        log.report({
+          code: 'struct.plugin.clock-paused',
+          severity: 'info',
+          message: 'The clock draws no frames (a hidden page): settle does not wait for them',
+          source: 'plugin',
+        }),
       views: config.views,
       clickSlopPx: config.interaction.clickSlopPx,
     });

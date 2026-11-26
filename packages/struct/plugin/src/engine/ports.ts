@@ -18,6 +18,11 @@ export interface StructClock {
   now(): number;
   /** Asks for one frame; `fn` gets the frame's time. Returns the cancel. */
   requestFrame(fn: (time: number) => void): () => void;
+  /**
+   * The clock draws no frames now (a hidden page: its animation frames are paused). Read live; absent means never.
+   * Settle does not wait for a frame on a paused clock (plugin › Settle).
+   */
+  readonly paused?: boolean;
 }
 
 /** The default clock: frames run when stepped (a test, an exporter) or when a view asks (`settle({ frames })`). */

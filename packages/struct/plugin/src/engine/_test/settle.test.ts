@@ -19,6 +19,8 @@ import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streami
 import { PluginCommands } from '@molstar/plugin/commands';
 import { PluginSpec } from '@molstar/plugin/spec';
 import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
+import type { EngineLoop } from '../loop.js';
+import type { StructClock } from '../ports.js';
 import { createEngineHost, type EngineHost } from '../host.js';
 import { collectPending, engineSettleSources, type PendingWork, type SettleSource, settleSources } from '../settle.js';
 import { load1cbs, MinimalParts } from './fixture.js';
@@ -240,6 +242,33 @@ describe('settle: options', () => {
     ]);
     setTimeout(() => (busy = false), 5);
     expect(await settleSources([extra])).toEqual({ settled: true, pending: [] });
+  });
+});
+
+describe('settle: a clock that draws no frames', () => {
+  // a page whose frames never come (hidden): the clock is paused and never ticks (plugin › Settle)
+  const stalled = (paused: boolean): StructClock => ({ now: () => 0, requestFrame: () => () => {}, paused });
+  const busyLoop = { hasWork: true, requestFrame() {} } as unknown as EngineLoop;
+
+  it('settles without waiting for the frame and reports the paused clock once', async () => {
+    let told = 0;
+    const sources = engineSettleSources(host.engine, host.bridge, busyLoop, stalled(true), undefined, () => told++);
+    expect(collectPending(sources, true).filter((p) => p.kind === 'frame')).toEqual([]);
+    for (let i = 0; i < 3; i++)
+      expect(await settleSources(sources, { timeoutMs: 1000 })).toEqual({ settled: true, pending: [] });
+    expect(told).toBe(1);
+  });
+
+  it('a running clock still waits for its frame, and tells again after a pause ends', () => {
+    let told = 0;
+    const clock = { ...stalled(true) } as { paused: boolean } & StructClock;
+    const sources = engineSettleSources(host.engine, host.bridge, busyLoop, clock, undefined, () => told++);
+    collectPending(sources, true);
+    clock.paused = false;
+    expect(collectPending(sources, true)).toContainEqual({ kind: 'frame', label: 'a frame asked for' });
+    clock.paused = true;
+    collectPending(sources, true);
+    expect(told).toBe(2);
   });
 });
 
