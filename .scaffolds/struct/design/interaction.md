@@ -238,7 +238,7 @@ the hover and highlight channels, and on touch the label after a press and hold.
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `config.interaction.granularity.hover` | residue | what a person reads first | any level |
+| `config.interaction.granularity.hover` | residue; the toolbar's picking level (the selection's) when composed, as v5's one level (the author, 2026-11-26: "even though i select chain granularity, it still only highlights residue") | what a person reads first; the highlight shows what a click takes | any level |
 | `config.interaction.granularity.select` | residue | the unit people select | any level |
 | `config.interaction.granularity.measure` | element | measurements are between atoms | — |
 | `config.interaction.granularity.focus` | residue | focus surroundings are residues | any level |

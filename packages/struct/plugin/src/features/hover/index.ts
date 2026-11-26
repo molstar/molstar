@@ -25,7 +25,7 @@ import { LabelRegistry } from '../../models/hover-labels.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { engineGranularity } from '../../selection/pick.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
-import type { Target, TargetInput } from '../../selection/types.js';
+import type { Granularity, Target, TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { CoreLabels, engineLabels } from './labels.js';
 
@@ -308,7 +308,11 @@ export const Hover: StructFeature = {
       engine: ctx.engine,
       targets: ctx.targets as StructTargetReader,
       labels,
-      granularity: () => config.granularity.hover,
+      // the picking level is one, as v5's: the selection's (the toolbar's) when composed, else the hover's own
+      // (plugin › Interaction › Granularity); read a move, a field read
+      granularity: () =>
+        (ctx.models as { selection?: { granularity: { value: Granularity } } }).selection?.granularity.value ??
+        config.granularity.hover,
       numbering: ctx.config.targets.numbering,
       viewId: ctx.config.views.defaultId,
     });
