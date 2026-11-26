@@ -34,7 +34,7 @@ import {
   readerOf,
   type Source,
 } from '../../load/pipeline.js';
-import type { LoadResult, RegisteredFormat } from '../../load/types.js';
+import type { LoadResult } from '../../load/types.js';
 import {
   Changed,
   cellOf,
