@@ -45,3 +45,11 @@
   `F1-model_v4`: a new version or fragment does not load); the MolViewSpec runtime's own chunk pulls shared modules'
   exports into the minimal entry (esbuild's splitting, about 4.5 kB gzipped: the minimal +127.7 kB with HOVER, over a
   +120 kB bound); a lazy part's formats marked `loaded` by the extension host (`FormatRegistry.markLoaded`).
+- **Tools followups (TOOLS)**: a failed cell's retry (`state.update { force: true }`) removes and adds the cell back in
+  one transient tree, since the builder's `setParams` skips equal params: a `retry(ref)` on `StateBuilder` would be the
+  engine's own (an engine change, the author's word); the cut math (`placeCut`, `reshape`, twist) is Prism's and
+  Struct\*'s, a copy in each: it belongs in `@molstar/core/util/clip` (ask before changing a public API); a cut's
+  drawing (`clipping.show-cut`) is a `shape` node in the scene (the shape kind has no tags to skip it by); `move.start`
+  takes `volume` and `particles` nodes whose `*.transform` commands the volume and particles features bring;
+  `superposition.by-database` is unproven on a positive path (no example file has a SIFTS mapping); after `history.undo`
+  of `component.rename` the scene node's label stays stale (found by the state tree's tests, the scene's).
