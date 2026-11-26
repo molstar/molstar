@@ -146,8 +146,19 @@ describe('a press outside the menu', () => {
 
   it('a click on the canvas closes it and runs nothing; a drag on the canvas leaves it', async () => {
     openMenu();
-    // a drag's press reaches the canvas (the camera turns); the menu stays
-    canvasBox().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    // a drag (press, moves, release) reaches the canvas (the camera turns); the menu stays
+    const box = canvasBox();
+    for (const [type, x] of [
+      ['pointerdown', 10],
+      ['pointermove', 30],
+      ['pointermove', 60],
+      ['pointerup', 60],
+    ] as const) {
+      const e = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 10 });
+      box.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+    }
+    await microtasks();
     flush();
     expect(dialog()).toBeTruthy();
     // a click on nothing would reset the camera; on an atom focus it: the canvas's click while the menu is open is
