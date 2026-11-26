@@ -54,6 +54,8 @@ export interface ParticleListInfo {
   readonly representations: readonly Ref[];
   /** Absent for a list without frames. */
   readonly frames?: { readonly index: number; readonly count: number; readonly playing: boolean };
+  /** Read by tiles (a tiles view under it): what the tiles behavior follows the camera for. */
+  readonly tiled: boolean;
 }
 
 /** The readers' transformers by the format they read. */
@@ -81,7 +83,7 @@ interface ListLike {
   readonly targetMapping?: ReadonlyMap<number, { readonly kind: string }>;
 }
 
-type Facts = Omit<ParticleListInfo, 'ref' | 'label' | 'format' | 'representations' | 'frames'>;
+type Facts = Omit<ParticleListInfo, 'ref' | 'label' | 'format' | 'representations' | 'frames' | 'tiled'>;
 
 /** A list's facts (plugin › Particles, Facts): from what the list holds, no pass over its particles. */
 export function listFacts(list: ListLike): Facts {
@@ -163,6 +165,7 @@ export class ParticlesModel {
         ...facts,
         representations,
         ...(frames ? { frames: { ...frames, playing: this.playing() === ref } } : {}),
+        tiled: hasTilesView(state, ref),
       });
     }
     return out;
@@ -204,6 +207,16 @@ export function framesOf(engine: PluginContext, ref: Ref): { index: number; coun
     | undefined;
   const index = (cell.transform.params as { frameIndex?: number }).frameIndex ?? 0;
   return { index, count: trajectory?.frameCount ?? 1 };
+}
+
+/** Whether a tiles view is the list or under it. */
+function hasTilesView(state: PluginContext['state']['data'], ref: Ref): boolean {
+  if (state.cells.get(ref)?.transform.transformer.id === EngineTransformers.particlesTilesView) return true;
+  let found = false;
+  state.tree.children.get(ref)?.forEach((c) => {
+    if (!found) found = hasTilesView(state, c);
+  });
+  return found;
 }
 
 /** The particle representations under a list, through its decorators (targets, a transform). */

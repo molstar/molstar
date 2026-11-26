@@ -11,6 +11,7 @@ import type { StructPluginInternals } from '../../../plugin.js';
 import { type ManualClock, manualClock, testStructPlugin } from '../../../testing.js';
 import { Trajectory } from '../../trajectory/index.js';
 import { Particles } from '../index.js';
+import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/plugin/state/transforms/particles/tiles';
 
 // Particle lists on the two smallest fixtures (5 spheres over 5 frames; 300 picks), one plugin for the file, reset by
 // `session.clear` (plugin › Testing). Run on its own (the particle suites' memory rule): by path, one worker.
@@ -161,14 +162,27 @@ describe('the list commands', () => {
     expect(again).toMatchObject({ ok: true, result: { changed: false } });
   });
 
-  it('tiles follow the camera: the behavior is on; a camera move runs one `stream-tiles`, nothing to stream here', async () => {
-    const info = p.behaviors.list().find((b) => b.id === 'particles.behavior.tiles-follow-camera');
-    expect(info).toMatchObject({ state: 'on', owner: 'particles' });
-    await loadStar();
+  it('tiles follow the camera only for a tiled list: a move with none runs nothing; a tiled one streams', async () => {
+    const last = () => p.behaviors.list().find((b) => b.id === 'particles.behavior.tiles-follow-camera')?.last;
+    expect(p.behaviors.list().find((b) => b.id === 'particles.behavior.tiles-follow-camera')).toMatchObject({
+      state: 'on',
+      owner: 'particles',
+    });
+    const ref = listIn(await loadStar());
+    expect(row(ref).tiled).toBe(false);
+    const before = last();
     await value(p.api.camera.set({ camera: { radius: 123 } }));
     await p.settle();
-    const last = p.behaviors.list().find((b) => b.id === 'particles.behavior.tiles-follow-camera')?.last;
-    expect(last?.command).toBe('particles.stream-tiles');
+    expect(last()).toBe(before);
+    // tiles over the list (the engine's set and view): the next move streams
+    const engine = p.host.engine;
+    await engine.build().to(ref).apply(ParticleTileSetFromList, {}).apply(ParticleTilesView, {}).commit();
+    await p.settle();
+    expect(row(ref).tiled).toBe(true);
+    await value(p.api.camera.set({ camera: { radius: 77 } }));
+    await p.settle();
+    expect(last()?.command).toBe('particles.stream-tiles');
+    // no view attached: nothing to pick
     const r = await p.api.particles.streamTiles({});
     expect(r).toMatchObject({ ok: true, result: { changed: false } });
   });
