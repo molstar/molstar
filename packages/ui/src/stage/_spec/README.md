@@ -42,8 +42,13 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
 ## 2. The stage
 
 - **Layers**: the app's canvas box (`data-msui-stage-canvas`, `data-quiet` while quiet), then one chrome layer in the
-  canvas's ink: the band (`top`), the empty mark, `lead` (top left, below the band), the hover label, the bottom bar
-  (`status` | `chips` | `corner`), `overlays`. The stage's background is the canvas's color.
+  canvas's ink: the band (`top`), the empty mark, `lead` (top left, below the band), the hover label, the top-right
+  column (`topRight`), the bottom bar (`status` | `chips` | `corner`), `overlays`. The stage's background is the
+  canvas's color.
+- **The top-right column** (`topRight`, `data-msui-stage-top-right`): below the band and the edge, one column at the
+  right edge: the hover label first while it is at the top right, then the app's (legends), each its own width. Stacked,
+  never overlapping: what is under the label moves down while it shows, and up once it has faded (it leaves the flow
+  after the fade). Why: two things in one corner, each placed on its own, would cover each other.
 - **The bottom row's slots** (`row`, `StageModel.row`, `showInRow(id, shown)`): what the person works on that shares the
   bottom row (a selection bar, a trajectory's chip), one slot each, side by side before the corner's toolbar, in the
   order they came (the newest nearest the toolbar; shown again, last). Why: what comes never moves what is there, and
@@ -97,12 +102,13 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   (`shortHeight`) one: a small pane or a window, where a corner label would cover the middle of the canvas or be
   squeezed. The corner while the size is unknown (headless). **Corner**: the stage's bottom right, above the corner's
   toolbar (`--msui-hover-label-*` on the corner), its own width (the cell is as narrow as a folded toolbar); it does not
-  move. **Top right** (`top-right`): in the chrome layer, below the band (`--msui-stage-top-inset`) and the edge, its
-  own width; it does not move. **Cursor**: beside the pointer (`besidePointer`: right of and below it, on its other side
-  on an axis that would cross the stage's edge, then kept inside the stage; never under it while it fits), one read (the
-  layer's box, the label's size) and one write (two offsets as custom properties, from cached `px` strings) a frame, on
-  `frames`; the layer and its box are cached, read again after the stage resizes (`observeResize`), anything scrolls (a
-  capture listener on the document) or the pointer comes in; 0 B a move and its frame (`_test/hover-label.quick.ts`).
+  move. **Top right** (`top-right`): the first of the top-right column (§2), below the band (`--msui-stage-top-inset`)
+  and the edge, its own width; it does not move. **Cursor**: beside the pointer (`besidePointer`: right of and below it,
+  on its other side on an axis that would cross the stage's edge, then kept inside the stage; never under it while it
+  fits), one read (the layer's box, the label's size) and one write (two offsets as custom properties, from cached `px`
+  strings) a frame, on `frames`; the layer and its box are cached, read again after the stage resizes (`observeResize`),
+  anything scrolls (a capture listener on the document) or the pointer comes in; 0 B a move and its frame
+  (`_test/hover-label.quick.ts`).
 - It appears at once; an emptied label stays one frame (a fast move from one item to the next swaps its text in place,
   no blink), then fades out with its last text; a held button (a drag, a rotation) hides it at once; out of the
   accessibility tree while hidden. It shows only over the canvas and `data-msui-hover-source` (the band). Its listeners

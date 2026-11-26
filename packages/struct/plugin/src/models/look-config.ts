@@ -40,6 +40,8 @@ export interface LookConfig {
     readonly applyMode: 'keep-mine' | 'replace' | 'add';
     /** Pure presets preview (a dry run), under `config.preview.maxAtoms`. */
     readonly preview: boolean;
+    /** A preview's dry run and draw together; past it the preview is skipped with its reason, never drawn late. */
+    readonly previewBudgetMs: number;
     /** An app's data presets (saved presets it ships). */
     readonly saved: readonly SavedPresetData[];
     /** Ids left out of the catalog. */
@@ -96,6 +98,7 @@ export function DefaultLookConfig(): LookConfig {
       auto: { sizeThresholds: 'engine', gapRatio: 3, qualityTheme: true, qualityThemeName: 'plddt-confidence' },
       applyMode: 'keep-mine',
       preview: true,
+      previewBudgetMs: 200,
       saved: [],
       omit: [],
     },

@@ -95,11 +95,6 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
   return {
     id: 'look',
     title: 'Looks',
-    // the families Scene's Preset and Styles open the command menu at (viewer › Scene › Toolbar)
-    groups: [
-      { id: 'preset', title: 'Preset', icon: 'sparkles' },
-      { id: 'styles', title: 'Styles', icon: 'paintbrush' },
-    ],
     depends: ['scene', 'component', 'representation'],
     engine: { registry: [LookThemes] },
     models(ctx: StructFeatureContext) {

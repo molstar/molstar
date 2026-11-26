@@ -8,7 +8,8 @@
 
 // The default viewer's parts (viewer › Layout, Stage): the rail's tabs, the cards and the toolbar's buttons. The panels are
 // stand-ins that say what they are until their view lane replaces them in this list (Selection, …); Home is
-// `views/home/`'s, Scene `views/scene/`'s; the toolbar's buttons are the shell's and the stage's own, each a command.
+// `views/home/`'s, Scene `views/scene/`'s, the canvas settings card `views/looks/`'s; the toolbar's buttons are the
+// shell's and the stage's own, each a command.
 
 import { derive, State } from '@molstar/core/reactive';
 import { formatChord } from '@molstar/ui/commands/keys';
@@ -21,6 +22,7 @@ import type { Granularity } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution, StructViewContext } from './spec.js';
 import { HomeView } from './views/home/home-view.js';
+import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionView } from './views/selection/selection-view.js';
 import type { StructViewer } from './viewer.js';
@@ -134,9 +136,20 @@ export function DefaultParts(): PlaceContribution[] {
       id: 'core.card.canvas',
       label: 'Canvas settings',
       icon: 'sliders-horizontal',
-      view: standIn('The look of the canvas.'),
+      view: CanvasCardView,
     },
-    // the toolbar's pill: mode · camera, expand · canvas settings · more (viewer › Stage)
+    // the toolbar's pill: spin · mode · camera, expand · canvas settings · more (viewer › Stage)
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.spin',
+      label: 'Spin',
+      icon: 'rotate-3d',
+      group: 'spin',
+      command: 'camera.spin',
+      pressed: (v) =>
+        derive(v.plugin.models.settings.device, (d) => (d.animate as { name?: string } | undefined)?.name === 'spin'),
+      run: (v) => void v.run('camera.spin'),
+    },
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.mode',

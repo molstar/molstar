@@ -83,7 +83,12 @@ desktop, something loaded                                         rail (the righ
   bottom row shared by the selection bar and the trajectory's chip (one slot each, side by side, the newest nearest the
   toolbar), the top left the playback bar (a story's steps, a trajectory's frames; below), the hover label in the bottom
   right corner above the toolbar (v5's; the default), the top right corner or beside the pointer
-  (`viewerSpec.hoverLabel`), the glass mark when empty (F-SHELL-1, F-SHELL-11, F-SHELL-13).
+  (`viewerSpec.hoverLabel`), the glass mark when empty (F-SHELL-1, F-SHELL-11, F-SHELL-13). The top right is one
+  stacked column (the stage's `topRight`): the hover label at `top-right` first, then the preview chip and the legends
+  (viewer › Looks); never overlapping. The legends show or hide by `view.legends` (the View group, the canvas menu,
+  the theme help's "Show on canvas"), kept in the settings; each folds to its title, per theme. Wherever a theme is
+  chosen its help shows its description and legend (v5's theme help). The floating stage pane opens in the first free corner (top right, then top
+  left, the bottom ones): not over the legends' corner while they show.
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task
   (F-SHELL-12).
 
@@ -140,7 +145,7 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
   instead of selecting, the measurement made as the points complete; Escape or the button ends it. An extension's tool
   uses the same place (extensions.md, "Tool mode").
 - **Menus on the canvas** (A5): right-click (a long press on touch) on an atom: the atom menu (ux-principles.md); on
-  empty canvas: the canvas menu (Reset camera, Back, Select all, Clear selection, Screenshot).
+  empty canvas: the canvas menu (Reset camera, Back, Select all, Clear selection, Hide (or Show) legends, Screenshot).
 - **Status column** (F-SHELL-11, F-LOG-2): the one place for results and failures (visual-language.md, B9): the latest
   message (fades after 4 s with its countdown, held while hovered; errors stay until dismissed; a click opens the Log at
   its problems), with its actions as buttons (Undo, Retry, Show: the Log), each running task past
@@ -347,14 +352,14 @@ commands `structure.*`, `component.*`, `representation.*`, `contents.*`, `volume
 ```
 
 **The structure menu** ("…" on a structure row): Preset (the preset registry, the menu's captions the presets' groups,
-each row with a painted thumbnail and its description; a pure preset previews on hover after the preset manager's browse
+each row with a schematic thumbnail (one per preset, presets.md) and its description; a pure preset previews on hover after the preset manager's browse
 delay, a wrapped one (an engine preset, presets.md, A3) shows its thumbnail and description only; one mode for every row,
-`keep-mine` by default, its toggle shown when the structure has the person's components; a preset with params applies
+`keep-mine` by default, its toggle always shown (a group's shared args are static); a preset with params applies
 at its defaults and its form opens in the inspector, with Apply again), the hierarchy presets as rows of their own (All
 models, Unit cell, …: they change what is built, not the look, so they are not in Preset), Assembly, Crystal symmetry,
 Stream density, extensions' offers, Save look as preset (its description lists what it keeps, as written), Reset
-transform, Remove (F-STRUCT-1, F-STRUCT-5). Saved presets are removed and exported in Settings › Storage. **Mock**:
-`Mocks/Presets`.
+transform, Remove (F-STRUCT-1, F-STRUCT-5). Saved presets are removed and exported in Settings › Storage. **Story**:
+`Viewer/Looks`.
 
 **Defaults**: empty: "Nothing loaded. Open Home or drop a file here." with the Home command; a search with no match:
 "Nothing matches 'xyz'." with Clear. Loading lazy contents: a Loading row in place (EC-36). Crowded: first eight

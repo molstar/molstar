@@ -57,4 +57,8 @@ export {
   type StructViewerMenuSpec,
 } from './views/menu/menu-model.js';
 export { CommandMenuLayer, loadCommandMenu } from './views/menu/menu-view.js';
-export { ColorByForm, DefaultMenuForms, FormColumns, ShowAsForm } from './views/menu/forms.js';
+export { DefaultMenuForms, FormColumns, ShowAsForm } from './views/menu/forms.js';
+export { ColorByForm, PaletteForm } from './views/looks/forms.js';
+export { CanvasCardModel, type CanvasCardSection } from './views/looks/canvas-card-model.js';
+export { CanvasCardView, loadCanvasCard } from './views/looks/canvas-card-view.js';
+export { type StructViewerLegendsSpec, StageLooks } from './views/looks/stage-looks.js';

@@ -386,12 +386,13 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
   subgroups then its commands. Rows show the category only while searching (the captions say it while browsing).
   **Searching**: a direct alias first, then matching groups, then commands at any depth, the matched letters marked.
 - **Rows** are 24px list rows (styles §4–5): the 12px icon in the slot at the inset (the head's 16px icon above it), the
-  title (a UI label, never cut), the meta (a path, a reason, a count: variable, it fades), the key as caps (`kbd` per
-  key in a `kbd`). A command's or a preset's `thumbnail` (a painted preset) takes the icon's slot at the slot's size, so
-  rows stay one height; its `description` is the meta when the row has no reason or path, and its tooltip and accessible
-  description (a preset's over its command's). Picking a blocked row says why above the list. Rows are made again when
-  the context changes, so a row's reason it cannot run follows the app while the menu is open; rows that stay the same
-  keep their objects (and their nodes), and the same rows are the same list.
+  title (a UI label, never cut), the meta (a path, a reason, a count, a description: variable, in its own cell, cut with
+  an ellipsis, whole in its title; never over the title), the key as caps (`kbd` per key in a `kbd`). A command's or a
+  preset's `thumbnail` (a painted preset) takes the icon's slot at the slot's size, so rows stay one height; its
+  `description` is the meta when the row has no reason or path, and its tooltip and accessible description (a preset's
+  over its command's). Picking a blocked row says why above the list. Rows are made again when the context changes, so a
+  row's reason it cannot run follows the app while the menu is open; rows that stay the same keep their objects (and
+  their nodes), and the same rows are the same list.
 - **The highlighted row** goes to `manager.browse` (§4.5): its count replaces its meta. A group's shared argument shows
   as toggles under the head.
 - **A screenful at a time**: rows render 24 at first, more as the list scrolls or the highlight passes them; a spacer

@@ -22,6 +22,7 @@ export { Focus } from './features/focus/index.js';
 export { Hover } from './features/hover/index.js';
 export { Keys } from './features/keys/index.js';
 export { Look } from './features/look/index.js';
+export { LookMenu } from './features/look/menu.js';
 export { Measurement } from './features/measurement/index.js';
 // Move is opt-in (F-MOVE-1): not in the default list, a host adds it beside Shape
 export { Move } from './features/move/index.js';
@@ -48,6 +49,15 @@ export { Session } from './session/index.js';
 export type { AudioModel, AudioPlayState } from './features/audio/index.js';
 export type { FocusOptions, StructFocusModel } from './features/focus/index.js';
 export type { MeasureKind, MeasureTool } from './features/measurement/index.js';
+export {
+  type PresetPreview,
+  PresetModes,
+  type QuickStyleId,
+  QuickStyles,
+  type StructLookMenuModel,
+  type ThemeLegend,
+  type WiggleMode,
+} from './features/look/menu.js';
 export {
   BandTracks,
   type LoadSvsArgs,

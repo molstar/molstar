@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Style layers are nodes over targets (plugin › Themes › Layers): a color, a transparency, a glow, a material or a
-// clipping exclusion over a target, without a component. The plugin owns them (kept on the structure's cell, in
+// Style layers are nodes over targets (plugin › Themes › Layers): a color, a transparency, a glow, a material, a
+// clipping exclusion or a wiggle over a target, without a component. The plugin owns them (kept on the structure's cell, in
 // order) and compiles them into the engine's layer cells, one per representation and kind, their targets resolved to
 // the representation's structure; a structure change re-resolves them (`LayerReresolution`).
 
@@ -20,6 +20,7 @@ import { EmissiveStructureRepresentation3DFromBundle } from '@molstar/plugin/sta
 import { OverpaintStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/overpaint';
 import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/substance';
 import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
+import { WiggleStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/wiggle';
 import type { Cmd } from '../../commands/table.js';
 import type { ScriptExpression } from '../../selection/types.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -77,6 +78,7 @@ const KindTransformers = {
   emissive: EmissiveStructureRepresentation3DFromBundle,
   substance: SubstanceStructureRepresentation3DFromBundle,
   clipping: ClippingStructureRepresentation3DFromBundle,
+  wiggle: WiggleStructureRepresentation3DFromBundle,
 } as const;
 
 /** The engine cells the plugin compiles its layers into: another writer's layer cells are left alone. */
@@ -94,6 +96,14 @@ export function normalizeValue(kind: StyleLayerKind, value: unknown): unknown {
       if (c === undefined) throw bad('a color');
       return c;
     }
+    case 'wiggle':
+      // v5's per-group wiggle from the uncertainty: `{ uncertainty: scale }`, compiled by its part (`LayerValueEntries`)
+      if ((value as { uncertainty?: unknown })?.uncertainty !== undefined) {
+        const u = (value as { uncertainty: unknown }).uncertainty;
+        if (typeof u !== 'number' || !(u >= 0 && u <= 1)) throw bad('an uncertainty scale from 0 to 1');
+        return { uncertainty: u };
+      }
+    // falls through: an amplitude, as a transparency's
     case 'transparency':
     case 'emissive':
       if (typeof value !== 'number' || !(value >= 0 && value <= 1)) throw bad('a number from 0 to 1');
@@ -111,6 +121,15 @@ export function normalizeValue(kind: StyleLayerKind, value: unknown): unknown {
   }
 }
 
+/**
+ * A value a layer kind compiles into several entries over the target's atoms (the uncertainty wiggle: a band per
+ * uncertainty level), registered by the part that brings it (the look menu's), so the minimal plugin carries none of
+ * it; without it such a layer compiles to nothing.
+ */
+export const LayerValueEntries: {
+  [K in StyleLayerKind]?: (value: unknown, loci: StructureElement.Loci) => readonly object[] | undefined;
+} = {};
+
 /** The engine's layer entry of one stored layer over `bundle`. */
 function entryOf(kind: StyleLayerKind, value: unknown, bundle: StructureElement.Bundle): object {
   const clear = isClear(value);
@@ -119,6 +138,7 @@ function entryOf(kind: StyleLayerKind, value: unknown, bundle: StructureElement.
       return { bundle, color: clear ? 0 : value, clear };
     case 'transparency':
     case 'emissive':
+    case 'wiggle':
       return { bundle, value: clear ? 0 : value };
     case 'substance':
       return {
@@ -172,6 +192,7 @@ export function compileLayers(
   const state = engine.state.data;
   const types = new Map<string, ComponentType>();
   const bundles = new Map<string, StructureElement.Bundle>();
+  const manyOf = new Map<string, readonly object[]>();
   let wrote = false;
   for (const { ref: repr, component } of representationCells(engine, structure)) {
     const cell = state.cells.get(repr);
@@ -197,6 +218,13 @@ export function compileLayers(
         }
         // the bundle is resolved on the structure's root: the same for every representation of it
         const key = `${layer.id}`;
+        const value = layer.value;
+        if (typeof value === 'object' && value !== null && kind !== 'substance') {
+          let many = manyOf.get(key);
+          if (!many) manyOf.set(key, (many = LayerValueEntries[kind]?.(value, lociOf(type, source.root)) ?? []));
+          entries.push(...many);
+          continue;
+        }
         let bundle = bundles.get(key);
         if (!bundle) {
           bundle = StructureElement.Bundle.fromLoci(lociOf(type, source.root));

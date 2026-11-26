@@ -148,6 +148,8 @@ export class CommandMenuModel {
     const group = request.group !== undefined && this.#shown(request.group) ? request.group : undefined;
     this.commands.close();
     this.#values = request.values;
+    // a family's rows run without a sentence: the menu's values give them its target (plugin › Commands › Menu)
+    this.#menu.setValues(request.values);
     this.#opened.set({
       direct: false,
       ...(group !== undefined ? { group } : {}),
@@ -161,6 +163,7 @@ export class CommandMenuModel {
   close(): void {
     if (!this.#opened.value) return;
     this.#values = undefined;
+    this.#menu.setValues(undefined);
     this.commands.close();
     this.#opened.set(undefined);
   }

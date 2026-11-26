@@ -59,6 +59,24 @@ export const ViewerCss = `@layer msui.components {
     position: absolute;
     inset: 0;
   }
+  [${ViewerRoot}] [data-struct-looks] {
+    display: grid;
+    justify-items: end;
+    gap: var(--msui-space-2);
+    max-width: 16rem;
+    pointer-events: none;
+  }
+  [${ViewerRoot}] [data-struct-legend],
+  [${ViewerRoot}] [data-struct-preview-chip] {
+    padding: var(--msui-space-2);
+    border-radius: var(--msui-radius-md);
+    background: var(--msui-surface-raised);
+    color: var(--msui-text);
+    box-shadow: var(--msui-shadow-float);
+  }
+  [${ViewerRoot}] [data-canvas-form-title] {
+    color: var(--msui-text-muted);
+  }
 }`;
 
 let defined = false;

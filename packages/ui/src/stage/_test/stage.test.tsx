@@ -22,6 +22,9 @@ import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 
+const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
+const hoverCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/hover-label.module.css.ts'), 'utf8');
+
 // The stage (stage §2): its layers and their pointer rules, the ink, the band's inset measured into the model, the
 // empty mark, and axe over its states.
 
@@ -67,6 +70,7 @@ function mount(
     status?: Child;
     chips?: Child;
     corner?: Child;
+    topRight?: Child;
     toolbarShown?: boolean | State<boolean>;
     emptyMark?: EmptyMark;
   } = () => ({}),
@@ -357,18 +361,38 @@ describe('Stage', () => {
     flush();
     expect(root.querySelector(`.${classes.corner} [data-placement]`)).toBeNull();
     expect(root.querySelector('[data-placement="cursor"]')).not.toBeNull();
-    // the top right: in the chrome layer (below the band), never in the bottom bar's corner
+    // the top right: the first of the top-right column (below the band), never in the bottom bar's corner
     stage.setHoverPlacement('top-right');
     flush();
     expect(root.querySelector('[data-placement="cursor"]')).toBeNull();
     const top = root.querySelector<HTMLElement>('[data-placement="top-right"]')!;
-    expect(top.parentElement!.classList.contains(classes.ink)).toBe(true);
+    expect(top.parentElement!.classList.contains(classes.topRight)).toBe(true);
     expect(root.querySelector(`.${classes.corner} [data-placement]`)).toBeNull();
+  });
+
+  it("the top right is one stacked column: the hover label's top-right place first, then the app's (never overlapping)", () => {
+    const stage = new StageModel({ empty: false, hoverPlacement: 'top-right' });
+    const { root } = mount(stage, () => ({ topRight: <p data-legend="">legend</p> }));
+    flush();
+    const column = root.querySelector<HTMLElement>('[data-msui-stage-top-right]')!;
+    expect([...column.children].map((c) => c.getAttribute('data-placement') ?? 'legend')).toEqual([
+      'top-right',
+      'legend',
+    ]);
+    // in a column's flow, not placed on its own: what is under the label moves down while it shows
+    expect(css).toMatch(/\.msui-stage-topRight \{[^}]*flex-direction: column/);
+    expect(hoverCss).toMatch(/\.msui-stage-hover-label-top \{[^}]*position: relative/);
+    // hidden, it leaves the flow after its fade (what is under it never sits under the fading label)
+    expect(hoverCss).toMatch(/\.msui-stage-hover-label-top\.msui-stage-hover-label-out \{[^}]*display: none/);
+    // the label elsewhere: the column holds the app's only
+    stage.setHoverPlacement('corner');
+    flush();
+    expect(column.children.length).toBe(1);
+    expect(column.querySelector('[data-legend]')).not.toBeNull();
   });
 });
 
 describe('the stage’s styles', () => {
-  const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
   const empty = readFileSync(path.resolve(import.meta.dirname, '../_generated/empty-stage.module.css.ts'), 'utf8');
 
   it('shows a hidden toolbar while the focus is in it (a keyboard user never works in an invisible one)', () => {

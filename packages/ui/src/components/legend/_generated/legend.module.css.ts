@@ -37,7 +37,15 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
 
 .msui-legend-title {
   color: var(--msui-text-muted);
+  font: inherit;
   font-weight: var(--msui-weight-strong);
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  align-self: start;
+  padding: 0;
 }
 
 .msui-legend-item {

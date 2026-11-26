@@ -194,6 +194,19 @@
   inset: 0;
 }
 
+/* The top right (stage §2): one column below the band, the hover label (`top-right`) first, then the app's (legends),
+   stacked: they never overlap. Each its own width, at the right edge. */
+.topRight {
+  position: absolute;
+  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-stage-edge, var(--msui-space-2)));
+  right: var(--msui-stage-edge, var(--msui-space-2));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--msui-space-2);
+  max-width: min(calc(70 * var(--msui-unit)), 60%);
+}
+
 /* A tool's hint over the canvas (stage §3.3): a raised pill at the top centre, below the band, its text whole (it
    wraps, never cut), an end button after it. In the canvas's ink: the overlay layer's theme. */
 .hint {

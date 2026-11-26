@@ -174,7 +174,9 @@ export function ChoiceList(props: {
               <span class={menu.rowTitle} data-current={c.current ? '' : undefined}>
                 {c.label}
               </span>
-              <span class={menu.rowMeta}>{c.detail ?? ''}</span>
+              <span class={menu.rowMeta} title={c.detail || undefined}>
+                {c.detail ?? ''}
+              </span>
               <span />
             </div>
           ) as HTMLElement;

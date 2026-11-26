@@ -32,6 +32,7 @@ import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import type { StructureSource } from './scene-source.js';
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
+import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -459,6 +460,16 @@ function NodeView(props: {
   );
   const typeLabel = derive(i.type, (t) => i.types.find((x) => x.value === t)?.label ?? t ?? '');
   const themes = derive(i.swatches, (s) => [s]);
+  // the chosen theme's help under the Color row (v5's theme help): its description and legend, with its params
+  const themeParams = i.form
+    ? derive(
+        i.form.values,
+        (v) => ((v as Record<string, unknown>).colorTheme as { params?: object } | undefined)?.params,
+      )
+    : undefined;
+  const help = derive([i.theme, themeParams ?? i.theme], (t, p) =>
+    themeHelp(ctx.plugin, t, scene.structureOf(n0.id), typeof p === 'object' ? p : undefined),
+  );
   const sectionCtx: ShellViewContext = Object.assign(Object.create(ctx) as ShellViewContext, { subject: node });
   const header = (
     <ViewRow
@@ -510,6 +521,7 @@ function NodeView(props: {
                 // the Uniform tile painted with its color; picked, a press opens its picker (ui's Swatches `color`)
                 color={{ value: i.uniform, onChange: (c) => i.setUniform(c) }}
               />
+              <ThemeHelp plugin={ctx.plugin} help={help} />
             </div>
           ) : (
             <span />

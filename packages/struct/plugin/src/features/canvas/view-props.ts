@@ -143,7 +143,12 @@ export function lookOfProps(props: Partial<Canvas3DProps>): CanvasLook {
 
 /** What of the device's settings the engine takes, applied to a view's canvas and its context. */
 export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undefined, d: DeviceSettings) {
-  context?.setProps({ pixelScale: d.pixelScale, resolutionMode: d.resolutionMode, pickScale: d.pickScale });
+  context?.setProps({
+    pixelScale: d.pixelScale,
+    resolutionMode: d.resolutionMode,
+    pickScale: d.pickScale,
+    transparency: d.transparency,
+  });
   const p = canvas3d.props;
   const stereo =
     (p.camera.stereo.name === 'on') === d.stereo
@@ -152,9 +157,11 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
         ? { name: 'on' as const, params: onDefaults((Canvas3DParams.camera as PD.Group<any>).params.stereo) as never }
         : { name: 'off' as const, params: {} };
   canvas3d.setProps({
-    camera: { ...p.camera, stereo },
-    multiSample: { ...p.multiSample, mode: d.antialiasing, sampleLevel: d.sampleCount },
-    illumination: { ...p.illumination, maxIterations: d.illuminationBudget },
-    trackball: { ...p.trackball, rotateSpeed: d.rotateSpeed, zoomSpeed: d.zoomSpeed },
+    camera: { ...p.camera, stereo, helper: { ...p.camera.helper, ...(d.cameraHelper as object) } },
+    multiSample: { ...p.multiSample, ...(d.multiSample as object) },
+    illumination: { ...p.illumination, maxIterations: d.illuminationBudget, ...(d.illuminationPace as object) },
+    trackball: { ...p.trackball, rotateSpeed: d.rotateSpeed, zoomSpeed: d.zoomSpeed, animate: d.animate as never },
+    hiZ: { ...p.hiZ, ...(d.hiZ as object) },
+    postprocessing: { ...p.postprocessing, sharpening: d.sharpening as never },
   });
 }

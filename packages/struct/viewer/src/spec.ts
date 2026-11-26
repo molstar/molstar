@@ -18,6 +18,7 @@ import type { HoverPlacement } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { PlaybackOptions } from './playback.js';
 import { DefaultMenuForms } from './views/menu/forms.js';
+import type { StructViewerLegendsSpec } from './views/looks/stage-looks.js';
 import type { StructViewerMenuSpec } from './views/menu/menu-model.js';
 import type { SelectionPanelOptions } from './views/selection/selection-model.js';
 import type { StructViewer } from './viewer.js';
@@ -153,6 +154,8 @@ export interface StructViewerSpec {
   readonly selection?: SelectionPanelOptions;
   /** How long every Restore stays (ms, 8,000): a cleared selection's in the bar. */
   readonly restoreMs?: number;
+  /** The legends of the themes in use over the canvas (viewer › Looks › Legends): shown (default), and how many. */
+  readonly legends?: StructViewerLegendsSpec;
   /**
    * Where the hover label shows (viewer › Stage › Hover label): `bottom-right` (default, above the toolbar), `top-right`
    * (below the band), `cursor` (beside the pointer), `auto` (the bottom right, beside the pointer on a small stage).
@@ -201,6 +204,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },
     selection: { summary: { namedStructures: 3 }, oneOpen: true, superposeReference: 'first' },
     restoreMs: 8000,
+    legends: { show: true, max: 3 },
     hoverLabel: 'bottom-right',
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
   };

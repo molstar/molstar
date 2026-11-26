@@ -17,6 +17,7 @@ import { Security } from './features/security/index.js';
 import { Settings } from './features/settings/index.js';
 import { Data } from './features/data/index.js';
 import { Look } from './features/look/index.js';
+import { LookMenu } from './features/look/menu.js';
 import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
 import { Structure } from './features/structure/index.js';
@@ -67,6 +68,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Snapshots,
       Audio,
       Look,
+      LookMenu,
       DataLoads,
       Trajectory,
       Mvs,

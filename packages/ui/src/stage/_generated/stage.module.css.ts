@@ -25,6 +25,7 @@ export const classes = {
   'status': 'msui-stage-status',
   'tools': 'msui-stage-tools',
   'top': 'msui-stage-top',
+  'topRight': 'msui-stage-topRight',
 } as const;
 
 defineStyles('stage/stage.module.css', `@layer msui.components {
@@ -194,6 +195,17 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 .msui-stage-overlays {
   position: absolute;
   inset: 0;
+}
+
+.msui-stage-topRight {
+  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-stage-edge, var(--msui-space-2)));
+  right: var(--msui-stage-edge, var(--msui-space-2));
+  align-items: flex-end;
+  gap: var(--msui-space-2);
+  max-width: min(calc(70 * var(--msui-unit)), 60%);
+  flex-direction: column;
+  display: flex;
+  position: absolute;
 }
 
 .msui-stage-hint {

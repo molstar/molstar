@@ -58,6 +58,11 @@ export interface StageProps {
    * pane under a shell's shared chrome: its pane's insets, shell §2.1). The stage does not know what covers it.
    */
   insets?: MaybeReactive<{ readonly bottomLeft: number; readonly bottomRight: number }>;
+  /**
+   * The top right (stage §2), below the band: one column, the hover label first while it is at the top right
+   * (`top-right`), then this, stacked (never overlapping: what shows there moves down while the label shows).
+   */
+  topRight?: Child;
   /** Anything else over the canvas (full size; only its content takes the pointer). */
   overlays?: Child;
   /**
@@ -172,11 +177,24 @@ export function Stage(props: StageProps) {
       {band}
       <EmptyStage model={model} mark={props.emptyMark} />
       {props.lead === undefined ? null : <div class={`${classes.slot} ${classes.lead}`}>{props.lead}</div>}
-      <Show when={derive(model.hoverAt, (p) => (p === 'corner' ? undefined : p))}>
-        {(at) => (
-          <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} placement={at} />
+      <Show when={derive(model.hoverAt, (p) => p === 'cursor')}>
+        {() => (
+          <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} placement="cursor" />
         )}
       </Show>
+      <div class={`${classes.slot} ${classes.topRight}`} data-msui-stage-top-right="">
+        <Show when={derive(model.hoverAt, (p) => p === 'top-right')}>
+          {() => (
+            <HoverLabel
+              model={model.hover}
+              area={() => root}
+              over={props.hoverOver ?? overCanvas}
+              placement="top-right"
+            />
+          )}
+        </Show>
+        {props.topRight}
+      </div>
       {bottom}
       {props.overlays === undefined ? null : <div class={`${classes.slot} ${classes.overlays}`}>{props.overlays}</div>}
     </div>

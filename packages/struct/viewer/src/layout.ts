@@ -9,7 +9,7 @@
 // stops changing it (`viewerSpec.settings.debounceMs`), read back when the viewer is made. Never in a session or a
 // snapshot; an embedded viewer keeps nothing (F-SHELL-10).
 
-import { type Rect, cornerRect } from '@molstar/ui/shell/layout';
+import { type AreaCorner, type Rect, cornerRect } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStagePaneBox } from './spec.js';
@@ -33,6 +33,16 @@ export interface LayoutKeeperOptions {
   readonly ephemeral?: boolean;
   readonly floating?: { readonly width: number; readonly height: number; readonly inset: number };
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+  /** The stage's corners something already shows in (the legends' top right, viewer › Over the canvas). */
+  readonly occupied?: () => readonly AreaCorner[];
+}
+
+/** The corners a floating pane opens in, in order: the top ones (the bottom ones hold the status and the toolbar). */
+const PaneCorners: readonly AreaCorner[] = ['top-right', 'top-left', 'bottom-left', 'bottom-right'];
+
+/** The first corner not occupied (`PaneCorners`' order); the top right when every one is. */
+export function freeCorner(occupied: readonly AreaCorner[]): AreaCorner {
+  return PaneCorners.find((c) => !occupied.includes(c)) ?? 'top-right';
 }
 
 /** Reads the kept layout into the shell, writes the shell's and the panes' back; pops panes out and docks them. */
@@ -69,12 +79,16 @@ export class LayoutKeeper {
     return this.#panes.get(id);
   }
 
-  /** The pane floated over the canvas: at its kept box, else at the stage's top right (`stagePane.floating`). */
+  /**
+   * The pane floated over the canvas: at its kept box, else in the stage's first free corner (`freeCorner`: the top
+   * right unless something shows there), `stagePane.floating`'s size.
+   */
   popOut(id: string): void {
     const box = this.#options.floating ?? DefaultStagePaneBox;
+    const corner = freeCorner(this.#options.occupied?.() ?? []);
     const rect =
       this.#panes.get(id)?.rect ??
-      cornerRect(this.#shell.area.value, { width: box.width, height: box.height }, 'top-right', box.inset);
+      cornerRect(this.#shell.area.value, { width: box.width, height: box.height }, corner, box.inset);
     this.#shell.close(id);
     this.#shell.show(id, { target: { kind: 'float', rect } });
     this.#panes.set(id, { floating: true, rect });

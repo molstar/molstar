@@ -1,0 +1,479 @@
+// @vitest-environment jsdom
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import { flush, render } from '@molstar/ui/dom';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { StructViewer } from '../index.js';
+import { DefaultMenuForms } from '../views/menu/forms.js';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
+import { CanvasCardLayout, CanvasCardModel, DeviceGroups } from '../views/looks/canvas-card-model.js';
+import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
+import { legendView, paletteTile, readPalette, ThemeTilesModel } from '../views/looks/looks-model.js';
+import { freeCorner } from '../layout.js';
+import { cornerLegends, legendsShown, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { legendFold, ThemeHelp, themeHelp } from '../views/looks/theme-help.js';
+import { menuValues } from '@molstar/struct-plugin/commands/menu-values';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+// The looks (viewer › Looks): the canvas settings card against v5's canvas params, the theme picker's painted tiles
+// (v5's theme list), the palette, the legends over the canvas, the menu's scope for the Preset and Styles rows.
+
+let plugin: StructPlugin;
+let viewer: StructViewer;
+let el: HTMLElement;
+let close: () => Promise<void>;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  ({ viewer, el, close } = await mountViewer(plugin));
+  await load1cbs(plugin);
+});
+afterAll(async () => {
+  await close();
+  await plugin.dispose();
+});
+
+const C = Canvas3DParams as Record<string, PD.Any>;
+const group = (p: PD.Any) => (p as PD.Group<any>).params as Record<string, PD.Any>;
+
+/**
+ * v5's canvas settings (`SimpleSettingsParams`, `packages/plugin/ui/src/viewport/simple-settings.tsx`) read from its
+ * source item by item: a group's items one level down (a spread's keys too), each with its param where it is the
+ * engine's. A new v5 item fails until it has a row below.
+ */
+function v5Items(): { path: string; param?: PD.Any }[] {
+  const src = readFileSync(
+    resolve(import.meta.dirname, '../../../../plugin/ui/src/viewport/simple-settings.tsx'),
+    'utf8',
+  );
+  const body = src.slice(src.indexOf('const SimpleSettingsParams = {'));
+  const lines = body.slice(0, body.indexOf('\n};')).split('\n').slice(1);
+  const roots: Record<string, unknown> = { Canvas3DParams, Canvas3DContext };
+  const engineParam = (expr: string): PD.Any | undefined => {
+    const m = /^(Canvas3DParams|Canvas3DContext)((?:\.\w+)+),?$/.exec(expr.trim());
+    if (!m) return undefined;
+    let at: any = roots[m[1]];
+    for (const k of m[2].slice(1).split('.')) at = at?.[k];
+    return at;
+  };
+  const out: { path: string; param?: PD.Any }[] = [];
+  let parent: string | undefined;
+  // a group's items are at the indent of its first one (deeper lines are their arguments)
+  let indent: number | undefined;
+  for (const line of lines) {
+    const top = /^ {2}(\w+): (.*)$/.exec(line);
+    if (top) {
+      parent = undefined;
+      indent = undefined;
+      const param = engineParam(top[2]);
+      if (top[2].startsWith('PD.Group')) parent = top[1];
+      // an engine group as one item of v5's (the camera): its items
+      else if (param?.type === 'group' && top[1] === 'camera')
+        for (const [k, p] of Object.entries(group(param))) out.push({ path: `camera.${k}`, param: p });
+      else out.push({ path: top[1], ...(param ? { param } : {}) });
+      continue;
+    }
+    if (!parent) continue;
+    const inner = /^( +)(\w+): (.*)$/.exec(line);
+    const spread = /^( +)\.\.\.(\S+)\.params,$/.exec(line);
+    const at = (inner ?? spread)?.[1].length;
+    if (at === undefined || at < 4) continue;
+    indent ??= at;
+    if (at !== indent) continue;
+    if (inner) {
+      const param = engineParam(inner[3]);
+      // an engine group whose items v5 drew (illumination): each of them
+      if (param?.type === 'group' && inner[2] === 'illumination')
+        for (const [k, p] of Object.entries(group(param))) out.push({ path: `${parent}.illumination.${k}`, param: p });
+      else out.push({ path: `${parent}.${inner[2]}`, ...(param ? { param } : {}) });
+    } else if (spread) {
+      for (const [k, p] of Object.entries(group(engineParam(spread[2])!)))
+        out.push({ path: `${parent}.${k}`, param: p });
+    }
+  }
+  return out;
+}
+
+/**
+ * Where the card has each v5 item: a look section or a device group and its key (`pick` a param inside the card's: the
+ * style's variant), or why it is not the card's. Look items are the engine's own params (`same`).
+ */
+const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'variant')?] | { not: string }>> = {
+  animate: ['controls', 'animate', 'same'],
+  'camera.mode': ['camera', 'projection', 'same'],
+  'camera.helper': ['controls', 'cameraHelper', 'same'],
+  'camera.stereo': ['xr', 'stereo'],
+  'camera.fov': ['camera', 'fov', 'same'],
+  'camera.manualReset': { not: "the engine's own flag (hidden in v5)" },
+  'background.color': ['background', 'color'],
+  'background.transparent': ['background', 'transparent'],
+  'background.style': ['background', 'style', 'variant'],
+  'lighting.occlusion': ['occlusion', 'occlusion', 'same'],
+  'lighting.shadow': ['shadow', 'shadow', 'same'],
+  'lighting.outline': ['outline', 'outline', 'same'],
+  'lighting.dof': ['depthOfField', 'depthOfField', 'same'],
+  'lighting.fog': ['fog', 'fog', 'same'],
+  'clipping.radius': ['clipping', 'radius', 'same'],
+  'clipping.far': ['clipping', 'far', 'same'],
+  'clipping.minNear': ['clipping', 'minNear', 'same'],
+  layout: { not: "the shell's (which panels show)" },
+  'advanced.illumination.maxIterations': ['performance', 'illuminationBudget'],
+  'advanced.illumination.rendersPerFrame': ['performance', 'illuminationPace'],
+  'advanced.illumination.targetFps': ['performance', 'illuminationPace'],
+  'advanced.multiSample': ['performance', 'multiSample', 'same'],
+  'advanced.hiZ': ['performance', 'hiZ', 'same'],
+  'advanced.sharpening': ['performance', 'sharpening', 'same'],
+  'advanced.bloom': ['bloom', 'bloom', 'same'],
+  'advanced.resolutionMode': ['performance', 'resolutionMode'],
+  'advanced.pixelScale': ['performance', 'pixelScale'],
+  'advanced.transparency': ['performance', 'transparency'],
+  'advanced.backend': ['backend', 'backend'],
+};
+
+describe('the canvas settings card (viewer › Looks › Canvas settings)', () => {
+  let card: CanvasCardModel;
+  beforeAll(() => {
+    card = new CanvasCardModel(plugin);
+  });
+  afterAll(() => card.dispose());
+
+  it("every v5 canvas setting, read from v5's own params, is on the card: a look item the engine's param itself", () => {
+    const items = v5Items();
+    expect(items.length).toBeGreaterThan(30);
+    for (const { path, param } of items) {
+      // illumination's look items are the look's illumination section, each the engine's param
+      const illum = /^advanced\.illumination\.(\w+)$/.exec(path);
+      const row = V5Rows[path] ?? (illum ? (['illumination', illum[1], 'same'] as const) : undefined);
+      expect(row, `${path}: a row`).toBeDefined();
+      if (!row || 'not' in row) continue;
+      const [section, key, how] = row;
+      const params = card.form(section as never).params as Record<string, PD.Any>;
+      expect(params[key], `${path} → ${section}.${key}`).toBeDefined();
+      if (how === 'same') expect(params[key], path).toBe(param);
+      if (how === 'variant') expect(params[key], path).toBe(group(param!).variant);
+    }
+  });
+
+  it('every device setting is in one of the device groups', () => {
+    const grouped = DeviceGroups.flatMap(([, , keys]) => keys);
+    expect([...grouped].sort()).toEqual(Object.keys(DeviceParams).sort());
+    expect(card.sections.at(-1)!.forms.map((f) => f.title)).toEqual([
+      'Performance',
+      'Graphics backend',
+      'XR',
+      'Camera and controls',
+    ]);
+  });
+
+  it("Spin: the toolbar's button runs camera.spin, the device's trackball spin (no step), pressed while it spins", async () => {
+    const steps = plugin.models.history.steps.value.length;
+    await plugin.commands.run('camera.spin', {});
+    expect((plugin.models.settings.device.value.animate as { name: string }).name).toBe('spin');
+    await plugin.commands.run('camera.spin', {});
+    expect((plugin.models.settings.device.value.animate as { name: string }).name).toBe('off');
+    expect(plugin.models.history.steps.value.length).toBe(steps);
+    expect(viewer.spec.places.some((p) => p.id === 'core.toolbar.spin' && p.place === 'canvas-toolbar')).toBe(true);
+  });
+
+  it('the sections in the design’s order, the device last and folded, marked', () => {
+    expect(card.sections.map((s) => s.title)).toEqual([...CanvasCardLayout.map((s) => s.title), 'This device']);
+    expect(card.sections.map((s) => s.title).slice(0, 2)).toEqual(['Background', 'Lighting and effects']);
+    const device = card.sections.at(-1)!;
+    expect(device).toMatchObject({ device: true, open: false });
+  });
+
+  it('a look edit is one canvas.set step; a device edit a preference (no step); the forms follow an undo', async () => {
+    const steps = () => plugin.models.history.steps.value.length;
+    const before = steps();
+    const outline = card.form('outline');
+    outline.set('outline', { name: 'on', params: (outline.values.value as any).outline.params } as never);
+    await plugin.settle();
+    expect(plugin.models.canvas.look().value.outline.on).toBe(true);
+    expect(steps()).toBe(before + 1);
+    card.form('performance').set('pixelScale', 1.5 as never);
+    await plugin.settle();
+    expect(plugin.models.settings.device.value.pixelScale).toBe(1.5);
+    expect(steps()).toBe(before + 1);
+    await plugin.commands.run('history.undo');
+    await plugin.settle();
+    expect(plugin.models.canvas.look().value.outline.on).toBe(false);
+    expect((outline.values.value as any).outline.name).toBe('off');
+  });
+
+  it('opens from the toolbar as the card (its chunk loaded at the first open), its sections drawn', async () => {
+    await viewer.run('view.open', { view: 'core.card.canvas' });
+    await loadCanvasCard();
+    await microtasks();
+    flush();
+    const text = el.textContent ?? '';
+    for (const t of ['Background', 'Lighting and effects', 'Marking', 'Camera', 'Clipping', 'This device'])
+      expect(text).toContain(t);
+    viewer.shell.close('core.card.canvas');
+    flush();
+  });
+});
+
+describe('the theme picker as painted tiles (viewer › Looks)', () => {
+  it("every theme of the engine (v5's list), by category, painted from the colors it gives 1CBS", async () => {
+    const tiles = new ThemeTilesModel(plugin);
+    await tiles.loadAll();
+    const all = tiles.groups.value.flatMap((g) => g.tiles);
+    expect(all.length).toBeGreaterThanOrEqual(25);
+    for (const n of ['chain-id', 'element-symbol', 'hydrophobicity', 'secondary-structure', 'uniform'])
+      expect(all.map((t) => t.name)).toContain(n);
+    const chain = all.find((t) => t.name === 'chain-id')!;
+    expect(chain.state).toBe('ready');
+    expect(chain.colors.length).toBeGreaterThan(0);
+    expect(chain.colors.every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+    // a group per category, "Applies to some" (if any) last
+    const titles = tiles.groups.value.map((g) => g.title);
+    expect(new Set(titles).size).toBe(titles.length);
+    const some = titles.findIndex((t) => t.startsWith('Applies to some'));
+    if (some >= 0) expect(some).toBe(titles.length - 1);
+    // the picked theme's legend
+    expect(tiles.legend('element-symbol')?.items.length).toBeGreaterThan(0);
+    tiles.dispose();
+  });
+
+  it('Color by and the palette are the Styles group’s own forms', () => {
+    const forms = DefaultMenuForms();
+    expect(forms['representation.color-by']?.fields).toEqual(['theme']);
+    expect(forms['representation.set-palette']?.fields).toEqual(['palette']);
+  });
+});
+
+describe('theme help where a theme is chosen (viewer › Looks › Theme help)', () => {
+  it("Color by's help: the picked theme's description and legend; its link shows and hides the corner", async () => {
+    await plugin.commands.run('view.legends', { show: false });
+    viewer.menu.open({ command: 'representation.color-by', values: { theme: 'element-symbol' } });
+    for (let k = 0; k < 20 && !el.querySelector('[data-theme-tiles]'); k++) {
+      await microtasks();
+      await new Promise((r) => setTimeout(r, 0));
+      flush();
+    }
+    const tile = el.querySelector<HTMLButtonElement>('[data-theme-tiles] [role="radio"][aria-label="Element Symbol"]')!;
+    tile.click();
+    flush();
+    const help = el.querySelector<HTMLElement>('[data-theme-tiles] [data-struct-theme-help="element-symbol"]')!;
+    expect(help.querySelector('p')?.textContent).toMatch(/element/i);
+    expect(help.querySelector('[role=group] button')?.textContent).toBe('Element Symbol');
+    const link = [...help.querySelectorAll('button')].find((b) => b.textContent === 'Show on canvas')!;
+    link.click();
+    await plugin.settle();
+    flush();
+    expect(legendsShown(plugin).value).toBe(true);
+    expect(link.textContent).toBe('Hide on canvas');
+    viewer.menu.close();
+  });
+
+  it("the theme's help shares the corner's fold, per theme", () => {
+    const help = new State(themeHelp(plugin, 'element-symbol', plugin.models.scene.current.value[0]));
+    expect(help.value?.description).toBeTruthy();
+    expect(help.value?.legend?.items.length).toBeGreaterThan(0);
+    expect(themeHelp(plugin, 'no-such-theme', plugin.models.scene.current.value[0])).toBeUndefined();
+    expect(legendFold(plugin, 'element-symbol')).toBe(legendFold(plugin, 'element-symbol'));
+    const host = document.createElement('div');
+    const dispose = render(() => <ThemeHelp plugin={plugin} help={help} />, host);
+    flush();
+    host.querySelector<HTMLButtonElement>('[role=group] button')!.click();
+    flush();
+    expect(legendFold(plugin, 'element-symbol').value).toBe(true);
+    legendFold(plugin, 'element-symbol').set(false);
+    dispose();
+  });
+});
+
+describe('the palette (plugin › Themes › Palette)', () => {
+  it('each palette painted from its colors; a custom list read from text; set as one step', async () => {
+    expect(paletteTile('colorblind').length).toBeGreaterThan(4);
+    expect(paletteTile('default')[0]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(readPalette('#4e79a7, #f28e2b  teal,rgb(1, 2, 3)')).toEqual(['#4e79a7', '#f28e2b', 'teal', 'rgb(1, 2, 3)']);
+    const r = await plugin.commands.run('representation.set-palette', { palette: readPalette('#4e79a7 #f28e2b') });
+    expect(r.ok).toBe(true);
+    expect(plugin.models.looks.palette.value).toEqual(['#4e79a7', '#f28e2b']);
+    await plugin.commands.run('history.undo');
+  });
+});
+
+describe('legends over the canvas (viewer › Looks)', () => {
+  afterEach(() => flush());
+
+  it('the legends of the themes in use, at most viewerSpec.legends.max; none when the spec says so', async () => {
+    await plugin.commands.run('view.legends', { show: true });
+    await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    await plugin.settle();
+    const legends = cornerLegends(plugin)!;
+    expect(legends.value.map((l) => l.title)).toContain('Element Symbol');
+    expect(cornerLegends(plugin, { max: 1 })!.value.length).toBe(1);
+    // the spec's `show: false` is a default: none while the person has not chosen (a layout without `legends`)
+    const unset = { models: { settings: { group: () => new State({}) } } } as unknown as StructPlugin;
+    expect(legendsShown(unset, { show: false }).value).toBe(false);
+    expect(legendsShown(unset).value).toBe(true);
+    const host = document.createElement('div');
+    const dispose = render(() => <StageLooks plugin={plugin} />, host);
+    flush();
+    expect(host.querySelectorAll('[data-struct-legend]').length).toBe(legends.value.length);
+    dispose();
+    await plugin.commands.run('history.undo');
+  });
+
+  it('a floating stage pane opens in the first free corner: not over the legends, nor the top-right hover label', async () => {
+    await plugin.commands.run('view.legends', { show: true });
+    const occupied = topRightOccupied(plugin);
+    expect(freeCorner([])).toBe('top-right');
+    await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    await plugin.settle();
+    expect(occupied()).toBe(true);
+    expect(freeCorner(occupied() ? ['top-right'] : [])).toBe('top-left');
+    // hidden (the person's view.legends): free again, unless the hover label is placed there
+    await plugin.commands.run('view.legends', { show: false });
+    expect(occupied()).toBe(false);
+    expect(topRightOccupied(plugin, {}, true)()).toBe(true);
+    await plugin.commands.run('view.legends', { show: true });
+    expect(freeCorner(['top-right', 'top-left', 'bottom-left', 'bottom-right'])).toBe('top-right');
+    await plugin.commands.run('history.undo');
+  });
+
+  it('view.legends hides, shows and toggles the corner; the choice is kept in the layout settings', async () => {
+    await plugin.commands.run('view.legends', { show: true });
+    await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    await plugin.settle();
+    const host = document.createElement('div');
+    const dispose = render(() => <StageLooks plugin={plugin} />, host);
+    flush();
+    const count = () => host.querySelectorAll('[data-struct-legend]').length;
+    expect(count()).toBeGreaterThan(0);
+    const r = await plugin.commands.run('view.legends', { show: false });
+    flush();
+    expect(r.ok && r.result.data).toEqual({ show: false });
+    expect(count()).toBe(0);
+    expect(plugin.models.settings.group('layout').value).toMatchObject({ legends: false });
+    await plugin.commands.run('view.legends', {});
+    flush();
+    expect(count()).toBeGreaterThan(0);
+    // the spec's show is the default only: the person's choice is over it
+    expect(legendsShown(plugin, { show: false }).value).toBe(true);
+    dispose();
+    await plugin.commands.run('history.undo');
+  });
+
+  it("a legend folds to its title (the ui Legend's own), and stays folded when its theme is applied again", async () => {
+    await plugin.commands.run('view.legends', { show: true });
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    await plugin.settle();
+    const host = document.createElement('div');
+    const dispose = render(() => <StageLooks plugin={plugin} />, host);
+    flush();
+    const title = () => host.querySelector<HTMLButtonElement>('[data-struct-legend] button')!;
+    const items = () => host.querySelectorAll('[data-struct-legend] [role=group] > div').length;
+    expect(items()).toBeGreaterThan(0);
+    expect(title().getAttribute('aria-expanded')).toBe('true');
+    title().click();
+    flush();
+    expect(title().getAttribute('aria-expanded')).toBe('false');
+    expect(items()).toBe(0);
+    // applied again with other params: a new legend (another id), the same theme's fold
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'chain-id' });
+    await plugin.commands.run('representation.color-by', {
+      target: 'all',
+      theme: 'element-symbol',
+      params: { carbonColor: { name: 'element-symbol', params: {} } },
+    });
+    await plugin.settle();
+    flush();
+    expect(title().getAttribute('aria-expanded')).toBe('false');
+    expect(items()).toBe(0);
+    title().click();
+    flush();
+    expect(items()).toBeGreaterThan(0);
+    dispose();
+  });
+
+  it("the canvas menu's Hide legends runs view.legends; then it says Show legends", async () => {
+    await plugin.commands.run('view.legends', { show: true });
+    const bar = new SelectionBarModel({
+      plugin,
+      run: (id, args) => plugin.commands.run(id as never, (args ?? {}) as never),
+      legends: legendsShown(plugin),
+    });
+    const entry = () => bar.canvasMenu().find((i) => i.id === 'legends')!;
+    const run = vi.spyOn(plugin.commands, 'run');
+    expect(entry().label).toBe('Hide legends');
+    entry().run?.();
+    await plugin.settle();
+    expect(run).toHaveBeenCalledWith('view.legends', { show: false });
+    expect(legendsShown(plugin).value).toBe(false);
+    expect(entry().label).toBe('Show legends');
+    entry().run?.();
+    await plugin.settle();
+    expect(legendsShown(plugin).value).toBe(true);
+    run.mockRestore();
+    bar.dispose();
+  });
+
+  it("a gradient's legend is a ramp, a table's items (at most 12, then how many more)", () => {
+    const table = legendView({
+      kind: 'categorical',
+      items: Array.from({ length: 20 }, (_, i) => ({ label: `C${i}`, color: i })),
+    });
+    expect(table.items.length).toBe(13);
+    expect(table.items.at(-1)).toMatchObject({ label: '… 8 more', color: null });
+    const ramp = legendView({
+      kind: 'gradient',
+      items: [
+        { label: '0', color: 0 },
+        { label: '', color: 0x808080 },
+        { label: '1', color: 0xffffff },
+      ],
+    });
+    expect(ramp.ramps[0]).toMatchObject({ lo: '0', hi: '1' });
+    expect(ramp.ramps[0].stops.map((s) => s.t)).toEqual([0, 0.5, 1]);
+  });
+});
+
+describe('Preset and Styles act on the menu’s target', () => {
+  it("opened at a group with a target, the menu's values give it to the rows; closed, none; no plugin model holds it", () => {
+    const structure = plugin.models.scene.current.value[0];
+    viewer.menu.open({ group: 'preset', values: { target: `@${structure}` } });
+    expect(menuValues(plugin.commands)).toEqual({ target: `@${structure}` });
+    const row = plugin.commands.get('structure.apply-preset.polymer-cartoon')!;
+    expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({ target: `@${structure}` });
+    viewer.menu.close();
+    expect(menuValues(plugin.commands)).toBeUndefined();
+    expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({});
+    expect('scope' in plugin.models.lookMenu).toBe(false);
+  });
+
+  it("a resting preset row's chip says what is previewed; gone when the highlight moves", async () => {
+    const host = document.createElement('div');
+    const dispose = render(() => <StageLooks plugin={plugin} spec={{ show: false }} />, host);
+    flush();
+    expect(host.querySelector('[data-struct-preview-chip]')).toBeNull();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      plugin.commands.children('preset');
+      plugin.commands.browse('structure.apply-preset.polymer-cartoon');
+      await vi.advanceTimersByTimeAsync(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    flush();
+    expect(host.querySelector('[data-struct-preview-chip]')?.textContent).toBe('Preview: Polymer cartoon');
+    plugin.commands.browse(undefined);
+    flush();
+    expect(host.querySelector('[data-struct-preview-chip]')).toBeNull();
+    dispose();
+  });
+});

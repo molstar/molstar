@@ -183,7 +183,7 @@ Selection is not a channel: it is its own mark (selection.md). Colors (2D surfac
 A press becomes a click only if the pointer moved less than `viewerSpec.interaction.clickSlopPx` (4 px; 10 px on touch)
 before release: past it, it was a rotate or a pan and does nothing to the selection (A5). A right-click (or a long
 press on touch) on an atom or residue opens the **atom menu** in both modes (ux-principles.md); on empty canvas, the
-canvas menu (Reset camera, Back, Select all, Clear selection, Screenshot). Neither a right-click nor Escape resets the
+canvas menu (Reset camera, Back, Select all, Clear selection, Hide (or Show) legends, Screenshot). Neither a right-click nor Escape resets the
 camera by itself.
 
 ### Code mocks

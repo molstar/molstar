@@ -64,7 +64,7 @@ declare const CommonPresetParams: { ignoreHydrogens: PD.BooleanParam; quality: P
   presets build what a structure shows. A load names one of each, or neither (the configured defaults). The hierarchy
   presets' ids: `default` (the first assembly, else the model), `all-models`, `unit-cell`, `supercell`,
   `crystal-contacts`, `crystal-symmetry`. They are rows of the structure's menu (next to its assembly and model),
-  never of the Preset menu, which lists representation presets only (`Mocks/Presets`, `Mocks/Sequence`).
+  never of the Preset menu, which lists representation presets only (`Viewer/Looks`, `Mocks/Sequence`).
 
 ### Applying a preset
 
@@ -78,8 +78,11 @@ step, one history label ("Preset: Atomic detail"). Modes:
 | `replace` | the structure's components and representations are replaced | the menu's mode toggle ("Replace all"), a call that asks |
 | `add` | the result is added beside what is there; a same-named component gets "(2)" | a preset with `adds` (a membrane, a quality look), whatever the mode |
 
-- **One mode for every row**: the menu shows one mode toggle in its head (only while the structure has the person's
-  components), and it applies to every row; a preset that `adds` says "Adds" on its row instead.
+- **One mode for every row**: the menu shows one mode toggle in its head, always (a group's shared args are static: the
+  command manager has no per-structure condition for them), and it applies to every row; on a structure without the
+  person's components `keep-mine` and `replace` do the same. A preset that `adds` says "Adds" on its row instead.
+- **Thumbnails are schematic per preset**: a row's picture is drawn once per preset (its look on a generic chain), not
+  painted from the structure; painting it per structure is a later item.
 - **Params at their defaults**: a row applies the preset at its defaults (its form is not asked first); its form is in
   the inspector of the structure, with Apply again (`appliedPreset` below).
 - **The menu's captions are the presets' groups** (`group`), in the catalog's order; extensions' presets in their
@@ -215,12 +218,12 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 ## Defaults
 
 What presets draw is the default UI's, in [views.md](views.md): the Preset button of the Scene toolbar opens the command menu
-at its groups (the presets' groups as captions, a painted thumbnail and a description on each row, one mode toggle in
-the head while the structure has the person's components, `keep-mine` by default); a pure preset previews on hover after
+at its groups (the presets' groups as captions, a schematic thumbnail and a description on each row, one mode toggle in
+the head, always, `keep-mine` by default); a pure preset previews on hover after
 the browse delay, a wrapped one shows its thumbnail and description only; a preset with params applies at its defaults and
 its form opens in the inspector with Apply again; saved presets are removed and exported in Settings, Storage.
-**Mock**: `Mocks/Presets` (the group with thumbnails and a preview; keep-mine; a preset that does not apply with its
-reason; a saved preset). **Precedent**: a 3D editor's preset gallery with a hover preview.
+**Story**: `Viewer/Looks` (the group with thumbnails and a preview; keep-mine; a preset that does not apply
+with its reason). **Precedent**: a 3D editor's preset gallery with a hover preview.
 
 ## Configuration
 
@@ -262,9 +265,9 @@ reason; a saved preset). **Precedent**: a 3D editor's preset gallery with a hove
 - plugin-context.md: the presets row of the ownership table (registry, apply in one transaction with a checkpoint,
   over wrapped engine presets); a replacement-list row per wrapped preset group.
 - views.md: the Preset button opens the command menu at its group (the presets' groups as captions, thumbnails and
-  descriptions on rows, the one mode toggle in the head while the structure has the person's components); the
+  descriptions on rows, the one mode toggle in the head, always); the
   structure menu's hierarchy rows; "Apply again" and "Reset to preset" in the inspector with the preset's form; "Save
-  look as preset" in the structure menu; saved presets' Remove and Export in Settings › Storage. Mock: `Mocks/Presets`
+  look as preset" in the structure menu; saved presets' Remove and Export in Settings › Storage. Story: `Viewer/Looks`
   (the group with thumbnails and a preview; keep-mine; a preset that does not apply with its reason; a saved preset).
 - extensions.md: Anvil, Model Archive, DNATCO, RCSB, PDBe, wwPDB, G3D add presets through the registry; their
   preset forms are editors (`preset:<id>`).

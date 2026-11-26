@@ -15,9 +15,19 @@
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
 }
 
+/* The title folds the legend to it and unfolds it (a button: it takes the pointer where the legend sits on a layer
+   that takes none). */
 .title {
+  align-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--msui-text-muted);
+  font: inherit;
   font-weight: var(--msui-weight-strong);
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 /* A mark's slot, then the label: the labels share one column whatever the glyph (styles §5, icon slots). */
