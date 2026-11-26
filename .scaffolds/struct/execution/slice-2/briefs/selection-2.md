@@ -29,7 +29,9 @@ words, CLIPPING's tool chip and canvas kinds); the plugin's `measurement.*` (`ad
 2. **Measure, a click adds**: the points listed as Prism's (numbered, the residue's name with label and auth ids, the
    structure), reorderable (the grip); each kind a row saying what it will take ("points 1–2", "needs 4 points", "of
    the selection") and greyed with that reason when it can't; a click on a kind adds it at once (one undo step); the
-   separate Add goes; the canvas tool stays as the way to pick points ("Pick atoms or parts to measure").
+   separate Add goes; the canvas tool's entry is no longer a big button in the body (the author: "the 'pick atoms or parts to measure'
+   button is really ... out of place there"): a small toggle in the Points header (the tool's icon, its tooltip "Pick
+   points on the canvas · Esc stops", pressed while the tool is on), the same tool as the toolbar's More › Measure.
 3. **Measurements editable**: the Added list shows each measurement with its points' names and its value (Å, °); a
    row's "…" menu: its options (v5's per-measurement options: label text, colors, line width, text size, visibility,
    the unit), Focus, Remove; edits through `measurement.set-options` (or the command's missing argument added), one
