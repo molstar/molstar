@@ -1938,9 +1938,10 @@ The extension host (`src/extensions/`): an extension is a feature from another p
 lazy, composed at creation or mounted at run time. `plugin.extensions` lists each (`ExtensionInfo`: id, title, `lazy`,
 `mounted`, `state` `stub` | `loading` | `loaded` | `failed`, the last failure), loads a lazy one (`load(id)`, what first
 use and Retry run; never throws: `{ ok }` or `{ ok: false, code, message }`) and mounts one (`mount`). Built features
-reach it through `StructFeatureContext.extensions` (a lazy owner's `load`, the session part). The host's code is its own
-chunk: loaded at creation only when the composition has a lazy part or an eager extension with a hook or a session part,
-else at the first `mount`. Why: a composition without extensions carries only the stub check and the facade.
+reach it through `StructFeatureContext.extensions` (a lazy owner's `load`, the session part: none until the host loads).
+The host's code is its own chunk: loaded at creation only when the composition has a lazy part or an eager extension
+with a hook or a session part, else at the first `mount`. Why: a composition without extensions carries only the stub
+check and the facade.
 
 - **An extension's context is the narrow one** (`StructExtensionContext`): no engine, no guards, no checkpoint levels;
   its behaviors' owner is its id. A lazy built-in (a stub in `features`) gets the built-in's context when it loads.
