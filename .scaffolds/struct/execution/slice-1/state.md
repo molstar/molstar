@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `07ac6bf99`
+Branch: `struct-viewer`   Head: `754425e3b`
 
 ## Where it stands
 
