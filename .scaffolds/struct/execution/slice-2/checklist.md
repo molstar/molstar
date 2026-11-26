@@ -26,6 +26,7 @@
 - [ ] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings
 - [ ] **SUPERPOSE** (`briefs/superpose.md`, fast; the author's word, 2026-11-26) each structure's contribution picked per method, as v5
 - [ ] **MOVE** (`briefs/move.md`, strong; the author's word, 2026-11-26) Prism's move and v5's transform: handles, section, Reset
+- [ ] **SINGLE** (fast; the author's question, 2026-11-26) a single-file `struct-viewer.js` with every lazy part inlined, built with the app, a Chrome smoke check
 - [x] **LOOKS**
 - [ ] **HIST-LOG**
 - [ ] **SETTINGS**

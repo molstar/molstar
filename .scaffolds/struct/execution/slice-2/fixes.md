@@ -41,6 +41,17 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   deliberate shape (an even grid or a select), one reorder pattern (grip, drag, keys) for every reorderable list; the
   check catches a lone centred segment; tests.
 
+- **An active tool shows nothing** (the orchestrator, 2026-11-26, checking the author's "Measure on the canvas"
+  report on a fresh Storybook: `tool.set` ran, nothing on the stage says the canvas now measures, nor how to stop).
+  The author's loader error itself was the orchestrator's: the LAYERS worktree's Storybook was stopped and the
+  worktree removed under the open tab. Kind: missing design (interaction.md › a tool). Owner: CLIPPING (its handles
+  are the second tool). Done when: one stage chip for the active tool (its name, what to click, the picks so far,
+  Esc / Done), shared by measure, clip and move; tests; looked at in the pane.
+- **A single-file viewer** (the author, 2026-11-26: "will we be able to create a static bundle too? so some people
+  could open just a single js file"). The build has it (`config.single`, Prism's `app.md` §2); Struct*'s app doesn't
+  set it. Kind: missing feature. Owner: SINGLE (after the quality pass). Done when: `struct-viewer.js`, every lazy part
+  inlined, built with the app, checked in Chrome by a smoke page opening it from a file with no other script request.
+
 ## Fixed
 
 LAYERS (`55e374283`):
