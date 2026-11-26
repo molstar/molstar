@@ -226,7 +226,36 @@ describe('the Selection panel (F-SEL-11)', () => {
     const header = (id: string) => section(id).querySelector('[aria-expanded]') as HTMLElement;
     expect(header('measure').getAttribute('aria-expanded')).toBe('true');
     expect(header('color').getAttribute('aria-expanded')).toBe('false');
-    expect(section('measure').textContent).toContain('0 atoms picked');
+    expect(section('measure').textContent).toContain('Nothing picked yet');
+  });
+
+  it('Measure lists the picked parts in order (label, up, down, remove), says why a kind cannot be added, and offers the canvas', async () => {
+    await plugin.api.selection.set({ target: 'A:10', granularity: 'residue' });
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
+    await settle();
+    const rows = () => [...section('measure').querySelectorAll<HTMLElement>('[data-picked] .msui-row')].slice(1);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain('1. 1CBS');
+    // a kind is never greyed away from the canvas tool: the reason is shown, the canvas is the primary next step
+    expect(section('measure').textContent).toContain('A distance needs 2, 1 picked');
+    const canvas = button(section('measure'), 'Measure on the canvas');
+    expect(canvas.className).toMatch(/primary/);
+    await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
+    await plugin.api.selection.add({ target: 'A:30', granularity: 'residue' });
+    await settle();
+    expect(rows()).toHaveLength(3);
+    const labels = () => rows().map((r) => r.querySelector('[data-tip-part]')?.textContent);
+    const [a, b, c] = labels();
+    button(rows()[2], 'Move up').click();
+    await settle();
+    expect(ran.filter((r) => r.id === 'selection.move-addition').map((r) => r.args)).toEqual([{ index: 2, to: 1 }]);
+    expect(labels().map((l) => l?.replace(/^\d+\. /, ''))).toEqual([a, c, b].map((l) => l?.replace(/^\d+\. /, '')));
+    button(rows()[0], 'Remove').click();
+    await settle();
+    expect(ran.some((r) => r.id === 'selection.remove')).toBe(true);
+    expect(rows()).toHaveLength(2);
+    expect(button(rows()[0], 'Move up').hasAttribute('disabled')).toBe(true);
   });
 
   it('the summary menu (…): its rows; Save as… opens the name row', async () => {

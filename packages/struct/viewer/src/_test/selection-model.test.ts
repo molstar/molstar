@@ -245,6 +245,32 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.representation.clearLayers({});
   });
 
+  it('Measure’s picks: listed in order with their words, moved and removed by command; residue to residue is a distance', async () => {
+    await plugin.api.selection.set({ target: 'A:10', granularity: 'residue' });
+    expect(model.measureWhy.value).toBe('A distance needs 2, 1 picked');
+    model.measureKind.set('angle');
+    expect(model.measureWhy.value).toBe('An angle needs 3, 1 picked');
+    await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
+    await plugin.api.selection.add({ target: 'A:30', granularity: 'residue' });
+    expect(model.measureWhy.value).toBeUndefined();
+    const words = () => model.pickedParts.value.map((p) => p.label);
+    expect(words()).toHaveLength(3);
+    expect(words().every((w) => w.startsWith('1CBS '))).toBe(true);
+    const [a, b, c] = words();
+    await model.movePick(2, 0);
+    expect(words()).toEqual([c, a, b]);
+    expect(runs.at(-1)).toEqual({ id: 'selection.move-addition', args: { index: 2, to: 0 } });
+    await model.removePick(0);
+    expect(words()).toEqual([a, b]);
+    model.measureKind.set('distance');
+    // two residues, no atoms: the distance between their centers (v5)
+    const r = await model.measure();
+    expect(r.ok, r.message).toBe(true);
+    await plugin.settle();
+    expect(model.measurements.value.map((m) => m.label)).toHaveLength(1);
+    await model.removeMeasurement(model.measurements.value[0].ref);
+  });
+
   it('F-MEAS-1 Measure: the atoms picked set the kind; Add makes it; listed; Measure on the canvas is the tool', async () => {
     await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });

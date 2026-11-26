@@ -212,20 +212,63 @@ function ColorSection(props: { model: SelectionPanelModel }) {
   );
 }
 
+/** The parts picked for a measurement, in the order added (the last ones are measured): each its words, up, down, remove. */
+function PickedParts(props: { model: SelectionPanelModel }) {
+  const { model } = props;
+  return (
+    <div class="msui-list" data-picked="">
+      <ViewRow
+        plain
+        label={derive(model.picked, (n) =>
+          n === 0 ? 'Nothing picked yet: pick on the canvas or in the sequence' : `${n} picked, in the order added`,
+        )}
+      />
+      <For each={derive(model.pickedParts, (l) => l.map((p) => p.index))} by={(i) => i}>
+        {(index) => {
+          const part = derive(model.pickedParts, (l) => l[index]);
+          const last = derive(model.pickedParts, (l) => l.length - 1);
+          return (
+            <ViewRow
+              icon="mouse-pointer-click"
+              label={derive(part, (p) => `${index + 1}. ${p?.label ?? ''}`)}
+              trailing={
+                <>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    icon={<Icon name="chevron-up" />}
+                    title="Move up"
+                    disabled={index === 0}
+                    onClick={() => void model.movePick(index, index - 1)}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    icon={<Icon name="chevron-down" />}
+                    title="Move down"
+                    disabled={derive(last, (l) => index >= l)}
+                    onClick={() => void model.movePick(index, index + 1)}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    icon={<Icon name="x" />}
+                    title="Remove"
+                    onClick={() => void model.removePick(index)}
+                  />
+                </>
+              }
+            />
+          );
+        }}
+      </For>
+    </div>
+  );
+}
+
 /** The panel's sections in order: each its form and Apply. */
 function Sections(props: { model: SelectionPanelModel }) {
   const { model } = props;
-  const kinds = derive(model.picked, (n) =>
-    MeasureKinds.map(([value, label, need]) => ({
-      value,
-      label,
-      ...(value === 'distance' || value === 'angle' || value === 'dihedral'
-        ? n < need
-          ? { disabled: `A ${value} needs ${need} atoms, ${n} picked` }
-          : {}
-        : {}),
-    })),
-  );
   return (
     <ExpandableList>
       <ColorSection model={model} />
@@ -268,16 +311,34 @@ function Sections(props: { model: SelectionPanelModel }) {
         id="measure"
         label="Add"
         apply={() => model.measure()}
-        secondary={{ label: 'Measure on the canvas', onClick: () => void model.measureOnCanvas() }}
         trailing={count(model.measurements)}
       >
         {() => (
           <>
-            <ViewRow
-              plain
-              label={derive(model.picked, (n) => `${n} atom${n === 1 ? '' : 's'} picked, in the order added`)}
+            <Segmented
+              options={MeasureKinds.map(([value, label]) => ({ value, label }))}
+              value={model.measureKind}
+              label="Measure"
             />
-            <Show when={kinds}>{(o) => <Segmented options={o} value={model.measureKind} label="Measure" />}</Show>
+            <Show when={model.measureWhy}>{(why) => <ViewRow plain label={why} />}</Show>
+            <PickedParts model={model} />
+            <div class="msui-block">
+              {/* the next step while a measurement cannot be added yet: the canvas takes the picks */}
+              <Show when={derive(model.measureWhy, (w) => (w ? w : undefined))}>
+                {() => (
+                  <Button variant="primary" icon={<Icon name="ruler" />} onClick={() => void model.measureOnCanvas()}>
+                    Measure on the canvas
+                  </Button>
+                )}
+              </Show>
+              <Show when={derive(model.measureWhy, (w) => (w ? undefined : true))}>
+                {() => (
+                  <Button icon={<Icon name="ruler" />} onClick={() => void model.measureOnCanvas()}>
+                    Measure on the canvas
+                  </Button>
+                )}
+              </Show>
+            </div>
             <ParamsForm form={model.measureOptions} />
             <div class="msui-list" data-measurements="">
               <For each={model.measurements} by={(m) => m.ref}>

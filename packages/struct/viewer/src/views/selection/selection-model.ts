@@ -208,6 +208,10 @@ export class SelectionPanelModel {
   readonly measureOptions: ParamsFormModel<typeof MeasureOptionParams>;
   /** The atoms picked for a measurement: the selection's additions, in the order added (F-SEL-12). */
   readonly picked: ReadonlyState<number>;
+  /** The picked parts, in order, each with its words (what a measurement takes, F-SEL-12); the last ones are measured. */
+  readonly pickedParts: ReadonlyState<readonly { readonly index: number; readonly label: string }[]>;
+  /** Why the kind picked cannot be added yet ("An angle needs 3, 1 picked"); none when it can. */
+  readonly measureWhy: ReadonlyState<string | undefined>;
   /** The measurements made (the scene's), newest last. */
   readonly measurements: ReadonlyState<readonly { ref: Ref; label: string }[]>;
 
@@ -264,6 +268,18 @@ export class SelectionPanelModel {
           : { text: 'Click atoms or residues, or type a target (⌘K).', selectOnCanvas: false },
     );
     this.picked = derive(selection.additions, (a) => a.length);
+    this.pickedParts = derive(selection.additions, () =>
+      selection.additionLoci().map((a, i) => ({
+        index: i,
+        label: `${label(a.ref)} ${selection.addressOf(a.loci, 4) ?? 'part'}`,
+      })),
+    );
+    this.measureWhy = derive([this.picked, this.measureKind], (n, kind) => {
+      const need = MeasureKinds.find((k) => k[0] === kind)![2];
+      return byAtoms(kind) && n < need
+        ? `${kind === 'angle' ? 'An' : 'A'} ${kind} needs ${need}, ${n} picked`
+        : undefined;
+    });
     const empty = derive(selection.summary, (s) => s.count.atoms === 0);
     // every structure loaded (`scene.current` narrows to the selection's while there is one)
     const loaded = derive(scene.roots, (roots) => roots.filter((n) => n.kind === 'structure').map((n) => n.id));
@@ -636,6 +652,13 @@ export class SelectionPanelModel {
   }
 
   measure = () => this.#run('measurement.add', { kind: this.measureKind.value });
+  /** A picked part out of the selection, so out of the picks (`selection.remove` of its own atoms). */
+  removePick = (index: number) => {
+    const target = this.#host.plugin.models.selection.additions.value[index];
+    return target ? this.#run('selection.remove', { target }) : Promise.resolve(undefined);
+  };
+  /** A picked part one place up or down: the last ones are measured, in order (`selection.move-addition`). */
+  movePick = (index: number, to: number) => this.#run('selection.move-addition', { index, to });
   /** The Measure tool on the canvas (`tool.set`), at the kind picked. */
   measureOnCanvas = () => this.#run('tool.set', { tool: 'measure', args: { kind: this.measureKind.value } });
   removeMeasurement = (ref: Ref) => this.#run('measurement.remove', { ref });

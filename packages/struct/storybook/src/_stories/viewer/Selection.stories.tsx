@@ -108,7 +108,7 @@ export const Measure = selectionStory(
     },
   },
   [
-    'check: "2 atoms picked, in the order added", Distance chosen, Add makes it and it is listed with Remove; Angle and Dihedral greyed with "A angle needs 3 atoms, 2 picked"; Measure on the canvas turns the tool on.',
+    'check: "2 picked, in the order added" with a row per picked part (up, down, Remove); Distance chosen, Add makes it and it is listed with Remove; pick Angle: "An angle needs 3, 2 picked" shows and Measure on the canvas turns primary; it turns the tool on.',
     ...gestures,
   ],
 );
