@@ -14,6 +14,7 @@ import { flush } from '@molstar/ui/dom';
 import type { StructPlugin, Target } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { selectionChrome } from '../views/selection/selection-bar-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -168,7 +169,9 @@ describe('the measure tool on the stage (F-MEAS-4)', () => {
     await open();
     await m!.viewer.run('tool.set', { tool: 'measure' });
     await settle();
-    const hint = m!.el.querySelector('[data-tool-hint]') as HTMLElement;
+    const hint = m!.el.querySelector('[data-stage-hint]') as HTMLElement;
+    // over the canvas (the stage's overlays), not in the bottom row; its text whole
+    expect(hint.closest('[data-msui-stage-row]')).toBeNull();
     expect(hint.textContent).toContain('Click two atoms for a distance · Escape to end');
     await plugin.api.tool.pick({ target: 'A:1.CA' });
     await settle();
@@ -176,7 +179,7 @@ describe('the measure tool on the stage (F-MEAS-4)', () => {
     button(hint, 'End the tool (Escape)').click();
     await settle();
     expect(plugin.models.tool.value).toBeUndefined();
-    expect(m!.el.querySelector('[data-tool-hint]')).toBeNull();
+    expect(m!.el.querySelector('[data-stage-hint]')).toBeNull();
   });
 });
 
@@ -230,5 +233,85 @@ describe('the atom and canvas menus (A5)', () => {
     await settle();
     expect(menuRows().map((r) => r.textContent?.trim())).toContain('Reset camera');
     closeMenus();
+  });
+});
+
+describe('the fix round: keys, focus, menus once', () => {
+  const keydown = (target: EventTarget, key: string) => {
+    const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true });
+    target.dispatchEvent(e);
+    return e;
+  };
+
+  it('“Measure from here” keeps the running kind: an angle in progress takes the atom as its next pick', async () => {
+    await open();
+    await plugin.api.tool.set({ tool: 'measure', args: { kind: 'angle' } });
+    await plugin.api.tool.pick({ target: 'A:1.CA' });
+    const b = new SelectionBarModel({
+      plugin,
+      run: (id, args) => (plugin.commands as never as { run: (i: string, a?: object) => never }).run(id, args),
+    });
+    const row = b
+      .atomMenu({ select: { address: 'A:12' } } as Target, { atom: { select: { address: 'A:12.CA' } } as Target })
+      .find((i) => i.id === 'measure')!;
+    row.run();
+    await settle();
+    expect(plugin.models.measureTool.value).toMatchObject({
+      kind: 'angle',
+      picks: [expect.anything(), expect.anything()],
+    });
+    b.dispose();
+  });
+
+  it('M turns the measure tool on at its last kind; not in a text field', async () => {
+    await open();
+    await plugin.api.tool.set({ tool: 'measure', args: { kind: 'dihedral' } });
+    await plugin.api.tool.clear();
+    const field = document.createElement('input');
+    m!.viewer.root.append(field);
+    keydown(field, 'm');
+    await settle();
+    expect(plugin.models.tool.value).toBeUndefined();
+    field.remove();
+    expect(keydown(panel(), 'm').defaultPrevented).toBe(true);
+    await settle();
+    expect(plugin.models.tool.value).toMatchObject({ id: 'measure', args: { kind: 'dihedral' } });
+  });
+
+  it('EC-345: Escape ends the tool wherever the focus is (on the toolbar’s button)', async () => {
+    await open();
+    await plugin.api.tool.set({ tool: 'measure' });
+    await settle();
+    const ruler = button(m!.el, 'Measure (M)');
+    ruler.focus();
+    expect(keydown(ruler, 'Escape').defaultPrevented).toBe(true);
+    await settle();
+    expect(plugin.models.tool.value).toBeUndefined();
+  });
+
+  it('the bar keeps the keyboard focus across a new pick (made once, its caption followed)', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    await open();
+    const color = button(bar()!, 'Color');
+    color.focus();
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await settle();
+    expect(button(bar()!, 'Color')).toBe(color);
+    expect(document.activeElement).toBe(color);
+    expect(bar()!.textContent).toContain('8 residues');
+  });
+
+  it('a canvas attached again listens once: one right-click, one menu', async () => {
+    await open();
+    const chrome = selectionChrome(m!.viewer);
+    const canvas = document.createElement('div');
+    m!.el.append(canvas);
+    chrome.attach(canvas);
+    chrome.attach(canvas);
+    canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    await settle();
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    closeMenus();
+    chrome.dispose();
   });
 });

@@ -11,7 +11,9 @@ import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geom
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { SelectionPanelModel } from '../views/selection/selection-model.js';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { SelectionPanelModel, SuperposeListed } from '../views/selection/selection-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -89,6 +91,7 @@ describe('the summary (F-SEL-11)', () => {
       'Save as…',
       'Select all',
       'Invert',
+      'Subtract from every component',
       'Expand to',
       'Around',
     ]);
@@ -100,7 +103,7 @@ describe('the summary (F-SEL-11)', () => {
     const named = menu[2].items![0];
     expect(named.label).toBe('Retinoic acid');
     expect(named.items?.map((i) => i.label)).toEqual(['Apply', 'Remove']);
-    menu[7].items![0].run();
+    menu[8].items![0].run();
     expect(runs.at(-1)).toEqual({ id: 'selection.around', args: { radius: 3 } });
     await plugin.settle();
   });
@@ -196,10 +199,10 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
 
   it('v5’s fidelity: a layer on some types only; the measurement options; trace only', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
-    model.layerOn.set('representations', ['ball-and-stick']);
+    model.layerOn.value.set('representations', ['ball-and-stick']);
     await model.applyLayer();
     expect(runs.at(-1)?.args).toMatchObject({ types: ['ball-and-stick'] });
-    model.layerOn.set('representations', []);
+    model.layerOn.value.set('representations', []);
     model.measureOptions.set('distanceUnitLabel', 'nm');
     await plugin.settle();
     expect(runs.at(-1)).toEqual({ id: 'measurement.set-options', args: { values: { distanceUnitLabel: 'nm' } } });
@@ -257,11 +260,79 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await model.unfocus();
   });
 
-  it('one section open at a time; a section asked for by the bar opens', () => {
-    expect(model.open.value).toBe('color');
+  it('one section open at a time; a section asked for by the bar opens; `oneOpen` off: each on its own', () => {
+    expect(model.open.value).toEqual(['color']);
     model.show('measure');
-    expect(model.open.value).toBe('measure');
+    expect(model.open.value).toEqual(['measure']);
     model.show('nonsense');
-    expect(model.open.value).toBe('measure');
+    expect(model.open.value).toEqual(['measure']);
+    const many = new SelectionPanelModel({ plugin, run }, { oneOpen: false });
+    many.toggle('measure', true);
+    expect(many.open.value).toEqual(['color', 'measure']);
+    many.toggle('color', false);
+    expect(many.open.value).toEqual(['measure']);
+    many.dispose();
+  });
+
+  it('every registered representation type for a layer’s On (v5’s list), read once', async () => {
+    await model.readTypes();
+    const options = (model.layerOn.value.params.representations as unknown as { options: [string, string][] }).options;
+    // the plugin's registered types (this composition's), not the strip's common five
+    const before = ['cartoon', 'ball-and-stick', 'spacefill', 'molecular-surface', 'gaussian-surface'];
+    expect(options.map(([v]) => v)).toContain('cartoon');
+    expect(options.map(([v]) => v)).not.toEqual(before);
+  });
+
+  it('Clear all and Subtract from every component are one step each (v5’s subtract)', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    await model.applyLayer();
+    model.layerKind.set('transparency');
+    await model.applyLayer();
+    model.layerKind.set('color');
+    let steps = plugin.models.history.steps.value.length;
+    expect((await model.clearLayers()).ok).toBe(true);
+    expect(model.layers.value).toEqual([]);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    steps = plugin.models.history.steps.value.length;
+    const r = await model.subtractFromComponents();
+    expect(r.ok, r.message).toBe(true);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+  });
+
+  it('Show as › Replace: `representation.set` with `replace`', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    model.showMode.set('replace');
+    await model.showAs();
+    expect(runs.at(-1)?.args).toMatchObject({ replace: true });
+    model.showMode.set('add');
+  });
+
+  it('EC-93, EC-368: each structure’s row says its part and why; the reference first; most-atoms picks the larger', async () => {
+    expect(model.superposeRows.value).toEqual([
+      expect.objectContaining({ role: 'out', why: 'nothing selected in it' }),
+    ]);
+    const cif = readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8');
+    for (let i = 0; i < 5; i++)
+      await plugin.api.data.loadData({ data: cif, format: 'mmcif', copy: true } as never, { origin: 'host' });
+    await plugin.settle();
+    const all = plugin.models.scene.roots.value.filter((n) => n.kind === 'structure').map((n) => n.id);
+    const [, second, third] = all;
+    await plugin.api.selection.set({ target: { structures: [second], select: { address: 'A:1-5' } } });
+    await plugin.api.selection.add({ target: { structures: [third], select: { address: 'A:1-20' } } });
+    const rows = model.superposeRows.value;
+    expect(rows.length).toBe(6);
+    expect(rows[0]).toMatchObject({ ref: second, role: 'reference', why: '5 residues', label: '1CBS (2)' });
+    expect(rows[1]).toMatchObject({ ref: third, role: 'moves', why: '20 residues' });
+    expect(rows.filter((r) => r.role === 'out').every((r) => r.why === 'nothing selected in it')).toBe(true);
+    expect(SuperposeListed).toBe(5);
+    const big = new SelectionPanelModel({ plugin, run }, { superposeReference: 'most-atoms' });
+    expect(big.superposeRows.value[0].ref).toBe(third);
+    big.dispose();
+    model.reference.set(third);
+    expect(model.superposeStructures()).toEqual([third, second]);
+    model.reference.set(undefined);
+    await plugin.api.selection.clear();
+    for (const ref of all.slice(1)) await plugin.api.structure.remove({ structure: ref });
   });
 });

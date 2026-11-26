@@ -78,8 +78,11 @@ export interface ToolbarItem {
   title: string;
   /** Its icon and title when they change; `icon` and `title` are then what it starts with only in the types. */
   face?: ReadonlyState<ToolbarFace>;
-  /** A short text under the icon (`captions: 'below'`) or beside it (`'beside'`): a key, a word. */
-  caption?: string;
+  /**
+   * A short text under the icon (`captions: 'below'`) or beside it (`'beside'`): a key, a word; a state is followed in
+   * place (a count: the button, its focus and its open menu stay).
+   */
+  caption?: string | ReadonlyState<string>;
   /** A toggle: `aria-pressed`, shown pressed while true. */
   pressed?: ReadonlyState<boolean>;
   /**

@@ -173,9 +173,13 @@ export class SelectionBarModel {
           id: 'measure',
           label: 'Measure from here',
           icon: 'ruler',
-          // the tool on, this its first pick (a distance by default; the tool's own kind once on)
+          // this atom a pick of the measurement running (its kind kept); else the tool on at its last kind, this its first
           run: () =>
-            void this.#run('tool.set', { tool: 'measure' }).then((r) => {
+            void (
+              this.#host.plugin.models.tool.value?.id === 'measure'
+                ? Promise.resolve({ ok: true })
+                : this.#run('tool.set', { tool: 'measure' })
+            ).then((r) => {
               if (r.ok) void this.#run('tool.pick', { target: atom });
             }),
         },

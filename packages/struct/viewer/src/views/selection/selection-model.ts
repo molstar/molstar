@@ -13,7 +13,13 @@ import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactiv
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { Granularity, Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import {
+  type Granularity,
+  type Ref,
+  sceneDisplayLabels,
+  type StructPlugin,
+  type StructResult,
+} from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 
 /** The action sections, in their order (viewer › Selection). */
@@ -29,12 +35,28 @@ export const SectionTitles: Readonly<Record<SelectionSectionId, string>> = {
   focus: 'Focus',
 };
 
-/** The viewer spec's selection items (viewer › Selection). */
+/** The viewer spec's selection items (`viewerSpec.selection`, viewer › Selection). */
 export interface SelectionPanelOptions {
-  /** The summary names this many structures, counts the rest (3). */
-  readonly namedStructures?: number;
-  /** One action section open at a time (on). */
+  readonly summary?: {
+    /** The summary names this many structures, counts the rest (3). */
+    readonly namedStructures?: number;
+  };
+  /** One action section open at a time (on); off: each opens and folds on its own. */
   readonly oneOpen?: boolean;
+  /** Superpose's reference until one is picked: the first of the selection's structures, or the one with most atoms. */
+  readonly superposeReference?: 'first' | 'most-atoms';
+}
+
+/** Superpose lists this many structures, then "Show all (N)" (EC-368). */
+export const SuperposeListed = 5;
+
+/** A structure's row in Superpose (EC-93): its part (the reference, moved onto it, or out) and why. */
+export interface SuperposeRow {
+  readonly ref: Ref;
+  readonly label: string;
+  readonly role: 'reference' | 'moves' | 'out';
+  /** Its contribution ("8 residues", "its SIFTS mapping") or why it gives none ("nothing selected in it"). */
+  readonly why: string;
 }
 
 export interface SelectionHost {
@@ -112,14 +134,16 @@ const MaterialParams = {
   bumpiness: PD.Numeric(0, { min: 0, max: 1, step: 0.01 }),
 };
 const AmountParams = { value: PD.Numeric(0.5, { min: 0, max: 1, step: 0.01 }) };
-/** Which representations a layer is on (v5's "representations"): none picked is every one. */
-const LayerOnParams = {
+/** Which representations a layer is on (v5's "representations"): none picked is every one; every registered type. */
+const layerOnParams = (types: readonly (readonly [string, string])[]) => ({
   representations: PD.MultiSelect<string>(
     [],
-    ShowTypes.map(([v, l]) => [v, l] as [string, string]),
-    { emptyValue: 'All' } as never,
+    types.map(([v, l]) => [v, l] as [string, string]),
+    {
+      emptyValue: 'All',
+    } as never,
   ),
-};
+});
 /** The measurements' options (`measurement.set-options`, v5's Measurements › Options). */
 const MeasureOptionParams = {
   distanceUnitLabel: PD.Text('\u212B', { label: 'Distance unit' }),
@@ -146,8 +170,10 @@ export class SelectionPanelModel {
   readonly summary: ReadonlyState<SelectionSummaryView>;
   /** The empty hint by mode, and whether it offers "Select on the canvas" (Interact). */
   readonly hint: ReadonlyState<{ readonly text: string; readonly selectOnCanvas: boolean } | undefined>;
-  /** The open section (one at a time by default). */
-  readonly open = new State<SelectionSectionId | undefined>('color');
+  /** The open sections (one at a time with `oneOpen`, the default). */
+  readonly open = new State<readonly SelectionSectionId[]>(['color']);
+  readonly #oneOpen: boolean;
+  readonly #label: (ref: Ref) => string;
   /** Why each section's Apply is greyed now, or nothing. */
   readonly reason: Readonly<Record<SelectionSectionId, ReadonlyState<string | undefined>>>;
   /** The selection's structures (the summary's, the layers', Superpose's). */
@@ -158,13 +184,15 @@ export class SelectionPanelModel {
   readonly color = new State<number>(LayerColors[4][0]);
   readonly amount = new ParamsFormModel(AmountParams);
   readonly material = new ParamsFormModel(MaterialParams);
-  /** The representation types the layer is on (none: every one). */
-  readonly layerOn = new ParamsFormModel(LayerOnParams);
+  /** The representation types the layer is on (none: every one): every registered type once read (`scene.read-node`). */
+  readonly layerOn = new State(new ParamsFormModel(layerOnParams(ShowTypes)));
   /** The style layers on the selection's structures (on every current one with nothing selected). */
   readonly layers: ReadonlyState<readonly { ref: Ref; kind: string; value: unknown; where: string }[]>;
 
   // Show as; Make a component
   readonly showType = new State<string>('ball-and-stick');
+  /** Add the type beside the others, or Replace them (`representation.set`'s `replace`). */
+  readonly showMode = new State<'add' | 'replace'>('add');
   readonly componentName = new State('');
   /** The type the component is shown as; `none` adds it with none. */
   readonly componentType = new State<string>('none');
@@ -187,6 +215,10 @@ export class SelectionPanelModel {
   /** The reference structure picked; none: the first of the selection's (`viewerSpec.selection.superposeReference`). */
   readonly reference = new State<Ref | undefined>(undefined);
   readonly superposed = new State<readonly Superposed[]>([]);
+  /** Every current structure's row, the reference first (EC-93). */
+  readonly superposeRows: ReadonlyState<readonly SuperposeRow[]>;
+  /** Past `SuperposeListed` rows, all shown (EC-368). */
+  readonly showAllStructures = new State(false);
 
   /** "Save as…" open with its name. */
   readonly saving = new State<string | undefined>(undefined);
@@ -199,8 +231,13 @@ export class SelectionPanelModel {
     });
     const selection = plugin.models.selection;
     const scene = plugin.models.scene;
-    const named = options.namedStructures ?? 3;
-    const label = (ref: Ref) => scene.get(ref)?.label ?? ref;
+    const named = options.summary?.namedStructures ?? 3;
+    this.#oneOpen = options.oneOpen ?? true;
+    const byAtomsFirst = options.superposeReference === 'most-atoms';
+    // EC-32: two of one name told apart ("1CBS", "1CBS (2)")
+    const labels = derive(scene.roots, (roots) => sceneDisplayLabels(roots));
+    const label = (ref: Ref) => labels.value.get(ref) ?? scene.get(ref)?.label ?? ref;
+    this.#label = label;
     this.structures = derive(selection.summary, (s) => s.structures);
     this.summary = derive([selection.summary, selection.byStructure], (s, by) => {
       const parts = [...by].filter(([, p]) => p.count.atoms > 0);
@@ -223,6 +260,8 @@ export class SelectionPanelModel {
     );
     this.picked = derive(selection.additions, (a) => a.length);
     const empty = derive(selection.summary, (s) => s.count.atoms === 0);
+    // every structure loaded (`scene.current` narrows to the selection's while there is one)
+    const loaded = derive(scene.roots, (roots) => roots.filter((n) => n.kind === 'structure').map((n) => n.id));
     const has = (id: string) => plugin.commands.get(id) !== undefined;
     const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not part of this viewer`);
     const ifEmpty = (id: string, what: string) => derive(empty, (e) => missing(id, what) ?? (e ? Empty : undefined));
@@ -246,7 +285,7 @@ export class SelectionPanelModel {
         if (e) return Empty;
         return mode === 'keep' && cuts.length === 0 ? 'Add a cut first' : undefined;
       }),
-      superpose: derive([this.structures, this.method, scene.current], (refs, method, current) => {
+      superpose: derive([this.structures, this.method, loaded], (refs, method, current) => {
         const off = missing(`superposition.${method}`, 'Superposing');
         if (off) return off;
         if (method === 'by-database')
@@ -289,6 +328,28 @@ export class SelectionPanelModel {
       for (const s of subs) s();
     });
     this.layers = flat.asReadonly;
+    this.superposeRows = derive(
+      [selection.byStructure, loaded, this.method, this.reference],
+      (by, current, method, picked) => {
+        const database = method === 'by-database';
+        const counts = (ref: Ref) => by.get(ref)?.count;
+        const taking = current.filter((r) => database || (counts(r)?.atoms ?? 0) > 0);
+        const first =
+          picked && taking.includes(picked)
+            ? picked
+            : byAtomsFirst
+              ? [...taking].sort((a, b) => (counts(b)?.atoms ?? 0) - (counts(a)?.atoms ?? 0))[0]
+              : taking[0];
+        const rows = current.map((ref): SuperposeRow => {
+          const c = counts(ref);
+          const why = database ? 'its SIFTS mapping' : c?.atoms ? words(c) : 'nothing selected in it';
+          const role = !taking.includes(ref) ? 'out' : ref === first ? 'reference' : 'moves';
+          return { ref, label: label(ref), role, why };
+        });
+        const order = { reference: 0, moves: 1, out: 2 } as const;
+        return rows.sort((a, b) => order[a.role] - order[b.role]);
+      },
+    );
     this.measurements = derive(scene.roots, (roots) =>
       roots.filter((n) => n.kind === 'measurement').map((n) => ({ ref: n.id, label: n.label })),
     );
@@ -319,12 +380,42 @@ export class SelectionPanelModel {
 
   /** Opens a section (the bar's "Measure…", `view.show-section`); with `oneOpen` the others fold. */
   show(section: string | undefined): void {
-    if (section && section in SectionTitles) this.open.set(section as SelectionSectionId);
+    if (section && section in SectionTitles) this.toggle(section as SelectionSectionId, true);
   }
 
-  /** A structure's label ("1CBS"), else its ref. */
+  /** A section opened or folded by the person; with `oneOpen` opening one folds the others. */
+  toggle(id: SelectionSectionId, open: boolean): void {
+    const now = this.open.value;
+    if (open) this.open.set(this.#oneOpen ? [id] : now.includes(id) ? now : [...now, id]);
+    else this.open.set(now.filter((x) => x !== id));
+  }
+
+  /** Every registered representation type for a layer's "On" (v5's list): read once from a representation's form. */
+  async readTypes(): Promise<void> {
+    const { plugin } = this.#host;
+    if (!plugin.commands.get('scene.read-node')) return;
+    const scene = plugin.models.scene;
+    const find = (id: Ref): Ref | undefined => {
+      for (const c of [...scene.children(id).value, ...scene.children(id, 'components').value]) {
+        if (c.kind === 'representation') return c.id;
+        const deeper = find(c.id);
+        if (deeper) return deeper;
+      }
+      return undefined;
+    };
+    let repr: Ref | undefined;
+    for (const r of scene.roots.value) if ((repr = find(r.id))) break;
+    if (!repr) return;
+    const r = await (plugin.commands as unknown as Untyped).run('scene.read-node', { node: repr });
+    const type = (r.ok ? (r.value as { definition?: Record<string, unknown> } | null)?.definition?.type : undefined) as
+      | { select?: { options: readonly (readonly [string, string])[] } }
+      | undefined;
+    if (type?.select?.options.length) this.layerOn.set(new ParamsFormModel(layerOnParams(type.select.options)));
+  }
+
+  /** A structure's label ("1CBS", "1CBS (2)"), else its ref. */
   label(ref: Ref): string {
-    return this.#host.plugin.models.scene.get(ref)?.label ?? ref;
+    return this.#label(ref);
   }
 
   #run(id: string, args: object = {}) {
@@ -409,6 +500,13 @@ export class SelectionPanelModel {
       },
       { id: 'invert', label: 'Invert', icon: 'squares-exclude', run: run('selection.invert') },
       {
+        id: 'subtract',
+        label: 'Subtract from every component',
+        icon: 'squares-subtract',
+        ...off(empty && Empty),
+        run: () => void this.subtractFromComponents(),
+      },
+      {
         id: 'expand',
         label: 'Expand to',
         icon: 'maximize',
@@ -454,20 +552,59 @@ export class SelectionPanelModel {
   }
 
   #types(): { types?: readonly string[] } {
-    const types = this.layerOn.values.value.representations;
+    const types = this.layerOn.value.values.value.representations;
     return types.length ? { types } : {};
   }
 
   removeLayer = (ref: Ref) => this.#run('representation.remove-layer', { ref });
 
-  /** Clear all: every layer of the structures listed. */
-  async clearLayers(): Promise<void> {
+  /** Clear all: every layer of the structures listed, one step (a group). */
+  clearLayers(): Promise<StructResult> {
     const sel = this.structures.value;
     const refs = sel.length ? sel : this.#host.plugin.models.scene.current.value;
-    for (const structure of refs) await this.#run('representation.clear-layers', { structure });
+    return this.#group('Clear the style layers', (run) =>
+      refs.map((structure) => run('representation.clear-layers', { structure })),
+    );
   }
 
-  showAs = () => this.#run('representation.set', { target: 'selection', type: this.showType.value });
+  /** v5's "Remove/subtract the selection from all components": every component of its structures, one step. */
+  async subtractFromComponents(): Promise<StructResult> {
+    const { plugin } = this.#host;
+    const listed = await (plugin.commands as unknown as Untyped).run('component.list', {});
+    const sel = new Set(this.structures.value);
+    const scene = plugin.models.scene;
+    const refs = ((listed.ok ? listed.value : []) as readonly { ref: Ref }[])
+      .map((c) => c.ref)
+      .filter((ref) => sel.has(scene.structureOf(ref) ?? ''));
+    return this.#group('Subtract the selection from every component', (run) =>
+      refs.map((ref) => run('component.modify', { ref, by: 'subtract' })),
+    );
+  }
+
+  /** Runs in one group as the person's: one step, one undo; each run awaited in order. */
+  #group(
+    label: string,
+    runs: (run: (id: string, args: object) => () => Promise<StructResult>) => (() => Promise<StructResult>)[],
+  ): Promise<StructResult> {
+    return (this.#host.plugin.commands as unknown as Grouped).group(
+      label,
+      async (scope) => {
+        for (const r of runs((id, args) => () => scope.run(id, args))) {
+          const o = await r();
+          if (!o.ok) throw new Error(o.message);
+        }
+      },
+      undefined,
+      { origin: 'person' },
+    );
+  }
+
+  showAs = () =>
+    this.#run('representation.set', {
+      target: 'selection',
+      type: this.showType.value,
+      ...(this.showMode.value === 'replace' ? { replace: true } : {}),
+    });
 
   /**
    * Make a component: `component.add` of the selection, or with a type `representation.set` with its `label` (the
@@ -507,13 +644,7 @@ export class SelectionPanelModel {
 
   /** The structures that take part, the reference first: the selection's (by database: every current one). */
   superposeStructures(): Ref[] {
-    const refs = [
-      ...(this.method.value === 'by-database' ? this.#host.plugin.models.scene.current.value : this.structures.value),
-    ];
-    const ref = this.reference.value;
-    const at = ref ? refs.indexOf(ref) : -1;
-    if (at > 0) refs.unshift(...refs.splice(at, 1));
-    return refs;
+    return this.superposeRows.value.filter((r) => r.role !== 'out').map((r) => r.ref);
   }
 
   async superpose(): Promise<StructResult> {
@@ -546,6 +677,15 @@ export class SelectionPanelModel {
 function words(c: { atoms: number; residues: number }): string {
   if (c.atoms === 1) return '1 atom';
   return c.residues === 1 ? `1 residue (${c.atoms} atoms)` : `${c.residues} residues`;
+}
+
+interface Grouped {
+  group(
+    label: string,
+    fn: (scope: { run(id: string, args: object): Promise<StructResult> }) => Promise<void>,
+    hooks: undefined,
+    options: { origin: 'person' },
+  ): Promise<StructResult>;
 }
 
 interface Untyped {

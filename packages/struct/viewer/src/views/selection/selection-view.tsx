@@ -34,6 +34,7 @@ import {
   SelectionPanelModel as Model,
   type SelectionSectionId,
   ShowTypes,
+  SuperposeListed,
   SuperposeMethods,
 } from './selection-model.js';
 
@@ -131,12 +132,12 @@ function Section(props: {
 }) {
   const { model, id } = props;
   const reason = model.reason[id];
-  const open = derive(model.open, (o) => o === id);
+  const open = derive(model.open, (o) => o.includes(id));
   const el = (
     <Expandable
       title={SectionTitles[id]}
       open={open}
-      onToggle={(o) => model.open.set(o ? id : model.open.value === id ? undefined : model.open.value)}
+      onToggle={(o) => model.toggle(id, o)}
       trailing={props.trailing}
       footer={() => (
         <ActionFooter
@@ -196,7 +197,7 @@ function ColorSection(props: { model: SelectionPanelModel }) {
               )
             }
           </Show>
-          <ParamsForm form={model.layerOn} />
+          <Show when={model.layerOn}>{(form) => <ParamsForm form={form} />}</Show>
           <div class="msui-list" data-layers="">
             <For each={model.layers} by={(l) => l.ref}>
               {(l) => (
@@ -262,11 +263,21 @@ function Sections(props: { model: SelectionPanelModel }) {
       <ColorSection model={model} />
       <Section model={model} id="show-as" label="Apply" apply={() => model.showAs()}>
         {() => (
-          <Segmented
-            options={ShowTypes.map(([value, label]) => ({ value, label }))}
-            value={model.showType}
-            label="Type"
-          />
+          <>
+            <Segmented
+              options={ShowTypes.map(([value, label]) => ({ value, label }))}
+              value={model.showType}
+              label="Type"
+            />
+            <Segmented
+              options={[
+                { value: 'add', label: 'Add' },
+                { value: 'replace', label: 'Replace' },
+              ]}
+              value={model.showMode}
+              aria-label="Beside the others or in their place"
+            />
+          </>
         )}
       </Section>
       <Section model={model} id="component" label="Add" apply={() => model.addComponent()}>
@@ -380,7 +391,6 @@ function Sections(props: { model: SelectionPanelModel }) {
 /** Superpose: the method, each structure's contribution (the reference first, a press makes one the reference). */
 function Superpose(props: { model: SelectionPanelModel }) {
   const { model } = props;
-  const rows = derive([model.structures, model.method, model.reference], () => model.superposeStructures());
   return (
     <>
       <Segmented
@@ -401,20 +411,38 @@ function Superpose(props: { model: SelectionPanelModel }) {
         )}
       </Show>
       <div class="msui-list" data-superpose="">
-        <For each={rows}>
-          {(ref) => (
+        <For
+          each={derive([model.superposeRows, model.showAllStructures], (rows, all) =>
+            all ? rows : rows.slice(0, SuperposeListed),
+          )}
+          by={(r) => `${r.ref}:${r.role}:${r.why}`}
+        >
+          {(row) => (
             <ViewRow
               icon="box"
-              label={model.label(ref)}
-              description={derive(rows, (r) => (r[0] === ref ? 'reference' : 'moves onto it'))}
+              label={row.label}
+              description={`${row.role === 'reference' ? 'reference' : row.role === 'moves' ? 'moves onto it' : 'left out'} · ${row.why}`}
               trailing={
-                <Button variant="ghost" size="xs" rowState onClick={() => model.reference.set(ref)}>
-                  Reference
-                </Button>
+                row.role === 'moves' ? (
+                  <Button variant="ghost" size="xs" rowState onClick={() => model.reference.set(row.ref)}>
+                    Reference
+                  </Button>
+                ) : undefined
               }
             />
           )}
         </For>
+        <Show
+          when={derive([model.superposeRows, model.showAllStructures], (rows, all) =>
+            !all && rows.length > SuperposeListed ? rows.length : undefined,
+          )}
+        >
+          {(n) => (
+            <Button variant="ghost" size="xs" onClick={() => model.showAllStructures.set(true)}>
+              {`Show all (${n})`}
+            </Button>
+          )}
+        </Show>
         <For each={model.superposed} by={(s) => s.structure}>
           {(s) => (
             <ViewRow
@@ -442,6 +470,7 @@ export const SelectionView = domView<StructViewContext>(({ ctx }) => {
   const focus = ctx.focus.subscribe((s) => model.show(s));
   onCleanup(() => focus.unsubscribe());
   void model.refresh();
+  void model.readTypes();
   return (
     <ViewStack gap="sections">
       <Summary model={model} />

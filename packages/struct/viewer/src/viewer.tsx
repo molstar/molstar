@@ -301,7 +301,12 @@ export async function createStructViewer(
         }}
         storyOpen={storyOpen}
         row={chrome.row}
-        overlays={<CommandMenuLayer model={menu} />}
+        overlays={
+          <>
+            {chrome.overlay()}
+            <CommandMenuLayer model={menu} />
+          </>
+        }
       />
     );
     const themeSub = theme.subscribe((t) => root.setAttribute('data-msui-theme', t));
@@ -319,7 +324,11 @@ export async function createStructViewer(
         return;
       }
       if (fieldKeepsChord(e)) return;
+      // a tool is a rung of Escape's ladder wherever the focus is (inner layers took theirs first: EC-345)
+      if (chrome.escape(e)) return e.preventDefault();
       if (plugin.commands.handleKey(e)) e.preventDefault();
+      // the viewer's own keys after the keymap's (M: the measure tool at its last kind)
+      else if (chrome.key(e)) e.preventDefault();
     };
     root.addEventListener('keydown', onKey);
     undo.push(() => root.removeEventListener('keydown', onKey));

@@ -148,11 +148,10 @@ export interface StructViewerSpec {
   readonly playback?: PlaybackOptions;
   /** The command menu (viewer › Command menu): the group minimum, the placement, where commands live, own forms. */
   readonly menu?: StructViewerMenuSpec;
-  /** The Selection panel and bar (viewer › Selection): names in the summary, one section open, Restore's time. */
-  readonly selection?: SelectionPanelOptions & {
-    /** How long "Selection cleared · Restore" stays (ms; `viewerSpec.restoreMs`, 8,000). */
-    readonly restoreMs?: number;
-  };
+  /** The Selection panel (viewer › Selection): names in the summary, one section open, Superpose's reference. */
+  readonly selection?: SelectionPanelOptions;
+  /** How long every Restore stays (ms, 8,000): a cleared selection's in the bar. */
+  readonly restoreMs?: number;
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
   readonly stagePane?: {
     readonly open?: 'panel' | 'floating';
@@ -186,7 +185,8 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     toolbar: ['...'],
     playback: { place: 'auto' },
     menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },
-    selection: { namedStructures: 3, oneOpen: true, restoreMs: 8000 },
+    selection: { summary: { namedStructures: 3 }, oneOpen: true, superposeReference: 'first' },
+    restoreMs: 8000,
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
   };
 }

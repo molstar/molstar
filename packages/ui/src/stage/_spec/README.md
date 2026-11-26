@@ -106,6 +106,13 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   accessibility tree while hidden. It shows only over the canvas and `data-msui-hover-source` (the band). Its listeners
   are attached once, scoped.
 
+### 3.3 A tool's hint
+
+`StageHint` (`stage.tsx`), in a stage's `overlays`: while a tool is on, its hint ("Click two atoms for a distance ·
+Escape to end") as a raised pill at the top centre below the band, in the canvas's ink, its text whole (it wraps, never
+cut), an end button after it; a polite live region. Why over the canvas: the hint is about the clicks there, and the
+bottom row's slots are what the person works on.
+
 ### 3.2 The toolbar
 
 - `StageToolbar` is `components/toolbar` in the `corner`: its menus open **upward**, as tall as the room above (the

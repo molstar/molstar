@@ -42,7 +42,7 @@ plugin's to add.
 - **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
   host's or an extension's), `tabs`, `cards`, `toolbar` (`PlaceOrder`: ids, `'...'` every entry not named, in the
   places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`,
-  `playback`, `stagePane`. The default is a fresh value.
+  `selection` and `restoreMs` (Selection), `playback`, `stagePane`. The default is a fresh value.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
   fails creation, `struct.viewer.unknown-part` / `unknown-override`, with `data.id` (EC-221), before anything is made;
   an id an override removes is skipped in a list; two parts with one id fail `struct.viewer.duplicate-part`.
@@ -291,24 +291,29 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 ### Panel
 
 - **The summary** (F-SEL-11): the count in Mol\* words ("8 residues", `models.selection.summary`), a line per structure
-  ("1CBS · 8 residues"), the first `viewerSpec.selection.namedStructures` (3) named, "and N more structures" (EC-72);
-  Focus (`focus.set` of the selection), Clear, and its menu (…): Previous selection, History
+  ("1CBS · 8 residues"), the first `viewerSpec.selection.summary.namedStructures` (3) named, "and N more structures"
+  (EC-72); Focus (`focus.set` of the selection), Clear, and its menu (…): Previous selection, History
   (`selection.restore { index }`), Named selections (each Apply, Remove), Save as… (a name row: `selection.save-named`,
-  the summary as the name to type over), Select all, Invert, Expand to (residue, chain, entity, structure), Around (3,
-  5, 8 Å). Why in a menu: the body stays the actions.
+  the summary as the name to type over), Select all, Invert, Subtract from every component (v5's: `component.modify` of
+  each component of its structures, one group, one step), Expand to (residue, chain, entity, structure), Around (3, 5, 8
+  Å). Why in a menu: the body stays the actions. v5's Set/Add/Remove/Intersect by query and its residue-list helper are
+  the command menu's Select group (its shared mode, a query or an address list in the target field).
 - **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Select on the canvas**
   (`selection.set-mode`), Select "Click atoms or residues, or type a target (⌘K)." with the menu.
-- **The sections**, in order, one open at a time (`oneOpen`), each with one Apply (`ActionFooter`) greyed with its
-  reason (EC-70: "Select something first"; a command not composed: "… is not part of this viewer"):
+- **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
+  own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
+  composed: "… is not part of this viewer"):
   - **Color, transparency, glow**: Color | Transparency | Glow | Material (`Segmented`, no caption); Color's swatches (a
     data palette and a color the person sets in the picker); an amount (0–1) or a material (metalness, roughness,
     bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
-    `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations";
-    none: All); Reset (v5's Reset color, Reset material) the kind's `clear`. Below, the layers of the selection's
-    structures (every current one with nothing selected): swatch, where, value, Remove (`representation.remove-layer`),
-    Clear all (`representation.clear-layers` per structure). A layer keeps what the selection was (plugin › Themes ›
-    Layers).
-  - **Show as**: the common types (Scene's strip); `representation.set { target: 'selection', type }`.
+    `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations":
+    every registered type, read once from a representation's form by `scene.read-node`; none: All); Reset (v5's Reset
+    color, Reset material) the kind's `clear`. Below, the layers of the selection's structures (every current one with
+    nothing selected): swatch, where, value, Remove (`representation.remove-layer`), Clear all
+    (`representation.clear-layers` per structure, one group: one step). A layer keeps each structure's own part of the
+    selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
+  - **Show as**: the common types (Scene's strip), Add (beside the others) or Replace (`replace: true`: the others go);
+    `representation.set { target: 'selection', type }`.
   - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
     `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
     shown as the type).
@@ -319,41 +324,48 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     (`tool.set`); the measurements made (the scene's) with Remove.
   - **Clipping**: Clip to it (`clipping.add` of the selection) or Keep it whole in the newest cut
     (`clipping.keep-whole`; none: "Add a cut first"); the cuts (`clipping.list`) with Remove.
-  - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), the structures taking part
-    (the selection's; by database every current one), C-alpha trace or all atoms (`traceOnly`, chains, TM-align,
-    database), the reference first (the first by default, a row's Reference picks another); fewer than two: "Needs 2
-    structures with a selection, 1 has one" (EC-93). The results (`superposition.list`, RMSD) with Put back
-    (`superposition.remove`).
+  - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), C-alpha trace or all atoms
+    (`traceOnly`, chains, TM-align, database); a row per loaded structure (EC-93): the reference first, then those moved
+    onto it, then those left out, each with why ("5 residues", "its SIFTS mapping", "nothing selected in it"); five,
+    then "Show all (N)" (EC-368); the reference the first taking part (`viewerSpec.selection.superposeReference`:
+    `first`, or `most-atoms`), a row's Reference picks another; fewer than two: "Needs 2 structures with a selection, 1
+    has one". The results (`superposition.list`, RMSD) with Put back (`superposition.remove`).
   - **Focus**: Focus, Keep this view (`focus.keep`).
   - Extensions' sections: the `selection-section` slot.
 - **Read again** (the cuts, the superpositions: their `list` commands) after each step, an undo too (`history` events).
 - **A section asked for** (`view.show-section { view, section }`: the bar's Color, "Measure…", "Clip…") opens, the
-  others fold.
+  others fold (with `oneOpen`).
 
 ### Bar
 
-The stage's `selection` slot (F-SEL-10): while something is selected, an elevated toolbar: the summary as a menu button
-(its caption the count: Focus, Make a component…, Measure…, Clip… open their section in the panel, More in Selection),
-then Color (the panel at Color: `view.show-section`, the one exception to the command-menu rule), Show as (the command
-menu on `representation.set` with the selection as its target), Hide (`representation.hide`), Unfocus (while focused),
-Clear. A clear of a selection leaves "Selection cleared · Restore" (`selection.previous`) in its place for
-`viewerSpec.selection.restoreMs` (8,000 ms; a new selection ends it).
+The stage's `selection` slot (F-SEL-10): while something is selected, an elevated toolbar, made once (its items keyed by
+id, its caption, title and menu followed in place: a new pick keeps the focus and an open menu): the summary as a menu
+button (its caption the count: Focus, Make a component…, Measure…, Clip… open their section in the panel, More in
+Selection), then Color (the panel at Color: `view.show-section`, the one exception to the command-menu rule), Show as
+(the command menu on `representation.set` with the selection as its target), Hide (`representation.hide`), Unfocus
+(while focused), Clear. A clear of a selection leaves "Selection cleared · Restore" (`selection.previous`) in its place
+for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it).
 
 ### Tools
 
-The stage's `tool` slot (F-MEAS-4): while a tool is on (`models.tool`, plugin › Tools › Tool mode), its hint ("Click two
-atoms for a distance · Escape to end", with "1 of 2 picked" while measuring) and a press that ends it (`tool.clear`).
-The pill's Measure turns the measure tool on, pressed while on; a press ends it. The canvas's clicks are the tool's (the
-plugin's: the bindings yield); Escape on the canvas ends it first.
+Over the canvas (F-MEAS-4; `@molstar/ui`'s `StageHint` in the stage's overlays): while a tool is on (`models.tool`,
+plugin › Tools › Tool mode), its hint, whole ("Click two atoms for a distance · Escape to end", with "1 of 2 picked"
+while measuring), and a press that ends it (`tool.clear`). The pill's Measure, and M (the viewer's key after the
+keymap's, never in a text field), turn the measure tool on at its last kind (`tool.set { tool: 'measure' }`), pressed
+while on; a press on the button ends it. The canvas's clicks are the tool's (the plugin's: the bindings yield).
+**Escape** ends a tool wherever the focus is in the viewer: a rung of the ladder after the inner layers (a menu, a card,
+the shell's Expand: each prevents the key it took), before the keymap (EC-345).
 
 ### Menus
 
-A right-click on the canvas (A5) asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
-something, the atom menu, titled by its label (`@molstar/ui`'s context menu `title`): Select, Add to selection, Focus,
-Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…, Measure from here
-(the tool on, its first pick the atom under the pointer, picked again at `element`), Make a component, Copy address
-(`targets.print`, the clipboard where there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear
-selection (greyed when empty), Screenshot (the export card). Each row runs its command.
+A right-click on the canvas (A5), or a press held on touch (`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`),
+listened once a canvas (attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no
+view, none): on something, the atom menu, titled by its label (`@molstar/ui`'s context menu `title`): Select, Add to
+selection, Focus, Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…,
+Measure from here (the atom under the pointer, picked again at `element`: the next pick of the measurement running, its
+kind kept; else the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the
+clipboard where there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when
+empty), Screenshot (the export card). Each row runs its command.
 
 ## Ports
 
