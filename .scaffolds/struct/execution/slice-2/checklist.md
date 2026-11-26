@@ -9,7 +9,7 @@
 - [x] **FORMS** (`da83c50d4`) (`briefs/forms.md`, fast) every params-form row (slicing plan)
 - [ ] **SHELL** (`briefs/shell.md`, strong) the shell, the stage, `domPorts()`, `domCanvasHost` (replacing the Storybook's), `apps/struct-viewer`
 - [ ] **HOME** (`briefs/home.md`, fast) Home, its load actions and drop
-- [ ] **ENGINE2** (`briefs/engine2.md`, strong) the engine asks Gate 0 agrees (G2-2): click slop, streaming without a canvas, a state retry; each measured
+- [x] **ENGINE2** (`2b94d6366`) (`briefs/engine2.md`, strong) the engine asks Gate 0 agrees (G2-2): click slop, streaming without a canvas, a state retry; each measured
 - [ ] **FIX** (`briefs/fix.md`) `fixes.md`'s open items (slice-1's three carried) after stage A
 - [ ] GATE 1
 

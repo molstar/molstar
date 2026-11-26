@@ -1603,3 +1603,9 @@ exported from `@molstar/struct-plugin`; import them from `@molstar/struct-plugin
 `translateV5` are at `/session-io`, `toLoci` at `/loci`. `MinimalStructPluginSpec()` no longer contains `Snapshots`, and
 `spec-default` no longer re-exports any feature or `MinimalStructPluginSpec`. Why: a host that imports the root pays
 only for the minimal spec (Struct\* slice-1, G-6).
+
+## `InputObserver.clickSlop`
+
+`InputObserver` gained the required member `clickSlop` (pointer, touch and XR, defaults 4 / 4 / 20 px, the click rule
+in `isClickMove`). An implementation of the interface outside `InputObserver.create` and `fromElement` adds it. Why: the
+click slop is a setting a host configures (Struct\* slice-2, ENGINE2).
