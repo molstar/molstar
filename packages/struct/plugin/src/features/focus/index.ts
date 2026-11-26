@@ -140,6 +140,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const set: StructCommand<FocusArgs> = {
     id: 'focus.set',
+    needs: ['loaded-structure'],
     title: 'Focus',
     category: 'Focus',
     effect: 'view',
@@ -200,6 +201,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const keep: StructCommand<{ label?: string }, { ref: Ref }> = {
     id: 'focus.keep',
+    needs: ['loaded-structure'],
     title: 'Keep this view',
     category: 'Focus',
     effect: 'commit',

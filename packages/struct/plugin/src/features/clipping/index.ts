@@ -220,6 +220,7 @@ export function clippingCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const add: StructCommand<{ target?: TargetInput; params?: CutParams }, { ref: Ref }> = {
     id: 'clipping.add',
+    needs: ['loaded-structure'],
     title: 'Add a cut',
     category: 'Clipping',
     effect: 'commit',
@@ -282,6 +283,7 @@ export function clippingCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const update: StructCommand<{ ref: Ref; params: CutParams }> = {
     id: 'clipping.update',
+    needs: ['loaded-structure'],
     title: 'Change a cut',
     category: 'Clipping',
     effect: 'commit',
@@ -316,6 +318,7 @@ export function clippingCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const remove: StructCommand<{ ref: Ref }> = {
     id: 'clipping.remove',
+    needs: ['loaded-structure'],
     title: 'Remove a cut',
     category: 'Clipping',
     effect: 'commit',
@@ -328,6 +331,7 @@ export function clippingCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const clear: StructCommand = {
     id: 'clipping.clear',
+    needs: ['loaded-structure'],
     title: 'Remove every cut',
     category: 'Clipping',
     effect: 'commit',
@@ -421,6 +425,7 @@ export function clippingCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const keepWhole: StructCommand<{ ref: Ref; on: boolean; target?: TargetInput }> = {
     id: 'clipping.keep-whole',
+    needs: ['loaded-structure'],
     title: 'Keep atoms whole',
     category: 'Clipping',
     effect: 'commit',
@@ -439,6 +444,7 @@ export function clippingCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const release: StructCommand<{ ref: Ref }> = {
     id: 'clipping.release',
+    needs: ['loaded-structure'],
     title: 'Release kept atoms',
     category: 'Clipping',
     effect: 'commit',
@@ -451,6 +457,7 @@ export function clippingCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const showCut: StructCommand<{ ref: Ref; on: boolean }> = {
     id: 'clipping.show-cut',
+    needs: ['loaded-structure'],
     title: 'Draw a cut',
     category: 'Clipping',
     effect: 'commit',

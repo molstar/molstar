@@ -384,6 +384,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const color: StructCommand<{ target: TargetInput; color: string | number }, { ref: Ref }> = {
     id: 'representation.color',
+    needs: ['loaded-structure'],
     title: 'Color',
     category: 'Representation',
     effect: 'commit',
@@ -396,6 +397,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     { ref: Ref }
   > = {
     id: 'representation.add-layer',
+    needs: ['loaded-structure'],
     title: 'Add style layer',
     category: 'Representation',
     effect: 'commit',
@@ -410,6 +412,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const updateLayer: StructCommand<{ ref: Ref; value?: unknown; target?: TargetInput }> = {
     id: 'representation.update-layer',
+    needs: ['loaded-structure'],
     title: 'Update style layer',
     category: 'Representation',
     effect: 'commit',
@@ -437,6 +440,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const moveLayer: StructCommand<{ ref: Ref; to: number }> = {
     id: 'representation.move-layer',
+    needs: ['loaded-structure'],
     title: 'Move style layer',
     category: 'Representation',
     effect: 'commit',
@@ -455,6 +459,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const removeLayer: StructCommand<{ ref: Ref }> = {
     id: 'representation.remove-layer',
+    needs: ['loaded-structure'],
     title: 'Remove style layer',
     category: 'Representation',
     effect: 'commit',
@@ -471,6 +476,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const clearLayers: StructCommand<{ target?: TargetInput; structure?: Ref }> = {
     id: 'representation.clear-layers',
+    needs: ['loaded-structure'],
     title: 'Clear style layers',
     category: 'Representation',
     effect: 'commit',

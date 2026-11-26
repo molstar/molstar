@@ -57,6 +57,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
 
   const set: StructCommand<{ target: TargetInput; type: string; params?: object }> = {
     id: 'representation.set',
+    needs: ['loaded-structure'],
     title: 'Show as',
     category: 'Representation',
     effect: 'commit',
@@ -107,6 +108,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
 
   const update: StructCommand<{ ref: Ref; path: string; value: unknown }> = {
     id: 'representation.update',
+    needs: ['loaded-structure'],
     title: 'Update representation',
     category: 'Representation',
     effect: 'commit',
@@ -123,6 +125,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
 
   const remove: StructCommand<{ ref: Ref }> = {
     id: 'representation.remove',
+    needs: ['loaded-structure'],
     title: 'Remove representation',
     category: 'Representation',
     effect: 'commit',
@@ -137,6 +140,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
 
   const setVisibility: StructCommand<{ ref: Ref; visible: boolean }> = {
     id: 'representation.set-visibility',
+    needs: ['loaded-structure'],
     title: 'Set representation visibility',
     category: 'Representation',
     effect: ctx.config.scene.visibilityUndoable ? 'commit' : 'view',
@@ -217,7 +221,7 @@ function hideStubs(ctx: StructFeatureContext): StructCommand[] {
     title,
     category: 'Representation',
     effect: 'commit' as const,
-    needs: ['look'],
+    needs: ['loaded-structure', 'look'],
     params: () => ({ target: PD.Value<TargetInput>('selection') }),
   });
   return lazyCommands(

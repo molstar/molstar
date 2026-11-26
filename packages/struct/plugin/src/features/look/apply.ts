@@ -325,6 +325,7 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
     { nodes: readonly Ref[] }
   > = {
     id: 'structure.apply-preset',
+    needs: ['loaded-structure'],
     title: 'Apply preset',
     category: 'Structure',
     effect: 'commit',
@@ -380,6 +381,7 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
 
   const saveCurrent: StructCommand<{ target: TargetInput; title: string }, { id: string }> = {
     id: 'preset.save-current',
+    needs: ['loaded-structure'],
     title: 'Save look as preset',
     category: 'Preset',
     // kept in storage, not the document: never undone (plugin › Persistence › Privacy)

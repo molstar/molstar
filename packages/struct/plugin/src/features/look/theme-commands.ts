@@ -95,6 +95,7 @@ export function themeCommands(
 
   const colorByCommand: StructCommand<{ target: TargetInput; theme: string; params?: object }> = {
     id: 'representation.color-by',
+    needs: ['loaded-structure'],
     title: 'Color by',
     category: 'Representation',
     effect: 'commit',
@@ -108,6 +109,7 @@ export function themeCommands(
 
   const setPalette: StructCommand<{ palette: PaletteValue }> = {
     id: 'representation.set-palette',
+    needs: ['loaded-structure'],
     title: 'Set palette',
     category: 'Representation',
     effect: 'commit',

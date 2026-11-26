@@ -429,10 +429,16 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   `blocked`, `struct.command.needs-missing`, `data.needs`; `page` is never composed headless), `run` through the runner;
   `definitionOf` finds the Struct\* definition again.
 - **A `target` param that is a free value** (a `TargetInput`) reads as the `target` format in the menu's sentence
-  (`fields.target`, read when first wanted), unless the command declares its own `target` field; such a command is
-  `blocked` while the scene has no root, "Nothing is loaded." (`struct.command.nothing-loaded`, EC-6), before its own
-  `when`. Why in the adapter: every area's target commands get the sentence and the greyed row at once, from the one
-  convention they already follow.
+  (`fields.target`, read when first wanted), unless the command declares its own `target` field. Why in the adapter:
+  every area's target commands get the sentence at once, from the one convention they already follow.
+- **A command that acts on a loaded structure says so**: `needs: ['loaded-structure']` (`LoadedStructure`), a need read
+  at run time, never a composition one: while no structure is loaded it is `blocked`, "Nothing is loaded." (or "No
+  structure is loaded." beside a volume; `struct.command.nothing-loaded`, EC-6), before its own `when`; the menu greys
+  it, a key is refused, a host is told. Declared by the representation, component, contents, measurement, superposition,
+  structure, trajectory and clipping commands that change a structure, `camera.frame`/`orient`, `selection.all`, `set`,
+  `around`, `expand`, `invert`, the named selections, `focus.set`/`keep`, `preset.save-current`; not by reads, the
+  view's own (`camera.reset`), hover or highlight. Why declared, not inferred from a param's name: a command's need is
+  its definition's, and a reviewer reads it there.
 
 ### Effects
 
@@ -778,7 +784,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.plugin.clock-paused`             | issue     | The clock draws no frames: settle does not wait for one                 | `settle` with a frame asked for on a paused clock: told once per pause                                                         |
 | `struct.command.effect`                  | issue     | "{id}" is a {effect} command but changed the document                   | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes                                |
 | `struct.command.needs-missing`           | blocked   | "{id}" needs {needs}                                                    | a need of the command is not composed (`data`: the needs)                                                                      |
-| `struct.command.nothing-loaded`          | blocked   | Nothing is loaded.                                                      | a command with a target field while the scene has no root (EC-6)                                                               |
+| `struct.command.nothing-loaded`          | blocked   | Nothing is loaded.                                                      | a command needing a loaded structure (`needs: ['loaded-structure']`) while none is (EC-6)                                      |
 | `struct.history.nothing-to-undo`         | blocked   | Nothing to undo                                                         | `history.undo` with no step                                                                                                    |
 | `struct.history.nothing-to-redo`         | blocked   | Nothing to redo                                                         | `history.redo` with nothing undone                                                                                             |
 | `struct.history.not-in-history`          | not-found | That step is not in the history                                         | `history.go` to an unknown step                                                                                                |

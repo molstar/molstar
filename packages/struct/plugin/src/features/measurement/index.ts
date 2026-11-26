@@ -176,6 +176,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
 
   const distance: StructCommand<{ a?: TargetInput; b?: TargetInput }, { ref: Ref }> = {
     id: 'measurement.add-distance',
+    needs: ['loaded-structure'],
     title: 'Measure distance',
     category: 'Measurement',
     effect: 'commit',
@@ -190,6 +191,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
 
   const angle: StructCommand<{ a?: TargetInput; b?: TargetInput; c?: TargetInput }, { ref: Ref }> = {
     id: 'measurement.add-angle',
+    needs: ['loaded-structure'],
     title: 'Measure angle',
     category: 'Measurement',
     effect: 'commit',
@@ -205,6 +207,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
   const dihedral: StructCommand<{ a?: TargetInput; b?: TargetInput; c?: TargetInput; d?: TargetInput }, { ref: Ref }> =
     {
       id: 'measurement.add-dihedral',
+      needs: ['loaded-structure'],
       title: 'Measure dihedral',
       category: 'Measurement',
       effect: 'commit',
@@ -319,6 +322,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
 
   const add: StructCommand<{ kind: MeasureKind; targets?: readonly TargetInput[] }, { ref: Ref }> = {
     id: 'measurement.add',
+    needs: ['loaded-structure'],
     title: 'Add measurement',
     category: 'Measurement',
     effect: 'commit',

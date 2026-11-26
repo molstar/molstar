@@ -128,9 +128,9 @@ only (the view measured 42 kB minified).
   command's definition holds no view (plugin › Commands).
 - **Its rules are ui's and the plugin's**: Recent, groups, search, the sentence with the target's completions (a
   `TargetInput` param reads as the `target` format, plugin › Commands), the own form or the Options fold, Run, prefixes,
-  the Select group's shared mode. Nothing loaded: target commands greyed "Nothing is loaded." (EC-6,
-  `struct.command.nothing-loaded`); a failed run keeps the sentence with its error, the caret at the field it names
-  (EC-8); a target in two structures, run as typed, fails on its field naming them (`struct.target.ambiguous`).
+  the Select group's shared mode. Nothing loaded: the commands that need a loaded structure greyed "Nothing is loaded."
+  (EC-6, `struct.command.nothing-loaded`); a failed run keeps the sentence with its error, the caret at the field it
+  names (EC-8); a target in two structures, run as typed, fails on its field naming them (`struct.target.ambiguous`).
 - **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input), none while the
   menu is open (its keys are its own). Only the focused viewer reacts (EC-240).
 - **Narrow**: the menu takes its container's whole width when the container is narrower than it (ui's).
