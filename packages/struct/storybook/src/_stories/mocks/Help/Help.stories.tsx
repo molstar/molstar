@@ -20,12 +20,12 @@ type Story = StoryObj;
 
 /** The notes every story shares. */
 const common = [
-  "check: Help is `@molstar/ui`'s `HelpView` over a `KeysModel` on a command manager with Struct*-named stand-in commands; the viewer adds the Basics prose and the canvas bindings. Press a key on the canvas stand-in (click it first): the key runs its command (strip below) and a toast names it; a key remapped here applies there at once.",
+  "check: Help is `@molstar/ui`'s `HelpView` over a `KeysModel` on the real plugin's command manager (its 191 commands, the keys it ships); the viewer adds the Basics prose and the canvas bindings. Press a key on the canvas stand-in (click it first): the key runs the real command (strip below; one the scene cannot take, with nothing loaded, says why) and a toast names it; a key remapped here applies there at once.",
   'gap: `HelpView` lists every command with a key flat, in registry order, and shows no area or scope: views.md and the brief want "the keys by area" (Camera, Selection, History) and the canvas-scoped keys told apart from the global ones; the command\'s category is the area and `scope` the scope, neither is drawn.',
   'gap: `HelpView` has no search; the mock puts a TextInput in the view toolbar and narrows the model (`KeysModel.listed` in a subclass) and the bindings it passes. Nothing in the drafts names a search in Help (views.md: "the command keys with Change keys mode"): `question:` is a search wanted, and does it also search the Basics?',
   "gap: a shell view has no head slot above its scroll (`ViewFooter` has one below); the mock registers Help with `fill` (the body is a box the view fills) and puts the search in a `ViewToolbar` over a `ScrollArea` of its own, so the search stays while the keys scroll: the `ScrollArea` is `edge`, so its bar sits at the frame edge. `question:` a `ViewHeader` slot, as the footer has, so the scroll stays the frame's?",
   'gap: a command has one `shortcut` (`CommandDefinition`), but commands.md gives two keys to the command menu (mod+K, shift+mod+P) and to `camera.back` (B, alt+←): the mock lists the first chord only for commands and both for the menu, which is not a command here.',
-  'question: where do the remaps live? The mock runs a stand-in `settings.set { keys }` with the whole user layer after each change (commands.md: settings.set covers keys, no undo step); the keymap is changed directly by `KeysModel`, so the command only records it. Should a remap be `settings.set` first and the keymap follow it?',
+  "gap: where do the remaps live? `KeysModel` changes `@molstar/ui`'s keymap user layer; the plugin keeps a person's remap in its keys behavior's table (a behaviors update of origin person), which nothing writes from a chord: a remap applies here and is kept nowhere. Should `KeysModel` take a save callback the viewer wires to that update?",
 ];
 
 function story(options: HelpMockOptions, notes: readonly string[], height?: string): Story {
@@ -43,14 +43,14 @@ export const Search: Story = story({ query: 'camera' }, [
 ]);
 
 export const Conflict: Story = story({ remap: { 'camera.frame': { key: 'r' } }, editing: true }, [
-  'check: the person remapped Frame the selection to R, which Reset the camera also has, in the canvas scope: the warning is first, with the key and both commands ("R is used by Frame the selection and Reset the camera (in canvas): only the first that can run takes it."). Press R on the canvas stand-in: only one of them runs.',
-  'check: the fix is in the row, with Change keys on: Reset on "Frame the selection" (back to F), Change (press another key), Clear, or Change on the other; the warning goes at once and a toast says what the key is now ("Frame the selection: F again.").',
+  'check: the person remapped Frame to R, which Reset camera also has, in the canvas scope: the warning is first, with the key and both commands ("R is used by Frame and Reset camera (in canvas): only the first that can run takes it."). Press R on the canvas stand-in: only one of them runs.',
+  'check: the fix is in the row, with Change keys on: Reset on "Frame" (back to F), Change (press another key), Clear, or Change on the other; the warning goes at once and a toast says what the key is now ("Frame: F again.").',
   'question: the warning says the first command takes the key (`HelpView`\'s sentence) but which is "first" is the registry\'s order, not told to the person; should it name the one that runs?',
 ]);
 
-export const Remap: Story = story({ editing: true, recording: 'tool.set' }, [
-  'check: Change keys is on and Measure waits for its new key: a key-shaped well in the accent, "Press keys…", focused. Press a chord (⇧M, or ⌘J): it is recorded, the toast says it and a new row Reset appears; Escape cancels and changes nothing; Tab leaves and cancels (a keyboard user is never trapped).',
-  'check: press "Give a key to…" and pick "Export an image": it waits for a key as a recorder does; choosing a key already in use (try R) says what it now shares ("Export an image: R, also used by Reset the camera.") and the warning appears at the top.',
+export const Remap: Story = story({ editing: true, recording: 'camera.back' }, [
+  'check: Change keys is on and Previous camera waits for its new key: a key-shaped well in the accent, "Press keys…", focused. Press a chord (⇧M, or ⌘J): it is recorded, the toast says it and a new row Reset appears; Escape cancels and changes nothing; Tab leaves and cancels (a keyboard user is never trapped).',
+  'check: press "Give a key to…" and pick "Export image": it waits for a key as a recorder does; choosing a key already in use (try R) says what it now shares ("Export image: R, also used by Reset camera.") and the warning appears at the top.',
   'check: Reset all returns every key at once and says so; pressed twice it says it again.',
   'gap: the recorder is `HelpView`\'s own: nothing says whether a key in `canvas` scope also takes a global key (⌘ chords in a text field are the only keys that fire there); the row shows no scope, so the person cannot tell why ⌥ or a plain letter "does nothing" in a text field.',
 ]);

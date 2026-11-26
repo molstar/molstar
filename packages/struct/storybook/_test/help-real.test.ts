@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { describe, expect, it } from 'vitest';
+import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
+import { setRealMockPorts } from '../src/_stories/support/real-mock.js';
+import { FixtureNames } from '../src/_stories/support/real-plugin.js';
+import { Conflict, Keys } from '../src/_stories/mocks/Help/Help.stories.js';
+
+// The Help mock on the real plugin: its keys are the plugin's (the commands' own and the defaults it ships), a key on the
+// canvas stand-in runs the real command, and a remap is kept in the plugin's keys behavior.
+
+setRealMockPorts({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+
+const ready = async (el: HTMLElement) => {
+  for (let i = 0; i < 400 && (el.textContent?.includes('Creating the plugin') ?? true); i++)
+    await new Promise((r) => setTimeout(r, 25));
+  // the structure is loaded before the mock is built
+  await new Promise((r) => setTimeout(r, 50));
+};
+
+const wait = async (until: () => boolean) => {
+  for (let i = 0; i < 200 && !until(); i++) await new Promise((r) => setTimeout(r, 25));
+};
+
+describe('Help on the real plugin', () => {
+  it('lists the plugin’s keys and runs one from the canvas stand-in', async () => {
+    const el = (Keys as { render: () => HTMLElement }).render();
+    document.body.append(el);
+    try {
+      await ready(el);
+      expect(el.textContent).toContain('Select all');
+      expect(el.textContent).toContain('Save session');
+      const canvas = el.querySelector('[data-msui-scope="canvas"]') as HTMLElement;
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }));
+      await wait(() => el.textContent?.includes('selection.all') ?? false);
+      expect(el.querySelector('[data-real="ran"]')?.textContent).toContain('selection.all');
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('a remap given at the start is kept in the plugin’s keys behavior and shown as a conflict', async () => {
+    const el = (Conflict as { render: () => HTMLElement }).render();
+    document.body.append(el);
+    try {
+      await ready(el);
+      await wait(() => el.textContent?.includes('behavior.update') ?? false);
+      expect(el.querySelector('[data-real="ran"]')?.textContent).toContain('"camera.frame":"r"');
+      expect(el.textContent).toContain('is used by');
+    } finally {
+      el.remove();
+    }
+  });
+});
