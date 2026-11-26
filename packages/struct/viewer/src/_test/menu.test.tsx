@@ -14,7 +14,7 @@ import { flush, flushFrame, render } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewer } from '../index.js';
 import { CommandMenuModel } from '../views/menu/menu-model.js';
-import { CommandMenuLayer } from '../views/menu/menu-view.js';
+import { CommandMenuLayer, loadCommandMenu } from '../views/menu/menu-view.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The command menu in the viewer (viewer › Command menu): over the stage wherever opened, the rail's corner item and
@@ -26,6 +26,8 @@ let viewer: StructViewer;
 let el: HTMLElement;
 let close: () => Promise<void>;
 beforeAll(async () => {
+  // the menu's view is a chunk loaded at the first open: loaded here once, so a test's open draws at once
+  await loadCommandMenu();
   plugin = await defaultPlugin();
   ({ viewer, el, close } = await mountViewer(plugin));
 });

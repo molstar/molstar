@@ -109,7 +109,9 @@ plugin's to add.
 ## Command menu
 
 `views/menu/`: `@molstar/ui`'s `CommandMenu` (commands §5) over `plugin.commands`. `CommandMenuModel` holds everything,
-with no DOM; `CommandMenuLayer` draws it in the stage's overlays.
+with no DOM; `CommandMenuLayer` draws it in the stage's overlays, the menu's view a chunk loaded at the first open
+(`loadCommandMenu`; a failed load closes the menu, the next open tries again). Why: the app's start carries the model
+only (the view measured 42 kB minified).
 
 - **Centred over the stage wherever it is opened from** (F-CMD-1, `viewerSpec.menu.placement`: `centred`; `anchored`
   opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, its key as caption),

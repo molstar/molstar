@@ -54,4 +54,4 @@ export {
   type MenuRequest,
   type StructViewerMenuSpec,
 } from './views/menu/menu-model.js';
-export { CommandMenuLayer } from './views/menu/menu-view.js';
+export { CommandMenuLayer, loadCommandMenu } from './views/menu/menu-view.js';
