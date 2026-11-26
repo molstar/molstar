@@ -3872,6 +3872,9 @@ importers:
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:*
+        version: link:../viewer
       '@molstar/ui':
         specifier: workspace:*
         version: link:../../ui
@@ -3894,6 +3897,9 @@ importers:
       '@molstar/core':
         specifier: workspace:*
         version: link:../../core
+      '@molstar/graphics':
+        specifier: workspace:*
+        version: link:../../graphics
       '@molstar/seqx-viewer':
         specifier: workspace:*
         version: link:../../seq/viewer
