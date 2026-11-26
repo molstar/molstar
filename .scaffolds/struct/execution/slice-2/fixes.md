@@ -38,6 +38,11 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   no reason. Kind: missing feature (v5's Measurements list). Owner: LAYERS (added). Done when: the picks listed in order
   with remove and reorder, the reason on a greyed kind, residue picks measured as v5 (centroids); tests.
 
+- **Superpose reads one selection** (the author, 2026-11-26: "the superposition will require multiple selections
+  too"). v5 picks per entry: a chain per structure, atom picks paired in order across structures. Kind: missing feature
+  (v5's fidelity). Owner: SUPERPOSE. Done when: per method, each structure's contribution pickable in the section, the
+  atom pairs shown with the reason while unequal, every v5 option reachable; tests.
+
 ## Fixed
 
 HOVER (`e96b83180`):
