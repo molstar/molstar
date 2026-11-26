@@ -12,7 +12,7 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 2 lanes at once again (the limit reset; loop.md).
 
-1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; FOCUS and QA-LAYOUT merged: the quality pass is done. CLIPPING and INTERACT merged; EXPORT in its fix round (LOOKS' agent), SELECTION-2 running (a fresh agent: SELECTION's was cold and large, loop.md › Only while warm). Next, two at a time, bugs first then owners back to back: INTERACT (HOVER's agent) then HOME-2
+1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; FOCUS and QA-LAYOUT merged: the quality pass is done. CLIPPING, INTERACT and EXPORT merged; SELECTION-2 running (a fresh agent: SELECTION's was cold and large, loop.md › Only while warm). Next, two at a time, bugs first then owners back to back: INTERACT (HOVER's agent) then HOME-2
    (QA-FIDELITY's agent, ade50585325789372) at the first free slots; then SETTINGS (with the canvas settings' search) and LOOKS-2 after EXPORT on LOOKS' agent; SELECTION-2 then
    MOVE after CLIPPING on SELECTION's agent; SCENE-2 (SCENE's agent); SUPERPOSE (LAYERS); SINGLE (SHELL); HIST-LOG (CMDS).
    HOVER's agent: aa966fd54284e880b. Agent ids (last active, 2026-11-26; reuse only while warm): SCENE ac83607beb11e1b09, SELECTION a0e6d6200f19f508b (warm: CLIPPING just done),

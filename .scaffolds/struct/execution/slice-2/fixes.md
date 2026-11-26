@@ -25,18 +25,7 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   inlined, built with the app, checked in Chrome by a smoke page opening it from a file with no other script request.
 
 
-- **The image export is a wider stand-in card, apart from an Export tab** (the author, 2026-11-26, with Prism's
-  Export: "the screenshot tab is wider than the rest.... i think it should be accessible via the 'export' tab on the
-  left like it is in prism and the export tab should have all the options"). Kind: missing feature (Prism's export;
-  the design's Export). Owner: EXPORT (next after the current batch). Done when: one Export view in the panel's width
-  from the rail (Image & animation with the preview and crop, Camera, Session & state, Upload to the state server,
-  Geometry, Models: Prism's sections, v5's export options), the toolbar's camera and mod+E opening it; tests; looked
-  at in the pane.
 
-- **Two cross-file flakes** (FOCUS's runs, 2026-11-26): looks "Color by's help" fails in full runs and passes alone;
-  seq/viewer theme "unchanged theme keeps the version" failed in two shuffled full runs. Kind: test order (files share
-  their registry, `isolate: false`). Owner: EXPORT (LOOKS' agent, first item) for the looks one; the seq one with it,
-  as the same kind. Done when: each file restores what it changes; ten full shuffled runs without either.
 
 - **The author's batch, 2026-11-26** (14 screenshots of the app on 1TQN), by lane:
   - INTERACT (HOVER's agent; the canvas, picking, the toolbar, Show as):
@@ -94,6 +83,23 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   and a press outside close the topmost overlay; one Escape order for the viewer.
 
 ## Fixed
+
+EXPORT (`fb86c2747`):
+
+- **Two cross-file flakes** (FOCUS's runs, 2026-11-26): looks "Color by's help" fails in full runs and passes alone;
+  seq/viewer theme "unchanged theme keeps the version" failed in two shuffled full runs. Kind: test order (files share
+  their registry, `isolate: false`). Owner: EXPORT (LOOKS' agent, first item) for the looks one; the seq one with it,
+  as the same kind. Done when: each file restores what it changes; ten full shuffled runs without either.
+
+EXPORT (`fb86c2747`):
+
+- **The image export is a wider stand-in card, apart from an Export tab** (the author, 2026-11-26, with Prism's
+  Export: "the screenshot tab is wider than the rest.... i think it should be accessible via the 'export' tab on the
+  left like it is in prism and the export tab should have all the options"). Kind: missing feature (Prism's export;
+  the design's Export). Owner: EXPORT (next after the current batch). Done when: one Export view in the panel's width
+  from the rail (Image & animation with the preview and crop, Camera, Session & state, Upload to the state server,
+  Geometry, Models: Prism's sections, v5's export options), the toolbar's camera and mod+E opening it; tests; looked
+  at in the pane.
 
 CLIPPING (`41c44122e`):
 

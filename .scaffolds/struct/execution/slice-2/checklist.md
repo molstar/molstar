@@ -37,7 +37,7 @@
 - [ ] **SETTINGS** — with a Behaviors section listing every optional behavior with its toggle and params through the plugin's generic behavior commands, the focus surroundings first (the author, 2026-11-26: "add the focus behavior toggle to the settings panel too"); the canvas settings searchable, no heading over a one-item section (the author's batch, 2026-11-26: "the canvas settings sucks")
 - [ ] **HELP**
 - [ ] **SNAPSHOTS** (with slice-1's playback bar)
-- [ ] **EXPORT**
+- [x] **EXPORT**
 - [ ] **SEQ-BAND**
 - [ ] **VOLUME**
 - [ ] **PARTICLES**
