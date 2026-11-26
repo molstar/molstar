@@ -90,8 +90,19 @@ host of the plugin like any other; what it needs that the root lacks is the plug
 ## Ports
 
 `domPorts()`: the frame clock and the DOM's media port, as `createStructPlugin`'s options; the app adds its persistence
-key (and its storage, with the settings lane). `domCanvasHost` (the canvas on the page) needs `@molstar/graphics` as the
-viewer's dependency (packages.md allows it for the canvas host): not yet.
+key (and its storage, with the settings lane).
+
+### Canvas host
+
+`domCanvasHost(container)` (`dom-canvas-host.ts`): what `plugin.attachCanvas` takes on a page; the viewer gives it the
+stage's `[data-struct-canvas]` (`StructViewerOptions.canvasHost`), before the first load (plugin-context.md, Lifetime).
+`create` puts a canvas filling the container, makes the graphics context on the first of the default backends (its own
+asset manager reads only the graphics layer's files; every location a person or a file names goes through the plugin's
+assets port and its read policy), then `Canvas3D`; it resizes with the container (a `ResizeObserver`) and with the
+device pixel ratio (a media query on the current ratio, made again at each change). A create that fails half way
+disposes what it made (the context, the canvas) before it rejects; `dispose` (the plugin's detach) disconnects the
+observer, removes the listener, disposes `Canvas3D` and the context and removes the canvas. Why in the viewer: it is the
+page's, and `@molstar/graphics` is the viewer's only for it (packages.md).
 
 ## Themes
 

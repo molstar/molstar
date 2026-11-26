@@ -48,7 +48,14 @@ export function domCanvasHost(container: HTMLElement): CanvasHost {
         canvas.remove();
         throw e;
       }
-      canvas3d = Canvas3D.create(context);
+      try {
+        canvas3d = Canvas3D.create(context);
+      } catch (e) {
+        // made half way: what was made goes with it (the context, the canvas)
+        context.dispose();
+        canvas.remove();
+        throw e;
+      }
       const observer = new ResizeObserver(resize);
       observer.observe(container);
       // A change of the device pixel ratio (a window moved to another screen, the page zoomed) resizes nothing in the
