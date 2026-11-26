@@ -20,6 +20,12 @@ export const DeviceParams = {
   /** The engine's multi-sampling: off, on (when still), temporal. */
   antialiasing: PD.Select('temporal', PD.arrayToOptions(['off', 'on', 'temporal'] as const)),
   sampleCount: PD.Numeric(2, { min: 0, max: 5, step: 1 }),
+  /** The engine's sharpening of a scaled or antialiased frame (v5's Advanced). */
+  sharpening: PD.Boolean(false),
+  /** How transparency is drawn: blended, weighted blended, depth peeling (v5's Advanced). */
+  transparency: PD.Select('wboit', PD.arrayToOptions(['blended', 'wboit', 'dpoit'] as const)),
+  /** Hierarchical Z-buffer occlusion culling (v5's Advanced). */
+  hiZ: PD.Boolean(false),
   /** Progressive illumination's iterations per still frame (2^x). */
   illuminationBudget: PD.Numeric(5, { min: 0, max: 16, step: 1 }),
   /** 0: none. */

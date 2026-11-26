@@ -88,12 +88,23 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.structure.applyPreset({ preset: 'auto', mode: 'merge' });
   const applied = await plugin.api.structure.applyPreset({ preset: 'auto' });
   if (applied.ok) void applied.value?.nodes.length;
-  // @ts-expect-error: a style layer kind is color, transparency, emissive, substance or clipping (no size)
+  // @ts-expect-error: a style layer kind is color, transparency, emissive, substance, clipping or wiggle (no size)
   await plugin.api.representation.addLayer({ target: 'ligand', kind: 'size', value: 1 });
   // @ts-expect-error: `representation.color` needs its color
   await plugin.api.representation.color({ target: 'ligand' });
   const colored = await plugin.api.representation.color({ target: 'ligand', color: '#ff8800' });
   if (colored.ok) void colored.value?.ref;
+  // the look's menu (plugin › Presets › Menu): quick styles, wiggle, every theme, the scope and the preview
+  // @ts-expect-error: a quick style is default, illustrative or stylized
+  await plugin.api.structure.applyStyle({ style: 'cartoon' });
+  // @ts-expect-error: a wiggle mode is dynamics, uncertainty or clear
+  await plugin.api.representation.wiggle({ mode: 'tumble' });
+  await plugin.api.representation.wiggle({ mode: 'uncertainty', scale: 0.5 });
+  const themes = await plugin.api.look.loadThemes();
+  if (themes.ok) void themes.value?.themes.toFixed(0);
+  void plugin.models.lookMenu.preview.value?.components[0].types;
+  // @ts-expect-error: the scope is set through `setScope`
+  plugin.models.lookMenu.scope.set('@s');
   // @ts-expect-error: `look.set` takes values by the look's names
   await plugin.api.look.set({ values: { visualQuality: 'high' } });
   const look = await plugin.api.look.get();

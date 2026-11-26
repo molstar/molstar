@@ -13,8 +13,8 @@ import type { PaletteValue } from './look-config.js';
 import type { Ref } from './scene-types.js';
 import type { Target } from '../features/component/target.js';
 
-/** The style layer kinds (no size layers: the engine has none). */
-export const StyleLayerKinds = ['color', 'transparency', 'emissive', 'substance', 'clipping'] as const;
+/** The style layer kinds (no size layers: the engine has none); `wiggle` is v5's per-group wiggle. */
+export const StyleLayerKinds = ['color', 'transparency', 'emissive', 'substance', 'clipping', 'wiggle'] as const;
 export type StyleLayerKind = (typeof StyleLayerKinds)[number];
 
 /** A layer as kept: its local id, kind, target (a query, never atoms), value, and the component it is scoped to. */
@@ -22,7 +22,7 @@ export interface StoredLayer {
   readonly id: string;
   readonly kind: StyleLayerKind;
   readonly target: Target;
-  /** A color (`0xrrggbb`), an amount (0–1), a material, clipping groups, or `'clear'`. */
+  /** A color (`0xrrggbb`), an amount (0–1), a material, clipping groups, a wiggle amplitude (0–1), or `'clear'`. */
   readonly value: unknown;
   readonly scope?: Ref;
 }

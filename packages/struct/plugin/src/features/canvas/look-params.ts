@@ -1,0 +1,164 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The look's items as params (plugin › Canvas › Look and device): each section of `CanvasLook` as the engine's
+// params of the same meaning (Canvas3D's), so the canvas settings card draws every item with the one form and a new
+// engine param is a row here, never a new control. Values in, a `canvas.set` patch out. Imported by a view only: the
+// minimal bundle carries none of it.
+
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import { type CanvasLook, type CanvasLookPatch, IlluminationLook, type LookEffect, PP } from './look.js';
+
+type Group = PD.Group<any>;
+const C = Canvas3DParams as Record<string, PD.Any>;
+const R = (C.renderer as Group).params as Record<string, PD.Any>;
+const pickParams = (params: Record<string, PD.Any>, keys: readonly string[]) =>
+  Object.fromEntries(keys.filter((k) => k in params).map((k) => [k, params[k]])) as PD.Params;
+
+/** The look's sections, in the card's order (Background, Lighting and effects, Marking, Camera, Clipping). */
+export const CanvasLookSections = [
+  'background',
+  'lighting',
+  'occlusion',
+  'shadow',
+  'outline',
+  'fog',
+  'illumination',
+  'depthOfField',
+  'bloom',
+  'marking',
+  'camera',
+  'clipping',
+] as const;
+export type CanvasLookSection = (typeof CanvasLookSections)[number];
+
+/** An effect section's one param: the engine's on/off mapped param. */
+const Effects = {
+  occlusion: 'occlusion',
+  shadow: 'shadow',
+  outline: 'outline',
+  depthOfField: 'dof',
+  bloom: 'bloom',
+} as const;
+type EffectSection = keyof typeof Effects;
+const isEffect = (s: string): s is EffectSection => s in Effects;
+
+const MarkingKeys = [
+  'highlightColor',
+  'highlightStrength',
+  'selectColor',
+  'selectStrength',
+  'dimColor',
+  'dimStrength',
+  'markerPriority',
+  'colorMarker',
+] as const;
+
+/** Every section's params: the engine's, by the look's item names. */
+export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
+  const camera = (C.camera as Group).params as Record<string, PD.Any>;
+  const clipping = (C.cameraClipping as Group).params as Record<string, PD.Any>;
+  return {
+    background: {
+      color: R.backgroundColor,
+      transparent: C.transparentBackground,
+      style: ((PP.background as Group).params as Record<string, PD.Any>).variant,
+    },
+    lighting: {
+      light: R.light,
+      ambientColor: R.ambientColor,
+      ambientIntensity: R.ambientIntensity,
+      exposure: R.exposure,
+      xrayEdgeFalloff: R.xrayEdgeFalloff,
+      celSteps: R.celSteps,
+    },
+    occlusion: { occlusion: PP.occlusion },
+    shadow: { shadow: PP.shadow },
+    outline: { outline: PP.outline },
+    depthOfField: { depthOfField: PP.dof },
+    bloom: { bloom: PP.bloom },
+    fog: { fog: C.cameraFog },
+    illumination: pickParams((C.illumination as Group).params, IlluminationLook),
+    marking: { ...pickParams(R, MarkingKeys), ...(C.marking as Group).params },
+    camera: { projection: camera.mode, fov: camera.fov },
+    clipping: {
+      radius: clipping.radius,
+      far: clipping.far,
+      minNear: clipping.minNear,
+      radiusFactor: C.sceneRadiusFactor,
+      ghost: C.clipGhost,
+    },
+  };
+}
+
+const mapped = (e: LookEffect) => ({ name: e.on ? 'on' : 'off', params: e.on ? (e.params ?? {}) : {} });
+const effect = (m: { name: string; params?: object }): LookEffect =>
+  m.name === 'on' ? { on: true, params: { ...(m.params ?? {}) } } : { on: false };
+
+/** A section's values from the look (what its form shows). */
+export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): Record<string, unknown> {
+  if (isEffect(section)) return { [section]: mapped(look[section]) };
+  switch (section) {
+    case 'background':
+      return { color: look.background.color, transparent: look.background.transparent, style: look.background.style };
+    case 'lighting':
+      return {
+        light: look.lighting.light,
+        ambientColor: look.lighting.ambient.color,
+        ambientIntensity: look.lighting.ambient.intensity,
+        exposure: look.lighting.exposure,
+        ...look.lighting.params,
+      };
+    case 'fog':
+      return {
+        fog: look.fog.on ? { name: 'on', params: { intensity: look.fog.intensity } } : { name: 'off', params: {} },
+      };
+    case 'illumination':
+      return { ...look.illumination.params, enabled: look.illumination.on };
+    case 'marking': {
+      const { highlightColor, selectColor, highlightStrength, selectStrength } = look.marking;
+      return { highlightColor, highlightStrength, selectColor, selectStrength, ...look.marking.params };
+    }
+    case 'camera':
+      return { projection: look.camera.projection, fov: look.camera.fov };
+    case 'clipping': {
+      const { radius, far, minNear, radiusFactor, ghost } = look.clipping;
+      return { radius, far, minNear, radiusFactor, ghost: mapped(ghost) };
+    }
+  }
+}
+
+/** The `canvas.set` patch of a section's values (the form's). */
+export function canvasLookPatch(section: CanvasLookSection, v: Record<string, any>): CanvasLookPatch {
+  if (isEffect(section)) return { [section]: effect(v[section]) };
+  switch (section) {
+    case 'background':
+      return { background: { color: v.color, transparent: v.transparent, style: v.style } };
+    case 'lighting': {
+      const { light, ambientColor, ambientIntensity, exposure, ...params } = v;
+      return {
+        lighting: { light, ambient: { color: ambientColor, intensity: ambientIntensity }, exposure, params },
+      };
+    }
+    case 'fog':
+      return v.fog.name === 'on' ? { fog: { on: true, intensity: v.fog.params.intensity } } : { fog: { on: false } };
+    case 'illumination': {
+      const { enabled, ...params } = v;
+      return { illumination: { on: enabled, params } };
+    }
+    case 'marking': {
+      const { highlightColor, selectColor, highlightStrength, selectStrength, ...params } = v;
+      return { marking: { highlightColor, selectColor, highlightStrength, selectStrength, params } };
+    }
+    case 'camera':
+      return { camera: { projection: v.projection, fov: v.fov } };
+    case 'clipping': {
+      const { ghost, ...rest } = v;
+      return { clipping: { ...rest, ghost: effect(ghost) } };
+    }
+  }
+}

@@ -182,9 +182,14 @@ export class StructThemesModel {
   async ensure(name: string): Promise<Provider | undefined> {
     if (!this.registry.has(name) && LazyThemes[name]) {
       await this.lazy.theme(name);
-      this.#catalog.set(this.list());
+      this.refresh();
     }
     return this.provider(name);
+  }
+
+  /** The catalog read again from the engine's registry (themes registered on demand, `look.load-themes`). */
+  refresh() {
+    this.#catalog.set(this.list());
   }
 
   private list(): ThemeInfo[] {

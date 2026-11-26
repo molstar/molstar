@@ -130,7 +130,9 @@ Interaction) is in the default spec only: the minimal one has no hover. The sett
 encoders load with the first image). `volume` and `particles` are the default spec's only (their engine parts load from
 chunks of their own: plugin › Volumes, plugin › Particles). `audio` (plugin › Models › Audio) is the default spec's
 only, its player a chunk of its own. `snapshots` (the story, its playback and links, plugin › Session › Snapshots) is
-the default spec's only: a minimal host shows no story. Why: the bundle bound (12 kB gzipped).
+the default spec's only: a minimal host shows no story. `look-menu` (plugin › Presets › Menu: the Preset and Styles
+groups, their rows, the preset preview, quick styles, wiggle) is the default spec's only. Why: the bundle bound (12 kB
+gzipped).
 
 ### Parts
 
@@ -548,6 +550,11 @@ The command menu's model, DOM-free; `@molstar/ui`'s `CommandMenu` draws it (`src
   again when a lazy part loads; a command's own form by id, opaque (the viewer's view), found only while its command is
   registered.
 
+- **A browsed row's preview**: the manager's preview port takes a command's `preview` value `{ show(): () => void }`,
+  shows it while the row rests (after ui's browse delay) and calls what `show` returned when the highlight moves, the
+  menu closes or a run starts. Why: the overlay is the command's (a preset's, plugin › Presets › Menu); the plugin only
+  times it.
+
 ### Generated
 
 Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), through `@molstar/ui`'s lazy commands.
@@ -570,8 +577,10 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   entities' descriptions change. They enter the conformance suite as any command. The Select group carries the mode as
   its shared argument (`op`: Replace, Add, Subtract, Intersect; `@molstar/ui` commands §2.3): `selection.set` sits in
   it, and a generated command passes the mode it is given to `selection.set`.
-- **The look's groups**: Preset (`structure.apply-preset`, `preset.save-current`, `preset.remove-saved`) and Styles
-  (`representation.color-by`, `.color`, `.set-palette`, `.add-layer`), the families Scene's toolbar opens the menu at.
+- **The look's groups** (the `look-menu` feature's, plugin › Presets › Menu): Preset (its rows
+  `structure.apply-preset.<id>`, `structure.apply-preset`, `preset.save-current`, `preset.remove-saved`; the mode its
+  shared argument) and Styles (`representation.color-by`, `.color`, `.set-palette`, `.add-layer`, `.wiggle`, the quick
+  styles' rows `structure.apply-style.<id>`), the families Scene's toolbar opens the menu at.
 
 ### Links
 
@@ -1696,10 +1705,15 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   always of the look's background.
 - **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
   `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
-  and on each change: pixel scale, resolution mode, pick scale (the canvas context), antialiasing and sample count,
-  illumination's budget, the controls' speeds, stereo; reduced motion makes camera moves cuts. The backend, power
-  preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes the canvas and runs
-  the loop).
+  and on each change: pixel scale, resolution mode, pick scale and transparency (blended, weighted blended, depth
+  peeling: the canvas context), antialiasing and sample count, sharpening, hierarchical-Z culling, illumination's
+  budget, the controls' speeds, stereo; reduced motion makes camera moves cuts (v5's Advanced, every item). The backend,
+  power preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes the canvas
+  and runs the loop).
+- **The look as params** (`features/canvas/look-params.ts`, imported by a view only): each section of the look as the
+  engine's params of the same meaning (`canvasLookParams`), a section's values from the look (`canvasLookValues`) and
+  the `canvas.set` patch of edited values (`canvasLookPatch`). Why: the canvas settings card draws every item with the
+  one form, so a new engine param is a row there, not a control.
 - **The model writes the view**: the look over what the canvas has (so the device's props stay), on attach and on each
   change. What writes Canvas3D (`features/canvas/view-props.ts`) loads with the first view; `settle` waits for it
   (`lazy`). Why: a plugin with no view never loads it (the bundle budget).
@@ -2311,6 +2325,42 @@ no engine import. Its provider and registry entry load on first apply (`import()
 preset's afterwards. It has no preview and no dry run (`struct.preset.wrapped`); its params are the engine's. The ported
 presets' extra representation types (line, carbohydrate) load the same way on first use.
 
+### Menu
+
+The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Preset and Styles groups.
+
+- **A row per representation preset** (generated, `structure.apply-preset.<id>`, made again when the catalog or the
+  saved presets change): its title, its group as the caption (Saved for a saved one), a painted thumbnail
+  (`thumbnails.ts`: an SVG data URL of what it shows on a schematic structure, data colors only; a built-in's from
+  `PresetLooks`, a preset's own `thumbnail` first, else its result on the first structure in scope), its description
+  (and "Adds beside what is there", or "Applies on click, no preview" for a wrapped one). Greyed with its reason where
+  it does not apply (EC-253). A run is `structure.apply-preset` (a `view` that queues it: one step, "Preset: <title>").
+- **The mode** (keep mine, replace all, add) is the Preset group's shared argument, `keep-mine` by default; it is shown
+  always (a group's shared argument is static), not only while the structure has the person's components.
+- **The scope**: `models.lookMenu.scope` (`setScope`), the family's target the viewer sets when it opens the menu at a
+  group (the picked structure); none, the current structures. Why: a row without params runs at once and previews on its
+  rest, so it cannot take a target in a sentence.
+- **The preview** (`preview.ts`, pure presets only, `config.presets.preview`): on a row's rest the result is built (a
+  dry run), its empty components dropped, counted ("3 components"), and shown as a transient overlay: the result's
+  representations made beside the state tree and added to the canvas, the components the mode replaces hidden; taken
+  away on leave, never a commit, no step. `models.lookMenu.preview` says what is previewed (headless: the overlay only
+  with a canvas), with the dry run's time: within `config.themes.preview.budgetMs` on 1CBS (a heavy bound). Past
+  `config.preview.maxAtoms` a structure has no preview.
+
+### Styles
+
+- **Quick styles** (`structure.apply-style { style }`, one step; rows `structure.apply-style.<id>` with thumbnails):
+  `default` (lit; the engine's occlusion, shadow and outline: v5's Default), `illustrative` (light ignored, outline and
+  occlusion on with v5's params unless on already, shadow off: v5's Illustrative), `stylized` (lit, outline and
+  occlusion). Each is the look's `ignoreLight` (`look.set`) and the canvas's effects (`canvas.set`) in one group.
+- **Wiggle** (`representation.wiggle { target?, mode, scale? }`, one step; v5's Procedural Animation): `dynamics` sets
+  the look's animation (speed 7, amplitude 1, frequency 0.2) and removes wiggle layers; `uncertainty` sets the
+  amplitudes to 0 and adds 8 wiggle layers over B-factor bands of the structures' range (queries, so they re-resolve; v5
+  used 256 element buckets), each its band's middle × `scale`; `clear` sets the amplitudes to 0 and removes the wiggle
+  layers. A structure whose atoms share one B-factor gets no bands, and the message says so.
+- **Every theme** (`look.load-themes`, read): the engine's other color themes registered (plugin › Themes › On demand)
+  and the catalog read again (`themes.refresh()`), so a picker lists v5's whole list.
+
 ## Themes
 
 `plugin.models.themes` (`src/features/look/themes.ts`): the engine's color theme registry through one shape
@@ -2349,11 +2399,11 @@ creation; `look.get` reads them.
 
 ### Layers
 
-- A style layer (`color`, `transparency`, `emissive`, `substance`, `clipping`; no size: the engine has none) is a target
-  (a query, never atoms: `struct.layer.bad-target`), a value and an optional component scope. A structure's layers are
-  kept in order on its cell (`struct:layers:` tag): undo, a checkpoint and a session restore them with the tree.
-  `looks.layers(structure)` lists them with their ref (`<structure>/looks/<id>`) and whether the target matches anything
-  (EC-313: one that matches nothing stays, marked).
+- A style layer (`color`, `transparency`, `emissive`, `substance`, `clipping`, `wiggle`: v5's per-group wiggle, 0 to 1;
+  no size: the engine has none) is a target (a query, never atoms: `struct.layer.bad-target`), a value and an optional
+  component scope. A structure's layers are kept in order on its cell (`struct:layers:` tag): undo, a checkpoint and a
+  session restore them with the tree. `looks.layers(structure)` lists them with their ref (`<structure>/looks/<id>`) and
+  whether the target matches anything (EC-313: one that matches nothing stays, marked).
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,

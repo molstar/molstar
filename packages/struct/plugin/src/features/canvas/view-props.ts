@@ -143,7 +143,12 @@ export function lookOfProps(props: Partial<Canvas3DProps>): CanvasLook {
 
 /** What of the device's settings the engine takes, applied to a view's canvas and its context. */
 export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undefined, d: DeviceSettings) {
-  context?.setProps({ pixelScale: d.pixelScale, resolutionMode: d.resolutionMode, pickScale: d.pickScale });
+  context?.setProps({
+    pixelScale: d.pixelScale,
+    resolutionMode: d.resolutionMode,
+    pickScale: d.pickScale,
+    transparency: d.transparency,
+  });
   const p = canvas3d.props;
   const stereo =
     (p.camera.stereo.name === 'on') === d.stereo
@@ -156,5 +161,15 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
     multiSample: { ...p.multiSample, mode: d.antialiasing, sampleLevel: d.sampleCount },
     illumination: { ...p.illumination, maxIterations: d.illuminationBudget },
     trackball: { ...p.trackball, rotateSpeed: d.rotateSpeed, zoomSpeed: d.zoomSpeed },
+    hiZ: { ...p.hiZ, enabled: d.hiZ },
+    postprocessing: {
+      ...p.postprocessing,
+      sharpening:
+        (p.postprocessing.sharpening.name === 'on') === d.sharpening
+          ? p.postprocessing.sharpening
+          : d.sharpening
+            ? { name: 'on' as const, params: onDefaults(PP.sharpening) as never }
+            : { name: 'off' as const, params: {} },
+    },
   });
 }

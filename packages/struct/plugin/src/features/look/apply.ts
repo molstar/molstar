@@ -74,7 +74,7 @@ function presetMade(tags: readonly string[]): 'plugin' | 'engine' | undefined {
  * (`add`). Under keep-mine a preset's component that holds the person's own representations (EC-252) stays: only its
  * preset's representations go, and a result's component of the same target is written into it (`reuse`).
  */
-function replaced(
+export function replaced(
   ctx: StructFeatureContext,
   structure: Ref,
   mode: PresetApplyMode,
@@ -249,7 +249,7 @@ async function applyWrapped(
 }
 
 /** The structures a call names: its target's, else the current ones. */
-function structuresFor(ctx: StructFeatureContext, target: TargetInput | undefined): readonly Ref[] {
+export function structuresFor(ctx: StructFeatureContext, target: TargetInput | undefined): readonly Ref[] {
   if (target !== undefined) return structuresOf(ctx.models.scene, targetOf(target));
   const refs = ctx.models.scene.resolveStructures().refs;
   if (refs.length === 0) throw codedError('struct.target.no-structure', 'No structure to apply it to');

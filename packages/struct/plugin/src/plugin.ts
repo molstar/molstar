@@ -311,11 +311,23 @@ export async function createStructPlugin(
       scene: () => models.scene as StructSceneModel | undefined,
     });
     const context = new State<StructCommandContext>({ models: models as unknown as StructModels, targets });
+    // A browsed row's preview (plugin › Commands › Menu): a `{ show }` value, shown until the next or the clear
+    let unshow: (() => void) | undefined;
     const manager = new CommandManager<StructCommandContext>({
       context,
       // the command menu's formats port (plugin › Commands › Menu): `target`, then the parts'
       formats: { get: (name) => menuHost.formats.get(name) },
       groupHooks: runner.groupHooks,
+      preview: {
+        set: (p) => {
+          unshow?.();
+          unshow = (p as { show?(): () => void } | undefined)?.show?.();
+        },
+        clear: () => {
+          unshow?.();
+          unshow = undefined;
+        },
+      },
     });
     // `context` and `views` are plain states: nothing to stop once what feeds them is (a core `State` has no dispose).
     undo.push(() => manager.retire());

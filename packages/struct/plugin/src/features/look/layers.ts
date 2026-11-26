@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Style layers are nodes over targets (plugin › Themes › Layers): a color, a transparency, a glow, a material or a
-// clipping exclusion over a target, without a component. The plugin owns them (kept on the structure's cell, in
+// Style layers are nodes over targets (plugin › Themes › Layers): a color, a transparency, a glow, a material, a
+// clipping exclusion or a wiggle over a target, without a component. The plugin owns them (kept on the structure's cell, in
 // order) and compiles them into the engine's layer cells, one per representation and kind, their targets resolved to
 // the representation's structure; a structure change re-resolves them (`LayerReresolution`).
 
@@ -20,6 +20,7 @@ import { EmissiveStructureRepresentation3DFromBundle } from '@molstar/plugin/sta
 import { OverpaintStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/overpaint';
 import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/substance';
 import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
+import { WiggleStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/wiggle';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
@@ -65,6 +66,7 @@ const KindTransformers = {
   emissive: EmissiveStructureRepresentation3DFromBundle,
   substance: SubstanceStructureRepresentation3DFromBundle,
   clipping: ClippingStructureRepresentation3DFromBundle,
+  wiggle: WiggleStructureRepresentation3DFromBundle,
 } as const;
 
 /** The engine cells the plugin compiles its layers into: another writer's layer cells are left alone. */
@@ -84,6 +86,7 @@ export function normalizeValue(kind: StyleLayerKind, value: unknown): unknown {
     }
     case 'transparency':
     case 'emissive':
+    case 'wiggle':
       if (typeof value !== 'number' || !(value >= 0 && value <= 1)) throw bad('a number from 0 to 1');
       return value;
     case 'substance': {
@@ -107,6 +110,7 @@ function entryOf(kind: StyleLayerKind, value: unknown, bundle: StructureElement.
       return { bundle, color: clear ? 0 : value, clear };
     case 'transparency':
     case 'emissive':
+    case 'wiggle':
       return { bundle, value: clear ? 0 : value };
     case 'substance':
       return {
