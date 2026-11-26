@@ -5,7 +5,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin, v5LoadActionParams } from '@molstar/struct-plugin/testing';
@@ -43,6 +43,30 @@ function fields(params: PD.Params, prefix = '', out = new Map<string, unknown>()
   return out;
 }
 
+/**
+ * What a form holds before anything is typed, by path: `PD.getDefaultValues` (an optional param holds nothing), into
+ * each case of a mapped param. Why not `fields`: a param's default that the form never holds is an empty field.
+ */
+function held(params: PD.Params, prefix = '', out = new Map<string, unknown>()): Map<string, unknown> {
+  const values = PD.getDefaultValues(params) as Record<string, unknown>;
+  for (const [k, v] of Object.entries(values)) {
+    const p = params[k];
+    if (p.isHidden) continue;
+    const path = prefix + k;
+    if (p.type === 'group') held(p.params, `${path}/`, out);
+    else if (p.type === 'mapped') {
+      out.set(path, (v as { name: string }).name);
+      for (const [c] of p.select.options) {
+        const inner = p.map(c);
+        if (inner.type === 'group') held(inner.params, `${path}:${c}/`, out);
+        else out.set(`${path}:${c}`, inner.defaultValue);
+      }
+    } else if (p.type === 'url') out.set(path, `url:${(v as { url?: string }).url ?? v}`);
+    else out.set(path, JSON.parse(JSON.stringify(v ?? null)));
+  }
+  return out;
+}
+
 /** v5's fields renamed to the plugin's names. */
 function renamed(map: Map<string, unknown>, names: Readonly<Record<string, string>>) {
   const out = new Map<string, unknown>();
@@ -55,9 +79,14 @@ function renamed(map: Map<string, unknown>, names: Readonly<Record<string, strin
 }
 
 /** Each v5 field the well has, with its default, except the ones named. */
-function compare(command: string, names: Readonly<Record<string, string>>, notCarried: RegExp) {
-  const theirs = renamed(fields(v5[command]), names);
-  const ours = fields(BuiltInWells[command].params(plugin));
+function compare(
+  command: string,
+  names: Readonly<Record<string, string>>,
+  notCarried: RegExp,
+  read: typeof fields = fields,
+) {
+  const theirs = renamed(read(v5[command]), names);
+  const ours = read(BuiltInWells[command].params(plugin));
   const missing: string[] = [];
   const differ: string[] = [];
   for (const [path, v] of theirs) {
@@ -121,5 +150,33 @@ describe("Home's wells are v5's actions, field by field", () => {
     const format = url.params.model.params.format as PD.Select<string>;
     expect(format.options.map((o) => o[0])).toContain('auto');
     expect(format.defaultValue).not.toBe('auto');
+  });
+
+  it("each well holds v5's defaults and example ids before anything is typed (what the form shows)", () => {
+    // the held values, not the params' defaults: an optional param's default is never held (the density's empty Id)
+    const cases: [string, Readonly<Record<string, string>>, RegExp][] = [
+      [
+        'data.load-entry',
+        { 'source:alphafolddb': 'source:afdb', 'source:modelarchive': 'source:model-archive' },
+        /^source:url/,
+      ],
+      ['data.load-volume', {}, /^source:url/],
+      ['data.load-url', {}, /^$/],
+      ['data.load-trajectory', {}, /^$/],
+    ];
+    for (const [command, names, notCarried] of cases) {
+      const r = compare(command, names, notCarried, held);
+      expect(r.count, command).toBeGreaterThan(3);
+      expect(r.missing, command).toEqual([]);
+      expect(
+        r.differ.filter((d) => !/\/options\/representation: "auto" ≠ /.test(d)),
+        command,
+      ).toEqual([]);
+    }
+    // the ids a person sees, v5's examples
+    const volume = held(BuiltInWells['data.load-volume'].params(plugin));
+    expect(volume.get('source:pdb-xray/provider/id')).toBe('1tqn');
+    expect(volume.get('source:pdb-xray-ds/provider/id')).toBe('1tqn');
+    expect(volume.get('source:pdb-emd-ds/provider/id')).toBe('emd-8004');
   });
 });

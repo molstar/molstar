@@ -40,9 +40,12 @@ function commandParams(plugin: StructPlugin, id: string, values: object = {}): P
   return def?.params?.(plugin.commands.context.value, values as never) ?? {};
 }
 
-/** A text field of a param the command takes wider (a list of ids, bytes): its label, description and default. */
+/**
+ * A text field of a param the command takes wider (a list of ids, bytes): its label, description and default, held
+ * (an optional id would show empty: the density's `1tqn`).
+ */
 function asText(p: PD.Any | undefined, extra: object = {}): PD.Text {
-  if (p?.type === 'text') return p;
+  if (p?.type === 'text') return held(p) as PD.Text;
   return PD.Text(typeof p?.defaultValue === 'string' ? p.defaultValue : '', {
     ...(p?.label ? { label: p.label } : {}),
     ...(p?.description ? { description: p.description } : {}),
