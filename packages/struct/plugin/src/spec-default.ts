@@ -11,6 +11,7 @@
 import { Camera } from './features/camera/index.js';
 import { Canvas } from './features/canvas/index.js';
 import { Export } from './features/export/index.js';
+import { ExportFiles } from './features/export/files.js';
 import { Component } from './features/component/index.js';
 import { Core } from './features/core/index.js';
 import { Security } from './features/security/index.js';
@@ -66,6 +67,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Measurement,
       Session,
       Snapshots,
+      ExportFiles,
       Audio,
       Look,
       LookMenu,

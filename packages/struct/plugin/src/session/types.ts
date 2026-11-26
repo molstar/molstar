@@ -114,6 +114,11 @@ export interface SessionConfig {
     unsavedInputs: 'asset' | 'placeholder';
     /** false: a URL asset's request headers and body are not saved (they carry secrets). */
     keepRequestHeaders: boolean;
+    /**
+     * The state server `session.upload` posts to (v5's remote states: `<server>/set?name=…&description=…`, the state
+     * as JSON); none by default: no upload.
+     */
+    stateServer?: string;
   };
   snapshot: {
     /** data, scene, camera: what Add includes. */

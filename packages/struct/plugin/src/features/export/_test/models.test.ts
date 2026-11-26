@@ -1,0 +1,108 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { decodeMsgPack } from '@molstar/core/data/msgpack/decode';
+import { unzip } from '@molstar/core/util/zip/zip';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import {
+  clearScene,
+  load1cbs,
+  type SceneTestPlugin,
+  sceneFeatures,
+  sceneTestPlugin,
+} from '../../../models/_test/scene-fixture.js';
+import { Selection } from '../../selection/index.js';
+import { ExportFiles } from '../files.js';
+import type { StructFile } from '../../../engine/ports.js';
+
+// The models' export (plugin › Canvas › Export, Models) and the state server's upload (plugin › Session), run headless
+// to bytes.
+
+let p: SceneTestPlugin;
+beforeAll(async () => {
+  p = await sceneTestPlugin({
+    features: [...sceneFeatures(), Selection, ExportFiles],
+    config: { session: { stateServer: 'https://states.example/api/' } } as never,
+  });
+});
+afterAll(() => p.dispose());
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await clearScene(p.engine);
+});
+
+const text = (f: StructFile) => new TextDecoder().decode(f.bytes);
+
+describe('export.models (v5’s model export)', () => {
+  it('nothing loaded: blocked with the reason', async () => {
+    await expect(p.run('export.models', {})).rejects.toMatchObject({ code: 'struct.scene.empty' });
+  });
+
+  it('one structure: an mmCIF file named by its label, its atoms and categories whole', async () => {
+    await load1cbs(p.engine);
+    const r = await p.run('export.models', { format: 'mmcif' });
+    const file = r.data as StructFile;
+    expect(file.name).toBe('1CBS.cif');
+    const cif = text(file);
+    expect(cif.startsWith('data_1CBS')).toBe(true);
+    expect(cif).toContain('_atom_site.');
+    expect(cif.match(/^ATOM|^HETATM/gm)?.length).toBeGreaterThan(1000);
+  });
+
+  it('BinaryCIF: one MessagePack file with the data block', async () => {
+    await load1cbs(p.engine);
+    const file = (await p.run('export.models', { format: 'bcif' })).data as StructFile;
+    expect(file.name).toBe('1CBS.bcif');
+    const decoded = decodeMsgPack(file.bytes) as { dataBlocks: { header: string }[]; encoder: string };
+    expect(decoded.dataBlocks[0].header).toBe('1CBS');
+  });
+
+  it('two structures: a zip of their files (a name again numbered); a selection exports its atoms only', async () => {
+    await load1cbs(p.engine);
+    await load1cbs(p.engine, '1cbs-b');
+    const zipped = (await p.run('export.models', {})).data as StructFile;
+    expect(zipped.name).toBe('structures.cif.zip');
+    const files = await unzip(SyncRuntimeContext, zipped.bytes.buffer as ArrayBuffer);
+    expect(Object.keys(files).sort()).toEqual(['1CBS.cif', '1CBS_2.cif']);
+  });
+
+  it('a selection: its atoms only, the structures with none selected left out', async () => {
+    await load1cbs(p.engine);
+    await expect(p.run('export.models', { selection: true })).rejects.toMatchObject({
+      code: 'struct.selection.empty',
+    });
+    await p.run('selection.set', { target: 'A:1-10' });
+    const sel = (await p.run('export.models', { selection: true })).data as StructFile;
+    expect(sel.name).toBe('1CBS.cif');
+    const rows = text(sel).match(/^ATOM/gm)?.length ?? 0;
+    expect(rows).toBeGreaterThan(10);
+    expect(rows).toBeLessThan(200);
+  });
+});
+
+describe('session.upload (v5’s remote states)', () => {
+  it('posts the state as JSON to the server’s set; no server: blocked with the reason', async () => {
+    await load1cbs(p.engine);
+    const fetch = vi.fn(async () => ({ ok: true, status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    const steps = p.models.history.steps.value.length;
+    const r = await p.run('session.upload', { name: 'My view', description: 'a test' });
+    // an output: no step
+    expect(p.models.history.steps.value.length).toBe(steps);
+    expect(r.data).toEqual({ url: 'https://states.example/api/set?name=My%20view&description=a%20test' });
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://states.example/api/set?name=My%20view&description=a%20test');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toBeTypeOf('object');
+    const none = await sceneTestPlugin({ features: [...sceneFeatures(), ExportFiles] });
+    try {
+      await expect(none.run('session.upload', {})).rejects.toMatchObject({ code: 'struct.session.no-server' });
+    } finally {
+      await none.dispose();
+    }
+  });
+});
