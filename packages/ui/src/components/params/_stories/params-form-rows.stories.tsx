@@ -1,0 +1,86 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { story, ThemePair } from '../../../_stories/support.js';
+import { ParamsFormModel } from '../../../forms/params-form.js';
+import { Button } from '../../button/button.js';
+import { installTooltips } from '../../tooltip/tooltip.js';
+import { ParamsEditors, ParamsForm } from '../params-form.js';
+
+/**
+ * The params form's rows of slice-2 (FORMS): the editor registry, a param no editor claims, "N changed", the changed
+ * mark and Use default, disabled, paging past two levels, a select's choices with their own `when`, the number field.
+ * Each beside its values; light and dark.
+ */
+const meta: Meta = { title: 'Components/Params form/Rows' };
+export default meta;
+
+const values =
+  'margin: var(--msui-space-3) 0 0; padding: var(--msui-space-2); border-radius: var(--msui-radius-md); background: var(--msui-surface); color: var(--msui-text-muted); font: var(--msui-text-xs) / var(--msui-leading-xs) var(--msui-font-mono); white-space: pre-wrap; word-break: break-all;';
+
+/** A form on a surface at a panel's width, its values below. */
+function Demo(props: {
+  form: ParamsFormModel<any>;
+  form_?: Partial<Parameters<typeof ParamsForm>[0]>;
+  width?: number;
+}) {
+  return (
+    <div style={`width: ${props.width ?? 320}px`} ref={(el: HTMLElement) => installTooltips(el)}>
+      <div class="msui-surface">
+        <ParamsForm form={props.form} {...props.form_} />
+      </div>
+      <pre style={values}>{derive(props.form.values, (v) => JSON.stringify(v, undefined, 1))}</pre>
+    </div>
+  );
+}
+
+const render = (content: () => HTMLElement): StoryObj => ({
+  render: () =>
+    story(() => (
+      <div style="padding: var(--msui-space-5);">
+        <ThemePair>{content}</ThemePair>
+      </div>
+    )),
+});
+
+/**
+ * The editor registry (by type, by format, by provider): "Opacity" is drawn by the editor registered for numbers (a row
+ * of preset buttons), "Palette" by the one for the `color` format, "Theme" by its provider's, which wins over its format.
+ * The rest keep their own controls.
+ */
+export const Editors = render(() => {
+  const editors = new ParamsEditors();
+  const buttons =
+    (label: string, picks: string[]) =>
+    ({ binding, labelId }: { binding: { set(v: any): void }; labelId: string }) => (
+      <div role="group" aria-labelledby={labelId} style="display: flex; gap: var(--msui-space-1);">
+        {picks.map((p) => (
+          <Button size="sm" onClick={() => binding.set(p === 'min' ? 0 : p === 'max' ? 1 : p)}>{`${label}${p}`}</Button>
+        ))}
+      </div>
+    );
+  editors.register({ type: 'number' }, buttons('', ['min', 'max']));
+  editors.register({ format: 'color' }, buttons('color ', ['red', 'blue']));
+  editors.register({ provider: 'color-theme:pae' }, buttons('PAE ', ['low', 'high']));
+  const form = new ParamsFormModel({
+    opacity: PD.Numeric(1, { min: 0, max: 1, step: 0.1 }),
+    palette: PD.Text('red', { label: 'Palette' }),
+    theme: PD.Text('low', { label: 'Theme' }),
+    name: PD.Text('Chain A', { label: 'Name' }),
+  });
+  const describe = (path: string) =>
+    path === 'palette'
+      ? { format: 'color' }
+      : path === 'theme'
+        ? { format: 'color', provider: 'color-theme:pae' }
+        : undefined;
+  return <Demo form={form} form_={{ editors, describe }} />;
+});

@@ -4,12 +4,21 @@ import type { ParamsFormModel } from '../../forms/params-form.js';
 import { classes } from './_generated/params-form.module.css.js';
 import type { FieldBinding } from './field-binding.js';
 import { DefaultParamsFormLabels, type ParamsFormLabels } from './labels.js';
+import type { ParamsEditors } from './params-editors.js';
+import type { FormOptions } from './params-place.js';
 import { FormRows } from './params-rows.js';
 import { type ParamsSearch } from './params-search.js';
 
 export type { FieldBinding };
 export type { ParamsFormLabels } from './labels.js';
 export { DefaultParamsFormLabels } from './labels.js';
+export {
+  type ParamEditor,
+  type ParamEditorContext,
+  type ParamEditorKey,
+  type ParamEditorMatch,
+  ParamsEditors,
+} from './params-editors.js';
 export { parseNumber } from './number-input.js';
 export { type ParamsSearch, type ParamsSearchOptions, searchParams } from './params-search.js';
 
@@ -42,14 +51,19 @@ export function ParamsForm(props: {
    * after the number in a column of its own (styles §5, numbers by place).
    */
   units?: { readonly [name: string]: string };
+  /** The editors that draw a row in place of its default control (by its provider, format or type). */
+  editors?: ParamsEditors;
+  /** What a row is, to find its editor by (`path`: `group/name`): its field format, its provider (`registry:name`). */
+  describe?: FormOptions['describe'];
 }) {
   const labels = props.labels ? { ...DefaultParamsFormLabels, ...props.labels } : DefaultParamsFormLabels;
+  const options: FormOptions = { units: props.units, editors: props.editors, describe: props.describe };
   const search = props.search;
   // The words the search leaves to the form's rows: folds open while any are left (a scope that took them all: none).
   const filter = search && derive(search, (s) => s?.query ?? '');
   return (
     <div class={classes.form}>
-      <FormRows form={props.form} filter={filter} search={search} level={0} labels={labels} units={props.units} />
+      <FormRows form={props.form} filter={filter} search={search} level={0} labels={labels} options={options} />
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { classes } from './_generated/params-form.module.css.js';
 import { Row } from './extra-controls.js';
 import type { FieldBinding } from './field-binding.js';
 import type { ParamsFormLabels } from './labels.js';
-import { Nested, type Place } from './params-place.js';
+import { type FormOptions, Nested, type Place } from './params-place.js';
 import { FormRows } from './params-rows.js';
 import { PresetsButton, presetIndex } from './presets.js';
 
@@ -77,6 +77,7 @@ export function ObjectListRow(props: {
               replace={replace}
               level={place.level + 1}
               labels={place.labels}
+              options={place.options}
             />
           )}
         </For>
@@ -92,6 +93,7 @@ function ObjectListItem(props: {
   replace: (i: number, item: unknown) => void;
   level: number;
   labels: ParamsFormLabels;
+  options: FormOptions;
 }) {
   const { param, binding, index } = props;
   const open = state(false);
@@ -149,7 +151,7 @@ function ObjectListItem(props: {
           });
           return (
             <Nested level={props.level + 1}>
-              <FormRows form={form} level={props.level + 1} labels={props.labels} />
+              <FormRows form={form} level={props.level + 1} labels={props.labels} options={props.options} />
             </Nested>
           );
         }}

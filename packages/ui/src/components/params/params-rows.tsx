@@ -15,9 +15,10 @@ import { ColorListRow, LineGraphRow, Mat4Row, MultiSelectRow, Row } from './extr
 import { type FieldBinding, keyBinding } from './field-binding.js';
 import { helpOf, withHelp } from './help.js';
 import type { ParamsFormLabels } from './labels.js';
+import type { ParamEditor, ParamEditorContext } from './params-editors.js';
 import { ColorRow, control, Toggle } from './params-fields.js';
 import { Collapsible, ExpandButton, PresetsRow, ScriptControl, SelectRow } from './params-folds.js';
-import { at, hasRows, labelOf, Nested, type Place, searching } from './params-place.js';
+import { at, type FormOptions, hasRows, labelOf, Nested, type Place, searching } from './params-place.js';
 import { type ParamsSearch, searchRest } from './params-search.js';
 import { ObjectListRow } from './params-list.js';
 import { PresetsButton, presetIndex } from './presets.js';
@@ -29,7 +30,7 @@ export function FormRows(props: {
   search?: ReadonlyState<ParamsSearch | undefined>;
   level: number;
   labels: ParamsFormLabels;
-  units?: { readonly [name: string]: string };
+  options: FormOptions;
 }) {
   const { form } = props;
   return (
@@ -38,7 +39,7 @@ export function FormRows(props: {
       field={(name) => ({ value: form.field(name), set: (v) => form.set(name, v) })}
       visible={(name) => (form.params[name].hideIf ? form.visible(name) : undefined)}
       filter={props.filter}
-      place={{ form, path: '', level: props.level, search: props.search, labels: props.labels, units: props.units }}
+      place={{ form, path: '', level: props.level, search: props.search, labels: props.labels, options: props.options }}
     />
   );
 }
@@ -144,6 +145,16 @@ function ParamControls(props: {
   );
 }
 
+/** An editor's control: none (undefined) when it throws (one warning, as the form's log), so the row draws its own. */
+function drawEditor(editor: ParamEditor, context: ParamEditorContext): Child | undefined {
+  try {
+    return editor(context);
+  } catch (e) {
+    console.warn(`The editor of '${context.path}' failed; its generic control is drawn.`, e);
+    return undefined;
+  }
+}
+
 function ParamRow(props: {
   name: string;
   param: PD.Any;
@@ -179,6 +190,17 @@ function ParamRow(props: {
       });
     return el;
   };
+  // An editor registered for the row (its provider, format or type) draws its control, the row's label and help kept; one
+  // that throws or draws nothing leaves the row to its own control (EC-250).
+  const formPath = place.path.slice(1);
+  const editors = place.options.editors;
+  const editor = editors?.find({ type: param.type, ...place.options.describe?.(formPath, param) });
+  if (editor) {
+    const labelId = uniqueId('msui-field');
+    const { head, block } = withHelp(label, helpOf(param, binding.value), labelId, place.labels.about);
+    const drawn = drawEditor(editor, { name, path: formPath, label, labelId, param, binding, labels: place.labels });
+    if (drawn != null) return withError(wrapper(<Row head={head}>{drawn}</Row>, block), place, labelId);
+  }
   // A group or a choice passes down the words its label and description do not match (as the search's walk): all of
   // them matched, all of its rows show.
   const inner = filter && derive(filter, (q) => searchRest(param.description ?? '', searchRest(label, q)));
@@ -274,7 +296,9 @@ function ParamRow(props: {
     case 'script':
       return wrap(<ScriptControl head={head} label={label} labelId={labelId} binding={binding} place={place} />);
     default:
-      return wrap(<Row head={head}>{control(param, binding, labelId, label, place.labels, place.units?.[name])}</Row>);
+      return wrap(
+        <Row head={head}>{control(param, binding, labelId, label, place.labels, place.options.units?.[name])}</Row>,
+      );
   }
 }
 

@@ -13,6 +13,7 @@ import type { Child } from '../../dom/index.js';
 import type { ParamsFormModel } from '../../forms/params-form.js';
 import { classes } from './_generated/params-form.module.css.js';
 import type { ParamsFormLabels } from './labels.js';
+import type { ParamsEditors } from './params-editors.js';
 import type { ParamsSearch } from './params-search.js';
 
 /** Where rows are: their form (which keeps the folds' state), their path in it (the folds' keys), their level. */
@@ -25,17 +26,24 @@ export interface Place {
   search?: ReadonlyState<ParamsSearch | undefined>;
   /** The form's words. */
   labels: ParamsFormLabels;
-  /** Units of numbers by their param's name (`ParamsForm`'s `units`). */
+  /** What the form was given (the same at every level). */
+  options: FormOptions;
+}
+
+/** The host's say over a form's rows (`ParamsForm`'s props, by their path in the form: `group/name`). */
+export interface FormOptions {
+  /** Units of numbers by their param's name, at any depth. */
   units?: { readonly [name: string]: string };
+  /** The editors that replace a row's control. */
+  editors?: ParamsEditors;
+  /** What a row is, to find its editor by: the param's format, its provider. */
+  describe?: (path: string, param: PD.Any) => { format?: string; provider?: string } | undefined;
 }
 
 export const at = (place: Place, path: string, deeper = false): Place => ({
-  form: place.form,
+  ...place,
   path,
   level: deeper ? place.level + 1 : place.level,
-  search: place.search,
-  labels: place.labels,
-  units: place.units,
 });
 
 /** A block of rows one level deeper: its labels step in, the label column shrinks as much (styles §5). */
