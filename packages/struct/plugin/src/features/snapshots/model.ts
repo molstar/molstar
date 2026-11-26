@@ -16,6 +16,7 @@ import type { PluginContext } from '@molstar/plugin/context';
 import { PluginState } from '@molstar/plugin/state';
 import type { PluginStateSnapshotManager } from '@molstar/plugin/state/manager/snapshots';
 import type { StructClock } from '../../engine/ports.js';
+import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import { stepKeys, stepMeta } from '../../session/meta.js';
 import { refToId } from '../../session/ref-id.js';
@@ -360,18 +361,30 @@ export class SnapshotsModel {
     this.#shownAt = undefined;
     this.sync();
     if (transition?.autoplay && this.#autoplay.value && this.#duration.value > 0) this.#startTransition(0);
-    const onLoad = readOnLoad(onLoadMarkdownCommands, this.host.links());
-    for (const c of onLoad) {
+    return this.runLinks(onLoadMarkdownCommands, 'struct.snapshot.on-load-failed', key);
+  }
+
+  /**
+   * Link commands (an engine action's arguments, as a step's on-load or a visual's) read through the link table and
+   * run as `link` (only safe ones), each that failed said in the log; returns them.
+   */
+  async runLinks(
+    commands: Readonly<Record<string, unknown>> | undefined,
+    code: 'struct.snapshot.on-load-failed' | 'struct.snapshot.link-failed',
+    key: string,
+  ) {
+    const links = readOnLoad(commands, this.host.links());
+    for (const c of links) {
       const r = await this.host.runLink(c);
       if (!r.ok)
         this.host.report({
-          code: 'struct.snapshot.on-load-failed',
+          code,
           severity: 'warning',
-          message: `The step "${key}" runs \`${c.id}\` on load: ${r.message}`,
+          message: codeMessage(code, { key, id: c.id, message: r.message ?? '' }),
           source: key,
         });
     }
-    return onLoad;
+    return links;
   }
 
   /** Whether a transition that autoplays plays when its step shows (off: it waits for its play). */

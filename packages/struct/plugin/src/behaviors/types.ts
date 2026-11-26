@@ -62,11 +62,22 @@ export interface ModifierKeys {
   readonly meta: boolean;
 }
 
+/**
+ * What a picked visual links to (plugin › Events › Bindings): a step's key, or link commands (the link table's), as a
+ * MolViewSpec primitive carries them (`snapshot_key`, `molstar_markdown_commands`).
+ */
+export interface GestureLink {
+  readonly snapshotKey?: string;
+  readonly commands?: Readonly<Record<string, unknown>>;
+}
+
 /** A pointer gesture as the behaviors get it, before its event. */
 export interface GestureInput {
   readonly surface: string;
-  readonly gesture: 'click' | 'dblclick' | 'drag-start' | 'drag' | 'drag-end';
+  /** `click-link`: a click on a visual that links (`link`) first; a plain `click` when nothing takes it. */
+  readonly gesture: 'click' | 'click-link' | 'dblclick' | 'drag-start' | 'drag' | 'drag-end';
   readonly target?: unknown;
+  readonly link?: GestureLink;
   readonly viewId?: string;
   readonly modifiers: ModifierKeys;
   readonly button: number;

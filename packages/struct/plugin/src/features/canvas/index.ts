@@ -19,7 +19,15 @@ import { codedError } from '../../reporting/errors.js';
 import { provideLooks } from '../../session/looks.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { DeviceParams, type DeviceSettings } from './device.js';
-import { type CanvasLook, type CanvasLookPatch, type ColorValue, engineLook, patchLook, sameLook } from './look.js';
+import {
+  type CanvasLook,
+  type CanvasLookPatch,
+  type ColorValue,
+  engineLook,
+  lookOf,
+  patchLook,
+  sameLook,
+} from './look.js';
 import { CanvasModel } from './model.js';
 
 export { CanvasModel } from './model.js';
@@ -230,6 +238,22 @@ export const CanvasFeature: StructFeature = {
           draw();
         }
         attached = views.length;
+      }),
+    );
+    // the engine's own writes of the view's props (a snapshot step's canvas, the MolViewSpec runtime's reset) are the
+    // look's: the model follows them, so it stays the one owner (what is saved, undone and drawn again); the shown
+    // background stays the model's (plugin › Canvas › Look and device)
+    sub(
+      ctx.canvasEvents.subscribe((e) => {
+        if (e.kind !== 'settings' || !engine.canvas3d) return;
+        const now = model.look(DefaultView).value;
+        const read = lookOf(engine.canvas3d.props);
+        const shown = model.shownBackground(DefaultView).value;
+        // the shown color on the view is the model's own draw; another is the engine's write, drawn over again
+        const own = shown !== undefined && read.background.color === shown;
+        const next = own ? { ...read, background: { ...read.background, color: now.background.color } } : read;
+        if (!sameLook(now, next)) model.setLook(DefaultView, next);
+        else if (shown !== undefined && !own) draw();
       }),
     );
     // without the settings feature the device keeps its defaults
