@@ -169,6 +169,8 @@ export async function saveSession(
     ...(args.title ? { title: args.title } : {}),
     placeholders: part.placeholders.value,
     config: config.session,
+    levels: part.levels(),
+    passthrough: part.passthrough.value,
   });
   await w.done();
   const issues = [...w.issues];
@@ -285,10 +287,11 @@ export async function openSession(
     scope = asked;
   }
   const issues: StructIssue[] = [...read.issues];
-  const apply = () => applySession(engine, root, lang, reader, (i) => issues.push(i));
+  const apply = () => applySession(engine, root, lang, reader, (i) => issues.push(i), part.levels());
   const applied = await (options.narrow ? options.narrow(scope, apply) : apply());
   issues.push(...reader.issues);
   part.setPlaceholders(applied.placeholders);
+  part.setPassthrough(applied.passthrough);
   const placeholders = applied.placeholders.length;
   if (applied.cells === 0 && placeholders > 0)
     throw codedError(

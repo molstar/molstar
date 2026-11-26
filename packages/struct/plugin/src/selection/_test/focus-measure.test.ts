@@ -14,6 +14,7 @@ import {
   sceneTestPlugin,
 } from '../../models/_test/scene-fixture.js';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
+import { fakeFont } from './font.js';
 import { componentTarget } from '../../features/component/index.js';
 import { Focus } from '../../features/focus/index.js';
 import { Measurement } from '../../features/measurement/index.js';
@@ -153,17 +154,6 @@ describe('components from targets', () => {
     expect(cellAtoms(r.data!.ref)).toBe(22 + p.plugin.targets.resolve('A:1').count.atoms);
   });
 });
-
-/** A font that draws nothing: the labels are made, not looked at (Node has no canvas). */
-function fakeFont() {
-  const context = {
-    measureText: (text: string) => ({ width: 10 * text.length, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 10 }),
-    clearRect() {},
-    fillText() {},
-    getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-  };
-  setCanvasModule({ createCanvas: () => ({ getContext: () => context }) } as never);
-}
 
 describe('measurements', () => {
   beforeAll(fakeFont);

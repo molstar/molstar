@@ -36,6 +36,7 @@ export function toDefinition(
     view: _view,
     coalesce: _coalesce,
     record: _record,
+    queues: _queues,
     replacesData: _replacesData,
     ...base
   } = def;

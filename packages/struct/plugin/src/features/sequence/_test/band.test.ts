@@ -1,0 +1,196 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The band's commands (plugin › Sequence, Band) on 1TUP (three protein chains, two DNA strands): chains, tracks and
+// colors are the document's (one step each, undone, the shown structure described again); style and legend the view's;
+// follow the behavior's switch.
+
+import { readFileSync } from 'node:fs';
+import type { Node } from '@molstar/core/repr/tree';
+import { type SeqViewer, structureFacts } from '@molstar/seqx-viewer/headless';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { LoadResult } from '../../../load/types.js';
+import type { StructPluginInternals } from '../../../plugin.js';
+import { checkConformance } from '../../../commands/conformance.js';
+import { testStructPlugin } from '../../../testing.js';
+import { Focus } from '../../focus/index.js';
+import { Hover } from '../../hover/index.js';
+import { Selection } from '../../selection/index.js';
+import { DescribedComplex } from '../describe.js';
+import { Sequence } from '../index.js';
+
+const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
+
+let p: StructPluginInternals | undefined;
+afterEach(async () => {
+  await p?.dispose();
+  p = undefined;
+});
+
+async function make() {
+  p = (await testStructPlugin({ features: [Selection, Focus, Hover, Sequence] })) as StructPluginInternals;
+  const bytes = new Uint8Array(readFileSync(new URL('1tup.bcif', Examples)));
+  const r = await p.commands.run('data.load-files', { files: [{ name: '1tup.bcif', bytes }] });
+  if (!r.ok) throw new Error(r.message);
+  await p.settle();
+  return { q: p, ref: (r.value as LoadResult).structures[0] };
+}
+
+async function ok(r: Promise<{ ok: boolean; message?: string; result?: { changed?: boolean } }>) {
+  const out = await r;
+  if (!out.ok) throw new Error(out.message);
+  await p!.settle();
+  return out;
+}
+
+const viewerOf = (q: StructPluginInternals) => q.models.sequence.current as SeqViewer;
+const chains = (q: StructPluginInternals) => {
+  const v = viewerOf(q);
+  const model = v.spec.model.value;
+  return structureFacts({ model, overlay: v.store.currentOverlay(model) }, DescribedComplex)!.units.map((u) => u.chain);
+};
+/** The described view's nodes of a kind: their ids, and the layers' params. */
+function nodes(q: StructPluginInternals, kind: string): Node[] {
+  const out: Node[] = [];
+  const walk = (n: Node) => {
+    if (n.kind === kind) out.push(n);
+    for (const c of n.children ?? []) walk(c);
+  };
+  walk(viewerOf(q).spec.root.value);
+  return out;
+}
+const steps = (q: StructPluginInternals) => q.models.history.steps.value.length;
+
+describe('the band: chains, tracks, colors (the document)', () => {
+  it('set-chains shows those chains, one step; undo shows every chain again', async () => {
+    const { q, ref } = await make();
+    expect(chains(q)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    const before = steps(q);
+    await ok(q.commands.run('sequence.set-chains', { chains: ['C', 'A'] }));
+    expect(steps(q)).toBe(before + 1);
+    expect(q.models.sequence.band(ref).chains).toEqual(['C', 'A']);
+    expect(chains(q)).toEqual(['A', 'C']);
+    await ok(q.commands.run('history.undo'));
+    expect(q.models.sequence.band(ref).chains).toBe('all');
+    expect(chains(q)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    await ok(q.commands.run('history.redo'));
+    expect(chains(q)).toEqual(['A', 'C']);
+  });
+
+  it('apart: a section a chain; the same again changes nothing', async () => {
+    const { q } = await make();
+    await ok(q.commands.run('sequence.set-chains', { chains: 'all', apart: true }));
+    expect(nodes(q, 'section').map((n) => n.id)).toEqual(['u0', 'u1', 'u2', 'u3', 'u4']);
+    const again = await ok(q.commands.run('sequence.set-chains', { chains: 'all', apart: true }));
+    expect(again.result?.changed).toBe(false);
+  });
+
+  it('a chain the structure lacks is refused, naming what it has', async () => {
+    const { q } = await make();
+    const r = await q.commands.run('sequence.set-chains', { chains: ['Z'] });
+    expect(r).toMatchObject({ ok: false, code: 'invalid' });
+    expect(r.message).toContain('Z');
+  });
+
+  it('add-track and remove-track: the ruler added at the end, removed; an unknown track refused', async () => {
+    const { q, ref } = await make();
+    await ok(q.commands.run('sequence.add-track', { track: 'ruler' }));
+    expect(nodes(q, 'track').map((n) => n.id)).toEqual(['letters', 'ruler']);
+    expect((await ok(q.commands.run('sequence.add-track', { track: 'ruler' }))).result?.changed).toBe(false);
+    await ok(q.commands.run('sequence.remove-track', { structure: ref, track: 'letters' }));
+    expect(nodes(q, 'track').map((n) => n.id)).toEqual(['ruler']);
+    await ok(q.commands.run('history.undo'));
+    expect(nodes(q, 'track').map((n) => n.id)).toEqual(['letters', 'ruler']);
+    const r = await q.commands.run('sequence.add-track', { track: 'secondary' });
+    expect(r).toMatchObject({ ok: false, code: 'invalid' });
+  });
+
+  it("set-colors: the letters' scheme; default takes it back", async () => {
+    const { q } = await make();
+    await ok(q.commands.run('sequence.set-colors', { theme: 'hydrophobicity' }));
+    const letters = () => nodes(q, 'layer').find((n) => n.id === 'letters')!;
+    expect(letters().params?.color).toMatchObject({ kind: 'scheme', params: { name: 'hydrophobicity' } });
+    await ok(q.commands.run('sequence.set-colors', { theme: 'default' }));
+    expect(letters().params?.color).toBeUndefined();
+  });
+
+  it('a band set for a structure the band does not show is kept for when it does', async () => {
+    const { q, ref } = await make();
+    await ok(q.commands.run('sequence.show', { structure: null }));
+    await ok(q.commands.run('sequence.set-chains', { structure: ref, chains: ['A'] }));
+    await ok(q.commands.run('sequence.show', { structure: ref }));
+    expect(chains(q)).toEqual(['A']);
+    // nothing shown and no structure named: nothing to set
+    await ok(q.commands.run('sequence.show', { structure: null }));
+    const r = await q.commands.run('sequence.add-track', { track: 'ruler' });
+    expect(r).toMatchObject({ ok: false });
+    expect(r.ok || r.detail?.code).toBe('struct.scene.not-found');
+  });
+});
+
+describe('the band: style, legend, follow (the view)', () => {
+  it('style and legend are view state: no step', async () => {
+    const { q } = await make();
+    const before = steps(q);
+    await ok(q.commands.run('sequence.set-style', { style: 'text' }));
+    expect(q.models.sequence.style.value).toBe('text');
+    await ok(q.commands.run('sequence.set-legend', { visible: false }));
+    expect(q.models.sequence.legend.value).toBe(false);
+    expect((await ok(q.commands.run('sequence.set-legend', { visible: false }))).result?.changed).toBe(false);
+    expect(steps(q)).toBe(before);
+  });
+
+  it("follow: a link may not, a host's is held for the run; only a person's is kept", async () => {
+    const { q } = await make();
+    const kept = () =>
+      (q.models.settings.get('behaviors') as Record<string, unknown> | undefined)?.['sequence.behavior.follow'];
+    // a link may not flip it at all
+    expect(await q.commands.run('sequence.follow', { on: false }, { origin: 'link' })).toMatchObject({ ok: false });
+    expect(q.behaviors.enabled('sequence.behavior.follow')).toBe(true);
+    // a host's is held for the run, never the person's kept layer
+    const r = await q.commands.run('sequence.follow', { on: false }, { origin: 'host' });
+    expect(r.ok, r.message).toBe(true);
+    expect(q.behaviors.enabled('sequence.behavior.follow')).toBe(false);
+    expect(kept()).toBeUndefined();
+    await ok(q.commands.run('sequence.follow', { on: false }));
+    expect(kept()).toMatchObject({ enabled: false });
+  });
+
+  it('follow switches the follow behavior', async () => {
+    const { q } = await make();
+    await ok(q.commands.run('sequence.follow', { on: false }));
+    expect(q.behaviors.enabled('sequence.behavior.follow')).toBe(false);
+    await ok(q.commands.run('sequence.follow', { on: true }));
+    expect(q.behaviors.enabled('sequence.behavior.follow')).toBe(true);
+  });
+});
+
+describe('the band conformance', () => {
+  it('every band command conforms: params, results, effect, undo (the level a plain record)', async () => {
+    const { q, ref } = await make();
+    const own = (id: string) =>
+      /^sequence\.(set-chains|add-track|remove-track|set-colors|set-style|set-legend|follow)$/.test(id);
+    const cases: Record<string, object> = {
+      'sequence.set-chains': { structure: ref, chains: ['A', 'B'] },
+      'sequence.add-track': { structure: ref, track: 'ruler' },
+      'sequence.remove-track': { structure: ref, track: 'letters' },
+      'sequence.set-colors': { structure: ref, theme: 'hydrophobicity' },
+      'sequence.set-style': { style: 'text' },
+      'sequence.set-legend': { visible: false },
+      'sequence.follow': { on: false },
+    };
+    const skip = Object.fromEntries(
+      q.commands.commands.value.filter((c) => !own(c.id)).map((c) => [c.id, 'not the band’s']),
+    );
+    expect(await checkConformance(q, { cases, skip })).toEqual([]);
+    expect(
+      q.commands.commands.value
+        .map((c) => c.id)
+        .filter(own)
+        .sort(),
+    ).toEqual(Object.keys(cases).sort());
+  });
+});

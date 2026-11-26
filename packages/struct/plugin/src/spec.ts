@@ -101,7 +101,7 @@ export interface StructFeatureContext extends StructExtensionContext {
    */
   readonly commands: StructCommandManager;
   /** A level of the session the checkpoint saves and restores beside the engine's tree. */
-  readonly checkpoint: { add(level: CheckpointLevel): () => void };
+  readonly checkpoint: { add(level: CheckpointLevel): () => void; list(): readonly CheckpointLevel[] };
   /** The bridge's write of each engine update (plugin › Engine bridge): what derived models follow. */
   readonly engineData: ReadonlyState<EngineDataChange>;
   /** A source of the feature's own pending work `settle` waits for (its lazy parts, properties). */

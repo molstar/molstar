@@ -16,10 +16,9 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Started 2026-11-26, each in `.claude/worktrees/<lane>` on `struct/<lane>`:
 - SHELL (strong), ENGINE2 (strong): started 2026-11-26 (wave 2; the viewer and app skeletons at `36354b055`).
-- CMDS (strong): reported (6 commits); the orchestrator's checks green (tsc, storybook tsc, lint, format, 921 struct
-  tests; minimal +140.0, PUBLIC's trim makes room); its review (strong) running. To the author: a tool claiming canvas
-  clicks needs a core mechanism (`tool.set`), so the measure tool takes picks by command only; `scene.pick {node}` in
-  five mocks means the tree's row.
+- CMDS: merged (`0bfc24a30`); worktree removed. Minimal +129.7 of +140 kB. Open for the author: `tool.set` for
+  a tool claiming canvas clicks (recommended: SELECTION); `scene.pick {node}` in five mocks (recommended: SCENE's own command).
+- ENGINE2: reported; checks and review next.
 - PUBLIC: merged (`51980a6e8`); worktree removed. Minimal +128.6 of +140 kB.
 - FORMS: merged (`da83c50d4`); worktree removed. Correction: the base's `tsc -b` red was stale incremental build info
   (`fixes.md` amended); `check:workspace`'s unbuilt-`lib/` CSS line stays for the first FIX.

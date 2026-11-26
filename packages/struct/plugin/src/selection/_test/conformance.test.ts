@@ -12,6 +12,7 @@ import { Focus } from '../../features/focus/index.js';
 import { Measurement } from '../../features/measurement/index.js';
 import { Selection } from '../../features/selection/index.js';
 import { QueryLanguages } from '../languages.js';
+import { fakeFont } from './font.js';
 
 // The selection's, the focus's and the measurements' commands through the conformance suite (plugin › Commands ›
 // Conformance) on a loaded 1CBS: the live selection's and the focus's runs change no document, named selections and
@@ -19,13 +20,7 @@ import { QueryLanguages } from '../languages.js';
 let p: SceneTestPlugin;
 beforeAll(async () => {
   // a font that draws nothing: measurement labels in Node
-  const context = {
-    measureText: (text: string) => ({ width: 10 * text.length, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 10 }),
-    clearRect() {},
-    fillText() {},
-    getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-  };
-  setCanvasModule({ createCanvas: () => ({ getContext: () => context }) } as never);
+  fakeFont();
   p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Measurement] });
   await load1cbs(p.engine);
 });
@@ -76,6 +71,11 @@ describe('the selection conformance', () => {
       'measurement.remove': { ref: 'none' },
       'measurement.list': {},
       'measurement.set-options': { values: { distanceUnitLabel: 'nm' } },
+      'measurement.add': { kind: 'distance', targets: ['A:5.CA', 'A:6.CA'] },
+      // the pick completes it: a view run that queues `measurement.add` (its own step, undone by the suite)
+      'measurement.start': { kind: 'distance', from: 'A:7.CA' },
+      'measurement.pick': { target: 'A:8.CA' },
+      'measurement.cancel': {},
     };
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => !own(c.id)).map((c) => [c.id, "the scene's"]),

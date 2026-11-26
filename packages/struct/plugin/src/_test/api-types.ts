@@ -125,6 +125,43 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.focus.set({ frame: true });
   // @ts-expect-error: a measurement's point is a target
   await plugin.api.measurement.addDistance({ a: 1 });
+  const measured = await plugin.api.measurement.add({ kind: 'angle', targets: ['A:1.CA', 'A:2.CA', 'A:3.CA'] });
+  if (measured.ok) void measured.value?.ref;
+  // @ts-expect-error: no such measurement kind
+  await plugin.api.measurement.add({ kind: 'area' });
+  // @ts-expect-error: `measurement.start` needs its kind
+  await plugin.api.measurement.start({ from: 'A:1.CA' });
+  // @ts-expect-error: `measurement.pick` needs its target
+  await plugin.api.measurement.pick({});
+  await plugin.api.measurement.cancel();
+  void plugin.models.measureTool.value?.picks.length;
+  await plugin.api.representation.hide({ target: 'selection' });
+  // @ts-expect-error: `representation.show` needs its target
+  await plugin.api.representation.show({});
+  // @ts-expect-error: a target is a target, not a number
+  await plugin.api.representation.hide({ target: 3 });
+  const under = await plugin.api.scene.pick({ point: [10, 20], granularity: 'element' });
+  if (under.ok) void under.value?.label;
+  // @ts-expect-error: a point is two numbers
+  await plugin.api.scene.pick({ point: [10] });
+  // @ts-expect-error: no such picking level
+  await plugin.api.scene.pick({ point: [10, 20], granularity: 'atom' });
+  const front = await plugin.api.camera.saveView({ name: 'Front' });
+  if (front.ok && front.value) await plugin.api.camera.set({ camera: front.value.camera });
+  // @ts-expect-error: `camera.save-view` needs a name
+  await plugin.api.camera.saveView({ view: 'main' });
+  void plugin.models.savedViews.value[0]?.camera.position;
+  await plugin.api.sequence.setChains({ chains: ['A', 'B'], apart: true });
+  // @ts-expect-error: chains are ids or 'all'
+  await plugin.api.sequence.setChains({ chains: 'polymers' });
+  // @ts-expect-error: no such style
+  await plugin.api.sequence.setStyle({ style: 'hidden' });
+  // @ts-expect-error: `sequence.add-track` needs its track
+  await plugin.api.sequence.addTrack({ structure: 'x' });
+  await plugin.api.sequence.setColors({ theme: 'hydrophobicity' });
+  await plugin.api.sequence.setLegend({ visible: false });
+  await plugin.api.sequence.follow({ on: true });
+  void plugin.models.sequence.band('x').tracks;
   const kept = await plugin.api.focus.keep();
   if (kept.ok) void kept.value?.ref;
   void plugin.models.focus.history.value.length;

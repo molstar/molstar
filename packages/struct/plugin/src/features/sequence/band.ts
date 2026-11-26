@@ -1,0 +1,231 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The band's settings (plugin › Sequence, Band): per structure the chains shown, apart or together, the tracks and the
+// letters' colors (the document's: the `sequence-bands` checkpoint level, so undone; a change re-describes the
+// structure the band shows), and the view's style and legend (never saved). Eager and small: Seq* loads only when the
+// band shows something.
+
+import type { ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Unit } from '@molstar/model/model/structure/structure/unit';
+import type { StructCommand } from '../../commands/types.js';
+import { optional, sameValue, Unchanged } from '../../models/scene-edit.js';
+import type { Ref } from '../../models/scene-types.js';
+import { codedError } from '../../reporting/errors.js';
+import type { StructFeatureContext } from '../../spec.js';
+/** The band's built-in tracks (F-SEQ-4) and the layer each draws; secondary structure is not described yet. */
+export const BandTracks = { ruler: 'ruler', letters: 'letters' } as const;
+export type BandTrack = keyof typeof BandTracks;
+
+/** How the band shows one structure: a document setting (the `sequence-bands` checkpoint level). */
+export interface SequenceBand {
+  /** The polymer chains shown (`label_asym_id`), or all. */
+  readonly chains: 'all' | readonly string[];
+  /** Each chain a section of its own. */
+  readonly apart: boolean;
+  /** The tracks, in order. */
+  readonly tracks: readonly string[];
+  /** The letters' color scheme (Seq*'s, by name) and its params; none: the alphabet's default. */
+  readonly colors?: { readonly theme: string; readonly params?: object };
+}
+
+export const DefaultBand: SequenceBand = { chains: 'all', apart: false, tracks: ['letters'] };
+
+/** `sequence.set-chains`: the structure (default the band's), its chains shown, apart or together. */
+export interface SequenceChains {
+  readonly structure?: Ref;
+  readonly chains: 'all' | readonly string[];
+  readonly apart?: boolean;
+}
+
+/** How the band is drawn (a view's choice, never saved): no band, lines of text, or tracks. */
+export type SequenceStyle = 'none' | 'text' | 'tracks';
+
+/** What the band commands reach of the sequence model. */
+export interface BandHost {
+  readonly structure: ReadonlyState<Ref | undefined>;
+  readonly source: ReadonlyState<'structure' | 'svs' | undefined>;
+  readonly style: State<SequenceStyle>;
+  readonly legend: State<boolean>;
+  band(structure: Ref): SequenceBand;
+  setBands(bands: ReadonlyMap<Ref, SequenceBand>): void;
+  readonly bands: ReadonlyState<ReadonlyMap<Ref, SequenceBand>>;
+  /** Describes a structure the band shows again (its runtime's), when it shows it. */
+  redescribe(structure: Ref): Promise<void>;
+}
+
+const Styles: readonly SequenceStyle[] = ['none', 'text', 'tracks'];
+const trackNames = Object.keys(BandTracks);
+
+/** The polymer chains of a structure (`label_asym_id`), in its order. */
+function polymerChains(ctx: StructFeatureContext, ref: Ref): Set<string> {
+  const out = new Set<string>();
+  const s = ctx.models.scene.structureData(ref);
+  for (const u of s?.units ?? []) {
+    if (!Unit.isAtomic(u) || !u.elements.length) continue;
+    const e = u.model.atomicHierarchy.index.getEntityFromChain(u.chainIndex[u.elements[0]]);
+    if (u.model.entities.data.type.value(e) !== 'polymer') continue;
+    out.add(u.model.atomicHierarchy.chains.label_asym_id.value(u.chainIndex[u.elements[0]]));
+  }
+  return out;
+}
+
+export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): StructCommand[] {
+  /** The structure a band command acts on: the one named, else the one the band shows. */
+  const structureOf = (structure: Ref | undefined): Ref => {
+    const ref = structure ?? host().structure.value;
+    if (ref === undefined) throw codedError('struct.scene.not-found', 'No structure: the band shows none');
+    if (!ctx.models.scene.structureData(ref)) throw codedError('struct.scene.not-found', `No structure '${ref}'`);
+    return ref;
+  };
+  /** The band of a structure changed: one step (the level), the band described again when it shows it. */
+  const write = async (ref: Ref, next: SequenceBand, message: string) => {
+    const h = host();
+    if (sameValue(next, h.band(ref))) return Unchanged('The band is already so');
+    const bands = new Map(h.bands.value);
+    bands.set(ref, next);
+    h.setBands(bands);
+    await h.redescribe(ref);
+    return { changed: true, message };
+  };
+  const structureParam = { structure: optional(PD.Text('')) };
+  const base = { category: 'Sequence', effect: 'commit' } as const;
+  const view = { category: 'Sequence', effect: 'view', safe: true } as const;
+
+  const setChains: StructCommand<SequenceChains> = {
+    ...base,
+    id: 'sequence.set-chains',
+    title: 'Sequence chains',
+    params: () => ({
+      ...structureParam,
+      chains: PD.Value<'all' | readonly string[]>('all'),
+      apart: optional(PD.Boolean(false)),
+    }),
+    check(args) {
+      const a = args as unknown as SequenceChains;
+      if (a.chains === 'all') return undefined;
+      const ref = a.structure ?? host().structure.value;
+      if (ref === undefined || !ctx.models.scene.structureData(ref)) return undefined;
+      const has = polymerChains(ctx, ref);
+      const missing = a.chains.filter((c) => !has.has(c));
+      return missing.length
+        ? `No polymer chain ${missing.join(', ')} in the structure (it has ${[...has].join(', ')})`
+        : undefined;
+    },
+    async run(args) {
+      const ref = structureOf(args.structure);
+      const band = host().band(ref);
+      const chains = args.chains === 'all' ? 'all' : [...new Set(args.chains)];
+      const n = chains === 'all' ? 'every chain' : `${chains.length} chain${chains.length === 1 ? '' : 's'}`;
+      return write(ref, { ...band, chains, apart: args.apart ?? band.apart }, `The band shows ${n}`);
+    },
+  };
+
+  const trackCheck = (args: Record<string, unknown>) =>
+    trackNames.includes(args.track as string) ? undefined : `No track '${args.track}' (${trackNames.join(', ')})`;
+
+  const addTrack: StructCommand<{ structure?: Ref; track: string }> = {
+    ...base,
+    id: 'sequence.add-track',
+    title: 'Add track',
+    params: () => ({ ...structureParam, track: PD.Text('ruler') }),
+    check: trackCheck,
+    async run(args) {
+      const ref = structureOf(args.structure);
+      const band = host().band(ref);
+      if (band.tracks.includes(args.track)) return Unchanged(`The ${args.track} track is shown already`);
+      return write(ref, { ...band, tracks: [...band.tracks, args.track] }, `Added the ${args.track} track`);
+    },
+  };
+
+  const removeTrack: StructCommand<{ structure?: Ref; track: string }> = {
+    ...base,
+    id: 'sequence.remove-track',
+    title: 'Remove track',
+    params: () => ({ ...structureParam, track: PD.Text('ruler') }),
+    check: trackCheck,
+    async run(args) {
+      const ref = structureOf(args.structure);
+      const band = host().band(ref);
+      if (!band.tracks.includes(args.track)) return Unchanged(`The ${args.track} track is not shown`);
+      const tracks = band.tracks.filter((t) => t !== args.track);
+      return write(ref, { ...band, tracks }, `Removed the ${args.track} track`);
+    },
+  };
+
+  const setColors: StructCommand<{ structure?: Ref; theme: string; params?: object }> = {
+    ...base,
+    id: 'sequence.set-colors',
+    title: 'Sequence colors',
+    params: () => ({ ...structureParam, theme: PD.Text('default'), params: optional(PD.Value<object>({})) }),
+    check: (args) => ((args.theme as string).trim() ? undefined : 'A theme needs a name'),
+    async run(args) {
+      const ref = structureOf(args.structure);
+      const { colors: _, ...band } = host().band(ref);
+      const theme = args.theme.trim();
+      const next: SequenceBand =
+        theme === 'default' ? band : { ...band, colors: { theme, ...(args.params ? { params: args.params } : {}) } };
+      return write(
+        ref,
+        next,
+        theme === 'default' ? 'The letters in their default colors' : `The letters colored by ${theme}`,
+      );
+    },
+  };
+
+  const setStyle: StructCommand<{ style: SequenceStyle }> = {
+    ...view,
+    id: 'sequence.set-style',
+    title: 'Sequence style',
+    params: () => ({ style: PD.Select<SequenceStyle>('tracks', PD.arrayToOptions([...Styles])) }),
+    async run(args) {
+      const s = host().style;
+      if (s.value === args.style)
+        return Unchanged(`The sequence is ${args.style === 'none' ? 'hidden' : args.style} already`);
+      s.set(args.style);
+      return { changed: true, message: args.style === 'none' ? 'Sequence hidden' : `Sequence shown as ${args.style}` };
+    },
+  };
+
+  const setLegend: StructCommand<{ visible: boolean }> = {
+    ...view,
+    id: 'sequence.set-legend',
+    title: 'Sequence legend',
+    params: () => ({ visible: PD.Boolean(true) }),
+    async run(args) {
+      const l = host().legend;
+      if (l.value === args.visible) return Unchanged(`The legend is ${args.visible ? 'shown' : 'hidden'} already`);
+      l.set(args.visible);
+      return { changed: true, message: args.visible ? 'Legend shown' : 'Legend hidden' };
+    },
+  };
+
+  const follow: StructCommand<{ on: boolean }> = {
+    ...view,
+    id: 'sequence.follow',
+    title: 'Sequence follows',
+    // a behavior's switch is no link's to flip (`behavior.set-enabled` is never safe)
+    safe: false,
+    params: () => ({ on: PD.Boolean(true) }),
+    async run(args, _c, signal, options) {
+      // the behavior's switch as this run asks it: a person's kept, a link's or a host's held for the run
+      const r = await ctx.commands.run(
+        'behavior.set-enabled',
+        { id: 'sequence.behavior.follow', on: args.on },
+        {
+          signal: options.signal ?? signal,
+          ...(options.origin ? { origin: options.origin } : {}),
+          ...(options.scope ? { scope: options.scope } : {}),
+        },
+      );
+      if (!r.ok) throw codedError(r.detail?.code ?? 'struct.behavior.unknown', r.message);
+      return { changed: r.result.changed !== false, message: args.on ? 'The sequence follows' : 'The sequence stays' };
+    },
+  };
+
+  return [setChains, addTrack, removeTrack, setColors, setStyle, setLegend, follow];
+}

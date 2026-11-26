@@ -20,8 +20,19 @@ import { stableKey } from '../../selection/reader.js';
 import type { Ref, TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
+import {
+  byAtoms,
+  type MeasureKind,
+  MeasureKinds,
+  MeasureNeeds,
+  MeasureToolModel,
+  measureToolCommands,
+  ToolKeys,
+} from './tool.js';
 
-type Kind = 'distance' | 'angle' | 'dihedral' | 'label' | 'orientation' | 'plane';
+export type { MeasureKind, MeasureTool } from './tool.js';
+
+type Kind = MeasureKind;
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
@@ -38,6 +49,14 @@ declare module '../../commands/table.js' {
     'measurement.remove': Cmd<{ ref: Ref }>;
     'measurement.list': Cmd<Record<never, never>, readonly { ref: Ref; label: string; kind: string }[]>;
     'measurement.set-options': Cmd<{ values: { distanceUnitLabel?: string; textColor?: number } }>;
+    /** One entry for every `add-*`: a kind and its targets in order (a point each, or the one target), else the selection's. */
+    'measurement.add': Cmd<{ kind: MeasureKind; targets?: readonly TargetInput[] }, { ref: Ref }>;
+    /** The measure tool: a kind, a first pick; a new start ends the one in progress. */
+    'measurement.start': Cmd<{ kind: MeasureKind; from?: TargetInput }>;
+    /** One pick for the tool in progress (a view's `scene.pick`, a host's); the last one makes the measurement. */
+    'measurement.pick': Cmd<{ target: TargetInput }>;
+    /** Ends the tool in progress, its picks dropped (the viewer's Escape ladder). */
+    'measurement.cancel': Cmd<Record<never, never>>;
   }
 }
 
@@ -289,16 +308,82 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
     },
   };
 
-  return [distance, angle, dihedral, label, orientation, plane, setVisibility, remove, list, setOptions];
+  const byKind: Record<MeasureKind, StructCommand<never, { ref: Ref }>> = {
+    distance,
+    angle,
+    dihedral,
+    label,
+    orientation,
+    plane,
+  } as never;
+
+  const add: StructCommand<{ kind: MeasureKind; targets?: readonly TargetInput[] }, { ref: Ref }> = {
+    id: 'measurement.add',
+    title: 'Add measurement',
+    category: 'Measurement',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({
+      kind: PD.Select<MeasureKind>('distance', PD.arrayToOptions([...MeasureKinds])),
+      targets: optional(PD.Value<readonly TargetInput[]>([])),
+    }),
+    check(args) {
+      const t = args.targets as readonly TargetInput[] | undefined;
+      const kind = args.kind as MeasureKind;
+      if (t === undefined) return undefined;
+      // too few or too many: said before anything resolves
+      if (t.length !== MeasureNeeds[kind]) {
+        const n = MeasureNeeds[kind];
+        return {
+          message: byAtoms(kind) ? `A ${kind} needs ${n} atoms, ${t.length} given` : `A ${kind} takes one target`,
+          code: 'struct.measurement.needs-atoms',
+          field: 'targets',
+        };
+      }
+      for (const input of t) {
+        const refusal = targetRefusal(targets, input, { single: true, field: 'targets' });
+        if (refusal) return refusal;
+      }
+      return undefined;
+    },
+    run(args, c, signal, options) {
+      const t = args.targets;
+      const named = byAtoms(args.kind)
+        ? Object.fromEntries((t ?? []).map((x, i) => [Points.dihedral[i], x]))
+        : t
+          ? { target: t[0] }
+          : {};
+      return (byKind[args.kind] as unknown as StructCommand<object, { ref: Ref }>).run(named, c, signal, options);
+    },
+  };
+
+  return [distance, angle, dihedral, label, orientation, plane, setVisibility, remove, list, setOptions, add];
 }
 
 function lastIndex<T extends number>(set: OrderedSet<T>): OrderedSet<T> {
   return OrderedSet.ofSingleton(OrderedSet.max(set));
 }
 
+const Tools = new WeakMap<object, MeasureToolModel>();
+
 export const Measurement: StructFeature = {
   id: 'measurement',
   title: 'Measurements',
   depends: ['selection'],
-  commands: measurementCommands,
+  models(ctx) {
+    const tool = new MeasureToolModel();
+    Tools.set(ctx.config, tool);
+    return { measureTool: tool.state.asReadonly };
+  },
+  commands: (ctx) => [...measurementCommands(ctx), ...measureToolCommands(ctx, Tools.get(ctx.config)!)],
+  behaviors: [ToolKeys],
+  init(ctx) {
+    const tool = Tools.get(ctx.config)!;
+    // a pick of a structure gone is dropped: the tool waits for another (a target removed mid-pick)
+    const off = ctx.engineData.listen(() => tool.drop((ref) => !!ctx.models.scene.structureData(ref)));
+    return () => {
+      off();
+      Tools.delete(ctx.config);
+    };
+  },
 };

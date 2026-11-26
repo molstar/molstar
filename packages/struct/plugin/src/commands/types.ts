@@ -108,6 +108,11 @@ export interface StructCommand<P extends object = object, R = unknown>
   needs?: readonly string[];
   /** Kept in the record of runs (default true). */
   record?: boolean;
+  /**
+   * A `view` command that may queue a commit (its own run and step: the measure tool's finishing pick). Only such a
+   * view run may add a step; conformance undoes the steps it queued (plugin › Commands › Conformance).
+   */
+  queues?: boolean;
   run(
     args: P,
     ctx: StructCommandContext,

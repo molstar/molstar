@@ -22,9 +22,18 @@ import type { Cmd } from '../../commands/table.js';
 import { FrameOnLoad } from './frame-on-load.js';
 import { type TargetInput, targetStructures } from '../component/index.js';
 import { patchLook } from '../canvas/look.js';
-import { CameraModel, type CameraState, fromCameraState, toCameraState } from './model.js';
+import {
+  CameraModel,
+  type CameraState,
+  fromCameraState,
+  type SavedView,
+  SavedViewsModel,
+  toCameraState,
+} from './model.js';
+import { lazyCommands } from '../../commands/lazy.js';
+import type { ReadonlyState } from '@molstar/core/reactive';
 
-export { CameraModel, type CameraState } from './model.js';
+export { CameraModel, type CameraState, type SavedView } from './model.js';
 
 type ViewArg = { view?: string };
 
@@ -37,6 +46,8 @@ declare module '../../commands/table.js' {
     'camera.set-projection': Cmd<{ view?: string; projection: 'perspective' | 'orthographic'; fov?: number }>;
     'camera.snapshot': Cmd<{ view?: string }, CameraState>;
     'camera.set': Cmd<{ view?: string; camera: Partial<CameraState>; durationMs?: number }>;
+    /** The view's camera kept under a name (a name again replaces it); restored by `camera.set { camera }`. */
+    'camera.save-view': Cmd<{ name: string; view?: string }, SavedView>;
   }
 }
 
@@ -44,6 +55,8 @@ declare module '../../commands/types.js' {
   interface StructModels {
     /** The camera per view and its history (plugin › Canvas › Camera). */
     readonly camera: CameraModel;
+    /** The named views, in the order first saved (plugin › Canvas › Camera, Saved views). */
+    readonly savedViews: ReadonlyState<readonly SavedView[]>;
   }
 }
 
@@ -52,6 +65,7 @@ type Move = ViewArg & { target?: TargetInput; durationMs?: number };
 const DefaultView = 'main';
 
 const Models = new WeakMap<object, CameraModel>();
+const SavedViews = new WeakMap<object, SavedViewsModel>();
 
 export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine, config } = ctx;
@@ -223,7 +237,27 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  return [frame, reset, back, orient, setProjection, snapshot, set];
+  // `camera.save-view`: its stub here, its code a chunk (`saved-views.ts`, plugin › Commands › Lazy)
+  const saveView = lazyCommands(
+    [
+      {
+        id: 'camera.save-view',
+        title: 'Save view',
+        category: 'Camera',
+        effect: 'commit',
+        view: true,
+        needs: ['camera'],
+        params: () => ({ name: PD.Text(''), view: optional(PD.Text(config.views.defaultId)) }),
+        check: (args) => ((args.name as string).trim() ? undefined : 'A view needs a name'),
+      },
+    ],
+    () => import('./saved-views.js'),
+    // the model, there while the plugin is (a dispose during the load makes nothing)
+    (m) => m.savedViewRuns(ctx, SavedViews.get(ctx.config)!),
+    () => SavedViews.has(ctx.config),
+  );
+
+  return [frame, reset, back, orient, setProjection, snapshot, set, ...saveView];
 }
 
 /** The atoms a target selects in each of its structures. */
@@ -262,7 +296,9 @@ export const CameraFeature: StructFeature = {
   models(ctx) {
     const model = new CameraModel(() => ctx.config.camera.historySize, DefaultView);
     Models.set(ctx.config, model);
-    return { camera: model };
+    const views = new SavedViewsModel();
+    SavedViews.set(ctx.config, views);
+    return { camera: model, savedViews: views.state.asReadonly };
   },
   commands: cameraCommands,
   init(ctx) {
@@ -285,10 +321,29 @@ export const CameraFeature: StructFeature = {
       }
       attached = list.length;
     });
+    // the named views: a level of the document (undone, redone)
+    const saved = SavedViews.get(ctx.config)!;
+    const offLevel = ctx.checkpoint.add({
+      id: 'camera-views',
+      revision: () => saved.revision,
+      checkpoint: () => saved.state.value,
+      restore: (list) => saved.set(list as readonly SavedView[]),
+      // and a level of a saved session (plugin › Session, Levels)
+      session: {
+        kind: 'camera-views',
+        item: 'saved-view',
+        param: 'camera',
+        include: 'camera',
+        items: (list) => (list as readonly SavedView[]).map((v) => ({ id: v.name, value: v.camera })),
+        value: (items) => items.map((i) => ({ name: i.id, camera: i.value as CameraState })),
+      },
+    });
     return () => {
       drew.unsubscribe();
       views.unsubscribe();
+      offLevel();
       Models.delete(ctx.config);
+      SavedViews.delete(ctx.config);
     };
   },
   behaviors: [FrameOnLoad],
