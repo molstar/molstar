@@ -1016,6 +1016,21 @@ export const ToolsCodes = {
     message: 'Only a cut among the first six keeps atoms whole',
     when: "`clipping.keep-whole` of a cut past the engine's six clipping groups",
   },
+  'struct.superposition.too-few': {
+    class: 'invalid',
+    message: 'Superposing needs two or more structures',
+    when: 'a `superposition.*` command with fewer than two structures (or structures with atoms to pair)',
+  },
+  'struct.superposition.unusable': {
+    class: 'invalid',
+    message: '"{label}" cannot be superposed {how}: {why}',
+    when: 'a structure that cannot contribute to the method (no polymer, not one chain, too few atoms, no mapping, unequal counts)',
+  },
+  'struct.superposition.failed': {
+    class: 'failed',
+    message: 'The superposition onto "{label}" failed',
+    when: "the engine's algorithm found nothing to pair (no convergence, nothing in common, no shared UniProt entry)",
+  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** Every code: the areas' tables (each lane adds its own at its merge). */

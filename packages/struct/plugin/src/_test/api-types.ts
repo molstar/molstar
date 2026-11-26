@@ -399,4 +399,13 @@ export async function eventProbes(plugin: StructPlugin) {
   if (handles) void handles.transform.length;
   // @ts-expect-error: the model is read-only: no `set` on its state
   plugin.models.move.active.set(undefined);
+  // superposition (plugin › Tools › Superposition)
+  const sup = await plugin.api.superposition.byChains({ reference: 'a', targets: { b: 'ligand' } });
+  if (sup.ok) void sup.value?.results[0].rmsd.toFixed(2);
+  // @ts-expect-error: `traceOnly` is a boolean
+  await plugin.api.superposition.byTmAlign({ traceOnly: 'yes' });
+  // @ts-expect-error: by atoms takes one target, not a list
+  await plugin.api.superposition.byAtoms({ target: ['A:1', 'A:2'] });
+  const listed = await plugin.api.superposition.list();
+  if (listed.ok) void listed.value?.[0].rmsd;
 }

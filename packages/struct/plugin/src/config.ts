@@ -20,6 +20,7 @@ import { type DataConfig, DataConfigDefaults } from './load/config.js';
 import { type InteractionConfig, InteractionConfigDefaults } from './events/config.js';
 import { type SequenceConfig, SequenceConfigDefaults } from './features/sequence/config.js';
 import { type ClippingConfig, ClippingConfigDefaults } from './features/clipping/config.js';
+import { type SuperpositionConfig, SuperpositionConfigDefaults } from './features/superposition/config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
 export type ConfigPatch<T> = {
@@ -108,7 +109,8 @@ export type StructPluginConfig = CoreConfig &
   DataConfig &
   InteractionConfig &
   SequenceConfig &
-  ClippingConfig;
+  ClippingConfig &
+  SuperpositionConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -146,6 +148,7 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     ...DataConfigDefaults(),
     ...SequenceConfigDefaults(),
     ...ClippingConfigDefaults(),
+    ...SuperpositionConfigDefaults(),
     // `config.interaction`: the selection's items (click mode, select granularity) and the interaction's, one area
     events: interaction.events,
     interaction: {
