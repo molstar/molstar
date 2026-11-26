@@ -1589,6 +1589,13 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
   the view attached next applies it. Moves that need geometry (`frame`, `reset`, `orient`, `back`) need a view
   (`struct.view.none`).
+- **Saved views** (`saved-views.ts`, composed by the `focus` feature: the default spec only):
+  `camera.save-view { name, view? }` (a `commit`, one step labelled by the name) keeps the view's camera (the drawn one,
+  else the pending one) under a trimmed name in `plugin.models.savedViews`, in the order first saved; the same name
+  replaces its camera (the same camera: `changed: false`); no name is `invalid`. The list is the `camera-views`
+  checkpoint level: undone and redone. A view restores one with `camera.set { camera }` (no second restore command). Not
+  yet in a saved session (the session's `view` level writes the main camera only: TODO). Why the document: a saved view
+  is authored, as a snapshot's camera is.
 
 ### Image
 

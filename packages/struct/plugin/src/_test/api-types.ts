@@ -146,6 +146,11 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.scene.pick({ point: [10] });
   // @ts-expect-error: no such picking level
   await plugin.api.scene.pick({ point: [10, 20], granularity: 'atom' });
+  const front = await plugin.api.camera.saveView({ name: 'Front' });
+  if (front.ok && front.value) await plugin.api.camera.set({ camera: front.value.camera });
+  // @ts-expect-error: `camera.save-view` needs a name
+  await plugin.api.camera.saveView({ view: 'main' });
+  void plugin.models.savedViews.value[0]?.camera.position;
   const kept = await plugin.api.focus.keep();
   if (kept.ok) void kept.value?.ref;
   void plugin.models.focus.history.value.length;

@@ -22,6 +22,7 @@ import { currentFollowsSelection, focusFollowsStructures } from '../../selection
 import type { Ref, Target, TargetInput } from '../../selection/types.js';
 import { ensureComponents } from '../component/index.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
+import { type SavedView, SavedViewsModel, savedViewCommands } from '../camera/saved-views.js';
 
 export interface FocusOptions {
   /** The surroundings' radius (Å). */
@@ -284,16 +285,30 @@ export const FocusOnSwitch: StructBehavior<BehaviorParams<'focus.behavior.on-swi
   },
 };
 
+const SavedViews = new WeakMap<object, SavedViewsModel>();
+
 export const Focus: StructFeature = {
   id: 'focus',
   title: 'Focus',
   depends: ['selection'],
-  models: (ctx) => ({ focus: new StructFocusModel(() => ctx.config.focus.history.limit) }),
-  commands: focusCommands,
+  models(ctx) {
+    const views = new SavedViewsModel();
+    SavedViews.set(ctx.config, views);
+    return { focus: new StructFocusModel(() => ctx.config.focus.history.limit), savedViews: views.state.asReadonly };
+  },
+  // the named views are the camera area's, composed with the focus ("Keep this view"; the default spec only)
+  commands: (ctx) => [...focusCommands(ctx), ...savedViewCommands(ctx, SavedViews.get(ctx.config)!)],
   behaviors: [FocusOnSwitch],
   init(ctx) {
     const focus = ctx.models.focus;
+    const views = SavedViews.get(ctx.config)!;
     const offs = [
+      ctx.checkpoint.add({
+        id: 'camera-views',
+        revision: () => views.revision,
+        checkpoint: () => views.state.value,
+        restore: (saved) => views.set(saved as readonly SavedView[]),
+      }),
       ctx.targets.connect({
         focusTarget: () => focus.state && { structures: [focus.state.structure], select: focus.state.target.select },
       }),
@@ -302,6 +317,7 @@ export const Focus: StructFeature = {
     ];
     return () => {
       for (const off of offs.reverse()) off();
+      SavedViews.delete(ctx.config);
     };
   },
 };
