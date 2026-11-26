@@ -414,8 +414,23 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     one atom, else "Pick atoms or parts to measure"; its tooltip: the clicks on the structure pick atoms, Esc stops),
     primary while Add is greyed (the next step); Add `measurement.add { kind }`; the options (distance unit, text color:
     each change one `measurement.set-options`); the measurements made (the scene's) with Remove.
-  - **Clipping**: Clip to it (`clipping.add` of the selection) or Keep it whole in the newest cut
-    (`clipping.keep-whole`; none: "Add a cut first"); the cuts (`clipping.list`) with Remove.
+  - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`): its action is + Add (a plane
+    through what the selection is drawn as, or with nothing selected through everything drawn: `clipping.add`), Through
+    (the types the selection is drawn as, each in or out; none in: "Pick a type to cut") and Keep the selection whole
+    for new cuts. One active cut: the clip tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's
+    chip), its editor open; Add and Scene's Clip this… make theirs active, a row's name toggles it. A row: the shape's
+    icon and name ("Plane 1"), what it cuts (a count past three), drawn in the scene (`clipping.show-cut`), remove (the
+    active one's tool ends first). The editor: the shape strip (`clipping.update { shape }`), cut away the other side
+    (or the outside), then folds closed at first: Cuts through (`x/N`, the representations it is on first, each
+    `clipping.apply`), Kept whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's
+    up, twist and three sizes, a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle; only
+    the fields changed sent, one update in flight, the form following the cut after), In the scene (while drawn: the
+    drawing's options). A Settings fold under the cuts: Cut by (pixel or instance; its meta "whole copies"), Solid
+    surface, Fade arrow, Ghost and its look while on (`clipping.settings`). A press on a form is a gesture until its
+    release (a slider's drag: one step); a form holds what is being edited (an update in flight, a press held) and
+    reloads from the run's result after. The panel's reads run one at a time, the latest winning; its dispose awaits the
+    one in flight. Its reads are `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh
+    never closes a gesture).
   - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), C-alpha trace or all atoms
     (`traceOnly`, chains, TM-align, database); a row per loaded structure (EC-93): the reference first, then those moved
     onto it, then those left out, each with why ("5 residues", "its SIFTS mapping", "nothing selected in it"); five,
@@ -440,13 +455,16 @@ for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it).
 
 ### Tools
 
-Over the canvas (F-MEAS-4; `@molstar/ui`'s `StageHint` in the stage's overlays): while a tool is on (`models.tool`,
-plugin › Tools › Tool mode), its hint, whole ("Click two atoms for a distance · Escape to end", with "1 of 2 picked"
-while measuring), and a press that ends it (`tool.clear`). The pill's Measure, and M (the viewer's key after the
-keymap's, never in a text field), turn the measure tool on at its last kind (`tool.set { tool: 'measure' }`), pressed
-while on; a press on the button ends it. The canvas's clicks are the tool's (the plugin's: the bindings yield).
-**Escape** ends a tool wherever the focus is in the viewer: a rung of the ladder after the inner layers (a menu, a card,
-the shell's Expand: each prevents the key it took), before the keymap (EC-345).
+Over the canvas (F-MEAS-4; `@molstar/ui`'s `ToolChip` in the stage's overlays, stage §3.3): while a tool is on
+(`models.tool`, plugin › Tools › Tool mode), the active tool's chip, the same for measure, clip and move: its name, what
+to click ("Click two atoms for a distance"), what it has so far (the tool's `status`: "1 of 2 picked" while measuring),
+Esc, and Done (`tool.clear`); a tool with modes shows them as a strip first (the measure tool's kinds: Distance, Angle,
+Dihedral, Label), another chosen being `tool.set` at it. The toolbar's Measure has a menu of the kinds (the tool on at
+one). The pill's Measure, and M (the viewer's key after the keymap's, never in a text field), turn the measure tool on
+at its last kind (`tool.set { tool: 'measure' }`), pressed while on; a press on the button ends it. The canvas's clicks
+are the tool's (the plugin's: the bindings yield). **Escape** ends a tool wherever the focus is in the viewer: a rung of
+the ladder after the inner layers (a menu, a card, the shell's Expand: each prevents the key it took), before the keymap
+(EC-345).
 
 ### Menus
 

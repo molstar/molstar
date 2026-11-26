@@ -46,7 +46,7 @@ beforeAll(async () => {
   model = new SelectionPanelModel({ plugin, run });
 });
 afterAll(async () => {
-  model.dispose();
+  await model.dispose();
   await plugin.dispose();
   setCanvasModule(undefined);
   clearFontAtlasCache();
@@ -126,8 +126,10 @@ describe('the summary (F-SEL-11)', () => {
 
 describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () => {
   it('EC-70: nothing selected, each says what to select; selected, they can run', async () => {
-    for (const id of ['color', 'show-as', 'component', 'clipping', 'focus'] as const)
+    for (const id of ['color', 'show-as', 'component', 'focus'] as const)
       expect(reason(id)).toBe('Select something first');
+    // + Add with nothing selected cuts everything drawn
+    expect(reason('clipping')).toBeUndefined();
     expect(reason('measure')).toBe('A distance needs 2 atoms, 0 picked');
     await plugin.api.selection.set({ target: 'ligand' });
     expect(reason('color')).toBeUndefined();
@@ -341,21 +343,96 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     model.measureKind.set('distance');
   });
 
-  it('F-CLIP-2 Clipping: clip to the selection, keep it whole in the newest cut; a cut first', async () => {
+  it('F-CLIP-2 Clipping: + Add through the selection (Through, Keep whole), the active cut, its row and editor', async () => {
+    const c = model.clipping;
     await plugin.api.selection.set({ target: 'ligand' });
-    model.clipMode.set('keep');
-    expect(reason('clipping')).toBe('Add a cut first');
-    model.clipMode.set('clip');
-    const r = await model.clip();
-    expect(r.ok, r.message).toBe(true);
-    expect(model.cuts.value).toHaveLength(1);
-    model.clipMode.set('keep');
+    await c.refresh();
+    expect(c.types.value.length).toBeGreaterThan(0);
+    // Through: every type out is nothing to cut
+    for (const t of c.types.value) c.toggleType(t);
+    expect(reason('clipping')).toBe('Pick a type to cut');
+    for (const t of c.types.value) c.toggleType(t);
     expect(reason('clipping')).toBeUndefined();
-    expect((await model.clip()).ok).toBe(true);
-    expect(runs.at(-1)?.id).toBe('clipping.keep-whole');
-    await model.removeCut(model.cuts.value[0].ref);
-    expect(model.cuts.value).toEqual([]);
-    model.clipMode.set('clip');
+    c.keepNew.set(true);
+    const r = await c.add();
+    expect(r.ok, r.message).toBe(true);
+    expect(runs.find((x) => x.id === 'clipping.add')?.args).toMatchObject({ target: 'selection', keepWhole: true });
+    const cut = c.cuts.value[0];
+    expect(cut).toMatchObject({ shape: 'plane', index: 1 });
+    expect(cut.kept).toBeGreaterThan(0);
+    // the new cut is active: the clip tool on it, its editor made for its shape
+    expect(c.active.value).toBe(cut.ref);
+    expect(plugin.models.tool.value?.id).toBe('clip');
+    expect(c.editor.value).toMatchObject({ cut: cut.ref, shape: 'plane' });
+    // the editor: another shape keeps the cut; the form follows; an edit sends only what changed
+    await c.shape(cut.ref, 'cube');
+    expect(c.cuts.value[0].shape).toBe('cube');
+    expect(c.editor.value?.shape).toBe('cube');
+    runs.length = 0;
+    c.editor.value!.form.setAt('twist', 30);
+    await plugin.settle();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(runs.find((x) => x.id === 'clipping.update')?.args).toEqual({ ref: cut.ref, params: { twist: 30 } });
+    await c.refresh();
+    expect(c.cuts.value[0].twist).toBeCloseTo(30, 4);
+    // the row's flip, drawn in the scene, Settings
+    await c.flip(c.cuts.value[0]);
+    expect(c.cuts.value[0].invert).toBe(true);
+    await c.draw(c.cuts.value[0]);
+    expect(c.cuts.value[0].drawn).toBe(true);
+    c.settingsForm.setAt('variant', 'instance');
+    await new Promise((r) => setTimeout(r, 0));
+    await plugin.settle();
+    await c.refresh();
+    expect(c.settings.value?.variant).toBe('instance');
+    c.settingsForm.setAt('variant', 'pixel');
+    await new Promise((r) => setTimeout(r, 0));
+    await plugin.settle();
+    // closing the editor ends the clip tool; remove
+    await c.open(cut.ref, false);
+    expect(plugin.models.tool.value).toBeUndefined();
+    expect(c.editor.value).toBeUndefined();
+    await c.remove(cut.ref);
+    expect(c.cuts.value).toEqual([]);
+    c.keepNew.set(false);
+  });
+
+  it('F-CLIP-2 Clipping: a Settings slider dragged is one step; the form holds mid-edit, then follows', async () => {
+    const c = model.clipping;
+    await c.refresh();
+    const steps = plugin.models.history.steps.value.length;
+    const tick = async () => {
+      await new Promise((r) => setTimeout(r, 0));
+      await plugin.settle();
+    };
+    // a press on the form: its edits one gesture
+    c.beginGesture();
+    for (const v of [0.2, 0.3, 0.4]) {
+      c.settingsForm.setAt('ghostOpacity', v);
+      await tick();
+    }
+    // the same setting changed elsewhere while the press is held: the form keeps what is being edited
+    await plugin.api.clipping.settings({ ghostEdgeOpacity: 0.9 });
+    await c.refresh();
+    expect(c.settingsForm.values.value.ghostEdgeOpacity).toBe(0.5);
+    expect(c.settingsForm.values.value.ghostOpacity).toBe(0.4);
+    c.endGesture();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+    // released: it follows
+    await c.refresh();
+    expect(c.settingsForm.values.value.ghostEdgeOpacity).toBe(0.9);
+    await plugin.api.history.undo();
+    await plugin.api.history.undo();
+    await c.refresh();
+  });
+
+  it('F-CLIP-2 Clipping: nothing selected, + Add cuts everything drawn', async () => {
+    const r = await model.clipping.add();
+    expect(r.ok, r.message).toBe(true);
+    expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({ everything: true });
+    await plugin.api.tool.clear();
+    await plugin.api.clipping.clear();
+    await model.clipping.refresh();
   });
 
   it('F-SUP-1 Superpose (EC-93): one structure with a selection is not enough, said; by database counts the loaded', () => {

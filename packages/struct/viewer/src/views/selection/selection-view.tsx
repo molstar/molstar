@@ -28,6 +28,7 @@ import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
+import { ClippingBody } from './clipping-view.js';
 import {
   LayerColors,
   LayerKinds,
@@ -365,38 +366,14 @@ function Sections(props: { model: SelectionPanelModel }) {
           </>
         )}
       </Section>
-      <Section model={model} id="clipping" label="Apply" apply={() => model.clip()} trailing={count(model.cuts)}>
-        {() => (
-          <>
-            <Segmented
-              options={[
-                { value: 'clip', label: 'Clip to it' },
-                { value: 'keep', label: 'Keep it whole' },
-              ]}
-              value={model.clipMode}
-              aria-label="Clipping"
-            />
-            <div class="msui-list" data-cuts="">
-              <For each={model.cuts} by={(c) => c.ref}>
-                {(c) => (
-                  <ViewRow
-                    icon="scissors"
-                    label={c.label ?? c.ref}
-                    trailing={
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        icon={<Icon name="x" />}
-                        title="Remove"
-                        onClick={() => void model.removeCut(c.ref)}
-                      />
-                    }
-                  />
-                )}
-              </For>
-            </div>
-          </>
-        )}
+      <Section
+        model={model}
+        id="clipping"
+        label="Add a cut"
+        apply={() => model.clipping.add()}
+        trailing={count(model.clipping.cuts)}
+      >
+        {() => <ClippingBody model={model.clipping} selected={derive(model.summary, (s) => !s.empty)} />}
       </Section>
       <Section
         model={model}
@@ -507,7 +484,7 @@ function Superpose(props: { model: SelectionPanelModel }) {
 /** The default Selection (a `rail-tab` part's view). */
 export const SelectionView = domView<StructViewContext>(({ ctx }) => {
   const model = new Model({ plugin: ctx.plugin, run: ctx.viewer.run }, ctx.viewer.spec.selection);
-  onCleanup(() => model.dispose());
+  onCleanup(() => void model.dispose());
   // the bar's Color, "Measure…", "Clip…" open their section here (`view.show-section`)
   const focus = ctx.focus.subscribe((s) => model.show(s));
   onCleanup(() => focus.unsubscribe());

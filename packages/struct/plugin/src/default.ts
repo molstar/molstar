@@ -13,6 +13,15 @@ export { Audio } from './features/audio/index.js';
 export { Camera } from './features/camera/index.js';
 export { Canvas } from './features/canvas/index.js';
 export { Clipping } from './features/clipping/index.js';
+export type {
+  ClippableInfo,
+  ClipSettings,
+  ClipSettingsPatch,
+  CutDrawing,
+  CutInfo,
+  CutParams,
+} from './features/clipping/index.js';
+export type { CutShape } from './features/clipping/cuts.js';
 export { Component } from './features/component/index.js';
 export { Core } from './features/core/index.js';
 export { DataLoads } from './features/data-loads/index.js';

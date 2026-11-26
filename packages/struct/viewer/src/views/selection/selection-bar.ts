@@ -10,6 +10,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { StageTool } from '@molstar/ui/stage/stage';
 import type { StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { LayerColors, ShowTypes } from './selection-model.js';
@@ -37,8 +38,8 @@ export class SelectionBarModel {
   #timer: unknown;
   readonly state: ReadonlyState<BarState>;
   readonly focused: ReadonlyState<boolean>;
-  /** The tool's hint while one is on (plugin › Tools › Tool mode), with what the measure tool has picked. */
-  readonly toolHint: ReadonlyState<string | undefined>;
+  /** The tool on, as its chip says it (plugin › Tools › Tool mode): name, what to click, what it has so far. */
+  readonly tool: ReadonlyState<StageTool | undefined>;
 
   constructor(host: SelectionBarHost) {
     this.#host = host;
@@ -72,12 +73,23 @@ export class SelectionBarModel {
       v.count.atoms > 0 ? { kind: 'bar', label: v.label } : restore ? { kind: 'restore' } : undefined,
     );
     this.focused = derive(plugin.models.focus.current, (f) => f !== undefined);
-    const measuring = 'measureTool' in plugin.models ? plugin.models.measureTool : new State(undefined).asReadonly;
-    this.toolHint = derive([plugin.models.tool, measuring], (t, m) => {
-      if (!t) return undefined;
-      if (t.id !== 'measure' || !m?.picks.length) return t.hint;
-      return `${t.hint} · ${m.picks.length} of ${m.needs} picked`;
-    });
+    this.tool = derive(plugin.models.tool, (t) =>
+      t
+        ? {
+            title: t.title,
+            hint: t.hint,
+            ...(t.status ? { status: t.status } : {}),
+            ...(t.modes
+              ? {
+                  modes: {
+                    options: t.modes.options.map(([value, label]) => ({ value, label })),
+                    value: String(t.args[t.modes.arg] ?? t.modes.options[0][0]),
+                  },
+                }
+              : {}),
+          }
+        : undefined,
+    );
   }
 
   #run(id: string, args: object = {}) {
@@ -93,6 +105,12 @@ export class SelectionBarModel {
   clear = () => this.#run('selection.clear');
   restore = () => this.#run('selection.previous');
   endTool = () => this.#run('tool.clear');
+  /** Another mode of the tool on (its kind): the tool again in that mode. */
+  toolMode = (value: string) => {
+    const t = this.#host.plugin.models.tool.value;
+    if (t?.modes) return this.#run('tool.set', { tool: t.id, args: { ...t.args, [t.modes.arg]: value } });
+    return undefined;
+  };
 
   /** The summary's menu on the bar: Focus, then rows that open their section in Selection, then More in Selection. */
   menu(): ContextMenuItem[] {

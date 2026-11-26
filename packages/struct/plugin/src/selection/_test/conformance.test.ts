@@ -84,6 +84,7 @@ describe('the selection conformance', () => {
       'tool.set': { tool: 'measure' },
       'tool.pick': { target: 'A:9.CA' },
       'tool.clear': {},
+      'tool.escape': {},
     };
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => !own(c.id)).map((c) => [c.id, "the scene's"]),

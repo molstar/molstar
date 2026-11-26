@@ -114,12 +114,15 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   accessibility tree while hidden. It shows only over the canvas and `data-msui-hover-source` (the band). Its listeners
   are attached once, scoped.
 
-### 3.3 A tool's hint
+### 3.3 The active tool's chip
 
-`StageHint` (`stage.tsx`), in a stage's `overlays`: while a tool is on, its hint ("Click two atoms for a distance ·
-Escape to end") as a raised pill at the top centre below the band, in the canvas's ink, its text whole (it wraps, never
-cut), an end button after it; a polite live region. Why over the canvas: the hint is about the clicks there, and the
-bottom row's slots are what the person works on.
+`ToolChip` (`stage.tsx`), in a stage's `overlays`, one for every tool (measure, clip, move): while a tool is on, its
+modes as a strip when it has them (the measure tool's kinds; `onMode`), its name, what to click ("Click two atoms for a
+distance") and what it has so far ("1 of 2 picked", live), the Escape key named as a key cap and Done (the tool's end,
+what it made kept), as a raised pill at the top centre below the band, in the canvas's ink, its text whole (it wraps,
+never cut); its words alone a polite live region (never the strip nor Done: controls are not read out on a change). Why
+over the canvas: the chip is about the clicks there, and the bottom row's slots are what the person works on. Why one
+chip: a tool's state is one pattern, so every tool says it the same way.
 
 ### 3.2 The toolbar
 

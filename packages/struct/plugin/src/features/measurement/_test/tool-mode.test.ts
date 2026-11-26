@@ -92,12 +92,15 @@ describe('tool mode', () => {
   it('a click picks while the tool is on, at the measure level; the selection and the focus stay', async () => {
     await p.run('selection.set-mode', { mode: 'select' });
     const r = await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
-    expect(r.message).toBe('Measure: Click two atoms for a distance · Escape to end');
+    expect(r.message).toBe('Measure: Click two atoms for a distance');
     expect(p.models.tool.value).toMatchObject({ id: 'measure', granularity: 'measure', hint: expect.any(String) });
     expect(p.models.measureTool.value).toMatchObject({ kind: 'distance', picks: [] });
     const steps = p.models.history.steps.value.length;
+    expect(p.models.tool.value?.status?.value).toBeUndefined();
     await clickAtom();
     expect(p.models.measureTool.value?.picks).toHaveLength(1);
+    // the picks so far, live on the active tool's chip
+    expect(p.models.tool.value?.status?.value).toBe('1 of 2 picked');
     // one atom, not the residue the select level would make
     expect(p.models.measureTool.value?.picks[0]).toMatchObject({ select: { bundle: expect.anything() } });
     // a modifier is a pick too: a tool's clicks never change the selection (EC-345)
@@ -125,7 +128,7 @@ describe('tool mode', () => {
   it('Escape releases the canvas: the picks dropped, the bindings act again', async () => {
     await p.run('tool.set', { tool: 'measure' });
     await clickAtom();
-    expect(p.plugin.input.keyInput('escape', none, 'canvas')).toBe('tool.clear');
+    expect(p.plugin.input.keyInput('escape', none, 'canvas')).toBe('tool.escape');
     await p.settle();
     expect(p.models.tool.value).toBeUndefined();
     expect(p.models.measureTool.value).toBeUndefined();
@@ -147,6 +150,33 @@ describe('tool mode', () => {
     expect(p.models.measureTool.value).toBeUndefined();
   });
 
+  it('every kind on the canvas (its modes on the chip): picks count to its need, then it is made', async () => {
+    for (const [kind, needs] of [
+      ['angle', 3],
+      ['dihedral', 4],
+      ['label', 1],
+    ] as const) {
+      await p.run('tool.set', { tool: 'measure', args: { kind } });
+      const t = p.models.tool.value!;
+      expect(t.modes?.arg).toBe('kind');
+      expect(t.modes?.options.map(([v]) => v)).toEqual(['distance', 'angle', 'dihedral', 'label']);
+      expect(t.args.kind).toBe(kind);
+      for (let i = 1; i < needs; i++) {
+        await clickAtom();
+        expect(p.models.tool.value?.status?.value).toBe(`${i} of ${needs} picked`);
+      }
+      await clickAtom();
+      expect(await kinds()).toContain(kind);
+      // Esc ends the tool
+      await p.run('tool.clear');
+      expect(p.models.tool.value).toBeUndefined();
+    }
+    expect(await kinds()).toEqual(['angle', 'dihedral', 'label']);
+    // the last kind is remembered (the M key): back to distance for the other tests
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
+    await p.run('tool.clear');
+  });
+
   it('a pick is a command: a host picks as the canvas does; none on: blocked', async () => {
     const blocked = await p.plugin.commands.run('tool.pick', { target: 'A:1.CA' });
     expect(blocked).toMatchObject({ ok: false, code: 'blocked' });
@@ -155,10 +185,13 @@ describe('tool mode', () => {
     await p.run('tool.pick', { target: 'A:2.CA' });
     await p.settle();
     expect(await kinds()).toEqual(['distance']);
-    // a residue where an atom goes: the measurement's code, the tool kept
-    await expect(p.run('tool.pick', { target: 'A:3' })).rejects.toMatchObject({
-      code: 'struct.measurement.needs-atoms',
-    });
+    // a residue where an atom goes counts (between bounding-sphere centres, as v5): the chip says it, never an error
+    const first = await p.plugin.commands.run('tool.pick', { target: 'A:3' });
+    expect(first.ok).toBe(true);
+    expect(p.models.tool.value?.status?.value).toBe('1 of 2 picked');
+    await p.run('tool.pick', { target: 'A:4' });
+    await p.settle();
+    expect(await kinds()).toEqual(['distance', 'distance']);
     expect(p.models.tool.value?.id).toBe('measure');
   });
 
