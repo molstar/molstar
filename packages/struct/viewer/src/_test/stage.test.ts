@@ -211,7 +211,7 @@ describe('the stage and its chrome', () => {
     shown.set(true);
     flush();
     // a conditional tab joins the work, before the foot ('...' in the default order)
-    expect(labels().indexOf('Console')).toBe(labels().indexOf('Snapshots') + 1);
+    expect(labels().indexOf('Console')).toBe(labels().indexOf('Export') + 1);
   });
 
   it("F-SHELL-17: a stage pane in the panel's place, popped out at the stage's top right, its box kept, docked back", async () => {

@@ -22,6 +22,7 @@ import type { Granularity } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution, StructViewContext } from './spec.js';
 import { HomeView } from './views/home/home-view.js';
+import { ExportView } from './views/export/export-view.js';
 import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionView } from './views/selection/selection-view.js';
@@ -98,6 +99,14 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'camera',
       view: standIn('No snapshots. Add the current scene as one.'),
     },
+    // Export (viewer › Export): the image, the camera, the session and the state, the models; the panels' width
+    {
+      place: 'rail-tab',
+      id: 'core.tab.export',
+      label: 'Export',
+      icon: 'download',
+      view: ExportView,
+    },
     {
       place: 'rail-tab',
       id: 'core.tab.history',
@@ -123,14 +132,6 @@ export function DefaultParts(): PlaceContribution[] {
       view: standIn('Help.'),
     },
     // cards, in the panel's place
-    {
-      place: 'card',
-      id: 'core.card.export',
-      label: 'Export image',
-      icon: 'download',
-      widthPx: 640,
-      view: standIn('Export the image of the canvas.'),
-    },
     {
       place: 'card',
       id: 'core.card.canvas',
@@ -227,11 +228,11 @@ export function DefaultParts(): PlaceContribution[] {
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.export',
-      label: 'Export image',
+      label: 'Export',
       icon: 'download',
       group: 'more',
-      command: 'view.open',
-      run: (v) => void v.run('view.open', { view: 'core.card.export' }),
+      command: 'view.export',
+      run: (v) => void v.run('view.export'),
     },
     // the rail's corner: the command menu (viewer › Command menu), mod+K
     {

@@ -1,0 +1,222 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { flush } from '@molstar/ui/dom';
+import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { StructViewer } from '../index.js';
+import {
+  cameraFacts,
+  clampCrop,
+  convertPrint,
+  ExportFilesModel,
+  ExportImageModel,
+  type ExportPorts,
+} from '../views/export/export-model.js';
+import { loadExportPanel } from '../views/export/export-view.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+// The Export view (viewer › Export): its models in Node (the image's options, the camera's facts, the files' commands)
+// and the tab in jsdom (its sections, the preview's crop, the footer). No canvas here: a run is the plugin's
+// (`features/export/_test/`), the dry run's reason is what the footer greys Download with.
+
+let plugin: StructPlugin;
+let viewer: StructViewer;
+let el: HTMLElement;
+let close: () => Promise<void>;
+const saved: StructFile[] = [];
+const ports: ExportPorts = {
+  save: (f) => void saved.push(f),
+  copyText: async () => {},
+};
+
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  ({ viewer, el, close } = await mountViewer(plugin));
+  await load1cbs(plugin);
+});
+afterAll(async () => {
+  await close();
+  await plugin.dispose();
+});
+
+describe('the image’s options (viewer › Export › Image)', () => {
+  it('Resolution: a preset, Custom (px), Print (mm or in at a DPI); the footer’s line; a crop’s size', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.form.set('resolution', 'hd');
+    expect(m.request.value.size).toBe('hd');
+    expect(m.output.value).toBe('1280 × 720 px · PNG');
+    m.form.set('resolution', 'custom');
+    m.form.set('width', 800);
+    expect(m.request.value.size).toEqual({ width: 800, height: 1080, unit: 'px' });
+    m.form.set('resolution', 'print');
+    expect(m.request.value.size).toEqual({ width: 180, height: 120, unit: 'mm', dpi: 300 });
+    expect(m.output.value).toBe('2126 × 1417 px · PNG');
+    // switching the unit converts the numbers: the same paper
+    m.form.set('unit', 'in');
+    expect(m.form.values.value).toMatchObject({ unit: 'in', printWidth: 7.09, printHeight: 4.72 });
+    expect(m.request.value.size).toMatchObject({ unit: 'in', width: 7.09 });
+    m.setCrop({ x: 0.5, y: 0, width: 0.5, height: 1 });
+    expect(m.request.value.crop).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 });
+    expect(m.output.value).toMatch(/^1064 × 1416 px · PNG$/);
+    m.autoCrop.set(true);
+    expect(m.request.value.crop).toBe('auto');
+    expect(m.output.value).toMatch(/^up to /);
+  });
+
+  it('Format, quality, Transparent, Axes, Scale, Legend, Name: what reaches export.image', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.form.set('format', 'jpeg');
+    m.form.set('quality', 0.8);
+    m.form.set('transparent', true);
+    m.form.set('axes', true);
+    m.form.set('legend', true);
+    m.form.set('name', 'figure 1');
+    // JPEG has no alpha: Transparent is dropped
+    expect(m.request.value).toEqual({
+      size: 'viewport',
+      format: 'jpeg',
+      quality: 0.8,
+      overlays: { axes: true, legend: true },
+    });
+    expect(m.fileName()).toBe('figure 1.jpg');
+    m.form.set('format', 'webp');
+    m.form.set('scale', true);
+    expect(m.request.value).toMatchObject({ format: 'webp', transparent: true, overlays: { scale: true } });
+  });
+
+  it('past the bound: the footer says why and greys Download (the command’s rule, `export.image`’s dry run)', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.form.set('resolution', 'custom');
+    m.form.set('width', 16384);
+    m.form.set('height', 16384);
+    expect(m.reason.value).toMatch(/past the bound/);
+    expect(m.output.value).toMatch(/past the bound/);
+    m.form.set('width', 640);
+    m.form.set('height', 480);
+    expect(m.reason.value).toBeUndefined();
+    // no view in Node: the command's dry run is blocked, and says so
+    expect(await m.check()).toBe('No view is attached');
+  });
+
+  it('a crop stays inside the frame; mm and inches convert both ways', () => {
+    expect(clampCrop({ x: 0.9, y: -1, width: 0.5, height: 2 })).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 });
+    expect(convertPrint({ width: 1, height: 2, unit: 'in', dpi: 300 }, 'mm')).toEqual({
+      width: 25.4,
+      height: 50.8,
+      unit: 'mm',
+      dpi: 300,
+    });
+  });
+
+  it('Copy without a clipboard for images says to download instead', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    expect(await m.copy()).toBe('No clipboard for images here: Download instead');
+  });
+});
+
+describe('the camera’s facts (viewer › Export › Camera)', () => {
+  it('v5’s rows, and MolViewSpec’s camera (the position normalized by the field of view)', () => {
+    const f = cameraFacts({
+      position: [0, 0, 100],
+      target: [0, 0, 0],
+      up: [0, 1, 0],
+      fov: 45,
+      projection: 'perspective',
+      radius: 20,
+    });
+    expect(f.rows.map(([k]) => k)).toEqual([
+      'Position',
+      'FoV norm. position',
+      'Target',
+      'Direction',
+      'Up',
+      'Distance',
+      'Radius',
+      'Field of view',
+    ]);
+    expect(f.rows.find(([k]) => k === 'Distance')?.[1]).toBe('100 Å');
+    expect(JSON.parse(f.mvs)).toMatchObject({ target: [0, 0, 0], up: [0, 1, 0] });
+  });
+});
+
+describe('the files (viewer › Export › Session & state, Upload, Models)', () => {
+  it('the session, the state, the models: each its command, its file to the save port', async () => {
+    const m = new ExportFilesModel(plugin, ports);
+    saved.length = 0;
+    // an archive's zip needs a stream jsdom's Blob lacks: the plugin's session tests write one
+    expect(await m.saveSession('tree')).toMatch(/^Saved .*\.molsj$/);
+    m.modelFormat.set('bcif');
+    expect(await m.exportModels()).toBe('Saved 1CBS.bcif');
+    expect(saved.map((f) => f.name.split('.').at(-1))).toEqual(['molsj', 'bcif']);
+    expect(await m.saveViewport()).toBe('Saved molstar-viewport.json');
+    expect(JSON.parse(new TextDecoder().decode(saved.at(-1)!.bytes))).toHaveProperty('target');
+    expect(await m.loadViewport(new TextDecoder().decode(saved.at(-1)!.bytes))).toMatch(/viewport|camera/i);
+    expect(await m.loadViewport('{nope')).toBe('Not a viewport file (JSON)');
+  });
+
+  it('Upload without a state server: greyed with the reason; Geometry: none in this viewer', () => {
+    const m = new ExportFilesModel(plugin, ports);
+    expect(m.reason('session.upload')).toBe('No state server is set (config.session.stateServer)');
+    expect(m.reason('export.geometry')).toBe('Not in this viewer');
+    expect(m.reason('export.models')).toBeUndefined();
+  });
+});
+
+describe('the Export tab (viewer › Export)', () => {
+  it('its sections in order; the preview with Auto-crop; the footer’s line, Copy and Download; a drag draws a crop', async () => {
+    await loadExportPanel();
+    expect((await plugin.commands.run('view.export', {})).ok).toBe(true);
+    // the tab's view asked for the chunk when it mounted: awaiting it again lands after its mount (not a race)
+    await microtasks();
+    await loadExportPanel();
+    flush();
+    const panel = el.querySelector<HTMLElement>('[data-section="image"]')!.parentElement!;
+    expect([...panel.querySelectorAll(':scope > [data-section]')].map((s) => s.getAttribute('data-section'))).toEqual([
+      'image',
+      'camera',
+      'session',
+      'upload',
+      'geometry',
+      'models',
+    ]);
+    const image = el.querySelector<HTMLElement>('[data-section="image"]')!;
+    const preview = image.querySelector<HTMLElement>('[data-export-preview]')!;
+    expect(preview.querySelector('[data-export-autocrop] button')?.textContent).toBe('Auto-crop');
+    const buttons = [...image.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(buttons).toContain('Copy');
+    expect(buttons).toContain('Download');
+    expect(image.textContent).toMatch(/× \d+ px · PNG/);
+    // a drag on the preview with no crop starts a box (jsdom has no layout: a fixed rect)
+    preview.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const at = (type: string, x: number, y: number) =>
+      preview.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }) as PointerEvent);
+    at('pointerdown', 10, 20);
+    at('pointermove', 60, 70);
+    at('pointerup', 60, 70);
+    flush();
+    const crop = preview.querySelector<HTMLElement>('[data-export-crop]')!;
+    expect(crop.getAttribute('style')).toBe('left: 10%; top: 20%; width: 50%; height: 50%');
+    preview.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+    expect(preview.querySelector('[data-export-crop]')).toBeNull();
+  });
+
+  it('Upload greyed with the reason; Geometry says why it is not here', async () => {
+    const upload = el.querySelector<HTMLElement>('[data-section="upload"]')!;
+    upload.querySelector<HTMLButtonElement>('button')!.click();
+    flush();
+    const action = [...upload.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Upload')!;
+    expect(action.getAttribute('aria-disabled')).toBe('true');
+    const geometry = el.querySelector<HTMLElement>('[data-section="geometry"]')!;
+    geometry.querySelector<HTMLButtonElement>('button')!.click();
+    flush();
+    expect(geometry.textContent).toMatch(/geo-export extension/);
+  });
+});

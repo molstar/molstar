@@ -174,6 +174,21 @@ describe('one image path: export.image and StructView.image', () => {
     expect(rgba.length).toBe(320 * 200 * 4);
   });
 
+  it("the Export view's run: a print size (20 × 10 mm at 254 DPI) cropped to its right half, a PNG of 100 × 100", async () => {
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const png = (
+      await p.run<Uint8Array>('export.image', {
+        size: { width: 20, height: 10, unit: 'mm', dpi: 254 },
+        crop: { x: 0.5, y: 0, width: 0.5, height: 1 },
+        format: 'png',
+      })
+    ).data!;
+    const ihdr = new DataView(png.buffer, png.byteOffset + 16, 8);
+    expect([ihdr.getUint32(0), ihdr.getUint32(4)]).toEqual([100, 100]);
+    expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 100, y: 0, width: 100, height: 100 });
+  });
+
   it('a crop box reads only its part of the frame; auto crops to the content box', async () => {
     const fake = fakeImagePass();
     const view = await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
