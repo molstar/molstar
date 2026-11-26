@@ -40,6 +40,7 @@ describe('the selection conformance', () => {
       'selection.remove': { target: 'ligand' },
       'selection.toggle': { target: 'A:2.CA', granularity: 'element' },
       'selection.extend': { target: 'A:3.CA', granularity: 'element' },
+      'selection.move-addition': { index: 0, to: 1 },
       'selection.all': {},
       'selection.clear': {},
       'selection.previous': {},

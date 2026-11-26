@@ -717,6 +717,11 @@ export const SelectionCodes = {
     message: 'Select something first',
     when: 'the live selection read where it is empty: named, made a component, measured (EC-70)',
   },
+  'struct.selection.no-addition': {
+    class: 'invalid',
+    message: 'No picked part {n}',
+    when: '`selection.move-addition` past the additions',
+  },
   'struct.selection.no-history': {
     class: 'invalid',
     message: 'No earlier selection',

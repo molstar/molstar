@@ -123,6 +123,30 @@ describe('operations', () => {
     await p.run('selection.set', { target: 'water' });
     expect(sel().additions.value).toHaveLength(1);
   });
+
+  it('an addition moves in the order (`selection.move-addition`); the selection is unchanged; a place past the end is refused', async () => {
+    await p.run('selection.set', { target: 'A:1', granularity: 'residue' });
+    await p.run('selection.add', { target: 'A:2', granularity: 'residue' });
+    await p.run('selection.add', { target: 'A:3', granularity: 'residue' });
+    const atoms = sel().atoms;
+    const [a, b, c] = sel()
+      .additionLoci()
+      .map((x) => x.loci);
+    expect((await p.run('selection.move-addition', { index: 2, to: 0 })).changed).toBe(true);
+    expect(
+      sel()
+        .additionLoci()
+        .map((x) => x.loci),
+    ).toEqual([c, a, b]);
+    expect((await p.run('selection.move-addition', { index: 0, to: 0 })).changed).toBe(false);
+    expect(sel().atoms).toBe(atoms);
+    await expect(p.run('selection.move-addition', { index: 5, to: 0 })).rejects.toMatchObject({
+      code: 'struct.selection.no-addition',
+    });
+    // a part removed by its own target leaves the order
+    await p.run('selection.remove', { target: sel().additions.value[0] });
+    expect(sel().additions.value).toHaveLength(2);
+  });
 });
 
 describe('the history and asTarget', () => {

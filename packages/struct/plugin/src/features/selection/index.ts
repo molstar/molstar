@@ -50,6 +50,8 @@ declare module '../../commands/table.js' {
     'selection.extend': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
     'selection.all': Cmd<Record<never, never>, { count: number }>;
     'selection.clear': Cmd<Record<never, never>>;
+    /** An addition to another place in the order (the measure points'); the selection is unchanged. */
+    'selection.move-addition': Cmd<{ index: number; to: number }>;
     'selection.previous': Cmd<Record<never, never>, { count: number }>;
     /** An entry of the selection history; Restore is `0`. */
     'selection.restore': Cmd<{ index: number }, { count: number }>;
@@ -207,6 +209,24 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     async run() {
       if (!model().clear()) return Unchanged('Nothing is selected');
       return { changed: true, message: 'Selection cleared' };
+    },
+  };
+
+  const moveAddition: StructCommand<{ index: number; to: number }> = {
+    id: 'selection.move-addition',
+    title: 'Move a picked part',
+    category: 'Selection',
+    effect: 'view',
+    safe: true,
+    params: () => ({ index: PD.Numeric(0, { min: 0, step: 1 }), to: PD.Numeric(0, { min: 0, step: 1 }) }),
+    async run(args) {
+      const was = model().additions.value;
+      if (!model().moveAddition(args.index, args.to)) {
+        throw codedError('struct.selection.no-addition', `No picked part ${args.index + 1} (${was.length} picked)`);
+      }
+      return model().additions.value.every((a, i) => a === was[i])
+        ? Unchanged('The order is as it was')
+        : { changed: true, message: 'Moved a picked part' };
     },
   };
 
@@ -432,6 +452,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     op('selection.extend', 'Extend selection', 'extend'),
     all,
     clear,
+    moveAddition,
     previous,
     restore,
     invert,

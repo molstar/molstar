@@ -606,6 +606,19 @@ export class StructSelectionModel {
     this.#additions.set(list.length > limit ? list.slice(list.length - limit) : list);
   }
 
+  /** An addition to another place in the order (the measure points': the last ones are measured); false: no such place. */
+  moveAddition(index: number, to: number): boolean {
+    const list = this.#additions.value;
+    if (!Number.isInteger(index) || index < 0 || index >= list.length) return false;
+    const target = Math.max(0, Math.min(list.length - 1, Math.floor(to)));
+    if (target === index) return true;
+    const next = [...list];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    this.#additions.set(next);
+    return true;
+  }
+
   /** The additions' atoms, oldest first (measurements read the last ones). */
   additionLoci(): readonly { ref: Ref; loci: StructureElement.Loci }[] {
     return this.#additions.value;
