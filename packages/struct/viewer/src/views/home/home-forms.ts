@@ -188,26 +188,8 @@ function arrangedArgs(v: Values, plugin: StructPlugin, id: string, main: readonl
 const required = (path: string, message: string) => (values: Values) =>
   text(values[path]) ? undefined : { path, message };
 
-/** A trajectory part as v5's `LoadTrajectory` URL source: the URL, the format of its category, binary for a model. */
-function trajectoryPart(plugin: StructPlugin, categories: readonly string[], binary: boolean, label: string) {
-  const formats = plugin.models.formats.value.filter((f) => categories.includes(f.category));
-  const options: [string, string][] = [['auto', 'Auto'], ...formats.map((f): [string, string] => [f.id, f.label])];
-  const params: PD.Params = {
-    url: PD.Url('', { label: 'URL' }),
-    format: PD.Select('auto', options, { label: 'Format' }),
-  };
-  if (binary) params.isBinary = PD.Boolean(false, { label: 'Is Binary' });
-  return PD.Group(params, { label, isExpanded: true });
-}
-
 /** A picked file's DOM `File` (a `PD.File`'s value is the asset). */
 const fileOf = (x: unknown) => (x as { file?: File } | null | undefined)?.file;
-
-/** The extensions of a category's formats, as a picker's `accept`. */
-function accepts(plugin: StructPlugin, categories: readonly string[]) {
-  const exts = plugin.models.formats.value.filter((f) => categories.includes(f.category)).flatMap((f) => f.extensions);
-  return [...new Set(exts)].map((e) => `.${e}`).join(',');
-}
 
 const urlOf = (x: unknown) =>
   typeof x === 'string' ? x.trim() : ((x as { url?: string } | undefined)?.url ?? '').trim();
@@ -303,39 +285,38 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
   'data.load-trajectory': {
     label: 'Load',
     signature: formatSignature,
-    // v5's `LoadTrajectory`: from URLs (a model's URL, format and binary; coordinates' URL and format) or from files
-    params: (plugin) => ({
-      source: PD.MappedStatic(
-        'url',
-        {
-          url: PD.Group(
-            {
-              model: trajectoryPart(plugin, ['structure', 'trajectory-topology'], true, 'Model'),
-              coordinates: trajectoryPart(plugin, ['coordinates'], false, 'Coordinates'),
-            },
-            { isFlat: true },
-          ),
-          file: PD.Group(
-            {
-              model: PD.File({ label: 'Model', accept: accepts(plugin, ['structure', 'trajectory-topology']) }),
-              coordinates: PD.File({ label: 'Coordinates', accept: accepts(plugin, ['coordinates']) }),
-            },
-            { isFlat: true },
-          ),
-        },
-        {
-          options: [
-            ['url', 'URL'],
-            ['file', 'File'],
-          ],
-          label: 'Source',
-        },
-      ),
-      options: PD.Group(
-        { box: PD.Text('', { label: 'Periodic box URL', description: 'A periodic boxes file (NAMD .xsc).' }) },
-        { label: 'Options', isExpanded: false },
-      ),
-    }),
+    // v5's `LoadTrajectory`: the command's parts arranged as its source, files (its default) or URLs
+    params: (plugin) => {
+      const p = commandParams(plugin, 'data.load-trajectory');
+      const part = (name: string) => (p[name] as PD.Group<PD.Params>).params;
+      const urls = (name: string) => {
+        const own = part(name);
+        const out: PD.Params = { url: held(own.url), format: held(own.format) };
+        if (own.binary) out.isBinary = held(own.binary);
+        return PD.Group(out, { label: p[name].label, isExpanded: true });
+      };
+      const file = (name: string) => held(part(name).file);
+      return {
+        source: PD.MappedStatic(
+          'file',
+          {
+            url: PD.Group({ model: urls('model'), coordinates: urls('coordinates') }, { isFlat: true }),
+            file: PD.Group({ model: file('model'), coordinates: file('coordinates') }, { isFlat: true }),
+          },
+          {
+            options: [
+              ['url', 'URL'],
+              ['file', 'File'],
+            ],
+            label: 'Source',
+          },
+        ),
+        options: PD.Group(
+          { box: PD.Text('', { label: 'Periodic box URL', description: (p.box as PD.Any).description }) },
+          { label: 'Options', isExpanded: false },
+        ),
+      };
+    },
     check: (v) => {
       const source = v.source as { name: string; params: Values };
       const at = (part: string) => `source:${source.name}/${part}${source.name === 'url' ? '/url' : ''}`;

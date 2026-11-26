@@ -236,3 +236,40 @@ export function entryParams(ctx: StructCommandContext, config: EntryConfig, v: V
     ...structureParams(ctx, config.presets.defaultRepresentation, v),
   };
 }
+
+/**
+ * A trajectory part as v5's `LoadTrajectory` takes it: a URL or a file (exactly one, the check's), the format (v5's
+ * first of the part's categories the default, `auto` an added option, detection) and, for a model, whether it is
+ * binary. Every field optional: a host's part is what it names (a format left out is detected).
+ */
+function trajectoryPart(
+  formats: FormatRegistry,
+  categories: readonly string[],
+  label: string,
+  binary: boolean,
+  description?: string,
+) {
+  const options = formatOptions(formats, categories);
+  const params: PD.Params = {
+    // v5's: a URL param (its value a URL or an asset's), a file param
+    url: optional(PD.Url('', { label: 'URL' })),
+    file: optional(PD.File({ label })),
+    format: optional(PD.Select(options[0]?.[0] ?? 'auto', [...options, ['auto', 'Auto']], { label: 'Format' })),
+  };
+  if (binary) params.binary = optional(PD.Boolean(false, { label: 'Is Binary' }));
+  return PD.Group(params, { label, ...(description ? { description } : {}) });
+}
+
+/** `data.load-trajectory`'s params: v5's `LoadTrajectory`'s parts, then the plugin's own (a box, a label, a preset). */
+export function trajectoryParams(formats: FormatRegistry): PD.Params {
+  return {
+    model: trajectoryPart(formats, ['structure', 'trajectory-topology'], 'Model', true),
+    coordinates: trajectoryPart(formats, ['coordinates'], 'Coordinates', false),
+    box: optional(
+      trajectoryPart(formats, ['coordinates', 'other'], 'Periodic box', false, 'A periodic boxes file (NAMD .xsc).'),
+    ),
+    label: optional(PD.Text('', { label: 'Label' })),
+    preset: optional(PD.Value<string | { id: string; params?: object }>('auto')),
+    copy: optional(PD.Boolean(false)),
+  };
+}

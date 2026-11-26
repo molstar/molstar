@@ -168,8 +168,9 @@ the view draws it.
   `options` folded (v5's `type`, `representation`, `asTrajectory`, then the plugin's label, hierarchy, assembly, models,
   visuals). Download density is `DownloadDensity`'s (`source` mapped; `provider` with the id; the map's type, the
   detail; Large maps in Options); Download file `DownloadFile`'s (URL, format, then Options with binary and visuals);
-  Load trajectory `LoadTrajectory`'s (`source`: URLs, a model's URL, format and binary, the coordinates' URL and format;
-  or files). An option goes into the args only when changed. Why: the author's look (fidelity to v5's actions); a test
+  Load trajectory `LoadTrajectory`'s (`source`: files, its default, or URLs: a model's URL, format and binary, the
+  coordinates' URL and format; each the command's own part params, a format v5's first of its kind with Auto an added
+  option). An option goes into the args only when changed. Why: the author's look (fidelity to v5's actions); a test
   compares each well with v5's action over the same engine, field by field (`home-fidelity.test.ts`; a model's bond
   providers are not carried: set after the load). An extension's action takes its command's own params. A well is made
   again only when the formats it lists change, keeping what was typed. Extensions' own sections go in the `home-import`

@@ -33,7 +33,7 @@ import { entryServers, hasServerChoice } from '../../load/entries.js';
 import { optional } from '../../models/scene-edit.js';
 import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { choice, entryParams, formatParam, structureParams } from './params.js';
+import { choice, entryParams, formatParam, structureParams, trajectoryParams } from './params.js';
 
 /** What a load runs: loaded at the first load. */
 const runs = lazyChunk(() => import('../../load/runs.js'));
@@ -238,19 +238,8 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
         id: 'data.load-trajectory',
         title: 'Load trajectory',
         // v5's `LoadTrajectory`: a model (URL, format, binary) and coordinates (URL, format), or files
-        params: () => ({
-          model: PD.Value<TrajectorySource>({ url: '' }, { label: 'Model', description: 'A model or a topology.' }),
-          coordinates: PD.Value<TrajectorySource>({ url: '' }, { label: 'Coordinates' }),
-          box: optional(
-            PD.Value<TrajectorySource>(
-              { url: '' },
-              { label: 'Periodic box', description: 'A periodic boxes file (NAMD .xsc).' },
-            ),
-          ),
-          label: optional(PD.Text('', { label: 'Label' })),
-          preset: optional(PD.Value<string | { id: string; params?: object }>('auto')),
-          copy: optional(PD.Boolean(false)),
-        }),
+        // (plugin › Loading › Params)
+        params: () => trajectoryParams(formats),
         check: checks<LoadTrajectoryArgs>(
           (args) =>
             partProblem('model', args.model) ??

@@ -115,10 +115,15 @@ describe("Home's wells are v5's actions, field by field", () => {
     expect(Object.keys(v5['data.load-files'])).toEqual(['files', 'format', 'visuals']);
   });
 
-  it("Load trajectory: LoadTrajectory's URL source, its model's URL, format and binary, its coordinates' URL and format", () => {
-    // v5's default is files; the well's URLs (a person's first step: an address); the formats are the registry's
-    const r = compare('data.load-trajectory', {}, /^source$|format$/);
+  it("Load trajectory: LoadTrajectory's source (files by default, or URLs), each part's URL, format and binary", () => {
+    // every field, its default too: files first (v5's), each format v5's first of its kind (`auto` an added option)
+    const r = compare('data.load-trajectory', {}, /^$/);
     expect(r.missing).toEqual([]);
     expect(r.differ).toEqual([]);
+    const form = BuiltInWells['data.load-trajectory'].params(plugin);
+    const url = (form.source as PD.Mapped<any>).map('url') as PD.Group<any>;
+    const format = url.params.model.params.format as PD.Select<string>;
+    expect(format.options.map((o) => o[0])).toContain('auto');
+    expect(format.defaultValue).not.toBe('auto');
   });
 });
