@@ -14,6 +14,8 @@ export const classes = {
   'canvas': 'msui-stage-canvas',
   'chips': 'msui-stage-chips',
   'corner': 'msui-stage-corner',
+  'hint': 'msui-stage-hint',
+  'hintText': 'msui-stage-hintText',
   'ink': 'msui-stage-ink',
   'lead': 'msui-stage-lead',
   'overlays': 'msui-stage-overlays',
@@ -192,6 +194,32 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 .msui-stage-overlays {
   position: absolute;
   inset: 0;
+}
+
+.msui-stage-hint {
+  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
+  z-index: var(--msui-z-raised, 1);
+  align-items: center;
+  gap: var(--msui-space-2);
+  max-width: calc(100% - 2 * var(--msui-space-3));
+  padding: var(--msui-space-1) var(--msui-space-1) var(--msui-space-1) var(--msui-space-3);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+  color: var(--msui-text);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  width: max-content;
+  display: flex;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.msui-stage-hintText {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 }
 `);

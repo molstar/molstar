@@ -22,6 +22,7 @@ import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/st
 import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
 import { WiggleStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/wiggle';
 import type { Cmd } from '../../commands/table.js';
+import type { ScriptExpression } from '../../selection/types.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
   isLayersTag,
@@ -40,16 +41,27 @@ import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { compileTarget, componentTarget } from '../component/index.js';
-import { type ComponentType, componentKey, lociOf, type Target, type TargetInput } from '../component/target.js';
-import { readColor, structuresOf, targetOf } from './targets.js';
+import {
+  type ComponentType,
+  componentKey,
+  lociOf,
+  type Target,
+  type TargetInput,
+  toExpression,
+} from '../component/target.js';
+import { readColor, structuresOf } from './targets.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
     /** "Color [target] [color]": compiled into a color layer; the same place again recolors it. */
-    'representation.color': Cmd<{ target: TargetInput; color: string | number }, { ref: Ref }>;
+    'representation.color': Cmd<
+      { target: TargetInput; color: string | number; types?: readonly string[] },
+      { ref: Ref }
+    >;
+    /** `types`: only the representations of these types (v5's "representations"); none: every one. */
     'representation.add-layer': Cmd<
-      { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref },
+      { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref; types?: readonly string[] },
       { ref: Ref }
     >;
     'representation.update-layer': Cmd<{ ref: Ref; value?: unknown; target?: TargetInput }>;
@@ -144,8 +156,9 @@ export function representationCells(engine: PluginContext, structure: Ref): { re
 }
 
 /** A layer's place: its normalized target, scope and kind (the same place again replaces, plugin › Themes › Layers). */
-function placeOf(engine: PluginContext, layer: Pick<StoredLayer, 'kind' | 'target' | 'scope'>): string {
-  return `${layer.kind}|${layer.scope ?? ''}|${componentKey(compileTarget(engine, layer.target.select))}`;
+function placeOf(engine: PluginContext, layer: Pick<StoredLayer, 'kind' | 'target' | 'scope' | 'types'>): string {
+  const key = componentKey(compileTarget(engine, layer.target.select));
+  return `${layer.kind}|${layer.scope ?? ''}|${layer.types?.join(',') ?? ''}|${key}`;
 }
 
 /**
@@ -168,6 +181,7 @@ export function compileLayers(
     const cell = state.cells.get(repr);
     const source = (cell?.obj?.data as { sourceData?: Structure } | undefined)?.sourceData;
     if (!cell || !source) continue;
+    const reprType = (cell.transform.params as { type?: { name?: string } } | undefined)?.type?.name;
     const existing = new Map<StyleLayerKind, StateObjectCell>();
     for (const c of state.tree.children.get(repr)?.values() ?? []) {
       const child = state.cells.get(c);
@@ -179,6 +193,7 @@ export function compileLayers(
       const entries: object[] = [];
       for (const layer of layers) {
         if (layer.kind !== kind || (layer.scope && layer.scope !== component)) continue;
+        if (layer.types && !(reprType && layer.types.includes(reprType))) continue;
         let type = types.get(layer.id);
         if (!type) {
           type = compileTarget(engine, layer.target.select);
@@ -219,6 +234,8 @@ export class StructLayersModel {
   constructor(
     private readonly engine: PluginContext,
     private readonly scene: StructSceneModel,
+    /** The selection's, when composed: a layer's `where` as an address (the minimal plugin says its atom count). */
+    private readonly selection: () => SelectionParts | undefined = () => undefined,
   ) {}
 
   /** The stored layers of a structure now. */
@@ -230,14 +247,26 @@ export class StructLayersModel {
   now(structure: Ref): readonly StyleLayer[] {
     const data = this.scene.structureData(structure);
     return this.stored(structure).map((l) => {
-      let matches: 'some' | 'nothing' = 'nothing';
+      let loci: StructureElement.Loci | undefined;
       try {
-        if (data && !StructureElement.Loci.isEmpty(lociOf(compileTarget(this.engine, l.target.select), data)))
-          matches = 'some';
+        const found = data && lociOf(compileTarget(this.engine, l.target.select), data);
+        if (found && !StructureElement.Loci.isEmpty(found)) loci = found;
       } catch {
         // a target that no longer compiles (a component it named is gone) matches nothing
       }
-      return { ...l, ref: layerRef(structure, l.id), structure, matches };
+      const selection = this.selection;
+      // its words read when asked (a list draws a few): a short address, else its atom count
+      return {
+        ...l,
+        ref: layerRef(structure, l.id),
+        structure,
+        matches: loci ? 'some' : 'nothing',
+        get where() {
+          return loci
+            ? (selection()?.addressOf(loci, WhereRanges) ?? `${StructureElement.Loci.size(loci)} atoms`)
+            : 'nothing';
+        },
+      };
     });
   }
 
@@ -291,14 +320,36 @@ export function layerReresolution(ctx: StructFeatureContext): (signal: AbortSign
   };
 }
 
-/** A layer's target and scope from a target input: a component node is its own target, scoped to it. */
+/**
+ * What the selection model gives a layer (`StructSelectionModel`, the default spec's: its code never in the minimal
+ * plugin): each structure's part as a layer's target, and atoms as a short address.
+ */
+export interface SelectionParts {
+  layerTarget(
+    read: Target,
+    expressionOf: (part: Target) => ScriptExpression,
+  ): { structures?: readonly Ref[]; target: Target; per?: ReadonlyMap<Ref, Target> };
+  addressOf(loci: StructureElement.Loci, maxRanges: number): string | undefined;
+}
+
+/**
+ * A layer's target and scope from a target input: a component node is its own target, scoped to it. The live
+ * selection (plugin › Themes › Layers): each structure holds its own part, never another's (`per`): its address as an
+ * expression when it reads back, else its atoms as an expression of that structure (the engine's loci → expression).
+ */
 function layerTarget(
   ctx: StructFeatureContext,
   input: TargetInput,
   scope?: Ref,
-): { structures: readonly Ref[]; target: Target; scope?: Ref } {
+): { structures: readonly Ref[]; target: Target; scope?: Ref; per?: ReadonlyMap<Ref, Target> } {
   const scene = ctx.models.scene;
-  const target = targetOf(input);
+  const read = ctx.targets.readInput(input);
+  const live = (ctx.models as { selection?: SelectionParts }).selection?.layerTarget(read, (t) =>
+    toExpression(compileTarget(ctx.engine, t.select, (x) => ctx.targets.compile(x))),
+  );
+  if (live?.per)
+    return { structures: live.structures!, target: live.target, per: live.per, ...(scope ? { scope } : {}) };
+  const target = live?.target ?? read;
   if ('bundle' in target.select) {
     throw codedError('struct.layer.bad-target', 'A layer holds a query, never atoms: write an element-level query');
   }
@@ -314,6 +365,13 @@ function layerTarget(
   // the structures resolved now are the layer's: each structure keeps its own
   return { structures: structuresOf(scene, target), target: { select: target.select }, ...(scope ? { scope } : {}) };
 }
+
+/** A layer's `where` prints at most this many ranges; past them its atom count. */
+const WhereRanges = 4;
+
+/** A layer target's own part in a structure (the selection's), else the one target. */
+const targetIn = (t: { target: Target; per?: ReadonlyMap<Ref, Target> }, structure: Ref) =>
+  t.per?.get(structure) ?? t.target;
 
 export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;
@@ -350,17 +408,32 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     return { structure: at.structure, layers, index };
   };
 
-  const add = async (args: { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref }) => {
+  const add = async (args: {
+    target: TargetInput;
+    kind: StyleLayerKind;
+    value: unknown;
+    scope?: Ref;
+    types?: readonly string[];
+  }) => {
     if (args.scope !== undefined && scene().get(args.scope)?.kind !== 'component') {
       throw codedError('struct.scene.not-found', `No component '${args.scope}'`);
     }
     const value = normalizeValue(args.kind, args.value);
-    const { structures, target, scope } = layerTarget(ctx, args.target, args.scope);
+    const t = layerTarget(ctx, args.target, args.scope);
+    const { structures, scope } = t;
+    // sorted and once each, so the same types are the same place; none (or an empty list) is every type
+    const types = args.types?.length ? [...new Set(args.types)].sort() : undefined;
     const refs: Ref[] = [];
     let changed = false;
     for (const structure of structures) {
       const layers = [...stored(structure)];
-      const layer = { kind: args.kind, target, value, ...(scope ? { scope } : {}) };
+      const layer = {
+        kind: args.kind,
+        target: targetIn(t, structure),
+        value,
+        ...(scope ? { scope } : {}),
+        ...(types ? { types } : {}),
+      };
       const place = placeOf(engine, layer);
       const same =
         ctx.config.themes.layers.samePlace === 'replace' ? layers.findIndex((l) => placeOf(engine, l) === place) : -1;
@@ -386,19 +459,24 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     };
   };
 
-  const color: StructCommand<{ target: TargetInput; color: string | number }, { ref: Ref }> = {
-    id: 'representation.color',
-    group: 'styles',
-    needs: ['loaded-structure'],
-    title: 'Color',
-    category: 'Representation',
-    effect: 'commit',
-    params: () => ({ target: PD.Value<TargetInput>(''), color: PD.Value<string | number>(0) }),
-    run: (args) => add({ target: args.target, kind: 'color', value: args.color }),
-  };
+  const color: StructCommand<{ target: TargetInput; color: string | number; types?: readonly string[] }, { ref: Ref }> =
+    {
+      id: 'representation.color',
+      group: 'styles',
+      needs: ['loaded-structure'],
+      title: 'Color',
+      category: 'Representation',
+      effect: 'commit',
+      params: () => ({
+        target: PD.Value<TargetInput>(''),
+        color: PD.Value<string | number>(0),
+        types: optional(PD.Value<readonly string[]>([])),
+      }),
+      run: (args) => add({ target: args.target, kind: 'color', value: args.color, types: args.types }),
+    };
 
   const addLayer: StructCommand<
-    { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref },
+    { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref; types?: readonly string[] },
     { ref: Ref }
   > = {
     id: 'representation.add-layer',
@@ -412,6 +490,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       kind: PD.Select<StyleLayerKind>('color', PD.arrayToOptions([...StyleLayerKinds])),
       value: PD.Value<unknown>(undefined),
       scope: optional(PD.Text('')),
+      types: optional(PD.Value<readonly string[]>([])),
     }),
     run: (args) => add(args),
   };
@@ -434,7 +513,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       const next: StoredLayer = {
         ...layer,
         ...(args.value !== undefined ? { value: normalizeValue(layer.kind, args.value) } : {}),
-        ...(args.target !== undefined ? { target: layerTarget(ctx, args.target).target } : {}),
+        ...(args.target !== undefined ? { target: targetIn(layerTarget(ctx, args.target), structure) } : {}),
       };
       if (sameValue(next, layer)) return Unchanged('The layer is already so');
       const list = [...layers];
@@ -489,7 +568,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ target: optional(PD.Value<TargetInput>('')), structure: optional(PD.Text('')) }),
     async run(args) {
       let structures: readonly Ref[];
-      let key: string | undefined;
+      let keyOf: ((structure: Ref) => string) | undefined;
       if (args.structure !== undefined) {
         if (scene().get(args.structure)?.kind !== 'structure')
           throw codedError('struct.scene.not-found', `No structure '${args.structure}'`);
@@ -497,7 +576,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       } else if (args.target !== undefined) {
         const t = layerTarget(ctx, args.target);
         structures = t.structures;
-        key = componentKey(compileTarget(engine, t.target.select));
+        keyOf = (s) => componentKey(compileTarget(engine, targetIn(t, s).select));
       } else {
         structures = scene()
           .roots.value.filter((n) => n.kind === 'structure')
@@ -506,6 +585,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       let removed = 0;
       for (const s of structures) {
         const layers = stored(s);
+        const key = keyOf?.(s);
         const kept = key ? layers.filter((l) => componentKey(compileTarget(engine, l.target.select)) !== key) : [];
         if (kept.length === layers.length) continue;
         removed += layers.length - kept.length;

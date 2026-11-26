@@ -10,6 +10,7 @@ import { checkConformance } from '../../commands/conformance.js';
 import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import { Focus } from '../../features/focus/index.js';
 import { Measurement } from '../../features/measurement/index.js';
+import { Tools } from '../../features/tools/index.js';
 import { Selection } from '../../features/selection/index.js';
 import { QueryLanguages } from '../languages.js';
 import { fakeFont } from './font.js';
@@ -21,7 +22,7 @@ let p: SceneTestPlugin;
 beforeAll(async () => {
   // a font that draws nothing: measurement labels in Node
   fakeFont();
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Measurement] });
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Tools, Measurement] });
   await load1cbs(p.engine);
 });
 afterAll(async () => {
@@ -31,8 +32,8 @@ afterAll(async () => {
 });
 
 describe('the selection conformance', () => {
-  it('every selection, focus and measurement command conforms: params, when, results, effect, undo', async () => {
-    const own = (id: string) => /^(selection|focus|measurement)\./.test(id);
+  it('every selection, focus, measurement and tool command conforms: params, when, results, effect, undo', async () => {
+    const own = (id: string) => /^(selection|focus|measurement|tool)\./.test(id);
     const cases: Record<string, object> = {
       'selection.set': { target: 'ligand' },
       'selection.add': { target: 'A:1.CA', granularity: 'element' },
@@ -76,6 +77,10 @@ describe('the selection conformance', () => {
       'measurement.start': { kind: 'distance', from: 'A:7.CA' },
       'measurement.pick': { target: 'A:8.CA' },
       'measurement.cancel': {},
+      // the measure tool on the canvas (plugin › Tools › Tool mode): view runs, a pick may queue the measurement
+      'tool.set': { tool: 'measure' },
+      'tool.pick': { target: 'A:9.CA' },
+      'tool.clear': {},
     };
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => !own(c.id)).map((c) => [c.id, "the scene's"]),

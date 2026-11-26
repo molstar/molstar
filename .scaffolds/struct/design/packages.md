@@ -119,9 +119,9 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | command menu: a row's thumbnail and description | presets, views; `Mocks/Presets` | slice-2 (MENU) |
 | command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Viewer/Command menu` (the mock retired) | slice-2 (MENU) |
 | command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | slice-2 (MENU) |
-| context menu: a title row; per-item picture and description | ux-principles (atom menu); `Mocks/Selection`, `Scene` | slice-2 (SELECTION) |
+| context menu: a title row; per-item picture and description | ux-principles (atom menu); `Viewer/Selection` (the mock retired), `Scene` | built in slice-2 (SELECTION: `title`, `picture`; a description is `disabled`'s reason only) |
 | `Choices` columns by width | `Viewer/Command menu` (the mock retired) | slice-2 (MENU) |
-| `ActionFooter`: a disabled reason, a tooltip, no apply action | `Mocks/Selection`, `Home`, `Settings` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
+| `ActionFooter`: a disabled reason, a tooltip, no apply action | `Viewer/Selection` (the mock retired), `Home`, `Settings` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
 | `SettingsView` meta and footer slots | `Mocks/Settings` | slice-2 (SETTINGS) |
 | Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Mocks/Snapshots` | slice-2 (SNAPSHOTS) |
 | `StepCard` slots (transition scrubber, audio bar) | views; `Mocks/Snapshots` | slice-2 (SNAPSHOTS) |

@@ -146,6 +146,23 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.measurement.pick({});
   await plugin.api.measurement.cancel();
   void plugin.models.measureTool.value?.picks.length;
+  await plugin.api.representation.color({ target: 'ligand', color: 'red', types: ['ball-and-stick'] });
+  // @ts-expect-error: a layer's types are a list of type names
+  await plugin.api.representation.addLayer({ target: 'ligand', kind: 'transparency', value: 0.5, types: 'cartoon' });
+  await plugin.api.representation.set({ target: 'ligand', type: 'ball-and-stick', label: 'Ligand' });
+  await plugin.api.representation.set({ target: 'ligand', type: 'spacefill', replace: true });
+  // @ts-expect-error: the component's label is text
+  await plugin.api.representation.set({ target: 'ligand', type: 'spacefill', label: 1 });
+  // Tools (plugin › Tools › Tool mode): the one on claims the canvas's clicks.
+  await plugin.api.tool.set({ tool: 'measure', args: { kind: 'angle' } });
+  // none named: the last tool with its last args (the M key)
+  await plugin.api.tool.set({});
+  // @ts-expect-error: a tool is named by its id
+  await plugin.api.tool.set({ tool: 1 });
+  // @ts-expect-error: `tool.pick` needs its target
+  await plugin.api.tool.pick({});
+  await plugin.api.tool.clear();
+  void plugin.models.tool.value?.hint;
   await plugin.api.representation.hide({ target: 'selection' });
   // @ts-expect-error: `representation.show` needs its target
   await plugin.api.representation.show({});

@@ -18,7 +18,7 @@ import type { Ref } from '../../models/scene-types.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import { storesOf } from '../settings/index.js';
 import { type ApplyDeps, loadSaved, presetCommands } from './apply.js';
-import { layerCommands, layerReresolution, StructLayersModel } from './layers.js';
+import { layerCommands, layerReresolution, type SelectionParts, StructLayersModel } from './layers.js';
 import { LookLevel, lookCommands, lookOverrides } from './look-defaults.js';
 import { autoPreset, PurePresets, type StructPreset } from './presets.js';
 import { StructPresetsModel } from './presets-model.js';
@@ -114,7 +114,11 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
       const look = new LookLevel(ctx.engine);
       const registry = new LookRegistry(ctx.engine);
       const themes = new StructThemesModel(ctx.engine, scene, ctx.config, palette.palette, registry);
-      const layers = new StructLayersModel(ctx.engine, scene);
+      const layers = new StructLayersModel(
+        ctx.engine,
+        scene,
+        () => (ctx.models as { selection?: SelectionParts }).selection,
+      );
       const deps: ApplyDeps = {
         presets,
         wrapped: byId,

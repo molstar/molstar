@@ -19,12 +19,16 @@ import type { StructCommandContext } from './types.js';
 
 export type { StructMenuContext, StructMenuContribution } from './menu-contribution.js';
 
-/** The live words a target field reads, before the keywords. */
-const LiveWords: readonly FormatCompletion[] = [
-  { value: 'selection', label: 'selection', detail: 'the current selection' },
-  { value: 'focus', label: 'focus', detail: 'the focused part' },
-  { value: 'all', label: 'all', detail: 'everything' },
-];
+/** The live words a target field reads, before the keywords: the selection's with its count now (EC-13). */
+function liveWords(ctx: Ctx): FormatCompletion[] {
+  const summary = (ctx.models as { selection?: { summary: { value: { count: Counts } } } }).selection?.summary.value;
+  const now = !summary ? '' : summary.count.atoms ? ` · ${countText(summary.count)}` : ' · nothing selected';
+  return [
+    { value: 'selection', label: 'selection', detail: `the current selection${now}` },
+    { value: 'focus', label: 'focus', detail: 'the focused part' },
+    { value: 'all', label: 'all', detail: 'everything' },
+  ];
+}
 
 /** Shown on an empty field: forms to adapt (taken as text for editing, never run as they are). */
 const Examples: readonly FormatCompletion[] = [
@@ -130,7 +134,7 @@ export const TargetFormat: CommandFormat<Ctx> = {
   complete(text, ctx, language) {
     const named = (ctx.models as { selection?: { named: { value: readonly { name: string }[] } } }).selection;
     const all: FormatCompletion[] = [
-      ...LiveWords,
+      ...liveWords(ctx),
       ...(named?.named.value ?? []).map((n) => ({ value: n.name, label: n.name, detail: 'named selection' })),
       ...ctx.targets.keywords.map((k) => ({ value: k.name, label: k.name, detail: k.description })),
     ];

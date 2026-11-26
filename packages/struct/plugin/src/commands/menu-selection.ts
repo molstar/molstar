@@ -7,13 +7,14 @@
 // The selection's generated commands (plugin › Commands › Generated): `selection.set.chain.<id>` and
 // `selection.set.entity.<id>` for the chains and entities of the current structures, in the Select group (Select › By
 // chain, By entity). Each runs `selection.set` with an expression of its chain (author id) or entity, so an id a text
-// would misread (`AA`, `1`) selects what it names. Made again only when the ids listed change.
+// would misread (`AA`, `1`) selects what it names, its count on its highlighted row (EC-13). Made again only when the
+// ids listed change.
 
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import { codedError } from '../reporting/errors.js';
 import type { StructFeatureContext } from '../spec.js';
-import type { Target } from '../selection/types.js';
+import type { Counts, Target } from '../selection/types.js';
 import type { GeneratedCommands, GeneratedPrefix } from './menu-generated.js';
 import type { StructCommand } from './types.js';
 
@@ -43,6 +44,10 @@ export const SelectionGroups: readonly CommandGroup[] = [
   { id: 'select.by-chain', title: 'By chain', parent: 'select' },
   { id: 'select.by-entity', title: 'By entity', parent: 'select' },
 ];
+
+/** A count as the target field's completions say it (`menu-formats.ts`): "12 residues · 96 atoms". */
+const countText = (c: Counts) =>
+  `${c.residues} residue${c.residues === 1 ? '' : 's'} · ${c.atoms} atom${c.atoms === 1 ? '' : 's'}`;
 
 /** An expression of atoms whose `property` equals `value` (compared as text). */
 function groupsWhere(test: 'chain-test' | 'entity-test', property: string, value: string): Target {
@@ -86,6 +91,15 @@ export function selectionGenerated(ctx: StructFeatureContext): GeneratedCommands
     group,
     effect: 'view',
     safe: true,
+    // EC-13: what it selects, on its highlighted row (`@molstar/ui` commands §4.5); nothing loaded, none
+    count() {
+      try {
+        const r = ctx.targets.resolve(target);
+        return r.count.atoms ? countText(r.count) : 'nothing';
+      } catch {
+        return undefined;
+      }
+    },
     async run(args, _ctx, signal) {
       const op = (args as { op?: 'set' | 'add' | 'remove' | 'intersect' }).op;
       const r = await ctx.commands.run('selection.set', { target, ...(op ? { op } : {}) }, { signal });

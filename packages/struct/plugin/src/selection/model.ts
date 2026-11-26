@@ -20,7 +20,7 @@ import { printAddress } from './address.js';
 import { applyGranularity, bundleTarget } from './pick.js';
 import type { SelectionConfig } from './config.js';
 import { addCounts, countsOf, type LociResolution, type StructTargetReader } from './reader.js';
-import type { Counts, ElementBundle, Granularity, Ref, Target } from './types.js';
+import type { Counts, ElementBundle, Granularity, Ref, ScriptExpression, Target } from './types.js';
 
 export { applyGranularity, bundleTarget };
 
@@ -306,6 +306,51 @@ export class StructSelectionModel {
    */
   asTarget(): Target {
     return this.#write(this.parts.value);
+  }
+
+  /** One structure's part as a target: its address when it reads back, else its exact atoms (a layer's, per structure). */
+  partTarget(ref: Ref): Target | undefined {
+    const loci = this.parts.value.get(ref);
+    return loci ? this.#write(new Map([[ref, loci]])) : undefined;
+  }
+
+  /**
+   * A layer's target with its live parts read now (plugin › Themes › Layers: a layer keeps what it was). The live
+   * selection: each selected structure of the target's (none named, or `current`: every one) holds its own part
+   * (`per`), as an expression, its address's when it reads back (`expressionOf`: the layer's compiler), else its atoms'
+   * (the engine's loci → expression); nothing selected there is `struct.selection.empty`. Another live part (the
+   * focus's): read by the target reader, as an expression. Why here: the minimal plugin has no live target, and no code
+   * for one.
+   */
+  layerTarget(
+    read: Target,
+    expressionOf: (part: Target) => ScriptExpression,
+  ): { structures?: Ref[]; target: Target; per?: ReadonlyMap<Ref, Target> } {
+    const a = read.select;
+    if (!('selection' in a || ('live' in a && a.live === 'selection'))) {
+      const target = this.#options.targets.snapshot(read);
+      if (target === read || 'bundle' in target.select) return { target };
+      return { target: { ...target, select: { expression: expressionOf(target) } } };
+    }
+    const only = read.structures === 'current' ? undefined : read.structures;
+    const per = new Map<Ref, Target>();
+    for (const ref of this.structures.value) {
+      const part = only && !only.includes(ref) ? undefined : this.partTarget(ref);
+      if (!part) continue;
+      const expression =
+        'bundle' in part.select
+          ? (StructureElement.Loci.toExpression(this.lociOf(ref)!) as ScriptExpression)
+          : expressionOf(part);
+      per.set(ref, { select: { expression } });
+    }
+    if (per.size === 0) throw codedError('struct.selection.empty', 'Select something first');
+    const structures = [...per.keys()];
+    return { structures, target: per.get(structures[0])!, per };
+  }
+
+  /** Atoms as a short address (at most `maxRanges` ranges), else undefined: a layer's `where`. */
+  addressOf(loci: StructureElement.Loci, maxRanges: number): string | undefined {
+    return printAddress(loci, maxRanges);
   }
 
   #write = (parts: Parts): Target => {

@@ -1095,6 +1095,16 @@ export const CommandSurfaceCodes = {
 
 /** The tools' areas: shapes, clipping, move, superposition, the state tree (plugin › Tools). */
 export const ToolsCodes = {
+  'struct.tool.unknown': {
+    class: 'invalid',
+    message: 'No tool "{tool}"',
+    when: '`tool.set` of a tool no part declares',
+  },
+  'struct.tool.failed': {
+    class: 'failed',
+    message: '{message}',
+    when: "a tool's command failed with no code",
+  },
   'struct.move.not-movable': {
     class: 'invalid',
     message: '"{label}" cannot be moved: there is no "{command}"',

@@ -110,7 +110,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `hover` | `set` (`{ target \| null, surface? }`), `clear` (`{ surface? }`): a host or a surface without a canvas pointer sets the hover: the sequence band, a list, a plot's crosshair ([interaction.md](interaction.md)) | transient | F-HOVER-1 |
 | `camera` | `frame`, `reset`, `back` (the camera history), `orient`, `set-projection`, `snapshot` (read), `set`, `save-view` (`{ name }`: the camera kept under a name in the document, a name again replacing it, restored by `set`; commit; an amendment, CMDS, 2026-11-26); each takes an optional `view` (default: the focused view, the only one in v6) | view / commit (`save-view`) | F-FOCUS-3, F-CANVAS-4, F-CANVAS-14 |
 | `measurement` | `add-distance`, `add-angle`, `add-dihedral`, `add-label`, `add-orientation`, `add-plane`, `add` (`{ kind, targets? }`: one entry for the six, a view's one form), `set-visibility`, `remove`, `list` (read), `set-options`; the measure tool: `start` (`{ kind, from? }`), `pick` (`{ target }`: the last one runs `add`), `cancel` (amendments, CMDS, 2026-11-26) | commit / view (the tool) | F-MEAS-1…4 |
-| `tool` | `set` (`measure`, `clip`, `move`, an extension's tool: a mode that claims canvas clicks), `clear` | view | F-MEAS-4, F-CLIP-1, F-MOVE-1 |
+| `tool` | `set` (`{ tool, args? }`: `measure` with `{ kind }`, an extension's tool: a mode that claims canvas clicks; the one on ends first), `clear`, `pick` (`{ target }`: what a canvas click runs while one is on; a part declares its tools, `StructFeature.tools`: G1-1, SELECTION, 2026-11-26) | view | F-MEAS-4, F-CLIP-1, F-MOVE-1 |
 | `superposition` | `by-chains`, `by-tm-align`, `by-database`, `by-ligands`, `by-atoms`, `remove`, `list` (read) | commit | F-SUP-1, 2 |
 | `trajectory` | `set-frame`, `play`, `stop`, `set-options` (`{ mode: 'loop' \| 'palindrome' \| 'once', secondsPerPass }`, outside `play`), `get` (read), `set-periodic` | view (frame, playback, options) / commit (periodic boxes) | F-TRAJ-1…4 |
 | `volume` | `add-representation`, `set-representation`, `set-isovalue`, `set-visibility`, `remove`, `set-streaming`, `color-from`, `transform`, `list` (read); shapes below | commit | F-VOL-1…7 |
@@ -360,8 +360,9 @@ interface StructCommandTable {
   'measurement.cancel': Cmd<NoArgs>;
 
   // tool (a mode that claims canvas clicks)
-  'tool.set': Cmd<{ tool: 'measure' | 'clip' | 'move' | (string & {}) }>;
+  'tool.set': Cmd<{ tool: 'measure' | (string & {}); args?: Record<string, unknown> }>;
   'tool.clear': Cmd<NoArgs>;
+  'tool.pick': Cmd<{ target: TargetInput }>;
 
   // superposition
   'superposition.by-chains': Cmd<{ reference?: Ref; structures?: readonly Ref[] }>;

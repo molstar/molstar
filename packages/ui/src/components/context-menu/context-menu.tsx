@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createRoot, DomHost, isInside, menuKeys, on, rememberFocus } from '../../dom/index.js';
+import { type Child, createRoot, DomHost, isInside, menuKeys, on, rememberFocus } from '../../dom/index.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { classes } from './_generated/context-menu.module.css.js';
@@ -18,6 +18,11 @@ export interface ContextMenuItem {
   icon?: IconName;
   /** Why it cannot be used now: greyed, not run, the reason in its tooltip and its description (still focusable). */
   disabled?: string;
+  /**
+   * Its picture in the icon's slot, in place of an icon: a data color as a swatch (`{ color }`, a CSS color: a theme's
+   * or a layer's), or a small view of its own (a type's glyph). A menu with a picture keeps the slot for every row.
+   */
+  picture?: ContextMenuPicture;
   /** Its key, as text (`⌘K`), quiet at the row's end. */
   shortcut?: string;
   /**
@@ -39,8 +44,16 @@ export interface ContextMenuItem {
   onActive?(): void;
 }
 
+/** A row's picture: a data color's swatch, or a view of its own. */
+export type ContextMenuPicture = { readonly color: string } | (() => Child);
+
 /** How a menu behaves beyond its items. */
 export interface ContextMenuOptions {
+  /**
+   * The menu's title row (the atom menu's: what was clicked, "ALA 12 | A"): above the items, muted, no item (the arrows
+   * skip it), cut with an ellipsis past the menu's width, a separator under it; the menu is labelled by it.
+   */
+  readonly title?: string;
   /**
    * How long the pointer rests on a submenu's row before its flyout opens, and on another row of its level before the
    * flyout closes (the time to travel into it: arriving in the flyout cancels it); default 300 ms. 0 turns resting
@@ -74,7 +87,8 @@ interface MenuPlace {
  * upward). It measures once, on opening. Closes on a choice, on Escape or Tab, on a press elsewhere (dismiss.ts) and when
  * the window resizes or scrolls; `close` ends it early. Returns that close. The arrows move between its items (no Tab
  * stops; a disabled one is reached, its reason read); closed, the focus goes back to where it was. Its rows are list rows (styles §4, §5): an icon slot, kept empty in a menu where some item has an
- * icon, the label, the shortcut. An item with `items` opens a flyout beside its row, the menu staying open.
+ * icon, the label, the shortcut. `options.title` is a title row above them (what the menu is about); an item's
+ * `picture` (a data color's swatch, a view) takes its icon's slot. An item with `items` opens a flyout beside its row, the menu staying open.
  */
 export function openContextMenu(
   root: HTMLElement,
@@ -175,7 +189,8 @@ function openMenu(
 
   /** One level's element for `list`; `depth` 0 is the menu, 1 its flyout, and so on. */
   const level = (list: readonly ContextMenuItem[], depth: number): HTMLElement => {
-    const icons = list.some((i) => i.icon);
+    const icons = list.some((i) => i.icon || i.picture);
+    const title = depth === 0 ? options.title : undefined;
     const checks = list.some((i) => i.checked !== undefined);
     const rowOf = new Map<Element, ContextMenuItem>();
     const choose = (item: ContextMenuItem, row: HTMLElement, fromKeys: boolean) => {
@@ -208,7 +223,16 @@ function openMenu(
         onPointerEnter={stopTimer}
         // off the level (into its flyout, whose own enter takes over, or away): no rest runs after
         onPointerLeave={stopTimer}
+        aria-label={title}
       >
+        {title ? (
+          <>
+            <div class={classes.title} role="presentation" title={title}>
+              {title}
+            </div>
+            <div class={classes.separator} role="separator" />
+          </>
+        ) : null}
         {list.map((item, index) => {
           let row!: HTMLElement;
           const rest = () => {
@@ -249,7 +273,7 @@ function openMenu(
               // a menu that opened under a still pointer gets no pointerover for its row: the first move is the rest's start
               onPointerMove={rest}
             >
-              {icons ? <span class={classes.slot}>{item.icon ? <Icon name={item.icon} /> : null}</span> : null}
+              {icons ? <span class={classes.slot}>{pictureOf(item)}</span> : null}
               <span class={classes.label}>{item.label}</span>
               {item.shortcut && item.items?.length ? (
                 // both: one trailing cell (the row's columns stay), the key then the arrow in its slot
@@ -438,4 +462,12 @@ function ownsKey(root: HTMLElement, e: KeyboardEvent): boolean {
   const focused = doc.activeElement;
   if (focused && focused !== doc.body && focused !== doc.documentElement) return false;
   return host.matches(':hover');
+}
+
+/** A row's slot: its picture (a swatch, its own view), else its icon. */
+function pictureOf(item: ContextMenuItem): Child {
+  const p = item.picture;
+  if (p === undefined) return item.icon ? <Icon name={item.icon} /> : null;
+  if (typeof p === 'function') return p();
+  return <span class={classes.swatch} style={{ background: p.color }} />;
 }

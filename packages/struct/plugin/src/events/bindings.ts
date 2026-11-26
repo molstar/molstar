@@ -7,7 +7,8 @@
 // `core.behavior.pointer-bindings` (plugin › Events › Bindings): what a gesture does, as a table: a key
 // `<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id, `null` to do nothing; the default is the interaction
 // matrix. Every gesture on every surface reaches it before its event; the command runs with the gesture's target. A
-// binding to a command the composition lacks is skipped, said once (EC-390).
+// binding to a command the composition lacks is skipped, said once (EC-390). While a tool is on, the canvas is the
+// tool's (plugin › Tools › Tool mode).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { codeMessage } from '../reporting/codes.js';
@@ -123,6 +124,8 @@ export const PointerBindings: StructBehavior<BehaviorParams<'core.behavior.point
     };
     read(params.table);
     ctx.gesture('*', (g) => {
+      // a tool on takes the canvas's gestures (plugin › Tools › Tool mode): the table yields them
+      if (g.surface === 'canvas' && (ctx.models as { tool?: { value: unknown } }).tool?.value) return undefined;
       const selection = (ctx.models as { selection?: { mode: { value: string } } }).selection;
       const command = bindingFor(table, g, selection?.mode.value ?? 'interact');
       if (!command) return undefined;

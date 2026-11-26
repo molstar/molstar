@@ -193,3 +193,33 @@
   position: absolute;
   inset: 0;
 }
+
+/* A tool's hint over the canvas (stage §3.3): a raised pill at the top centre, below the band, its text whole (it
+   wraps, never cut), an end button after it. In the canvas's ink: the overlay layer's theme. */
+.hint {
+  position: absolute;
+  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
+  left: 50%;
+  z-index: var(--msui-z-raised, 1);
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-2);
+  max-width: calc(100% - 2 * var(--msui-space-3));
+  padding: var(--msui-space-1) var(--msui-space-1) var(--msui-space-1) var(--msui-space-3);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+  color: var(--msui-text);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  transform: translateX(-50%);
+  width: max-content;
+}
+
+/* Whole: it wraps inside the pill's width, never fades nor cuts. */
+.hintText {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

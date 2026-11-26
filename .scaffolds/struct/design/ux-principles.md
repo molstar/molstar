@@ -323,7 +323,7 @@ EC-200 to EC-209, EC-222 to EC-227. Their views are drawn in [views.md](views.md
 The principles have no picture of their own; every view's Defaults in [views.md](views.md) is drawn by them and reviewed
 against them: empty, loading, crowded, narrow and dark, each with its mock.
 
-**Mock**: the grammar is played across the built mocks: `Mocks/Selection` (both modes, extend, toggle, the bar, the
+**Mock**: the grammar is played across the built mocks: `Viewer/Selection` (the mock retired) (both modes, extend, toggle, the bar, the
 summary's menu, Restore), `Mocks/Sequence` (the band and the canvas on one hover), `Viewer/Scene` (the mock retired) (row clicks, the
 inspector), `Mocks/StagePane` (a plot's hover, box and cell click), `Viewer/Command menu` (the mock retired) (families at their group).
 **Precedent**: the productivity apps above for the inspector-beside-outline, Blender for handles.

@@ -156,6 +156,23 @@ describe('Toolbar: the toolbar pattern', () => {
   });
 });
 
+describe('Toolbar: a caption that changes', () => {
+  it('a state caption is followed in place: the same button, its focus kept', () => {
+    const count = state('8 residues');
+    const t = mount({
+      groups: [{ id: 'g', items: [{ id: 's', icon: 'box', title: 'The selection', caption: count }] }],
+    });
+    const b = t.button('The selection');
+    b.focus();
+    expect(b.textContent).toContain('8 residues');
+    count.set('1 atom');
+    flush();
+    expect(t.button('The selection')).toBe(b);
+    expect(b.textContent).toContain('1 atom');
+    expect(document.activeElement).toBe(b);
+  });
+});
+
 describe('Toolbar: the menu button pattern', () => {
   it('↓ opens the menu at its first item; Esc closes it and the focus goes back to the button', async () => {
     const t = mount({ groups: groups() });

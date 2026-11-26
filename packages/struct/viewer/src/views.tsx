@@ -11,7 +11,7 @@
 // `views/home/`'s, Scene `views/scene/`'s, the canvas settings card `views/looks/`'s; the toolbar's buttons are the
 // shell's and the stage's own, each a command.
 
-import { derive } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { formatChord } from '@molstar/ui/commands/keys';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { GlassWordmark } from '@molstar/ui/components/logo/glass-wordmark';
@@ -24,6 +24,7 @@ import type { PlaceContribution, StructViewContext } from './spec.js';
 import { HomeView } from './views/home/home-view.js';
 import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
+import { SelectionView } from './views/selection/selection-view.js';
 import type { StructViewer } from './viewer.js';
 
 /** A panel that says what it will hold: replaced by its view lane's part (same id). */
@@ -86,7 +87,9 @@ export function DefaultParts(): PlaceContribution[] {
       id: 'core.tab.selection',
       label: 'Selection',
       icon: 'mouse-pointer-click',
-      view: standIn('Nothing is selected. Click an atom, or select by a query.'),
+      // with the selection feature (the minimal plugin has none)
+      when: (v) => new State('selection' in v.plugin.models).asReadonly,
+      view: SelectionView,
     },
     {
       place: 'rail-tab',
@@ -151,6 +154,20 @@ export function DefaultParts(): PlaceContribution[] {
       menu: levelMenu,
       badge: (v) =>
         derive(v.plugin.models.selection.granularity, (g) => Levels.find(([l]) => l === g)?.[2] ?? undefined),
+    },
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.measure',
+      label: 'Measure (M)',
+      icon: 'ruler',
+      group: 'mode',
+      command: 'measurement.start',
+      // the measure tool (plugin › Tools › Tool mode): pressed while on, a press ends it
+      pressed: (v) => derive(v.plugin.models.tool, (t) => t?.id === 'measure'),
+      run: (v) =>
+        void (v.plugin.models.tool.value?.id === 'measure'
+          ? v.run('tool.clear')
+          : v.run('tool.set', { tool: 'measure' })),
     },
     {
       place: 'canvas-toolbar',

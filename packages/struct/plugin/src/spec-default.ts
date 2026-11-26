@@ -26,6 +26,7 @@ import { Hover } from './features/hover/index.js';
 import { Keys } from './features/keys/index.js';
 import { Measurement } from './features/measurement/index.js';
 import { Selection } from './features/selection/index.js';
+import { Tools } from './features/tools/index.js';
 import { QueryLanguages } from './selection/languages.js';
 import { Snapshots } from './features/snapshots/index.js';
 import { Audio } from './features/audio/index.js';
@@ -61,6 +62,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       QueryLanguages,
       Selection,
       Focus,
+      Tools,
       Measurement,
       Session,
       Snapshots,
