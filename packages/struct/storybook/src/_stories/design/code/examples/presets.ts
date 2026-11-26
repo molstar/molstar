@@ -5,11 +5,17 @@
  */
 
 // The the presets design's code mocks: a pure preset, applying it headless, a dry run of what a preset would change, a
-// load with presets and the auto rule's numbers set by the host. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
+// load with presets and the auto rule's numbers set by the host. Imports are the package's entries; `../api/index.js` holds only the viewer.
 
-import { createStructPlugin, type StructPlugin } from '@molstar/struct-plugin';
+import {
+  createStructPlugin,
+  type StructPlugin,
+  CommonPresetParams,
+  component,
+  repr,
+  type StructPreset,
+} from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { CommonPresetParams, component, repr, type StructPreset } from '@molstar/struct-plugin/features/look/presets';
 
 // A feature's preset, pure.
 export const PolymerAndLigand: StructPreset<typeof CommonPresetParams> = {

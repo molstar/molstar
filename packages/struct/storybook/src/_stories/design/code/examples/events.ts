@@ -5,7 +5,7 @@
  */
 
 // The the events design's code mocks: a host's tooltip and panel, bindings replaced then listened to, an audit log,
-// another view synced through states. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
+// another view synced through states. Imports are the package's entries; `../api/index.js` holds only the viewer.
 
 import { filter } from '@molstar/core/reactive';
 import { createStructPlugin, type StructPlugin, type Target } from '@molstar/struct-plugin';

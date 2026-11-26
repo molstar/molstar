@@ -5,11 +5,11 @@
  */
 
 // The the selection design's code mocks: text and data as one target, a named selection, an event's target passed back,
-// Loci from the `loci` entry. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
+// Loci from the `loci` entry. Imports are the package's entries; `../api/index.js` holds only the viewer.
 
 import { type StructPlugin, type StructPluginSpec, type Target, MinimalStructPluginSpec } from '@molstar/struct-plugin';
 import { QueryLanguages } from '@molstar/struct-plugin/default';
-import { toLoci } from '../api/index.js';
+import { toLoci } from '@molstar/struct-plugin/loci';
 
 export async function exampleSelection(plugin: StructPlugin) {
   // Text and data are the same target.
@@ -24,7 +24,7 @@ export async function exampleSelection(plugin: StructPlugin) {
   // A host passes an event's target straight back.
   plugin.on('click', (e) => e.target && plugin.commands.run('focus.set', { target: e.target, frame: true }));
 
-  // Loci for a host that speaks @molstar/model.
+  // Loci for a host that speaks @molstar/model: one per structure the target selects atoms in.
   const loci = toLoci(plugin, plugin.targets.resolve(t1));
   return { r, loci };
 }

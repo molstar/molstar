@@ -5,18 +5,19 @@
  */
 
 // The the session design's code mocks: save and open, a headless v5 translation, an extension's translator, snapshots.
-// Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
+// Imports are the package's entries; `../api/index.js` holds only the viewer.
 
 import {
   type StructPluginSpec,
   createStructPlugin,
   type StructExtension,
   type StructPlugin,
+  type SessionKind,
+  type V5Translator,
+  type LinkCommand,
 } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { type SessionKind, type V5Translator } from '@molstar/struct-plugin/session/types';
-import { type LinkCommand } from '@molstar/struct-plugin/features/snapshots/index';
-import { sessionCodecs, translateV5 } from '@molstar/struct-plugin/session/io';
+import { sessionCodecs, translateV5 } from '@molstar/struct-plugin/session-io';
 
 declare const text: string;
 declare const composition: { v5Translators: readonly V5Translator[] };

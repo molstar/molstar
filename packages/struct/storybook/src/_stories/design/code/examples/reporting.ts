@@ -5,7 +5,7 @@
  */
 
 // The the reporting design's code mocks: a host cancels a long load; a host routes errors to its own reporting.
-// Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
+// Imports are the package's entries; `../api/index.js` holds only the viewer.
 
 import { filter } from '@molstar/core/reactive';
 import type { Task } from '@molstar/core/task';
