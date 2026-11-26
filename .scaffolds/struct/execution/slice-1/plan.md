@@ -323,3 +323,4 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
 - 2026-11-26, GATE 2 decided as recommended overnight ([gate-2.md](gate-2.md); the author's "run the loop to the finalize step"): stage B's amendments accepted (G2-1); engine and ui asks to slice-2 (G2-2, G2-3).
 - 2026-11-26, the author (GATE 3's play): MolViewSpec's button links, and a playback bar to scrub a snapshot animation in `@molstar/ui`, iterated on its look and place: MDLINKS, SCRUB before FINALIZE.
 - 2026-11-26, the author: MolViewSpec stories look different in Struct\* (sizes, no surfaces, MOTM1's colors and background): the runtime's registry registered (`f49d11185`); MVSPARITY before FINALIZE.
+- 2026-11-26, the author: MolViewSpec audio unsupported (AUDIO); a label's click does nothing (MVSPARITY's item 4); a step's title repeating its description's first heading (SCRUB's fix round: one of them shown).
