@@ -75,7 +75,13 @@ const resultsAndEffect: ConformanceCheck = async ({ plugin, command, args }) => 
   const changed = documentOf(plugin) !== before;
   const stepped = plugin.models.history.steps.value.length !== steps;
   const effect = command.effect;
-  if (effect !== 'commit' && effect !== 'history' && changed) out.push(`a ${effect} run changed the document`);
+  if (effect === 'view' && changed && stepped) {
+    // a view run may queue a commit (the measure tool's finishing pick): its change is that commit's own step, so
+    // undoing the steps it added restores the document (plugin › Commands › Conformance)
+    for (let n = plugin.models.history.steps.value.length - steps; n > 0; n--)
+      await plugin.commands.run('history.undo');
+    if (documentOf(plugin) !== before) out.push('a view run changed the document outside the steps it queued');
+  } else if (effect !== 'commit' && effect !== 'history' && changed) out.push(`a ${effect} run changed the document`);
   if (effect === 'commit' && r.ok && r.result.changed === false && (stepped || changed))
     out.push('`changed: false` but it changed the document or added a step');
   if (effect === 'commit' && r.ok && changed && !stepped) out.push('it changed the document but added no step');

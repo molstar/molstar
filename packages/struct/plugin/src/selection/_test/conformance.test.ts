@@ -72,8 +72,8 @@ describe('the selection conformance', () => {
       'measurement.list': {},
       'measurement.set-options': { values: { distanceUnitLabel: 'nm' } },
       'measurement.add': { kind: 'distance', targets: ['A:5.CA', 'A:6.CA'] },
-      // a pick short of complete: the last one runs `measurement.add` (its own commit run and step, tested apart)
-      'measurement.start': { kind: 'angle', from: 'A:7.CA' },
+      // the pick completes it: a view run that queues `measurement.add` (its own step, undone by the suite)
+      'measurement.start': { kind: 'distance', from: 'A:7.CA' },
       'measurement.pick': { target: 'A:8.CA' },
       'measurement.cancel': {},
     };

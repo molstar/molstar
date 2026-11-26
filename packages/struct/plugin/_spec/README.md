@@ -412,14 +412,22 @@ and runs the same command. **Probes**: `src/_test/api-types.ts`, in the package'
 `@ts-expect-error` per typed path; `tsc -b` fails when a probe's line compiles. Every lane that adds typed commands adds
 its probes.
 
+### Lazy
+
+`lazyCommands(stubs, load)` (`commands/lazy.ts`): a feature keeps a command's stub (id, title, effect, params, the cheap
+`when` and `check`) and its code in a chunk loaded at the first run (`lazyChunk`: a failed load is
+`struct.data.chunk-failed`, tried again next run). `representation.hide`/`show`, `scene.pick` and `camera.save-view` are
+lazy in their minimal features. Why: the minimal bundle carries their stubs only.
+
 ### Conformance
 
 `checkConformance(plugin, { cases, skip, checks })` runs every registered command through `ConformanceChecks`: an
 unknown key is `invalid` naming it (EC-246); `describe` and a run agree; a run returns an outcome and never throws; the
-effect matches what changed (the document compared by value: the engine's tree as JSON and each level's checkpoint); a
-`commit` that changed something is one step and its undo restores the document; `changed: false` adds no step (EC-9); a
-failed commit leaves nothing. A lane's checks join `ConformanceChecks` at its merge; every lane's commands enter the
-suite through the default composition.
+effect matches what changed (the document compared by value: the engine's tree as JSON and each level's checkpoint, so a
+level's value is plain data); a `view` run that queued a commit (the measure tool's finishing pick) passes when undoing
+the steps it added restores the document; a `commit` that changed something is one step and its undo restores the
+document; `changed: false` adds no step (EC-9); a failed commit leaves nothing. A lane's checks join `ConformanceChecks`
+at its merge; every lane's commands enter the suite through the default composition.
 
 ### Results
 
@@ -1169,13 +1177,14 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
   `@<structure>/entities/<entity>[/<chain>]`) or any target from every component of the structure, kept on the structure
   cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes back when
   shown. An Entities row's `visible` says whether it is hidden.
-- **Hide and show** (`representation.hide`, `representation.show`, `features/representation/hide.ts`; composed by the
-  `selection` feature, so the minimal spec has neither: the selection bar's): hide adds a transparency layer of 1 over
-  the target (the looks' `representation.add-layer`; live parts read now, a form only the target reader compiles held
-  compiled as an `expression`); show removes the transparency layers at the target's place, and over a part of a wider
-  hide adds a `clear` one. One step each (a group of the layer commands); hidden again or nothing hiding it is
-  `changed: false`; a target that selects nothing is `struct.target.not-found`. Why layers: hide then show restores the
-  same look, and a hide never splits a component.
+- **Hide and show** (`representation.hide`, `representation.show`: the representation feature's lazy commands, their
+  code `hide.ts`): hide adds a transparency layer of 1 over the target (the looks' `representation.add-layer`; live
+  parts read now, held compiled as a one-part union `expression`: a place of its own, so it never replaces a person's
+  transparency layer); only layers at 1 (and a show's `clear`) count as hides. Show removes the hides at the target's
+  place, and where a wider hide covers the target (their atoms meet) adds a `clear` one; else `Nothing hides it`, no
+  step. One step each (a group of the layer commands: a lane run never runs another directly); a target that selects
+  nothing is `struct.target.not-found`. Why layers: hide then show restores the same look, a hide never splits a
+  component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye.
@@ -1403,11 +1412,12 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
 
 ### Pick
 
-`scene.pick { point | ray, granularity?, view? }` (`features/scene/pick.ts`, composed by the `hover` feature: the
-labels' owner; a `read`, safe, unrecorded): what is under a point (CSS px from the view's top-left) or along a ray, read
-through the attached canvas's pick pass (`asyncIdentify`, every backend), as exact atoms at the level
-(`config.interaction.granularity.hover` by default), its label as text and where it hit; `null` for empty space, a shape
-or a volume, and for what a hidden representation still holds in the pick buffer. Exactly one of `point` and `ray`
+`scene.pick { point | ray, granularity?, view? }` (the scene feature's lazy command, its code `pick.ts`; a `read`, safe,
+unrecorded; the label the hover's registry's when composed, else empty): what is under a point (CSS px from the view's
+top-left) or along a ray, read through the attached canvas's pick pass (`asyncIdentify`, every backend), as exact atoms
+at the level (`config.interaction.granularity.hover` by default), its label as text and where it hit; `null` for empty
+space, a shape or a volume, for what a hidden representation still holds in the pick buffer, and for atoms its
+transparency layers make fully transparent (a hide; the last layer over them wins). Exactly one of `point` and `ray`
 (`invalid`); no view `blocked` (`struct.view.none`); another view `struct.view.not-found`. Why a command: a view's own
 pick (the measure tool's, a plot's) and a host's ask the same pass the pointer does, headless in a test.
 
