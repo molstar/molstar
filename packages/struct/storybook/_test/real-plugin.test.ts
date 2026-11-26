@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Asset } from '@molstar/core/util/assets';
 import type { ReadOrigin } from '@molstar/struct-plugin/security/codes';
 import { judgeRead } from '@molstar/struct-plugin/security/policy';
@@ -18,6 +18,7 @@ import {
   createRealPlugin,
   followLink,
   storyPolicyDefaults,
+  storySettle,
   type RealPlugin,
 } from '../src/_stories/support/real-plugin.js';
 
@@ -46,6 +47,17 @@ describe('the real plugin of the stories', () => {
     const runs = real.surface.runs.value.slice(start).filter((r) => r.id === 'data.load-url');
     expect(runs.map((r) => (r.args as { url: string }).url)).toEqual(FixtureNames.map(fixtureLocation));
     expect(runs.every((r) => r.ok && r.origin === 'host')).toBe(true);
+  });
+
+  it("the story's settle (the layout check's wait) waits for a load it did not start, then reports quiet", async () => {
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 0));
+    expect((globalThis as { __molstarStorySettle?: unknown }).__molstarStorySettle).toBe(storySettle);
+    const before = real.surface.runs.value.length;
+    const load = real.loadFixture(FixtureNames[0]);
+    expect(await storySettle()).toBe(true);
+    // the load ran to its end within the settle
+    expect(real.surface.runs.value.slice(before).map((r) => r.id)).toContain('data.load-url');
+    expect(await load).toEqual({ ok: true });
   });
 
   it('refuses what is not a fixture or a listed host: the network is never reached', async () => {

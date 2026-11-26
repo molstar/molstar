@@ -176,21 +176,55 @@ export interface RealPlugin {
 
 const MaxRuns = 100;
 
+/** The live stories' plugins, and how many are being made (the layout check's wait, `storySettle`). */
+const livePlugins = new Set<StructPlugin>();
+let makingPlugins = 0;
+let pluginRuns = 0;
+
+const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+/**
+ * A story's own settle, for the layout check (viewer › Visual language › Layout): every plugin being made is made, every
+ * live plugin settled (`plugin.settle()`: its tasks, the engine), then two frames for the views to draw; again while a
+ * round ran a command (a story's own steps after its load: a menu opened, a view shown), at most `rounds` times.
+ * Resolves `true` when a round ran nothing.
+ */
+export async function storySettle(rounds = 20): Promise<boolean> {
+  for (let i = 0; i < rounds; i++) {
+    const before = pluginRuns;
+    while (makingPlugins > 0) await frame();
+    await Promise.all([...livePlugins].map((p) => p.settle()));
+    await frame();
+    await frame();
+    if (pluginRuns === before && makingPlugins === 0) return true;
+  }
+  return false;
+}
+(globalThis as { __molstarStorySettle?: typeof storySettle }).__molstarStorySettle = storySettle;
+
 export async function createRealPlugin(options: RealPluginOptions = {}): Promise<RealPlugin> {
   const base = DefaultStructPluginSpec();
   const spec: StructPluginSpec = {
     ...(options.spec ? options.spec(base) : base),
     config: storySecurity(options.hosts),
   };
-  const plugin = await createStructPlugin(spec, {
-    assets: options.assets ?? servedAssets,
-    clock: options.clock ?? frameClock(),
-    ...(options.media || options.stage ? { media: options.media ?? domMediaPort() } : {}),
-  });
+  makingPlugins++;
+  let plugin: StructPlugin;
+  try {
+    plugin = await createStructPlugin(spec, {
+      assets: options.assets ?? servedAssets,
+      clock: options.clock ?? frameClock(),
+      ...(options.media || options.stage ? { media: options.media ?? domMediaPort() } : {}),
+    });
+  } finally {
+    makingPlugins--;
+  }
+  livePlugins.add(plugin);
   const runs = new State<readonly RealRun[]>([]);
   let seq = 0;
   const heard = plugin.events.command.subscribe((e) => {
     const r = e.result;
+    pluginRuns++;
     runs.set(
       [
         ...runs.value,
@@ -210,6 +244,7 @@ export async function createRealPlugin(options: RealPluginOptions = {}): Promise
     if (options.stage) view = await plugin.attachCanvas(domCanvasHost(options.stage));
   } catch (e) {
     heard.unsubscribe();
+    livePlugins.delete(plugin);
     await plugin.dispose();
     throw e;
   }
@@ -230,6 +265,7 @@ export async function createRealPlugin(options: RealPluginOptions = {}): Promise
     },
     async dispose() {
       heard.unsubscribe();
+      livePlugins.delete(plugin);
       await plugin.dispose();
     },
   };
