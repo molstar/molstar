@@ -376,4 +376,21 @@ export async function eventProbes(plugin: StructPlugin) {
   // @ts-expect-error: the source is a structure, a SeqViewSpec or none
   const wrong: 'mvs' | undefined = plugin.models.sequence.source.value;
   void wrong;
+  // the tools (plugin › Tools): shapes, clipping
+  // @ts-expect-error: `shape.transform` needs its matrix
+  await plugin.api.shape.transform({ ref: 'a' });
+  // @ts-expect-error: a matrix is a Mat4, not text
+  await plugin.api.shape.transform({ ref: 'a', matrix: 'identity' });
+  // @ts-expect-error: `shape.set-visibility` needs `visible`
+  await plugin.api.shape.setVisibility({ ref: 'a' });
+  const cut = await plugin.api.clipping.add({ target: 'ligand', params: { shape: 'sphere', size: 8 } });
+  if (cut.ok) void cut.value?.ref.length;
+  // @ts-expect-error: a cut's shape is one of the engine's
+  await plugin.api.clipping.add({ params: { shape: 'torus' } });
+  // @ts-expect-error: `clipping.update` names its cut
+  await plugin.api.clipping.update({ params: { invert: true } });
+  // @ts-expect-error: `clipping.keep-whole` says on or off
+  await plugin.api.clipping.keepWhole({ ref: 'clip-a' });
+  const cuts = await plugin.api.clipping.list();
+  if (cuts.ok) void cuts.value?.[0].representations;
 }

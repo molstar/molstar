@@ -32,6 +32,9 @@ import { DataLoads } from './features/data-loads/index.js';
 import { Trajectory } from './features/trajectory/index.js';
 import { Mvs } from './features/mvs/index.js';
 import { Sequence } from './features/sequence/index.js';
+// the tools' features (shapes, clipping, move, superposition, the state tree)
+import { Clipping } from './features/clipping/index.js';
+import { Shape } from './features/shape/index.js';
 import type { StructPluginSpec } from './spec.js';
 
 /** Everything built in. The areas' features join this list at their merges. */
@@ -62,6 +65,8 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Sequence,
       Hover,
       Keys,
+      Shape,
+      Clipping,
     ],
     extensions: [],
   };
@@ -71,3 +76,4 @@ export { MinimalStructPluginSpec } from './spec-minimal.js';
 export { Core, Focus, Hover, Keys, Measurement, QueryLanguages, Security, Selection, Settings };
 export { DataLoads, Mvs, Trajectory };
 export { Sequence };
+export { Clipping, Shape };

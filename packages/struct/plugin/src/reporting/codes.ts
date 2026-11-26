@@ -984,6 +984,40 @@ export const CommandSurfaceCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The tools' areas: shapes, clipping, move, superposition, the state tree (plugin › Tools). */
+export const ToolsCodes = {
+  'struct.shape.not-movable': {
+    class: 'invalid',
+    message: '"{label}" cannot be moved: it has no provider of its own',
+    when: '`shape.transform` or `shape.reset-transform` of a shape with no provider (a unit cell)',
+  },
+  'struct.shape.no-param': {
+    class: 'invalid',
+    message: '"{label}" has no param "{param}"',
+    when: '`shape.update` of a param the representation does not have',
+  },
+  'struct.clipping.not-found': {
+    class: 'invalid',
+    message: 'No cut "{ref}"',
+    when: 'a `clipping.*` command of a cut that is not there (the cuts listed in the data)',
+  },
+  'struct.clipping.no-representation': {
+    class: 'invalid',
+    message: '"{ref}" is not a representation that can be cut',
+    when: '`clipping.add` with nothing to cut, or a representation that has no clip',
+  },
+  'struct.clipping.no-shape': {
+    class: 'invalid',
+    message: 'No cut shape "{shape}"',
+    when: '`clipping.add` or `.update` of a shape that is not plane, sphere, cube, cylinder or infiniteCone',
+  },
+  'struct.clipping.cannot-keep': {
+    class: 'failed',
+    message: 'Only a cut among the first six keeps atoms whole',
+    when: '`clipping.keep-whole` of a cut past the engine\'s six clipping groups',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -1002,6 +1036,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...DataCodes,
   ...InteractionCodes,
   ...CommandSurfaceCodes,
+  ...ToolsCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */
