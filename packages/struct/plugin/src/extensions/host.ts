@@ -293,7 +293,8 @@ export class ExtensionHost implements StructExtensions {
     };
     // what it declares is checked before anything changes; its commands once made
     if (lazy) mismatch(stubProblem(lazy.stub!, ext));
-    const undo: Undo[] = [];
+    // last of all: the format list read again once the engine's readers it registered are gone
+    const undo: Undo[] = [() => formatsOf(p.config)?.refresh()];
     try {
       const ctx = p.context(ext);
       await this.#hook(ext, undo, true);

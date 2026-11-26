@@ -111,7 +111,8 @@ export function standIn(log: StandLog, options: StandOptions = {}): StructExtens
     category: 'Miscellaneous',
     stringExtensions: ['stand'],
     async parse(_plugin, data) {
-      log.parsed.push(String((data.cell?.obj?.data as string | undefined) ?? ''));
+      const d = data.cell?.obj?.data as string | Uint8Array | undefined;
+      log.parsed.push(d instanceof Uint8Array ? new TextDecoder().decode(d) : String(d ?? ''));
       return {};
     },
   };
