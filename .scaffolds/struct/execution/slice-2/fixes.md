@@ -25,12 +25,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   feature (Prism's move; v5's transform). Owner: MOVE (after CLIPPING, reusing its gizmo binding). Done when: Prism's
   handles and section, v5's transform params, Reset, Move… in Scene's rows; tests; looked at in the pane.
 
-- **Download density: no default id, and the download fails** (the author, 2026-11-26, two screenshots: Id empty;
-  with `1tqn`, an error naming `https://www.ebi.ac.uk/pdbe/densitie…`). Causes (the orchestrator, in the pane): the
-  well has no v5 example id; the stories run the plugin under `embeddedSecurityDefaults`, refusing `www.ebi.ac.uk`
-  before any request, with no way to allow it. Kind: bug and fidelity. Owner: QA-FIDELITY. Done when: v5's defaults
-  and URLs compared by a table test, each action run end to end on recorded fetches, the stories on the app's policy,
-  a refused host offering Allow once; looked at in the app with live data.
 - **Show as's strip cuts its options** (the author, 2026-11-26: "show as also broken. seems like we need better rules
   for these in general"). Kind: look (rules). Owner: QA-LAYOUT. Done when: the layout rules in the visual-language
   spec, a Chrome check over every story at two widths and both themes, its findings fixed in shared patterns.
@@ -57,6 +51,15 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   in 3D…"), Words' rule (a button names what happens next), the viewer's labels swept.
 
 ## Fixed
+
+QA-FIDELITY (`710961cd3`):
+
+- **Download density: no default id, and the download fails** (the author, 2026-11-26, two screenshots: Id empty;
+  with `1tqn`, an error naming `https://www.ebi.ac.uk/pdbe/densitie…`). Causes (the orchestrator, in the pane): the
+  well has no v5 example id; the stories run the plugin under `embeddedSecurityDefaults`, refusing `www.ebi.ac.uk`
+  before any request, with no way to allow it. Kind: bug and fidelity. Owner: QA-FIDELITY. Done when: v5's defaults
+  and URLs compared by a table test, each action run end to end on recorded fetches, the stories on the app's policy,
+  a refused host offering Allow once; looked at in the app with live data.
 
 LAYERS (`55e374283`):
 

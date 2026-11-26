@@ -1609,3 +1609,11 @@ only for the minimal spec (Struct\* slice-1, G-6).
 `InputObserver` gained the required member `clickSlop` (pointer, touch and XR, defaults 4 / 4 / 20 px, the click rule
 in `isClickMove`). An implementation of the interface outside `InputObserver.create` and `fromElement` adds it. Why: the
 click slop is a setting a host configures (Struct\* slice-2, ENGINE2).
+
+## Struct\*'s embedded read policy reads any public host
+
+`embeddedSecurityDefaults()` in a browser now lets `url`, `file` and `link` origins read any public host (before: the
+page's own host); the private network stays refused for them, and Node keeps its strict defaults (a plugin created
+without a `document` defaults to `node`). An embedding that wants a list passes `{ hosts }` or `{ page }`. Why: the
+author, "allow things by default, and leave options for people who care about these" (Struct\* slice-2, QA-FIDELITY).
+

@@ -12,7 +12,7 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 2 lanes at once, a review the short third (loop.md). Resumed after a pause.
 
-1. The quality pass (the author, 2026-11-26): LOOKS and LAYERS merged; QA-FIDELITY and QA-LAYOUT running; new feature lanes wait. After, each to its owner (loop.md › Lanes reuse their owner's
+1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; QA-LAYOUT running, FOCUS (SCENE's agent) beside it; new feature lanes wait. After, each to its owner (loop.md › Lanes reuse their owner's
    context): FOCUS to SCENE; CLIPPING (with the tool chip) then MOVE to SELECTION; SUPERPOSE to LAYERS; SINGLE to
    SHELL; HIST-LOG to CMDS; SETTINGS to LOOKS. Agent ids: SCENE ac83607beb11e1b09, SELECTION a0e6d6200f19f508b,
    LAYERS a2f0d4bf14e637c63, SHELL a7a4418ff128ea5e7, CMDS a917ecb8e6270fc42, LOOKS a880d1bdcdf5708b8.
