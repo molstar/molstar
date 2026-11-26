@@ -85,13 +85,14 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
       },
     );
 
-  /** One atom a point names (in one structure). */
-  const atom = (kind: string, n: number, input: TargetInput): StructureElement.Loci => {
+  /**
+   * One point a target names (in one structure): an atom, or a part (a residue, a chain) the measurement takes at its
+   * center, as the engine's measurement manager does for any loci.
+   */
+  const atom = (input: TargetInput): StructureElement.Loci => {
     const r = targets.resolveLoci(input, { single: true });
     if (isEmptyResolution(r)) notFound(targets, r);
-    const loci = [...r.loci.values()].find((l) => !StructureElement.Loci.isEmpty(l))!;
-    if (StructureElement.Loci.size(loci) !== 1) throw needs(kind, n);
-    return loci;
+    return [...r.loci.values()].find((l) => !StructureElement.Loci.isEmpty(l))!;
   };
 
   /** The points given, else the last atoms added to the selection, in order (F-MEAS-1). */
@@ -104,12 +105,12 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
     if (names.some((k) => args[k] !== undefined)) {
       return names.map((k) => {
         if (args[k] === undefined) throw needs(kind, n);
-        return atom(kind, n, args[k]!);
+        return atom(args[k]!);
       });
     }
     const added = ctx.models.selection?.additionLoci() ?? [];
     const last = added.slice(-n).map((a) => a.loci);
-    if (last.length === n && last.every((l) => StructureElement.Loci.size(l) === 1)) return last;
+    if (last.length === n) return last;
     if (config.selection.measureFrom === 'additions-or-range' && kind === 'distance') {
       // a range's first and last atoms
       const parts = ctx.models.selection ? [...ctx.models.selection.parts.value.values()] : [];
