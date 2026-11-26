@@ -430,8 +430,9 @@ empty), Hide legends or Show legends (`view.legends`), Screenshot (the export ca
   each table at most 12 items then "… n more", a gradient a ramp; `viewerSpec.legends.show` is the default and the
   person's `view.legends` (the command menu's View group, the canvas menu's Hide legends) is kept over it in the
   settings' `layout.legends`. A legend folds to its title (the ui Legend's own: its title a button), the fold kept per
-  theme while the corner lives, so a theme applied again stays folded. The list is compared by value: the engine's data
-  changing without the colors draws nothing again. Only a legend's title there takes the pointer.
+  theme for the plugin's life (`legendFold`, shared with the theme help; never saved), so a theme applied again stays
+  folded. The list is compared by value: the engine's data changing without the colors draws nothing again. Only a
+  legend's title there takes the pointer.
 
 ### Canvas settings
 
