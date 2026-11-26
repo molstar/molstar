@@ -884,6 +884,26 @@ export const DataCodes = {
     message: 'Not a MolViewSpec: {message}',
     when: '`data.load-mvs` of data that is not MolViewSpec JSON, or a document whose snapshot fails validation (EC-58)',
   },
+  'struct.svs.invalid': {
+    class: 'failed',
+    message: 'Not a SeqViewSpec: {message}',
+    when: '`data.load-svs` of data that is neither a SeqViewSpec tree nor a readable `.seqx` archive (F-LOAD-8)',
+  },
+  'struct.svs.issue': {
+    class: 'issue',
+    message: '{code}: {message}',
+    when: "a loaded SeqViewSpec's own issue (Seq*'s code and message), an issue of the load (F-LOAD-8)",
+  },
+  'struct.sequence.unlinked': {
+    class: 'issue',
+    message: 'No loaded structure matches {names}: linked when one loads',
+    when: 'a SeqViewSpec whose complexes match no loaded structure by entry id and chains (EC-59)',
+  },
+  'struct.sequence.edit-refused': {
+    class: 'failed',
+    message: 'The sequence edit was not made: {message}',
+    when: "a Seq* edit refused by Seq* (its step restored) or by the plugin's runner (the history busy)",
+  },
   'struct.trajectory.no-frame': {
     class: 'failed',
     message: '{label} has no frame {frame}',
@@ -989,6 +1009,45 @@ export const VolumeCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The command menu, keys and tasks (plugin › Commands › Menu, plugin › Keys, plugin › Reporting › Tasks). */
+export const CommandSurfaceCodes = {
+  'struct.compose.duplicate-format': {
+    class: 'error',
+    message: 'The field format "{name}" is given by "{a}" and "{b}"',
+    when: "creation, or a lazy part's load: a field format named twice",
+  },
+  'struct.menu.prefix-taken': {
+    class: 'issue',
+    message: 'The menu prefix "{char}" of "{owner}" is left out: "{by}" has it',
+    when: "a menu model: a prefix's char already taken",
+  },
+  'struct.menu.prefix-failed': {
+    class: 'issue',
+    message: 'The menu prefixes of "{owner}" failed: {message}',
+    when: "a menu model: a part's `menu.prefixes` threw",
+  },
+  'struct.keys.missing-command': {
+    class: 'issue',
+    message: 'Keys skipped, their commands not composed: {keys}',
+    when: "a host's or a person's key to a command not composed (EC-390)",
+  },
+  'struct.keys.invalid': {
+    class: 'issue',
+    message: 'Keys skipped, not keys: {keys}',
+    when: 'a keys table entry that reads as no key',
+  },
+  'struct.task.aborted': {
+    class: 'aborted',
+    message: 'The task "{label}" was cancelled',
+    when: '`plugin.runTask` aborted: its promise rejects, never logged',
+  },
+  'struct.task.failed': {
+    class: 'issue',
+    message: 'The task "{label}" failed: {message}',
+    when: "`plugin.runTask`'s work threw: logged, its promise rejects",
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** Every code: the areas' tables (each lane adds its own at its merge). */
 export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...ComposeCodes,
@@ -1007,6 +1066,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...DataCodes,
   ...InteractionCodes,
   ...VolumeCodes,
+  ...CommandSurfaceCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `20b8feffa`
+Branch: `struct-viewer`   Head: `ec4c55cfb`
 
 ## Where it stands
 
@@ -15,8 +15,9 @@ recommended (listed in `gaps.md`), GATE 3 deferred, FINALIZE prepared for the au
 plan), not closed.
 
 Running (started 2026-11-25):
-- CMD (`struct/cmd`, strong): started after DATA's merge.
-- SEQ (`struct/seq`, strong): started after CANVAS's merge (`@molstar/seqx-viewer` added to the plugin first).
+- VOLPART (`struct/volpart`, strong, worktree `.claude/worktrees/volpart` made and installed by the orchestrator): particle tests by file, 4 GB heap, one worker.
+
+Lanes' own worktrees come without `node_modules`: the orchestrator makes the worktree and installs before a lane starts.
 
 Test runs: only the touched folders, particle and Prism tests excluded (the author, 2026-11-25). Dawn is in
 `.cache/native` (WebGPU on Metal); native GL is left to CI.

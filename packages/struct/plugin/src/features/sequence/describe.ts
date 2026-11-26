@@ -1,0 +1,262 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The structure adapter's tables (plugin › Sequence, Link): a structure described to Seq* (its polymer chains as units
+// of one complex over their entities' sequences), and the table from Seq*'s units and positions to the engine's units
+// and elements, joined once per structure and looked up per message. Positions follow the convention every Seq*
+// structure description uses: a unit's position `i` is `label_seq_id` `start + i + 1` of its chain.
+
+import { OrderedSet, Segmentation, SortedArray } from '@molstar/core/data/int';
+import type { Node } from '@molstar/core/repr/tree';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { Unit } from '@molstar/model/model/structure/structure/unit';
+import { Sequence } from '@molstar/model/model/sequence';
+import { createSeqSpec, type Location, location, type StructureFacts } from '@molstar/seqx-viewer/headless';
+
+/** The complex a described structure is, in the spec `describeStructure` makes. */
+export const DescribedComplex = '/data/structure';
+
+const alphabetOf = (s: Sequence): 'protein' | 'dna' | 'rna' =>
+  s.kind === Sequence.Kind.DNA ? 'dna' : s.kind === Sequence.Kind.RNA ? 'rna' : 'protein';
+
+const chainOf = (u: Unit.Atomic) => u.model.atomicHierarchy.chains.label_asym_id.value(u.chainIndex[u.elements[0]]);
+const authChainOf = (u: Unit.Atomic) => u.model.atomicHierarchy.chains.auth_asym_id.value(u.chainIndex[u.elements[0]]);
+const entityOf = (u: Unit.Atomic) => u.model.atomicHierarchy.index.getEntityFromChain(u.chainIndex[u.elements[0]]);
+
+/** The polymer units of a structure: atomic units whose entity is a polymer with a sequence, in the structure's order. */
+function polymerUnits(structure: Structure): Unit.Atomic[] {
+  const out: Unit.Atomic[] = [];
+  for (const u of structure.units) {
+    if (!Unit.isAtomic(u) || !u.elements.length) continue;
+    const e = entityOf(u);
+    if (u.model.entities.data.type.value(e) !== 'polymer' || !u.model.sequence.byEntityKey[e]) continue;
+    out.push(u);
+  }
+  return out;
+}
+
+/**
+ * A structure as a SeqViewSpec: each polymer entity a sequence (position `p` its `label_seq_id` `p + 1`, an id the
+ * sequence lacks an `X`), each polymer chain a unit of the complex `structure` (its chain, its author chain, its
+ * operator when the chain has several copies, its observed runs), and a view of the complex with its letters.
+ */
+export function describeStructure(structure: Structure, name: string): Node {
+  const b = createSeqSpec({ title: name });
+  const units = polymerUnits(structure);
+  const copies = new Map<string, number>();
+  for (const u of units) copies.set(chainOf(u), (copies.get(chainOf(u)) ?? 0) + 1);
+  const entities = new Map<number, ReturnType<typeof b.data.sequence>>();
+  for (const u of units) {
+    const e = entityOf(u);
+    if (entities.has(e)) continue;
+    const seq = u.model.sequence.byEntityKey[e].sequence;
+    let max = 0;
+    for (let i = 0; i < seq.length; i++) max = Math.max(max, seq.seqId.value(i));
+    const letters = new Array<string>(max).fill('X');
+    for (let i = 0; i < seq.length; i++) {
+      const id = seq.seqId.value(i);
+      if (id >= 1) letters[id - 1] = seq.code.value(i) || 'X';
+    }
+    entities.set(e, b.data.sequence(`e${e}`, { alphabet: alphabetOf(seq), letters: letters.join('') }));
+  }
+  const complex = b.data.complex('structure', { name }, (c) => {
+    units.forEach((u, i) => {
+      const chain = chainOf(u);
+      const observed = observedRuns(u);
+      c.unit(`u${i}`, {
+        of: entities.get(entityOf(u))!,
+        chain,
+        auth_chain: authChainOf(u),
+        label: chain,
+        ...((copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
+        observed: { start: observed.start, end: observed.end },
+      });
+    });
+  });
+  b.views.view('main', (v) =>
+    v.section('structure', { of: complex }, (s) => s.track('letters').layer('letters', { type: 'letters' })),
+  );
+  return b.build();
+}
+
+/** A chain's modeled residues as runs on its sequence's positions (`label_seq_id - 1`), merged where they touch. */
+function observedRuns(u: Unit.Atomic): { start: number[]; end: number[] } {
+  const seqIds = u.model.atomicHierarchy.residues.label_seq_id;
+  const start: number[] = [];
+  const end: number[] = [];
+  const it = Segmentation.transientSegments(u.model.atomicHierarchy.residueAtomSegments, u.elements);
+  while (it.hasNext) {
+    const p = seqIds.value(it.move().index) - 1;
+    if (p < 0) continue;
+    const last = end.length - 1;
+    if (last >= 0 && end[last] === p) end[last] = p + 1;
+    else if (last < 0 || p > end[last]) {
+      start.push(p);
+      end.push(p + 1);
+    }
+  }
+  return { start, end };
+}
+
+// ---- the link table ----
+
+/** A Seq* unit joined to an engine unit: per position of the Seq* unit, its elements as `[from, to)` of `unit.elements`. */
+export interface LinkedUnit {
+  readonly address: string;
+  /** Where the Seq* unit starts on its sequence: `label_seq_id` is `start + i + 1`. */
+  readonly start: number;
+  unit: Unit.Atomic;
+  readonly from: Int32Array;
+  readonly to: Int32Array;
+  /** A position's later residues apart from its first run (`[from, to, …]`): never the atoms between them. */
+  readonly more: ReadonlyMap<number, readonly number[]>;
+}
+
+/** One structure's table: built once per structure, its units rebound (never rebuilt) by a frame (F-SEQ-7). */
+export interface LinkTable {
+  structure: Structure;
+  /** By the Seq* unit's address: the engine units it stands for (one, or every copy when it names no operator). */
+  readonly byAddress: ReadonlyMap<string, readonly LinkedUnit[]>;
+  /** By the engine unit's id. */
+  readonly byUnit: ReadonlyMap<number, LinkedUnit>;
+  /** Polymer residues of the structure: what the size gate reads (`config.sequence.syncLimits.residues`). */
+  readonly residues: number;
+}
+
+/** What the tables did: built (a structure's first) and rebound (a frame), for the guards. */
+export const LinkTableCounts = { built: 0, rebound: 0 };
+
+/** Joins a complex's units (by `label_asym_id` and, when named, the operator) to the structure's units, once. */
+export function buildLinkTable(structure: Structure, facts: StructureFacts): LinkTable {
+  LinkTableCounts.built++;
+  const byAddress = new Map<string, LinkedUnit[]>();
+  const byUnit = new Map<number, LinkedUnit>();
+  const units = polymerUnits(structure);
+  for (const f of facts.units) {
+    if (f.kind !== 'polymer' || f.chain === undefined || f.length === undefined) continue;
+    for (const u of units) {
+      if (chainOf(u) !== f.chain || byUnit.has(u.id)) continue;
+      if (f.operator !== undefined && u.conformation.operator.name !== f.operator) continue;
+      const linked = joinUnit(u, f.address, f.start, f.length);
+      byUnit.set(u.id, linked);
+      const list = byAddress.get(f.address);
+      if (list) list.push(linked);
+      else byAddress.set(f.address, [linked]);
+    }
+  }
+  return { structure, byAddress, byUnit, residues: structure.polymerResidueCount };
+}
+
+function joinUnit(u: Unit.Atomic, address: string, start: number, length: number): LinkedUnit {
+  const from = new Int32Array(length).fill(-1);
+  const to = new Int32Array(length).fill(-1);
+  const more = new Map<number, number[]>();
+  const seqIds = u.model.atomicHierarchy.residues.label_seq_id;
+  const it = Segmentation.transientSegments(u.model.atomicHierarchy.residueAtomSegments, u.elements);
+  while (it.hasNext) {
+    const seg = it.move();
+    const p = seqIds.value(seg.index) - 1 - start;
+    if (p < 0 || p >= length) continue;
+    if (from[p] < 0) {
+      from[p] = seg.start;
+      to[p] = seg.end;
+    } else if (seg.start === to[p]) to[p] = seg.end;
+    else {
+      // the same position again, not next to its first run (out-of-order ids, insertion codes): its own run
+      const list = more.get(p);
+      if (list) list.push(seg.start, seg.end);
+      else more.set(p, [seg.start, seg.end]);
+    }
+  }
+  return { address, start, unit: u, from, to, more };
+}
+
+/**
+ * A new version of the table's structure (a trajectory's frame): the same units again (by id, with the same hierarchy
+ * and elements) rebind the table in place; anything else needs a new table (`false`).
+ */
+export function rebindLinkTable(table: LinkTable, structure: Structure): boolean {
+  if (table.structure === structure) return true;
+  const next = new Map<number, Unit.Atomic>();
+  for (const l of table.byUnit.values()) {
+    const u = structure.unitMap.get(l.unit.id);
+    if (
+      !u ||
+      !Unit.isAtomic(u) ||
+      u.model.atomicHierarchy !== l.unit.model.atomicHierarchy ||
+      !SortedArray.areEqual(u.elements, l.unit.elements)
+    )
+      return false;
+    next.set(u.id, u);
+  }
+  for (const l of table.byUnit.values()) l.unit = next.get(l.unit.id)!;
+  table.structure = structure;
+  LinkTableCounts.rebound++;
+  return true;
+}
+
+/** Seq*'s target (positions of units) as the engine's elements, or undefined when it reaches none. */
+export function lociOfTarget(table: LinkTable, target: Location): StructureElement.Loci | undefined {
+  const byUnit = new Map<number, number[]>();
+  for (const part of target.parts) {
+    const linked = table.byAddress.get(part.system);
+    if (!linked) continue;
+    for (const l of linked) {
+      let out = byUnit.get(l.unit.id);
+      for (let i = 0; i + 1 < part.ranges.length; i += 2) {
+        const lo = Math.max(0, part.ranges[i]);
+        const hi = Math.min(l.from.length, part.ranges[i + 1]);
+        for (let p = lo; p < hi; p++) {
+          if (l.from[p] < 0) continue;
+          out ??= [];
+          for (let k = l.from[p]; k < l.to[p]; k++) out.push(k);
+          const more = l.more.get(p);
+          if (more) for (let m = 0; m < more.length; m += 2) for (let k = more[m]; k < more[m + 1]; k++) out.push(k);
+        }
+      }
+      if (out) byUnit.set(l.unit.id, out);
+    }
+  }
+  if (!byUnit.size) return undefined;
+  const elements: { unit: Unit; indices: OrderedSet<UnitIndex> }[] = [];
+  for (const [id, list] of byUnit) {
+    const l = table.byUnit.get(id)!;
+    const sorted = SortedArray.deduplicate(SortedArray.ofUnsortedArray(list)) as unknown as SortedArray<UnitIndex>;
+    elements.push({ unit: l.unit, indices: OrderedSet.ofSortedArray(sorted) });
+  }
+  return StructureElement.Loci(table.structure, elements);
+}
+
+/** The engine's elements as Seq*'s target (whole residues on the units they are in), or null when on none. */
+export function targetOfLoci(table: LinkTable, loci: StructureElement.Loci): Location | null {
+  const parts: { system: string; ranges: number[] }[] = [];
+  for (const e of loci.elements) {
+    const l = table.byUnit.get(e.unit.id);
+    if (!l) continue;
+    const seqIds = l.unit.model.atomicHierarchy.residues.label_seq_id;
+    const residueOf = l.unit.residueIndex;
+    const ranges: number[] = [];
+    let lastResidue = -1;
+    const n = OrderedSet.size(e.indices);
+    for (let i = 0; i < n; i++) {
+      const r = residueOf[l.unit.elements[OrderedSet.getAt(e.indices, i)]];
+      if (r === lastResidue) continue;
+      lastResidue = r;
+      const p = seqIds.value(r) - 1 - l.start;
+      if (p < 0 || p >= l.from.length) continue;
+      // in order, a run grows; out of order (ids not ascending), its own range: the Location sorts and merges them
+      const last = ranges.length - 1;
+      if (last > 0 && ranges[last] === p) ranges[last] = p + 1;
+      else if (last < 0 || p < ranges[last - 1] || p > ranges[last]) ranges.push(p, p + 1);
+    }
+    if (ranges.length) parts.push({ system: l.address, ranges });
+  }
+  return parts.length
+    ? location({ parts: parts.map((p) => ({ system: p.system, ranges: Int32Array.from(p.ranges) })) })
+    : null;
+}

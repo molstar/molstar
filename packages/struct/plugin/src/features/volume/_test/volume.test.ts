@@ -12,7 +12,7 @@ import { Volume } from '../index.js';
 import { ccp4Map, MemoryAssets } from './fixtures.js';
 import { manualClock } from '../../../engine/ports.js';
 import { createStructPlugin } from '../../../plugin.js';
-import { MinimalStructPluginSpec } from '../../../spec.js';
+import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
 
 // One plugin for the file, reset by `session.clear` (plugin › Testing); maps of 8³ values made here.
 let p: StructPluginInternals;

@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testFeature } from '../../_test/fixture.js';
 import type { StructPluginInternals } from '../../plugin.js';
-import { DefaultStructPluginSpec } from '../../spec.js';
+import { DefaultStructPluginSpec } from '../../spec-default.js';
 import { testStructPlugin } from '../../testing.js';
 import { checkConformance } from '../conformance.js';
 

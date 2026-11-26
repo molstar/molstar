@@ -9,7 +9,7 @@ import { fetchData } from '@molstar/core/util/data-source';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryStorageArea, memoryStorage } from '../../persistence/storage.js';
 import { createStructPlugin, type StructPluginInternals } from '../../plugin.js';
-import { MinimalStructPluginSpec } from '../../spec.js';
+import { MinimalStructPluginSpec } from '../../spec-minimal.js';
 import { testStructPlugin } from '../../testing.js';
 
 // The security and settings features on the real plugin (the minimal composition): the read seam over the engine's
@@ -56,25 +56,25 @@ describe('the features in the minimal composition', () => {
   it('give plugin.models.hostsPrompt and plugin.models.settings', () => {
     expect(plugin.models.hostsPrompt.pending.value).toBeUndefined();
     // the canvas feature's settings are the device's area
-    expect(plugin.models.settings.ids).toEqual(['device', 'keys', 'layout', 'behaviors']);
+    expect(plugin.models.settings.ids).toEqual(['device', 'layout', 'behaviors']);
   });
 
   it('F-SEC-4, EC-284: a link runs no unsafe command: refused with its code, nothing changed', async () => {
     const r = await plugin.commands.run(
       'settings.set',
-      { area: 'keys', values: { 'history.undo': 'u' } },
+      { area: 'layout', values: { panel: 'u' } },
       {
         origin: 'link',
       },
     );
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.security.link-refused' } });
-    expect(plugin.models.settings.get('keys')).toEqual({});
+    expect(plugin.models.settings.get('layout')).toEqual({});
   });
 
   it('F-SET-2, EC-246: settings.set through the runner: invalid, with the specific code', async () => {
     const r = await plugin.commands.run('settings.set', { area: 'nope', values: {} });
     expect(r).toMatchObject({ ok: false, code: 'invalid' });
-    const s = await plugin.commands.run('settings.set', { area: 'keys', values: { 'history.undo': 3 } });
+    const s = await plugin.commands.run('settings.set', { area: 'layout', values: { panel: () => 3 } });
     expect(s).toMatchObject({ ok: false, code: 'invalid', detail: { code: 'struct.settings.invalid' } });
   });
 });
@@ -87,14 +87,14 @@ describe('F-STORE-1: options.storage and options.persistKey', () => {
     await expect(createStructPlugin(MinimalStructPluginSpec(), options)).rejects.toMatchObject({
       code: 'struct.compose.feature-failed',
     });
-    expect((await a.commands.run('settings.set', { area: 'keys', values: { 'history.undo': 'u' } })).ok).toBe(true);
+    expect((await a.commands.run('settings.set', { area: 'layout', values: { panel: 'u' } })).ok).toBe(true);
     await a.dispose();
-    expect([...area.values.keys()]).toEqual(['feature-test/keymap/v1']);
+    expect([...area.values.keys()]).toEqual(['feature-test/layout/v1']);
     const b = await createStructPlugin(MinimalStructPluginSpec(), {
       storage: memoryStorage({ area }),
       persistKey: 'feature-test',
     });
-    expect(b.models.settings.get('keys')).toEqual({ 'history.undo': 'u' });
+    expect(b.models.settings.get('layout')).toEqual({ panel: 'u' });
     await b.dispose();
   });
 });

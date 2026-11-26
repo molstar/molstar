@@ -20,6 +20,7 @@ import { type DataConfig, DataConfigDefaults } from './load/config.js';
 import { type InteractionConfig, InteractionConfigDefaults } from './events/config.js';
 import { type VolumeConfig, VolumeConfigDefaults } from './features/volume/config.js';
 import { type ParticlesConfig, ParticlesConfigDefaults } from './features/particles/config.js';
+import { type SequenceConfig, SequenceConfigDefaults } from './features/sequence/config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
 export type ConfigPatch<T> = {
@@ -66,8 +67,6 @@ export interface CoreConfig {
     /** 500,000: past it, no preview, only the result on release. */
     maxAtoms: number;
   };
-  /** The host's key layer over the commands' defaults; `null` removes a key. Default none. */
-  keybindings: Readonly<Record<string, string | readonly string[] | null>>;
   commands: {
     /** A `view`, `transient`, `read` or `output` run checked against what it changed (`struct.command.effect`). */
     checkEffects: boolean;
@@ -110,7 +109,8 @@ export type StructPluginConfig = CoreConfig &
   DataConfig &
   InteractionConfig &
   VolumeConfig &
-  ParticlesConfig;
+  ParticlesConfig &
+  SequenceConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -122,7 +122,6 @@ export function CoreConfigDefaults(): CoreConfig {
     engine: { behaviors: 'features' },
     history: { limit: 10, maxCheckpointBytes: 200_000_000, applyBudgetMs: 500 },
     preview: { maxAtoms: 500_000 },
-    keybindings: {},
     commands: { checkEffects: !isProductionMode },
     behaviors: { maxDepth: 8 },
     reporting: {
@@ -153,6 +152,7 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     data: { ...data.data, ...volume.data },
     volume: volume.volume,
     ...ParticlesConfigDefaults(),
+    ...SequenceConfigDefaults(),
     // `config.interaction`: the selection's items (click mode, select granularity) and the interaction's, one area
     events: interaction.events,
     interaction: {

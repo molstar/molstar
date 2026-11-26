@@ -5,7 +5,7 @@
  */
 
 // Settings and storage, as the always-on part of the composition wires them: the stores over the storage port, the
-// settings model over the composed areas (each feature's `settings` params, the device's, keys, layout, the behaviors'
+// settings model over the composed areas (each feature's `settings` params, the device's, layout, the behaviors'
 // person layer: plugin › Behaviors › Layers), and their commands. Creation awaits `load` before the plugin resolves;
 // disposal lets go of the persist key.
 
@@ -19,7 +19,7 @@ import type { StructCommand } from '../../commands/types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructIssue } from '../../reporting/log.js';
-import { KeysArea, LayoutArea, type SettingsArea, SettingsModel } from './settings-model.js';
+import { LayoutArea, type SettingsArea, SettingsModel } from './settings-model.js';
 
 export interface SettingsPart {
   readonly stores: StructStores;
@@ -33,7 +33,7 @@ export interface SettingsPart {
 
 /**
  * The settings part of one plugin: `options.storage` and `options.persistKey` (the plugin keeps nothing by default),
- * `config.persist`, and the composed areas (keys and layout are always there).
+ * `config.persist`, and the composed areas (layout and the behaviors' are always there).
  */
 export function createSettings(options: {
   areas?: readonly SettingsArea[];
@@ -52,11 +52,7 @@ export function createSettings(options: {
     ...(options.now ? { now: options.now } : {}),
     ...(options.schedule ? { schedule: options.schedule } : {}),
   });
-  const settings = new SettingsModel(
-    [...(options.areas ?? []), KeysArea, LayoutArea, BehaviorsArea],
-    stores,
-    options.report,
-  );
+  const settings = new SettingsModel([...(options.areas ?? []), LayoutArea, BehaviorsArea], stores, options.report);
   return {
     stores,
     settings,
@@ -78,7 +74,7 @@ export function createSettings(options: {
   };
 }
 
-export { KeysArea, LayoutArea, type SettingsArea, SettingsModel } from './settings-model.js';
+export { LayoutArea, type SettingsArea, SettingsModel } from './settings-model.js';
 
 declare module '../../commands/types.js' {
   interface StructModels {

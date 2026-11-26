@@ -5,8 +5,9 @@
  */
 
 // The plugin spec (plugin › Composition): features and extensions (one shape), lazy stubs by their declaration, a
-// config patch, overrides of parts by id, the engine spec's last word; the default and the minimal spec as fresh
-// values a host edits. Each area adds its feature to the lists below at its merge, and the fields its feature declares
+// config patch, overrides of parts by id, the engine spec's last word. The default and the minimal spec, fresh values a
+// host edits, are modules of their own (`spec-default.ts`, `spec-minimal.ts`): this one imports no feature. Each area
+// adds its feature to those lists at its merge, and the fields its feature declares
 // (`formats`, `session`, `targets`, …) to `StructFeature`.
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -20,6 +21,8 @@ import type { EngineCanvasEvent, EngineDataChange } from './engine/bridge.js';
 import type { EngineView } from './engine/views.js';
 import type { SettleSource } from './engine/settle.js';
 import type { CheckpointLevel } from './commands/checkpoint.js';
+import type { StructMenuContribution } from './commands/menu-contribution.js';
+import type { GeneratedPrefix, GeneratedRegistry } from './commands/menu-generated.js';
 import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
@@ -29,26 +32,7 @@ import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import type { PointerHooks } from './events/input.js';
 import type { LabelProvider } from './models/hover-labels.js';
-import { Camera } from './features/camera/index.js';
-import { Canvas } from './features/canvas/index.js';
-import { Export } from './features/export/index.js';
-import { Component } from './features/component/index.js';
-import { Core } from './features/core/index.js';
-import { Security } from './features/security/index.js';
-import { Settings } from './features/settings/index.js';
-import { Data } from './features/data/index.js';
-import { Look } from './features/look/index.js';
 import type { StructPreset } from './features/look/presets.js';
-import { Representation } from './features/representation/index.js';
-import { Scene } from './features/scene/index.js';
-import { Structure } from './features/structure/index.js';
-import { Focus } from './features/focus/index.js';
-import { Hover } from './features/hover/index.js';
-import { Measurement } from './features/measurement/index.js';
-import { Selection } from './features/selection/index.js';
-import { QueryLanguages } from './selection/languages.js';
-import { Snapshots } from './features/snapshots/index.js';
-import { Session } from './session/index.js';
 import type {
   BehaviorId,
   BehaviorOverride,
@@ -58,11 +42,6 @@ import type {
   StructBehaviors,
   StructEventKind,
 } from './behaviors/types.js';
-import { DataLoads } from './features/data-loads/index.js';
-import { Trajectory } from './features/trajectory/index.js';
-import { Mvs } from './features/mvs/index.js';
-import { Volume } from './features/volume/index.js';
-import { Particles } from './features/particles/index.js';
 import type { LoadAction, StructFormat } from './load/types.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
@@ -147,6 +126,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly input: PointerHooks;
   /** Every composed part's label lines, in the composed order (plugin › Interaction › Labels). */
   readonly labels: readonly LabelProvider[];
+  /** Its generated commands (plugin › Commands › Generated): made on demand, their ids accepted before (EC-10). */
+  readonly generated: GeneratedRegistry;
 }
 
 /**
@@ -200,6 +181,13 @@ export interface StructFeature {
   readonly formats?: readonly StructFormat[];
   /** Its load actions (plugin › Loading › Actions): Home's wells after the built-ins, in composition order. */
   readonly loadActions?: readonly LoadAction[];
+  /** Its command menu contributions (plugin › Commands › Menu): field formats, prefixes. */
+  readonly menu?: StructMenuContribution;
+  /**
+   * The prefixes of the commands it generates (plugin › Commands › Generated): `<base>.<kind>` and a key's shape, so an
+   * id under one is accepted before anything is made (EC-10); `ctx.generated.register` makes them.
+   */
+  readonly generated?: readonly GeneratedPrefix[];
 }
 
 /**
@@ -223,6 +211,8 @@ export interface LazyStructExtension {
     readonly behaviors?: readonly Pick<StructBehavior, 'id' | 'label'>[];
     /** The formats its reader owns: listed `lazy` until it loads (EC-54, EC-57). */
     readonly formats?: readonly StructFormat[];
+    /** The prefixes of its generated commands: keys and overrides naming them pass before it loads (EC-10). */
+    readonly generated?: readonly GeneratedPrefix[];
   };
   load(): Promise<StructExtension>;
   /** Off: a chunk is loaded when used. */
@@ -267,7 +257,9 @@ export type BuiltInFeatureId =
   | 'look'
   | 'hover'
   | 'volume'
-  | 'particles';
+  | 'particles'
+  | 'sequence'
+  | 'keys';
 
 /**
  * `overrides`, a closed set typed by the ids the composition can have (plugin › Composition › Parts): the behaviors'
@@ -315,64 +307,3 @@ export function featureWithOptions<O extends object>(
     },
   };
 }
-
-/** Everything built in. The areas' features join this list at their merges. */
-export function DefaultStructPluginSpec(): StructPluginSpec {
-  return {
-    features: [
-      Core,
-      Security,
-      Settings,
-      Data,
-      Scene,
-      Structure,
-      Component,
-      Representation,
-      Canvas,
-      Camera,
-      Export,
-      QueryLanguages,
-      Selection,
-      Focus,
-      Measurement,
-      Session,
-      Snapshots,
-      Look,
-      DataLoads,
-      Trajectory,
-      Mvs,
-      Hover,
-      Volume,
-      Particles,
-    ],
-    extensions: [],
-  };
-}
-
-/** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
-export function MinimalStructPluginSpec(): StructPluginSpec {
-  // the read policy wraps the assets port and the settings are always there (plugin › Composition, Built-in features)
-  return {
-    features: [
-      Core,
-      Security,
-      Settings,
-      Data,
-      Scene,
-      Structure,
-      Component,
-      Representation,
-      Canvas,
-      Camera,
-      Export,
-      Session,
-      Snapshots,
-      Look.with({ wrapped: false }),
-      DataLoads,
-    ],
-  };
-}
-
-export { Core, Focus, Hover, Measurement, QueryLanguages, Security, Selection, Settings };
-export { DataLoads, Mvs, Trajectory };
-export { Particles, Volume };

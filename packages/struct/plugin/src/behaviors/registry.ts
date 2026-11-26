@@ -102,6 +102,8 @@ export interface BehaviorRegistryOptions {
   readonly maxDepth: number;
   /** The scope of a change made now (the narrowest run in flight), and whether the open group holds it. */
   ambient(): Ambient | undefined;
+  /** An id that is a command though not registered now (a generated one, EC-10): `hasCommand` says yes. */
+  accepts?(id: string): boolean;
 }
 
 /** The person's kept layers (`settings` under `behaviors.<id>`, plugin › Behaviors › Layers). */
@@ -125,10 +127,13 @@ export function mergeParams(base: object, patch: object | undefined): object {
   return out;
 }
 
-/** A layer's problem under the behavior's params, as `checkArgs` says it (`params.<name>`). */
+/**
+ * A layer's problem under the behavior's params, as `checkArgs` says it (`params.<name>`), then the behavior's own
+ * `check` (what a `Value` param holds: a table's entries).
+ */
 export function paramsProblem(behavior: StructBehavior<any>, params: unknown) {
   if (!plain(params)) return { field: 'params', message: '"params" takes an object.', allowed: ['an object'] };
-  return checkArgs(behavior.params as PD.Params, params, 'params.');
+  return checkArgs(behavior.params as PD.Params, params, 'params.') ?? behavior.check?.(params);
 }
 
 const Aborted: StructResult = { ok: false, code: 'aborted', message: 'The behavior was switched off' };
@@ -638,7 +643,8 @@ export class BehaviorRegistry {
         return this.#o.commands().group(label, fn, hooks, { ...options, signal, origin, scope });
       }) as StructBehaviorContext['group'],
       report: (issue) => this.#o.report({ source: id, ...issue }),
-      hasCommand: (command) => this.#o.commands().commands.value.some((c) => c.id === command),
+      hasCommand: (command) =>
+        this.#o.commands().commands.value.some((c) => c.id === command) || !!this.#o.accepts?.(command),
     };
   }
 

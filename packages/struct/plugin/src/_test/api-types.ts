@@ -8,6 +8,7 @@
 // `@ts-expect-error` line must not compile: a probe whose line compiles fails the type check, so a typed path that
 // stopped narrowing is caught. Every lane that adds typed commands or API paths adds its probes here.
 
+import { createStructMenu } from '../commands/menu.js';
 import type { StructCommand } from '../commands/types.js';
 import type { StructPlugin } from '../plugin.js';
 import type { StructOverrides } from '../spec.js';
@@ -334,4 +335,72 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.behaviors.setEnabled('particles.behavior.tiles-follow-camera', false);
   // @ts-expect-error: `particles.focus` takes one particle's index, not a list's ref
   await plugin.api.particles.focus({ ref: 'l', particle: 'p1' });
+
+  // A generated id runs untyped (plugin › Commands › Generated): any args, an `unknown` value.
+  const chain = await plugin.commands.run('selection.set.chain.A', { anything: true });
+  // @ts-expect-error: a generated command's value is unknown, never a typed result
+  if (chain.ok) void chain.value.count;
+  // A typed id beside it stays typed.
+  // @ts-expect-error: `selection.set` needs its target
+  await plugin.commands.run('selection.set', {});
+
+  // The menu's forms keep their type (plugin › Commands › Menu).
+  const menu = createStructMenu<{ render(): void }>(plugin, { forms: { 'selection.set': { render() {} } } });
+  menu.formOf('selection.set')?.render();
+  // @ts-expect-error: a form is the type the host gave
+  createStructMenu<{ render(): void }>(plugin, { forms: { 'selection.set': 'a view' } });
+  // @ts-expect-error: `groupMin` is a number
+  createStructMenu(plugin, { groupMin: 'three' });
+
+  // The keys (plugin › Keys): the table by command id, a key, a list or null.
+  await plugin.behaviors.update('core.behavior.keys', {
+    table: { 'camera.reset': ['r', 'shift+r'], 'help.show': null },
+  });
+  // @ts-expect-error: a key is text, a list of texts or null
+  await plugin.behaviors.update('core.behavior.keys', { table: { 'camera.reset': 1 } });
+  const runs: string | undefined = plugin.models.keys.commandFor('mod+z', 'global');
+  void runs;
+  // @ts-expect-error: the keymap is read-only
+  plugin.models.keys.keymap.value.bindings.push({ command: 'x', keys: [], scope: 'global', layer: 'table' });
+
+  // Tasks (plugin › Reporting › Tasks): `runTask` resolves with the work's value.
+  const n: number = await plugin.runTask('Count', async (ctx) => {
+    ctx.progress('indeterminate');
+    return 1;
+  });
+  void n;
+  // @ts-expect-error: the value is the work's (a number), not a string
+  const text: string = await plugin.runTask('Count', async () => 1);
+  void text;
+  // @ts-expect-error: progress is { current, max } or 'indeterminate'
+  await plugin.runTask('Bad', async (ctx) => ctx.progress({ done: 1 }));
+  // @ts-expect-error: the tasks are read-only: no `set`
+  plugin.models.tasks.byId.set('x', undefined);
+  // @ts-expect-error: the runner's writer is not on the model
+  plugin.models.tasks.begin;
+  // @ts-expect-error: nor the engine's
+  plugin.models.tasks.engine([]);
+
+  // the sequence feature (plugin › Sequence)
+  const svs = await plugin.commands.run('data.load-svs', { data: '{}' });
+  if (svs.ok) void svs.value?.structures;
+  // @ts-expect-error: exactly one source: not a URL and data
+  await plugin.commands.run('data.load-svs', { url: 'a.svsj', data: '{}' });
+  // @ts-expect-error: no `spec` source
+  await plugin.commands.run('data.load-svs', { spec: {} });
+  await plugin.commands.run('sequence.show', { structure: null });
+  // @ts-expect-error: `sequence.show` names its structure (or null)
+  await plugin.commands.run('sequence.show', {});
+  // @ts-expect-error: a structure is a ref
+  await plugin.commands.run('sequence.show', { structure: 1 });
+  await plugin.behaviors.update('sequence.behavior.follow', { focus: false });
+  // @ts-expect-error: `focus` is a boolean
+  await plugin.behaviors.update('sequence.behavior.follow', { focus: 'yes' });
+  const shown: string | undefined = plugin.models.sequence.structure.value;
+  void shown;
+  // @ts-expect-error: the model is read-only: no `set`
+  plugin.models.sequence.structure.set('x');
+  // @ts-expect-error: the source is a structure, a SeqViewSpec or none
+  const wrong: 'mvs' | undefined = plugin.models.sequence.source.value;
+  void wrong;
 }

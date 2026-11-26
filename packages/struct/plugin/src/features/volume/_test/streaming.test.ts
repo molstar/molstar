@@ -13,7 +13,7 @@ import { type Structure, StructureElement } from '@molstar/model/model/structure
 import { manualClock } from '../../../engine/ports.js';
 import type { LoadResult } from '../../../load/types.js';
 import { createStructPlugin, type StructPluginInternals } from '../../../plugin.js';
-import { MinimalStructPluginSpec } from '../../../spec.js';
+import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { Volume } from '../index.js';
 import { testSecurityDefaults } from '../../../security/policy.js';

@@ -129,6 +129,11 @@ export interface StructBehavior<P extends object = object> {
   /** Its default on/off; on when omitted. */
   readonly enabled?: boolean;
   readonly triggers: readonly BehaviorTrigger[];
+  /**
+   * A layer's params checked past their kinds (a `Value` param's shape): an update refused (`struct.behavior.invalid`),
+   * a kept layer dropped (`struct.settings.dropped`), an override failing creation. `field` as `params.<name>…`.
+   */
+  check?(params: Partial<P>): { field: string; message: string; allowed?: string[] } | undefined;
   /** What it does per trigger, for Help (`canvas.click`: Focus); a replacement gives its own. */
   explain?(params: P): readonly { trigger: string; label: string }[];
   register(ctx: StructBehaviorContext, params: P): BehaviorHandle<P>;

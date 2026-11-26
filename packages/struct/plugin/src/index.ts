@@ -83,20 +83,24 @@ export type {
 export {
   type BuiltInFeature,
   type FeatureDisposal,
-  Core,
-  DefaultStructPluginSpec,
-  Focus,
-  Hover,
-  Measurement,
-  QueryLanguages,
-  Selection,
   featureWithOptions,
   type LazyStructExtension,
   lazy,
-  MinimalStructPluginSpec,
   type StructExtension,
   type StructExtensionContext,
   type StructFeature,
   type StructFeatureContext,
   type StructPluginSpec,
 } from './spec.js';
+export {
+  Core,
+  DefaultStructPluginSpec,
+  Focus,
+  Hover,
+  Measurement,
+  MinimalStructPluginSpec,
+  QueryLanguages,
+  Selection,
+  Sequence,
+} from './spec-default.js';
+export type { LoadSvsArgs, StructSequenceModel } from './features/sequence/index.js';

@@ -71,6 +71,8 @@ export interface HoverRegistration {
 /** What a feature's context has of the pointer input: one hover sink (a second is refused, said). */
 export interface PointerHooks {
   registerHover(sink: HoverSink, owner: string): HoverRegistration | undefined;
+  /** A key in a scope (plugin › Keys): the nearest key behavior takes it, else it goes out as a `key` event. */
+  keyInput(key: string, modifiers: ModifierKeys, scope: string): string | undefined;
 }
 
 /** A pointer event (click, drag): one object; its label and `loci()` made when read. */
