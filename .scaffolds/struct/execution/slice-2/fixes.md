@@ -11,6 +11,15 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   `representation.update-layer`, remove and reorder visible), used by the Selection panel and Styles' layers; tests;
   looked at in the pane.
 
+- **Focus belongs in Scene** (the author, 2026-11-26, at the Selection panel's Focus section: "the focus should be part
+  of the 'scene' ... to have a 'focus' category there"). The design had no Focus panel. Kind: design change (v5's
+  Focus controls). Owner: FOCUS. Done when: Scene has a Focus group (what can be focused, the focused part, Unfocus,
+  Keep this view), the focus look's v5 options in the inspector, views.md amended; tests; looked at in the pane.
+- **LOOKS, the orchestrator's look**: a menu row's description painted over its label at a narrow menu; the Element
+  Symbol legend listing the periodic table for 1CBS; the canvas card's Light list showing a raw `0xffffff`. Kind: look.
+  Owner: LOOKS (second round). Done when: ui's menu row truncates; legends list what is drawn; ui's list summary shows a
+  color as a swatch; tests.
+
 ## Fixed
 
 HOVER (`e96b83180`):
