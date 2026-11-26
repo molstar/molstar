@@ -32,8 +32,7 @@ afterAll(async () => {
 
 describe('the selection conformance', () => {
   it('every selection, focus and measurement command conforms: params, when, results, effect, undo', async () => {
-    const own = (id: string) =>
-      /^(selection|focus|measurement)\./.test(id);
+    const own = (id: string) => /^(selection|focus|measurement)\./.test(id);
     const cases: Record<string, object> = {
       'selection.set': { target: 'ligand' },
       'selection.add': { target: 'A:1.CA', granularity: 'element' },

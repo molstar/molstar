@@ -54,6 +54,8 @@ describe('the scene conformance', () => {
       'representation.set-visibility': { ref: one.cartoon, visible: false },
       'representation.hide': { target: 'ligand' },
       'representation.show': { target: 'ligand' },
+      // the camera's named views (headless: the pending camera)
+      'camera.save-view': { name: 'Front' },
     };
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => c.id.startsWith('history.')).map((c) => [c.id, "the core's"]),

@@ -6,48 +6,15 @@
 
 // Named views (plugin › Canvas › Camera, Saved views): `camera.save-view` keeps the camera of a view under a name in
 // the document (`plugin.models.savedViews`, the `camera-views` checkpoint level: undone, redone); a host or a view
-// restores one with `camera.set { camera }`. A name again replaces its camera. Composed by the focus feature (the
-// default spec only: "Keep this view" is the focus's too); the minimal one keeps none.
+// restores one with `camera.set { camera }`. A name again replaces its camera. The camera feature's lazy chunk (its
+// stub and the model in `index.ts`, `model.ts`).
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
-import { type CameraState, toCameraState } from './model.js';
-
-/** A named camera. */
-export interface SavedView {
-  readonly name: string;
-  readonly camera: CameraState;
-}
-
-declare module '../../commands/types.js' {
-  interface StructModels {
-    /** The named views, in the order first saved (plugin › Canvas › Camera, Saved views). */
-    readonly savedViews: ReadonlyState<readonly SavedView[]>;
-  }
-}
-
-declare module '../../commands/table.js' {
-  interface StructCommandTable {
-    /** The view's camera kept under a name (a name again replaces it); restored by `camera.set { camera }`. */
-    'camera.save-view': Cmd<{ name: string; view?: string }, SavedView>;
-  }
-}
-
-/** The named views: a checkpoint level of the document. */
-export class SavedViewsModel {
-  readonly state = new State<readonly SavedView[]>([]);
-  revision = 0;
-
-  set(list: readonly SavedView[]) {
-    this.state.set(list);
-    this.revision++;
-  }
-}
+import { type SavedView, type SavedViewsModel, toCameraState } from './model.js';
 
 export function savedViewCommands(ctx: StructFeatureContext, model: SavedViewsModel): StructCommand[] {
   const { engine, config } = ctx;

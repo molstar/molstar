@@ -8,17 +8,15 @@
 // `camera.set`; a name again replaces it; undone and redone with the history.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
-import { QueryLanguages } from '../../../selection/languages.js';
+import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
-import { Focus } from '../../focus/index.js';
-import { Selection } from '../../selection/index.js';
-import type { SavedView } from '../saved-views.js';
+import type { SavedView } from '../model.js';
 
 let p: SceneTestPlugin;
 let standIn: ReturnType<typeof standInCanvasHost>;
 beforeEach(async () => {
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus] });
+  // the minimal spec's camera: no other feature needed
+  p = await sceneTestPlugin();
   await load1cbs(p.engine);
   standIn = standInCanvasHost();
   await p.plugin.attachCanvas(standIn.host);
