@@ -6,7 +6,7 @@
 
 // The names a document uses, registered on demand (plugin › Themes › On demand): the look's lazy representations and
 // color themes first, else the engine's other themes (`engine-themes.ts`). Each name on its own: one whose chunk fails
-// is missing, the others still register (themes.md: a failed load falls back to the default). A chunk of its own,
+// is missing, the others still register (a failed load falls back to the default). A chunk of its own,
 // loaded by the first loader that hands names.
 
 import type { PluginContext } from '@molstar/plugin/context';
