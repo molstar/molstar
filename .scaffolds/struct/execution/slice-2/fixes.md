@@ -48,6 +48,24 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   their registry, `isolate: false`). Owner: EXPORT (LOOKS' agent, first item) for the looks one; the seq one with it,
   as the same kind. Done when: each file restores what it changes; ten full shuffled runs without either.
 
+- **The author's batch, 2026-11-26** (14 screenshots of the app on 1TQN), by lane:
+  - INTERACT (HOVER's agent; the canvas, picking, the toolbar, Show as):
+    - a click on empty canvas posts "'selection' selects nothing" (bug);
+    - Chain granularity still highlights a residue (bug);
+    - the select granularity misses "All instances" (Prism's; v5's);
+    - the toolbar: Interact/Select mode switchable there; minimal: the mode, Reset camera, then More (spin, canvas
+      settings, measure?) ("the spin button dont really like that");
+    - Show as Spacefill draws dots (bug);
+    - "No structure or component '<ref>'" after a scene action (bug, a stale ref).
+  - CLIPPING (SELECTION's agent, with the tool chip): measure between centroids as v5 ("distance always worked between
+    centroids"), no "needs 2 atoms" error; angle and dihedral on the canvas.
+  - SCENE-2 (SCENE's agent): the Focus group "prolly too overcomplicated"; focus from the Entities subtree ("currently
+    doesn't work"); Entities' lowest level a ligand's residues, label and auth ids where they differ.
+  - SETTINGS (LOOKS' agent, after EXPORT): the canvas settings searchable, no heading over a one-item section.
+  - LOOKS-2 (LOOKS' agent, after SETTINGS): Element symbol coloring with carbon colors (v5's); the preset preview for
+    large structures and with the menu over the canvas, telling thumbnails; Styles' and Preset's quick rows first;
+    the light/dark theme switching the canvas background.
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):
