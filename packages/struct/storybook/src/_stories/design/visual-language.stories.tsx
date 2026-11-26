@@ -1266,6 +1266,7 @@ export const CanvasToolbar = live(() => (
   >
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
+      data-layout-frame=""
       style="display: flex; align-items: flex-end; justify-content: flex-end; width: 560px; max-width: 100%; height: 400px; padding: var(--msui-space-3); border-radius: var(--msui-radius-lg); background: radial-gradient(circle at 40% 40%, #7570b3 0 10%, transparent 10.5%), radial-gradient(circle at 48% 50%, #1b9e77 0 14%, transparent 14.5%), #20242b;"
       data-msui-theme="dark"
     >

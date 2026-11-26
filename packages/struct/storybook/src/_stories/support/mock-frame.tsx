@@ -99,6 +99,8 @@ export function MockFrame(props: {
     <div style="display: grid; align-content: start;">
       <ReferenceBanner />
       <div
+        // a frame of a given size is the layout check's to measure at that size (viewer › Visual language › Layout)
+        data-layout-frame={/px$/.test(props.minWidth ?? props.width ?? '') ? '' : undefined}
         style={`width: ${props.width ?? '100%'};${props.minWidth ? ` min-width: ${props.minWidth};` : ''} height: ${props.height ?? '640px'}; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);`}
       >
         {props.children}

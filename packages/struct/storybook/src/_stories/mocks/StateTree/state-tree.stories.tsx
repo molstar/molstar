@@ -77,7 +77,10 @@ function realStory(options: { pick?: string }, notes: readonly string[]) {
     return (
       <div style="display: grid; align-content: start;">
         <ReferenceBanner />
-        <div style="min-width: 720px; height: 720px; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);">
+        <div
+          data-layout-frame=""
+          style="min-width: 720px; height: 720px; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);"
+        >
           <Show when={made} fallback={() => <span style="padding: var(--msui-space-3);">Loading 1CBS…</span>}>
             {({ ctx: c }) => (
               <div style="flex: 1; min-width: 0; display: grid; grid-template-rows: 1fr auto; background: var(--msui-surface-sunken);">

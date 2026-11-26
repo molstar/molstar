@@ -57,6 +57,8 @@ const PageMaxMs = 120000;
 /** The folds a page opens in turn, at most (the rest are the same patterns again). */
 const MaxFolds = 40;
 const Height = 900;
+/** The pages measured at their frame's width (`data-layout-frame`), listed at the end. */
+const framed = new Set();
 
 const mime = {
   '.html': 'text/html',
@@ -172,22 +174,23 @@ async function measure(page, url, width, shot) {
     .catch(() => {});
   await settle(page);
   await page.evaluate(() => document.fonts.ready);
-  // a story that draws frames of given sizes (a mock of the desktop viewer, an embedded host 640 px wide, a phone held
-  // sideways, two docked views side by side) is measured at their size when they are wider than the page: an element
-  // with an inline width in px reaching past the page; its narrow layouts are stories of their own
+  // a story that draws a frame of a given size (a mock of the desktop viewer, an embedded host 640 px wide, a phone
+  // held sideways) says so on it (`data-layout-frame`, its width or min-width in px inline): wider than the page, it is
+  // measured at that size and listed as such; its narrow layouts are stories of their own. Nothing else widens a page
   const frame = await page.evaluate(() => {
-    const W = window.innerWidth;
+    const frames = [...document.querySelectorAll('[data-layout-frame]')];
+    if (!frames.length) return 0;
     let declared = 0;
-    let framed = false;
-    for (const e of document.querySelectorAll('[style*="width"]')) {
+    for (const e of frames) {
       const px = /(?:^|;)\s*(?:min-)?width:\s*(\d+)px/.exec(e.getAttribute('style') ?? '');
-      if (!px) continue;
-      declared = Math.max(declared, Number(px[1]));
-      if (Number(px[1]) > W || e.getBoundingClientRect().right > W + 1) framed = true;
+      declared = Math.max(declared, px ? Number(px[1]) : 0);
     }
-    return framed ? Math.max(declared, document.documentElement.scrollWidth) : 0;
+    // a frame of a declared width is that wide (a narrower one widens nothing); one drawn at its content's size (a
+    // pattern page of docked panels) is as wide as that content
+    return declared || document.documentElement.scrollWidth;
   });
   if (frame > width) {
+    framed.add(url);
     await page.setViewportSize({ width: frame, height: Height });
     await settle(page, FoldQuietMs, FoldMaxMs);
   }
@@ -311,6 +314,8 @@ async function main() {
       }
     }
     if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(results, null, 1));
+    const frames = [...new Set([...framed].map((u) => new URL(u).searchParams.get('id')).filter((id) => id))];
+    if (frames.length) console.log(`measured at their frame's width (data-layout-frame): ${frames.sort().join(', ')}`);
     const rules = [...byRule].map(([k, n]) => `${k} ${n}`).join(', ');
     console.log(
       `${stories.length} stories × ${widths.length} widths × ${themes.length} themes = ${jobs.length} pages: ${total} findings${rules ? ` (${rules})` : ''}; ${Math.round((Date.now() - t0) / 1000)} s`,
