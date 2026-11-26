@@ -6,7 +6,7 @@
 
 // Tools (plugin › Tools › Tool mode): a tool claims the canvas's clicks while it is on. A part declares its tools
 // (`StructFeature.tools`); `tool.set { tool?, args? }` turns one on (the one on before ends first; none named: the last
-// one, with its last args), `tool.clear` ends it, Escape on the canvas runs `tool.clear` (`tools.behavior.canvas`). While
+// one, with its last args), `tool.clear` ends it, Escape on the canvas runs `tool.escape` (what the tool is doing cancelled first, else `tool.clear`) (`tools.behavior.canvas`). While
 // one is on, a canvas click runs its `pick` with the click's target, made at its level
 // (`config.interaction.granularity.<granularity>`: the pointer input reads it), every modifier included, never a double
 // click; the pointer bindings yield the canvas to it, so a tool's clicks never change the selection (EC-345). Picks are
@@ -49,6 +49,8 @@ export interface StructTool<A extends object = Record<string, unknown>> {
   start?(args: A, models: StructModels): ToolRun | undefined;
   /** A canvas click on something: what it runs with the target (nothing: the click does nothing). */
   pick(target: TargetInput, args: A, models: StructModels): ToolRun | undefined;
+  /** What Escape cancels first while it is on (a drag in progress); none: Escape ends it (`tool.escape`). */
+  escape?(args: A, models: StructModels): ToolRun | undefined;
   /** Run when it ends (`tool.clear`, Escape, another tool). */
   end?(args: A, models: StructModels): ToolRun | undefined;
 }
@@ -85,6 +87,8 @@ declare module '../../commands/table.js' {
     /** Turns a tool on (the one on ends first): `measure` with `{ kind }`, an extension's own. */
     'tool.set': Cmd<{ tool?: 'measure' | (string & {}); args?: Readonly<Record<string, unknown>> }>;
     'tool.clear': Cmd<Record<never, never>>;
+    /** Escape: what the tool is doing cancelled (a drag), else the tool ended. */
+    'tool.escape': Cmd<Record<never, never>>;
     /** The tool's pick: what a canvas click runs while it is on. */
     'tool.pick': Cmd<{ target: TargetInput }>;
   }
@@ -146,6 +150,7 @@ export function toolCommands(model: ToolModel, commands: StructCommandManager): 
         params: () => ({ tool: optional(PD.Text('')), args: optional(PD.Value<Record<string, unknown>>({})) }),
       },
       { ...base, id: 'tool.clear', title: 'Stop the tool' },
+      { ...base, id: 'tool.escape', title: 'Escape the tool', queues: true },
       {
         ...base,
         id: 'tool.pick',
@@ -163,7 +168,7 @@ export function toolCommands(model: ToolModel, commands: StructCommandManager): 
 
 /**
  * `tools.behavior.canvas`: while a tool is on, a canvas click on something runs its pick (the pointer bindings yield the
- * canvas, plugin › Events › Bindings) and Escape on the canvas runs `tool.clear`; otherwise both go on.
+ * canvas, plugin › Events › Bindings) and Escape on the canvas runs `tool.escape`; otherwise both go on.
  */
 export const ToolMode: StructBehavior<BehaviorParams<'tools.behavior.canvas'>> = {
   id: 'tools.behavior.canvas',
@@ -173,7 +178,7 @@ export const ToolMode: StructBehavior<BehaviorParams<'tools.behavior.canvas'>> =
   triggers: [{ gesture: 'canvas.click' }, { key: 'canvas' }],
   explain: () => [
     { trigger: 'canvas.click', label: 'The tool’s pick, while one is on' },
-    { trigger: 'escape', label: 'End the tool' },
+    { trigger: 'escape', label: 'Cancel the drag, else end the tool' },
   ],
   register(ctx) {
     const models = ctx.models;
@@ -184,8 +189,8 @@ export const ToolMode: StructBehavior<BehaviorParams<'tools.behavior.canvas'>> =
     });
     ctx.key('canvas', (k) => {
       if (k.key !== 'escape' || !models.tool.value) return undefined;
-      void ctx.run('tool.clear');
-      return 'tool.clear';
+      void ctx.run('tool.escape');
+      return 'tool.escape';
     });
     return { update() {}, unregister() {} };
   },

@@ -53,7 +53,13 @@ export function toolRuns(model: ToolModel, commands: StructCommandManager): Comm
       ...(status ? { status } : {}),
       ...(t.modes ? { modes: t.modes } : {}),
     });
-    await runOf(t.start?.(args, ctx.models), signal, options);
+    try {
+      await runOf(t.start?.(args, ctx.models), signal, options);
+    } catch (e) {
+      // a start that fails leaves no tool on (its state was set for the start to read)
+      if (model.state.value?.id === t.id) model.state.set(undefined);
+      throw e;
+    }
     const ended = was && was.id !== t.id ? ` (${was.title} ended)` : '';
     return { changed: true, message: `${t.title}: ${hint}${ended}` };
   };
@@ -74,5 +80,14 @@ export function toolRuns(model: ToolModel, commands: StructCommandManager): Comm
     return { changed: true, message: o.message, ...(o.value !== undefined ? { data: o.value } : {}) };
   };
 
-  return { 'tool.set': set, 'tool.clear': clear, 'tool.pick': pick } as unknown as CommandRuns;
+  /** Escape: what the tool is doing cancelled first (its `escape`: a drag in progress); nothing to cancel, it ends. */
+  const escape: Run<object> = async (args, ctx, signal, options) => {
+    const on = model.state.value;
+    if (!on) return Unchanged('No tool is on');
+    const first = await runOf(model.get(on.id)?.escape?.(on.args, ctx.models), signal, options);
+    if (first) return { changed: true, message: `${on.title}: cancelled` };
+    return clear(args, ctx, signal, options);
+  };
+
+  return { 'tool.set': set, 'tool.clear': clear, 'tool.pick': pick, 'tool.escape': escape } as unknown as CommandRuns;
 }

@@ -165,7 +165,8 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
     ),
     escape(e) {
       if (e.key !== 'Escape' || e.defaultPrevented || !plugin.models.tool.value) return false;
-      void viewer.run('tool.clear');
+      // a drag in progress is cancelled first (the tool's `escape`), the tool ends on a second
+      void viewer.run('tool.escape');
       return true;
     },
     key(e) {

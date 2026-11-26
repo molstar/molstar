@@ -166,6 +166,7 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: `tool.pick` needs its target
   await plugin.api.tool.pick({});
   await plugin.api.tool.clear();
+  await plugin.api.tool.escape();
   void plugin.models.tool.value?.hint;
   await plugin.api.representation.hide({ target: 'selection' });
   // @ts-expect-error: `representation.show` needs its target

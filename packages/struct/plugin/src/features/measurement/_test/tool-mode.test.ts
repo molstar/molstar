@@ -128,7 +128,7 @@ describe('tool mode', () => {
   it('Escape releases the canvas: the picks dropped, the bindings act again', async () => {
     await p.run('tool.set', { tool: 'measure' });
     await clickAtom();
-    expect(p.plugin.input.keyInput('escape', none, 'canvas')).toBe('tool.clear');
+    expect(p.plugin.input.keyInput('escape', none, 'canvas')).toBe('tool.escape');
     await p.settle();
     expect(p.models.tool.value).toBeUndefined();
     expect(p.models.measureTool.value).toBeUndefined();
@@ -185,7 +185,7 @@ describe('tool mode', () => {
     await p.run('tool.pick', { target: 'A:2.CA' });
     await p.settle();
     expect(await kinds()).toEqual(['distance']);
-    // a residue where an atom goes counts (between centroids, as v5): the chip says it, never an error
+    // a residue where an atom goes counts (between bounding-sphere centres, as v5): the chip says it, never an error
     const first = await p.plugin.commands.run('tool.pick', { target: 'A:3' });
     expect(first.ok).toBe(true);
     expect(p.models.tool.value?.status?.value).toBe('1 of 2 picked');
