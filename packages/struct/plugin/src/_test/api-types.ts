@@ -149,6 +149,16 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: `measurement.pick` needs its target
   await plugin.api.measurement.pick({});
   await plugin.api.measurement.cancel();
+  const listed = await plugin.api.measurement.list();
+  const first = listed.ok ? listed.value?.[0] : undefined;
+  if (first) {
+    void (first.value satisfies string | undefined);
+    void (first.points[0]?.name satisfies string | undefined);
+    await plugin.api.measurement.setOptions({ ref: first.ref, values: { customText: 'Salt bridge', textSize: 1 } });
+  }
+  await plugin.api.measurement.setOptions({ values: { distanceUnitLabel: 'nm' } });
+  // @ts-expect-error: a measurement's own options are its kind's, not the manager's
+  await plugin.api.measurement.setOptions({ ref: 'm', values: { distanceUnitLabel: 'nm' } });
   void plugin.models.measureTool.value?.picks.length;
   await plugin.api.representation.color({ target: 'ligand', color: 'red', types: ['ball-and-stick'] });
   // @ts-expect-error: a layer's types are a list of type names

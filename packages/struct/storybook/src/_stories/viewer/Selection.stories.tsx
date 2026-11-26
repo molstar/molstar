@@ -82,7 +82,7 @@ const gestures = [
 
 /** Eight residues selected: the summary, the sections, the bar. */
 export const Selected = selectionStory({ select: 'A:10-17' }, [
-  'check: the summary "8 residues" with "1CBS · 8 residues", Focus, Clear and … (Previous selection, History, Named selections, Save as…, Select all, Invert, Expand to, Around).',
+  'check: the summary "8 residues" with "1CBS · 8 residues", Focus, Clear and … (Previous selection, History, Named selections, Save as…, Subtract from every component); under it the row Select all, Invert, Expand to ▾, Around ▾.',
   'check: Color a selection: Color, transparency, glow is open; pick a swatch, Apply: the residues take the color and the layer is listed under the form as a row: a drawn swatch (press it for the picker: a pick recolors the layer), the target, the hex, the grip (drag, or the arrows on it, to reorder) and Remove always shown; Clear all under two; Reset takes the kind back.',
   'check: the bar over the canvas: "8 residues" as a menu, then Color (opens this section), Show as (the command menu on Show [selection] as …), Hide, Clear; Clear leaves "Selection cleared · Restore" for 8 s.',
   ...gestures,
@@ -100,18 +100,21 @@ export const HideTheSolvent = selectionStory({ select: 'water' }, [
   ...gestures,
 ]);
 
-/** Measure and label, two atoms picked. */
+/** Measure and label: three residues picked, an angle added. */
 export const Measure = selectionStory(
   {
-    select: 'A:1.CA',
+    select: 'A:10',
     then: async (v) => {
-      await v.run('selection.add', { target: 'A:2.CA', granularity: 'element' });
+      await v.run('selection.add', { target: 'A:20', granularity: 'residue' });
+      await v.run('selection.add', { target: 'A:30', granularity: 'residue' });
+      await v.run('measurement.add', { kind: 'angle' });
       await v.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
     },
   },
   [
-    'check: "2 picked, in the order added" with a row per picked part (its grip: drag it, or the arrows on it, to reorder; Remove); Distance chosen, Add makes it and it is listed with Remove; pick Angle: "An angle needs 3, 2 picked" shows and "Pick 1 more atom" turns primary (its tooltip: Esc stops); it turns the tool on.',
-    'check: the kinds strip wraps as an even grid at a narrow panel: one width, the last line on the columns, never "Plane" alone and centred.',
+    'check: Points: three rows numbered 1–3, each the residue’s name with its numbers and chain, "1CBS" beside it; the grip (drag, or the arrows on it) and Remove; the header’s pointer toggle "Pick points on the canvas · Esc stops" turns the measure tool on (pressed while on), the toolbar’s More › Measure the same tool.',
+    'check: Measure: a row per kind saying what it takes ("points 2–3", "points 1–3", "needs 4 points", "of the selection"); Dihedral greyed with why; a click on Distance adds it at once (one undo step).',
+    'check: Added: "Angle 1xx.xx°" with its three points; its eye hides it; its "…": Options (Label, Text color, Text size, Color, Line width, under the row: type a label, pick a color; a slider’s drag is one undo step), Hide, Focus, Select its points, Remove. "Options for every measurement" folds the distance unit and text color.',
     ...gestures,
   ],
 );

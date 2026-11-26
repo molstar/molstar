@@ -392,8 +392,16 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 .msui-shell-view-row:is([role="option"], [role="checkbox"], [role="menuitemcheckbox"], [role="button"], [tabindex]) {
   cursor: default;
 
-  &:hover {
+  &:hover:not([aria-disabled="true"]) {
     background: var(--msui-control-hover);
+  }
+}
+
+.msui-shell-view-row[aria-disabled="true"] {
+  color: var(--msui-text-subtle);
+
+  & .msui-shell-view-rowDescription {
+    color: var(--msui-text-subtle);
   }
 }
 

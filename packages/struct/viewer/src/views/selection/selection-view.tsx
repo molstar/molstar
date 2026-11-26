@@ -13,13 +13,11 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
-import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
-import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -29,10 +27,10 @@ import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/vi
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { ClippingBody } from './clipping-view.js';
+import { MeasureBody } from './measure-view.js';
 import {
   LayerColors,
   LayerKinds,
-  MeasureKinds,
   SectionTitles,
   type SelectionPanelModel,
   SelectionPanelModel as Model,
@@ -47,17 +45,67 @@ export const SelectionId = 'core.tab.selection';
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
+/** A menu opened under the button pressed (its items read at the press). */
+function openMenuAt(e: MouseEvent, items: ContextMenuItem[]) {
+  const el = e.currentTarget as HTMLElement;
+  const r = el.getBoundingClientRect();
+  openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, { x: r.left, y: r.bottom }, items);
+}
+
+/** A button that opens a menu (`aria-haspopup`: the layout check opens it too). */
+function menuTrigger(button: Child): HTMLElement {
+  const el = button as HTMLElement;
+  el.setAttribute('aria-haspopup', 'menu');
+  return el;
+}
+
+/**
+ * The summary's row (viewer › Selection › Panel): Select all, Invert, Expand to ▾, Around ▾, each a button; the two
+ * that need a selection greyed with the reason while nothing is selected.
+ */
+function SummaryActions(props: { model: SelectionPanelModel }) {
+  const { model } = props;
+  return (
+    <ViewToolbar label="Selection actions">
+      {model.actions().map((item) => {
+        const needs = item.items !== undefined;
+        const press = (e: MouseEvent) => {
+          const now = model.actions().find((i) => i.id === item.id)!;
+          if (now.disabled) return;
+          if (now.items) openMenuAt(e, [...now.items]);
+          else now.run();
+        };
+        const button = (
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={needs ? derive(model.needsSelection, (r) => r !== undefined) : undefined}
+            title={needs ? model.needsSelection : undefined}
+            onClick={press}
+          >
+            {item.label}
+            {needs ? <Icon name="chevron-down" /> : null}
+          </Button>
+        );
+        return needs ? menuTrigger(button) : button;
+      })}
+    </ViewToolbar>
+  );
+}
+
 /** The summary block: the count, a line per structure, Focus, Clear and the menu (…); empty, the hint by mode. */
 function Summary(props: { model: SelectionPanelModel }) {
   const { model } = props;
-  const openMenu = (e: MouseEvent) => {
-    const el = e.currentTarget as HTMLElement;
-    const r = el.getBoundingClientRect();
-    openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, { x: r.left, y: r.bottom }, model.menu());
-  };
-  const menuButton = (
-    <Button variant="ghost" size="xs" icon={<Icon name="ellipsis" />} title="More" onClick={openMenu} />
-  );
+  const menuButton = () =>
+    menuTrigger(
+      <Button
+        variant="ghost"
+        size="xs"
+        icon={<Icon name="ellipsis" />}
+        title="More"
+        onClick={(e) => openMenuAt(e, model.menu())}
+      />,
+    );
   return (
     <div data-selection-summary="">
       <Show when={model.hint}>
@@ -73,7 +121,7 @@ function Summary(props: { model: SelectionPanelModel }) {
                   Switch to Select
                 </Button>
               ) : (
-                menuButton
+                menuButton()
               )
             }
           >
@@ -95,7 +143,7 @@ function Summary(props: { model: SelectionPanelModel }) {
                   <Button variant="ghost" size="xs" rowState onClick={() => void model.clear()}>
                     Clear
                   </Button>
-                  {menuButton}
+                  {menuButton()}
                 </>
               }
             />
@@ -106,6 +154,7 @@ function Summary(props: { model: SelectionPanelModel }) {
           </div>
         )}
       </Show>
+      <SummaryActions model={model} />
       <Show when={model.saving}>
         {(name) => (
           <ViewToolbar label="Save the selection">
@@ -128,12 +177,15 @@ function Summary(props: { model: SelectionPanelModel }) {
   );
 }
 
-/** A section: its title, its form, one Apply on the selection, greyed with the reason (viewer › Selection). */
+/**
+ * A section: its title, its form, one Apply on the selection, greyed with the reason (viewer › Selection); without
+ * `apply`, its body is its actions (Measure's kinds).
+ */
 function Section(props: {
   model: SelectionPanelModel;
   id: SelectionSectionId;
-  label: ReadonlyState<string> | string;
-  apply: () => Promise<StructResult | undefined | void>;
+  label?: ReadonlyState<string> | string;
+  apply?: () => Promise<StructResult | undefined | void>;
   trailing?: Child;
   secondary?: { label: string; onClick(): void };
   children: () => Child;
@@ -147,15 +199,19 @@ function Section(props: {
       open={open}
       onToggle={(o) => model.toggle(id, o)}
       trailing={props.trailing}
-      footer={() => (
-        <ActionFooter
-          label={props.label}
-          disabled={derive(reason, (r) => r !== undefined)}
-          reason={reason}
-          onApply={() => void props.apply()}
-          {...(props.secondary ? { secondary: props.secondary } : {})}
-        />
-      )}
+      {...(props.apply
+        ? {
+            footer: () => (
+              <ActionFooter
+                label={props.label ?? 'Apply'}
+                disabled={derive(reason, (r) => r !== undefined)}
+                reason={reason}
+                onApply={() => void props.apply?.()}
+                {...(props.secondary ? { secondary: props.secondary } : {})}
+              />
+            ),
+          }
+        : {})}
     >
       {() => <ViewStack>{props.children()}</ViewStack>}
     </Expandable>
@@ -219,61 +275,6 @@ function ColorSection(props: { model: SelectionPanelModel }) {
   );
 }
 
-/**
- * The parts picked for a measurement, in the order added (the last ones are measured): each its words, its grip (drag,
- * or the arrows on it: viewer › Visual language, a list that can be reordered is dragged) and Remove.
- */
-function PickedParts(props: { model: SelectionPanelModel }) {
-  const { model } = props;
-  return (
-    <div class="msui-list" data-picked="">
-      <ViewRow
-        plain
-        label={derive(model.picked, (n) =>
-          n === 0 ? 'Nothing picked yet: pick on the canvas or in the sequence' : `${n} picked, in the order added`,
-        )}
-      />
-      <div
-        class="msui-list"
-        data-picks=""
-        ref={(el: HTMLElement) => reorderRows(el, '[data-grip]', (id, to) => void model.movePick(Number(id), to))}
-      >
-        <For each={derive(model.pickedParts, (l) => l.map((p) => p.index))} by={(i) => i}>
-          {(index) => {
-            const part = derive(model.pickedParts, (l) => l[index]);
-            const step = (delta: -1 | 1) => {
-              const to = index + delta;
-              if (to < 0 || to >= model.pickedParts.value.length) return false;
-              void model.movePick(index, to);
-              return String(to);
-            };
-            return (
-              <ViewRow
-                data-id={String(index)}
-                icon="mouse-pointer-click"
-                label={derive(part, (p) => `${index + 1}. ${p?.label ?? ''}`)}
-                description={derive(part, (p) => (p?.measured ? 'measured' : ''))}
-                trailing={
-                  <>
-                    <ReorderGrip label={derive(part, (p) => `Move ${p?.label ?? ''}`)} onStep={step} />
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      icon={<Icon name="x" />}
-                      title="Remove"
-                      onClick={() => void model.removePick(index)}
-                    />
-                  </>
-                }
-              />
-            );
-          }}
-        </For>
-      </div>
-    </div>
-  );
-}
-
 /** The panel's sections in order: each its form and Apply. */
 function Sections(props: { model: SelectionPanelModel }) {
   const { model } = props;
@@ -314,57 +315,8 @@ function Sections(props: { model: SelectionPanelModel }) {
           );
         }}
       </Section>
-      <Section
-        model={model}
-        id="measure"
-        label="Add"
-        apply={() => model.measure()}
-        trailing={count(model.measurements)}
-      >
-        {() => (
-          <>
-            <Segmented
-              options={MeasureKinds.map(([value, label]) => ({ value, label }))}
-              value={model.measureKind}
-              label="Measure"
-            />
-            <Show when={model.measureWhy}>{(why) => <ViewRow plain label={why} />}</Show>
-            <PickedParts model={model} />
-            <div class="msui-block">
-              {/* the next step while a measurement cannot be added yet: the measure tool, so clicks on the structure pick
-                  atoms; named for what happens next (viewer › Visual language, Words); one button, so the focus stays
-                  when that changes */}
-              <Button
-                variant={derive(model.measureWhy, (w) => (w ? 'primary' : 'default'))}
-                icon={<Icon name="ruler" />}
-                title="Clicks on the structure pick atoms for the measurement · Esc stops"
-                onClick={() => void model.measureOnCanvas()}
-              >
-                {model.measureNext}
-              </Button>
-            </div>
-            <ParamsForm form={model.measureOptions} />
-            <div class="msui-list" data-measurements="">
-              <For each={model.measurements} by={(m) => m.ref}>
-                {(m) => (
-                  <ViewRow
-                    icon="ruler"
-                    label={m.label}
-                    trailing={
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        icon={<Icon name="x" />}
-                        title="Remove"
-                        onClick={() => void model.removeMeasurement(m.ref)}
-                      />
-                    }
-                  />
-                )}
-              </For>
-            </div>
-          </>
-        )}
+      <Section model={model} id="measure" trailing={count(model.measure.added)}>
+        {() => <MeasureBody model={model.measure} />}
       </Section>
       <Section
         model={model}

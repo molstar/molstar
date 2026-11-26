@@ -391,18 +391,22 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 
 - **The summary** (F-SEL-11): the count in Mol\* words ("8 residues", `models.selection.summary`), a line per structure
   ("1CBS · 8 residues"), the first `viewerSpec.selection.summary.namedStructures` (3) named, "and N more structures"
-  (EC-72); Focus (`focus.set` of the selection), Clear, and its menu (…): Previous selection, History
-  (`selection.restore { index }`), Named selections (each Apply, Remove), Save as… (a name row: `selection.save-named`,
-  the summary as the name to type over), Select all, Invert, Subtract from every component (v5's: `component.modify` of
-  each component of its structures, one group, one step), Expand to (residue, chain, entity, structure), Around (3, 5, 8
-  Å). Why in a menu: the body stays the actions. v5's Set/Add/Remove/Intersect by query and its residue-list helper are
-  the command menu's Select group (its shared mode, a query or an address list in the target field).
+  (EC-72); Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with a selection or without, **its
+  row** (a toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain, entity, structure), Around ▾
+  (3, 5, 8 Å), each a button, the two menus greyed with "Select something first" while nothing is selected. The menu (…)
+  holds what is kept rather than done: Previous selection, History (`selection.restore { index }`), Named selections
+  (each Apply, Remove), Save as… (a name row: `selection.save-named`, the summary as the name to type over); then,
+  apart, Subtract from every component (v5's: `component.modify` of each component of its structures, one group, one
+  step; in the menu because it edits the components, not the selection). Why a row: the common actions seen, not found
+  behind one button (the author: the "…" "carries quite a lot of weight"); the body stays the sections. v5's
+  Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's Select group (its shared mode, a
+  query or an address list in the target field).
 - **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Switch to Select**
   (`selection.set-mode`; named for what happens next, Visual language › Words), Select "Click atoms or residues, or type
   a target (⌘K)." with the menu.
 - **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
   own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
-  composed: "… is not part of this viewer"):
+  composed: "… is not part of this viewer"); Measure has none (its kinds' rows are its actions):
   - **Color, transparency, glow**: Color | Transparency | Glow | Material (`Segmented`, no caption); Color's swatches (a
     data palette and a color the person sets in the picker); an amount (0–1) or a material (metalness, roughness,
     bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
@@ -422,18 +426,29 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
   - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
     `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
     shown as the type).
-  - **Measure and label**: the parts picked (the selection's additions, in the order added, F-SEL-12) as rows, each its
-    words (structure and address), its grip (drag, or the arrows on it: `selection.move-addition { index, to }`; Visual
-    language › Reordering) and Remove (`selection.remove-addition`: out of the picks only, the selection unchanged), the
-    last ones the kind picked measures (its count, as the engine takes them) marked "measured"; the kinds (Distance,
-    Angle, Dihedral, Label, Orientation, Plane), always selectable, the one picked saying why it cannot be added yet in
-    a line ("An angle needs 3, 1 picked", EC-90: not greyed, since the canvas tool takes any kind with none picked); the
-    kind follows the count; a part is a point at its center (a residue pick measures as v5 does: `measurement.add` takes
-    any part). The measure tool's button (`tool.set`, at the kind) is in the body, named for what happens next ("Pick 2
-    atoms or parts" with nothing picked, "Pick 1 more atom" while the kind needs more, "part" once a pick is more than
-    one atom, else "Pick atoms or parts to measure"; its tooltip: the clicks on the structure pick atoms, Esc stops),
-    primary while Add is greyed (the next step); Add `measurement.add { kind }`; the options (distance unit, text color:
-    each change one `measurement.set-options`); the measurements made (the scene's) with Remove.
+  - **Measure and label** (its own model and body, `measure-model.ts`, `measure-view.tsx`; no Apply: a kind's row is the
+    action; Prism's section the bar): **Points**, its header saying how many and that the last ones are measured, and
+    the measure tool's toggle (the pointer's icon, "Pick points on the canvas · Esc stops", pressed while the tool is
+    on: `tool.set { tool: 'measure' }` at its last kind, a press again `tool.clear`; the toolbar's More › Measure is the
+    same tool). Each point is a selection's addition, in the order picked (F-SEL-12), its number in the icon slot, its
+    name (the selection model's `nameOf`: "CA · ARG 108 [auth 111] · A", "REA 200 · B [auth A]", v5's form: the label
+    numbering first, the author's where they differ) and its structure; its grip (drag, or the arrows on it:
+    `selection.move-addition { index, to }`; Visual language › Reordering) and Remove (`selection.remove-addition`: out
+    of the picks only, the selection unchanged). None picked: how to pick (the canvas, the sequence). **Measure**: a row
+    per kind (Distance, Angle, Dihedral, Label, Orientation, Plane: a `role="button"` row, Enter or Space), saying what
+    it takes: "points 2–3" (the last ones, as `measurement.add` takes them), "of the selection"; greyed with why it
+    cannot yet ("needs 4 points", its tooltip "A dihedral needs 4 points, 2 picked"; "needs a selection"); a click adds
+    it at once (`measurement.add { kind }`, one step; a part is a point at its center, as v5). Why rows and not a strip
+    with Add: the author ("click the type of measurement and it directly adds it"), each saying what it will take.
+    **Added** (`measurement.list`, read again on the scene's roots and each step): a row each, its kind's icon, the kind
+    and value ("Distance 3.81 Å", "Angle 109.47°"), its points' names; its eye (`measurement.set-visibility`, shown
+    while hidden); its "…" (named for what it holds, "More: options, hide, focus, select, remove"): Options (the
+    measurement's own, v5's per-measurement params, under the row: Label (text), Unit, Text color, Text size, Line color
+    or Color, Line width, an orientation's and a plane's Size; each change one
+    `measurement.set-options { ref, values }`, a press on the form a gesture until its release: a slider's drag one
+    step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its points (v5's:
+    `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's two (distance
+    unit, text color: each change one `measurement.set-options`).
   - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`): its action is + Add (a plane
     through what the selection is drawn as, or with nothing selected through everything drawn: `clipping.add`), Through
     (the types the selection is drawn as, each in or out; none in: "Pick a type to cut") and Keep the selection whole
@@ -639,9 +654,10 @@ left out; comments not read): no `<input>`, `<select>`, `<textarea>`, `<button>`
 
 ### Words
 
-A button names what happens next, in the person's words, never where it happens ("Pick 2 atoms or parts", "Pick 1 more
-atom", "Switch to Select"; never "Measure on the canvas"); a tool that takes the next clicks says in its tooltip how it
-stops. Why: the place is not the action (the author: "i don't know what 'measure on the canvas' is supposed to mean").
+A button names what happens next, in the person's words, never only where it happens ("Switch to Select"; never "Measure
+on the canvas"); a tool that takes the next clicks says in its tooltip what they do and how it stops ("Pick points on
+the canvas · Esc stops", Measure's toggle). Why: the place is not the action (the author: "i don't know what 'measure on
+the canvas' is supposed to mean").
 
 ### Reordering
 

@@ -59,7 +59,13 @@ export { Session } from './session/index.js';
 export type { AudioModel, AudioPlayState } from './features/audio/index.js';
 export type { FocusEntries, FocusOptions, StructFocusModel } from './features/focus/index.js';
 export type { FocusEntry, FocusEntryKind } from './features/focus/entries.js';
-export type { MeasureKind, MeasureTool } from './features/measurement/index.js';
+export type {
+  MeasureKind,
+  MeasurePoint,
+  MeasureStyle,
+  MeasurementInfo,
+  MeasureTool,
+} from './features/measurement/index.js';
 export {
   type PresetPreview,
   PresetModes,

@@ -17,6 +17,7 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
 import { codedError } from '../reporting/errors.js';
 import { printAddress } from './address.js';
+import { printPartName } from './names.js';
 import { applyGranularity, bundleTarget } from './pick.js';
 import type { SelectionConfig } from './config.js';
 import { addCounts, countsOf, type LociResolution, type StructTargetReader } from './reader.js';
@@ -346,6 +347,11 @@ export class StructSelectionModel {
     if (per.size === 0) throw codedError('struct.selection.empty', 'Select something first');
     const structures = [...per.keys()];
     return { structures, target: per.get(structures[0])!, per };
+  }
+
+  /** A part in words ("CA · ARG 108 [auth 111] · A", "REA 200 · B [auth A]": v5's form, `names.ts`; larger, its address): a measurement's point, a pick. */
+  nameOf(loci: StructureElement.Loci): string {
+    return printPartName(loci);
   }
 
   /** Atoms as a short address (at most `maxRanges` ranges), else undefined: a layer's `where`. */
