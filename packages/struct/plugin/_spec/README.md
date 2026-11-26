@@ -1956,7 +1956,9 @@ feature's format of an id the engine also reads is the feature's. The list is re
 change (a feature's `init`, a runtime).
 
 - **Detection**, in order: the format given (not `auto`); the name's extension (`.gz`, `.zip` looked through; several
-  formats on one extension sniffed among themselves); the first bytes (each format's `sniff`, the engine's text CIF,
+  formats on one extension chosen as v5 chooses, after the first bytes are read: the engine's readers in its auto order,
+  the first whose `isApplicable` takes them, so a `.cif` of fractional coordinates is CIF core and `.lammpstrj` the
+  coordinates; then a feature's by its sniffer); the first bytes (each format's `sniff`, the engine's text CIF,
   BinaryCIF, PDB, SDF, MOL2 and CCP4 told by theirs); else `struct.data.unknown-format`, listing the known formats
   (EC-52).
 - **A format another command opens** (`StructFormat.command`: `session.open`, `data.load-mvs`) goes to that command with

@@ -188,19 +188,14 @@ export async function loadVolume(
   return asStep({ ctx, formats }, label, signal, options, async (_scope, lc: LoadContext) => {
     const before = cellRefs(engine);
     const name = nameOf(source);
-    let format: RegisteredFormat | undefined;
-    try {
-      format = formats.detect({ ...(given ? { format: given } : {}), ...(name ? { name } : {}) });
-    } catch (e) {
-      if (given) throw e;
-    }
+    let format = formats.detectBeforeRead({ ...(given ? { format: given } : {}), ...(name ? { name } : {}) });
     const data =
       'url' in source && args.mode !== 'whole'
         ? await boundedUrlCell(lc, source.url, max, label).catch((e: unknown) => {
             throw isCodedError(e) && e.code === 'struct.security.bound-exceeded' ? tooLarge(label, undefined, max) : e;
           })
         : await dataCell(lc, source, format, label);
-    format ??= formats.detect({ head: headOf(data) });
+    format ??= formats.detect({ ...(name ? { name } : {}), head: headOf(data) });
     // a lazy owner's volume format: its owner loads first (EC-54)
     format = await loadedFormat(lc, format);
     if (format.category !== 'volume') {
