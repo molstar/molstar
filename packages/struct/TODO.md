@@ -74,7 +74,8 @@
   calls); a lane adding one adds its row. Slice-2's PUBLIC lane.
 - **A loop override while viewing** (`snapshot.set-loop`, the playback bar's loop toggle; the author, 2026-11-26: "maybe
   can add it later").
-- **The playback bar's host pieces live in the Storybook** (SCRUB2): `viewerSpec.playback.*` (`PlaybackOptions`:
-  place, keepClip, expanded), `playbackPlace`, `playbackFold` (`layout.playback.expanded` through `settings.set`),
-  `storyPlayback` and the reduced-motion follow (`setAutoplay`) are in `storybook/src/_stories/support/story-playback.tsx`
-  until the viewer's spec; SHELL (slice-2) moves them into `@molstar/struct-viewer`.
+- **The playback bar's host pieces live in the Storybook** (SCRUB2): `viewerSpec.playback.*` (`PlaybackOptions`: place,
+  keepClip, expanded), `playbackPlace`, `playbackFold` (`layout.playback.expanded` through `settings.set`),
+  `storyPlayback` and the reduced-motion follow (`setAutoplay`) are in
+  `storybook/src/_stories/support/story-playback.tsx` until the viewer's spec; SHELL (slice-2) moves them into
+  `@molstar/struct-viewer`.
