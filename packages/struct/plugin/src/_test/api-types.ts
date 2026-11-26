@@ -125,6 +125,16 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.focus.set({ frame: true });
   // @ts-expect-error: a measurement's point is a target
   await plugin.api.measurement.addDistance({ a: 1 });
+  const measured = await plugin.api.measurement.add({ kind: 'angle', targets: ['A:1.CA', 'A:2.CA', 'A:3.CA'] });
+  if (measured.ok) void measured.value?.ref;
+  // @ts-expect-error: no such measurement kind
+  await plugin.api.measurement.add({ kind: 'area' });
+  // @ts-expect-error: `measurement.start` needs its kind
+  await plugin.api.measurement.start({ from: 'A:1.CA' });
+  // @ts-expect-error: `measurement.pick` needs its target
+  await plugin.api.measurement.pick({});
+  await plugin.api.measurement.cancel();
+  void plugin.models.measureTool.value?.picks.length;
   const kept = await plugin.api.focus.keep();
   if (kept.ok) void kept.value?.ref;
   void plugin.models.focus.history.value.length;

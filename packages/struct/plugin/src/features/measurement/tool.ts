@@ -1,0 +1,186 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The measure tool (plugin › Measurements, Tool): `measurement.start` (a kind, a first pick), `measurement.pick` (one
+// pick: a view's `scene.pick`, a host's), `measurement.cancel` (the viewer's Escape ladder; on the canvas the tool's key
+// behavior takes Escape while it measures). Picks are exact atoms (a target per pick); the last one runs
+// `measurement.add`, one step. The tool is view state, never in the document: no step, no session. Nothing runs per
+// pointer move: picks are commands.
+
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
+import type { StructCommand } from '../../commands/types.js';
+import { optional, Unchanged } from '../../models/scene-edit.js';
+import { codedError } from '../../reporting/errors.js';
+import { bundleTarget } from '../../selection/pick.js';
+import type { Ref, Target, TargetInput } from '../../selection/types.js';
+import type { StructFeatureContext } from '../../spec.js';
+import { isEmptyResolution, notFound } from '../selection/index.js';
+
+/** What `measurement.add` and the tool measure. */
+export type MeasureKind = 'distance' | 'angle' | 'dihedral' | 'label' | 'orientation' | 'plane';
+
+export const MeasureKinds: readonly MeasureKind[] = ['distance', 'angle', 'dihedral', 'label', 'orientation', 'plane'];
+
+/** Picks each kind needs: one atom each for the three geometric kinds, one target for the rest. */
+export const MeasureNeeds: Readonly<Record<MeasureKind, number>> = {
+  distance: 2,
+  angle: 3,
+  dihedral: 4,
+  label: 1,
+  orientation: 1,
+  plane: 1,
+};
+
+/** Whether a kind's picks are single atoms. */
+export const byAtoms = (kind: MeasureKind) => kind === 'distance' || kind === 'angle' || kind === 'dihedral';
+
+/** The tool in progress: its kind, what it needs, the picks so far (exact atoms, in order). */
+export interface MeasureTool {
+  readonly kind: MeasureKind;
+  readonly needs: number;
+  readonly picks: readonly Target[];
+}
+
+declare module '../../commands/types.js' {
+  interface StructModels {
+    /** The measure tool in progress, or none (plugin › Measurements, Tool). */
+    readonly measureTool: ReadonlyState<MeasureTool | undefined>;
+  }
+}
+
+declare module '../../behaviors/types.js' {
+  interface StructBehaviorTable {
+    /** Escape on the canvas ends the measure tool while it measures (the first rung of the viewer's ladder). */
+    'measurement.behavior.tool-keys': Record<never, never>;
+  }
+}
+
+/** The tool's state: written by its commands and by the scene (a pick of a structure gone is dropped). */
+export class MeasureToolModel {
+  readonly state = new State<MeasureTool | undefined>(undefined);
+
+  /** Picks naming a structure no longer loaded dropped (EC: a target removed mid-pick); whether any was. */
+  drop(has: (ref: Ref) => boolean): boolean {
+    const t = this.state.value;
+    if (!t) return false;
+    const picks = t.picks.filter(
+      (p) => p.structures === undefined || p.structures === 'current' || p.structures.every(has),
+    );
+    if (picks.length === t.picks.length) return false;
+    this.state.set({ ...t, picks });
+    return true;
+  }
+}
+
+const label = (n: number) => `${n} pick${n === 1 ? '' : 's'}`;
+
+/**
+ * The tool's commands. `measure` makes the measurement once the picks are complete (`measurement.add`, a commit: its
+ * own run and step, queued after this view run).
+ */
+export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToolModel): StructCommand[] {
+  const { targets } = ctx;
+  const kindParam = () => PD.Select<MeasureKind>('distance', PD.arrayToOptions([...MeasureKinds]));
+
+  /** One pick as exact atoms in one structure: a single atom for the geometric kinds. */
+  const pickOf = (kind: MeasureKind, input: TargetInput): Target => {
+    const r = targets.resolveLoci(input, { single: true });
+    if (isEmptyResolution(r)) notFound(targets, r);
+    const [ref, loci] = [...r.loci].find(([, l]) => !StructureElement.Loci.isEmpty(l))!;
+    if (byAtoms(kind) && StructureElement.Loci.size(loci) !== 1) {
+      const n = MeasureNeeds[kind];
+      throw codedError('struct.measurement.needs-atoms', `A ${kind} needs ${n} atoms`, undefined, undefined, {
+        kind,
+        n,
+      });
+    }
+    return bundleTarget(ref, loci);
+  };
+
+  /** The tool with one more pick; the measurement made when it is complete. */
+  const add = async (tool: MeasureTool, pick: Target, message: string) => {
+    const next = { ...tool, picks: [...tool.picks, pick] };
+    if (next.picks.length < next.needs) {
+      model.state.set(next);
+      return { changed: true, message: `${message}: ${label(next.picks.length)} of ${next.needs}` };
+    }
+    model.state.set(undefined);
+    const r = await ctx.commands.run('measurement.add', { kind: tool.kind, targets: next.picks });
+    if (!r.ok) return { changed: true, message: `The ${tool.kind} was not made: ${r.message}` };
+    return { changed: true, message: r.message, data: r.value };
+  };
+
+  const start: StructCommand<{ kind: MeasureKind; from?: TargetInput }> = {
+    id: 'measurement.start',
+    title: 'Measure',
+    category: 'Measurement',
+    effect: 'view',
+    record: false,
+    params: () => ({ kind: kindParam(), from: optional(PD.Value<TargetInput>('')) }),
+    async run(args) {
+      const was = model.state.value;
+      const tool: MeasureTool = { kind: args.kind, needs: MeasureNeeds[args.kind], picks: [] };
+      // a new start ends the one in progress (its picks dropped)
+      const said = was ? ` (the ${was.kind} in progress cancelled)` : '';
+      if (args.from === undefined) {
+        model.state.set(tool);
+        return { changed: true, message: `Measuring a ${args.kind}: pick ${label(tool.needs)}${said}` };
+      }
+      const pick = pickOf(args.kind, args.from);
+      return add(tool, pick, `Measuring a ${args.kind}${said}`);
+    },
+  };
+
+  const pick: StructCommand<{ target: TargetInput }> = {
+    id: 'measurement.pick',
+    title: 'Pick for the measurement',
+    category: 'Measurement',
+    effect: 'view',
+    record: false,
+    when: () => (model.state.value ? true : 'No measurement is in progress: start one first'),
+    params: () => ({ target: PD.Value<TargetInput>('') }),
+    async run(args) {
+      const tool = model.state.value;
+      if (!tool) return Unchanged('No measurement is in progress');
+      return add(tool, pickOf(tool.kind, args.target), 'Picked');
+    },
+  };
+
+  const cancel: StructCommand<object> = {
+    id: 'measurement.cancel',
+    title: 'Stop measuring',
+    category: 'Measurement',
+    effect: 'view',
+    record: false,
+    async run() {
+      const tool = model.state.value;
+      if (!tool) return Unchanged('No measurement is in progress');
+      model.state.set(undefined);
+      return { changed: true, message: `Stopped measuring the ${tool.kind}` };
+    },
+  };
+
+  return [start, pick, cancel];
+}
+
+/** Escape on the canvas ends the tool while it measures; otherwise the key goes on (the keys, the viewer's ladder). */
+export const ToolKeys: StructBehavior<BehaviorParams<'measurement.behavior.tool-keys'>> = {
+  id: 'measurement.behavior.tool-keys',
+  label: 'Escape ends measuring',
+  params: {},
+  triggers: [{ key: 'canvas' }],
+  register(ctx) {
+    ctx.key('canvas', (k) => {
+      if (k.key !== 'escape' || !ctx.models.measureTool.value) return undefined;
+      void ctx.run('measurement.cancel');
+      return 'measurement.cancel';
+    });
+    return { update() {}, unregister() {} };
+  },
+};

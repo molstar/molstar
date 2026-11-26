@@ -1275,6 +1275,18 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
 - `.set-visibility`, `.remove` (with its atoms' selection cell), `.list` (`ref`, `label`, `kind`), `.set-options`
   (`distanceUnitLabel`, `textColor`), all `commit` but `list` (`read`).
 - An update the engine fails (a label with no font in Node) is `struct.measurement.failed`, never reported as made.
+- `measurement.add { kind, targets? }`: one entry for the six `add-*` (a view's one form): the targets in order (a point
+  each, or the one target), else the selection's as each `add-*` reads it; a count that is not the kind's is refused
+  before anything resolves (`invalid`, `field: 'targets'`, `struct.measurement.needs-atoms`).
+- **Tool** (`tool.ts`, `plugin.models.measureTool`: kind, needs, picks): `measurement.start { kind, from? }` (a first
+  pick: "Measure from here"; a new start ends the one in progress), `measurement.pick { target }` (exact atoms of one
+  structure; one atom for the geometric kinds, else `struct.measurement.needs-atoms` and the picks kept),
+  `measurement.cancel`; all `view`, unrecorded, no step. The last pick runs `measurement.add` (its own commit run and
+  step; an undo removes it). A pick of a structure gone is dropped (the tool waits for another). Escape on the canvas
+  scope ends it while it measures (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's ladder).
+  Picks are commands: nothing runs per pointer move. The canvas's clicks do not reach it yet: the pointer bindings take
+  every canvas click (`focus.set`, `selection.set`) and no tool claims them (`tool.set`, TODO). Why commands: a view's
+  own pick (`scene.pick`), a host and a test pick the same way.
 
 ## Tools
 
