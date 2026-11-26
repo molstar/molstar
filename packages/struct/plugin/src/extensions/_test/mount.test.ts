@@ -52,8 +52,8 @@ describe('mounting at run time', () => {
       'models',
       'init',
       'register',
-      '-register',
       '-init',
+      '-register',
       '-hook',
       '-registrar',
     ]);
@@ -143,5 +143,16 @@ describe('lazy owners of formats', () => {
     fail = false;
     expect(await plugin.commands.run('data.load-data', { data: 'y', format: 'stand' })).toMatchObject({ ok: true });
     expect(log.parsed).toEqual(['y']);
+  });
+
+  it('a lazy mount is all or nothing: a format id taken fails it, its stub commands not left behind', async () => {
+    plugin = await testStructPlugin();
+    const remove = await plugin.extensions.mount(standIn(standLog(), { reader: true }));
+    await expect(
+      plugin.extensions.mount(standStub(async () => standIn(standLog(), { id: 'twin' }), 'twin', true)),
+    ).rejects.toMatchObject({ code: 'struct.extension.duplicate-format' });
+    expect(plugin.commands.get('twin.set')).toBeUndefined();
+    expect(plugin.extensions.list.value.map((e) => e.id)).toEqual(['stand']);
+    await remove();
   });
 });

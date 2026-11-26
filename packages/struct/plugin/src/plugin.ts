@@ -13,6 +13,7 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { CommandManager } from '@molstar/ui/commands/manager';
+import { checkArgs } from '@molstar/ui/commands/validate';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
 import { BehaviorRegistry, paramsProblem } from './behaviors/registry.js';
@@ -318,6 +319,10 @@ export async function createStructPlugin(
     const runFirst: typeof run = async (id, args, o) => {
       const owner = extHost?.stubOwner(id);
       if (owner !== undefined) {
+        // its declared params checked before anything loads, as a loaded command's are
+        const params = manager.get(id)?.params?.(context.value, args as never);
+        const problem = params && checkArgs(params, args ?? {});
+        if (problem) return { ok: false, code: 'invalid', ...problem };
         const r = await extHost!.load(owner);
         if (!r.ok)
           return { ok: false, code: 'failed', message: r.message, detail: { message: r.message, code: r.code } };
@@ -473,8 +478,7 @@ export async function createStructPlugin(
       // each part's own, in `contextOf`
       generated: { register: (source) => generated.register(source, 'host'), accepts: (id) => generated.accepts(id) },
       extensions: {
-        load: (owner) =>
-          extHost?.load(owner) ?? Promise.resolve({ ok: false, code: 'not-found', message: `No extension "${owner}"` }),
+        load: (owner) => extHost?.load(owner) ?? unknownExtension(owner),
         get session() {
           return extHost?.session;
         },
@@ -499,11 +503,20 @@ export async function createStructPlugin(
       return c;
     };
 
+    let disposed = false;
+    let disposing: Promise<void> = Promise.resolve();
     // The extension host's ports (plugin › Extensions): made at its first use.
     const extensionList = new State<readonly ExtensionInfo[]>([]);
     let extHost: ExtensionHost | undefined;
-    const hostOf = async () => {
-      if (extHost) return extHost;
+    let hostMade: Promise<ExtensionHost> | undefined;
+    // One host per plugin, however many ask at once (plugin › Extensions); none once disposal began.
+    const hostOf = () => (hostMade ??= makeHost());
+    const patch = (command: StructCommand, owner: string) => {
+      const o = composition.commandOverrides.get(command.id);
+      if (o?.part === owner && o.patch === null) return undefined;
+      return o?.part === owner ? ({ ...command, ...o.patch } as StructCommand) : command;
+    };
+    const makeHost = async () => {
       const { ExtensionHost } = await import('./extensions/host.js');
       const ports: ExtensionHostPorts = {
         engine: host.engine,
@@ -512,11 +525,10 @@ export async function createStructPlugin(
         commands,
         list: extensionList,
         run: (id, args, o) => run(id, args, o),
+        patch,
         define: (command, owner) => {
-          const o = composition.commandOverrides.get(command.id);
-          if (o?.part === owner && o.patch === null) return undefined;
-          const def = o?.part === owner ? ({ ...command, ...o.patch } as StructCommand) : command;
-          return toDefinition(def, runner, (id) => composedIds.has(id) || !!extHost?.has(id));
+          const def = patch(command, owner);
+          return def && toDefinition(def, runner, (id) => composedIds.has(id) || !!extHost?.has(id));
         },
         context: (part) =>
           composition.extensions.has(part.id)
@@ -530,10 +542,22 @@ export async function createStructPlugin(
         task: (label, work) => runTask(label, () => work()),
         composed: new Set(composition.parts.map((p) => p.id)),
       };
-      extHost = new ExtensionHost(ports);
-      undo.push(() => extHost?.dispose());
-      return extHost;
+      const made = new ExtensionHost(ports);
+      // disposal began while its chunk loaded: nothing of it stays
+      if (disposed) {
+        await made.dispose();
+        throw codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed'));
+      }
+      extHost = made;
+      undo.push(() => made.dispose());
+      return made;
     };
+    const unknownExtension = (id: string) =>
+      Promise.resolve({
+        ok: false as const,
+        code: 'struct.extension.unknown' as const,
+        message: codeMessage('struct.extension.unknown', { id }),
+      });
     const runTask = runTaskOf(tasks);
 
     // The models, then the commands, then each feature's wiring (plugin › Lifecycle).
@@ -717,8 +741,6 @@ export async function createStructPlugin(
     });
     undo.push(() => frames.unsubscribe());
 
-    let disposed = false;
-    let disposing: Promise<void> = Promise.resolve();
     const plugin: StructPluginInternals = {
       spec,
       config,
@@ -728,9 +750,11 @@ export async function createStructPlugin(
       runTask,
       extensions: {
         list: extensionList.asReadonly,
-        load: (id) =>
-          extHost?.load(id) ?? Promise.resolve({ ok: false, code: 'not-found', message: `No extension "${id}"` }),
-        mount: async (extension) => (await hostOf()).mount(extension),
+        load: (id) => extHost?.load(id) ?? unknownExtension(id),
+        mount: async (extension) => {
+          if (disposed) throw codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed'));
+          return (await hostOf()).mount(extension);
+        },
       },
       models: models as unknown as StructModels,
       targets,

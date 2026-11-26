@@ -1011,6 +1011,21 @@ export const ExtensionCodes = {
     message: 'The place entry "{id}" is left out: its `when` failed: {message}',
     when: 'a place entry’s `when` threw: left out, said once (a warning)',
   },
+  'struct.extension.unknown': {
+    class: 'failed',
+    message: 'No extension "{id}"',
+    when: '`plugin.extensions.load` of an id nothing composed or mounted',
+  },
+  'struct.extension.unmounted': {
+    class: 'failed',
+    message: '"{id}" was removed while it loaded',
+    when: 'a lazy part unmounted while its load was in flight: what the load did is undone',
+  },
+  'struct.extension.in-use': {
+    class: 'failed',
+    message: '"{id}" is needed by "{by}": remove that first',
+    when: 'the removal of a mounted extension another mounted one depends on',
+  },
   'struct.extension.duplicate-format': {
     class: 'error',
     message: 'The format "{name}" is read by "{a}" and "{b}"',
@@ -1045,3 +1060,23 @@ export function codeMessage(code: keyof typeof StructCodeCatalog, values: Readon
   const template = entry?.message ?? code;
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
 }
+
+/** A code of the catalog: what an outcome that names one is typed by. */
+export type StructCatalogCode =
+  | keyof typeof ComposeCodes
+  | keyof typeof EngineCodes
+  | keyof typeof PluginCodes
+  | keyof typeof CommandCodes
+  | keyof typeof HistoryCodes
+  | keyof typeof SecurityCodes
+  | keyof typeof PersistenceCodes
+  | keyof typeof SceneCodes
+  | keyof typeof SelectionCodes
+  | keyof typeof SessionCodes
+  | keyof typeof LookCodes
+  | keyof typeof BehaviorCodes
+  | keyof typeof CanvasCodes
+  | keyof typeof DataCodes
+  | keyof typeof InteractionCodes
+  | keyof typeof CommandSurfaceCodes
+  | keyof typeof ExtensionCodes;

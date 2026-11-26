@@ -47,9 +47,7 @@ export function engineRegistration(engine: PluginContext): EngineRegistration {
       });
     },
     config<T>(item: PluginConfigItem<T>, value: T) {
-      const before = engine.config.get(item);
-      engine.config.set(item, value);
-      undos.push(() => engine.config.set(item, before));
+      undos.push(setConfig(engine, item, value));
     },
     add(dispose) {
       undos.push(dispose);
@@ -71,6 +69,31 @@ export function engineRegistration(engine: PluginContext): EngineRegistration {
         }
       }
     },
+  };
+}
+
+/**
+ * Each engine's config items set through registrars: a stack per item over the value before the first, so the undo of
+ * one extension's value leaves a later one's in place, and the last undo puts back what was there before any.
+ */
+const ConfigStacks = new WeakMap<PluginContext, Map<PluginConfigItem, { base: unknown; set: { value: unknown }[] }>>();
+
+function setConfig<T>(engine: PluginContext, item: PluginConfigItem<T>, value: T): () => void {
+  let stacks = ConfigStacks.get(engine);
+  if (!stacks) ConfigStacks.set(engine, (stacks = new Map()));
+  let stack = stacks.get(item);
+  if (!stack) stacks.set(item, (stack = { base: engine.config.get(item), set: [] }));
+  const mine = { value };
+  stack.set.push(mine);
+  engine.config.set(item, value);
+  const own = stack;
+  return () => {
+    const at = own.set.indexOf(mine);
+    if (at < 0) return;
+    own.set.splice(at, 1);
+    const top = own.set.at(-1);
+    engine.config.set(item, (top ? top.value : own.base) as T);
+    if (!top) stacks.delete(item);
   };
 }
 

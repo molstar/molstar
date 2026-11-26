@@ -12,6 +12,7 @@ import type { PluginConfigItem } from '@molstar/plugin/config';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginRegistryEntry, PluginSpec } from '@molstar/plugin/spec';
 import type { StructModels } from '../commands/types.js';
+import type { StructCatalogCode } from '../reporting/codes.js';
 import type { LazyStructExtension, StructExtension } from '../spec.js';
 import type { SessionContributions } from './session.js';
 
@@ -56,7 +57,7 @@ export interface ExtensionInfo {
 /** A load's outcome: never throws. */
 export type ExtensionLoadResult =
   | { readonly ok: true }
-  | { readonly ok: false; readonly code: string; readonly message: string };
+  | { readonly ok: false; readonly code: StructCatalogCode; readonly message: string };
 
 /** `plugin.extensions` (plugin › Extensions). */
 export interface StructExtensions {
