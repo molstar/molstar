@@ -2353,7 +2353,7 @@ creation; `look.get` reads them.
   checkpoint and a session restore them with the tree. `types` (v5's "representations") keeps a layer to representations
   of those types (sorted, once each; none or empty: every type), part of its place. `looks.layers(structure)` lists them
   with their ref (`<structure>/looks/<id>`) and whether the target matches anything (EC-313: one that matches nothing
-  stays, marked).
+  stays, marked) and where it is (`where`: its atoms as an address of a few ranges, else their count; read when asked).
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,

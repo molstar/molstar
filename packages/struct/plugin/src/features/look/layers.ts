@@ -21,6 +21,7 @@ import { OverpaintStructureRepresentation3DFromBundle } from '@molstar/plugin/st
 import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/substance';
 import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
 import type { Cmd } from '../../commands/table.js';
+import { printAddress } from '../../selection/address.js';
 import type { ScriptExpression } from '../../selection/types.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
@@ -241,14 +242,21 @@ export class StructLayersModel {
   now(structure: Ref): readonly StyleLayer[] {
     const data = this.scene.structureData(structure);
     return this.stored(structure).map((l) => {
-      let matches: 'some' | 'nothing' = 'nothing';
+      let loci: StructureElement.Loci | undefined;
       try {
-        if (data && !StructureElement.Loci.isEmpty(lociOf(compileTarget(this.engine, l.target.select), data)))
-          matches = 'some';
+        const found = data && lociOf(compileTarget(this.engine, l.target.select), data);
+        if (found && !StructureElement.Loci.isEmpty(found)) loci = found;
       } catch {
         // a target that no longer compiles (a component it named is gone) matches nothing
       }
-      return { ...l, ref: layerRef(structure, l.id), structure, matches };
+      const ref = layerRef(structure, l.id);
+      const matches = loci ? 'some' : 'nothing';
+      // its words read when asked (a list draws a few): a short address, else its atom count
+      return Object.defineProperty({ ...l, ref, structure, matches }, 'where', {
+        enumerable: true,
+        get: () =>
+          loci ? (printAddress(loci, WhereRanges) ?? `${StructureElement.Loci.size(loci)} atoms`) : 'nothing',
+      }) as StyleLayer;
     });
   }
 
@@ -361,6 +369,9 @@ function layerTarget(
   // the structures resolved now are the layer's: each structure keeps its own
   return { structures: structuresOf(scene, target), target: { select: target.select }, ...(scope ? { scope } : {}) };
 }
+
+/** A layer's `where` prints at most this many ranges; past them its atom count. */
+const WhereRanges = 4;
 
 /** A layer target's own part in a structure (the selection's), else the one target. */
 const targetIn = (t: { target: Target; per?: ReadonlyMap<Ref, Target> }, structure: Ref) =>

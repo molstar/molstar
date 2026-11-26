@@ -139,6 +139,17 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(r.ok, r.message).toBe(true);
     expect(runs.at(-1)).toEqual({ id: 'representation.color', args: { target: 'selection', color: 0xe15759 } });
     expect(model.layers.value).toEqual([expect.objectContaining({ kind: 'color', value: 0xe15759 })]);
+    // two color layers read apart: each says where it is
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await model.applyLayer();
+    const where = model.layers.value
+      .filter((l) => l.kind === 'color')
+      .map((l) => l.where.split(' ').slice(1).join(' '));
+    expect(where).toHaveLength(2);
+    expect(where[1]).toBe('A:10-17');
+    expect(where[0]).not.toBe(where[1]);
+    await model.removeLayer(model.layers.value[1].ref);
+    await plugin.api.selection.set({ target: 'ligand' });
     model.layerKind.set('transparency');
     model.amount.set('value', 0.4);
     await model.applyLayer();

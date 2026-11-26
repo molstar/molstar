@@ -34,6 +34,11 @@ export interface StyleLayer extends StoredLayer {
   readonly ref: Ref;
   readonly structure: Ref;
   readonly matches: 'some' | 'nothing';
+  /**
+   * Where it is, in words the target field reads ("A:10-17", "A:1.CA A:5.CA"): its atoms here printed as an address of
+   * a few ranges, else their count ("120 atoms"); "nothing" when it matches nothing. Made when read.
+   */
+  readonly where: string;
 }
 
 const LayersTag = `${InternalTagPrefix}layers:`;

@@ -269,12 +269,13 @@ export class SelectionPanelModel {
     const read = () =>
       flat.set(
         layerLists.value.flatMap((s) =>
-          (s.value as readonly { ref: Ref; kind: string; value: unknown; target: unknown; structure: Ref }[]).map(
+          (s.value as readonly { ref: Ref; kind: string; value: unknown; where: string; structure: Ref }[]).map(
             (l) => ({
               ref: l.ref,
               kind: l.kind,
               value: l.value,
-              where: `${label(l.structure)} ${plugin.targets.print(l.target as never) ?? ''}`.trim(),
+              // the layer's own words (its atoms as an address, plugin › Themes › Layers)
+              where: `${label(l.structure)} ${l.where}`,
             }),
           ),
         ),
