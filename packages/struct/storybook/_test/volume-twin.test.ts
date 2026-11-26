@@ -47,6 +47,7 @@ describe('the Volume mock on the real plugin', () => {
 
   it('runs a level as volume.set-isovalue of the plugin and follows it', async () => {
     const r = m.reprs.value[0];
+    const level = r.value;
     const before = real.surface.runs.value.length;
     m.run('volume.set-isovalue', { representation: r.id, value: 0.5 });
     await real.plugin.settle();
@@ -54,6 +55,9 @@ describe('the Volume mock on the real plugin', () => {
     expect(run?.ok).toBe(true);
     expect(run?.args).toEqual({ ref: r.id, value: 0.5, unit: 'absolute' });
     expect(m.reprs.value[0].value).toBeCloseTo(0.5, 5);
+    // The tests share one plugin and run in any order: put the level back for the others.
+    m.run('volume.set-isovalue', { representation: r.id, value: level });
+    await until(() => Math.abs(m.reprs.value[0].value - level) < 1e-6);
   });
 
   it('adds and removes a representation through the plugin', async () => {
