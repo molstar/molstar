@@ -45,7 +45,7 @@ import { bindStage, StructStage, toolbarGroups } from './stage.js';
 import { statusBridge } from './status.js';
 import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot, viewerStylesElement } from './theme.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
-import { StageLooks } from './views/looks/stage-looks.js';
+import { StageLooks, topRightOccupied } from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
 
@@ -138,9 +138,11 @@ export async function createStructViewer(
     let view: StructView | undefined;
     // The kept layout (not embedded), and the panes' places; restored before the views register (they land where the
     // person left them).
+    const topRight = topRightOccupied(plugin, spec.legends, spec.hoverLabel === 'top-right');
     const keeper = new LayoutKeeper(plugin, shell, {
       ephemeral: embedded,
       floating: spec.stagePane?.floating ?? DefaultStagePaneBox,
+      occupied: () => (topRight() ? ['top-right'] : []),
       ...(options.timers ? { timers: options.timers } : {}),
     });
     undo.push(() => keeper.dispose());
@@ -304,10 +306,10 @@ export async function createStructViewer(
         }}
         storyOpen={storyOpen}
         row={chrome.row}
+        topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
         overlays={
           <>
             {chrome.overlay()}
-            <StageLooks plugin={plugin} spec={spec.legends} />
             <CommandMenuLayer model={menu} />
           </>
         }

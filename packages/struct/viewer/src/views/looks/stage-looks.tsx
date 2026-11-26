@@ -6,9 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The looks over the canvas (viewer › Looks): the legends of the themes in use in the stage's top-right
-// corner, each on a neutral raised surface (the same in both UI themes), at most `viewerSpec.legends.max`; and while a
-// preset's row rests in the menu, its chip ("Preview: <title>") in the same corner. Nothing takes the pointer.
+// The looks over the canvas (viewer › Looks): the legends of the themes in use in the stage's top-right column (the
+// stage's `topRight`, under the hover label's `top-right` place: one stacked column, never overlapping), each on a
+// neutral raised surface (the same in both UI themes), at most `viewerSpec.legends.max`; and while a preset's row rests
+// in the menu, its chip ("Preview: <title>") first. Nothing takes the pointer.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Legend } from '@molstar/ui/components/legend/legend';
@@ -38,6 +39,16 @@ export function cornerLegends(plugin: StructPlugin, spec: StructViewerLegendsSpe
   return derive(looks.legends, (list) =>
     list.slice(0, max).map((l) => ({ id: l.id, title: l.label, ...legendView(l.legend) })),
   );
+}
+
+/**
+ * Whether the stage's top right is in use (viewer › Over the canvas): legends show there, or the hover label is placed
+ * there. A floating pane opens elsewhere then.
+ */
+export function topRightOccupied(plugin: StructPlugin, spec: StructViewerLegendsSpec = {}, hoverTopRight = false) {
+  const looks = (plugin.models as unknown as LookMenuModels).lookMenu;
+  const shown = !!looks && spec.show !== false && (spec.max ?? 3) > 0;
+  return (): boolean => hoverTopRight || (shown && looks!.legends.value.length > 0);
 }
 
 export function StageLooks(props: { plugin: StructPlugin; spec?: StructViewerLegendsSpec }) {

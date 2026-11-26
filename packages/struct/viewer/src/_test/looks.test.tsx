@@ -20,7 +20,8 @@ import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import { CanvasCardLayout, CanvasCardModel, DeviceGroups } from '../views/looks/canvas-card-model.js';
 import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { legendView, paletteTile, readPalette, ThemeTilesModel } from '../views/looks/looks-model.js';
-import { cornerLegends, StageLooks } from '../views/looks/stage-looks.js';
+import { freeCorner } from '../layout.js';
+import { cornerLegends, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
 import { menuValues } from '@molstar/struct-plugin/commands/menu-values';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -277,6 +278,19 @@ describe('legends over the canvas (viewer › Looks)', () => {
     flush();
     expect(host.querySelectorAll('[data-struct-legend]').length).toBe(legends.value.length);
     dispose();
+    await plugin.commands.run('history.undo');
+  });
+
+  it('a floating stage pane opens in the first free corner: not over the legends, nor the top-right hover label', async () => {
+    const occupied = topRightOccupied(plugin);
+    expect(freeCorner([])).toBe('top-right');
+    await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    await plugin.settle();
+    expect(occupied()).toBe(true);
+    expect(freeCorner(occupied() ? ['top-right'] : [])).toBe('top-left');
+    expect(topRightOccupied(plugin, { show: false })()).toBe(false);
+    expect(topRightOccupied(plugin, { show: false }, true)()).toBe(true);
+    expect(freeCorner(['top-right', 'top-left', 'bottom-left', 'bottom-right'])).toBe('top-right');
     await plugin.commands.run('history.undo');
   });
 

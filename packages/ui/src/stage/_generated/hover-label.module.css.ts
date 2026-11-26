@@ -53,9 +53,16 @@ defineStyles('stage/hover-label.module.css', `@layer msui.components {
 }
 
 .msui-stage-hover-label-top {
-  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-stage-edge, var(--msui-space-2)));
-  right: var(--msui-stage-edge, var(--msui-space-2));
   width: max-content;
+  max-width: 100%;
+  position: relative;
+}
+
+.msui-stage-hover-label-top.msui-stage-hover-label-out {
+  transition: opacity var(--msui-motion-fast) var(--msui-ease-in),
+    visibility 0s var(--msui-motion-fast),
+    display var(--msui-motion-fast) allow-discrete;
+  display: none;
 }
 
 .msui-stage-hover-label-body {

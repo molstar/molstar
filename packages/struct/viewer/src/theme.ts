@@ -60,13 +60,10 @@ export const ViewerCss = `@layer msui.components {
     inset: 0;
   }
   [${ViewerRoot}] [data-struct-looks] {
-    position: absolute;
-    top: var(--msui-space-3);
-    right: var(--msui-space-3);
     display: grid;
     justify-items: end;
     gap: var(--msui-space-2);
-    max-width: min(16rem, 40%);
+    max-width: 16rem;
     pointer-events: none;
   }
   [${ViewerRoot}] [data-struct-legend],

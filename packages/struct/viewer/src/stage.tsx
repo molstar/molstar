@@ -119,6 +119,8 @@ export interface StructStageProps {
   readonly storyOpen: ReadonlyState<boolean>;
   /** The bottom row's slots by id (the selection bar, a trajectory's chip), shown by `stage.showInRow`. */
   readonly row: Readonly<Record<string, () => Child>>;
+  /** The top-right column, under the hover label's `top-right` place (the legends, viewer › Looks). */
+  readonly topRight?: Child;
   /** Over the whole stage (the command menu, viewer › Command menu). */
   readonly overlays?: Child;
 }
@@ -154,6 +156,7 @@ export function StructStage(props: StructStageProps) {
       corner={<Show when={loaded}>{() => <StageToolbar groups={props.toolbar} stage={stage} />}</Show>}
       row={props.row}
       insets={props.pane.insets}
+      {...(props.topRight !== undefined ? { topRight: props.topRight } : {})}
       {...(props.overlays !== undefined ? { overlays: props.overlays } : {})}
     />
   );

@@ -83,7 +83,10 @@ desktop, something loaded                                         rail (the righ
   bottom row shared by the selection bar and the trajectory's chip (one slot each, side by side, the newest nearest the
   toolbar), the top left the playback bar (a story's steps, a trajectory's frames; below), the hover label in the bottom
   right corner above the toolbar (v5's; the default), the top right corner or beside the pointer
-  (`viewerSpec.hoverLabel`), the glass mark when empty (F-SHELL-1, F-SHELL-11, F-SHELL-13).
+  (`viewerSpec.hoverLabel`), the glass mark when empty (F-SHELL-1, F-SHELL-11, F-SHELL-13). The top right is one
+  stacked column (the stage's `topRight`): the hover label at `top-right` first, then the preview chip and the legends
+  (viewer › Looks); never overlapping. The floating stage pane opens in the first free corner (top right, then top
+  left, the bottom ones): not over the legends' corner while they show.
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task
   (F-SHELL-12).
 
