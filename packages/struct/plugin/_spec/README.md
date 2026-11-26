@@ -1401,6 +1401,16 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
   (`struct.pointer.hover-taken`).
 - **Particles** (`HoverState.particle`, a provider's `particleLine`): not built (the particle lists' lane).
 
+### Pick
+
+`scene.pick { point | ray, granularity?, view? }` (`features/scene/pick.ts`, composed by the `hover` feature: the
+labels' owner; a `read`, safe, unrecorded): what is under a point (CSS px from the view's top-left) or along a ray, read
+through the attached canvas's pick pass (`asyncIdentify`, every backend), as exact atoms at the level
+(`config.interaction.granularity.hover` by default), its label as text and where it hit; `null` for empty space, a shape
+or a volume, and for what a hidden representation still holds in the pick buffer. Exactly one of `point` and `ray`
+(`invalid`); no view `blocked` (`struct.view.none`); another view `struct.view.not-found`. Why a command: a view's own
+pick (the measure tool's, a plot's) and a host's ask the same pass the pointer does, headless in a test.
+
 ### Channels
 
 `plugin.models.highlight`: `channels` (a map by channel; `hover` read live from the hover model, the others set by

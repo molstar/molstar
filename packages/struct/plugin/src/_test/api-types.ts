@@ -140,6 +140,12 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.representation.show({});
   // @ts-expect-error: a target is a target, not a number
   await plugin.api.representation.hide({ target: 3 });
+  const under = await plugin.api.scene.pick({ point: [10, 20], granularity: 'element' });
+  if (under.ok) void under.value?.label;
+  // @ts-expect-error: a point is two numbers
+  await plugin.api.scene.pick({ point: [10] });
+  // @ts-expect-error: no such picking level
+  await plugin.api.scene.pick({ point: [10, 20], granularity: 'atom' });
   const kept = await plugin.api.focus.keep();
   if (kept.ok) void kept.value?.ref;
   void plugin.models.focus.history.value.length;

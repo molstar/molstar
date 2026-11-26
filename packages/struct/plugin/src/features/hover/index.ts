@@ -26,6 +26,7 @@ import type { LociResolution, StructTargetReader } from '../../selection/reader.
 import type { Target, TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { CoreLabels, engineLabels } from './labels.js';
+import { pickCommands } from '../scene/pick.js';
 
 declare module '../../commands/types.js' {
   interface StructModels {
@@ -301,7 +302,8 @@ export const Hover: StructFeature = {
     hover.onChange = () => highlight.hoverChanged();
     return { hover, highlight };
   },
-  commands: hoverCommands,
+  // `scene.pick` is the scene area's, composed with the labels it reads (the default spec only)
+  commands: (ctx) => [...hoverCommands(ctx), ...pickCommands(ctx)],
   init(ctx) {
     const models = ctx.models as unknown as Models;
     const registration = ctx.input.registerHover(
