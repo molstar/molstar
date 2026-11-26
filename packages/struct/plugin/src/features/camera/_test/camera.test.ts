@@ -46,8 +46,9 @@ function detach() {
 }
 
 describe('the camera commands', () => {
-  it('need a view: without one each is blocked, `when` says why', async () => {
-    for (const id of ['camera.frame', 'camera.reset', 'camera.back', 'camera.orient']) {
+  it('need a view: without one each is blocked, `when` says why; `camera.frame` frames the pending camera', async () => {
+    expect(p.plugin.commands.describe('camera.frame')).toMatchObject({ available: true });
+    for (const id of ['camera.reset', 'camera.back', 'camera.orient']) {
       expect(p.plugin.commands.describe(id)).toMatchObject({ available: false, reason: 'No view is attached' });
       expect(p.command(id)!.effect).not.toBe('commit');
     }
@@ -106,7 +107,22 @@ describe('the camera commands', () => {
 
 describe('the camera without a view, or on nothing', () => {
   it('a run headless is blocked with its code', async () => {
-    await expect(p.run('camera.frame')).rejects.toMatchObject({ code: 'struct.view.none', run: 'blocked' });
+    await expect(p.run('camera.reset')).rejects.toMatchObject({ code: 'struct.view.none', run: 'blocked' });
+  });
+
+  it('`camera.frame` headless frames the pending camera on what is loaded, away from the origin', async () => {
+    const structure = p.engine.state.data.cells.get(one.structure)!.obj!.data as {
+      boundary: { sphere: { center: Vec3 } };
+    };
+    const center = structure.boundary.sphere.center;
+    // 1CBS sits away from the origin: the default camera does not look at it
+    expect(Vec3.magnitude(center)).toBeGreaterThan(10);
+    const r = await p.run('camera.frame');
+    expect(r.changed).toBe(true);
+    const framed = (await p.run<CameraState>('camera.snapshot')).data!;
+    expect(Vec3.distance(Vec3.create(...framed.target), center)).toBeLessThan(1e-3);
+    expect(Vec3.distance(Vec3.create(...framed.position), center)).toBeGreaterThan(framed.radius);
+    expect((await p.run('camera.frame')).changed).toBe(false);
   });
 
   it('a target that selects nothing is not-found', async () => {

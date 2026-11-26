@@ -5,7 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Task } from '@molstar/core/task';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import type { DataType } from '@molstar/core/util/data-source';
@@ -14,6 +14,7 @@ import { manualClock } from '../../../engine/ports.js';
 import type { LoadResult } from '../../../load/types.js';
 import { createStructPlugin, type StructPluginInternals } from '../../../plugin.js';
 import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
+import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { Volume } from '../index.js';
 import { testSecurityDefaults } from '../../../security/policy.js';
@@ -28,6 +29,8 @@ const Examples = new URL('../../../../../../../data/examples/', import.meta.url)
 /** Reads by URL: the structure from the fixtures, the server's header, its data held at `gate`. */
 class StreamingAssets extends DefaultAssetManager {
   readonly reads: string[] = [];
+  /** The data reads' signals, in order. */
+  readonly signals: (AbortSignal | undefined)[] = [];
   #open: () => void = () => {};
   gate = Promise.resolve();
   header = true;
@@ -66,6 +69,7 @@ class StreamingAssets extends DefaultAssetManager {
       // the data: held until released (not a density-server file: its parse fails and is logged); as a network read,
       // it ends when its signal aborts
       const signal = typeof options === 'object' ? options.signal : undefined;
+      this.signals.push(signal);
       return Task.create(`Read ${url}`, async (ctx) => {
         await Promise.race([
           this.gate,
@@ -115,12 +119,7 @@ async function make(server: string | null = 'fixture:ds') {
     },
     { assets: () => ({ manager: assets }), clock: manualClock() },
   )) as StructPluginInternals;
-  // the streaming behavior follows the canvas's frames (an rxjs stream, the engine's own kind: made from one of its
-  // subjects' constructor, rxjs being the bridge's only): a stand-in canvas, no GPU
-  const canvas3d = standInCanvasHost().canvas3d as unknown as { didDraw: unknown };
-  const Subject = (p.host.engine.behaviors.state.isAnimating as object).constructor as new (v: number) => unknown;
-  canvas3d.didDraw = new Subject(0);
-  (p.host.engine as { canvas3d?: unknown }).canvas3d = canvas3d;
+  // no canvas: streaming reads the camera model
   return { q: p, assets };
 }
 
@@ -193,6 +192,149 @@ describe('volume.set-streaming', () => {
     const g = (r.value as LoadResult).structures[0];
     const nothing = await gro.q.api.volume.setStreaming({ structure: g });
     expect(nothing).toMatchObject({ ok: false, detail: { code: 'struct.volume.no-density' } });
+  });
+});
+
+describe('streaming headless: the camera model, no canvas', () => {
+  const boxReads = (a: StreamingAssets) => a.reads.filter((u) => u.startsWith('fixture:ds/x-ray/1cbs/box/'));
+
+  it('around the camera: the box follows the camera model, written with no view attached', async () => {
+    const { q, assets } = await make();
+    expect(q.host.engine.canvas3d).toBeUndefined();
+    const structure = await load1cbs(q);
+    expect(await q.api.volume.setStreaming({ structure, view: 'camera-target' })).toMatchObject({ ok: true });
+    await q.settle({ frames: false });
+    const first = boxReads(assets);
+    expect(first.length).toBeGreaterThan(0);
+    // the load framed the camera headless: the box is around the structure (away from the origin), not the origin
+    const { center } = (q.host.engine.state.data.cells.get(structure)!.obj!.data as Structure).boundary.sphere;
+    expect(Math.hypot(center[0], center[1], center[2])).toBeGreaterThan(10);
+    const [lo, hi] = first[0]
+      .split('/box/')[1]
+      .split('?')[0]
+      .split('/')
+      .map((v) => v.split(',').map(Number));
+    for (let i = 0; i < 3; i++) {
+      expect(lo[i]).toBeLessThan(center[i]);
+      expect(hi[i]).toBeGreaterThan(center[i]);
+    }
+    // the camera moved (a pending camera, no view): the behavior queries the box around the new target
+    expect(
+      await q.commands.run('camera.set', { camera: { target: [20, 20, 20], position: [20, 20, 80] } }),
+    ).toMatchObject({ ok: true });
+    await until(() => boxReads(assets).length > first.length);
+    await q.settle({ frames: false });
+    const moved = boxReads(assets).at(-1)!;
+    expect(moved).not.toBe(first.at(-1));
+  });
+});
+
+describe("the engine's default camera: its canvas", () => {
+  it('follows the frames of a canvas attached after it listens, and of the next one after a detach', async () => {
+    const { q } = await make();
+    const camera = VolumeStreaming.canvasCamera(q.host.engine);
+    let changes = 0;
+    const off = camera.listen(() => changes++);
+    expect(camera.snapshot()).toBeUndefined();
+    expect(changes).toBe(0);
+    for (const round of [1, 2]) {
+      const standIn = standInCanvasHost();
+      const didDraw = standIn.canvas3d.didDraw as unknown as { next(v: number): void };
+      await q.attachCanvas(standIn.host);
+      const attached = changes;
+      didDraw.next(round);
+      expect(changes).toBe(attached + 1);
+      expect(camera.snapshot()).toBeDefined();
+      q.detachCanvas();
+      didDraw.next(round + 10);
+      expect(changes).toBe(attached + 1);
+    }
+    off();
+  });
+});
+
+describe('a stream that goes drops its queue', () => {
+  const dataReads = (a: StreamingAssets) => a.reads.filter((u) => u.startsWith('fixture:ds/x-ray/1cbs/')).length;
+  const behaviorOf = (q: StructPluginInternals) =>
+    [...q.host.engine.state.data.cells.values()].find((c) =>
+      c.transform.transformer.id.includes('create-volume-streaming-behavior'),
+    )!.obj!.data as { unregister(): void };
+  /** The behavior's private parts a stream that went must leave alone. */
+  type Internals = { cache: { entries: { count: number } }; updateParams(box?: unknown): Promise<void> };
+
+  /** A stream around the selection, one query in flight (its read held): the plugin, its reads, the behavior. */
+  async function inFlight(before?: (q: StructPluginInternals) => void) {
+    const { q, assets } = await make();
+    const structure = await load1cbs(q);
+    await q.api.volume.setStreaming({ structure, view: 'selection' });
+    await q.settle({ frames: false });
+    const engine = q.host.engine;
+    const s = engine.state.data.cells.get(structure)!.obj!.data as Structure;
+    const all = StructureElement.Loci.all(s);
+    before?.(q);
+    assets.hold();
+    const reads = dataReads(assets);
+    engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstResidue(all));
+    await until(() => dataReads(assets) > reads);
+    return { q, assets, all, reads, behavior: behaviorOf(q) };
+  }
+
+  it('a query in flight and one queued: unregistered, the read is aborted, the queued never reads, settle released', async () => {
+    // one in flight (its read held), one queued behind it
+    const { q, assets, all, reads, behavior } = await inFlight();
+    q.host.engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstElement(all));
+    const pending = await q.settle({ timeoutMs: 20, onTimeout: 'resolve', frames: false });
+    expect(pending.pending.map((w) => w.kind)).toContain('streaming');
+
+    const held = assets.signals.at(-1)!;
+    expect(held.aborted).toBe(false);
+    behavior.unregister();
+    // released at once: nothing of the stream holds settle, the held read aborted, the queued one never reads
+    expect(held.aborted).toBe(true);
+    expect((await q.settle({ frames: false })).settled).toBe(true);
+    assets.letGo();
+    await q.settle({ frames: false });
+    expect(dataReads(assets)).toBe(reads + 1);
+  });
+
+  it('a read that ended before the stream went is neither parsed nor kept; its asset let go', async () => {
+    // the read ends (its data answered), then the stream goes before the behavior takes the answer
+    let read: { dispose(): void } | undefined;
+    let behavior: { unregister(): void } | undefined;
+    const { q, assets } = await inFlight((q) => {
+      const engine = q.host.engine;
+      const runTask = engine.runTask.bind(engine);
+      vi.spyOn(engine, 'runTask').mockImplementation(async (task, ...rest) => {
+        const value = await runTask(task, ...rest);
+        const w = value as { data?: unknown; dispose?: () => void } | undefined;
+        // the binary read's wrapper: its bytes and its release
+        if (behavior && !read && w?.data instanceof Uint8Array && typeof w.dispose === 'function') {
+          read = w as { dispose(): void };
+          vi.spyOn(read, 'dispose');
+          behavior.unregister();
+        }
+        return value;
+      });
+    });
+    behavior = behaviorOf(q);
+    const errors = vi.spyOn(q.host.engine.log, 'error');
+    assets.letGo();
+    await q.settle({ frames: false });
+    expect(read).toBeDefined();
+    expect(read!.dispose).toHaveBeenCalled();
+    expect(errors.mock.calls.filter(([m]) => String(m).includes('VolumeStreaming'))).toEqual([]);
+    expect((behavior as unknown as Internals).cache.entries.count).toBe(0);
+  });
+
+  it('a job past the queue when the stream went updates nothing', async () => {
+    const { q, assets, reads, behavior } = await inFlight();
+    behavior.unregister();
+    assets.letGo();
+    await q.settle({ frames: false });
+    // what a job that passed the queue's check runs next: no update, no read
+    await (behavior as unknown as Internals).updateParams(undefined);
+    await q.settle({ frames: false });
+    expect(dataReads(assets)).toBe(reads + 1);
   });
 });
 

@@ -29,43 +29,45 @@ minimal spec's features and no default-only one, nor a module whose `declare mod
 models or commands (`src/_test/api-root.ts` probes both, `tsc -b`); a name a host needs joins this sheet and its entry
 together.
 
-| Name                                                                                                                                                                                                                                                 | What                                                                                                                          | Where                                          |      |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---- |
-| **`@molstar/struct-plugin`**                                                                                                                                                                                                                         |                                                                                                                               |                                                |      |
-| `createStructPlugin`, `StructPlugin`, `StructPluginOptions`, `StructView`                                                                                                                                                                            | the plugin, its options (ports), a view                                                                                       | `plugin.ts`                                    | V, T |
-| `MinimalStructPluginSpec`                                                                                                                                                                                                                            | the minimal spec, a fresh value                                                                                               | `spec-minimal.ts`                              | V    |
-| `Core`, `Security`, `Settings`, `Data`, `Scene`, `Structure`, `Component`, `Representation`, `Canvas`, `Camera`, `Export`, `Session`, `Look`, `DataLoads`                                                                                            | the minimal spec's features (`Data`, `Representation`, `Look` with `.with`)                                                   | `features/*/index.ts`, `session/index.ts`      | V    |
-| `DataOptions`, `RepresentationOptions`, `LookOptions`                                                                                                                                                                                                | what `Data.with` (`formats`), `Representation.with` (`types`), `Look.with` (`wrapped`, `presets`) take                        | `features/{data,representation,look}/index.ts` | T    |
-| `StructPluginSpec`, `StructFeature`, `StructExtension`, `LazyStructExtension`, `BuiltInFeature`, `BuiltInFeatureId`, `StructOverrides`, `FeatureDisposal`, `StructFeatureContext`, `StructExtensionContext`, `StructAssetsContext`                   | the spec and its parts                                                                                                        | `spec.ts`                                      | T    |
-| `lazy`, `featureWithOptions`                                                                                                                                                                                                                         | a lazy part's stub in a list; a built-in with options                                                                         | `spec.ts`                                      | V    |
-| `PluginRegistryEntry`                                                                                                                                                                                                                                | an engine registry entry: a format, a representation type (`@molstar/plugin/spec`'s)                                          | re-exported                                    | T    |
-| `MmcifFormat`                                                                                                                                                                                                                                        | the mmCIF format entry (reads BinaryCIF too), `Data`'s default                                                                | `@molstar/plugin`                              | V    |
-| `CartoonRepr`, `BallAndStickRepr`, `SpacefillRepr`                                                                                                                                                                                                   | representation type entries, `Representation`'s default                                                                       | `@molstar/plugin`                              | V    |
-| `StructPreset`, `PresetResult`, `StructureFacts`, `CommonPresetParams`, `CommonPresetValues`, `AutoRule`                                                                                                                                             | a pure preset and what it reads                                                                                               | `features/look/presets.ts`                     | T, V |
-| `component`, `repr`                                                                                                                                                                                                                                  | a preset's nodes: a component of a query, a representation (`color`, `colorParams.carbon`, `typeParams`)                      | `features/look/presets.ts`                     | V    |
-| `EmptyPreset`, `PolymerCartoonPreset`, `PolymerAndLigandPreset`, `AtomicDetailPreset`, `PurePresets`, `autoPreset`                                                                                                                                   | the stock presets, their list, the auto rule's preset                                                                         | `features/look/presets.ts`                     | V    |
-| `StructBehavior`, `StructBehaviorContext`, `StructBehaviors`, `BehaviorInfo`, `BehaviorTrigger`, `BehaviorId`, `BehaviorParams`, `BehaviorOverride`, `Bindings`, `KeyTable`, `StructBehaviorTable`, `StructEventTable`, `StructEventKind`, `EventOf` | a behavior, its table and params, the occurrences it hears                                                                    | `behaviors/types.ts`                           | T    |
-| `Ref`, `SceneKind`, `SceneModel`, `SceneNode`, `SceneNodeKind`, `CellView`                                                                                                                                                                           | a scene node's id, a kind an extension adds, the scene's read side                                                            | `models/scene-types.ts`                        | T    |
-| `SessionKind`, `V5Translator`, `V5TranslatorContext`, `V5Cell`, `SessionLevel`, `SessionNode`, `SavedFile`, `SessionOpenReport`                                                                                                                      | a session kind, a v5 translator, a save's and an open's results                                                               | `session/types.ts`                             | T    |
-| `AssetManagerProvider`, `AssetReadSeam`, `StructClock`, `StructStorage`, `StructFile`, `StructFileSink`, `CanvasHost`, `StructMedia*`                                                                                                                | the ports (`manualClock` is `/testing`'s)                                                                                     | `engine/ports.ts`, `engine/canvas-host.ts`     | T    |
-| `memoryStorage`, `bytesFileSink`                                                                                                                                                                                                                     | the headless ports                                                                                                            | `engine/ports.ts`                              | V    |
-| `StructSecurityPolicy`, `HostSecurityDefaults`                                                                                                                                                                                                       | a read policy, one per origin: what `config.security` takes                                                                   | `security/policy.ts`                           | T    |
-| `ImageSizePreset`, `ImageRequest`, `ImageResult`, `ExportPlan`                                                                                                                                                                                       | an image's request and result (`view.image`, `export.image`)                                                                  | `features/export/plan.ts`                      | T    |
-| `StructFormat`, `LoadAction`, `LoadEvent`, `LoadResult`                                                                                                                                                                                              | a format an extension reads, a load action, a load's event and result                                                         | `load/types.ts`                                | T    |
-| `LinkCommand`                                                                                                                                                                                                                                        | a step's on-load or a link's command                                                                                          | `features/snapshots/links.ts`                  | T    |
-| `StructCommand`, `defineCommands`, `StructCommandTable`, `StructModels`, `StructApi`, `StructOrigin`, `RunScope`, …                                                                                                                                  | the commands, their table, the typed API (as exported)                                                                        | `commands/*`                                   | T, V |
-| `DefaultStructPluginConfig`, `applyConfigPatch`, `StructPluginConfig`, `StructPluginConfigPatch`                                                                                                                                                     | the config                                                                                                                    | `config.ts`                                    | V, T |
-| `StructCodeCatalog`, `codedError`, `isCodedError`, `StructCode`, `StructIssue`, …                                                                                                                                                                    | the codes, errors and the log's entries                                                                                       | `reporting/*`                                  | V, T |
-| `Target`, `TargetInput`, `ResolvedTarget`, `TargetReader`, `LabelProvider`, `StructEvents`, the models' types                                                                                                                                        | targets, labels, events, the areas' models (as exported)                                                                      | `selection/*`, `events/*`, `models/*`          | T    |
-| **`/default`**                                                                                                                                                                                                                                       |                                                                                                                               |                                                |      |
-| `DefaultStructPluginSpec`                                                                                                                                                                                                                            | the default spec, a fresh value                                                                                               | `spec-default.ts`                              | V    |
-| `Focus`, `Hover`, `Keys`, `Measurement`, `QueryLanguages`, `Selection`, `Snapshots`, `Audio`, `Mvs`, `Trajectory`, `Sequence`, `Volume`, `Particles`, `Shape`, `Clipping`, `Move`, `Superposition`, `StateTree`                                      | the optional features (`Move` opt-in, not in the list), and the minimal ones again                                            | `features/*/index.ts`                          | V    |
-| `SnapshotEvent`, `SnapshotStep`, `FocusOptions`, `StructFocusModel`, `AudioModel`, `AudioPlayState`, `LoadSvsArgs`, `StructSequenceModel`                                                                                                            | the optional features' types: their `declare module` rows add models and commands a minimal plugin lacks, so never the root's | `features/*/index.ts`                          | T    |
-| `readLink`, `LinkReading`, `LinkContext`                                                                                                                                                                                                             | a link's `href` read through the link table, judged                                                                           | `features/snapshots/links.ts`                  | V, T |
-| **`/loci`**                                                                                                                                                                                                                                          |                                                                                                                               |                                                |      |
-| `toLoci(plugin, resolved)`                                                                                                                                                                                                                           | a resolved target's atoms as the engine's `StructureElement.Loci`, by structure                                               | `loci.ts`                                      | V    |
-| **`/session-io`**                                                                                                                                                                                                                                    |                                                                                                                               |                                                |      |
-| `sessionCodecs`, `translateV5`                                                                                                                                                                                                                       | a session's codecs; a v5 state translated headless                                                                            | `session/codecs.ts`, `session/v5.ts`           | V    |
+| Name                                                                                                                                                                                                                                                 | What                                                                                                                          | Where                                                       |      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---- |
+| **`@molstar/struct-plugin`**                                                                                                                                                                                                                         |                                                                                                                               |                                                             |      |
+| `createStructPlugin`, `StructPlugin`, `StructPluginOptions`, `StructView`                                                                                                                                                                            | the plugin, its options (ports), a view                                                                                       | `plugin.ts`                                                 | V, T |
+| `MinimalStructPluginSpec`                                                                                                                                                                                                                            | the minimal spec, a fresh value                                                                                               | `spec-minimal.ts`                                           | V    |
+| `Core`, `Security`, `Settings`, `Data`, `Scene`, `Structure`, `Component`, `Representation`, `Canvas`, `Camera`, `Export`, `Session`, `Look`, `DataLoads`                                                                                            | the minimal spec's features (`Data`, `Representation`, `Look` with `.with`)                                                   | `features/*/index.ts`, `session/index.ts`                   | V    |
+| `DataOptions`, `RepresentationOptions`, `LookOptions`                                                                                                                                                                                                | what `Data.with` (`formats`), `Representation.with` (`types`), `Look.with` (`wrapped`, `presets`) take                        | `features/{data,representation,look}/index.ts`              | T    |
+| `StructPluginSpec`, `StructFeature`, `StructExtension`, `LazyStructExtension`, `BuiltInFeature`, `BuiltInFeatureId`, `StructOverrides`, `FeatureDisposal`, `StructFeatureContext`, `StructExtensionContext`, `StructAssetsContext`                   | the spec and its parts                                                                                                        | `spec.ts`                                                   | T    |
+| `lazy`, `featureWithOptions`                                                                                                                                                                                                                         | a lazy part's stub in a list; a built-in with options                                                                         | `spec.ts`                                                   | V    |
+| `PluginRegistryEntry`                                                                                                                                                                                                                                | an engine registry entry: a format, a representation type (`@molstar/plugin/spec`'s)                                          | re-exported                                                 | T    |
+| `MmcifFormat`                                                                                                                                                                                                                                        | the mmCIF format entry (reads BinaryCIF too), `Data`'s default                                                                | `@molstar/plugin`                                           | V    |
+| `CartoonRepr`, `BallAndStickRepr`, `SpacefillRepr`                                                                                                                                                                                                   | representation type entries, `Representation`'s default                                                                       | `@molstar/plugin`                                           | V    |
+| `StructPreset`, `PresetResult`, `StructureFacts`, `CommonPresetParams`, `CommonPresetValues`, `AutoRule`                                                                                                                                             | a pure preset and what it reads                                                                                               | `features/look/presets.ts`                                  | T, V |
+| `component`, `repr`                                                                                                                                                                                                                                  | a preset's nodes: a component of a query, a representation (`color`, `colorParams.carbon`, `typeParams`)                      | `features/look/presets.ts`                                  | V    |
+| `EmptyPreset`, `PolymerCartoonPreset`, `PolymerAndLigandPreset`, `AtomicDetailPreset`, `PurePresets`, `autoPreset`                                                                                                                                   | the stock presets, their list, the auto rule's preset                                                                         | `features/look/presets.ts`                                  | V    |
+| `StructBehavior`, `StructBehaviorContext`, `StructBehaviors`, `BehaviorInfo`, `BehaviorTrigger`, `BehaviorId`, `BehaviorParams`, `BehaviorOverride`, `Bindings`, `KeyTable`, `StructBehaviorTable`, `StructEventTable`, `StructEventKind`, `EventOf` | a behavior, its table and params, the occurrences it hears                                                                    | `behaviors/types.ts`                                        | T    |
+| `Ref`, `SceneKind`, `SceneModel`, `SceneNode`, `SceneNodeKind`, `CellView`                                                                                                                                                                           | a scene node's id, a kind an extension adds, the scene's read side                                                            | `models/scene-types.ts`                                     | T    |
+| `SessionKind`, `V5Translator`, `V5TranslatorContext`, `V5Cell`, `SessionLevel`, `SessionNode`, `SavedFile`, `SessionOpenReport`                                                                                                                      | a session kind, a v5 translator, a save's and an open's results                                                               | `session/types.ts`                                          | T    |
+| `AssetManagerProvider`, `AssetReadSeam`, `StructClock`, `StructStorage`, `StructFile`, `StructFileSink`, `CanvasHost`, `StructMedia*`                                                                                                                | the ports (`manualClock` is `/testing`'s)                                                                                     | `engine/ports.ts`, `engine/canvas-host.ts`                  | T    |
+| `memoryStorage`, `bytesFileSink`                                                                                                                                                                                                                     | the headless ports                                                                                                            | `engine/ports.ts`                                           | V    |
+| `StructSecurityPolicy`, `HostSecurityDefaults`                                                                                                                                                                                                       | a read policy, one per origin: what `config.security` takes                                                                   | `security/policy.ts`                                        | T    |
+| `ImageSizePreset`, `ImageRequest`, `ImageResult`, `ExportPlan`                                                                                                                                                                                       | an image's request and result (`view.image`, `export.image`)                                                                  | `features/export/plan.ts`                                   | T    |
+| `StructFormat`, `LoadAction`, `LoadEvent`, `LoadResult`                                                                                                                                                                                              | a format an extension reads, a load action, a load's event and result                                                         | `load/types.ts`                                             | T    |
+| `LinkCommand`                                                                                                                                                                                                                                        | a step's on-load or a link's command                                                                                          | `features/snapshots/links.ts`                               | T    |
+| `StructCommand`, `defineCommands`, `StructCommandTable`, `StructModels`, `StructApi`, `StructOrigin`, `RunScope`, …                                                                                                                                  | the commands, their table, the typed API (as exported)                                                                        | `commands/*`                                                | T, V |
+| `DefaultStructPluginConfig`, `applyConfigPatch`, `StructPluginConfig`, `StructPluginConfigPatch`                                                                                                                                                     | the config                                                                                                                    | `config.ts`                                                 | V, T |
+| `StructCodeCatalog`, `codedError`, `isCodedError`, `StructCode`, `StructIssue`, …                                                                                                                                                                    | the codes, errors and the log's entries                                                                                       | `reporting/*`                                               | V, T |
+| `ScenePick`, `ScenePickArgs`, `SavedView`                                                                                                                                                                                                            | what `scene.pick` takes and answers; a named view (`camera.save-view`, `models.savedViews`)                                   | `features/scene/pick.ts`, `features/camera/model.ts`        | T    |
+| `Target`, `TargetInput`, `ResolvedTarget`, `TargetReader`, `LabelProvider`, `StructEvents`, the models' types                                                                                                                                        | targets, labels, events, the areas' models (as exported)                                                                      | `selection/*`, `events/*`, `models/*`                       | T    |
+| **`/default`**                                                                                                                                                                                                                                       |                                                                                                                               |                                                             |      |
+| `DefaultStructPluginSpec`                                                                                                                                                                                                                            | the default spec, a fresh value                                                                                               | `spec-default.ts`                                           | V    |
+| `Focus`, `Hover`, `Keys`, `Measurement`, `QueryLanguages`, `Selection`, `Snapshots`, `Audio`, `Mvs`, `Trajectory`, `Sequence`, `Volume`, `Particles`, `Shape`, `Clipping`, `Move`, `Superposition`, `StateTree`                                      | the optional features (`Move` opt-in, not in the list), and the minimal ones again                                            | `features/*/index.ts`                                       | V    |
+| `SnapshotEvent`, `SnapshotStep`, `FocusOptions`, `StructFocusModel`, `AudioModel`, `AudioPlayState`, `LoadSvsArgs`, `StructSequenceModel`                                                                                                            | the optional features' types: their `declare module` rows add models and commands a minimal plugin lacks, so never the root's | `features/*/index.ts`                                       | T    |
+| `MeasureKind`, `MeasureTool`, `SequenceBand`, `SequenceChains`, `SequenceStyle`, `BandTracks`                                                                                                                                                        | `measurement.add`'s kinds and the measure tool; the sequence band's settings and its built-in tracks                          | `features/measurement/tool.ts`, `features/sequence/band.ts` | T, V |
+| `readLink`, `LinkReading`, `LinkContext`                                                                                                                                                                                                             | a link's `href` read through the link table, judged                                                                           | `features/snapshots/links.ts`                               | V, T |
+| **`/loci`**                                                                                                                                                                                                                                          |                                                                                                                               |                                                             |      |
+| `toLoci(plugin, resolved)`                                                                                                                                                                                                                           | a resolved target's atoms as the engine's `StructureElement.Loci`, by structure                                               | `loci.ts`                                                   | V    |
+| **`/session-io`**                                                                                                                                                                                                                                    |                                                                                                                               |                                                             |      |
+| `sessionCodecs`, `translateV5`                                                                                                                                                                                                                       | a session's codecs; a v5 state translated headless                                                                            | `session/codecs.ts`, `session/v5.ts`                        | V    |
 
 - **Extending a table** (`StructCommandTable`, `StructModels`, `StructBehaviorTable`, `StructEventTable`) is a
   `declare module '@molstar/struct-plugin'`: the root re-exports the interfaces, and TypeScript merges through it.
@@ -266,6 +268,7 @@ behaving differently.
 | `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
 | `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
 | `audio.behavior.stop-on-step`               | event `snapshot` (`applied`) while audio plays or loads                                                                                               | `audio.stop` (transient)                                                                                                                                                                   | none                                                     | off |
+| `measurement.behavior.tool-keys`            | key `canvas`: Escape while the measure tool measures (else the key goes on)                                                                           | `measurement.cancel`                                                                                                                                                                       | none                                                     | on  |
 
 The rest (the background following the UI, annotations) register with their features.
 
@@ -324,6 +327,9 @@ process-wide parts are plugin › Lifetime's.
   › Loading) for the preset it composes next; the end's write derives it again.
 - **Zero subscriptions after dispose** (`liveSubscriptions`); its streams complete. The canvas's streams are followed
   while a view is attached (`followCanvas`, `unfollowCanvas`).
+- **What it gives the engine**: on each attach, the canvas's click slop from `config.interaction.clickSlopPx` (the
+  engine's input observer's `clickSlop`, plugin › Events › Pointer). Volume streaming's camera is given by its feature
+  (plugin › Volumes › Streaming), not here: it reads a model, no stream.
 
 ## Lifetime
 
@@ -467,14 +473,25 @@ and runs the same command. **Probes**: `src/_test/api-types.ts`, in the package'
 `@ts-expect-error` per typed path; `tsc -b` fails when a probe's line compiles. Every lane that adds typed commands adds
 its probes.
 
+### Lazy
+
+`lazyCommands(stubs, load, make, alive?)` (`commands/lazy.ts`): one definition, the stub, in the feature (id, title,
+effect, params, `when`, `check`, `needs`); the chunk gives only the runs by id (`make`), made once at the first run
+(`lazyChunk`: a failed load is `struct.data.chunk-failed`, tried again next run). An id the chunk lacks is
+`struct.data.chunk-failed`; a plugin disposed during the load makes nothing (`alive`: `struct.plugin.disposed`).
+`representation.hide`/`show`, `scene.pick` and `camera.save-view` are lazy in their minimal features. Why: the minimal
+bundle carries their definitions only, and a stub never disagrees with its code.
+
 ### Conformance
 
 `checkConformance(plugin, { cases, skip, checks })` runs every registered command through `ConformanceChecks`: an
 unknown key is `invalid` naming it (EC-246); `describe` and a run agree; a run returns an outcome and never throws; the
-effect matches what changed (the document compared by value: the engine's tree as JSON and each level's checkpoint); a
-`commit` that changed something is one step and its undo restores the document; `changed: false` adds no step (EC-9); a
-failed commit leaves nothing. A lane's checks join `ConformanceChecks` at its merge; every lane's commands enter the
-suite through the default composition.
+effect matches what changed (the document compared by value: the engine's tree as JSON and each level's checkpoint, so a
+level's value is plain data); a `view` run may add a step only when its command declares `queues` (the measure tool's
+`start` and `pick`): the document must be what its last queued step left and its undone steps must restore it (each undo
+accepted); a `commit` that changed something is one step and its undo restores the document; `changed: false` adds no
+step (EC-9); a failed commit leaves nothing. A lane's checks join `ConformanceChecks` at its merge; every lane's
+commands enter the suite through the default composition.
 
 ### Results
 
@@ -981,7 +998,7 @@ quiescence signal, so each source is listed:
 | the engine's tasks              | `PluginContext.pendingWork` (`TaskManager` counts each run; `runningCount`)                                                                          | `task`          |
 | the engine's commands           | `pendingWork` (`PluginCommandManager` from dispatch to resolve, by id; `inFlight`); named by their place in `PluginCommands` (`engine State.Update`) | `command`       |
 | the focus representation        | `pendingWork` (its update after the focus is set)                                                                                                    | `focus`         |
-| volume streaming                | `pendingWork` (until the last job queued has run)                                                                                                    | `streaming`     |
+| volume streaming                | `pendingWork` (until the last job queued has run, or the stream goes)                                                                                | `streaming`     |
 | scheduled immediates and timers | `pendingWork.schedule`                                                                                                                               | `scheduled`     |
 | the bridge's writes             | collected and not written                                                                                                                            | `bridge`        |
 | a frame (with `frames`)         | the canvas not idle (`Canvas3D.isIdle`) or a state animation; on a manual clock settle steps it a frame (`frameMs`)                                  | `frame`         |
@@ -1214,9 +1231,9 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 | `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                       | commit / view |
 | `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output        |
 
-- Camera moves need a view (`when`); `camera.set` and `camera.snapshot` work on the pending camera headless (plugin ›
-  Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone: projection and
-  field of view are the look's); a `view` other than `main` is `struct.view.not-found`.
+- Camera moves need a view (`when`); `camera.set`, `camera.snapshot` and `camera.frame` work on the pending camera
+  headless (plugin › Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone:
+  projection and field of view are the look's); a `view` other than `main` is `struct.view.not-found`.
 - **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
   `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
   shown: the eye hid what was there, and what is added is what the person wants to see.
@@ -1224,6 +1241,14 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
   `@<structure>/entities/<entity>[/<chain>]`) or any target from every component of the structure, kept on the structure
   cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes back when
   shown. An Entities row's `visible` says whether it is hidden.
+- **Hide and show** (`representation.hide`, `representation.show`: the representation feature's lazy commands, their
+  code `hide.ts`): hide adds a transparency layer of 1 over the target (the looks' `representation.add-layer`; live
+  parts read now, held compiled as a one-part union `expression`: a place of its own, so it never replaces a person's
+  transparency layer); only layers at 1 (and a show's `clear`) count as hides. Show removes the hides at the target's
+  place, and where a wider hide covers the target (their atoms meet) adds a `clear` one; else `Nothing hides it`, no
+  step. One step each (a group of the layer commands: a lane run never runs another directly); a target that selects
+  nothing is `struct.target.not-found`. Why layers: hide then show restores the same look, a hide never splits a
+  component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye.
@@ -1331,6 +1356,20 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
 - `.set-visibility`, `.remove` (with its atoms' selection cell), `.list` (`ref`, `label`, `kind`), `.set-options`
   (`distanceUnitLabel`, `textColor`), all `commit` but `list` (`read`).
 - An update the engine fails (a label with no font in Node) is `struct.measurement.failed`, never reported as made.
+- `measurement.add { kind, targets? }`: one entry for the six `add-*` (a view's one form): the targets in order (a point
+  each, or the one target), else the selection's as each `add-*` reads it; a count that is not the kind's is refused
+  before anything resolves (`invalid`, `field: 'targets'`, `struct.measurement.needs-atoms`).
+- **Tool** (`tool.ts`, `plugin.models.measureTool`: kind, needs, picks): `measurement.start { kind, from? }` (a first
+  pick: "Measure from here"; a new start ends the one in progress), `measurement.pick { target }` (exact atoms of one
+  structure; one atom for the geometric kinds, else `struct.measurement.needs-atoms` and the picks kept),
+  `measurement.cancel`; all `view`, unrecorded, no step. The last pick runs `measurement.add` as the pick runs (a group
+  joined by its signal: inside a group, that group's step; its origin), its own step (an undo removes it); the picks go
+  once it is made, and a failed add fails the pick with its code, the tool keeping the picks before it. A pick of a
+  structure gone is dropped (the tool waits for another). Escape on the canvas scope ends it while it measures
+  (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's ladder). Picks are commands: nothing runs
+  per pointer move. The canvas's clicks do not reach it yet: the pointer bindings take every canvas click (`focus.set`,
+  `selection.set`) and no tool claims them (`tool.set`, TODO). Why commands: a view's own pick (`scene.pick`), a host
+  and a test pick the same way.
 
 ## Tools
 
@@ -1436,6 +1475,17 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
   and a target's label; a registration's `dispose` removes only its own); a second is refused, said
   (`struct.pointer.hover-taken`).
 - **Particles** (`HoverState.particle`, a provider's `particleLine`): not built (the particle lists' lane).
+
+### Pick
+
+`scene.pick { point | ray, granularity?, view? }` (the scene feature's lazy command, its code `pick.ts`; a `read`, safe,
+unrecorded; the label the hover's registry's when composed, else empty): what is under a point (CSS px from the view's
+top-left) or along a ray, read through the attached canvas's pick pass (`asyncIdentify`, every backend), as exact atoms
+at the level (`config.interaction.granularity.hover` by default), its label as text and where it hit; `null` for empty
+space, a shape or a volume, for what a hidden representation still holds in the pick buffer, and for atoms its
+transparency layers make fully transparent (a hide; the last layer over them wins). Exactly one of `point` and `ray`
+(`invalid`); no view `blocked` (`struct.view.none`); another view `struct.view.not-found`. Why a command: a view's own
+pick (the measure tool's, a plot's) and a host's ask the same pass the pointer does, headless in a test.
 
 ### Channels
 
@@ -1545,9 +1595,12 @@ the engine's interaction behaviors, their replayed values skipped), and a surfac
 makes the engine's atoms on request; a pointer event's `label` is made when read.
 
 - **A click**: the bindings first (the command started), then `click` with `command` (the first a behavior started) and
-  `count`. A surface that forwards where a press went `down`: a release `config.interaction.clickSlopPx` (4 px; 10 on
-  touch) or more from it is no click. The canvas never forwards `down`: its clicks are the engine's input observer's (a
-  mouse moved under 4 px, a touch at most 4 px, XR 20), so `clickSlopPx` does not reach the canvas.
+  `count`. A surface that forwards where a press went `down` is judged by the engine's rule (`isClickMove`, core's
+  `util/input/click-slop`) with `config.interaction.clickSlopPx` (4 px; 10 on touch): a mouse or pen moved under it, a
+  touch at most it, a touch measured by its `path` when given (else the straight line). The canvas never forwards
+  `down`: its clicks are the engine's input observer's, the same rule, whose slop the bridge sets from `clickSlopPx` on
+  attach (`followCanvas`; XR keeps the engine's 20). Why: one value and one rule for what a click is, wherever the press
+  was.
 - **A double click**: a second click on the same target (by pick at the select level, else by value) within
   `config.events.doubleClickMs` (300), or a surface's `count: 2`. `config.events.doubleClick`: `immediate` (each click
   runs at once, then the double's binding; the event's `command` the first of them) or `wait` (a click waits on the
@@ -1613,8 +1666,18 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **History**: every finished move keeps the camera it left, `config.camera.historySize` (20) deep, per view;
   `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step.
 - **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
-  the view attached next applies it. Moves that need geometry (`frame`, `reset`, `orient`, `back`) need a view
-  (`struct.view.none`).
+  the view attached next applies it. `camera.frame` frames it as the engine's focus would (the target's spheres, else
+  every top-level structure's; `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so
+  `frame-on-load` frames a headless load and what reads the camera (streaming around it) sees the structure, not the
+  origin. The other moves (`reset`, `orient`, `back`) need a view (`struct.view.none`).
+- **Saved views** (the camera feature's: the model and the `camera-views` level in `index.ts`, `model.ts`; the command a
+  lazy one, its code `saved-views.ts`): `camera.save-view { name, view? }` (a `commit`, one step labelled by the name)
+  keeps the view's camera (the drawn one, else the pending one) under a trimmed name in `plugin.models.savedViews`, in
+  the order first saved; the same name replaces its camera (the same camera: `changed: false`); no name is `invalid`.
+  The list is the `camera-views` checkpoint level: undone and redone. A view restores one with `camera.set { camera }`
+  (no second restore command). Saved and opened as the session's `camera-views` level (with `camera`; plugin › Session,
+  Levels). Why the document: a saved view is authored, as a snapshot's camera is, unlike the camera's position (the
+  view's: saved, never undone).
 
 ### Image
 
@@ -1840,10 +1903,23 @@ and SeqViewSpec loading work with no UI (a host, a test).
   band). An edit during a lane run (a slow load) joins that run's step (plugin › History, the runner's rule): undone
   with it. An agent's turn or a gesture is the run's `gesture` (`sequence.edit` coalesces): one step; the plugin has no
   `agent` origin, so an agent's edit runs as the person's.
-- **Not built**: the chains' checklist, tracks, colors, legend and style commands (`sequence.set-chains`, `follow`,
-  `set-legend`, `set-style`, `add-track`, `remove-track`, `set-colors`), ensembles (`config.sequence.ensemble`),
-  `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
-  the description, the `sequences` session level's save and open.
+- **Band** (`band.ts`, eager and small; Seq\* loads only when the band shows something): per structure the chains shown
+  (`label_asym_id`), apart (a section a chain) or together, the tracks in order (`ruler`, `letters`: the built-in ones;
+  default `letters`) and the letters' scheme (Seq\*'s, by name; `default` the alphabet's own).
+  `sequence.set-chains { structure?, chains: 'all' | ids, apart? }` (a chain the structure's polymers lack: `invalid`),
+  `sequence.add-track`, `sequence.remove-track` (an unknown track: `invalid`),
+  `sequence.set-colors { structure?, theme, params? }`: each a `commit` (`plugin.models.sequence.bands`, the
+  `sequence-bands` checkpoint level, restored before `sequences` so a description made again reads its band), the
+  structure the band shows described again; `structure` defaults to it (none shown and none named:
+  `struct.scene.not-found`); a band set for a structure not shown waits for it. `sequence.set-style` (`none`, `text`,
+  `tracks`) and `sequence.set-legend { visible }` are the view's (`view`, safe; `plugin.models.sequence.style`,
+  `legend`, never saved): the UI that mounts the viewer draws them. `sequence.follow { on }` is `behavior.set-enabled`
+  of `sequence.behavior.follow`. The scheme's name is not checked (Seq\*'s registry is not in the headless entry): an
+  unknown one is drawn as Seq\* draws it.
+- **Not built**: secondary structure and extensions' tracks (F-SEQ-4), track order and visibility apart from removal,
+  ensembles (`config.sequence.ensemble`), `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under
+  `sequence.*`, ligands and branched units in the description, the `sequences` session level's save and open (the
+  `sequence-bands` level is saved and opened, with `sequences`: the bands of the structures loaded).
 
 ## Volumes
 
@@ -1895,8 +1971,20 @@ density streaming on a structure: off removes its streaming cells; on makes them
   that origin, never as whichever run holds the lane. A person's grant covers the person's stream; a stream set up by a
   `url` origin cannot read past that origin's grant. Why: a run's origin travels with the run, never the lane's
   (Security).
-- **A query in flight or queued at off or dispose** is the engine's to drop (`VolumeStreaming`'s queue): until it ends,
-  its `streaming` pending work holds `settle` (an engine change asked of the author).
+- **Around the camera, headless**: the `camera-target` view reads the camera model of the main view
+  (`plugin.models.camera`, pending with no view; the frame's aspect the view's size, else `config.camera.headlessSize`),
+  given to the engine's behavior (`VolumeStreaming.setCamera`, from the feature's engine chunk), never the canvas:
+  streaming needs no view. Without the camera feature the engine reads its canvas (Mol\* 5.x); no canvas either streams
+  the whole cell. Why: the model is the camera's one owner (plugin › Canvas › Camera), and a headless plugin streams as
+  a viewer does.
+- **A stream that goes drops its queue**: the engine's behavior, unregistered or disposed, drops its queued query,
+  aborts the read in flight and releases its `streaming` pending work at once; a job already past the queue updates
+  nothing, and a read that ended first is neither parsed nor cached. What reaches it: off, an undo or its structure
+  removed unregister it only once the engine's state queue gets to the removal, which waits behind a read in flight (the
+  read is the state update holding it), so through them the read completes and its queued follower is dropped, never
+  aborted; the plugin's dispose does not unregister the data tree's behaviors (the engine's dispose unregisters the
+  behavior tree's only): the stream's read scopes end its reads. The abort is reached by a direct `unregister` or
+  `dispose` of the behavior. Why: a cancellable state queue would be a third engine change (TODO).
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
   behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
   fixture read and see `settle` wait for it.
@@ -1949,6 +2037,15 @@ language, codecs, patches, the archive) is `session/io.ts` (`@molstar/struct-plu
 save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). The `session` feature
 brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks first,
 `struct.session.confirm-required`); `sequences` and `selections` are written by their areas.
+
+- **Levels**: a checkpoint level with a `session` descriptor (`CheckpointSession`: its node kind, its items' kind and
+  param, the save's include it goes with, ids as refs or not, its value as items and back) is a level of a saved
+  session; save and open walk the checkpoint levels (one registry). A save writes each non-empty one; an open restores
+  each the session has and leaves one it lacks as it is (as the core's levels); `session.clear` empties them. A root
+  level whose feature this composition lacks is kept opaque (`plugin.models.session`'s part, a checkpoint level of its
+  own) and saved back unchanged (EC-141), one `struct.session.unknown-kind` issue each on open. `camera-views` (the
+  camera's named views, with `camera`) and `sequence-bands` (the bands of the loaded structures, with `sequences`, ids
+  the structures'). The looks stay on their own provider (`session/looks.ts`: TODO, a level like these).
 
 ### Data
 

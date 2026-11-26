@@ -12,6 +12,7 @@
 
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { KeyInput } from '@molstar/core/util/input/input-observer';
+import { isClickMove } from '@molstar/core/util/input/click-slop';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
 import { type BehaviorRegistry, PersonScope } from '../behaviors/registry.js';
@@ -43,9 +44,11 @@ export interface PointerGesture {
   readonly button?: number;
   readonly buttons?: number;
   readonly viewId?: string;
-  /** Where it was released, and where it was pressed: past the slop it is no click. */
+  /** Where it was released, and where it was pressed: past the slop it is no click (`isClickMove`, the canvas's rule). */
   readonly page?: readonly [x: number, y: number];
   readonly down?: readonly [x: number, y: number];
+  /** A touch's path from `down` to `page` (px): measured as the canvas measures a touch; none, the straight line. */
+  readonly path?: number;
   readonly pointer?: 'mouse' | 'pen' | 'touch';
   /** 2: the surface knows it is a double click's second; else told by time and target. */
   readonly count?: 1 | 2;
@@ -251,8 +254,9 @@ export class StructInput implements EngineInputSink, PointerHooks {
     const o = this.#o;
     const isClick = g.gesture === 'click';
     if (isClick && g.down && g.page) {
-      const slop = o.config.interaction.clickSlopPx[g.pointer === 'touch' ? 'touch' : 'pointer'];
-      if (Math.hypot(g.page[0] - g.down[0], g.page[1] - g.down[1]) >= slop) return { click: false };
+      const touch = g.pointer === 'touch';
+      const moved = touch && g.path !== undefined ? g.path : Math.hypot(g.page[0] - g.down[0], g.page[1] - g.down[1]);
+      if (!isClickMove(touch ? 'touch' : 'pointer', moved, o.config.interaction.clickSlopPx)) return { click: false };
     }
     const target = g.target ?? (g.loci ? pickTarget(o.engine, g.loci, this.#granularity()) : undefined);
     if (!isClick) {

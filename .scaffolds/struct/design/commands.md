@@ -83,7 +83,7 @@ transaction, a checkpoint, a dry run for pure commands, previews as overlays) is
 
 **The effect decides concurrency**, not each command's `when`: `view`, `transient` and `read` runs go beside a running
 commit (a click, a camera move, a selection during a load); `commit` and `output` runs queue in order (an image never
-shows half a commit); a `history` run is refused while a commit is in flight (EC-130). A command's `when` says only whether it can run at all (`Mocks/Commands`).
+shows half a commit); a `history` run is refused while a commit is in flight (EC-130). A command's `when` says only whether it can run at all (`Mocks/Commands`). A `view` command may queue a commit (the measure tool's finishing pick runs `measurement.add`) only when it declares so (`queues: true` on the definition): the commit is its own run and step, never the view run's; conformance fails any other view run that adds a step, and a declared one whose document differs from what its last queued step left, or whose undone steps do not restore it (an amendment, CMDS, 2026-11-26).
 
 ### The commands by area
 
@@ -95,12 +95,12 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `data` | `load-entry` (sentence: "Load [ids] from [source]"), `load-url`, `load-data`, `load-files`, `load-trajectory`, `load-volume`, `load-mvs`, `load-svs`, `run-action` (a registry load action); each takes `copy?: boolean`: what is already loaded is said and nothing changes (EC-50) unless `copy: true`, which the result's status line offers ("Load a copy") | commit | F-LOAD-1…9 |
 | `session` | `open` (a file, a URL, or `{ from: 'storage', id }`), `save` (output: a file, or `{ to: 'storage' }`), `keep-light` (`safe`, view: the light restore's slot only, held files left out; `core.behavior.keep-light` runs it, persistence.md), `export-mvs` (output: the scene as a MolViewSpec file, lossy, what it cannot say listed in the report; deferred, F-SESS-11), `clear`, `restore-light` (the light restore: persistence.md), `share-link` (output: a link to an entry and a view; F-SESS-10), `open-remote`, `save-remote`, `list-remote` (read), `remove-remote` | commit (open, clear: one undo step) / output | F-SESS-2…10 |
 | `snapshot` | `add` (`include`: data, scene, camera by default), `retake`, `remove`, `restore-removed`, `move` (drag to reorder), `rename`, `set-key` (`{ key, to }`: the `#key` links in other descriptions renamed with it), `set-description`, `set-duration` (`{ key?, ms }`: no `key` sets the list's delay; `ms: null` returns a step to it), `clear` (the command menu only; asks), `apply`, `next`, `previous`, `play`, `stop`, `seek`, `set-transition`, `play-transition` | view (list edits: saved, not undone; apply, play, seek: viewing) | F-SNAP-1…5 |
-| `scene` | `set-visibility` (any scene node by ref: the rows' eye), `describe` (read: the scene in words) | commit / read | F-SCENE-6, F-SCENE-9 |
+| `scene` | `set-visibility` (any scene node by ref: the rows' eye), `describe` (read: the scene in words), `pick` (read: what is under a point or along a ray of a view, a target at a level and its label; a view's own pick, the measure tool's; an amendment, CMDS, 2026-11-26) | commit / read | F-SCENE-6, F-SCENE-9 |
 | `structure` | `apply-preset` (`{ target, preset, params?, mode }`, `mode`: `keep-mine` (`config.presets.applyMode`), replace, add; [presets.md](presets.md); a preset with params applies at its defaults; the hierarchy presets `default`, `all-models`, `unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry` are the structure menu's rows, not the Preset menu's), `apply-style` (quick styles), `set-assembly`, `set-symmetry`, `set-bonds`, `show-unit-cell`, `transform`, `reset-transform`, `remove`, `compute-properties` | commit | F-STRUCT-1…9 |
 | `preset` | `save-current`, `remove-saved`, `export` | commit (storage for saved presets) | F-STRUCT-5 |
 | `component` | `add`, `modify`, `rename`, `set-visibility`, `remove`, `list` (read) | commit | F-COMP-1…5, F-SCENE-6 |
 | `contents` | `get` (read), `set-visibility` (entities, chains, hidden contents) | commit | F-SCENE-7, F-COMP-5 |
-| `representation` | `set` (own form: "Show [target] as [type]"), `update` (`{ ref, path, value }`: the changed path), `remove`, `set-visibility`, `color` (own form: "Color [target] [color]": the sentence, compiled into a color layer; the selection bar and the Selection section run it), `color-by` (own form: themes with legends), `set-palette`, `add-layer`, `update-layer`, `move-layer` (`{ ref, to }`: a layer's order in its stack), `remove-layer`, `clear-layers` (`{ target? }`: every layer of a structure or over a target), `wiggle`, `hide` (the selection bar's Hide: the selection's part made invisible as a transparency layer). A layer of the same place and kind is replaced (a second color on the same atoms); other kinds stack ([themes.md](themes.md)) | commit | F-REPR-1…8 |
+| `representation` | `set` (own form: "Show [target] as [type]"), `update` (`{ ref, path, value }`: the changed path), `remove`, `set-visibility`, `color` (own form: "Color [target] [color]": the sentence, compiled into a color layer; the selection bar and the Selection section run it), `color-by` (own form: themes with legends), `set-palette`, `add-layer`, `update-layer`, `move-layer` (`{ ref, to }`: a layer's order in its stack), `remove-layer`, `clear-layers` (`{ target? }`: every layer of a structure or over a target), `wiggle`, `hide` (the selection bar's Hide: the selection's part made invisible as a transparency layer), `show` (takes back the hide at the target's place, else a `clear` over the part a wider hide covers: hide then show is the same look; an amendment, CMDS, 2026-11-26). A layer of the same place and kind is replaced (a second color on the same atoms); other kinds stack ([themes.md](themes.md)) | commit | F-REPR-1…8 |
 | `look` | `set`, `reset`, `get` (read) | commit | F-LOOK-1, 2 |
 | `annotation` | `list` (read), `apply`, `offer` (`{ structure }`: the offer once per structure in the run, `models.annotations`; view) | commit / view (`offer`) | F-ANNOT-1, F-LOAD-12 |
 | `selection` | `set` (the group argument: set, add, remove, intersect), `add`, `remove`, `toggle` (a gesture's Cmd/Ctrl+click), `extend` (Shift+click: from the last picked; a plain add with none), `all`, `clear` (offers Restore), `previous` (the selection history), `restore` (`{ index }`: an entry of the selection history; Restore is `0`), `invert`, `around`, `expand`, `set-mode` (interact, select), `set-granularity`, `save-named` (an existing name is replaced), `apply-named`, `remove-named` | view (live selection) / commit (named) | F-SEL-1…16 |
@@ -108,8 +108,8 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `highlight` | `set` (`{ channel, target }`), `clear` (`{ channel? }`), `mark` (`{ owner, target, tone?: 'primary' \| 'secondary', dim? }`: a plot's box), `unmark` (`{ owner, target? }`: closing a pane clears its owner's marks) | transient | F-FOCUS-4, 5 |
 | `audio` | `play`, `toggle`, `pause`, `stop`, `close` | transient | F-SNAP-9 (markdown.md) |
 | `hover` | `set` (`{ target \| null, surface? }`), `clear` (`{ surface? }`): a host or a surface without a canvas pointer sets the hover: the sequence band, a list, a plot's crosshair ([interaction.md](interaction.md)) | transient | F-HOVER-1 |
-| `camera` | `frame`, `reset`, `back` (the camera history), `orient`, `set-projection`, `snapshot` (read), `set`; each takes an optional `view` (default: the focused view, the only one in v6) | view | F-FOCUS-3, F-CANVAS-4, F-CANVAS-14 |
-| `measurement` | `add-distance`, `add-angle`, `add-dihedral`, `add-label`, `add-orientation`, `add-plane`, `set-visibility`, `remove`, `list` (read), `set-options` | commit | F-MEAS-1…4 |
+| `camera` | `frame`, `reset`, `back` (the camera history), `orient`, `set-projection`, `snapshot` (read), `set`, `save-view` (`{ name }`: the camera kept under a name in the document, a name again replacing it, restored by `set`; commit; an amendment, CMDS, 2026-11-26); each takes an optional `view` (default: the focused view, the only one in v6) | view / commit (`save-view`) | F-FOCUS-3, F-CANVAS-4, F-CANVAS-14 |
+| `measurement` | `add-distance`, `add-angle`, `add-dihedral`, `add-label`, `add-orientation`, `add-plane`, `add` (`{ kind, targets? }`: one entry for the six, a view's one form), `set-visibility`, `remove`, `list` (read), `set-options`; the measure tool: `start` (`{ kind, from? }`), `pick` (`{ target }`: the last one runs `add`), `cancel` (amendments, CMDS, 2026-11-26) | commit / view (the tool) | F-MEAS-1…4 |
 | `tool` | `set` (`measure`, `clip`, `move`, an extension's tool: a mode that claims canvas clicks), `clear` | view | F-MEAS-4, F-CLIP-1, F-MOVE-1 |
 | `superposition` | `by-chains`, `by-tm-align`, `by-database`, `by-ligands`, `by-atoms`, `remove`, `list` (read) | commit | F-SUP-1, 2 |
 | `trajectory` | `set-frame`, `play`, `stop`, `set-options` (`{ mode: 'loop' \| 'palindrome' \| 'once', secondsPerPass }`, outside `play`), `get` (read), `set-periodic` | view (frame, playback, options) / commit (periodic boxes) | F-TRAJ-1…4 |
@@ -120,7 +120,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `clipping` | `add`, `update`, `remove`, `clear`, `list` (read), `keep-whole`, `release`, `show-cut` | commit | F-CLIP-1…6 |
 | `move` | `start`, `end` (the handles; the transform itself is `structure.transform`, `volume.transform`) | view | F-MOVE-1 |
 | `animation` | `play`, `stop`, `set` | view | F-ANIM-1 |
-| `sequence` | `set-chains` (`{ structure, chains, apart }`: the Sequence node's chain checklist and search), `follow` (`{ on }`), `set-legend` (`{ visible }`), `set-style` (none, text, tracks), `add-track`, `remove-track`, `set-colors`; the node's eye is `scene.set-visibility`; its follow and legend are in the node's inspector | commit (chains, tracks, colors) / view (follow, legend, style) | F-SEQ-2…5 |
+| `sequence` | `set-chains` (`{ structure?, chains: 'all' \| ids, apart? }`: the Sequence node's chain checklist and search; `structure` the band's by default), `follow` (`{ on }`), `set-legend` (`{ visible }`), `set-style` (none, text, tracks), `add-track`, `remove-track`, `set-colors`; the node's eye is `scene.set-visibility`; its follow and legend are in the node's inspector | commit (chains, tracks, colors) / view (follow, legend, style) | F-SEQ-2…5 |
 | `canvas` | `set` (the look of a view: lighting, background, quality, …: one command over the look's sections), `set-shown-background` (`{ view?, color: Color \| null }`: drawn over the look's background, never saved; `look.behavior.background-follows-ui` runs it), `set-backend`, `toggle-xr` | commit (`set`: the look) / view (shown background, backend, XR: device) | F-CANVAS-5…7, F-CANVAS-12 |
 | `view` | `open` (`{ view, section?, context? }`: a tab, a card or a stage pane, at a section; the rail's presses), `show-section` (`{ view, section }`: a section expanded, the selection bar's Color), `back` (`{}`: a card or a pane in the panel's place returns to the panel), `close` (`{ pane }`: its marks cleared), `pop-out` (`{ pane }`), `dock` (`{ pane }`: a stage pane floating over the canvas, or back in the panel's place), `expand`, `fullscreen`, `reset-layout`, `show-tabs`, `next-theme`; every caller (the rail, Back, a host's own rail) runs these, never a step | view | F-SHELL-5…8, F-SHELL-17, F-CMD-6, F-THEME-1 |
 | `export` | `image` (an `ImageRequest`, [canvas.md](canvas.md): `size` a preset or `{ width, height, unit?: 'px' \| 'mm' \| 'in', dpi? }`, `crop`, `overlays: { axes?, scale?, legend? }`; `dryRun` answers the size, the tiles and the frame without rendering), `copy-image`, `viewport` (output), `load-viewport` (view) | output | F-EXPORT-2…12 |
@@ -194,6 +194,11 @@ interface StructCommandTable {
   /** Any scene node by ref: the rows' eye. */
   'scene.set-visibility': Cmd<{ node: Ref; visible: boolean }>;
   'scene.describe': Cmd<{ hidden?: boolean }, string>;
+  /** What is under a point or along a ray of a view: a target at a level and its label; `null` for nothing. */
+  'scene.pick': Cmd<
+    { view?: string; point?: readonly [number, number]; ray?: { origin: Vec3; direction: Vec3 }; granularity?: Granularity },
+    { target: Target; label: string; position: Vec3 } | null
+  >;
 
   // structure
   'structure.apply-preset': Cmd<
@@ -250,6 +255,8 @@ interface StructCommandTable {
   'representation.wiggle': Cmd<{ ref: Ref; on: boolean; params?: object }>;
   /** The selection bar's Hide: a transparency layer. */
   'representation.hide': Cmd<{ target: TargetInput }>;
+  /** Takes back what hid the target. */
+  'representation.show': Cmd<{ target: TargetInput }>;
 
   // look (the scene's look defaults)
   'look.set': Cmd<{ values: object }>;
@@ -328,6 +335,8 @@ interface StructCommandTable {
   'camera.set-projection': Cmd<{ view?: string; projection: 'perspective' | 'orthographic'; fov?: number }>;
   'camera.snapshot': Cmd<{ view?: string }, CameraState>;
   'camera.set': Cmd<{ view?: string; camera: Partial<CameraState>; durationMs?: number }>;
+  /** A named camera in the document; a name again replaces it; restored by `camera.set`. */
+  'camera.save-view': Cmd<{ name: string; view?: string }, { name: string; camera: CameraState }>;
 
   // measurement
   'measurement.add-distance': Cmd<{ a?: TargetInput; b?: TargetInput }, { ref: Ref }>;
@@ -340,6 +349,12 @@ interface StructCommandTable {
   'measurement.remove': Cmd<{ ref: Ref }>;
   'measurement.list': Cmd<NoArgs, readonly { ref: Ref; label: string }[]>;
   'measurement.set-options': Cmd<{ values: object }>;
+  /** One entry for the `add-*`: the targets in order, else the selection's. */
+  'measurement.add': Cmd<{ kind: MeasureKind; targets?: readonly TargetInput[] }, { ref: Ref }>;
+  /** The measure tool (view): a new start ends the one in progress. */
+  'measurement.start': Cmd<{ kind: MeasureKind; from?: TargetInput }>;
+  'measurement.pick': Cmd<{ target: TargetInput }>;
+  'measurement.cancel': Cmd<NoArgs>;
 
   // tool (a mode that claims canvas clicks)
   'tool.set': Cmd<{ tool: 'measure' | 'clip' | 'move' | (string & {}) }>;
@@ -444,6 +459,7 @@ interface StructCommandTable {
   'animation.set': Cmd<{ name: string; params?: object }>;
 
   // sequence: chains, tracks, colors commit; follow, legend, style are view.
+  /** `{ structure?, chains: 'all' | ids, apart? }`. */
   'sequence.set-chains': Cmd<SequenceChains>;
   'sequence.follow': Cmd<{ on: boolean }>;
   'sequence.set-legend': Cmd<{ visible: boolean }>;

@@ -104,7 +104,7 @@ export type { BuiltInFeatureId, StructAssetsContext, StructOverrides } from './s
 
 // the minimal spec and its features (the default ones are `/default`'s)
 export { MinimalStructPluginSpec } from './spec-minimal.js';
-export { Camera } from './features/camera/index.js';
+export { Camera, type SavedView } from './features/camera/index.js';
 export { Canvas } from './features/canvas/index.js';
 export { Component } from './features/component/index.js';
 export { Core } from './features/core/index.js';
@@ -113,7 +113,7 @@ export { DataLoads } from './features/data-loads/index.js';
 export { Export } from './features/export/index.js';
 export { Look, type LookOptions } from './features/look/index.js';
 export { Representation, type RepresentationOptions } from './features/representation/index.js';
-export { Scene } from './features/scene/index.js';
+export { Scene, type ScenePick, type ScenePickArgs } from './features/scene/index.js';
 export { Security } from './features/security/index.js';
 export { Settings } from './features/settings/index.js';
 export { Structure } from './features/structure/index.js';

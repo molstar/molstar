@@ -9,9 +9,20 @@
   "include": ["src/**/*"],
   "exclude": ["src/**/_test/**", "src/**/_stories/**"],
   "references": [
-    { "path": "../../core" },
-    { "path": "../../seq/viewer" },
-    { "path": "../plugin" },
-    { "path": "../../ui" }
+    {
+      "path": "../../core"
+    },
+    {
+      "path": "../../graphics"
+    },
+    {
+      "path": "../../seq/viewer"
+    },
+    {
+      "path": "../plugin"
+    },
+    {
+      "path": "../../ui"
+    }
   ]
 }

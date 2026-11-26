@@ -36,9 +36,11 @@
   already).
 - **Hover and events followups (HOVER)**: `plugin.events.session` and `.snapshot` emitted by their areas; `models.drag`
   and `models.input` (the drag in progress, the modifiers held); a particle's hover (`HoverState.particle`,
-  `particleLine`); the engine's input observer takes a click slop option, so `config.interaction.clickSlopPx` reaches
-  the canvas (slice-2, an engine change); the engine's rxjs on the hover path (the rxjs lane); the code mocks'
-  `HoverState.lines`, `LabelProvider.core`, `LabelContext.loci`, `HighlightMark` and `registerHover` (the mock lane).
+  `particleLine`); the engine's rxjs on the hover path (the rxjs lane); the code mocks' `HoverState.lines`,
+  `LabelProvider.core`, `LabelContext.loci`, `HighlightMark` and `registerHover` (the mock lane).
+- **Volume streaming's in-flight abort** (ENGINE2, for the author): reachable only by a direct `unregister` or
+  `dispose`; off and undo wait behind the read in the engine's state queue, and the engine's dispose does not unregister
+  data-tree behaviors. A cancellable state update or data-tree disposal would be an engine change.
 - **Loading followups (DATA)**: the engine's other hierarchy presets (unit cell, supercell, crystal contacts) at load; a
   load's `label` names the data cell, not the structure; AlphaFold DB by its API (the `afdb` template is pinned to
   `F1-model_v4`: a new version or fragment does not load); the MolViewSpec runtime's own chunk pulls shared modules'

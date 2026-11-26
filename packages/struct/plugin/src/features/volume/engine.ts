@@ -6,8 +6,11 @@
 
 // What the `volume` feature registers with the engine (plugin › Volumes), from this chunk: the map formats, the volume
 // representations and their themes, the volume transforms and the density streaming's. A composition without the
-// feature (the minimal one) carries none of it.
+// feature (the minimal one) carries none of it. Streaming reads the plugin's camera model, not the canvas.
 
+import { Camera } from '@molstar/graphics/canvas3d/camera';
+import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
+import type { PluginContext } from '@molstar/plugin/context';
 import { UniformColorThemeProvider } from '@molstar/graphics/theme/color/uniform';
 import { VolumeInstanceColorThemeProvider } from '@molstar/graphics/theme/color/volume-instance';
 import { VolumeSegmentColorThemeProvider } from '@molstar/graphics/theme/color/volume-segment';
@@ -38,6 +41,7 @@ import {
 } from '@molstar/plugin/state/transforms/volume/ops';
 import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
 import { ExternalVolumeColorThemeProvider } from '@molstar/plugin/themes/external-volume';
+import { type CameraModel, fromCameraState } from '../camera/model.js';
 
 /** The volume scope's themes: uniform, by value, segment and instance, and another volume's values (`color-from`). */
 const VolumeThemes: PluginRegistryEntry = {
@@ -84,3 +88,24 @@ export const VolumeEngineEntries: readonly PluginRegistryEntry[] = [
   Dscif,
   VolumeTransforms,
 ];
+
+/**
+ * The camera streaming's `camera-target` view reads (plugin › Volumes › Streaming): the plugin's camera model of the
+ * main view, pending with no view, so streaming needs no canvas; the frame's aspect from `size` (the view's, else
+ * `config.camera.headlessSize`). Returns the function that gives the engine back its canvas's.
+ */
+export function streamOverCamera(
+  engine: PluginContext,
+  camera: CameraModel,
+  size: () => readonly [number, number],
+): () => void {
+  VolumeStreaming.setCamera(engine, {
+    snapshot: () => ({ ...Camera.createDefaultSnapshot(), ...fromCameraState(camera.view().value) }),
+    aspect: () => {
+      const [w, h] = size();
+      return h > 0 ? w / h : 1;
+    },
+    listen: (changed) => camera.view().listen(changed),
+  });
+  return () => VolumeStreaming.setCamera(engine, undefined);
+}

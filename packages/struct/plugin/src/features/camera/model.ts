@@ -154,3 +154,20 @@ function sameState(c: CameraState, s: Readonly<Camera.Snapshot>, near: number, f
     c.radius === s.radius
   );
 }
+
+/** A named camera (plugin › Canvas › Camera, Saved views). */
+export interface SavedView {
+  readonly name: string;
+  readonly camera: CameraState;
+}
+
+/** The named views: a checkpoint level of the document (`camera-views`) and a session level. */
+export class SavedViewsModel {
+  readonly state = new State<readonly SavedView[]>([]);
+  revision = 0;
+
+  set(list: readonly SavedView[]) {
+    this.state.set(list);
+    this.revision++;
+  }
+}
