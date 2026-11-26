@@ -38,6 +38,15 @@ granularity select with its instance option) and v5's toolbar (`packages/plugin/
 6. **Stale refs**: the "No structure or component '<ref>'" error: find the action (likely a scene row's or a focus
    row's after a rebuild) and fix its cause (resolve by target, not a stale ref). Proof: a test reproducing it.
 
+7. **Every kind of pick hovers and labels** (the author, 2026-11-26: "no hover label on volumes. do we have default
+   label provider for all types of loci?"; no: `selection/pick.ts` `pickAtoms` keeps only atoms and bonds, so a
+   volume's, a shape's or another kind's pick is dropped before the hover, and `engineLabels` only sees atom picks):
+   the hover carries any engine loci; atom-level targets stay as today; other kinds are highlighted on the canvas and
+   labelled by the engine's label providers as the default for any loci (v5's `LociLabelManager`), with the plugin's
+   own lines where it has better words (a volume: its name, the value at the point, the iso level). A click on a
+   non-atom pick does what v5 does (nothing or its own action), never an error. Proof: tests for a volume, a shape
+   and a fallback kind.
+
 **How**: fixes fit the architecture (bindings, the bridge, ports, commands); headless first; v5's and Prism's behavior
 as the bar; the layout rules; nothing new in the minimal spec (the row at +139.9 of +145 kB); code and specs cite spec
 sections, never `.scaffolds` design files.

@@ -79,6 +79,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   as a fold or the summary's own menu), the design amended; tests; looked at in the pane.
 - **No border between Scene's tree and its inspector** (the author, same day). Owner: SCENE-2 (item 4).
 
+- **No hover on volumes, shapes or other loci** (the author, 2026-11-26: "no hover label on volumes. do we have
+  default label provider for all types of loci?"). No: `pickAtoms` drops every non-atom pick, so the engine's label
+  providers never see one (HOVER's followup, now owned). Owner: INTERACT (item 7).
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):
