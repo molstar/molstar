@@ -7,6 +7,7 @@
 // What the viewer's tests share: a default plugin (made once per file), a host element, 1CBS loaded from the
 // repository's examples as data (jsdom's `File` is not one the engine reads), a key as a browser sends it.
 
+import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { flush } from '@molstar/ui/dom';
@@ -114,4 +115,22 @@ export function ligandsCif(n: number) {
     lines.push(`HETATM ${i + 2} FE FE HEM ${chain} 2 . ${i % 50}.0 ${Math.floor(i / 50)}.0 5.0 ${chain} ${i + 1} 1`);
   }
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * A font that draws nothing: a measurement's label is made in Node, not looked at (the plugin's tests do the same).
+ * Returns the restore (the canvas module unset, the atlas cleared).
+ */
+export function fakeFont(): () => void {
+  const context = {
+    measureText: (text: string) => ({ width: 10 * text.length, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 10 }),
+    clearRect() {},
+    fillText() {},
+    getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+  };
+  setCanvasModule({ createCanvas: () => ({ getContext: () => context }) } as never);
+  return () => {
+    setCanvasModule(undefined);
+    clearFontAtlasCache();
+  };
 }

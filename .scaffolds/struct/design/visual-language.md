@@ -261,8 +261,9 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   what failed internally.
 
 - **A button names what happens next, in the person's words, never where it happens** (the author, 2026-11-26, on
-  Measure's "Measure on the canvas": "i don't know what 'measure on the canvas' is supposed to mean"): "Pick 2 atoms or
-  parts", "Pick 1 more atom" ("part" for a residue's pick), "Switch to Select", never "Measure on the canvas" or "Select on the canvas"; a tool
+  Measure's "Measure on the canvas": "i don't know what 'measure on the canvas' is supposed to mean"): "Switch to Select"
+  (Measure's "Pick 2 atoms or parts" button became a toggle in its Points header, SELECTION-2: "Pick points on the
+  canvas · Esc stops"), never "Measure on the canvas" or "Select on the canvas"; a tool
   that takes the next clicks says in its tooltip how it stops ("· Esc stops"). Why: the place is not the action, and a
   person reads a button as what it will do.
 

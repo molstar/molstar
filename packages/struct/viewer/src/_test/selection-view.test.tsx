@@ -15,15 +15,19 @@ import type { StructPlugin, Target } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
-import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, fakeFont, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
+let realFont: () => void;
 beforeAll(async () => {
+  // a measurement's label is made, not looked at
+  realFont = fakeFont();
   plugin = await defaultPlugin();
   await load1cbs(plugin);
 });
 afterAll(async () => {
   await plugin?.dispose();
+  realFont();
 });
 
 type Mounted = Awaited<ReturnType<typeof mountViewer>>;
@@ -247,58 +251,74 @@ describe('the Selection panel (F-SEL-11)', () => {
     const header = (id: string) => section(id).querySelector('[aria-expanded]') as HTMLElement;
     expect(header('measure').getAttribute('aria-expanded')).toBe('true');
     expect(header('color').getAttribute('aria-expanded')).toBe('false');
-    expect(section('measure').textContent).toContain('Nothing picked yet');
+    expect(section('measure').textContent).toContain('none picked');
   });
 
-  it('Measure lists the picked parts in order (label, grip, remove), says why a kind cannot be added, and offers the tool', async () => {
+  it('Measure: the points numbered with their names (grip, remove); each kind a row saying what it takes; no Add', async () => {
     await plugin.api.selection.set({ target: 'A:10', granularity: 'residue' });
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
     await settle();
-    const rows = () => [...section('measure').querySelectorAll<HTMLElement>('[data-picked] .msui-row')].slice(1);
+    const rows = () => [...section('measure').querySelectorAll<HTMLElement>('[data-picks] > [data-id]')];
     expect(rows()).toHaveLength(1);
-    expect(rows()[0].textContent).toContain('1. 1CBS');
-    // a kind is never greyed away from the canvas tool: the reason is shown, the canvas is the primary next step
-    expect(section('measure').textContent).toContain('A distance needs 2, 1 picked');
-    const canvas = button(section('measure'), 'Pick 1 more part');
-    expect(canvas.className).toMatch(/primary/);
-    expect(canvas.dataset.tip ?? canvas.title).toContain('Esc stops');
+    expect(rows()[0].querySelector('[data-point-number]')?.textContent).toBe('1');
+    expect(rows()[0].textContent).toMatch(/[A-Z]{3} 10 · A/);
+    expect(rows()[0].textContent).toContain('1CBS');
+    // the section has no Apply: a kind's row adds it
+    expect(section('measure').querySelector('footer, [data-action-footer]')).toBeNull();
+    expect(buttons(section('measure')).some((b) => b.textContent?.trim() === 'Add')).toBe(false);
+    const kind = (k: string) => section('measure').querySelector<HTMLElement>(`[data-kind="${k}"]`)!;
+    expect(kind('distance').getAttribute('role')).toBe('button');
+    expect(kind('distance').getAttribute('aria-disabled')).toBe('true');
+    expect(kind('distance').textContent).toContain('needs 2 points');
+    expect(kind('distance').dataset.tip).toBe('A distance needs 2 points, 1 picked');
+    expect(kind('label').textContent).toContain('of the selection');
+    // greyed: a press runs nothing
+    kind('distance').click();
+    await settle();
+    expect(ran.some((r) => r.id === 'measurement.add')).toBe(false);
     await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
     await plugin.api.selection.add({ target: 'A:30', granularity: 'residue' });
     await settle();
-    expect(rows()).toHaveLength(3);
-    const labels = () => rows().map((r) => r.querySelector('[data-tip-part]')?.textContent);
-    const [a, b, c] = labels();
-    // the arrows on a grip: the keyboard's path (a drag is the pointer's, below)
-    rows()[2]
-      .querySelector('[data-grip]')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
-    await settle();
-    expect(ran.filter((r) => r.id === 'selection.move-addition').map((r) => r.args)).toEqual([{ index: 2, to: 1 }]);
-    expect(labels().map((l) => l?.replace(/^\d+\. /, ''))).toEqual([a, c, b].map((l) => l?.replace(/^\d+\. /, '')));
-    // three picks made it an angle (the kind follows the count): all three; a distance measures the last two
-    expect(rows().map((r) => r.textContent?.includes('measured'))).toEqual([true, true, true]);
-    [...section('measure').querySelectorAll<HTMLElement>('[role=radio]')]
-      .find((b) => b.textContent === 'Distance')!
-      .click();
-    await settle();
-    expect(rows().map((r) => r.textContent?.includes('measured'))).toEqual([false, true, true]);
+    expect(rows().map((r) => r.querySelector('[data-point-number]')?.textContent)).toEqual(['1', '2', '3']);
+    expect(kind('distance').hasAttribute('aria-disabled')).toBe(false);
+    expect(kind('distance').textContent).toContain('points 2–3');
+    expect(kind('angle').textContent).toContain('points 1–3');
     const atoms = plugin.models.selection.summary.value.count.atoms;
     button(rows()[0], 'Remove').click();
     await settle();
     expect(ran.some((r) => r.id === 'selection.remove-addition')).toBe(true);
-    expect(ran.some((r) => r.id === 'selection.remove')).toBe(false);
     expect(rows()).toHaveLength(2);
-    // out of the picks only: what is selected stays
     expect(plugin.models.selection.summary.value.count.atoms).toBe(atoms);
     // the first cannot go up: nothing runs
-    const moves = ran.filter((r) => r.id === 'selection.move-addition').length;
     rows()[0]
       .querySelector('[data-grip]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     await settle();
-    expect(ran.filter((r) => r.id === 'selection.move-addition')).toHaveLength(moves);
-    expect(rows().every((r) => !r.textContent?.includes('Move up'))).toBe(true);
+    expect(ran.some((r) => r.id === 'selection.move-addition')).toBe(false);
+  });
+
+  it('a click on a kind adds it at once (one step); Added lists it with its value and points', async () => {
+    await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
+    await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
+    await settle();
+    const steps = plugin.models.history.steps.value.length;
+    const distance = section('measure').querySelector<HTMLElement>('[data-kind="distance"]')!;
+    distance.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await settle();
+    expect(ran.filter((r) => r.id === 'measurement.add').map((r) => r.args)).toEqual([{ kind: 'distance' }]);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    const added = () => [...section('measure').querySelectorAll<HTMLElement>('[data-measurements] [data-measurement]')];
+    expect(added()).toHaveLength(1);
+    expect(added()[0].textContent).toMatch(/Distance \d+\.\d\d \u212B/);
+    expect(added()[0].textContent).toContain('CA · PRO 1 · A – CA · ASN 2 · A');
+    await plugin.api.measurement.remove({
+      ref: plugin.models.scene.roots.value.find((n) => n.kind === 'measurement')!.id,
+    });
+    await settle();
+    expect(added()).toHaveLength(0);
   });
 
   it('Measure’s picks are dragged by their grips (viewer › Visual language, a list that can be reordered is dragged)', async () => {
@@ -337,20 +357,25 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(rows().some((r) => r.hasAttribute('data-drop') || r.hasAttribute('data-dragging'))).toBe(false);
   });
 
-  it('the measure tool’s button is one button, named for what happens next: its words and variant follow the picks, the focus stays', async () => {
-    await plugin.api.selection.set({ target: 'A:10', granularity: 'residue' });
+  it('the Points header’s toggle: the measure tool (pressed while on, its tooltip says how it stops), the toolbar’s same tool', async () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
     await settle();
-    const canvas = button(section('measure'), 'Pick 1 more part');
-    canvas.focus();
-    expect(canvas.className).toMatch(/primary/);
-    await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
+    const toggle = button(section('measure'), 'Pick points on the canvas · Esc stops');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.focus();
+    toggle.click();
     await settle();
-    // two picked: a distance can be added, the button is the default one, the very same element, still focused
-    expect(button(section('measure'), 'Pick atoms or parts to measure')).toBe(canvas);
-    expect(canvas.className).not.toMatch(/primary/);
-    expect(document.activeElement).toBe(canvas);
+    expect(ran.filter((r) => r.id === 'tool.set').map((r) => r.args)).toEqual([{ tool: 'measure' }]);
+    expect(plugin.models.tool.value?.id).toBe('measure');
+    // the same element, pressed, still focused
+    expect(button(section('measure'), 'Pick points on the canvas · Esc stops')).toBe(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(toggle);
+    toggle.click();
+    await settle();
+    expect(plugin.models.tool.value).toBeUndefined();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('the summary menu (…): its rows; Save as… opens the name row', async () => {

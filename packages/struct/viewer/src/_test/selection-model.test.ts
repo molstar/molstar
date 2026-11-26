@@ -7,14 +7,13 @@
 // The Selection panel's model over the default plugin and 1CBS, headless (viewer › Selection): the summary and its
 // menu, the empty hint by mode, each section's reason and its Apply as the command it runs on the selection.
 
-import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { SelectionPanelModel, SuperposeListed } from '../views/selection/selection-model.js';
-import { defaultPlugin, load1cbs } from './fixture.js';
+import { defaultPlugin, fakeFont, load1cbs } from './fixture.js';
 
 let plugin: StructPlugin;
 const runs: { id: string; args: object }[] = [];
@@ -28,19 +27,9 @@ const run = (id: string, args: object = {}, options?: { gesture?: string }): Pro
 };
 let model: SelectionPanelModel;
 
-/** A font that draws nothing: a measurement's label is made in Node, not looked at (the plugin's tests do the same). */
-function fakeFont() {
-  const context = {
-    measureText: (text: string) => ({ width: 10 * text.length, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 10 }),
-    clearRect() {},
-    fillText() {},
-    getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-  };
-  setCanvasModule({ createCanvas: () => ({ getContext: () => context }) } as never);
-}
-
+let realFont: () => void;
 beforeAll(async () => {
-  fakeFont();
+  realFont = fakeFont();
   plugin = await defaultPlugin();
   await load1cbs(plugin);
   model = new SelectionPanelModel({ plugin, run });
@@ -48,8 +37,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await model.dispose();
   await plugin.dispose();
-  setCanvasModule(undefined);
-  clearFontAtlasCache();
+  realFont();
 });
 afterEach(async () => {
   runs.length = 0;
@@ -151,7 +139,8 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
       expect(reason(id)).toBe('Select something first');
     // + Add with nothing selected cuts everything drawn
     expect(reason('clipping')).toBeUndefined();
-    expect(reason('measure')).toBe('A distance needs 2 atoms, 0 picked');
+    // Measure has no Apply: each kind its own reason
+    expect(reason('measure')).toBeUndefined();
     await plugin.api.selection.set({ target: 'ligand' });
     expect(reason('color')).toBeUndefined();
     expect(reason('show-as')).toBeUndefined();
@@ -226,7 +215,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await model.applyLayer();
     expect(runs.at(-1)?.args).toMatchObject({ types: ['ball-and-stick'] });
     model.layerOn.value.set('representations', []);
-    model.measureOptions.set('distanceUnitLabel', 'nm');
+    model.measure.options.set('distanceUnitLabel', 'nm');
     await plugin.settle();
     expect(runs.at(-1)).toEqual({ id: 'measurement.set-options', args: { values: { distanceUnitLabel: 'nm' } } });
     await plugin.api.representation.clearLayers({});
@@ -268,37 +257,24 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.representation.clearLayers({});
   });
 
-  it('Measure’s picks: listed in order with their words, moved and removed by command; residue to residue is a distance', async () => {
+  it('Measure’s points: numbered in order with their names and structure, moved and removed by command', async () => {
+    const m = model.measure;
     await plugin.api.selection.set({ target: 'A:10', granularity: 'residue' });
-    expect(model.measureWhy.value).toBe('A distance needs 2, 1 picked');
-    model.measureKind.set('angle');
-    expect(model.measureWhy.value).toBe('An angle needs 3, 1 picked');
     await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
     await plugin.api.selection.add({ target: 'A:30', granularity: 'residue' });
-    expect(model.measureWhy.value).toBeUndefined();
-    const words = () => model.pickedParts.value.map((p) => p.label);
-    expect(words()).toHaveLength(3);
-    expect(words().every((w) => w.startsWith('1CBS '))).toBe(true);
-    const [a, b, c] = words();
-    await model.movePick(2, 0);
-    expect(words()).toEqual([c, a, b]);
+    const names = () => m.picks.value.map((p) => p.name);
+    expect(m.picks.value.map((p) => p.structure)).toEqual(['1CBS', '1CBS', '1CBS']);
+    const [a, b, c] = names();
+    expect(a).toMatch(/^[A-Z]{3} 10 · A$/);
+    await m.movePick(2, 0);
+    expect(names()).toEqual([c, a, b]);
     expect(runs.at(-1)).toEqual({ id: 'selection.move-addition', args: { index: 2, to: 0 } });
-    // the kind follows the count (3: angle, measuring all three); a distance measures the last two
-    expect(model.pickedParts.value.map((p) => p.measured)).toEqual([true, true, true]);
-    model.measureKind.set('distance');
-    expect(model.pickedParts.value.map((p) => p.measured)).toEqual([false, true, true]);
     const atoms = plugin.models.selection.summary.value.count.atoms;
-    await model.removePick(0);
-    expect(words()).toEqual([a, b]);
+    await m.removePick(0);
+    expect(names()).toEqual([a, b]);
     expect(runs.at(-1)).toEqual({ id: 'selection.remove-addition', args: { index: 0 } });
+    // out of the picks only: what is selected stays
     expect(plugin.models.selection.summary.value.count.atoms).toBe(atoms);
-    model.measureKind.set('distance');
-    // two residues, no atoms: the distance between their centers (v5)
-    const r = await model.measure();
-    expect(r.ok, r.message).toBe(true);
-    await plugin.settle();
-    expect(model.measurements.value.map((m) => m.label)).toHaveLength(1);
-    await model.removeMeasurement(model.measurements.value[0].ref);
   });
 
   it('a gesture ends when another command runs: two gestures with their own ids are two steps, never merged', async () => {
@@ -319,49 +295,53 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.representation.clearLayers({});
   });
 
-  it('F-MEAS-1 Measure: the atoms picked set the kind; Add makes it; listed; the tool’s button names the next step', async () => {
+  it('F-MEAS-1 Measure: each kind says what it takes, greyed with why; a click adds it (one step), listed with its value', async () => {
+    const m = model.measure;
+    const hints = () => m.kinds.value.map((k) => [k.kind, k.hint, k.disabled]);
+    expect(hints()).toEqual([
+      ['distance', 'needs 2 points', 'needs 2 points, 0 picked'],
+      ['angle', 'needs 3 points', 'needs 3 points, 0 picked'],
+      ['dihedral', 'needs 4 points', 'needs 4 points, 0 picked'],
+      ['label', 'needs a selection', 'Select something first'],
+      ['orientation', 'needs a selection', 'Select something first'],
+      ['plane', 'needs a selection', 'Select something first'],
+    ]);
+    // greyed: nothing runs
+    expect(await m.add('distance')).toBeUndefined();
     await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
-    expect(model.picked.value).toBe(2);
-    expect(model.measureKind.value).toBe('distance');
-    expect(reason('measure')).toBeUndefined();
-    expect(model.measureNext.value).toBe('Pick atoms or parts to measure');
-    const r = await model.measure();
-    expect(r.ok, r.message).toBe(true);
-    await plugin.settle();
-    expect(model.measurements.value).toHaveLength(1);
-    await model.removeMeasurement(model.measurements.value[0].ref);
-    expect(model.measurements.value).toHaveLength(0);
-    model.measureKind.set('angle');
-    expect(reason('measure')).toBe('A angle needs 3 atoms, 2 picked');
-    expect(model.measureNext.value).toBe('Pick 1 more atom');
-    model.measureKind.set('dihedral');
-    expect(model.measureNext.value).toBe('Pick 2 more atoms');
-    model.measureKind.set('angle');
-    await model.measureOnCanvas();
-    expect(plugin.models.tool.value).toMatchObject({ id: 'measure', args: { kind: 'angle' } });
-    await plugin.api.tool.clear();
-    model.measureKind.set('distance');
+    await plugin.api.selection.add({ target: 'A:3.CA', granularity: 'element' });
+    expect(hints()).toEqual([
+      ['distance', 'points 2–3', undefined],
+      ['angle', 'points 1–3', undefined],
+      ['dihedral', 'needs 4 points', 'needs 4 points, 3 picked'],
+      ['label', 'of the selection', undefined],
+      ['orientation', 'of the selection', undefined],
+      ['plane', 'of the selection', undefined],
+    ]);
+    const steps = plugin.models.history.steps.value.length;
+    const r = await m.add('angle');
+    expect(r?.ok, r?.message).toBe(true);
+    expect(runs.at(-1)).toEqual({ id: 'measurement.add', args: { kind: 'angle' } });
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect(m.added.value).toHaveLength(1);
+    const [angle] = m.added.value;
+    expect(angle.kind).toBe('angle');
+    expect(angle.value).toMatch(/°$/);
+    expect(angle.points.map((p) => p.name)).toEqual(['CA · PRO 1 · A', 'CA · ASN 2 · A', 'CA · PHE 3 · A']);
+    await m.remove(angle.ref);
+    expect(m.added.value).toHaveLength(0);
   });
 
-  it('the measure button’s words: nothing picked has no "more"; a residue’s pick is a part (Words)', async () => {
-    await plugin.api.selection.clear();
-    expect(model.picked.value).toBe(0);
-    model.measureKind.set('angle');
-    expect(model.measureNext.value).toBe('Pick 3 atoms or parts');
-    await plugin.api.selection.set({ target: 'A:1', granularity: 'residue' });
-    expect(model.picked.value).toBe(1);
-    // the kind follows the count: set it again after each pick
-    model.measureKind.set('angle');
-    expect(model.measureNext.value).toBe('Pick 2 more parts');
-    await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
-    model.measureKind.set('angle');
-    expect(model.measureNext.value).toBe('Pick 1 more part');
-    await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
-    model.measureKind.set('angle');
-    expect(model.measureNext.value).toBe('Pick 2 more atoms');
-    await plugin.api.selection.clear();
-    model.measureKind.set('distance');
+  it('the Points toggle: the measure tool on at its last kind (pressed), a press again ends it', async () => {
+    const m = model.measure;
+    expect(m.toolOn.value).toBe(false);
+    await m.toggleTool();
+    expect(runs.at(-1)).toEqual({ id: 'tool.set', args: { tool: 'measure' } });
+    expect(m.toolOn.value).toBe(true);
+    await m.toggleTool();
+    expect(runs.at(-1)).toEqual({ id: 'tool.clear', args: {} });
+    expect(m.toolOn.value).toBe(false);
   });
 
   it('F-CLIP-2 Clipping: + Add through the selection (Through, Keep whole), the active cut, its row and editor', async () => {

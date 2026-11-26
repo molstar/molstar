@@ -436,8 +436,18 @@
 .row:is([role="option"], [role="checkbox"], [role="menuitemcheckbox"], [role="button"], [tabindex]) {
   cursor: default;
 
-  &:hover {
+  &:hover:not([aria-disabled="true"]) {
     background: var(--msui-control-hover);
+  }
+}
+
+/* A row that is a press it cannot be now (Measure's kind needing more points): greyed as a menu's row is, no hover; its
+   description says why (styles §8.5). */
+.row[aria-disabled="true"] {
+  color: var(--msui-text-subtle);
+
+  .rowDescription {
+    color: var(--msui-text-subtle);
   }
 }
 

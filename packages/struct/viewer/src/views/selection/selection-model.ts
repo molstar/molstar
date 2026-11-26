@@ -9,7 +9,6 @@
 // each with its form, its one Apply (its command on the selection) and why it is greyed. Every action is a command run
 // as the person's; the view only draws this.
 
-import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -25,6 +24,7 @@ import {
 import type {} from '@molstar/struct-plugin/default';
 import { StructLayerList } from '../looks/layer-list.js';
 import { ClippingSectionModel, latestWins } from './clipping-model.js';
+import { MeasureSectionModel } from './measure-model.js';
 
 /** The action sections, in their order (viewer › Selection). */
 export type SelectionSectionId = 'color' | 'show-as' | 'component' | 'measure' | 'clipping' | 'superpose' | 'focus';
@@ -89,22 +89,6 @@ export const LayerKinds: readonly (readonly [LayerKind, string])[] = [
   ['substance', 'Material'],
 ];
 
-/** The measure kinds and the atoms each needs (plugin › Measurements). */
-export const MeasureKinds = [
-  ['distance', 'Distance', 2],
-  ['angle', 'Angle', 3],
-  ['dihedral', 'Dihedral', 4],
-  ['label', 'Label', 1],
-  ['orientation', 'Orientation', 1],
-  ['plane', 'Plane', 1],
-] as const;
-export type MeasureKind = (typeof MeasureKinds)[number][0];
-const byAtoms = (k: MeasureKind) => k === 'distance' || k === 'angle' || k === 'dihedral';
-/** How many atoms a pick holds (one: an atom's pick; more: a part, a residue or a chain). */
-const lociSize = (loci: {
-  readonly elements: readonly { readonly indices: Parameters<typeof OrderedSet.size>[0] }[];
-}) => loci.elements.reduce((n, e) => n + OrderedSet.size(e.indices), 0);
-
 /** The superposition methods (plugin › Tools › Superposition), each its command. */
 export const SuperposeMethods = [
   ['by-chains', 'Chains (sequence alignment)'],
@@ -152,12 +136,6 @@ const layerOnParams = (types: readonly (readonly [string, string])[]) => ({
     } as never,
   ),
 });
-/** The measurements' options (`measurement.set-options`, v5's Measurements › Options). */
-const MeasureOptionParams = {
-  distanceUnitLabel: PD.Text('\u212B', { label: 'Distance unit' }),
-  textColor: PD.Color(0x000000 as never, { label: 'Text color' }),
-};
-
 /** Superposition results as `superposition.list` answers. */
 export interface Superposed {
   readonly structure: Ref;
@@ -204,25 +182,8 @@ export class SelectionPanelModel {
   readonly componentType = new State<string>('none');
 
   // Measure and label
-  readonly measureKind = new State<MeasureKind>('distance');
-  /** The measurements' options: each change one `measurement.set-options` (a commit). */
-  readonly measureOptions: ParamsFormModel<typeof MeasureOptionParams>;
-  /** The atoms picked for a measurement: the selection's additions, in the order added (F-SEL-12). */
-  readonly picked: ReadonlyState<number>;
-  /** The picked parts, in order, each with its words (what a measurement takes, F-SEL-12); the last ones are measured. */
-  readonly pickedParts: ReadonlyState<
-    readonly { readonly index: number; readonly label: string; readonly measured: boolean }[]
-  >;
-  /** Why the kind picked cannot be added yet ("An angle needs 3, 1 picked"); none when it can. */
-  readonly measureWhy: ReadonlyState<string | undefined>;
-  /**
-   * The measure tool's button, named for what happens next (viewer › Visual language, Words): "Pick 2 atoms or parts"
-   * with nothing picked, "Pick 1 more atom" while the kind needs more ("part" once a pick is more than one atom: a
-   * residue, a chain), else "Pick atoms or parts to measure".
-   */
-  readonly measureNext: ReadonlyState<string>;
-  /** The measurements made (the scene's), newest last. */
-  readonly measurements: ReadonlyState<readonly { ref: Ref; label: string }[]>;
+  /** The Measure and label section (its own model: viewer › Selection › Panel, Measure and label). */
+  readonly measure: MeasureSectionModel;
 
   // Clipping; Superpose
   /** The Clipping section (its own model: viewer › Selection › Clipping). */
@@ -248,9 +209,6 @@ export class SelectionPanelModel {
       run: (id, args, options) => host.run(id, args, options),
     });
     const { plugin } = host;
-    this.measureOptions = new ParamsFormModel(MeasureOptionParams, undefined, {
-      onChange: (next, changed) => void this.#run('measurement.set-options', { values: { [changed]: next[changed] } }),
-    });
     const selection = plugin.models.selection;
     const scene = plugin.models.scene;
     const named = options.summary?.namedStructures ?? 3;
@@ -280,32 +238,6 @@ export class SelectionPanelModel {
             }
           : { text: 'Click atoms or residues, or type a target (⌘K).', selectOnCanvas: false },
     );
-    this.picked = derive(selection.additions, (a) => a.length);
-    // the last n picks are what the kind picked measures (a geometric kind: its count)
-    this.pickedParts = derive([selection.additions, this.measureKind], (_, kind) => {
-      const loci = selection.additionLoci();
-      const need = byAtoms(kind) ? MeasureKinds.find((k) => k[0] === kind)![2] : 0;
-      return loci.map((a, i) => ({
-        index: i,
-        label: `${label(a.ref)} ${selection.addressOf(a.loci, 4) ?? 'part'}`,
-        measured: i >= loci.length - need && loci.length >= need,
-      }));
-    });
-    this.measureWhy = derive([this.picked, this.measureKind], (n, kind) => {
-      const need = MeasureKinds.find((k) => k[0] === kind)![2];
-      return byAtoms(kind) && n < need
-        ? `${kind === 'angle' ? 'An' : 'A'} ${kind} needs ${need}, ${n} picked`
-        : undefined;
-    });
-    this.measureNext = derive([selection.additions, this.measureKind], (additions, kind) => {
-      const need = MeasureKinds.find((k) => k[0] === kind)![2];
-      const more = need - additions.length;
-      if (!byAtoms(kind) || more <= 0) return 'Pick atoms or parts to measure';
-      // nothing picked: no "more"; a pick of more than one atom (a residue, a chain) is a part
-      if (additions.length === 0) return `Pick ${need} atoms or parts`;
-      const atoms = selection.additionLoci().every((a) => lociSize(a.loci) === 1);
-      return `Pick ${more} more ${atoms ? 'atom' : 'part'}${more === 1 ? '' : 's'}`;
-    });
     const empty = derive(selection.summary, (s) => s.count.atoms === 0);
     this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));
     // every structure loaded (`scene.current` narrows to the selection's while there is one)
@@ -320,13 +252,8 @@ export class SelectionPanelModel {
       component: derive([empty, this.componentName], (e, n) =>
         e ? Empty : n.trim() ? missing('component.add', 'Making a component') : 'Name the component',
       ),
-      measure: derive([empty, this.picked, this.measureKind], (e, n, kind) => {
-        const off = missing('measurement.add', 'Measuring');
-        if (off) return off;
-        const need = MeasureKinds.find((k) => k[0] === kind)![2];
-        if (byAtoms(kind) && n < need) return `A ${kind} needs ${need} atoms, ${n} picked`;
-        return e ? Empty : undefined;
-      }),
+      // no Apply: a kind's row adds it (its own reason, `MeasureSectionModel.kinds`)
+      measure: derive(empty, () => missing('measurement.add', 'Measuring')),
       // + Add cuts what the selection is drawn as, or with nothing selected everything drawn
       clipping: derive(
         [empty, this.clipping.types, this.clipping.chosen],
@@ -374,22 +301,13 @@ export class SelectionPanelModel {
         return rows.sort((a, b) => order[a.role] - order[b.role]);
       },
     );
-    this.measurements = derive(scene.roots, (roots) =>
-      roots.filter((n) => n.kind === 'measurement').map((n) => ({ ref: n.id, label: n.label })),
-    );
     // the cuts and superpositions are read by their `list` commands: again after each step (an undo too)
     const reread = () => void this.refresh();
     this.#off.push(plugin.on('history', reread));
-    // the measure kind follows the count picked (2: distance, 3: angle, 4: dihedral), as long as it is a geometric one
-    const kindByCount = this.picked.subscribe((n: number) => {
-      if (!byAtoms(this.measureKind.value)) return;
-      const fit = MeasureKinds.find((k) => byAtoms(k[0]) && k[2] === n);
-      if (fit) this.measureKind.set(fit[0]);
-    });
-    this.#off.push(() => kindByCount.unsubscribe());
+    this.measure = new MeasureSectionModel({ plugin, run: (id, args, o) => host.run(id, args, o), label });
   }
 
-  /** Reads what the `list` commands know (cuts, superpositions); quietly nothing without them. */
+  /** Reads what the `list` commands know (cuts, measurements, superpositions); quietly nothing without them. */
   refresh(): Promise<void> {
     return this.#disposed ? Promise.resolve() : this.#refresh.run();
   }
@@ -404,7 +322,7 @@ export class SelectionPanelModel {
       const r = await (plugin.commands as unknown as Untyped).run(id, {});
       return r.ok ? (r.value as T) : undefined;
     };
-    await this.clipping.refresh();
+    await Promise.all([this.clipping.refresh(), this.measure.refresh()]);
     const sup = await read<readonly Superposed[]>('superposition.list');
     if (sup && !this.#disposed) this.superposed.set(sup);
   }
@@ -676,15 +594,6 @@ export class SelectionPanelModel {
     if (!this.componentName.value.trim()) this.componentName.set(this.summary.value.label);
   }
 
-  measure = () => this.#run('measurement.add', { kind: this.measureKind.value });
-  /** A picked part out of the picks only: what is selected stays (`selection.remove-addition`). */
-  removePick = (index: number) => this.#run('selection.remove-addition', { index });
-  /** A picked part to another place (a drag, or a step of the grip's arrows): the last ones are measured, in order (`selection.move-addition`). */
-  movePick = (index: number, to: number) => this.#run('selection.move-addition', { index, to });
-  /** The Measure tool on the canvas (`tool.set`), at the kind picked. */
-  measureOnCanvas = () => this.#run('tool.set', { tool: 'measure', args: { kind: this.measureKind.value } });
-  removeMeasurement = (ref: Ref) => this.#run('measurement.remove', { ref });
-
   /** The structures that take part, the reference first: the selection's (by database: every current one). */
   superposeStructures(): Ref[] {
     return this.superposeRows.value.filter((r) => r.role !== 'out').map((r) => r.ref);
@@ -719,6 +628,7 @@ export class SelectionPanelModel {
     for (const off of this.#off.splice(0)) off();
     await this.#refresh.idle();
     await this.clipping.dispose();
+    await this.measure.dispose();
   }
 }
 
