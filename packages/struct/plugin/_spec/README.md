@@ -68,7 +68,8 @@ registration (`input.registerHover`). `hover` (plugin › Interaction) is in the
 hover. The settings area of a feature is its id, or its `settingsArea` (the canvas feature's are `device`); two features
 giving one area fail creation, `struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export`
 (the export's rendering and encoders load with the first image). `volume` and `particles` are the default spec's only
-(their engine parts load from chunks of their own: plugin › Volumes, plugin › Particles).
+(their engine parts load from chunks of their own: plugin › Volumes, plugin › Particles). `audio` (plugin › Models ›
+Audio) is the default spec's only, its player a chunk of its own.
 
 ### Parts
 
@@ -111,8 +112,12 @@ switches and replaces every reaction the same way; nothing the plugin does on it
 The occurrences an `event` trigger hears (`StructEventTable`, extended by the areas that emit theirs): `command` (every
 run the runner ran: id, args, origin, outcome, duration; a run refused before it starts is none) and `history`
 (`committed` for a step a lane run or a group recorded, a gesture's coalesced runs once when the gesture ends; `undone`,
-`redone`), and `loaded` (a load that made something: its origin, whether the scene was empty, whether it set the camera
-itself, what it made, skipped and its issues; plugin › Loading). An event object is made only when something hears it.
+`redone`), `loaded` (a load that made something: its origin, whether the scene was empty, whether it set the camera
+itself, what it made, skipped and its issues; plugin › Loading), and `snapshot` (`applied`, its key: a step shown, once
+whichever path showed it: `snapshot.*`, playback, or the engine applying its list's current entry's own snapshot (its
+keys, a loaded story's first: the bridge's `snapshotApplied`); an edit of the list (an add, a retake, a move) shows
+nothing and is none; emitted before the step's on-load commands run; plugin › Session › Snapshots). An event object is
+made only when something hears it.
 
 - **A feature's occurrence** (`StructFeatureContext.events.emit`, after `wants`): one emitted in a group's run is held
   with the group's; one emitted in any other lane run goes out once that run's step is recorded, heard through its
@@ -204,8 +209,9 @@ behaving differently.
 | `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                       | `snapshot.follow-link`: its `snapshotKey`'s step, else its link commands (each run as `link`)                                                                                              | none                                                     | on  |
 | `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
 | `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
+| `audio.behavior.stop-on-step`               | event `snapshot` (`applied`) while audio plays or loads                                                                                               | `audio.stop` (transient)                                                                                                                                                                   | none                                                     | off |
 
-The rest (the background following the UI, audio, annotations) register with their features.
+The rest (the background following the UI, annotations) register with their features.
 
 ## Lifecycle
 
@@ -290,6 +296,7 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 | `clock`   | `manualClock()`: `now` is `performance.now()` (`{ now: 'frame' }`: the frame time); frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                            |
 | `files`   | `bytesFileSink()`: `save` resolves with the file, nothing is written                                                                                                                                                     |
 | `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/plugin-headless` and the native `gl` only when a view attaches                                                                                              |
+| `media`   | none: `audio.*` is blocked, `struct.audio.unsupported` (EC-366); the DOM host's plays through an `HTMLAudioElement` (plugin › Models › Audio)                                                                            |
 
 - **The clock drives the engine's loop** (`EngineLoop`): a frame asked for runs the loop's `tick` at the clock's frame
   time, synchronously, and asks again while the canvas has work or a state animation runs. The engine's own loop (the
@@ -324,7 +331,30 @@ extension's under `ext[id]`). Each area adds its names to `StructModels` where i
 
 ### Audio
 
-_MARKDOWN's model; its lane writes this section._
+`models.audio` (`src`, `state`: `idle`, `loading`, `playing`, `paused`, `failed`; `time`, `duration` in seconds) and
+`audio.play { src }`, `toggle { src? }`, `pause`, `stop`, `close`: the `audio` feature (default spec only), transient
+and `safe` (the descriptions' audio links run them, plugin › Markdown). Never in a session or a checkpoint.
+
+- **One player per plugin**: another `src` closes the one open first; a report from a closed player changes nothing.
+  Why: a narration is one voice.
+- **The media port plays bytes** (`options.media`: `open(source) → { play, pause, seek?, onState, dispose }`, source
+  `{ name, bytes, type? }`). The plugin reads them: `src` resolved like an image (the engine's URI resolvers: an `.mvsx`
+  entry as a data URI, held already), else read through the policy as origin `file` (the security part's manager,
+  `forScope`), both within `config.markdown.maxAudioBytes` (32 MB, the core config's `markdown` area: the descriptions'
+  items; `struct.security.bound-exceeded`). Why: the policy and its bounds judge audio as any file's read; the port
+  imports the DOM, the plugin never does. The engine's audio element is not used.
+- **A resolver's output is trusted**, not judged by the policy: resolvers are the composition's (the MolViewSpec
+  archive's, an extension's), never a file's; a malformed data URI fails `struct.audio.failed`.
+- **No port, no audio**: every `audio.*` is blocked, `struct.audio.unsupported` (headless, EC-366). A refused or failing
+  read fails the run with its code (the policy's issue reported) and leaves `failed`; a player that will not play (a
+  browser's autoplay rule) fails `struct.audio.failed`, and an error the player reports later sets `failed`.
+- **The states**: `play` reads (`loading`), then starts the port's player (`loading` until its `play()` resolves), then
+  plays; the same `src` resumes the same way, or is `Already playing`. What was asked while it starts wins: a pause
+  leaves it `paused`, a stop `idle` at the start, a close or another source drops it. `pause` while loading opens it
+  paused; `stop` pauses and seeks to the start (`idle`, `src` kept), while loading drops the read; the end reached is
+  `idle` at the start; `close` disposes the player and clears `src`. `toggle` with another `src` plays it, else pauses
+  what plays or loads and plays what is open; with nothing open it fails `struct.audio.no-source`.
+- The player is a lazy chunk (`features/audio/player.ts`), loaded at the first run.
 
 ## Commands
 
@@ -772,6 +802,9 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.snapshot.on-load-failed`         | issue     | The step "{key}" runs `{id}` on load: {message}                         | a step shown whose on-load command (run as `link`) failed or was refused                                                       |
 | `struct.snapshot.link-failed`            | issue     | A link to "{key}" runs `{id}`: {message}                                | a visual's link command (run as `link`) failed or was refused                                                                  |
 | `struct.snapshot.apply-failed`           | issue     | The step "{key}" could not be shown: {message}                          | playback: a step failed to show; playback stops                                                                                |
+| `struct.audio.unsupported`               | blocked   | No media player: audio plays where the host gives one                   | `audio.*` with no media port (`options.media`; headless, EC-366)                                                               |
+| `struct.audio.no-source`                 | failed    | No audio to play                                                        | `audio.toggle` without `src` while no audio is open                                                                            |
+| `struct.audio.failed`                    | failed    | The audio could not be played: {message}                                | `audio.play`, `audio.toggle`: the media port's player refused to play (the host's autoplay rule, an unplayable source)         |
 | `struct.command.scope-widened`           | failed    | A run reading as "{from}" cannot read as "{to}"                         | `runs.narrow` to a scope that reads more than the lane run's, or outside a lane run                                            |
 | `struct.preset.unknown`                  | invalid   | No preset "{id}"                                                        | `structure.apply-preset` of an id the registry lacks                                                                           |
 | `struct.preset.not-applicable`           | invalid   | {reason}                                                                | a preset whose `applies` refuses a structure (its reason), a hierarchy preset on a loaded structure                            |
@@ -981,6 +1014,7 @@ whole).
 | `config.session.stepForm`, `fullRatio`                                   | `'patch'`; 0.5 of the base's nodes                                                                                          |
 | `config.session.encoding`, `inlineMaxBytes`                              | `'auto'` (MessagePack past it); 64 kB                                                                                       |
 | `config.session.unsavedInputs`, `keepRequestHeaders`                     | `'asset'` (`'placeholder'`: saved "not saved"); false                                                                       |
+| `config.markdown.maxAudioBytes`                                          | 32 MB: the largest audio a description plays (plugin › Models › Audio)                                                      |
 | `config.snapshot.include`, `playDelayMs`, `restoreMs`                    | data, scene, camera; 1,500; 8,000                                                                                           |
 | `config.presets.defaultRepresentation`, `defaultHierarchy`               | `'auto'`; `'default'` (a load's)                                                                                            |
 | `config.presets.auto.sizeThresholds`, `gapRatio`                         | `'engine'`; 3 residues per gap                                                                                              |
@@ -2124,13 +2158,13 @@ _SEQ writes this section._
 ## Markdown
 
 `readLink(href, { commands, linkCommands, focusRadius })` (`src/features/snapshots/links.ts`, no DOM): `#key` a step,
-`https:` a page, `!k=v&…` (URI-decoded; a malformed escape `unknown`) an engine action through the link table, each
-event (`click`, `enter`, `leave`) its commands: `apply-snapshot`, `next-snapshot`, `play-snapshots`, `stop-animation`,
-`play-transition`, `center-camera`, `focus-refs`, `highlight-refs` (channel `link`), `query` (highlight on enter by
-default, focus on click with `action=focus`, radius 3 Å), the audio actions, `cmd=<id>&<param>=<text>` (enter and leave
-only for `highlight.*`). A command not flagged `safe`, or not registered, makes the link `blocked` with its reason
-(plugin › Commands › Links); a key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` tags: a
-TODO).
+`https:` a page, `!k=v&…` (URI-decoded; a part encoded whole, `k%3Dv`, decoded before its split, as the engine reads it;
+a malformed escape `unknown`) an engine action through the link table, each event (`click`, `enter`, `leave`) its
+commands: `apply-snapshot`, `next-snapshot`, `play-snapshots`, `stop-animation`, `play-transition`, `center-camera`,
+`focus-refs`, `highlight-refs` (channel `link`), `query` (highlight on enter by default, focus on click with
+`action=focus`, radius 3 Å), the audio actions, `cmd=<id>&<param>=<text>` (enter and leave only for `highlight.*`). A
+command not flagged `safe`, or not registered, makes the link `blocked` with its reason (plugin › Commands › Links); a
+key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` tags: a TODO).
 
 ## Security
 

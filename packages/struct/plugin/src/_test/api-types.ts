@@ -164,6 +164,21 @@ export async function probes(plugin: StructPlugin) {
   void t;
   // @ts-expect-error: the loop is the story's, read only
   plugin.models.snapshots.transitionLoop.set(true);
+  // Audio (plugin › Models › Audio): one player, its model's state a closed set.
+  await plugin.api.audio.play({ src: 'narration.mp3' });
+  // @ts-expect-error: `audio.play` needs its src
+  await plugin.commands.run('audio.play', {});
+  await plugin.api.audio.toggle({});
+  // @ts-expect-error: a src is a location
+  await plugin.api.audio.toggle({ src: 1 });
+  await plugin.api.audio.close();
+  const audioState: 'idle' | 'loading' | 'playing' | 'paused' | 'failed' = plugin.models.audio.state.value;
+  void audioState;
+  void (plugin.models.audio.time.value + plugin.models.audio.duration.value);
+  await plugin.behaviors.setEnabled('audio.behavior.stop-on-step', true);
+  plugin.events.snapshot.subscribe((e) => void e.key.length);
+  // @ts-expect-error: a step shown is `applied`
+  plugin.on('snapshot', (e) => e.kind === 'removed');
   void plugin.models.session.placeholders.value.length;
 
   // Behaviors are typed by id: their params, and only the ids the table has (plugin › Behaviors).

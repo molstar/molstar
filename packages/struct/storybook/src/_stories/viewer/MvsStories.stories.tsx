@@ -8,12 +8,11 @@
 
 // The MolViewSpec example stories (`examples/mvs-stories`) on the real Struct* plugin (the author, 2026-11-25): each
 // story's own `buildStory`, loaded with `data.load-mvs` (origin `host`) and stepped with `snapshot.next` and
-// `snapshot.previous`, the step's markdown beside the canvas, the playback bar where `viewerSpec.playback.place` puts
-// it (`auto`: the steps panel, the Story card's stand-in, is open, so the bar is its step row; `stage`: the stage's
-// top-left corner). Their
-// structures are read from the URLs the stories name, through the read policy (the hosts in `MvsHosts`): the one place
-// the Storybook reaches the network. Their headless twins are not run in tests (`mvs-stories.test.ts` builds them and
-// checks the locations they read).
+// `snapshot.previous`, the step's markdown beside the canvas (its audio bar in the card's footer), the playback bar
+// where `viewerSpec.playback.place` puts it (`auto`: the steps panel, the Story card's stand-in, is open, so the bar is
+// its step row; `stage`: the stage's top-left corner). Their structures are read from the URLs the stories name,
+// through the read policy (the hosts in `MvsHosts`): the one place the Storybook reaches the network. Their headless
+// twins are not run in tests (`mvs-stories.test.ts` builds them and checks the locations they read).
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { mock } from '../support/mock-frame.js';
@@ -87,7 +86,7 @@ export const AnimationInCorner = mvsStory('animation-example', {
   place: 'stage',
   name: 'Animation (bar in the corner)',
 });
-/** Audio playback (no player yet). */
+/** Audio playback: the step's links play it, the step card's footer bar controls it. */
 export const Audio = mvsStory('audio-example');
 /** Experimental MolQL selectors. */
 export const MolQL = mvsStory('molql');

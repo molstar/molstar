@@ -37,16 +37,22 @@ export interface LinkContext {
   readonly focusRadius?: number;
 }
 
-/** `!a=1&b=2` as its arguments, URI-decoded; undefined for a malformed escape. */
+/**
+ * `!a=1&b=2` as its arguments, URI-decoded; undefined for a malformed escape. A part written encoded whole
+ * (`play-audio%3Dhttps%3A…`, a story's `encodeURIComponent` of its link) is decoded first, then split at its first `=`,
+ * as the engine reads it.
+ */
 export function parseLinkArgs(text: string): Map<string, string> | undefined {
   const out = new Map<string, string>();
   for (const part of text.split('&')) {
     if (!part) continue;
-    const eq = part.indexOf('=');
     try {
-      const k = decodeURIComponent(eq < 0 ? part : part.slice(0, eq));
-      const v = eq < 0 ? '' : decodeURIComponent(part.slice(eq + 1));
-      out.set(k, v);
+      const eq = part.indexOf('=');
+      if (eq < 0) {
+        const whole = decodeURIComponent(part);
+        const at = whole.indexOf('=');
+        out.set(at < 0 ? whole : whole.slice(0, at), at < 0 ? '' : whole.slice(at + 1));
+      } else out.set(decodeURIComponent(part.slice(0, eq)), decodeURIComponent(part.slice(eq + 1)));
     } catch {
       return undefined;
     }

@@ -6,10 +6,11 @@
 
 // The real Struct* plugin in a story, beside its headless twin: `createStructPlugin` over the default spec with the
 // story's ports: a fixture asset manager over the repository's files (`data/examples`, served with the Storybook), a
-// DOM canvas attached to the stage, a clock on animation frames. The same surface the fake plugin gives the mocks where
-// the plugin has it (`surface`), and the members it lacks listed in `FakePluginGaps`. The twin runs `createRealPlugin`
-// headless: the same composition, its ports the tests' (`testStructPlugin`'s fixture assets, a manual clock, no stage).
-// The DOM ports are the viewer's (slice 2): until it lands, the canvas host is made here.
+// DOM canvas attached to the stage, a clock on animation frames, an `HTMLAudioElement` media port. The same surface the
+// fake plugin gives the mocks where the plugin has it (`surface`), and the members it lacks listed in `FakePluginGaps`.
+// The twin runs `createRealPlugin` headless: the same composition, its ports the tests' (`testStructPlugin`'s fixture
+// assets, a manual clock, no stage, no media). The DOM ports are the viewer's (slice 2): until it lands, the canvas
+// host and the media port are made here.
 
 import { State, type ReadonlyState } from '@molstar/core/reactive';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
@@ -28,7 +29,7 @@ import {
 } from '@molstar/struct-plugin';
 import type { CanvasHost } from '@molstar/struct-plugin/engine/canvas-host';
 import { readLink } from '@molstar/struct-plugin/features/snapshots/index';
-import type { AssetManagerProvider, StructClock } from '@molstar/struct-plugin/engine/ports';
+import type { AssetManagerProvider, StructClock, StructMediaPort } from '@molstar/struct-plugin/engine/ports';
 import { type StructSecurityPolicy, testSecurityDefaults } from '@molstar/struct-plugin/security/policy';
 
 // --- The fixture set (the repository's files) ---
@@ -171,20 +172,72 @@ export function domCanvasHost(container: HTMLElement): CanvasHost {
   };
 }
 
+/**
+ * The media port on the DOM: each source an `HTMLAudioElement` on a Blob URL of the bytes the plugin read through its
+ * policy, its time, length, end and errors reported as they change; disposed with its URL revoked.
+ */
+export function domMediaPort(): StructMediaPort {
+  return {
+    open(source) {
+      const blob = new Blob([source.bytes as Uint8Array<ArrayBuffer>], source.type ? { type: source.type } : {});
+      const url = URL.createObjectURL(blob);
+      const el = document.createElement('audio');
+      el.preload = 'auto';
+      el.src = url;
+      const listeners = new Set<Parameters<ReturnType<StructMediaPort['open']>['onState']>[0]>();
+      const emit = (error?: string) => {
+        const state = {
+          time: el.currentTime,
+          duration: Number.isFinite(el.duration) ? el.duration : 0,
+          ended: el.ended,
+          ...(error !== undefined ? { error } : {}),
+        };
+        for (const l of listeners) l(state);
+      };
+      const onChange = () => emit();
+      const onError = () => emit(el.error?.message || 'The audio could not be decoded');
+      const events = ['timeupdate', 'durationchange', 'loadedmetadata', 'ended'] as const;
+      for (const e of events) el.addEventListener(e, onChange);
+      el.addEventListener('error', onError);
+      return {
+        play: () => el.play(),
+        pause: () => el.pause(),
+        seek: (time) => {
+          el.currentTime = time;
+        },
+        onState(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        dispose() {
+          listeners.clear();
+          for (const e of events) el.removeEventListener(e, onChange);
+          el.removeEventListener('error', onError);
+          el.pause();
+          el.removeAttribute('src');
+          el.load();
+          URL.revokeObjectURL(url);
+        },
+      };
+    },
+  };
+}
+
 // --- The read policy ---
 
 /**
  * The stories' read policy (`config.security`), the same for every origin (the host's own loads and what a MolViewSpec
- * file names): the schemes `fixture:` and `https:` only, `https:` of the listed hosts only, redirects refused (as the
- * tests' defaults: a listed host redirecting elsewhere is not followed). No `blob:` or `data:`: no story needs one. The
- * one place the Storybook reaches the network is the MolViewSpec stories (their hosts listed with them).
+ * file names): the schemes `fixture:`, `https:` and `data:` only, `https:` of the listed hosts only, redirects refused
+ * (as the tests' defaults: a listed host redirecting elsewhere is not followed). `data:` for a story's inline audio (the
+ * Audio story's narration), within the policy's `dataUrlMaxBytes`; no `blob:`. The one place the Storybook reaches the
+ * network is the MolViewSpec stories (their hosts listed with them).
  */
 export function storyPolicyDefaults(hosts: readonly string[] = []) {
   const base = testSecurityDefaults({ hosts });
   return Object.fromEntries(
     Object.entries(base).map(([origin, p]) => [
       origin,
-      { ...p, schemes: ['https:', 'fixture:'], redirect: 'error' } satisfies StructSecurityPolicy,
+      { ...p, schemes: ['https:', 'fixture:', 'data:'], redirect: 'error' } satisfies StructSecurityPolicy,
     ]),
   ) as unknown as typeof base;
 }
@@ -203,6 +256,8 @@ export interface RealPluginOptions {
   /** The ports a twin swaps: the tests' fixture assets and manual clock. */
   readonly assets?: AssetManagerProvider;
   readonly clock?: StructClock;
+  /** The media port; default: the DOM's with a stage, none without (the twin: `audio.*` unsupported). */
+  readonly media?: StructMediaPort;
   /** Edits the default spec (a story that leaves a feature out). */
   readonly spec?: (base: StructPluginSpec) => StructPluginSpec;
 }
@@ -257,6 +312,7 @@ export async function createRealPlugin(options: RealPluginOptions = {}): Promise
   const plugin = await createStructPlugin(spec, {
     assets: options.assets ?? servedAssets,
     clock: options.clock ?? frameClock,
+    ...(options.media || options.stage ? { media: options.media ?? domMediaPort() } : {}),
   });
   const runs = new State<readonly RealRun[]>([]);
   let seq = 0;

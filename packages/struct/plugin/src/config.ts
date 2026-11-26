@@ -77,6 +77,11 @@ export interface CoreConfig {
     /** 8: a chain of behaviors' runs stops this deep from one occurrence (EC-387). */
     maxDepth: number;
   };
+  /** The descriptions' items (plugin › Markdown), whichever feature reads them. */
+  markdown: {
+    /** 32 MB: the largest audio a description's link plays, read whole through the policy (plugin › Models › Audio). */
+    maxAudioBytes: number;
+  };
   reporting: {
     tasks: {
       /** 500. */
@@ -128,6 +133,7 @@ export function CoreConfigDefaults(): CoreConfig {
     preview: { maxAtoms: 500_000 },
     commands: { checkEffects: !isProductionMode },
     behaviors: { maxDepth: 8 },
+    markdown: { maxAudioBytes: 32 * 1024 * 1024 },
     reporting: {
       tasks: { showAfterMs: 500 },
       log: { max: 1000, debug: false, mergeRepeats: 'per-run' },

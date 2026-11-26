@@ -264,6 +264,7 @@ the DOM, so its defaults work in Node and in a browser alike; the DOM defaults a
 | `options.clock` | time and frames (`now`, `requestFrame`) | a manual clock (`ManualClock`, with `step(ms)`; a test makes one with `manualClock()` from `@molstar/struct-plugin/testing`): `now` from `performance.now()`, frames when stepped or when a view asks | the DOM host's animation frames |
 | `options.canvas` | the factory of the canvas host the viewer (or a host's own code) passes to `attachCanvas`; `attachCanvas(host)` always takes the host itself, so a host never needs the option | none (headless); `headlessCanvasHost()` (the `gl` renderer) on request | the DOM canvas the viewer mounts (`domCanvasHost(element)`) |
 | `options.files` | saving a file | returns the bytes (`{ name, bytes }`) | an anchor download |
+| `options.media` | the one audio player of descriptions (`StructMediaPort`: `open({ name, bytes, type? })` → `{ play, pause, seek?, onState(time, duration, ended, error), dispose }`); the plugin reads the bytes through the policy and hands them over ([markdown.md](markdown.md)) | none: `audio.*` is `struct.audio.unsupported` (EC-366) | an `HTMLAudioElement` on a Blob URL of the bytes |
 
 The engine's animation loop reads the global clock and Canvas3D's frame request; the clock port drives it through the
 loop's `tick` until the engine takes a clock (canvas.md).

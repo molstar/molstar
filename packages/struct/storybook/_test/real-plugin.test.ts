@@ -171,7 +171,7 @@ describe("the stories' read policy", () => {
     }
   });
 
-  it('allows a listed host and a fixture, and refuses the rest', () => {
+  it('allows a listed host, a fixture and a data URI, and refuses the rest', () => {
     for (const origin of ['person', 'host', 'file', 'link'] as const) {
       const ok = judge('https://www.ebi.ac.uk/pdbe/entry-files/download/1cbs.bcif', origin);
       expect(ok.allowed).toBe(true);
@@ -180,7 +180,8 @@ describe("the stories' read policy", () => {
       expect(judge('fixture:1crn.cif', origin).allowed).toBe(true);
     }
     expect(judge('https://example.org/x.cif').allowed).toBe(false);
-    expect(judge('data:text/plain;base64,AAAA').allowed).toBe(false);
+    // `data:` for a story's inline audio, within the policy's bound; never `blob:`
+    expect(judge('data:audio/mpeg;base64,AAAA').allowed).toBe(true);
     expect(judge('blob:https://www.ebi.ac.uk/1234').allowed).toBe(false);
   });
 });

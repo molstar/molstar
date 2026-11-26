@@ -24,6 +24,18 @@ import { SnapshotsModel } from './model.js';
 export { type LinkCommand, type LinkContext, type LinkReading, parseLinkArgs, readLink, readOnLoad } from './links.js';
 export { SnapshotsModel, type SnapshotStep } from './model.js';
 
+/** `plugin.events.snapshot`: a step shown (plugin › Behaviors › Events), once whichever path showed it. */
+export interface SnapshotEvent {
+  readonly kind: 'applied';
+  readonly key: string;
+}
+
+declare module '../../behaviors/types.js' {
+  interface StructEventTable {
+    readonly snapshot: SnapshotEvent;
+  }
+}
+
 declare module '../../commands/types.js' {
   interface StructModels {
     /** The story's steps (plugin › Session › Snapshots). */
@@ -412,6 +424,12 @@ export function followEngineList(ctx: StructFeatureContext, model: SnapshotsMode
   return () => sub.unsubscribe();
 }
 
+/** A step the engine showed on its own path (its keys, a loaded story's first): said applied (`engineApplied`). */
+export function followEngineApplied(ctx: StructFeatureContext, model: SnapshotsModel): () => void {
+  const sub = ctx.engineSnapshotApplied.subscribe((s) => model.engineApplied(s));
+  return () => sub.unsubscribe();
+}
+
 /** The engine's own transitions (a snapshot it applied that autoplays) taken over by the story (`adoptEngineTransition`). */
 export function adoptEngineTransitions(ctx: StructFeatureContext, model: SnapshotsModel): () => void {
   const sub = ctx.engineTransitions.subscribe(() => model.adoptEngineTransition());
@@ -429,6 +447,9 @@ export const Snapshots: StructFeature = {
         return r.ok ? { ok: true } : { ok: false, message: r.message };
       },
       report: (issue) => ctx.report(issue),
+      applied: (key) => {
+        if (ctx.events.wants('snapshot')) ctx.events.emit('snapshot', { kind: 'applied', key });
+      },
     });
     Models.set(ctx.config, model);
     return { snapshots: model };
@@ -441,10 +462,12 @@ export const Snapshots: StructFeature = {
     const model = Models.get(ctx.config)!;
     const off = followEngineList(ctx, model);
     const offAdopt = adoptEngineTransitions(ctx, model);
+    const offCurrent = followEngineApplied(ctx, model);
     const offSettle = ctx.settle.add(model.settleSource);
     return () => {
       off();
       offAdopt();
+      offCurrent();
       offSettle();
       model.dispose();
       Models.delete(ctx.config);

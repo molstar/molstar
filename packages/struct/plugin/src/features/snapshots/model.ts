@@ -25,11 +25,13 @@ import type { SettleSource } from '../../engine/settle.js';
 import type { StructIssue } from '../../reporting/log.js';
 import { type LinkCommand, type LinkContext, readOnLoad } from './links.js';
 
-/** What the story reaches of the plugin: the link context, a link's run (origin `link`), the log. */
+/** What the story reaches of the plugin: the link context, a link's run (origin `link`), the log, its occurrences. */
 export interface SnapshotsHost {
   links(): LinkContext;
   runLink(command: LinkCommand): Promise<{ readonly ok: boolean; readonly message?: string }>;
   report(issue: StructIssue): void;
+  /** A step shown, once whichever path showed it (`apply`, or the engine's own): the `snapshot` occurrence. */
+  applied?(key: string): void;
 }
 
 /** A step of the story. */
@@ -129,6 +131,16 @@ export class SnapshotsModel {
     this.#steps.set(steps);
     this.#current.set(m.current?.key);
     this.#readTransition();
+  }
+
+  /**
+   * A snapshot the engine applied: a step shown on its own path (its keys, a loaded story's first) when it is the current
+   * entry's own snapshot; `apply` applies a copy and says it itself; an edit of the list (an add, a move) applies
+   * nothing. The reaction to `followEngineApplied`.
+   */
+  engineApplied(snapshot: PluginState.Snapshot) {
+    const e = this.#manager.current;
+    if (e?.key !== undefined && e.snapshot === snapshot) this.host.applied?.(e.key);
   }
 
   /** The current step's transition as the engine's list holds it: its length, loop and time. */
@@ -361,6 +373,8 @@ export class SnapshotsModel {
     this.#shownAt = undefined;
     this.sync();
     if (transition?.autoplay && this.#autoplay.value && this.#duration.value > 0) this.#startTransition(0);
+    // before its on-load commands: what reacts to a step (stopping audio) runs before the step's own links
+    this.host.applied?.(key);
     return this.runLinks(onLoadMarkdownCommands, 'struct.snapshot.on-load-failed', key);
   }
 

@@ -658,6 +658,21 @@ export const SessionCodes = {
     message: 'The step "{key}" could not be shown: {message}',
     when: 'playback: a step failed to show; playback stops',
   },
+  'struct.audio.unsupported': {
+    class: 'blocked',
+    message: 'No media player: audio plays where the host gives one',
+    when: '`audio.*` with no media port (`options.media`; headless, EC-366)',
+  },
+  'struct.audio.no-source': {
+    class: 'failed',
+    message: 'No audio to play',
+    when: '`audio.toggle` without `src` while no audio is open',
+  },
+  'struct.audio.failed': {
+    class: 'failed',
+    message: 'The audio could not be played: {message}',
+    when: "`audio.play`, `audio.toggle`: the media port's player refused to play (the host's autoplay rule, an unplayable source)",
+  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** Targets, the selection, focus and measurements (plugin › Targets, plugin › Selection, plugin › Focus). */

@@ -45,6 +45,13 @@ export {
   type StructPluginConfigPatch,
 } from './config.js';
 export type { CanvasHost } from './engine/canvas-host.js';
+export type {
+  StructMediaPlayer,
+  StructMediaPort,
+  StructMediaSource,
+  StructMediaState,
+} from './engine/ports.js';
+export type { AudioModel, AudioPlayState } from './features/audio/index.js';
 export type { PendingWork, SettleOptions, SettleResult } from './engine/settle.js';
 export { createStructPlugin, type StructPlugin, type StructPluginOptions, type StructView } from './plugin.js';
 export { StructCodeCatalog } from './reporting/codes.js';

@@ -19,6 +19,7 @@ import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
 import { Docked } from './docked.js';
 import { DesignNotes } from './mock-frame.js';
 import { createRealPlugin, followLink, type RealPlugin, type RealPluginOptions } from './real-plugin.js';
+import { StoryAudioBar } from './story-audio.js';
 
 /** What a story does once its plugin is there: load, step, set up. A failure is shown on the stage. */
 export type RealSetup = (real: RealPlugin, isGone: () => boolean) => Promise<void>;
@@ -159,7 +160,8 @@ export function RealStage(props: RealStageProps) {
  * The story's steps beside the canvas (the Story card's stand-in): the current step's title and its markdown, its step
  * row, a link `#key` to a step (`snapshot.apply`), a command link `!…` its commands (`followLink`: the plugin's link
  * table, origin `link`). The step row is `bar` (the playback bar, `inline`) where the bar is the card's; `null` none
- * (the bar is in the stage's corner); else Previous and Next (`snapshot.previous`, `snapshot.next`).
+ * (the bar is in the stage's corner); else Previous and Next (`snapshot.previous`, `snapshot.next`). Its footer: the
+ * audio bar, while a link opened audio.
  */
 export function StepsPanel(props: { real: RealPlugin; bar?: (() => Child) | null }) {
   const { plugin, surface } = props.real;
@@ -239,6 +241,7 @@ export function StepsPanel(props: { real: RealPlugin; bar?: (() => Child) | null
           )}
         </Show>
       </div>
+      <StoryAudioBar real={props.real} />
     </div>
   );
 }

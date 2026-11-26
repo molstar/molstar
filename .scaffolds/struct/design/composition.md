@@ -58,7 +58,7 @@ interface StructPluginSpec {
 
 The spec says what the plugin can do and is plain, shareable data; **the options give one instance its ports**, the
 host's side of every effect ([plugin-context.md](plugin-context.md), Ports). **The plugin's defaults are Node-safe**
-(no DOM: a manual clock, bytes returned, memory storage, no canvas), so `createStructPlugin(spec)` alone works in Node
+(no DOM: a manual clock, bytes returned, memory storage, no canvas, no media), so `createStructPlugin(spec)` alone works in Node
 and in a browser; the DOM ports are `@molstar/struct-viewer`'s `domPorts()`, which the viewer's hosts and the app pass.
 
 ```ts
@@ -68,12 +68,13 @@ interface StructPluginOptions {
   clock?: StructClock;                // now, frames; default: a manual clock (frames when stepped or asked)
   files?: StructFileSink;             // saving a file; default: the bytes returned ({ name, bytes })
   canvas?: CanvasHostFactory;         // default: none (headless); `headlessCanvasHost()` for images in Node
+  media?: StructMediaPort;            // plays a description's audio (markdown.md); default: none, `audio.*` unsupported
   policy?: AssetPolicy;               // the read policy (security.md); default: the library's
   persistKey?: string;                // namespaces storage; one plugin per key on a page (Several plugins)
 }
 
-// @molstar/struct-viewer: the DOM ports (the DOM host's frames, an anchor download, the DOM canvas, key scoping
-// to the viewer's subtree); the app adds `browserStorage()`.
+// @molstar/struct-viewer: the DOM ports (the DOM host's frames, an anchor download, the DOM canvas, an
+// `HTMLAudioElement` player, key scoping to the viewer's subtree); the app adds `browserStorage()`.
 const ports = domPorts();
 
 // The engine's own factory shape, passed through to it unchanged: one manager serves the engine (transforms,
@@ -422,7 +423,7 @@ config item now its params. Each has a Configuration row in that design.
 | `focus.behavior.on-switch` | event `command`: an assembly, model or symmetry switch that changed something (its undo and redo too, by `history`) | `focus.set` with the cleared focus's target, re-resolved ("focus again") | none | off (the focus stays cleared: the model's) | scene-model.md |
 | `particles.behavior.tiles-follow-camera` | state `camera`, each view's, at most once a frame | `particles.stream-tiles` (transient, unrecorded) | none | on | views.md |
 | `look.behavior.background-follows-ui` | state `settings` (`uiTheme`) | `canvas.set-shown-background` (view: the color drawn over the look's own, never saved, no undo step) | `light`: white, `dark`: black | off | themes.md |
-| `snapshots.behavior.stop-audio-on-step` | event `snapshot`, `applied` | `audio.stop` | none | off | markdown.md |
+| `audio.behavior.stop-on-step` | event `snapshot`, `applied` (the snapshots feature's, once per step shown, whichever path showed it) | `audio.stop` while audio plays or loads | none | off | markdown.md |
 | `annotation.behavior.offer-on-load` | event `loaded`, origin `person` | `annotation.offer` | none | on | formats.md |
 | `core.behavior.keep-light` | event `history` (committed, undone, redone) | `session.keep-light` (`safe`, `view`: writes the restore slot only; the store debounces) | none | off; the app's `?restore` on | persistence.md |
 | `snapshots.behavior.click-links` | gesture `canvas.click-link` (a click on a visual whose props link: `snapshotKey`, `markdownCommands`), plain, Interact mode | `snapshot.follow-link`: its step, else its link commands through the link table, each as `link` | none | on | markdown.md |
@@ -751,7 +752,7 @@ export async function exampleApp() {
       config: { ...DefaultStructPluginConfig(), ...urlOptions.config },
     },
     {
-      ...domPorts(), // the DOM clock, download, canvas host and key scoping
+      ...domPorts(), // the DOM clock, download, canvas host, media player and key scoping
       storage: browserStorage(), // the app keeps settings, keymap, layout; the library does not
       persistKey: 'struct-viewer',
     },
@@ -792,7 +793,7 @@ over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composi
 | `config` | `DefaultStructPluginConfig()`: every `config.<area>.<item>` row of the drafts | read by creation, the URL and Settings alike | a host's patch |
 | `options.assets` | a new `DefaultAssetManager` per plugin, disposed with it | one cache, one place for network options | a host's manager, shared with `disposeWithPlugin: false` |
 | `options.storage` | in memory for the run | a library keeps nothing unless asked | `browserStorage()` (the app's), a host's store |
-| `options.clock`, `options.files`, `options.canvas` | Node-safe: a manual clock, bytes returned, no canvas | the plugin is headless | `domPorts()` (`@molstar/struct-viewer`) |
+| `options.clock`, `options.files`, `options.canvas`, `options.media` | Node-safe: a manual clock, bytes returned, no canvas, no media (`audio.*` unsupported) | the plugin is headless | `domPorts()` (`@molstar/struct-viewer`) |
 | `viewerSpec.layout.mode` | `auto` (desktop or compact by width, below `viewerSpec.layout.compactBelowPx`) | one layout for any width; embedding is the host's decision, not the width's | `desktop`, `compact`, `embedded` (the host's option only) |
 | `viewerSpec.splash` | on (the glass mark) | the only splash | off (the URL's `splash=off`) |
 | the app's lazy extensions | the five with large bundles: command language, Model Archive, volume and segmentation, kinemage, video export | parity with a small first load | any extension eager or lazy (`lazy(stub)` in the app's list) |

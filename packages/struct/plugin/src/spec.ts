@@ -16,6 +16,7 @@ import type { CommandGroup } from '@molstar/ui/commands/types';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginState } from '@molstar/plugin/state';
 import type { Observable, ReadonlyState } from '@molstar/core/reactive';
 import type { EngineCanvasEvent, EngineDataChange } from './engine/bridge.js';
 import type { EngineView } from './engine/views.js';
@@ -27,7 +28,7 @@ import type { RunGuard } from './commands/runner.js';
 import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
-import type { AssetReadSeam, StructClock, StructStorage } from './engine/ports.js';
+import type { AssetReadSeam, StructClock, StructMediaPort, StructStorage } from './engine/ports.js';
 import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import type { PointerHooks } from './events/input.js';
@@ -111,12 +112,16 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly lazy: readonly LazyStructExtension[];
   /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
   readonly clock: StructClock;
+  /** The media port (plugin › Ports): what plays a description's audio; none headless. */
+  readonly media?: StructMediaPort;
   /** The attached views, the engine's side (plugin › Lifetime, Views): what the canvas and camera follow. */
   readonly views: ReadonlyState<readonly EngineView[]>;
   /** The attached canvas's events (woken, drew, its backend changed): what mirrors the camera once a frame. */
   readonly canvasEvents: Observable<EngineCanvasEvent>;
   /** The engine started a snapshot's transition on its own timers (the bridge's `transitions`): the story takes it over. */
   readonly engineTransitions: Observable<void>;
+  /** Each snapshot the engine applied (the bridge's `snapshotApplied`): a story's step shown on the engine's own path. */
+  readonly engineSnapshotApplied: Observable<PluginState.Snapshot>;
   /**
    * The occurrences a feature emits (plugin › Behaviors › Events): `loaded`. `emit` queues on the lane: one emitted in
    * a lane run reaches the behaviors once its step is recorded (none when it failed), in a group when the group commits; `wants` first, so an
