@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `ec4c55cfb`
+Branch: `struct-viewer`   Head: `8ee0c7747`
 
 ## Where it stands
 
@@ -15,7 +15,8 @@ recommended (listed in `gaps.md`), GATE 3 deferred, FINALIZE prepared for the au
 plan), not closed.
 
 Running (started 2026-11-25):
-- VOLPART (`struct/volpart`, strong, worktree `.claude/worktrees/volpart` made and installed by the orchestrator): particle tests by file, 4 GB heap, one worker.
+- EXTHOST (`struct/exthost`, strong, `.claude/worktrees/exthost`): fix round.
+- TOOLS (`struct/tools`, fast, `.claude/worktrees/tools`): building.
 
 Lanes' own worktrees come without `node_modules`: the orchestrator makes the worktree and installs before a lane starts.
 

@@ -45,3 +45,4 @@
   `F1-model_v4`: a new version or fragment does not load); the MolViewSpec runtime's own chunk pulls shared modules'
   exports into the minimal entry (esbuild's splitting, about 4.5 kB gzipped: the minimal +127.7 kB with HOVER, over a
   +120 kB bound); a lazy part's formats marked `loaded` by the extension host (`FormatRegistry.markLoaded`).
+- **`particles.set-targets` not built** (VOLPART): targets by file, PDB id or URL; `blocked` for a list read by tiles.

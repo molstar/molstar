@@ -25,7 +25,7 @@
 - [x] **DATA** (`599c9ef03`) (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
 - [x] **CANVAS** (`8afff9a82`) (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling
 - [x] **SEQ** (`ec4c55cfb`) (`briefs/seq.md`, strong) the lazy sequence feature, SeqViewSpec, Seq\*'s headless subpath exports, the link
-- [ ] **VOLPART** (`briefs/volpart.md`, strong) volumes, levels, streaming; particles as one area
+- [x] **VOLPART** (`8ee0c7747`) (`briefs/volpart.md`, strong) volumes, levels, streaming; particles as one area
 - [x] **CMD** (`0e5245a2d`) (`briefs/cmd.md`, strong) the command menu's model, keys and bindings, tasks, `runTask`, busy
 - [ ] **TOOLS** (`briefs/tools.md`, fast) shapes, unit cell, clipping, move, superposition, transforms, the state tree
 - [ ] **EXTHOST** (`briefs/exthost.md`, strong) lazy stubs, the engine hook, extension session kinds, the places' models
