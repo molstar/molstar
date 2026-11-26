@@ -17,6 +17,7 @@ import {
   type Bindings,
   BallAndStickRepr,
   Camera,
+  Canvas,
   CartoonRepr,
   CommonPresetParams,
   Component,
@@ -47,7 +48,7 @@ import {
   type StructPreset,
   type V5Translator,
 } from '@molstar/struct-plugin';
-import { DefaultStructPluginSpec, Focus, Measurement, Snapshots } from '@molstar/struct-plugin/default';
+import { DefaultStructPluginSpec, Focus, Measurement, Selection, Snapshots } from '@molstar/struct-plugin/default';
 
 declare module '@molstar/struct-plugin' {
   interface StructBehaviorTable {
@@ -55,7 +56,7 @@ declare module '@molstar/struct-plugin' {
   }
 }
 
-/** A minimal spec of the host's own: the root's features and stock values, narrowed by `.with`. */
+/** A minimal spec of the host's own: the root's features and stock values, narrowed by `.with` (it composes: run once). */
 export function hostSpec(): StructPluginSpec {
   const formats: readonly PluginRegistryEntry[] = [MmcifFormat];
   return {
@@ -70,6 +71,7 @@ export function hostSpec(): StructPluginSpec {
       Look.with({ wrapped: false, presets: [PolymerCartoonPreset, PolymerAndLigandPreset] }),
       Component,
       Representation.with({ types: [CartoonRepr, BallAndStickRepr] }),
+      Canvas,
       Camera,
       DataLoads,
     ],
@@ -115,7 +117,10 @@ export const ProbeExtension: StructExtension = {
 export async function probes() {
   const minimal = await createStructPlugin(MinimalStructPluginSpec(), { assets });
   const full = await createStructPlugin({ ...DefaultStructPluginSpec(), extensions: [ProbeExtension] });
-  const own = await createStructPlugin({ ...hostSpec(), features: [...hostSpec().features, Snapshots, Focus] });
+  const own = await createStructPlugin({
+    ...hostSpec(),
+    features: [...hostSpec().features, Snapshots, Selection, Focus],
+  });
   const node: Ref = full.models.scene.roots.value[0]?.id ?? '';
   const table: Bindings = { 'canvas.click': null };
   await full.behaviors.update('probe.behavior.note', { tag: 'x' });
