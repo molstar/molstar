@@ -5,15 +5,15 @@
  */
 
 // The the plugin-context design's code mocks: a plugin in Node, then with a canvas; an extension that needs the engine.
-// Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
+// Imports are the package's entries; `../api/index.js` holds only the viewer.
 
 import {
   createStructPlugin,
-  DefaultStructPluginSpec,
   MinimalStructPluginSpec,
   type StructCommand,
   type StructExtension,
 } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { domCanvasHost } from '../api/index.js';
 
 type PluginRegistryEntry = NonNullable<NonNullable<StructExtension['engine']>['registry']>[number];

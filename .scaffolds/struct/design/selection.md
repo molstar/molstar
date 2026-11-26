@@ -53,7 +53,9 @@ type Address =
   bundles sorted) gives a canonical key; equal targets resolve once (the cache) and duplicates are found by it
   (F-COMP-1).
 - **`Loci` on request**: `toLoci(plugin, resolved)` in `@molstar/struct-plugin/loci` (the entry that imports
-  `@molstar/model`; the plugin, since the bundles name its structures); the main entry's types never name `Loci` (plugin-context.md, Tensions).
+  `@molstar/model`; the plugin's scene, since the bundles name its structures): a `ReadonlyMap<Ref, Loci>`, one per
+  structure the target selects atoms in, a structure gone since the resolve left out; the main entry's types never name
+  `Loci` (plugin-context.md, Tensions).
 
 ### Resolution
 
@@ -218,7 +220,8 @@ optional (Struct\* adopts no agent tools), and Struct\*'s manifest lists it.
 The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
 
 ```ts
-import { type StructPlugin, type Target, toLoci } from '../api/index.js';
+import { type StructPlugin, type Target } from '@molstar/struct-plugin';
+import { toLoci } from '@molstar/struct-plugin/loci';
 
 export async function exampleSelection(plugin: StructPlugin) {
   // Text and data are the same target.
@@ -233,7 +236,7 @@ export async function exampleSelection(plugin: StructPlugin) {
   // A host passes an event's target straight back.
   plugin.on('click', (e) => e.target && plugin.commands.run('focus.set', { target: e.target, frame: true }));
 
-  // Loci for a host that speaks @molstar/model.
+  // Loci for a host that speaks @molstar/model: a map, one per structure (Ref → Loci).
   const loci = toLoci(plugin, plugin.targets.resolve(t1));
   return { r, loci };
 }

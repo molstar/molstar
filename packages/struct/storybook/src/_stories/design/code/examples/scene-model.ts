@@ -5,10 +5,9 @@
  */
 
 // The the scene-model design's code mocks: a host's structure list over the scene model, a component from a query, an
-// assembly switch, an extension's scene kind, a property on demand. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
+// assembly switch, an extension's scene kind, a property on demand. Imports are the package's entries; `../api/index.js` holds only the viewer.
 
-import { type StructPlugin } from '@molstar/struct-plugin';
-import { type SceneKind } from '@molstar/struct-plugin/models/scene-types';
+import { type StructPlugin, type SceneKind } from '@molstar/struct-plugin';
 
 declare function render(rows: readonly { id: string; label: string; visible: boolean }[]): void;
 

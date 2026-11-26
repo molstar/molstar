@@ -5,8 +5,8 @@
  */
 
 // The minimal spec in a module of its own (plugin › Composition, Built-in features): it imports only the minimal
-// features, so a bundle that composes it (`@molstar/struct-plugin/spec-minimal`) never reaches the default spec's
-// optional features and their lazy chunks. `@molstar/struct-plugin` exports it too.
+// features, so a bundle that composes it (`@molstar/struct-plugin`, the root) never reaches the default spec's
+// optional features and their lazy chunks.
 
 import { Camera } from './features/camera/index.js';
 import { Canvas } from './features/canvas/index.js';
@@ -20,7 +20,6 @@ import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
 import { Security } from './features/security/index.js';
 import { Settings } from './features/settings/index.js';
-import { Snapshots } from './features/snapshots/index.js';
 import { Structure } from './features/structure/index.js';
 import { Session } from './session/index.js';
 import type { StructPluginSpec } from './spec.js';
@@ -42,7 +41,6 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Camera,
       Export,
       Session,
-      Snapshots,
       Look.with({ wrapped: false }),
       DataLoads,
     ],

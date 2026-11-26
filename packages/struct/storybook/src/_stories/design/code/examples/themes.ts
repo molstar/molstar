@@ -5,7 +5,7 @@
  */
 
 // The the themes design's code mocks: color by a theme, the palette, a color and a transparency over targets (layers),
-// painted previews headless. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
+// painted previews headless. Imports are the package's entries; `../api/index.js` holds only the viewer.
 
 import { type StructPlugin } from '@molstar/struct-plugin';
 

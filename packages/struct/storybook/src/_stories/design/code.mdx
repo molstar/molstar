@@ -16,19 +16,18 @@ import customPanel from './code/examples/views-custom-panel.ts?raw';
 
 import apiExtensions from './code/api/extensions.ts?raw';
 import apiViewer from './code/api/viewer.ts?raw';
-import apiLoci from './code/api/loci.ts?raw';
 
 <Meta title="Viewer/Design/Code" />
 
 # Code
 
-> **Provisional, for review.** Every code example of the designs, compiled against `@molstar/struct-plugin` itself and,
-> for what the package does not have yet, a few declarations. Nothing here runs; it is type-checked with the storybook
+> **Provisional, for review.** Every code example of the designs, compiled against `@molstar/struct-plugin`'s entries
+> and, for the viewer it does not have yet, a few declarations. Nothing here runs; it is type-checked with the storybook
 > package, so an example the package contradicts fails the check.
 
-The examples are in `code/examples/`, one per design; they import `@molstar/struct-plugin`. The declarations in
-`src/_stories/design/code/api/` are only the viewer and what the package lacks; what a host brings itself (its elements,
-its own views) is declared at the top of each example.
+The examples are in `code/examples/`, one per design; they import `@molstar/struct-plugin` and its entries (`/default`,
+`/loci`, `/session-io`, `/testing`), never a deeper subpath. The declarations in `src/_stories/design/code/api/` are
+only the viewer; what a host brings itself (its elements, its own views) is declared at the top of each example.
 
 ## Examples
 
@@ -121,7 +120,7 @@ A host's panel against the public surface only, with one default part, the theme
 ## What the package does not have yet
 
 The plugin's own API is `@molstar/struct-plugin`'s. These declarations are the rest: the viewer
-(`@molstar/struct-viewer`, slice-2) and the few names the package lacks, so the examples compile against both.
+(`@molstar/struct-viewer`, slice-2), so the examples compile against both.
 
 <details>
 <summary>`extensions.ts`: the viewer part, the places, the editor registry</summary>
@@ -134,12 +133,5 @@ The plugin's own API is `@molstar/struct-plugin`'s. These declarations are the r
 <summary>`viewer.ts`: the viewer spec, the DOM ports, parts mounted alone</summary>
 
 <Source code={apiViewer} language="ts" />
-
-</details>
-
-<details>
-<summary>`loci.ts`: the `loci` entry, the stock formats and presets as values</summary>
-
-<Source code={apiLoci} language="ts" />
 
 </details>

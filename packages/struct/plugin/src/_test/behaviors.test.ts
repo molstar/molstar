@@ -625,7 +625,6 @@ describe('the built reactions as behaviors', () => {
       ['scene.behavior.properties-on-load', 'scene', false],
       ['look.behavior.background-follows-ui', 'canvas', false],
       ['camera.behavior.frame-on-load', 'camera', true],
-      ['snapshots.behavior.click-links', 'snapshots', true],
     ]);
   });
 
