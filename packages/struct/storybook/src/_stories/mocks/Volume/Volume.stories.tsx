@@ -7,15 +7,18 @@
  */
 
 // Design mock: Volume (views.md, Scene and Volume controls; features.md F-VOL-1 to 6; edge-cases.md EC-37, EC-116,
-// EC-119, EC-134). Each volume a node of the Scene tree, each representation a node under it with its one level. Fake
-// data, no engine: the map is a generated histogram, the density a drawing, streaming a timer. A reference, not the
-// source of truth. Deleted when the built view lands.
+// EC-119, EC-134). Each volume a node of the Scene tree, each representation a node under it with its one level. A map
+// on its own is the real plugin's (loaded from the fixture, its statistics and levels the plugin's); the density is a
+// drawing and streaming a timer (it needs the network). A reference, not the source of truth. Deleted when the built
+// view lands.
 
-import { derive } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
-import { onCleanup } from '@molstar/ui/dom';
+import { onCleanup, Show } from '@molstar/ui/dom';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { MockFrame, mock } from '../../support/mock-frame.js';
+import { DesignNotes, MockFrame, mock, ReferenceBanner } from '../../support/mock-frame.js';
+import { createRealPlugin, type RealPlugin } from '../../support/real-plugin.js';
+import { RealRanStrip } from '../../support/real-stage.js';
 import { VolumePanel } from './volume-panel.js';
 import { VolumeStage } from './volume-stage.js';
 import { VolumeMock, type VolumeMockOptions } from './volume-model.js';
@@ -54,7 +57,52 @@ function Stage(props: { mock: VolumeMock }) {
   );
 }
 
+/**
+ * A map on its own (the stories below but the streamed two): the real plugin loads `volume-blob.ccp4` and the mock
+ * shows its statistics, histogram and levels; the commands strip is the plugin's.
+ */
+function realStory(options: VolumeMockOptions, notes: readonly string[], narrow = false) {
+  return mock(() => {
+    const made = new State<{ real: RealPlugin; m: VolumeMock } | undefined>(undefined);
+    let gone = false;
+    let real: RealPlugin | undefined;
+    onCleanup(() => {
+      gone = true;
+      made.value?.m.dispose();
+      void real?.dispose();
+    });
+    void (async () => {
+      const r = await createRealPlugin();
+      if (gone) return void r.dispose();
+      real = r;
+      const m = new VolumeMock({ ...options, real: r });
+      await m.ready;
+      if (!gone) made.set({ real: r, m });
+    })();
+    return (
+      <div style="display: grid; align-content: start;">
+        <ReferenceBanner />
+        <div
+          style={`width: ${narrow ? '200px' : '100%'}; height: 860px; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);`}
+        >
+          <Show when={made} fallback={() => <span style="padding: var(--msui-space-3);">Loading the map…</span>}>
+            {({ m }) => (
+              <>
+                {narrow ? null : <Stage mock={m} />}
+                <VolumePanel mock={m} width={narrow ? 200 : 360} inspectorHeight={narrow ? 520 : 460} />
+              </>
+            )}
+          </Show>
+        </div>
+        <Show when={made}>{({ real: r }) => <RealRanStrip real={r} />}</Show>
+        <DesignNotes notes={notes} />
+      </div>
+    );
+  });
+}
+
 function story(options: VolumeMockOptions, notes: readonly string[], narrow = false) {
+  if (!options.streamed) return realStory(options, [...realNotes, ...notes], narrow);
   return mock(() => {
     const m = new VolumeMock(options);
     onCleanup(() => m.dispose());
@@ -66,6 +114,11 @@ function story(options: VolumeMockOptions, notes: readonly string[], narrow = fa
     );
   });
 }
+
+const realNotes = [
+  "check: the map is real: `data.load-volume` reads `volume-blob.ccp4` (a 9 × 9 × 9 Gaussian blob, the tests' own map); its statistics and histogram are `plugin.models.volumes`; a level, a type change, an eye and a removal are `volume.set-isovalue`, `volume.set-representation`, `volume.set-visibility` and `volume.remove` of the plugin, in the plugin's commands strip (the level in map units: the mock's σ | abs switch is its own).",
+  "gap: colors, sizes, the type's other params and the transfer curve are the mock's own (the plugin's forms are not drawn here), the canvas is the mock's drawing, and the picked row and the Scene toolbar are the mock's stand-ins; the plugin has no view state for them.",
+];
 
 const common = [
   'check: the Scene view as in the Scene mock (toolbar: Preset, Styles, Search, Component options; the tree; the inspector of the picked row at a fixed height under it). Each volume is a node of the tree with its facts (grid, voxel size); each representation a node under it: its type as the label, its level as the facts (in the shared unit; a direct volume: its color theme), its uniform color as a dot, the eye, "…". Two surfaces are two rows, each with its one level (F-VOL-1).',
@@ -89,8 +142,8 @@ export const OneMap: StoryObj = {
   render: () =>
     story({}, [
       ...common,
-      'check: an EM map loaded on its own is a root row ("EMD-1832", 80 × 100 × 144 · 0.96 Å) with its one isosurface at 2.00 σ under it (the engine\'s default level), picked; Measurements (none) below, as the Scene tree ends.',
-      'check: the volume\'s own inspector (pick the EMD-1832 row): its title, kind "Volume", the eye; one muted facts line (grid, voxel size, σ). Nothing else is drafted for a map loaded on its own.',
+      'check: a map loaded on its own is a root row ("volume-blob.ccp4", 9 × 9 × 9 · 2 Å: the fixture\'s grid) with its one isosurface at 2.00 σ under it (the engine\'s default level), picked; Measurements (none) below, as the Scene tree ends.',
+      'check: the volume\'s own inspector (pick the map row): its title, kind "Volume", the eye; one muted facts line (grid, voxel size, σ). Nothing else is drafted for a map loaded on its own.',
       "check: switch σ | abs in the plot's header: the field, the muted value, the tree's facts and the form's Iso value follow; a typed value is clamped to the map's range.",
     ]),
 };
