@@ -256,6 +256,8 @@ export type BuiltInFeatureId =
   | 'snapshots'
   | 'look'
   | 'hover'
+  | 'volume'
+  | 'particles'
   | 'sequence'
   | 'keys';
 

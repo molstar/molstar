@@ -10,7 +10,7 @@
 import type { StateObjectCell } from '@molstar/core/state';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { StructOrigin } from '../commands/types.js';
-import { EngineObjectTypes, EngineTransformers } from '../models/scene-kinds.js';
+import { EngineObjectTypes, EngineTransformers, isParticlesNodeCell, isVolumeNodeCell } from '../models/scene-kinds.js';
 import type { Ref } from '../models/scene-types.js';
 import type { StructIssue } from '../reporting/log.js';
 import { codeMessage } from '../reporting/codes.js';
@@ -36,10 +36,11 @@ function kindOf(cell: StateObjectCell): string | undefined {
   if (t === EngineTransformers.component) return 'component';
   if (t === EngineTransformers.structureRepresentation) return 'representation';
   if (t === EngineTransformers.volumeRepresentation) return 'volume-representation';
+  if (t === EngineTransformers.particlesUnitCell) return 'particles-cell';
+  if (isVolumeNodeCell(cell)) return 'volume';
+  if (isParticlesNodeCell(cell)) return 'particles';
   const type = cell.obj?.type.name;
-  if (type === EngineObjectTypes.volume) return 'volume';
   if (type === EngineObjectTypes.shapeRepresentation) return 'shape';
-  if (type === EngineObjectTypes.particleList) return 'particles';
   if (type === EngineObjectTypes.particleRepresentation) return 'particles-representation';
   return undefined;
 }

@@ -32,6 +32,8 @@ import { DataLoads } from './features/data-loads/index.js';
 import { Trajectory } from './features/trajectory/index.js';
 import { Mvs } from './features/mvs/index.js';
 import { Sequence } from './features/sequence/index.js';
+import { Volume } from './features/volume/index.js';
+import { Particles } from './features/particles/index.js';
 import type { StructPluginSpec } from './spec.js';
 
 /** Everything built in. The areas' features join this list at their merges. */
@@ -59,6 +61,8 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       DataLoads,
       Trajectory,
       Mvs,
+      Volume,
+      Particles,
       Sequence,
       Hover,
       Keys,
@@ -71,3 +75,4 @@ export { MinimalStructPluginSpec } from './spec-minimal.js';
 export { Core, Focus, Hover, Keys, Measurement, QueryLanguages, Security, Selection, Settings };
 export { DataLoads, Mvs, Trajectory };
 export { Sequence };
+export { Particles, Volume };

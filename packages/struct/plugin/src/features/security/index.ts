@@ -17,6 +17,7 @@ import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructIssue } from '../../reporting/log.js';
 import { type PolicyAssetManager, policyAssetManager } from '../../security/assets.js';
+import { routeEngineFetch } from '../../security/engine-fetch.js';
 import { readOriginOf, type SecurityRefusal } from '../../security/codes.js';
 import { type SecurityConfig, securityInForce } from '../../security/config.js';
 import { HostsPromptModel, unconfirmedHosts } from '../../security/hosts-prompt.js';
@@ -159,7 +160,10 @@ export const Security: StructFeature = {
     // each run reads through the policy as its own scope: a view run beside a lane is judged as itself
     const assets = part.assets!;
     const offAssets = ctx.runs.scopeAssets((scope) => assets.forScope(readScopeOf(scope)!));
+    // the engine's own `fetch` through the same manager: judged as any read (plugin › Security › Policy)
+    const unroute = routeEngineFetch(ctx.engine);
     return () => {
+      unroute();
       offGuard();
       offAssets();
       part.dispose();

@@ -17,7 +17,14 @@ import { codeMessage } from '../reporting/codes.js';
 import type { StructIssue } from '../reporting/log.js';
 import { fileHead, type LoadContext, loadSource, openWith } from './pipeline.js';
 import type { FormatRegistry } from './registry.js';
-import type { LoadFile, LoadFilesResult, LoadResult, RegisteredFormat, StructureLoadOptions } from './types.js';
+import type {
+  LoadFile,
+  LoadFilesResult,
+  LoadResult,
+  ReadParams,
+  RegisteredFormat,
+  StructureLoadOptions,
+} from './types.js';
 
 type Opened = LoadFilesResult['opened'][number]['as'];
 
@@ -117,7 +124,7 @@ export async function runFiles(
   ctx: LoadContext,
   scope: StructGroupScope,
   plan: FilesPlan,
-  options: StructureLoadOptions,
+  options: StructureLoadOptions & ReadParams,
 ): Promise<LoadFilesResult> {
   let out: LoadFilesResult = { made: [], structures: [], skipped: [], issues: plan.issues, opened: plan.opened };
   const add = (r: LoadResult) => {

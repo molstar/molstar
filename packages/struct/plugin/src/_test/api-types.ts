@@ -309,6 +309,33 @@ export async function eventProbes(plugin: StructPlugin) {
   // @ts-expect-error: the hover state is read-only
   if (h) h.label = '';
 
+  // Volumes: a load's sources and level, the representations' types, streaming's views.
+  const vol = await plugin.api.data.loadVolume({ source: 'xray', id: '1cbs', isoLevel: { value: 1.5, unit: 'sigma' } });
+  if (vol.ok) void vol.value?.made;
+  // @ts-expect-error: an iso level is in sigma or absolute
+  await plugin.api.data.loadVolume({ url: 'a.ccp4', isoLevel: { value: 1, unit: 'rms' } });
+  const added = await plugin.api.volume.addRepresentation({ volume: 'v', type: 'slice' });
+  if (added.ok) void added.value?.ref;
+  // @ts-expect-error: no volume representation 'cartoon'
+  await plugin.api.volume.addRepresentation({ volume: 'v', type: 'cartoon' });
+  // @ts-expect-error: `volume.set-isovalue` needs its unit
+  await plugin.api.volume.setIsovalue({ ref: 'v', value: 1 });
+  // @ts-expect-error: a streaming view is auto, selection, camera-target or cell
+  await plugin.api.volume.setStreaming({ structure: 's', view: 'everywhere' });
+  void plugin.models.volumes.value[0]?.stats.sigma;
+  // Particles: the representations' types, frames, the list's facts.
+  // @ts-expect-error: no particle representation 'isosurface'
+  await plugin.api.particles.addRepresentation({ list: 'l', type: 'isosurface' });
+  // @ts-expect-error: `particles.set-frame` needs its frame
+  await plugin.api.particles.setFrame({ ref: 'l' });
+  const lists = await plugin.api.particles.list();
+  if (lists.ok) void lists.value?.[0]?.frames;
+  void plugin.models.particles.value[0]?.frames?.playing;
+  // The tiles behavior, by its id.
+  await plugin.behaviors.setEnabled('particles.behavior.tiles-follow-camera', false);
+  // @ts-expect-error: `particles.focus` takes one particle's index, not a list's ref
+  await plugin.api.particles.focus({ ref: 'l', particle: 'p1' });
+
   // A generated id runs untyped (plugin › Commands › Generated): any args, an `unknown` value.
   const chain = await plugin.commands.run('selection.set.chain.A', { anything: true });
   // @ts-expect-error: a generated command's value is unknown, never a typed result
