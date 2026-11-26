@@ -17,6 +17,7 @@ import { fromSigma } from '@molstar/ui/components/histogram/histogram';
 import type { TransferPoint, TransferPreset } from '@molstar/ui/components/transfer-function/transfer-function';
 import { StatusModel } from '@molstar/ui/status/status-model';
 import { FakeStructPlugin } from '../../support/fake-plugin.js';
+import { fixtureLocation, type RealPlugin } from '../../support/real-plugin.js';
 import { registerLook } from '../Scene/toolbar.js';
 import {
   colorThemeParams,
@@ -27,6 +28,8 @@ import {
   sizeThemeParams,
   typeParams,
 } from './volume-params.js';
+
+type IsoValue = { kind: 'relative'; relativeValue: number } | { kind: 'absolute'; absoluteValue: number };
 
 export type StreamView = 'auto' | 'selection' | 'camera' | 'off';
 export type Phase = 'waiting' | 'ready' | 'failed';
@@ -96,7 +99,23 @@ export interface VolumeMockOptions {
   hold?: boolean;
   /** The picked row at the start: 'volume', 'repr:<n>' (the loaded map's nth), 'density'. */
   picked?: string;
+  /**
+   * The real plugin: the map is loaded by `data.load-volume`, its statistics, histogram and representations are
+   * `plugin.models.volumes`, its levels, types, eyes and removals are the plugin's `volume.*` commands. Streaming is
+   * the mock's (it needs the network), so a streamed story has none.
+   */
+  real?: RealPlugin;
 }
+
+/** The engine's representation type names against the mock's. */
+const toReal = (t: ReprType) => (t === 'dot' ? 'dots' : t);
+const fromReal = (t: string): ReprType =>
+  t === 'dots' ? 'dot' : t === 'direct-volume' || t === 'slice' ? t : 'isosurface';
+
+/** The map the real stories load: `data/examples/volume-blob.ccp4`, a 9 × 9 × 9 grid of 2 Å voxels. */
+const MapFixture = 'volume-blob.ccp4';
+const MapGrid: readonly [number, number, number] = [9, 9, 9];
+const MapVoxel = 2;
 
 export const StreamDelayMs = 1400;
 /** The data colors of added surfaces (a level's marker and surface). */
@@ -158,6 +177,13 @@ function peak(stats: ValueStats, a: number, b: number, alpha: number) {
   ];
 }
 
+function presetsOf(stats: ValueStats): readonly TransferPreset[] {
+  return [
+    { label: 'Above 1 σ', points: [...peak(stats, 0.8, 2, 0.05), ...peak(stats, 2.2, 6, 0.2)] },
+    { label: 'Narrow at 2 σ', points: peak(stats, 1.6, 2.4, 0.1) },
+  ];
+}
+
 function volumeData(
   id: string,
   label: string,
@@ -176,10 +202,7 @@ function volumeData(
     stats,
     histogram,
     streamed,
-    presets: [
-      { label: 'Above 1 σ', points: [...peak(stats, 0.8, 2, 0.05), ...peak(stats, 2.2, 6, 0.2)] },
-      { label: 'Narrow at 2 σ', points: peak(stats, 1.6, 2.4, 0.1) },
-    ],
+    presets: presetsOf(stats),
   };
 }
 
@@ -216,6 +239,13 @@ export class VolumeMock {
   /** The undo steps the person's edits made (one per gesture or form edit, EC-134). */
   readonly steps = new State(0);
   readonly #hold: boolean;
+  readonly #real: RealPlugin | undefined;
+  /** What the plugin has no say in (colors, sizes, the type's other params, the curve), by the representation's ref. */
+  readonly #extras = new Map<string, Partial<Repr>>();
+  #syncing = 0;
+  #unlisten: (() => void) | undefined;
+  /** Resolves once the real map is loaded and its representations are listed (at once without a real plugin). */
+  readonly ready: Promise<void>;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #n = 0;
   readonly #byId = new Map<string, ReadonlyState<Repr | undefined>>();
@@ -225,18 +255,24 @@ export class VolumeMock {
     this.unit = new State<ValueUnit>(options.absolute ? 'absolute' : 'sigma');
     this.server = new State<Server>(options.server ?? 'ok');
     this.#hold = !!options.hold;
+    this.#real = options.streamed ? undefined : options.real;
     this.#register();
     this.picked = derive([this.plugin.models.picked, this.volumes, this.reprs, this.phase], (p, vs, rs) =>
       p && (p === DensityId || p.startsWith('static:') || vs.some((v) => v.id === p) || rs.some((r) => r.id === p))
         ? p
         : undefined,
     );
-    if (this.streamed) {
+    if (this.#real) {
+      this.expanded = new State<ReadonlySet<string>>(new Set());
+      this.ready = this.#load(this.#real, options);
+    } else if (this.streamed) {
+      this.ready = Promise.resolve();
       this.expanded = new State<ReadonlySet<string>>(new Set(['static:1cbs', 'static:other', DensityId]));
       this.phase.set('waiting');
       this.#request();
       this.plugin.commands.run('scene.pick', { node: options.picked ?? DensityId });
     } else {
+      this.ready = Promise.resolve();
       const v = volumeData('emd', 'EMD-1832', 'density', false, [80, 100, 144], 0.96);
       this.volumes.set([v]);
       const seeds = options.reprs ?? [{}];
@@ -247,6 +283,93 @@ export class VolumeMock {
         pick === 'volume' ? v.id : pick.startsWith('repr:') ? this.reprs.value[Number(pick.slice(5))]?.id : pick;
       this.plugin.commands.run('scene.pick', { node: id });
     }
+  }
+
+  /** The real map: loaded by the plugin, then the seeds' representations made and leveled, then the rows listed. */
+  async #load(real: RealPlugin, options: VolumeMockOptions) {
+    const { surface } = real;
+    this.#unlisten = real.plugin.models.volumes.listen(() => void this.#sync());
+    const loaded = await surface.commands.run('data.load-volume', { url: fixtureLocation(MapFixture) }, 'host');
+    if (!loaded.ok) {
+      this.status.post(loaded.message, 'error');
+      return;
+    }
+    await real.plugin.settle();
+    const row = real.plugin.models.volumes.value[0];
+    if (!row) return;
+    const v = this.#volumeOf(row);
+    const seeds = options.reprs ?? [{}];
+    for (const [i, seed] of seeds.entries()) {
+      const type = seed.type ?? 'isosurface';
+      let ref = row.representations[0];
+      if (i === 0) {
+        if (type !== 'isosurface') await surface.commands.run('volume.set-representation', { ref, type: toReal(type) });
+      } else {
+        const made = await surface.commands.run('volume.add-representation', { volume: row.ref, type: toReal(type) });
+        if (!made.ok) continue;
+        ref = (made.value as { ref: string }).ref;
+      }
+      const { id: _i, volume: _v, value: _l, ...extra } = this.#make(v, seed, i);
+      this.#extras.set(ref, extra);
+      if (type !== 'direct-volume')
+        await surface.commands.run('volume.set-isovalue', { ref, value: seed.sigma ?? 2, unit: 'sigma' });
+    }
+    await real.plugin.settle();
+    await this.#sync();
+    this.expanded.set(new Set([row.ref]));
+    const pick = options.picked ?? 'repr:0';
+    const id =
+      pick === 'volume' ? row.ref : pick.startsWith('repr:') ? this.reprs.value[Number(pick.slice(5))]?.id : pick;
+    this.plugin.commands.run('scene.pick', { node: id });
+  }
+
+  #volumeOf(row: { ref: string; label: string; stats: ValueStats; histogram: readonly number[] }): VolumeData {
+    return {
+      id: row.ref,
+      label: row.label.replace(/^fixture:/, ''),
+      kind: 'density',
+      grid: MapGrid,
+      voxel: MapVoxel,
+      stats: row.stats,
+      histogram: { min: row.stats.min, max: row.stats.max, counts: row.histogram },
+      presets: presetsOf(row.stats),
+      streamed: false,
+    };
+  }
+
+  /** The rows from `plugin.models.volumes` and each representation's cell (`state.get`: its type, level and eye). */
+  async #sync() {
+    const real = this.#real;
+    if (!real) return;
+    const turn = ++this.#syncing;
+    const rows = real.plugin.models.volumes.value;
+    const volumes = rows.map((r) => this.#volumeOf(r));
+    const reprs: Repr[] = [];
+    for (const row of rows) {
+      const v = volumes.find((x) => x.id === row.ref)!;
+      for (const ref of row.representations) {
+        const got = await real.surface.commands.run('state.get', { ref });
+        if (turn !== this.#syncing) return;
+        if (!got.ok) continue;
+        const cell = got.value as {
+          hidden: boolean;
+          params: { type: { name: string; params: { isoValue?: IsoValue } } };
+        };
+        const type = fromReal(cell.params.type.name);
+        const iso = cell.params.type.params.isoValue;
+        const level = iso
+          ? iso.kind === 'absolute'
+            ? iso.absoluteValue
+            : fromSigma(iso.relativeValue, v.stats)
+          : v.stats.mean;
+        const extra =
+          this.#extras.get(ref) ??
+          (({ id: _i, volume: _v, value: _l, ...e }) => e)(this.#make(v, { type }, reprs.length));
+        reprs.push({ ...(extra as Repr), id: ref, volume: row.ref, type, visible: !cell.hidden, value: level });
+      }
+    }
+    this.volumes.set(volumes);
+    this.reprs.set(reprs);
   }
 
   #make(v: VolumeData, s: ReprSeed, i: number): Repr {
@@ -283,12 +406,56 @@ export class VolumeMock {
 
   dispose() {
     clearTimeout(this.#timer);
+    this.#unlisten?.();
   }
 
   /** Runs a command; a run that changes something is one undo step (EC-134: a drag is one run, at its release). */
   run(id: string, args: unknown) {
+    const real = this.#real;
+    if (real) return this.#runReal(real, id, args);
     const r = this.plugin.commands.run(id, args);
     if (r.ok && r.changed) this.steps.set(this.steps.value + 1);
+    return r;
+  }
+
+  /**
+   * With a real plugin the plugin's part of a command is the plugin's: the level, the type, the eye, a removal and a
+   * new representation are `volume.*` runs, the undo steps its own. The mock's stand-in still keeps the picked row, the
+   * colors, sizes and the type's other params (the plugin's forms are not drawn here), and shows the edit at once.
+   */
+  #runReal(real: RealPlugin, id: string, args: unknown) {
+    const a = args as Record<string, any>;
+    const run = (cmd: string, body: object) =>
+      void real.surface.commands.run(cmd, body).then((r) => {
+        if (!r.ok) this.status.post(r.message, 'error');
+        else if (r.result.changed) this.steps.set(this.steps.value + 1);
+      });
+    if (id === 'volume.set-representation' && !a.representation) {
+      const v = this.volume(a.volume ?? '');
+      if (!v) return { ok: false as const, class: 'not-found' as const, message: `No volume '${a.volume}'.` };
+      void (async () => {
+        const made = await real.surface.commands.run('volume.add-representation', {
+          volume: v.id,
+          type: toReal((a.type as ReprType) ?? 'isosurface'),
+        });
+        if (!made.ok) return void this.status.post(made.message, 'error');
+        this.steps.set(this.steps.value + 1);
+        const ref = (made.value as { ref: string }).ref;
+        const n = this.reprs.value.filter((r) => r.volume === v.id).length;
+        const { id: _i, volume: _v, value: _l, ...extra } = this.#make(v, { type: a.type }, n);
+        this.#extras.set(ref, extra);
+        await real.plugin.settle();
+        await this.#sync();
+        this.plugin.commands.run('scene.pick', { node: ref });
+      })();
+      return { ok: true as const, changed: true };
+    }
+    const r = this.plugin.commands.run(id, args);
+    if (id === 'volume.set-isovalue' && r.ok) run(id, { ref: a.representation, value: a.value, unit: 'absolute' });
+    else if (id === 'volume.set-representation' && a.type && r.ok)
+      run(id, { ref: a.representation, type: toReal(a.type) });
+    else if (id === 'volume.set-visibility' && r.ok) run(id, { ref: a.node, visible: a.visible });
+    else if (id === 'volume.remove' && r.ok) run(id, { ref: a.node });
     return r;
   }
 
@@ -312,6 +479,10 @@ export class VolumeMock {
 
   /** A representation changed on its way (a drag: no command until its release). */
   patch(id: string, patch: Partial<Repr>) {
+    if (this.#real) {
+      const { id: _i, volume: _v, value: _l, visible: _s, type: _t, ...rest } = patch;
+      this.#extras.set(id, { ...this.#extras.get(id), ...rest });
+    }
     this.reprs.set(this.reprs.value.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }
 

@@ -2,6 +2,12 @@
 
 ## Open
 
+- **The command menu's model loops forever** (MOCKS1, 2026-11-26, `packages/struct/plugin` menu, CMD's). The default
+  spec, `createStructMenu(plugin, {})`, then `plugin.commands.want()` (what `CommandMenu` does): `plugin.commands.commands`
+  changes in a microtask loop, timers starve and the page freezes. Likely: `MenuGroups` calls
+  `commands.listen(() => lazy.stale())` and the lazy make republishes the list. Kind: bug (blocks the Commands mock).
+  Done when: a headless test that the list settles after `want()` (one publish), and the Commands mock on the real
+  plugin.
 - **Hover's "core's lines" test bounded by wall-clock** (EXTHOST's runs, twice, 2026-11-26, `packages/struct/plugin`
   `features/hover/_test/hover.test.ts`): its label budget is a real clock; it fails under load, passes alone. Kind: bug
   (a quick test with a clock: the root AGENTS.md's rule). Done when: the budget read from the clock port, the test on a

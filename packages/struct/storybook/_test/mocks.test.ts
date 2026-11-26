@@ -9,7 +9,10 @@
 import { readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
+import { setRealMockPorts } from '../src/_stories/support/real-mock.js';
+import { FixtureNames } from '../src/_stories/support/real-plugin.js';
 
 // The design mocks' smoke test: every story of every mock renders into the document without throwing, under the
 // package's Storybook group, and shows its commands-run strip (every action in a mock is a command). The mocks are
@@ -27,6 +30,18 @@ function storyFiles(dir: string, out: string[] = []): string[] {
 }
 
 const files = storyFiles(mocks);
+
+// A mock on the real plugin makes it after it mounts: the twin gives it the tests' ports and waits for it.
+setRealMockPorts({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+// files share their worker's module registry: the ports go back to none
+afterAll(() => setRealMockPorts({}));
+
+async function made(el: HTMLElement): Promise<void> {
+  const waiting = () => el.textContent?.includes('Creating the plugin') ?? false;
+  for (let i = 0; i < 400 && waiting(); i++) await new Promise((r) => setTimeout(r, 25));
+  expect(waiting(), 'the real plugin was made').toBe(false);
+  expect(el.textContent).not.toContain('Failed:');
+}
 
 describe('design mocks', () => {
   it('has mocks', () => {
@@ -47,6 +62,7 @@ describe('design mocks', () => {
         document.body.append(el);
         try {
           expect(el.isConnected).toBe(true);
+          await made(el);
         } finally {
           el.remove();
         }

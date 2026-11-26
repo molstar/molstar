@@ -35,7 +35,7 @@ import { type StructSecurityPolicy, testSecurityDefaults } from '@molstar/struct
 
 /**
  * The files the stories and mocks show, from `data/examples`: 1CBS (the mocks' structure, mmCIF and BinaryCIF), crambin,
- * the p53-DNA complex (several chains, nucleic acids) and gramicidin (a short peptide with D-residues).
+ * the p53-DNA complex (several chains, nucleic acids) and gramicidin (a short peptide with D-residues) and a tiny CCP4 map.
  */
 export const FixtureNames = [
   '1cbs_full.bcif',
@@ -43,6 +43,7 @@ export const FixtureNames = [
   '1crn.cif',
   '1tup.bcif',
   '1grm_updated.cif',
+  'volume-blob.ccp4',
 ] as const;
 export type FixtureName = (typeof FixtureNames)[number];
 
@@ -53,6 +54,7 @@ export const FixtureNotes: Readonly<Record<FixtureName, string>> = {
   '1crn.cif': '1CRN: crambin',
   '1tup.bcif': '1TUP: the p53 core domain bound to DNA (BinaryCIF)',
   '1grm_updated.cif': '1GRM: gramicidin',
+  'volume-blob.ccp4': "A 9 x 9 x 9 Gaussian blob (CCP4): the volume mocks' map",
 };
 
 /** Where the Storybook serves a fixture (a Vite `import.meta.url`: the file's own URL in the dev server). */

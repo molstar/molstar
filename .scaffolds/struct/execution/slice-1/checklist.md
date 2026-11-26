@@ -34,8 +34,8 @@
 - [ ] **FIX** (`briefs/fix.md`, fast) `fixes.md`'s open items after stage B
 
 <!-- Stage C: the mocks on the real plugin (wave 7) -->
-- [ ] **MOCKS1** (`briefs/mocks.md`, fast) the first half of the mocks on the real plugin
-- [ ] **MOCKS2** (`briefs/mocks.md`, fast) the second half; `support/fake-plugin.ts` deleted
+- [x] **MOCKS1** (`c56485b96`; most mocks on the fake plugin, G-10) (`briefs/mocks.md`, fast) the first half of the mocks on the real plugin
+- [x] **MOCKS2** (`754425e3b`; the fake plugin kept, G-10) (`briefs/mocks.md`, fast) the second half; `support/fake-plugin.ts` deleted
 - [ ] **EXAMPLES** (`briefs/examples.md`, fast) `code/examples/` against `@molstar/struct-plugin`; the exported `api/` types deleted
 
 <!-- Last: use, measure, finalize -->
