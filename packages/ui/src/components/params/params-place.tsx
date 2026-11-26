@@ -44,6 +44,11 @@ export interface FormOptions {
   elsewhere?: (path: string, param: PD.Any) => (() => void) | undefined;
   /** Mark the rows that differ from their defaults (Use default), and say how many in a group's head. */
   changes?: boolean;
+  /**
+   * Whether a choice applies, asked as a select's list opens (`path`: the select's, `group/name`; a choice's own `when`):
+   * those that do not are left out of the list (the current one still names the button). Without it every choice is listed.
+   */
+  choiceWhen?: (path: string, option: PD.SelectOption<any>) => boolean;
   /** What a row is, to find its editor by: the param's format, its provider. */
   describe?: (path: string, param: PD.Any) => { format?: string; provider?: string } | undefined;
 }
@@ -93,3 +98,9 @@ export function describeBy(el: Element, id: string | undefined, on: boolean) {
   if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
   else el.removeAttribute('aria-describedby');
 }
+
+/** The select at `place` asks the host whether a choice applies (none without `choiceWhen`: every choice is listed). */
+export const availableAt = (place: Place): ((option: PD.SelectOption<any>) => boolean) | undefined => {
+  const when = place.options.choiceWhen;
+  return when && ((option) => when(place.path.slice(1), option));
+};

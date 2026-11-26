@@ -23,6 +23,7 @@ import { ColorRow, control, Toggle, Unclaimed } from './params-fields.js';
 import { Collapsible, ExpandButton, PageLink, PresetsRow, ScriptControl, SelectRow } from './params-folds.js';
 import {
   at,
+  availableAt,
   describeBy,
   disabledId,
   type FormOptions,
@@ -282,7 +283,16 @@ function ParamRow(props: {
         ),
       );
     case 'select':
-      return wrap(<SelectRow label={label} labelId={labelId} head={head} options={param.options} binding={binding} />);
+      return wrap(
+        <SelectRow
+          label={label}
+          labelId={labelId}
+          head={head}
+          options={param.options}
+          available={availableAt(place)}
+          binding={binding}
+        />,
+      );
     case 'color':
       return wrap(<ColorRow label={label} labelId={labelId} head={head} binding={binding} />);
     case 'multi-select':
@@ -663,6 +673,7 @@ function MappedControl(props: {
         labelId={props.labelId}
         head={props.head}
         options={param.select.options}
+        available={availableAt(place)}
         binding={nameBinding}
         after={toggle}
       />
@@ -767,6 +778,7 @@ function ConditionedControl(props: {
         labelId={props.labelId}
         head={props.head}
         options={param.select.options}
+        available={availableAt(place)}
         binding={conditionBinding}
       />
       <Show when={condition}>

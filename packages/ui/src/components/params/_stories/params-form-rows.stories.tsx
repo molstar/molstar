@@ -186,3 +186,26 @@ export const Paging = render(() => {
   });
   return <Demo form={form} />;
 });
+
+/**
+ * A select's choices with their own `when` (`choiceWhen`): open "Color theme" and the list holds the choices that apply
+ * here (no PAE or pLDDT without an AlphaFold model); "Style" has no `when`, so it lists every choice.
+ */
+export const ChoicesWhen = render(() => {
+  const themes: PD.SelectOption<string>[] = [
+    ['chain-id', 'Chain ID'],
+    ['element', 'Element'],
+    ['pae', 'PAE (AlphaFold)'],
+    ['plddt', 'pLDDT (AlphaFold)'],
+  ];
+  const form = new ParamsFormModel({
+    theme: PD.Select('chain-id', themes, { label: 'Color theme' }),
+    style: PD.Select('cartoon', PD.arrayToOptions(['cartoon', 'surface', 'spacefill']), { label: 'Style' }),
+  });
+  return (
+    <Demo
+      form={form}
+      form_={{ choiceWhen: (path, [value]) => path !== 'theme' || !['pae', 'plddt'].includes(value) }}
+    />
+  );
+});

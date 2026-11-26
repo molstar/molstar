@@ -66,6 +66,11 @@ export function ParamsForm(props: {
    * fold with "N changed" (visual-language B3).
    */
   changes?: boolean;
+  /**
+   * Whether a select's choice applies (a choice's own `when`; `path`: the select's, `group/name`): asked as its list opens,
+   * the choices that do not are left out (the current one still names the field). Without it every choice is listed.
+   */
+  choiceWhen?: FormOptions['choiceWhen'];
 }) {
   const labels = props.labels ? { ...DefaultParamsFormLabels, ...props.labels } : DefaultParamsFormLabels;
   const options: FormOptions = {
@@ -74,6 +79,7 @@ export function ParamsForm(props: {
     describe: props.describe,
     elsewhere: props.elsewhere,
     changes: props.changes,
+    choiceWhen: props.choiceWhen,
     formId: uniqueId('msui-form'),
   };
   const search = props.search;

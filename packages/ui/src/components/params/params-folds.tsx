@@ -31,11 +31,13 @@ export function SelectRow(props: {
   labelId?: string;
   head: Child;
   options: readonly PD.SelectOption<any>[];
+  /** Whether a choice applies, asked as the list opens: those that do not are left out of it. */
+  available?: (option: PD.SelectOption<any>) => boolean;
   binding: FieldBinding;
   /** After the select, in the row (a choice's params toggle). */
   after?: Child;
 }) {
-  const { options, binding } = props;
+  const { options, binding, available } = props;
   const open = state(false);
   const index = derive(binding.value, (v) => String(options.findIndex((o) => o[0] === v)));
   // Mol*'s option categories are the list's groups.
@@ -63,7 +65,7 @@ export function SelectRow(props: {
         {() => (
           <Floating anchor={button} placement="over">
             <OptionList
-              options={indexed}
+              options={available ? indexed.filter((_, i) => available(options[i])) : indexed}
               value={index}
               onPick={(i) => {
                 open.set(false);
