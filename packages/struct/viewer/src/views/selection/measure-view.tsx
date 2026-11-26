@@ -156,7 +156,7 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
       variant="ghost"
       size="xs"
       icon={<Icon name="ellipsis" />}
-      title="Options, Focus, Remove"
+      title="More: options, hide, focus, select, remove"
       onClick={(e: MouseEvent) => {
         const now = m.value;
         if (!now) return;

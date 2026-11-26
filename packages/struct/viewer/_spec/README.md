@@ -440,8 +440,9 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     with Add: the author ("click the type of measurement and it directly adds it"), each saying what it will take.
     **Added** (`measurement.list`, read again on the scene's roots and each step): a row each, its kind's icon, the kind
     and value ("Distance 3.81 Å", "Angle 109.47°"), its points' names; its eye (`measurement.set-visibility`, shown
-    while hidden); its "…": Options (the measurement's own, v5's per-measurement params, under the row: Label (text),
-    Unit, Text color, Text size, Line color or Color, Line width, an orientation's and a plane's Size; each change one
+    while hidden); its "…" (named for what it holds, "More: options, hide, focus, select, remove"): Options (the
+    measurement's own, v5's per-measurement params, under the row: Label (text), Unit, Text color, Text size, Line color
+    or Color, Line width, an orientation's and a plane's Size; each change one
     `measurement.set-options { ref, values }`, a press on the form a gesture until its release: a slider's drag one
     step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its points (v5's:
     `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's two (distance

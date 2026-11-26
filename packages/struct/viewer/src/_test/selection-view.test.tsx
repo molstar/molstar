@@ -369,8 +369,9 @@ describe('the Selection panel (F-SEL-11)', () => {
     const row = () => section('measure').querySelector<HTMLElement>('[data-measurement]')!;
     expect(row().textContent).toMatch(/Angle \d+\.\d\d°/);
     const ref = row().dataset.measurement!;
-    const more = button(row(), 'Options, Focus, Remove');
-    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    // the row's menu button, by its role: it names what the menu holds
+    const more = row().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+    expect(more.getAttribute('aria-label')).toBe('More: options, hide, focus, select, remove');
     more.click();
     flush();
     expect(menuRows().map((r) => r.textContent?.trim())).toEqual([
@@ -401,14 +402,14 @@ describe('the Selection panel (F-SEL-11)', () => {
       { ref, visible: false },
     ]);
     expect(button(row(), 'Hidden: show it').dataset.rowState).toBe('');
-    button(row(), 'Options, Focus, Remove').click();
+    row().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
     flush();
     menuRows()
       .find((r) => r.textContent?.trim() === 'Focus')!
       .click();
     await settle();
     expect(ran.some((r) => r.id === 'camera.frame')).toBe(true);
-    button(row(), 'Options, Focus, Remove').click();
+    row().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
     flush();
     menuRows()
       .find((r) => r.textContent?.trim() === 'Remove')!
