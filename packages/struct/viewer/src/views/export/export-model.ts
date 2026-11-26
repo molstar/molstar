@@ -14,7 +14,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { fovNormalizedCameraPosition } from '@molstar/core/util/camera';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { StructFile, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { SessionLevel, StructFile, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { ExportPlan, ImageRequest } from '@molstar/struct-plugin/features/export/plan';
 
@@ -120,7 +120,7 @@ export const ImageParams = {
   dpi: PD.Numeric(300, { min: 36, max: 2400, step: 1 }, { label: 'DPI', hideIf: (v: any) => v.resolution !== 'print' }),
   format: PD.Select<ImageFormat>('png', Formats as [ImageFormat, string][], { label: 'Format' }),
   quality: PD.Numeric(
-    0.92,
+    0.9,
     { min: 0, max: 1, step: 0.01 },
     { label: 'Quality', hideIf: (v: any) => v.format === 'png' },
   ),
@@ -141,7 +141,7 @@ export class ExportImageModel {
   readonly custom = new State({ width: 1920, height: 1080 });
   readonly print = new State<PrintSize>({ width: 180, height: 120, unit: 'mm', dpi: 300 });
   readonly format = new State<ImageFormat>('png');
-  readonly quality = new State(0.92);
+  readonly quality = new State(0.9);
   readonly transparent = new State(false);
   readonly axes = new State(false);
   readonly scale = new State(false);
@@ -334,8 +334,25 @@ export function cameraFacts(c: Cam): CameraFacts {
 }
 
 /** The other sections' actions: each a command, its file to the save port. */
+/** What a saved session holds (v5's Save options, `session.save`'s `include`): its levels, all by default. */
+export const SessionParams = {
+  include: PD.MultiSelect<SessionLevel>(
+    ['data', 'scene', 'behaviors', 'sequences', 'selections', 'camera'],
+    [
+      ['data', 'Data'],
+      ['scene', 'Scene'],
+      ['behaviors', 'Behaviors'],
+      ['sequences', 'Sequences'],
+      ['selections', 'Selections'],
+      ['camera', 'Camera'],
+    ],
+    { label: 'Include', description: 'What of the scene goes into the file' },
+  ),
+};
+
 export class ExportFilesModel {
   readonly sessionName = new State('');
+  readonly session = new ParamsFormModel(SessionParams, PD.getDefaultValues(SessionParams));
   readonly uploadName = new State('');
   readonly uploadDescription = new State('');
   readonly modelFormat = new State<'mmcif' | 'bcif'>('mmcif');
@@ -367,7 +384,11 @@ export class ExportFilesModel {
   async saveSession(form: 'archive' | 'tree') {
     const title = this.sessionName.value.trim();
     return this.#save(
-      await this.plugin.commands.run('session.save', { form, ...(title ? { title } : {}) }, { origin: 'person' }),
+      await this.plugin.commands.run(
+        'session.save',
+        { form, include: this.session.values.value.include, ...(title ? { title } : {}) },
+        { origin: 'person' },
+      ),
     );
   }
 
