@@ -89,6 +89,7 @@ describe('the Selection panel (F-SEL-11)', () => {
   });
 
   it('F-REPR-5 selected: the summary, and Color applies `representation.color` on the selection, listed', async () => {
+    await plugin.api.representation.clearLayers({});
     await plugin.api.selection.set({ target: 'A:10-17' });
     await open();
     expect(panel().querySelector('[data-selection-summary]')?.textContent).toContain('8 residues');
@@ -167,7 +168,7 @@ describe('the selection bar (F-SEL-10)', () => {
 describe('the measure tool on the stage (F-MEAS-4)', () => {
   it('the toolbar’s Measure turns the tool on (pressed), its hint shows with the picks; a press on it ends it', async () => {
     await open();
-    await m!.viewer.run('tool.set', { tool: 'measure' });
+    await m!.viewer.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
     await settle();
     const hint = m!.el.querySelector('[data-stage-hint]') as HTMLElement;
     // over the canvas (the stage's overlays), not in the bottom row; its text whole
