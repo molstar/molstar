@@ -728,8 +728,9 @@ the theme; narrow: the sheet. **Story**: `Viewer/Export` (Image, Camera, Files, 
 
 ### Settings (optional) and Canvas settings
 
-Settings (foot tab, F-SET-1 to F-SET-3, F-STORE-3): grouped forms, one group a `settings.set` area (Appearance,
-Camera, Interaction, Performance, Viewer, Advanced) and Behaviors (every behavior of `models.behaviors`: its label and
+Settings (foot tab, F-SET-1 to F-SET-3, F-STORE-3): one search over everything (rows by label and description, the
+sections that match open), then grouped forms by intent over the `settings.set` areas (Appearance: the viewer's theme
+and legends; Camera, Performance, Advanced: the device's; a group of one row draws no heading) and Behaviors (every behavior of `models.behaviors`: its label and
 description, a switch, its params' form folded, what it runs on, Reset; a failed one says why, its switch turns it on
 again; `behavior.*`), extensions' settings sections, then the Storage view
 (what this browser keeps, its saved presets with Remove and Export, Forget, Forget everything: `storage.list`,
@@ -741,7 +742,7 @@ keeps nothing between visits". Canvas settings card (F-CANVAS-5, F-CANVAS-6): Ba
 Clipping, XR, Advanced, Graphics backend (only when there are two). The look's edits are `canvas.set` commits (undone,
 saved); device settings are marked "This device" and are neither undone nor saved in a session ([canvas.md](canvas.md)).
 Edits debounce into one step (`viewerSpec.settings.debounceMs`); a form follows the canvas when it changes elsewhere,
-never mid-edit (EC-42). Binds `plugin.models.settings`, `settings.set`, `canvas.*`. **Mock**: `Mocks/Settings` (both, an
+never mid-edit (EC-42). Binds `plugin.models.settings`, `settings.set`, `canvas.*`. **Mock**: `Viewer/Settings` (the mock retired) (both, an
 extension section, storage empty and full).
 
 ### Command menu (core)

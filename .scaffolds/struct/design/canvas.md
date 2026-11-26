@@ -287,7 +287,7 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 - **Image**: Resolution Viewport, PNG, auto-crop (views.md); a tiled render shows "Rendering 4 of 9 tiles" in the
   busy state; the crop at least 32 px a side.
 
-**Mock**: the canvas settings card is part of `Mocks/Settings` (views.md), with the device section; the tiled busy
+**Mock**: the canvas settings card is part of `Viewer/Settings` (the mock retired) (views.md), with the device section; the tiled busy
 state part of `Viewer/Export`. **Precedent**: image editors' export dialogs (a size beyond the screen rendered in
 tiles).
 

@@ -25,7 +25,7 @@ export interface SettingsFormGroup {
   readonly title: string;
   /** `device`: marked "This device" (neither undone nor saved in a session). */
   readonly area: 'layout' | 'device';
-  readonly form: ParamsFormModel;
+  readonly form: ParamsFormModel<any>;
 }
 
 /** The device's settings by intent (viewer › Settings): which keys each group holds. */
@@ -65,7 +65,7 @@ export const AppearanceParams = {
 export interface BehaviorRow {
   readonly id: string;
   readonly info: ReadonlyState<BehaviorInfo>;
-  readonly switch: ParamsFormModel;
+  readonly switch: ParamsFormModel<any>;
   /** "Runs on: a load, the camera" */
   readonly runsOn: string;
 }

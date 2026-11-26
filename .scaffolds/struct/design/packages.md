@@ -91,8 +91,8 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | params form: an editor registry (type, format, provider) read by every form | commands, extensions | slice-2 (FORMS; the inspector, SCENE, binds it) |
 | a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | built in slice-0 (UI-NOW, `5f5d2a01c`; `inlineHtml`); the hover label binds it in slice-1 (SEL) |
 | params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Viewer/Scene` (the mock retired), `StateTree` | slice-2 (FORMS) |
-| params form: "N changed" and `Expandable` `meta` | visual-language B3; `Mocks/Settings`, `Selection` | slice-2 (FORMS) |
-| params form: a per-row changed mark and Use default | F-LOOK-2; `Mocks/Settings`, `Scene` | slice-2 (FORMS) |
+| params form: "N changed" and `Expandable` `meta` | visual-language B3; `Viewer/Settings` (the mock retired), `Selection` | slice-2 (FORMS) |
+| params form: a per-row changed mark and Use default | F-LOOK-2; `Viewer/Settings` (the mock retired), `Scene` | slice-2 (FORMS) |
 | params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Viewer/Home` (the mock retired) | built in slice-0 (UI-NOW, `5f5d2a01c`) |
 | params form: disabled, a whole form or a field, with its reason | `Mocks/StateTree`, `Export` | slice-2 (FORMS) |
 | params form: paging past two levels | EC-251; `Viewer/Scene` (the mock retired) | slice-2 (FORMS) |
@@ -122,7 +122,7 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | context menu: a title row; per-item picture and description | ux-principles (atom menu); `Viewer/Selection` (the mock retired), `Scene` | built in slice-2 (SELECTION: `title`, `picture`; a description is `disabled`'s reason only) |
 | `Choices` columns by width | `Viewer/Command menu` (the mock retired) | slice-2 (MENU) |
 | `ActionFooter`: a disabled reason, a tooltip, no apply action | `Viewer/Selection` (the mock retired), `Home`, `Settings` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
-| `SettingsView` meta and footer slots | `Mocks/Settings` | slice-2 (SETTINGS) |
+| `SettingsView` meta and footer slots | `Viewer/Settings` (the mock retired) | slice-2 (SETTINGS) |
 | Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Mocks/Snapshots` | slice-2 (SNAPSHOTS) |
 | `StepCard` slots (transition scrubber, audio bar) | views; `Mocks/Snapshots` | slice-2 (SNAPSHOTS) |
 | `TimelineRow` actions slot | `Mocks/Sequence` | slice-2 (SEQ-BAND) |
