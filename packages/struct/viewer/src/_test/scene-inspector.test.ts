@@ -131,6 +131,36 @@ describe('the scene inspector', () => {
     expect((i.form!.values.value.type as { name: string }).name).toBe('spacefill');
   });
 
+  // the types the default spec registers at start (a surface's comes with its chunk)
+  for (const type of ['spacefill', 'ball-and-stick']) {
+    it(`a switch from the cartoon to ${type} draws as Show as ${type} does (its own scale, never the cartoon's)`, async () => {
+      const m = make();
+      const id = await inspectCartoon();
+      const i = m.current.value!;
+      i.setType(type);
+      await read();
+      const engine = (
+        plugin as unknown as {
+          host: {
+            engine: { state: { data: { cells: Map<string, { transform: { params: unknown; parent: string } }> } } };
+          };
+        }
+      ).host.engine;
+      const cells = engine.state.data.cells;
+      const typeParams = (ref: string) =>
+        (cells.get(ref)!.transform.params as { type: { params: object } }).type.params;
+      const switched = typeParams(id);
+      // Show as (the selection bar's, `representation.set`) on the ligand: the same type's params
+      await run('representation.set', { target: 'ligand', type });
+      await plugin.settle();
+      const shown = [...cells.entries()].find(
+        ([ref, c]) => ref !== id && (c.transform.params as { type?: { name: string } }).type?.name === type,
+      )![0];
+      expect(switched).toEqual(typeParams(shown));
+      if (type === 'spacefill') expect((switched as { sizeFactor: number }).sizeFactor).toBe(1);
+    });
+  }
+
   it('F-REPR-3: opacity in percent, as alpha by its path', async () => {
     const m = make();
     const id = await inspectCartoon();

@@ -344,8 +344,10 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A theme runs
   `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
   `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
-  carries over: the params both types have (opacity, quality, …; EC-249). Its message is a sentence in the person's
-  terms ("Polymer shown as Ball & Stick", plugin › Commands › Results).
+  carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
+  is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
+  switched type draws as Show as draws it (a spacefill from a cartoon drew dots). Its message is a sentence in the
+  person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results).
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
