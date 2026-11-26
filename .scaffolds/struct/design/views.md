@@ -363,8 +363,8 @@ delay, a wrapped one (an engine preset, presets.md, A3) shows its thumbnail and 
 `keep-mine` by default, its toggle always shown (a group's shared args are static); a preset with params applies
 at its defaults and its form opens in the inspector, with Apply again), the hierarchy presets as rows of their own (All
 models, Unit cell, …: they change what is built, not the look, so they are not in Preset), Assembly, Crystal symmetry,
-Stream density, extensions' offers, Save look as preset (its description lists what it keeps, as written), Reset
-transform, Remove (F-STRUCT-1, F-STRUCT-5). Saved presets are removed and exported in Settings › Storage. **Story**:
+Stream density, extensions' offers, Save look as preset (its description lists what it keeps, as written), Move…,
+Reset transform, Remove (F-STRUCT-1, F-STRUCT-5). Saved presets are removed and exported in Settings › Storage. **Story**:
 `Viewer/Looks`.
 
 **Defaults**: empty: "Nothing loaded. Open Home or drop a file here." with the Home command; a search with no match:
@@ -461,6 +461,10 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
     types, Keep the selection whole), one active cut with its 3D handles (the clip tool), rows (shape, what it cuts,
     drawn in the scene, remove), the editor (shape, flip, Cuts through, Kept whole, Position and size, In the scene)
     and Settings (cut by, solid surface, fade arrow, ghost); Clip this… in Scene's row menus.
+  - **Move**: Prism's (MOVE, 2026-11-26: "the move section also needs the same treatment"): the models that can be
+    moved, the one shown with Move by hand (its handles: Blender's gizmo at a fixed size on screen, a drag previewed
+    and committed once), its pose as numbers (position, turn axis and angle: v5's transform), Reset, Done; Move… in
+    Scene's row menus.
   - **Superpose** (two or more structures): the methods, each structure's contribution and reason; the reference is a
     select over the selection's structures, the first by default (`viewerSpec.selection.superposeReference`); past
     five structures the list scrolls inside the section.
