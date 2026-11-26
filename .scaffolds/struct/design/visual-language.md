@@ -328,9 +328,9 @@ it catches and one it passes). The rule names are the check's.
   header's text column; a block whose content ends on the trailing column (a footer's actions) may start past it,
   never before. A section's body pads its blocks as a view's does: a strip, a field, a list, an empty line. Why:
   "bodies flush to a card's edge under padded headers"; one edge reads as one thing.
-- **L2. Shared columns** (`inset`, the alignment sweep): a section's labelled rows share one label column and one
-  value column (the form's subgrid, foundations section 5); a labelled control outside a form (`Choices`' label) takes
-  the same columns. Why: "forms indented apart from their labels".
+- **L2. Shared columns** (`columns`): a section's labelled rows share one label column and one value column (the
+  form's subgrid, foundations section 5; several forms in one section are a `FormGroup`); a narrow form, its labels
+  over its values, is its own. Why: "forms indented apart from their labels".
 - **L3. A strip that does not fit is an even grid** (`strip-uneven`): every segment one width, the widest one's
   content (measured, `evenColumns`), as many on a line as fit and sharing its width; wrapped, its lines on the same
   columns, the last line left on them, never stretched, never one segment centred alone. Past seven choices, or with
