@@ -108,6 +108,11 @@
       "types": "./lib/components/iso-level/iso-level.d.ts",
       "import": "./lib/components/iso-level/iso-level.js"
     },
+    "./components/layer-row/layer-row": {
+      "molstar-src": "./src/components/layer-row/layer-row.tsx",
+      "types": "./lib/components/layer-row/layer-row.d.ts",
+      "import": "./lib/components/layer-row/layer-row.js"
+    },
     "./components/legend/legend": {
       "molstar-src": "./src/components/legend/legend.tsx",
       "types": "./lib/components/legend/legend.d.ts",
@@ -332,6 +337,8 @@
     "./components/icon/_test/*": null,
     "./components/iso-level/_stories/*": null,
     "./components/iso-level/_test/*": null,
+    "./components/layer-row/_stories/*": null,
+    "./components/layer-row/_test/*": null,
     "./components/legend/_stories/*": null,
     "./components/logo/_stories/*": null,
     "./components/logo/_test/*": null,
