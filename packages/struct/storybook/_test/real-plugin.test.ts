@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Asset } from '@molstar/core/util/assets';
 import type { ReadOrigin } from '@molstar/struct-plugin/security/codes';
 import { judgeRead } from '@molstar/struct-plugin/security/policy';
-import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
+import { ccp4Map, fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
 import { FakeStructPlugin } from '../src/_stories/support/fake-plugin.js';
 import {
   FakePluginGaps,
@@ -55,6 +55,18 @@ describe('the real plugin of the stories', () => {
     expect(JSON.stringify(r)).not.toContain('struct.security');
     const fixture = await real.plugin.api.data.loadUrl({ url: 'fixture:missing.cif' });
     expect(fixture.ok).toBe(false);
+  });
+
+  it("a story's person-origin read of an unlisted public host goes out (Home's density download)", async () => {
+    const port = recordingAssets((url) => (url.endsWith('.ccp4') ? ccp4Map('map').bytes : undefined));
+    const twin = await createRealPlugin({ assets: port, clock: manualClock() });
+    try {
+      const r = await twin.surface.commands.run('data.load-volume', { id: '1tqn' }, 'person');
+      expect(r.ok, r.ok ? '' : r.message).toBe(true);
+      expect(port.reads[0]).toBe('https://www.ebi.ac.uk/pdbe/coordinates/files/1tqn.ccp4');
+    } finally {
+      await twin.dispose();
+    }
   });
 
   it('runs a command by id through the surface, and says whether one exists', async () => {

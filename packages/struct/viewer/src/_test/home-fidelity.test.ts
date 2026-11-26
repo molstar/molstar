@@ -5,11 +5,13 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin, v5LoadActionParams } from '@molstar/struct-plugin/testing';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { BuiltInWells } from '../views/home/home-forms.js';
+import { HomeModel } from '../views/home/home-model.js';
 
 // Home's wells against v5's actions (viewer › Home › Fidelity): every v5 field's path and default, field by field, over
 // the same engine. A v5 source id the plugin names otherwise is renamed; what is not carried is named, with why.
@@ -21,6 +23,7 @@ beforeAll(async () => {
   v5 = await v5LoadActionParams(plugin);
 });
 afterAll(async () => {
+  for (const h of homes) h.dispose();
   await plugin?.dispose();
 });
 
@@ -44,28 +47,50 @@ function fields(params: PD.Params, prefix = '', out = new Map<string, unknown>()
 }
 
 /**
- * What a form holds before anything is typed, by path: `PD.getDefaultValues` (an optional param holds nothing), into
- * each case of a mapped param. Why not `fields`: a param's default that the form never holds is an empty field.
+ * What a live form holds before anything is typed, by path: its values as they are; each case of a mapped param as the
+ * view switches to it (`{ name, params: map(name).defaultValue }`, ui's mapped row), then read back from the form. Why
+ * not `fields`: a param's default the form never holds is an empty field.
  */
-function held(params: PD.Params, prefix = '', out = new Map<string, unknown>()): Map<string, unknown> {
-  const values = PD.getDefaultValues(params) as Record<string, unknown>;
-  for (const [k, v] of Object.entries(values)) {
-    const p = params[k];
+function held(
+  form: ParamsFormModel<any>,
+  params = form.params as PD.Params,
+  prefix = '',
+  out = new Map<string, unknown>(),
+) {
+  for (const [k, p] of Object.entries(params)) {
     if (p.isHidden) continue;
     const path = prefix + k;
-    if (p.type === 'group') held(p.params, `${path}/`, out);
+    if (p.type === 'group') held(form, p.params, `${path}/`, out);
     else if (p.type === 'mapped') {
-      out.set(path, (v as { name: string }).name);
+      const current = form.valueOf(path).value as { name?: string } | undefined;
+      // not held (an optional choice): nothing the form shows
+      if (current === undefined) continue;
+      out.set(path, current.name);
       for (const [c] of p.select.options) {
+        form.setAt(path, { name: c, params: p.map(c).defaultValue });
         const inner = p.map(c);
-        if (inner.type === 'group') held(inner.params, `${path}:${c}/`, out);
-        else out.set(`${path}:${c}`, inner.defaultValue);
+        if (inner.type === 'group') held(form, inner.params, `${path}:${c}/`, out);
+        else out.set(`${path}:${c}`, form.valueOf(path).value);
       }
-    } else if (p.type === 'url') out.set(path, `url:${(v as { url?: string }).url ?? v}`);
-    else out.set(path, JSON.parse(JSON.stringify(v ?? null)));
+    } else {
+      const v = form.valueOf(path).value;
+      if (v === undefined) continue;
+      out.set(
+        path,
+        p.type === 'url' ? `url:${(v as { url?: string }).url ?? v}` : JSON.parse(JSON.stringify(v ?? null)),
+      );
+    }
   }
   return out;
 }
+
+/** The live form of a well (Home's own, as the view draws it). */
+function wellForm(command: string): ParamsFormModel<any> {
+  const home = new HomeModel({ plugin, shows: () => false, openScene: () => {} });
+  homes.push(home);
+  return home.wells.value.find((w) => w.action.command === command)!.form!;
+}
+const homes: HomeModel[] = [];
 
 /** v5's fields renamed to the plugin's names. */
 function renamed(map: Map<string, unknown>, names: Readonly<Record<string, string>>) {
@@ -79,14 +104,9 @@ function renamed(map: Map<string, unknown>, names: Readonly<Record<string, strin
 }
 
 /** Each v5 field the well has, with its default, except the ones named. */
-function compare(
-  command: string,
-  names: Readonly<Record<string, string>>,
-  notCarried: RegExp,
-  read: typeof fields = fields,
-) {
-  const theirs = renamed(read(v5[command]), names);
-  const ours = read(BuiltInWells[command].params(plugin));
+function compare(command: string, names: Readonly<Record<string, string>>, notCarried: RegExp, live = false) {
+  const theirs = renamed(live ? held(new ParamsFormModel(v5[command])) : fields(v5[command]), names);
+  const ours = live ? held(wellForm(command)) : fields(BuiltInWells[command].params(plugin));
   const missing: string[] = [];
   const differ: string[] = [];
   for (const [path, v] of theirs) {
@@ -153,7 +173,7 @@ describe("Home's wells are v5's actions, field by field", () => {
   });
 
   it("each well holds v5's defaults and example ids before anything is typed (what the form shows)", () => {
-    // the held values, not the params' defaults: an optional param's default is never held (the density's empty Id)
+    // the live form's values, not the params' defaults: an optional param's default is never held (the density's empty Id)
     const cases: [string, Readonly<Record<string, string>>, RegExp][] = [
       [
         'data.load-entry',
@@ -165,7 +185,7 @@ describe("Home's wells are v5's actions, field by field", () => {
       ['data.load-trajectory', {}, /^$/],
     ];
     for (const [command, names, notCarried] of cases) {
-      const r = compare(command, names, notCarried, held);
+      const r = compare(command, names, notCarried, true);
       expect(r.count, command).toBeGreaterThan(3);
       expect(r.missing, command).toEqual([]);
       expect(
@@ -174,7 +194,7 @@ describe("Home's wells are v5's actions, field by field", () => {
       ).toEqual([]);
     }
     // the ids a person sees, v5's examples
-    const volume = held(BuiltInWells['data.load-volume'].params(plugin));
+    const volume = held(wellForm('data.load-volume'));
     expect(volume.get('source:pdb-xray/provider/id')).toBe('1tqn');
     expect(volume.get('source:pdb-xray-ds/provider/id')).toBe('1tqn');
     expect(volume.get('source:pdb-emd-ds/provider/id')).toBe('emd-8004');
