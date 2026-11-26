@@ -14,7 +14,16 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import { MultiStructureSelectionFromBundle } from '@molstar/plugin/state/transforms/structure/selection';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
-import { Changed, cellOf, nodeOf, optional, removeCell, setCellVisible, Unchanged } from '../../models/scene-edit.js';
+import {
+  Changed,
+  cellOf,
+  nodeOf,
+  optional,
+  removeCell,
+  sameValue,
+  setCellVisible,
+  Unchanged,
+} from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import { stableKey } from '../../selection/reader.js';
 import type { Ref, TargetInput } from '../../selection/types.js';
@@ -31,7 +40,11 @@ import {
   ToolKeys,
 } from './tool.js';
 
+import { kindOf, type MeasureStyle, MeasureStyleKeys, type MeasurementInfo, readMeasurement } from './read.js';
+
 export type { MeasureKind, MeasureTool } from './tool.js';
+export type { MeasurePoint, MeasureStyle, MeasurementInfo } from './read.js';
+export { MeasureStyleKeys } from './read.js';
 
 type Kind = MeasureKind;
 
@@ -48,8 +61,16 @@ declare module '../../commands/table.js' {
     'measurement.add-plane': Cmd<{ target?: TargetInput }, { ref: Ref }>;
     'measurement.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
     'measurement.remove': Cmd<{ ref: Ref }>;
-    'measurement.list': Cmd<Record<never, never>, readonly { ref: Ref; label: string; kind: string }[]>;
-    'measurement.set-options': Cmd<{ values: { distanceUnitLabel?: string; textColor?: number } }>;
+    /** Each measurement: its kind, value, points, whether shown, its own options (plugin › Measurements, Read). */
+    'measurement.list': Cmd<Record<never, never>, readonly MeasurementInfo[]>;
+    /**
+     * Without `ref`, every measurement's (the manager's `distanceUnitLabel`, `textColor`); with `ref`, that one's own
+     * options (its kind's `MeasureStyleKeys`).
+     */
+    'measurement.set-options': Cmd<
+      | { ref?: undefined; values: { distanceUnitLabel?: string; textColor?: number } }
+      | { ref: Ref; values: MeasureStyle }
+    >;
     /** One entry for every `add-*`: a kind and its targets in order (a point each, or the one target), else the selection's. */
     'measurement.add': Cmd<{ kind: MeasureKind; targets?: readonly TargetInput[] }, { ref: Ref }>;
     /** The measure tool: a kind, a first pick; a new start ends the one in progress. */
@@ -66,8 +87,6 @@ const Points: Record<'distance' | 'angle' | 'dihedral', readonly ('a' | 'b' | 'c
   angle: ['a', 'b', 'c'],
   dihedral: ['a', 'b', 'c', 'd'],
 };
-
-const kindOf = (transformerId: string) => /structure-selections-(\w+)-3d$/.exec(transformerId)?.[1] as Kind | undefined;
 
 export function measurementCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine, targets, config } = ctx;
@@ -278,7 +297,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
     },
   };
 
-  const list: StructCommand<object, readonly { ref: Ref; label: string; kind: string }[]> = {
+  const list: StructCommand<object, readonly MeasurementInfo[]> = {
     id: 'measurement.list',
     title: 'List measurements',
     category: 'Measurement',
@@ -287,22 +306,49 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
     async run() {
       const data = ctx.models.scene.roots.value
         .filter((n) => n.kind === 'measurement')
-        .map((n) => ({
-          ref: n.id,
-          label: n.label,
-          kind: kindOf(engine.state.data.cells.get(n.id)?.transform.transformer.id ?? '') ?? 'measurement',
-        }));
+        .map((n) => readMeasurement(engine, n.id, n.label));
       return { data, message: `${data.length} measurement${data.length === 1 ? '' : 's'}` };
     },
   };
 
-  const setOptions: StructCommand<{ values: { distanceUnitLabel?: string; textColor?: number } }> = {
+  /** One measurement's own options merged into its params (one engine update; the keys checked before). */
+  const setOwn = async (ref: Ref, values: MeasureStyle) => {
+    const node = measurementNode(ref);
+    const now = cellOf(engine, ref).transform.params as Record<string, unknown>;
+    const next = { ...now, ...values };
+    if (sameValue(now, next)) return Unchanged(`'${node.label}' already has these options`);
+    await engine.build().to(ref).update(next).commit();
+    return Changed(`Set the options of '${node.label}'`);
+  };
+  /** The options a call may set: with `ref` its kind's (`MeasureStyleKeys`), else the manager's two. */
+  const optionKeys = (ref: Ref | undefined): { what: string; keys: readonly string[] } => {
+    if (!ref) return { what: 'Every measurement', keys: ['distanceUnitLabel', 'textColor'] };
+    const kind = kindOf(engine.state.data.cells.get(ref)?.transform.transformer.id ?? '');
+    return { what: `A ${kind ?? 'measurement'}`, keys: kind ? MeasureStyleKeys[kind] : [] };
+  };
+
+  const setOptions: StructCommand<
+    { ref?: undefined; values: { distanceUnitLabel?: string; textColor?: number } } | { ref: Ref; values: MeasureStyle }
+  > = {
     id: 'measurement.set-options',
     title: 'Measurement options',
     category: 'Measurement',
     effect: 'commit',
-    params: () => ({ values: PD.Value<{ distanceUnitLabel?: string; textColor?: number }>({}) }),
+    // a slider's drag (a gesture's runs) is one step
+    coalesce: 'measurement.set-options',
+    params: () => ({ ref: optional(PD.Text('')), values: PD.Value<MeasureStyle & { distanceUnitLabel?: string }>({}) }),
+    check(args) {
+      const { what, keys } = optionKeys((args.ref as Ref | undefined) || undefined);
+      const wrong = Object.keys((args.values as object | undefined) ?? {}).filter((k) => !keys.includes(k));
+      if (!wrong.length) return undefined;
+      return {
+        message: `${what} has no option ${wrong.map((k) => `'${k}'`).join(', ')}`,
+        code: 'struct.measurement.no-option',
+        field: 'values',
+      };
+    },
     async run(args) {
+      if (args.ref) return setOwn(args.ref, args.values as MeasureStyle);
       const now = manager().state.options;
       const next = { ...now, ...args.values } as typeof now;
       if (next.distanceUnitLabel === now.distanceUnitLabel && next.textColor === now.textColor) {

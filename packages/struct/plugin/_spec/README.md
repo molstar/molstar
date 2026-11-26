@@ -874,6 +874,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.focus.surroundings-failed`       | issue     | The focus surroundings could not be drawn: {message}                    | a focus surroundings draw failed                                                                                               |
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
 | `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | too few points, or too few added to the selection (F-MEAS-1)                                                                   |
+| `struct.measurement.no-option`           | invalid   | {what} has no option {options}                                          | `measurement.set-options` with an option the measurement's kind has not (`MeasureStyleKeys`)                                   |
 | `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
 | `struct.tool.unknown`                    | invalid   | No tool "{tool}"                                                        | `tool.set` of a tool no part declares                                                                                          |
 | `struct.tool.failed`                     | failed    | {message}                                                               | a tool's command failed with no code                                                                                           |
@@ -1400,7 +1401,9 @@ selections are the saved form.
   bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
   toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
   `selection.remove-addition { index }` drops one from the picks only (what is selected stays: v5's history entry
-  removed); both `view`, a place past the list or a `to` that is not finite is `struct.selection.no-addition`.
+  removed); both `view`, a place past the list or a `to` that is not finite is `struct.selection.no-addition`. A pick in
+  words is the model's `nameOf(loci)` (`printPartName`: "CA · ARG 111 · A", "ARG 111 (label 108) · A", larger its
+  address), the name `measurement.list` gives a point.
 - **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
   newest first (`config.selection.historySize`, 10; 0 off); `selection.previous` restores the newest,
   `.restore { index }` any, the current one taking its place.
@@ -1497,8 +1500,19 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
   chose; a residue pick is one point.
 - `.add-label`, `.add-orientation`, `.add-plane` take a target, the selection by default.
 - The same kind over the same atoms returns the existing one, `changed: false` (F-MEAS-2).
-- `.set-visibility`, `.remove` (with its atoms' selection cell), `.list` (`ref`, `label`, `kind`), `.set-options`
-  (`distanceUnitLabel`, `textColor`), all `commit` but `list` (`read`).
+- `.set-visibility`, `.remove` (with its atoms' selection cell), `.list`, `.set-options`, all `commit` but `list`
+  (`read`).
+- **Read** (`read.ts`): `.list` gives each measurement its `ref`, `label`, `kind`, `value` ("3.42 Å", "109.47°": a
+  distance in its own unit; none for a label, orientation, plane), `points` (each its structure, its name, "CA · ARG 111
+  · A", "REA 200 · A (label B)": the label numbering beside the author's where they differ, and its exact atoms as a
+  target), `visible`, and `style`: its own options (v5's per-measurement params) as values and the engine's definitions
+  relabelled, the kind's `MeasureStyleKeys` in order (distance: Label text, Unit, Text color, Text size, Line color,
+  Line width; angle, dihedral: Label text, Text color, Text size, Color, Line width; label: the text three; orientation,
+  plane: Color, Size). Why one read: a view lists, names and edits from it without the engine.
+- `.set-options { values }`: every measurement's (the manager's `distanceUnitLabel`, `textColor`, as v5's options);
+  `{ ref, values }`: that measurement's own, merged into its params, one engine update. An option the kind has not is
+  refused before anything runs (`invalid`, `field: 'values'`, `struct.measurement.no-option`). It coalesces: a gesture's
+  runs (a slider's drag) are one step.
 - An update the engine fails (a label with no font in Node) is `struct.measurement.failed`, never reported as made.
 - `measurement.add { kind, targets? }`: one entry for the six `add-*` (a view's one form): the targets in order (a point
   each, or the one target), else the selection's as each `add-*` reads it; a count that is not the kind's is refused

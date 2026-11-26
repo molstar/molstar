@@ -224,3 +224,37 @@ export function printAddress(loci: StructureElement.Loci, maxRanges: number): st
   }
   return items.join(', ');
 }
+
+/**
+ * A part in words, what a measurement's point is called (plugin › Selection, Additions): an atom "CA · ARG 111 · A",
+ * a residue "ARG 111 · A", the label numbering beside the author's where they differ ("ARG 111 (label 108) · A", a
+ * chain "A (label B)"); anything larger its address (`printAddress`, at most `maxRanges`), else its count.
+ */
+export function printPartName(loci: StructureElement.Loci, maxRanges = 4): string {
+  const first = loci.elements[0];
+  const size = StructureElement.Loci.size(loci);
+  if (!first || size === 0) return 'nothing';
+  const l = StructureElement.Location.create(
+    loci.structure,
+    first.unit,
+    first.unit.elements[OrderedSet.getAt(first.indices, 0)],
+  );
+  if (Unit.isAtomic(l.unit)) {
+    const { residueIndex } = l.unit;
+    const ri = residueIndex[l.element];
+    const oneResidue =
+      loci.elements.length === 1 &&
+      OrderedSet.size(first.indices) === size &&
+      residueIndex[first.unit.elements[OrderedSet.max(first.indices)]] === ri;
+    if (oneResidue) {
+      const auth = `${P.residue.auth_seq_id(l)}${P.residue.pdbx_PDB_ins_code(l)}`;
+      const label = P.residue.label_seq_id(l);
+      const chain = P.chain.auth_asym_id(l);
+      const labelChain = P.chain.label_asym_id(l);
+      const residue = `${P.atom.label_comp_id(l)} ${auth}${label !== 0 && `${label}` !== auth ? ` (label ${label})` : ''}`;
+      const where = `${chain}${labelChain !== chain ? ` (label ${labelChain})` : ''}`;
+      return size === 1 ? `${P.atom.auth_atom_id(l)} · ${residue} · ${where}` : `${residue} · ${where}`;
+    }
+  }
+  return printAddress(loci, maxRanges) ?? `${size} atoms`;
+}

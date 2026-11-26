@@ -747,6 +747,11 @@ export const SelectionCodes = {
     message: 'A {kind} needs {n} atoms',
     when: 'a measurement whose points are not single atoms, or too few added to the selection (F-MEAS-1)',
   },
+  'struct.measurement.no-option': {
+    class: 'invalid',
+    message: '{what} has no option {options}',
+    when: "`measurement.set-options` with an option the measurement's kind has not (`MeasureStyleKeys`)",
+  },
   'struct.measurement.failed': {
     class: 'failed',
     message: 'The {kind} could not be made: {reason}',
