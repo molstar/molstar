@@ -62,7 +62,9 @@ const focusRows = (m: SceneTreeModel) => {
 };
 const text = (m: SceneTreeModel, r: SceneRow) => m.label(r).value;
 const REA = /^RETINOIC ACID: REA/;
-const rea = (m: SceneTreeModel) => focusRows(m).find((r) => REA.test(text(m, r)))!;
+/** What can be focused (the recent foci aside: the plugin's history outlives a test). */
+const offers = (m: SceneTreeModel) => focusRows(m).filter((r) => r.focus === 'offer');
+const rea = (m: SceneTreeModel) => offers(m).find((r) => REA.test(text(m, r)))!;
 
 /** The group opened, its entries read. */
 async function open(m: SceneTreeModel) {
@@ -91,7 +93,7 @@ describe("Scene's Focus group", () => {
     expect(m.isOpen(section(m)!)).toBe(false);
     expect(focusRows(m)).toEqual([]);
     await open(m);
-    const labels = focusRows(m).map((r) => text(m, r));
+    const labels = offers(m).map((r) => text(m, r));
     expect(labels).toEqual([expect.stringMatching(REA), 'Chain A']);
     expect(m.facts(rea(m)).value).toBe('ligand');
     expect(m.menu(rea(m)).map((i) => i.id)).toEqual(['focus', 'add']);
@@ -121,7 +123,7 @@ describe("Scene's Focus group", () => {
     await open(m);
     m.pick(rea(m));
     await tick();
-    m.pick(focusRows(m).find((r) => text(m, r) === 'Chain A')!, true);
+    m.pick(offers(m).find((r) => text(m, r) === 'Chain A')!, true);
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'focus.set', args: { add: true } });
     expect(plugin.models.focus.current.value?.target.select).toMatchObject({ combine: 'union' });
@@ -134,10 +136,11 @@ describe("Scene's Focus group", () => {
     await open(m);
     m.pick(rea(m));
     await tick();
-    m.pick(focusRows(m).find((r) => text(m, r) === 'Chain A')!);
+    m.pick(offers(m).find((r) => text(m, r) === 'Chain A')!);
     await tick();
+    // newest first: what this test focused before Chain A
     const recent = focusRows(m).filter((r) => r.focus === 'recent');
-    expect(recent.map((r) => text(m, r))).toEqual([expect.stringMatching(REA)]);
+    expect(text(m, recent[0])).toMatch(REA);
     expect(m.icon(recent[0]).value).toBe('history');
     m.pick(recent[0]);
     await tick();
@@ -210,7 +213,7 @@ describe("Scene's Focus group", () => {
     await open(m);
     const names = plugin.models.scene.roots.value.map((n) => n.label);
     expect(names).toHaveLength(2);
-    const facts = focusRows(m).map((r) => m.facts(r).value);
+    const facts = offers(m).map((r) => m.facts(r).value);
     for (const name of names) expect(facts.some((f) => f.startsWith(`${name} · `))).toBe(true);
     expect(facts.every((f) => names.some((n) => f.startsWith(`${n} · `)))).toBe(true);
   });
@@ -225,14 +228,15 @@ describe("Scene's Focus group at scale", () => {
     expect(section(m)).toBeDefined();
     expect(read.mock.calls.filter(([id]) => id === 'focus.entries')).toEqual([]);
     m.setOpen(section(m)!, true);
-    expect(focusRows(m).map((r) => r.type)).toEqual(['loading']);
+    const listed = () => focusRows(m).filter((r) => r.focus !== 'recent');
+    expect(listed().map((r) => r.type)).toEqual(['loading']);
     await tick();
     expect(read.mock.calls.filter(([id]) => id === 'focus.entries')).toHaveLength(1);
-    const rows = focusRows(m);
+    const rows = listed();
     expect(rows.at(-1)).toMatchObject({ type: 'show-all', count: 401 });
-    expect(rows.filter((r) => r.type === 'focus')).toHaveLength(8);
+    expect(rows.filter((r) => r.focus === 'offer')).toHaveLength(8);
     m.showAll(rows.at(-1)!.list!);
-    expect(focusRows(m).filter((r) => r.type === 'focus')).toHaveLength(401);
+    expect(offers(m)).toHaveLength(401);
     // read once per structure version: closing and opening again reads nothing new
     m.setOpen(section(m)!, false);
     m.setOpen(section(m)!, true);
