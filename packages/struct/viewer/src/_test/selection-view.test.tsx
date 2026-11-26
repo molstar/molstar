@@ -357,6 +357,60 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(rows().some((r) => r.hasAttribute('data-drop') || r.hasAttribute('data-dragging'))).toBe(false);
   });
 
+  it('a measurement’s "…": Options under its row (each field one `set-options { ref }`), Hide, Focus, Remove', async () => {
+    await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
+    await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
+    await plugin.api.selection.add({ target: 'A:3.CA', granularity: 'element' });
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
+    await settle();
+    section('measure').querySelector<HTMLElement>('[data-kind="angle"]')!.click();
+    await settle();
+    const row = () => section('measure').querySelector<HTMLElement>('[data-measurement]')!;
+    expect(row().textContent).toMatch(/Angle \d+\.\d\d°/);
+    const ref = row().dataset.measurement!;
+    const more = button(row(), 'Options, Focus, Remove');
+    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    more.click();
+    flush();
+    expect(menuRows().map((r) => r.textContent?.trim())).toEqual(['Options', 'Hide', 'Focus', 'Remove']);
+    menuRows()[0].click();
+    await settle();
+    // its own options, the angle's: under its row
+    const form = () => row().querySelector<HTMLElement>('[data-measure-form]')!;
+    expect(form().textContent).toContain('Label');
+    expect(form().textContent).toContain('Text size');
+    expect(form().textContent).toContain('Line width');
+    const input = form().querySelector<HTMLInputElement>('input')!;
+    input.value = 'Backbone';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(ran.filter((r) => r.id === 'measurement.set-options').map((r) => r.args)).toEqual([
+      { ref, values: { customText: 'Backbone' } },
+    ]);
+    // the eye: Hide, shown while hidden
+    button(row(), 'Hide it').click();
+    await settle();
+    expect(ran.filter((r) => r.id === 'measurement.set-visibility').map((r) => r.args)).toEqual([
+      { ref, visible: false },
+    ]);
+    expect(button(row(), 'Hidden: show it').dataset.rowState).toBe('');
+    button(row(), 'Options, Focus, Remove').click();
+    flush();
+    menuRows()
+      .find((r) => r.textContent?.trim() === 'Focus')!
+      .click();
+    await settle();
+    expect(ran.some((r) => r.id === 'camera.frame')).toBe(true);
+    button(row(), 'Options, Focus, Remove').click();
+    flush();
+    menuRows()
+      .find((r) => r.textContent?.trim() === 'Remove')!
+      .click();
+    await settle();
+    expect(section('measure').querySelector('[data-measurement]')).toBeNull();
+  });
+
   it('the Points header’s toggle: the measure tool (pressed while on, its tooltip says how it stops), the toolbar’s same tool', async () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });

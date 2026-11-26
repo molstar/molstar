@@ -333,6 +333,87 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(m.added.value).toHaveLength(0);
   });
 
+  it('a measurement’s "…": Options, Hide, Focus, Remove; each option edited is one `measurement.set-options { ref }`', async () => {
+    const m = model.measure;
+    await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
+    await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
+    await m.add('distance');
+    const [d] = m.added.value;
+    expect(m.menu(d).map((i) => i.label)).toEqual(['Options', 'Hide', 'Focus', 'Remove']);
+    m.menu(d)[0].run();
+    const form = m.editing.value!.form;
+    expect(m.editing.value?.ref).toBe(d.ref);
+    expect(m.menu(m.added.value[0])[0].label).toBe('Close options');
+    const edits: readonly [string, unknown][] = [
+      ['customText', 'Salt bridge'],
+      ['unitLabel', 'pm'],
+      ['textColor', 0xff0000],
+      ['textSize', 1.5],
+      ['linesColor', 0x0000ff],
+      ['linesSize', 0.2],
+    ];
+    for (const [key, value] of edits) {
+      const steps = plugin.models.history.steps.value.length;
+      form.set(key as never, value as never);
+      await plugin.settle();
+      await m.refresh();
+      expect(runs.at(-1)).toEqual({ id: 'measurement.set-options', args: { ref: d.ref, values: { [key]: value } } });
+      expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+      expect((m.added.value[0].style.values as Record<string, unknown>)[key]).toBe(value);
+    }
+    expect(m.added.value[0].value).toMatch(/ pm$/);
+    // a slider's drag: one gesture, one step; the form follows an undo
+    const steps = plugin.models.history.steps.value.length;
+    m.beginGesture();
+    form.set('textSize' as never, 2 as never);
+    await plugin.settle();
+    form.set('textSize' as never, 2.5 as never);
+    await plugin.settle();
+    m.endGesture();
+    await run('measurement.list');
+    await plugin.api.history.undo();
+    await m.refresh();
+    expect(m.added.value[0].style.values.textSize).toBe(1.5);
+    expect((form.values.value as Record<string, unknown>).textSize).toBe(1.5);
+    expect(plugin.models.history.steps.value.length).toBeLessThanOrEqual(steps + 1);
+    // Hide, then Show
+    m.menu(m.added.value[0])[1].run();
+    await plugin.settle();
+    await m.refresh();
+    expect(runs.at(-1)).toEqual({ id: 'measurement.set-visibility', args: { ref: d.ref, visible: false } });
+    expect(m.added.value[0].visible).toBe(false);
+    expect(m.menu(m.added.value[0])[1].label).toBe('Show');
+    // Focus: the camera on its points' atoms
+    m.menu(m.added.value[0])[2].run();
+    await plugin.settle();
+    expect(runs.at(-1)?.id).toBe('camera.frame');
+    expect(runs.at(-1)?.args).toMatchObject({ target: { select: { combine: 'union' } } });
+    // Remove: gone, its options closed
+    m.menu(m.added.value[0])[3].run();
+    await plugin.settle();
+    await m.refresh();
+    expect(m.added.value).toHaveLength(0);
+    expect(m.editing.value).toBeUndefined();
+  });
+
+  it('an angle’s and a label’s options are their kind’s', async () => {
+    const m = model.measure;
+    await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
+    await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
+    await plugin.api.selection.add({ target: 'A:3.CA', granularity: 'element' });
+    await m.add('angle');
+    await m.add('label');
+    const [angle, label] = m.added.value;
+    expect(Object.keys(angle.style.params)).toEqual(['customText', 'textColor', 'textSize', 'color', 'linesSize']);
+    expect(Object.keys(label.style.params)).toEqual(['customText', 'textColor', 'textSize']);
+    m.edit(angle);
+    m.editing.value!.form.set('color' as never, 0x00ff00 as never);
+    await plugin.settle();
+    await m.refresh();
+    expect(m.added.value[0].style.values.color).toBe(0x00ff00);
+    for (const x of m.added.value) await m.remove(x.ref);
+  });
+
   it('the Points toggle: the measure tool on at its last kind (pressed), a press again ends it', async () => {
     const m = model.measure;
     expect(m.toolOn.value).toBe(false);

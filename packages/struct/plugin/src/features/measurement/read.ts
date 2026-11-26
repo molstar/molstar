@@ -102,7 +102,8 @@ export function readMeasurement(engine: PluginContext, ref: Ref, label: string):
   for (const k of keys) {
     if (!definition[k]) continue;
     values[k] = params[k] ?? definition[k].defaultValue;
-    defs[k] = { ...definition[k], label: StyleLabels[k] } as PD.Any;
+    // the curated few, all shown (none behind a form's Advanced)
+    defs[k] = { ...definition[k], label: StyleLabels[k], isEssential: true } as PD.Any;
   }
   return {
     ref,
