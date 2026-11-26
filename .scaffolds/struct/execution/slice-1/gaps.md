@@ -34,4 +34,6 @@ its recommendation. The author answers "as recommended, except …".
   without it is a public-API change, slice-2's question.
 - **G-8 Volume streaming needs a canvas at construction** (VOLPART: the engine's streaming behavior takes `canvas3d`
   when made, so headless streaming fails without one; the test supplies a stand-in). An engine change.
-  **Recommended**: slice-2, the engine's streaming over the camera model, not the canvas.
+  **Recommended**: slice-2, the engine's streaming over the camera model, not the canvas. With it: `VolumeStreaming.unregister`
+  drops its queued and in-flight query and releases its `streaming` pending work (today a query queued at off, undo or
+  dispose still runs against removed cells, its reads unbound so refused).
