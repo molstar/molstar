@@ -189,7 +189,11 @@ function ObjectListItem(props: {
     </div>
   ) as HTMLElement;
   // The item's label only: a change of another item in the list wakes this watch no further.
-  const label = derive(item, (v) => itemSummary(param, v));
+  const label = derive(
+    item,
+    (v) => itemSummary(param, v),
+    (a, b) => a.label === b.label && a.color === b.color,
+  );
   watch([label, open], () => {
     setText(labelText, label.value.label);
     if (swatch && label.value.color !== undefined) setStyle(swatch, 'background', colorToHex(label.value.color));
