@@ -101,9 +101,10 @@ plugin's to add.
   author's choice, the bottom right by default, the pointer optional.
 - **The toolbar** (`canvas-toolbar` parts): blocks by `group` in the parts' order, `more` (or `where: 'more'`) under one
   More button; shown once something is loaded; folded to one button below `layout.cornerRowBelowPx` (560) of the stage's
-  width. The default pill: Spin (`camera.spin`, pressed while it spins), Select (its level as a badge and menu), Measure
-  (the measure tool, pressed while on; Selection › Tools), Reset camera (Orient), Expand (Fullscreen, greyed with the
-  page's reason), Canvas settings, More: Export.
+  width. The default pill: Spin (`camera.spin`, pressed while it spins), Select (its level as a badge and menu: Atom to
+  Structure, then the heading All instances with Atom, Residue, Chain), Measure (the measure tool, pressed while on;
+  Selection › Tools), Reset camera (Orient), Expand (Fullscreen, greyed with the page's reason), Canvas settings, More:
+  Export.
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`) and the tool's hint (`tool`, Selection), the
   trajectory chip's to come, the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not used: the stage's
   chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status scope comes with split

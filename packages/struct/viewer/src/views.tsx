@@ -45,7 +45,13 @@ const Levels: readonly (readonly [Granularity, string, IconName])[] = [
   ['model', 'Model', 'pick-model'],
   ['operator', 'Operator', 'copy'],
   ['structure', 'Structure', 'box'],
+  // the level in every instance (v5's, Prism's), under the heading "All instances"
+  ['element-instances', 'Atom', 'pick-atom'],
+  ['residue-instances', 'Residue', 'pick-residue'],
+  ['chain-instances', 'Chain', 'pick-chain'],
 ];
+
+const isInstances = (g: Granularity) => g.endsWith('-instances');
 
 const has = (v: StructViewer, id: string) => v.plugin.commands.get(id) !== undefined;
 
@@ -55,6 +61,9 @@ function levelMenu(v: StructViewer): readonly ToolbarMenuRow[] {
     id: level,
     label,
     icon,
+    ...(isInstances(level)
+      ? { group: 'instances', ...(level === 'element-instances' ? { heading: 'All instances' } : {}) }
+      : {}),
     choice: true,
     pressed: derive(granularity, (g) => g === level),
     run: () => void v.run('selection.set-granularity', { level }),
