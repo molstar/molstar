@@ -60,16 +60,19 @@ describe('a section’s body is one inset', () => {
     }
   });
 
-  it('a strip that does not fit wraps as an even grid (styles §5): one width, the widest content’s, a last line on the columns', () => {
+  it('a strip is one line of even segments; where it does not fit (`data-wrap`) an even grid (styles §5)', () => {
     const css = generated('components/segmented/_generated/segmented.module.css.ts');
-    const well = rule(css, '.msui-segmented-well {');
+    const well = rule(css, '.msui-segmented-well {').replace(/\s+/g, ' ');
     expect(well).toContain('display: grid');
-    // as many columns as fit, each at least the measured widest content, never past the strip (min 100%), sharing it
-    expect(well.replace(/\s+/g, ' ')).toContain(
-      'repeat(auto-fit, minmax(min(max(var(--msui-segmented-height), var(--msui-segmented-min)), 100%), 1fr))',
-    );
+    // one line by default: a strip whose width is its content's (a row's item, a corner) is that line
+    expect(well).toContain('grid-auto-flow: column');
+    expect(well).toContain('grid-auto-columns: minmax(var(--msui-segmented-column), 1fr)');
+    // wrapped: as many columns as fit, each at least the measured widest content, never past the strip
+    const wrapped = css
+      .slice(css.indexOf('&[data-wrap]'), css.indexOf('}', css.indexOf('&[data-wrap]')))
+      .replace(/\s+/g, ' ');
+    expect(wrapped).toContain('repeat(auto-fit, minmax(min(var(--msui-segmented-column), 100%), 1fr))');
     const segment = rule(css, '.msui-segmented-segment {');
-    // no flex share and no half-width cap: the grid's columns decide, so a lone last segment keeps its column
     expect(segment).not.toMatch(/flex: 1/);
     expect(segment).not.toContain('max-width: 50%');
   });
@@ -113,6 +116,13 @@ describe('a section’s body is one inset', () => {
       for (const fn of callbacks) fn([], {} as ResizeObserver);
       // the widest content, rounded up, plus the padding jsdom reads as none
       expect(well.style.getPropertyValue('--msui-segmented-min')).toBe('121px');
+      // the line (2 × 121) past the well's width wraps it; room again unwraps it
+      Object.defineProperty(well, 'clientWidth', { configurable: true, value: 200 });
+      for (const fn of callbacks) fn([], {} as ResizeObserver);
+      expect(well.hasAttribute('data-wrap')).toBe(true);
+      Object.defineProperty(well, 'clientWidth', { configurable: true, value: 260 });
+      for (const fn of callbacks) fn([], {} as ResizeObserver);
+      expect(well.hasAttribute('data-wrap')).toBe(false);
     } finally {
       globalThis.ResizeObserver = Was;
     }

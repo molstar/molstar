@@ -58,6 +58,28 @@ export interface SegmentedProps<T> {
 }
 
 /**
+ * Whether a well's one line of segments fits it (styles §5, strips that wrap): its width is what its container gives
+ * (a block's), else its one line's (a row's item, a corner); past it, `data-wrap` lays the segments on more lines.
+ */
+function wrapWhenNeeded(well: HTMLElement) {
+  const segments = well.children.length;
+  const style = getComputedStyle(well);
+  // a column: the measured widest content, a square segment at least (its height)
+  const first = well.firstElementChild as HTMLElement | null;
+  const column = Math.max(
+    Number.parseFloat(well.style.getPropertyValue('--msui-segmented-min')) || 0,
+    first?.getBoundingClientRect().height ?? 0,
+  );
+  if (!segments || !(column > 0)) return;
+  const pads = Number.parseFloat(style.paddingInlineStart) + Number.parseFloat(style.paddingInlineEnd);
+  const line = segments * column + pads;
+  const wrap = well.hasAttribute('data-wrap');
+  // a hysteresis of a pixel: rounding must not flip it at the edge
+  if (!wrap && well.clientWidth + 1 < line) well.setAttribute('data-wrap', '');
+  else if (wrap && well.clientWidth >= line + 1) well.removeAttribute('data-wrap');
+}
+
+/**
  * A segmented picker: one option of a few (a representation's type: cartoon, ball & stick, spacefill, surface), as a
  * row of equal segments in a quiet well (`--msui-surface-sunken`), the chosen one raised in it (a raised segment with a
  * hairline, its icon and text in the accent); with `label`, a caption over it (`Caption`), the label muted, then
@@ -113,7 +135,7 @@ export function Segmented<T>(props: SegmentedProps<T>) {
 
   const well = (
     <div
-      ref={(el: HTMLElement) => evenColumns(el, buttons, '--msui-segmented-min')}
+      ref={(el: HTMLElement) => evenColumns(el, buttons, '--msui-segmented-min', wrapWhenNeeded)}
       class={classes.well}
       role="radiogroup"
       aria-labelledby={labelId}

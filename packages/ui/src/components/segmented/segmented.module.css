@@ -39,18 +39,18 @@
 }
 
 /* The well: segments as an even grid (styles §5, strips that wrap): every segment one width, at least the widest
-   one's content (the script measures it, `evenColumns`: a label is never cut, styles §2), as many on a line as fit,
-   sharing its width; a strip that does not fit wraps to more lines on the same columns, its last line on the first
-   columns, never stretched or centred alone. An icon segment is square at least. */
+   one's content (the script measures it, `evenColumns`: a label is never cut, styles §2). One line by default, the
+   segments sharing its width: so a strip whose width is its content's (in a row, a corner, a toolbar) is that line.
+   Where that line does not fit (`data-wrap`, set by the script), as many on a line as fit, the next lines on the same
+   columns, the last one on the first columns, never stretched or centred alone. An icon segment is square at least. */
 .well {
   /* Until measured. */
   --msui-segmented-min: 64px;
+  --msui-segmented-column: max(var(--msui-segmented-height), var(--msui-segmented-min));
 
   display: grid;
-  grid-template-columns: repeat(
-      auto-fit,
-      minmax(min(max(var(--msui-segmented-height), var(--msui-segmented-min)), 100%), 1fr)
-    );
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--msui-segmented-column), 1fr);
   row-gap: var(--msui-space-1);
   padding: var(--msui-segmented-pad);
   border-radius: var(--msui-segmented-radius);
@@ -62,12 +62,11 @@
     --msui-segmented-min: var(--msui-segmented-height);
   }
 
-  /* In a toolbar (one line by its role, its items as wide as their content): every segment on that line, at the
-     measured width; an auto-fit grid has no width to fit there. */
-  :global([role="toolbar"]) > .segmented > & {
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: max(var(--msui-segmented-height), var(--msui-segmented-min));
+  /* In a toolbar (one line by its role) it never wraps. */
+  &[data-wrap]:not(:global([role="toolbar"]) > .segmented > &) {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--msui-segmented-column), 100%), 1fr));
   }
 }
 

@@ -43,8 +43,9 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
 
 .msui-segmented-well {
   --msui-segmented-min: 64px;
-  grid-template-columns: repeat(auto-fit,
-      minmax(min(max(var(--msui-segmented-height), var(--msui-segmented-min)), 100%), 1fr));
+  --msui-segmented-column: max(var(--msui-segmented-height), var(--msui-segmented-min));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--msui-segmented-column), 1fr);
   row-gap: var(--msui-space-1);
   padding: var(--msui-segmented-pad);
   border-radius: var(--msui-segmented-radius);
@@ -56,10 +57,10 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
     --msui-segmented-min: var(--msui-segmented-height);
   }
 
-  [role="toolbar"] > .msui-segmented-segmented > & {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: max(var(--msui-segmented-height), var(--msui-segmented-min));
+  &[data-wrap]:not([role="toolbar"] > .msui-segmented-segmented > &) {
+    grid-auto-columns: auto;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--msui-segmented-column), 100%), 1fr));
   }
 }
 

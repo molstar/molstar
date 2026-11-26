@@ -79,6 +79,8 @@ export function analyzeLayout(options) {
       let part = e.tagName.toLowerCase();
       if (cls) part += `.${cls}`;
       if (role) part += `[role=${role}]`;
+      const named = role && e.getAttribute('aria-label');
+      if (named) part += `[aria-label="${named.slice(0, 24)}"]`;
       if (data) part += `[${data}${e.getAttribute(data) ? `=${e.getAttribute(data)}` : ''}]`;
       parts.unshift(part);
     }
@@ -264,7 +266,19 @@ export function analyzeLayout(options) {
         const widths = rs.map((x) => x.width);
         const columns = first.map((x) => x.left);
         const offColumn = rs.findIndex((x) => !columns.some((c) => Math.abs(c - x.left) <= tol));
-        if (Math.max(...widths) - Math.min(...widths) > tol) {
+        // collapsed: one segment a line in a well its container had room to widen (a strip in a row, a corner, a grid
+        // cell sized to its content: an auto-fit grid with no width of its own)
+        let room = 0;
+        for (let a = el.parentElement, i = 0; a && i < 4; a = a.parentElement, i++)
+          room = Math.max(room, a.getBoundingClientRect().width);
+        const segW = Math.min(...widths);
+        if (first.length === 1 && room >= el.getBoundingClientRect().width + segW + tol) {
+          report(
+            'strip-uneven',
+            el,
+            `collapsed to one segment a line in ${Math.round(el.getBoundingClientRect().width)} px, ${Math.round(room)} px around it`,
+          );
+        } else if (Math.max(...widths) - Math.min(...widths) > tol) {
           report(
             'strip-uneven',
             el,
