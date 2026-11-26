@@ -9,6 +9,8 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 ## Next
 
+Pace (the author, 2026-11-26): 2–3 agents at once, two lanes and a short third (loop.md).
+
 1. HOME and FIX (stage A) running; their reports: check, review, look, merge.
 2. GATE 1 after both: the gate's checks on a quiet machine, the medium lane alone, the gaps and the author's open
    questions (a tool claiming canvas clicks; `scene.pick {node}`; streaming's in-flight abort), a report.

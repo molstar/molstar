@@ -13,7 +13,9 @@ what differs or must not be missed is here. Read this file and `state.md` before
 
 ## Rules that bit in slice-1
 
-- **3 lanes at once**; every agent counts (a review, a fix round, a measurement, the novice).
+- **2–3 agents at once** (the author, 2026-11-26: "We can slow down a bit and run \"2.5\" (2-3) lanes concurrently so we
+  fit into the 5h token usage window"): two lanes running, a third agent only while short (a review, a fix round, a
+  measurement); every agent counts (the novice too).
 - **Excluded test suites, every run** (the author, 2026-11-25): filtered to the touched folders, never an unfiltered
   `vitest run`, and always
   `--exclude '**/*particle*/**' --exclude '**/*particle*' --exclude 'packages/prism/**'`
