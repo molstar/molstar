@@ -56,6 +56,17 @@ what differs or must not be missed is here. Read this file and `state.md` before
 - **Drawn, so looked at**: every view lane is looked at by the orchestrator in a visible pane, light and dark, desktop
   and phone, with real pointer events, against its mock and the UX principles; a screenshot counts only with a second
   after the pointer moved off, or the DOM agreeing.
+- **Layout is checked, not only looked at** (the author, 2026-11-26, after "broken UI on all (paddings, overflows,
+  ...)" and "seems like we need better rules for these in general"): the visual-language spec's layout rules (one
+  section-body inset, strips that wrap or turn into a select, text that ellipsises with its title, nothing past its
+  container) are checked in Chrome over every `Viewer/*` story at default and narrow widths, light and dark
+  (QA-LAYOUT's check), at every merge from its landing. jsdom has no layout: a view lane's look items need that check
+  or the orchestrator's look, never a jsdom test alone.
+- **Fidelity is run, not tabled**: v5's actions are run from the viewer with v5's defaults and example values, the
+  URLs they build compared with v5's own builders (QA-FIDELITY's sweep, at every merge from its landing); a lane's v5
+  table is a map, not the proof.
+- **The orchestrator's look walks the core tasks** in the app with live data (load, color, select, measure,
+  superpose, density, export), not only the lane's stories and gestures.
 - **A view lane deletes its mock at merge** (`packages/struct/storybook`), and any fake-plugin path it leaves unused;
   the fake plugin goes with the last (G-10).
 - **A command a view needs**: CMDS's if two views need it, otherwise the view lane's, designed where its design is,

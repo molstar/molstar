@@ -12,9 +12,9 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 2 lanes at once, a review the short third (loop.md). Resumed after a pause.
 
-1. HOVER merged; LOOKS in a second short round (the orchestrator's look); LAYERS running. Next when a slot frees:
-   FOCUS (the author: Focus a Scene group), CLIPPING and SUPERPOSE after LAYERS (the Selection panel; each its own
-   section file, so they can run together), MOVE after CLIPPING (its gizmo binding), then HIST-LOG and SETTINGS.
+1. The quality pass (the author, 2026-11-26): LOOKS (second round) and LAYERS (in review) finish and merge; then
+   QA-LAYOUT and QA-FIDELITY as the two lanes; new feature lanes wait. After: FOCUS, CLIPPING and SUPERPOSE (each its
+   own section file), MOVE after CLIPPING, then HIST-LOG and SETTINGS, under the new gates (loop.md).
 2. Then HELP and SNAPSHOTS (with G1-7's
    `models.session.summary`); EXPORT and SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
 3. G1-6: the heavy lane and the perf tier alone at a quiet moment (load under 3), before GATE 2. G1-8: stage B's FIX.
