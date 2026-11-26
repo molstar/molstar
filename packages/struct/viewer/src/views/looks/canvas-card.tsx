@@ -8,7 +8,8 @@
 
 // The canvas settings card (viewer › Looks › Canvas settings): `CanvasCardModel`'s sections as expandable wells, each
 // look section the one form of its params; This device folded, marked (a preference: no undo, not saved); extensions'
-// `canvas-section` parts after. The shell's card chrome holds the title, Close and Back.
+// `canvas-section` parts after. The shell's card chrome holds the title, Close and Back. A chunk of its own, loaded at
+// the card's first open (`canvas-card-view.ts`): the app's start carries none of it.
 
 import { For, onCleanup, domView } from '@molstar/ui/dom';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
@@ -55,7 +56,8 @@ function Forms(props: { model: CanvasCardModel; section: CanvasCardSection }) {
   );
 }
 
-export const CanvasCardView = domView<StructViewContext>(({ ctx }) => {
+/** The card's view, drawn: a chunk of its own (`CanvasCardView` loads it at the card's first open). */
+export const CanvasCard = domView<StructViewContext>(({ ctx }) => {
   const model = new CanvasCardModel(ctx.plugin);
   onCleanup(() => model.dispose());
   return (

@@ -22,7 +22,7 @@ import type { Granularity } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution, StructViewContext } from './spec.js';
 import { HomeView } from './views/home/home-view.js';
-import { CanvasCardView } from './views/looks/canvas-card.js';
+import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import type { StructViewer } from './viewer.js';
 

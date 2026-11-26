@@ -330,10 +330,11 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
 
 ### Canvas settings
 
-The card (`core.card.canvas`, the toolbar's Canvas settings): `CanvasCardModel`'s sections as expandable wells, in the
-design's order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of
-field, bloom), Marking, Camera, Clipping, then This device (folded, marked: a preference, neither undone nor saved),
-then extensions' `canvas-section` parts. Each look section is the one form over the engine's params (`canvasLookParams`,
+The card (`core.card.canvas`, the toolbar's Canvas settings; a chunk of its own loaded at its first open,
+`loadCanvasCard`: the app's start carries none of it): `CanvasCardModel`'s sections as expandable wells, in the design's
+order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field,
+bloom), Marking, Camera, Clipping, then This device (folded, marked: a preference, neither undone nor saved), then
+extensions' `canvas-section` parts. Each look section is the one form over the engine's params (`canvasLookParams`,
 plugin › Canvas › Look and device): an edit runs `canvas.set` with its section's patch (a press a gesture: a drag one
 step); the device's is `settings.set { area: 'device' }` per key. The forms follow the look and the device when they
 change elsewhere (an undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a table test against v5's

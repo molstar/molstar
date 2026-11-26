@@ -15,6 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { StructViewer } from '../index.js';
 import { DefaultMenuForms } from '../views/menu/forms.js';
 import { CanvasCardLayout, CanvasCardModel } from '../views/looks/canvas-card-model.js';
+import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { legendView, paletteTile, readPalette, ThemeTilesModel } from '../views/looks/looks-model.js';
 import { cornerLegends, StageLooks } from '../views/looks/stage-looks.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -118,10 +119,11 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
     expect((outline.values.value as any).outline.name).toBe('off');
   });
 
-  it('opens from the toolbar as the card, its sections drawn', async () => {
+  it('opens from the toolbar as the card (its chunk loaded at the first open), its sections drawn', async () => {
     await viewer.run('view.open', { view: 'core.card.canvas' });
-    flush();
+    await loadCanvasCard();
     await microtasks();
+    flush();
     const text = el.textContent ?? '';
     for (const t of ['Background', 'Lighting and effects', 'Marking', 'Camera', 'Clipping', 'This device'])
       expect(text).toContain(t);
