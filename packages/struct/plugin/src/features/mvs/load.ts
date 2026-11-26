@@ -17,6 +17,7 @@ import { MVSData } from '@molstar/mvs';
 import { MolViewSpec } from '@molstar/mvs/behavior';
 import { loadMVSX } from '@molstar/mvs/components/formats';
 import { loadMVS } from '@molstar/mvs/load';
+import { MVSRuntimeRegistry } from '@molstar/mvs/registry';
 import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { RunScope, StructRunOptions } from '../../commands/types.js';
@@ -33,9 +34,15 @@ import { securityPartOf } from '../security/index.js';
 
 const decoder = new TextDecoder();
 
-/** The runtime's engine behavior (its themes, representations, ref resolvers), registered at the first load. */
+/**
+ * What the runtime needs on the engine, at the first load: the representations and themes a document names by
+ * (`MVSRuntimeRegistry`: the surfaces, putty, backbone, the `physical` size theme; the ones the plugin has are the same
+ * providers, so no conflict) and its engine behavior (its own themes, label representations, ref resolvers). Without
+ * the registry a document's sizes fall back and its surfaces are not drawn.
+ */
 async function ensureRuntime(engine: PluginContext) {
   if (engine.state.hasBehavior(MolViewSpec)) return;
+  engine.register(MVSRuntimeRegistry);
   const b = engine.state.behaviors
     .build()
     .to(PluginBehavior.getCategoryId(MolViewSpec))

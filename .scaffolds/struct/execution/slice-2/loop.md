@@ -61,7 +61,11 @@ pnpm check:workspace
 node packages/ui/_measure/sizes.mjs
 node packages/struct/_measure/sizes.mjs
 # the scaffold's, after `git add .scaffolds packages/struct` on the merged tree
-for c in closed-work defaults-designed designs-in-specs no-design-citations file-size; do node .scaffolds/_method/_checks/$c.ts --instance .scaffolds/struct; done
+node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/struct
+node .scaffolds/_method/_checks/defaults-designed.ts --instance .scaffolds/struct
+node .scaffolds/_method/_checks/designs-in-specs.ts --instance .scaffolds/struct
+node .scaffolds/_method/_checks/no-design-citations.ts --instance .scaffolds/struct
+node .scaffolds/_method/_checks/file-size.ts --instance .scaffolds/struct
 node .scaffolds/_method/_checks/links.ts
 node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/struct --allow '^(?!\.scaffolds/(principles|_method|struct)/)'
 ```

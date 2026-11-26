@@ -18,3 +18,4 @@
 - Struct\* plugin: the extension host: lazy stubs declaring commands (with params and effect), formats, session kinds and v5 translators, loaded on first use, all or nothing; `engineHook` through a registrar that undoes it; `plugin.extensions` (list, load, mount).
 - Struct\* plugin: shapes and the unit cell, clipping on a target, move (a drag one step), superposition (chains, TM-align, atoms, ligands), the state tree's model with node selectors and `state.*`.
 - Struct\* plugin: a canvas redraws when work arrives between settles (a MolViewSpec step shows its scene and camera); the command menu's groups no longer republish forever (the page froze); `config.snapshot.restoreMs` defaults to 8,000.
+- Struct\* plugin: a MolViewSpec document draws with the runtime's registry (its surfaces, putty, backbone, the `physical` size theme): sizes as in Mol\* and Prism, surfaces shown.

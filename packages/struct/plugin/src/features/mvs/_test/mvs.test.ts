@@ -128,6 +128,32 @@ describe('data.load-mvs', () => {
     expect(q.models.history.steps.value).toHaveLength(1);
   });
 
+  it("draws what the document names with the runtime's params: a surface, a thin ball-and-stick", async () => {
+    const q = await make();
+    const root = tree('fixture:1cbs_full.bcif', 'bcif');
+    const structure = root.children[0].children[0].children[0];
+    structure.children.push({
+      kind: 'component',
+      params: { selector: 'ligand' },
+      children: [{ kind: 'representation', params: { type: 'ball_and_stick' } }],
+    });
+    structure.children.push({
+      kind: 'component',
+      params: { selector: 'polymer' },
+      children: [{ kind: 'representation', params: { type: 'surface' } }],
+    });
+    await value(q.api.data.loadMvs({ data: JSON.stringify({ metadata: Metadata, root }) }));
+    await q.settle();
+    type Repr = { type: { name: string; params: { sizeFactor?: number } }; sizeTheme: { name: string } };
+    const reprs = [...q.host.engine.state.data.cells.values()]
+      .map((c) => c.transform.params as Repr | undefined)
+      .filter((r): r is Repr => !!r?.type && !!r.sizeTheme);
+    // the runtime's own sizes: a thin ball-and-stick, a surface by atom radius (`physical`)
+    expect(reprs.find((r) => r.type.name === 'ball-and-stick')?.type.params.sizeFactor).toBe(0.5);
+    expect(reprs.find((r) => r.type.name === 'molecular-surface')?.sizeTheme.name).toBe('physical');
+    for (const c of q.host.engine.state.data.cells.values()) expect(c.status).not.toBe('error');
+  });
+
   it('EC-244: exactly one source', async () => {
     const q = await make();
     const r = await q.commands.run('data.load-mvs', { url: 'fixture:a.mvsj', data: '{}' } as never);
