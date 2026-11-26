@@ -535,20 +535,20 @@ The command menu's model, DOM-free; `@molstar/ui`'s `CommandMenu` draws it (`src
   empty: a host's `run` relies on each command's `check` (target commands read their targets there).
 - **`createStructMenu(plugin, { groupMin?, prefixes?, forms? })`** (`@molstar/struct-plugin/commands/menu`, apart from
   the main entry, so a host that draws no menu carries none of it). The first one installs the formats port
-  (`menuFormats`: `target` built in, read by the target reader: live words, named selections, the composed keywords by
-  fuzzy match, two addresses to fill on an empty field; a text the reader refuses, a broken query with its position, is
-  `invalid` on its field for `run` and the sentence alike; a query's language is its second control, shown only while
-  the text reads as a query (EC-5), its value the qualified text; a keyword, address or query that selects nothing is
-  `notFound` (`not-found` for a host, a warning in the sentence) naming where it looked; a query's completion is
-  explained (its language, what it selects, where); a target in two structures or more lists one row per structure,
-  `@<ref>: <target>`, named as the scene's rows name them ("1CBS", "1CBS (2)"); then each part's `menu.formats`) and the
-  shown groups (`MenuGroups`, a lazy contribution after every part's own: a group only while it holds `groupMin`
-  commands at any depth, 3, the viewer's `menu.groupMin`, 0 all; made again on the next read after the commands change;
-  a smaller group's commands browse as ungrouped ones; a group with a shared argument always stays). Each menu holds its
-  `groupMin` until `dispose`, the latest still held applying. Its prefixes: the parts' `menu.prefixes(ctx)` then the
-  host's, a char once (a later one `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out), read
-  again when a lazy part loads; a command's own form by id, opaque (the viewer's view), found only while its command is
-  registered.
+  (`menuFormats`: `target` built in, read by the target reader: live words (`selection` with what is selected now,
+  EC-13), named selections, the composed keywords by fuzzy match, two addresses to fill on an empty field; a text the
+  reader refuses, a broken query with its position, is `invalid` on its field for `run` and the sentence alike; a
+  query's language is its second control, shown only while the text reads as a query (EC-5), its value the qualified
+  text; a keyword, address or query that selects nothing is `notFound` (`not-found` for a host, a warning in the
+  sentence) naming where it looked; a query's completion is explained (its language, what it selects, where); a target
+  in two structures or more lists one row per structure, `@<ref>: <target>`, named as the scene's rows name them
+  ("1CBS", "1CBS (2)"); then each part's `menu.formats`) and the shown groups (`MenuGroups`, a lazy contribution after
+  every part's own: a group only while it holds `groupMin` commands at any depth, 3, the viewer's `menu.groupMin`, 0
+  all; made again on the next read after the commands change; a smaller group's commands browse as ungrouped ones; a
+  group with a shared argument always stays). Each menu holds its `groupMin` until `dispose`, the latest still held
+  applying. Its prefixes: the parts' `menu.prefixes(ctx)` then the host's, a char once (a later one
+  `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out), read again when a lazy part loads; a
+  command's own form by id, opaque (the viewer's view), found only while its command is registered.
 
 ### Generated
 
@@ -568,10 +568,11 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   run), never per change, and returns `undefined` when nothing it lists changed. Their groups join the parts'.
 - **The selection's**: `selection.set.chain.<auth id>` and `selection.set.entity.<id>` for the current structures, in
   Select › By chain, By entity; each runs `selection.set` with an expression of its chain or entity (an id a text would
-  misread, `AA` or `1`, selects what it names), `view` and `safe` as `selection.set`; made again when the ids or the
-  entities' descriptions change. They enter the conformance suite as any command. The Select group carries the mode as
-  its shared argument (`op`: Replace, Add, Subtract, Intersect; `@molstar/ui` commands §2.3): `selection.set` sits in
-  it, and a generated command passes the mode it is given to `selection.set`.
+  misread, `AA` or `1`, selects what it names), `view` and `safe` as `selection.set`, its `count` on its highlighted row
+  ("12 residues · 96 atoms", EC-13); made again when the ids or the entities' descriptions change. They enter the
+  conformance suite as any command. The Select group carries the mode as its shared argument (`op`: Replace, Add,
+  Subtract, Intersect; `@molstar/ui` commands §2.3): `selection.set` sits in it, and a generated command passes the mode
+  it is given to `selection.set`.
 - **The look's groups**: Preset (`structure.apply-preset`, `preset.save-current`, `preset.remove-saved`) and Styles
   (`representation.color-by`, `.color`, `.set-palette`, `.add-layer`), the families Scene's toolbar opens the menu at.
 
