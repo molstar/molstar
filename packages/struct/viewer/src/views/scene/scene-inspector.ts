@@ -10,6 +10,7 @@
 // kind's update command with the changed path; an edit in flight is never overwritten (EC-42); a new node, a new form.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { deepEqual, isPlainRecord } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -84,6 +85,25 @@ export function changedPath(a: unknown, b: unknown, prefix = ''): string | undef
   return changedPath(a[k], b[k], `${prefix}${prefix ? '.' : ''}${k}`) ?? `${prefix}${prefix ? '.' : ''}${k}`;
 }
 
+/**
+ * `next` with every part equal to `prev`'s kept as `prev`'s (structural sharing): the engine writes a node's params
+ * anew, and the form tells a row by its value's identity, so only the rows whose values changed render again.
+ */
+export function keepSame<T>(prev: unknown, next: T): T {
+  if (Object.is(prev, next)) return prev as T;
+  if (isPlainRecord(prev) && isPlainRecord(next)) {
+    const keys = Object.keys(next);
+    let same = keys.length === Object.keys(prev).length;
+    const out: Record<string, unknown> = {};
+    for (const k of keys) {
+      out[k] = keepSame(prev[k], next[k]);
+      if (out[k] !== prev[k]) same = false;
+    }
+    return (same ? prev : out) as T;
+  }
+  return (deepEqual(prev, next) ? prev : next) as T;
+}
+
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 /** The inspector of one node: what the view draws while that node is inspected. */
@@ -104,6 +124,8 @@ export class NodeInspector {
   /** The person is editing (the focus is in the form): a change from elsewhere waits (EC-42). */
   #editing = false;
   #pending = false;
+  /** The full form's values as last loaded or edited: an edit's path is found against them. */
+  #last: unknown;
   #disposed = false;
 
   constructor(
@@ -120,6 +142,7 @@ export class NodeInspector {
       this.#update && definition && params
         ? new ParamsFormModel(definition, params as never, { onChange: (next) => this.#edit(next) })
         : undefined;
+    this.#last = this.form?.values.value;
     const values = derive(this.#inspection, (i) => i.params as Values | undefined);
     this.type = derive(values, (v) => (v?.type as Mapped | undefined)?.name);
     this.theme = derive(values, (v) => (v?.colorTheme as Mapped | undefined)?.name);
@@ -203,7 +226,10 @@ export class NodeInspector {
   }
 
   #load(i: SceneInspection) {
-    if (i.params) this.form?.load(i.params as never);
+    if (i.params && this.form) {
+      this.form.load(keepSame(this.form.values.value, i.params) as never);
+      this.#last = this.form.values.value;
+    }
     this.quick?.load(this.#quickValues(i) as never);
   }
 
@@ -242,7 +268,8 @@ export class NodeInspector {
 
   /** The full form's edit: its changed path through the kind's update command. */
   #edit(next: unknown) {
-    const path = changedPath(this.#inspection.value.params, next);
+    const path = changedPath(this.#last, next);
+    this.#last = next;
     if (path)
       this.#run(
         path,

@@ -96,7 +96,10 @@ describe('the scene inspector', () => {
     const i = m.current.value!;
     i.setType('spacefill');
     await plugin.settle();
-    expect(ran.at(-1)).toEqual({ id: 'representation.update', args: { ref: id, path: 'type.name', value: 'spacefill' } });
+    expect(ran.at(-1)).toEqual({
+      id: 'representation.update',
+      args: { ref: id, path: 'type.name', value: 'spacefill' },
+    });
     expect(m.current.value).toBe(i);
     expect(i.type.value).toBe('spacefill');
     expect((i.form!.values.value.type as { name: string }).name).toBe('spacefill');
@@ -108,7 +111,10 @@ describe('the scene inspector', () => {
     const i = m.current.value!;
     i.quick!.setAt('opacity', 40);
     await plugin.settle();
-    expect(ran.at(-1)).toEqual({ id: 'representation.update', args: { ref: id, path: 'type.params.alpha', value: 0.4 } });
+    expect(ran.at(-1)).toEqual({
+      id: 'representation.update',
+      args: { ref: id, path: 'type.params.alpha', value: 0.4 },
+    });
     expect((plugin.models.inspected.value!.params as any).type.params.alpha).toBe(0.4);
   });
 
@@ -119,7 +125,10 @@ describe('the scene inspector', () => {
     const type = form.values.value.type as { name: string; params: Record<string, unknown> };
     form.setAt('type', { ...type, params: { ...type.params, alpha: 0.7 } });
     await plugin.settle();
-    expect(ran.at(-1)).toEqual({ id: 'representation.update', args: { ref: id, path: 'type.params.alpha', value: 0.7 } });
+    expect(ran.at(-1)).toEqual({
+      id: 'representation.update',
+      args: { ref: id, path: 'type.params.alpha', value: 0.7 },
+    });
   });
 
   it('EC-42: a change from elsewhere waits while the person edits, then lands', async () => {
@@ -144,7 +153,10 @@ describe('the scene inspector', () => {
     expect(i.swatches.value.find((s) => s.value === 'chain-id')!.colors.length).toBeGreaterThan(0);
     i.setTheme('uniform');
     await plugin.settle();
-    expect(ran.at(-1)).toEqual({ id: 'representation.update', args: { ref: id, path: 'colorTheme.name', value: 'uniform' } });
+    expect(ran.at(-1)).toEqual({
+      id: 'representation.update',
+      args: { ref: id, path: 'colorTheme.name', value: 'uniform' },
+    });
     expect(i.theme.value).toBe('uniform');
   });
 
