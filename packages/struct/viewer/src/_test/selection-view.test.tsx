@@ -356,16 +356,48 @@ describe('the Selection panel (F-SEL-11)', () => {
   it('the summary menu (…): its rows; Save as… opens the name row', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
     await open();
-    button(panel().querySelector('[data-selection-summary]')!, 'More').click();
+    const more = button(panel().querySelector('[data-selection-summary]')!, 'More');
+    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    more.click();
     flush();
     expect(menuRows().map((r) => r.textContent?.trim())).toEqual(
-      expect.arrayContaining(['Previous selection', 'Named selections', 'Save as…', 'Invert', 'Around']),
+      expect.arrayContaining(['Previous selection', 'Named selections', 'Save as…', 'Subtract from every component']),
     );
+    expect(menuRows().some((r) => r.textContent?.includes('Invert'))).toBe(false);
     menuRows()
       .find((r) => r.textContent?.includes('Save as'))!
       .click();
     await settle();
     expect(button(panel(), 'Save')).toBeDefined();
+  });
+
+  it('the summary’s row: Select all, Invert, Expand to, Around as buttons; the menus open their choices', async () => {
+    await open();
+    const row = () => panel().querySelector<HTMLElement>('[data-selection-summary] [role="toolbar"]')!;
+    expect(row().getAttribute('aria-label')).toBe('Selection actions');
+    expect(buttons(row()).map((b) => b.textContent?.trim())).toEqual(['Select all', 'Invert', 'Expand to', 'Around']);
+    // nothing selected: the two that need a selection greyed with the reason
+    expect(buttons(row()).map((b) => b.disabled)).toEqual([false, false, true, true]);
+    expect(button(row(), 'Around').dataset.tip).toBe('Select something first');
+    button(row(), 'Select all').click();
+    await settle();
+    expect(ran.some((r) => r.id === 'selection.all')).toBe(true);
+    expect(buttons(row()).map((b) => b.disabled)).toEqual([false, false, false, false]);
+    const around = button(row(), 'Around');
+    expect(around.getAttribute('aria-haspopup')).toBe('menu');
+    around.click();
+    flush();
+    expect(menuRows().map((r) => r.textContent?.trim())).toEqual(['Within 3 Å', 'Within 5 Å', 'Within 8 Å']);
+    closeMenus();
+    await plugin.api.selection.set({ target: 'ligand' });
+    await settle();
+    button(row(), 'Expand to').click();
+    flush();
+    menuRows()
+      .find((r) => r.textContent?.includes('Whole chains'))!
+      .click();
+    await settle();
+    expect(ran.filter((r) => r.id === 'selection.expand').map((r) => r.args)).toEqual([{ by: 'chain' }]);
   });
 });
 

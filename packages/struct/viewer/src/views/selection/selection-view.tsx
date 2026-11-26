@@ -13,7 +13,7 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
@@ -47,17 +47,67 @@ export const SelectionId = 'core.tab.selection';
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
+/** A menu opened under the button pressed (its items read at the press). */
+function openMenuAt(e: MouseEvent, items: ContextMenuItem[]) {
+  const el = e.currentTarget as HTMLElement;
+  const r = el.getBoundingClientRect();
+  openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, { x: r.left, y: r.bottom }, items);
+}
+
+/** A button that opens a menu (`aria-haspopup`: the layout check opens it too). */
+function menuTrigger(button: Child): HTMLElement {
+  const el = button as HTMLElement;
+  el.setAttribute('aria-haspopup', 'menu');
+  return el;
+}
+
+/**
+ * The summary's row (viewer › Selection › Panel): Select all, Invert, Expand to ▾, Around ▾, each a button; the two
+ * that need a selection greyed with the reason while nothing is selected.
+ */
+function SummaryActions(props: { model: SelectionPanelModel }) {
+  const { model } = props;
+  return (
+    <ViewToolbar label="Selection actions">
+      {model.actions().map((item) => {
+        const needs = item.items !== undefined;
+        const press = (e: MouseEvent) => {
+          const now = model.actions().find((i) => i.id === item.id)!;
+          if (now.disabled) return;
+          if (now.items) openMenuAt(e, [...now.items]);
+          else now.run();
+        };
+        const button = (
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={needs ? derive(model.needsSelection, (r) => r !== undefined) : undefined}
+            title={needs ? model.needsSelection : undefined}
+            onClick={press}
+          >
+            {item.label}
+            {needs ? <Icon name="chevron-down" /> : null}
+          </Button>
+        );
+        return needs ? menuTrigger(button) : button;
+      })}
+    </ViewToolbar>
+  );
+}
+
 /** The summary block: the count, a line per structure, Focus, Clear and the menu (…); empty, the hint by mode. */
 function Summary(props: { model: SelectionPanelModel }) {
   const { model } = props;
-  const openMenu = (e: MouseEvent) => {
-    const el = e.currentTarget as HTMLElement;
-    const r = el.getBoundingClientRect();
-    openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, { x: r.left, y: r.bottom }, model.menu());
-  };
-  const menuButton = (
-    <Button variant="ghost" size="xs" icon={<Icon name="ellipsis" />} title="More" onClick={openMenu} />
-  );
+  const menuButton = () =>
+    menuTrigger(
+      <Button
+        variant="ghost"
+        size="xs"
+        icon={<Icon name="ellipsis" />}
+        title="More"
+        onClick={(e) => openMenuAt(e, model.menu())}
+      />,
+    );
   return (
     <div data-selection-summary="">
       <Show when={model.hint}>
@@ -73,7 +123,7 @@ function Summary(props: { model: SelectionPanelModel }) {
                   Switch to Select
                 </Button>
               ) : (
-                menuButton
+                menuButton()
               )
             }
           >
@@ -95,7 +145,7 @@ function Summary(props: { model: SelectionPanelModel }) {
                   <Button variant="ghost" size="xs" rowState onClick={() => void model.clear()}>
                     Clear
                   </Button>
-                  {menuButton}
+                  {menuButton()}
                 </>
               }
             />
@@ -106,6 +156,7 @@ function Summary(props: { model: SelectionPanelModel }) {
           </div>
         )}
       </Show>
+      <SummaryActions model={model} />
       <Show when={model.saving}>
         {(name) => (
           <ViewToolbar label="Save the selection">

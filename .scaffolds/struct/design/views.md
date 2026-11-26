@@ -434,7 +434,9 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
   structure (the first three named, the rest counted; `viewerSpec.selection.summary.namedStructures`), Focus and Clear. Its menu
   (…) holds the history ("Previous selection", the earlier ones by summary: `selection.previous`, `selection.restore
   { index }`), the named selections (Apply, Save as…, Remove; saving under a name already used replaces it, a commit
-  Undo takes back) and Invert, Expand, Around: kept out of the panel's body, so the body stays the actions. Named
+  Undo takes back) and Subtract from every component; the common actions (Select all, Invert, Expand to, Around) are
+  a row of buttons under the summary (SELECTION-2, 2026-11-26: the "…" carried too much), so the body stays the
+  sections. Named
   selections are offered in three places: this menu, the target field's completions and the command menu's Select
   group. Empty: the hint by mode, in Interact mode "Clicks on the canvas focus now. Switch to Select to pick atoms and
   residues, or pick residues in the sequence." with **Select on the canvas** (switches the mode), in Select mode one

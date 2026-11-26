@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Selection panel's state, with no DOM (viewer › Selection): the summary and its menu (history, named selections,
-// Invert, Expand, Around), the empty hint by mode, and the action sections in order, each with its form, its one Apply
-// (its command on the selection) and why it is greyed. Every action is a command run as the person's; the view only
-// draws this.
+// The Selection panel's state, with no DOM (viewer › Selection): the summary, its row (Select all, Invert, Expand,
+// Around) and its menu (history, named selections, Save as), the empty hint by mode, and the action sections in order,
+// each with its form, its one Apply (its command on the selection) and why it is greyed. Every action is a command run
+// as the person's; the view only draws this.
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
@@ -307,6 +307,7 @@ export class SelectionPanelModel {
       return `Pick ${more} more ${atoms ? 'atom' : 'part'}${more === 1 ? '' : 's'}`;
     });
     const empty = derive(selection.summary, (s) => s.count.atoms === 0);
+    this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));
     // every structure loaded (`scene.current` narrows to the selection's while there is one)
     const loaded = derive(scene.roots, (roots) => roots.filter((n) => n.kind === 'structure').map((n) => n.id));
     const has = (id: string) => plugin.commands.get(id) !== undefined;
@@ -467,7 +468,61 @@ export class SelectionPanelModel {
     return r;
   }
 
-  /** The summary's menu (…): the history, named selections, Invert, Expand, Around (viewer › Selection). */
+  /** Why an action on the selection is greyed: nothing selected (the summary's row, its menu). */
+  readonly needsSelection: ReadonlyState<string | undefined>;
+
+  /**
+   * The summary's row (viewer › Selection › Panel): the common actions on the selection, each a button; Expand to and
+   * Around open their choices. Select all and Invert run with nothing selected; the others are greyed with the reason.
+   */
+  actions(): ContextMenuItem[] {
+    const empty = this.#host.plugin.models.selection.summary.value.count.atoms === 0;
+    const off = empty ? { disabled: Empty } : {};
+    const run =
+      (id: string, args: object = {}) =>
+      () =>
+        void this.#run(id, args);
+    return [
+      { id: 'all', label: 'Select all', icon: 'scan', run: run('selection.all') },
+      { id: 'invert', label: 'Invert', icon: 'squares-exclude', run: run('selection.invert') },
+      {
+        id: 'expand',
+        label: 'Expand to',
+        icon: 'maximize',
+        ...off,
+        items: (
+          [
+            ['residue', 'residues'],
+            ['chain', 'chains'],
+            ['entity', 'entities'],
+            ['structure', 'structures'],
+          ] as const satisfies readonly (readonly [Granularity, string])[]
+        ).map(([by, words]) => ({
+          id: by,
+          label: `Whole ${words}`,
+          run: run('selection.expand', { by }),
+        })),
+        run() {},
+      },
+      {
+        id: 'around',
+        label: 'Around',
+        icon: 'locate',
+        ...off,
+        items: [3, 5, 8].map((radius) => ({
+          id: `r${radius}`,
+          label: `Within ${radius} Å`,
+          run: run('selection.around', { radius }),
+        })),
+        run() {},
+      },
+    ];
+  }
+
+  /**
+   * The summary's menu (…, viewer › Selection › Panel): what is kept rather than done: the history, the named
+   * selections, Save as…; then Subtract from every component (it edits the components, not the selection).
+   */
   menu(): ContextMenuItem[] {
     const s = this.#host.plugin.models.selection;
     const empty = s.summary.value.count.atoms === 0;
@@ -522,43 +577,12 @@ export class SelectionPanelModel {
         run: () => this.saving.set(this.summary.value.label),
       },
       {
-        id: 'all',
-        label: 'Select all',
-        icon: 'scan',
-        separated: true,
-        run: run('selection.all'),
-      },
-      { id: 'invert', label: 'Invert', icon: 'squares-exclude', run: run('selection.invert') },
-      {
         id: 'subtract',
         label: 'Subtract from every component',
         icon: 'squares-subtract',
+        separated: true,
         ...off(empty && Empty),
         run: () => void this.subtractFromComponents(),
-      },
-      {
-        id: 'expand',
-        label: 'Expand to',
-        icon: 'maximize',
-        ...off(empty && Empty),
-        items: (['residue', 'chain', 'entity', 'structure'] as Granularity[]).map((by) => ({
-          id: by,
-          label: `Whole ${by}s`,
-          run: run('selection.expand', { by }),
-        })),
-        run() {},
-      },
-      {
-        id: 'around',
-        label: 'Around',
-        icon: 'locate',
-        ...off(empty && Empty),
-        items: [3, 5, 8].map((radius) => ({
-          id: `r${radius}`,
-          label: `Within ${radius} Å`,
-          run: run('selection.around', { radius }),
-        })),
-        run() {},
       },
     ];
   }

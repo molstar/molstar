@@ -79,7 +79,7 @@ describe('the summary (F-SEL-11)', () => {
     expect(model.summary.value.lines).toEqual([expect.stringMatching(/ · 8 residues$/)]);
   });
 
-  it('its menu: the history, named selections, Invert, Expand, Around; each row its command', async () => {
+  it('its menu: what is kept (the history, named selections, Save as…), then Subtract; each row its command', async () => {
     await plugin.api.selection.set({ target: 'A:10-17' });
     await plugin.api.selection.set({ target: 'ligand' });
     await plugin.api.selection.saveNamed({ name: 'Retinoic acid' });
@@ -89,12 +89,9 @@ describe('the summary (F-SEL-11)', () => {
       'History',
       'Named selections',
       'Save as…',
-      'Select all',
-      'Invert',
       'Subtract from every component',
-      'Expand to',
-      'Around',
     ]);
+    expect(menu[4].separated).toBe(true);
     expect(menu[1].items?.[0].label).toBe('8 residues');
     menu[1].items![0].run();
     await plugin.settle();
@@ -103,8 +100,32 @@ describe('the summary (F-SEL-11)', () => {
     const named = menu[2].items!.find((i) => i.label === 'Retinoic acid')!;
     expect(named).toBeDefined();
     expect(named.items?.map((i) => i.label)).toEqual(['Apply', 'Remove']);
-    menu[8].items![0].run();
+    await plugin.settle();
+  });
+
+  it('its row: Select all, Invert, Expand to, Around, each its command; the last two need a selection', async () => {
+    expect(model.actions().map((i) => [i.label, i.disabled])).toEqual([
+      ['Select all', undefined],
+      ['Invert', undefined],
+      ['Expand to', 'Select something first'],
+      ['Around', 'Select something first'],
+    ]);
+    expect(model.needsSelection.value).toBe('Select something first');
+    await plugin.api.selection.set({ target: 'ligand' });
+    expect(model.needsSelection.value).toBeUndefined();
+    const row = model.actions();
+    expect(row.every((i) => i.disabled === undefined)).toBe(true);
+    expect(row[2].items?.map((i) => i.label)).toEqual([
+      'Whole residues',
+      'Whole chains',
+      'Whole entities',
+      'Whole structures',
+    ]);
+    row[3].items![0].run();
     expect(runs.at(-1)).toEqual({ id: 'selection.around', args: { radius: 3 } });
+    await plugin.settle();
+    row[1].run();
+    expect(runs.at(-1)).toEqual({ id: 'selection.invert', args: {} });
     await plugin.settle();
   });
 

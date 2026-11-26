@@ -389,12 +389,16 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 
 - **The summary** (F-SEL-11): the count in Mol\* words ("8 residues", `models.selection.summary`), a line per structure
   ("1CBS · 8 residues"), the first `viewerSpec.selection.summary.namedStructures` (3) named, "and N more structures"
-  (EC-72); Focus (`focus.set` of the selection), Clear, and its menu (…): Previous selection, History
-  (`selection.restore { index }`), Named selections (each Apply, Remove), Save as… (a name row: `selection.save-named`,
-  the summary as the name to type over), Select all, Invert, Subtract from every component (v5's: `component.modify` of
-  each component of its structures, one group, one step), Expand to (residue, chain, entity, structure), Around (3, 5, 8
-  Å). Why in a menu: the body stays the actions. v5's Set/Add/Remove/Intersect by query and its residue-list helper are
-  the command menu's Select group (its shared mode, a query or an address list in the target field).
+  (EC-72); Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with a selection or without, **its
+  row** (a toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain, entity, structure), Around ▾
+  (3, 5, 8 Å), each a button, the two menus greyed with "Select something first" while nothing is selected. The menu (…)
+  holds what is kept rather than done: Previous selection, History (`selection.restore { index }`), Named selections
+  (each Apply, Remove), Save as… (a name row: `selection.save-named`, the summary as the name to type over); then,
+  apart, Subtract from every component (v5's: `component.modify` of each component of its structures, one group, one
+  step; in the menu because it edits the components, not the selection). Why a row: the common actions seen, not found
+  behind one button (the author: the "…" "carries quite a lot of weight"); the body stays the sections. v5's
+  Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's Select group (its shared mode, a
+  query or an address list in the target field).
 - **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Switch to Select**
   (`selection.set-mode`; named for what happens next, Visual language › Words), Select "Click atoms or residues, or type
   a target (⌘K)." with the menu.
