@@ -111,3 +111,5 @@ measured by subpath entry (G-6); the viewer's own bound is set by SHELL's first 
 - 2026-11-26, the focus surroundings (the author: "it should be a configurable optional behavior again"): the
   plugin's focus feature composes the surroundings as an optional behavior (default spec on, minimal off, its v5
   params as settings), its cells transient; the plugin spec's "the view's" line amended (FOCUS, fix round item 8).
+- 2026-11-26, press targets (the author: "keep 16px: this ui could be more dense from time to time imo"): L7 stays at
+  16 px; density is welcome where it helps (a dense layout is a choice, not a fault the check flags).
