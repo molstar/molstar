@@ -115,7 +115,7 @@ export class FakeStructPlugin {
     selection: ReadonlyState<SelectionSummary> & { history: ReadonlyState<readonly SelectionSummary[]> };
     focus: ReadonlyState<Target | undefined>;
     hover: ReadonlyState<{ surface: string; label: string; target?: Target } | undefined>;
-    /** The tree's picked row: the real plugin's `models.inspected` (its node, params and definition). */
+    /** The tree's picked row: in the real viewer the Scene view's own state (`SceneTreeModel.picked`), no model. */
     picked: ReadonlyState<string | undefined>;
     /** Every run, newest last: what a mock shows in its "ran" strip. */
     runs: ReadonlyState<readonly CommandRun[]>;
@@ -173,8 +173,8 @@ export class FakeStructPlugin {
       this.#update(a.node, { visible: a.visible });
       return ok();
     });
-    // the tree's picked row: the real `scene.inspect { node }` (`models.inspected`); the mocks not moved yet still run
-    // the fake's old `scene.pick { node }`
+    // the tree's picked row, the view's state in the real viewer (no command): the mocks run the fake's
+    // `scene.inspect { node }` or its old `scene.pick { node }`
     const pick = (a: { node?: string | null }) => {
       this.#picked.set(a.node ?? undefined);
       return ok();

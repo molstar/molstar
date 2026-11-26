@@ -9,10 +9,10 @@ import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
-import { defaultPlugin, load1cbs } from './fixture.js';
+import { crowdedCif, defaultPlugin, load1cbs } from './fixture.js';
 
 // Scene's tree model (viewer › Scene › Tree), headless: no DOM, a real plugin. F-SCENE-1 (the tree), F-SCENE-2 (eyes),
-// F-SCENE-3 (lazy Entities, EC-36), F-SCENE-4 (search), F-SCENE-6 (the picked row: `scene.inspect`), F-COMP-* (rename,
+// F-SCENE-3 (lazy Entities, EC-36), F-SCENE-4 (search), F-SCENE-6 (the picked row: the view's state), F-COMP-* (rename,
 // remove), EC-32 (same names), EC-35 (the crowded case: 2,000 chains).
 
 let plugin: StructPlugin;
@@ -29,7 +29,6 @@ afterEach(async () => {
   model?.dispose();
   model = undefined;
   ran = [];
-  await plugin.commands.run('scene.inspect', { node: null });
   await plugin.commands.run('session.clear', { confirm: true });
   await plugin.settle();
 });
@@ -98,7 +97,7 @@ describe('the scene tree', () => {
     expect(kinds[0].kind).toBe('entity');
   });
 
-  it('F-SCENE-6: a click inspects the node (`scene.inspect`); the picked row follows', async () => {
+  it("F-SCENE-6: a click picks the node, the view's own state (no command, no step); Escape unpicks", async () => {
     const m = make();
     await load1cbs(plugin);
     await tick();
@@ -106,9 +105,11 @@ describe('the scene tree', () => {
     const steps = plugin.models.history.steps.value.length;
     m.pick(repr);
     await tick();
-    expect(ran.at(-1)).toEqual({ id: 'scene.inspect', args: { node: repr.id } });
+    expect(ran).toEqual([]);
     expect(m.picked.value).toBe(repr.id);
     expect(plugin.models.history.steps.value.length).toBe(steps);
+    m.unpick();
+    expect(m.picked.value).toBeUndefined();
   });
 
   it('F-SCENE-2: the eye of a node and of Components runs scene.set-visibility', async () => {
@@ -168,8 +169,10 @@ describe('the scene tree', () => {
     await load1cbs(plugin);
     await tick();
     const comp = m.rows.value.find((r) => r.kind === 'component')!;
-    expect(m.menu(comp).map((i) => i.id)).toEqual(['focus', 'rename', 'remove']);
-    m.menu(comp)[1].run();
+    expect(m.menu(comp).map((i) => i.id)).toEqual(['focus', 'select', 'rename', 'remove']);
+    m.menu(comp)
+      .find((i) => i.id === 'rename')!
+      .run();
     expect(m.renaming.value).toBe(comp.id);
     await m.rename(comp.id!, 'Protein');
     await tick();
@@ -177,7 +180,7 @@ describe('the scene tree', () => {
     expect(m.label(comp).value).toBe('Protein');
     const structure = m.rows.value[0];
     const menu = m.menu(structure);
-    expect(menu.map((i) => i.id)).toEqual(['preset', 'focus', 'reset-transform', 'remove']);
+    expect(menu.map((i) => i.id)).toEqual(['preset', 'focus', 'select', 'reset-transform', 'remove']);
     expect(menu[0].items!.length).toBeGreaterThan(0);
     menu.at(-1)!.run();
     await tick();
@@ -213,37 +216,97 @@ describe('the scene tree', () => {
     expect(m.rows.value.filter((x) => x.kind === 'chain').length).toBe(2000);
     expect(m.rows.value.some((x) => x.type === 'show-all')).toBe(false);
   });
-});
 
-/** An mmCIF of one entity in `n` chains, an atom each (the crowded case's shape, small). */
-function crowdedCif(n: number) {
-  const lines = [
-    'data_CROWD',
-    '_entry.id CROWD',
-    'loop_',
-    '_entity.id',
-    '_entity.type',
-    '_entity.pdbx_description',
-    "1 polymer 'capsid protein'",
-    'loop_',
-    '_atom_site.group_PDB',
-    '_atom_site.id',
-    '_atom_site.type_symbol',
-    '_atom_site.label_atom_id',
-    '_atom_site.label_comp_id',
-    '_atom_site.label_asym_id',
-    '_atom_site.label_entity_id',
-    '_atom_site.label_seq_id',
-    '_atom_site.Cartn_x',
-    '_atom_site.Cartn_y',
-    '_atom_site.Cartn_z',
-    '_atom_site.auth_asym_id',
-    '_atom_site.auth_seq_id',
-    '_atom_site.pdbx_PDB_model_num',
-  ];
-  for (let i = 0; i < n; i++) {
-    const chain = `C${i}`;
-    lines.push(`ATOM ${i + 1} C CA ALA ${chain} 1 1 ${i % 50}.0 ${Math.floor(i / 50)}.0 0.0 ${chain} 1 1`);
-  }
-  return `${lines.join('\n')}\n`;
-}
+  it('EC-37: the picked node goes, the pick goes with it', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const repr = m.rows.value.find((r) => r.kind === 'representation')!;
+    m.pick(repr);
+    await plugin.commands.run('representation.remove', { ref: repr.id });
+    await tick();
+    expect(m.picked.value).toBeUndefined();
+  });
+
+  it("a double-click (activate) runs focus.set on the row's target; the menu has Select (selection.set)", async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const comp = m.rows.value.find((r) => r.kind === 'component')!;
+    m.activate(comp);
+    expect(ran.at(-1)).toEqual({ id: 'focus.set', args: { target: `@${comp.id}` } });
+    m.menu(comp)
+      .find((i) => i.id === 'select')!
+      .run();
+    expect(ran.at(-1)).toEqual({ id: 'selection.set', args: { target: `@${comp.id}` } });
+    // "…" is decided by the kind, the same answer as the menu (without making it)
+    for (const r of m.rows.value) expect(m.hasMenu(r)).toBe(m.menu(r).length > 0);
+  });
+
+  it('Preset and Styles act on the picked structure, or all when none is picked', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    expect(m.familyTarget()).toBeUndefined();
+    const repr = m.rows.value.find((r) => r.kind === 'representation')!;
+    m.pick(repr);
+    expect(m.familyTarget()).toBe(`@${m.rows.value[0].id}`);
+  });
+
+  it("L2: a representation's icon follows its type", async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const repr = m.rows.value.find((r) => r.kind === 'representation' && m.icon(r).value === 'cartoon')!;
+    const icon = m.icon(repr);
+    await plugin.commands.run('representation.update', { ref: repr.id, path: 'type.name', value: 'ball-and-stick' });
+    await tick();
+    expect(icon.value).toBe('ball-and-stick');
+  });
+
+  it('EC-33: same labels, the menus act by ref', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const comps = m.rows.value.filter((r) => r.kind === 'component');
+    for (const c of comps) await plugin.commands.run('component.rename', { ref: c.id, label: 'Same' });
+    await tick();
+    const removes = comps.map((c) => {
+      m.menu(c)
+        .find((i) => i.id === 'remove')!
+        .run();
+      return ran.at(-1)!.args;
+    });
+    expect(removes).toEqual(comps.map((c) => ({ ref: c.id })));
+  });
+
+  it('EC-35: Show all stays open after a search', async () => {
+    const m = make(2);
+    await load1cbs(plugin);
+    await tick();
+    const more = m.rows.value.find((x) => x.type === 'show-all');
+    if (!more) return expect(m.rows.value.filter((r) => r.kind === 'component').length).toBeLessThanOrEqual(2);
+    m.pick(more);
+    const shown = m.rows.value.length;
+    m.search('x');
+    m.closeSearch();
+    expect(m.rows.value.length).toBe(shown);
+    expect(m.rows.value.some((x) => x.type === 'show-all')).toBe(false);
+  });
+
+  it('an entity row: its node and eye, read from its list (no scene model node)', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    m.setOpen(m.rows.value.find((r) => r.group === 'entities')!, true);
+    await tick();
+    const entity = m.rows.value.find((r) => r.kind === 'entity')!;
+    expect(m.node(entity.id!).value?.kind).toBe('entity');
+    expect(m.visible(entity)!.value).toBe(true);
+    m.toggleVisible(entity);
+    expect(ran.at(-1)).toMatchObject({
+      id: 'contents.set-visibility',
+      args: { target: `@${entity.id}`, visible: false },
+    });
+  });
+});

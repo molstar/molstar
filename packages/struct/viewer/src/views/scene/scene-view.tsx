@@ -28,62 +28,15 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
-import { LookParams, type LookValues, type SceneNode } from '@molstar/struct-plugin';
+import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
-import { type SceneRow, SceneTreeModel } from './scene-tree.js';
+import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
 /** The inspector's height (px): fixed, so the tree above keeps its place as rows are picked. */
 export const InspectorHeightPx = 320;
-
-const GroupIcons: Record<string, IconName> = {
-  trajectory: 'trajectory',
-  entities: 'list',
-  sequence: 'sequence',
-  components: 'layers',
-  other: 'folder-open',
-  volumes: 'volume',
-  particles: 'hexagon',
-  shapes: 'shapes',
-  measurements: 'ruler',
-};
-
-/** A row's kind icon (a representation's by its type, read from its label). */
-function nodeIcon(n: SceneNode | undefined): IconName {
-  switch (n?.kind) {
-    case 'structure':
-      return 'structure';
-    case 'component':
-      return 'box';
-    case 'representation': {
-      const l = n.label.toLowerCase();
-      return l.includes('cartoon')
-        ? 'cartoon'
-        : l.includes('ball')
-          ? 'ball-and-stick'
-          : l.includes('spacefill')
-            ? 'spacefill'
-            : l.includes('surface')
-              ? 'surface'
-              : 'shapes';
-    }
-    case 'entity':
-      return 'pick-entity';
-    case 'chain':
-      return 'pick-chain';
-    case 'volume':
-    case 'volume-representation':
-      return 'volume';
-    case 'measurement':
-      return 'measure-distance';
-    case 'shape':
-      return 'shapes';
-    default:
-      return 'box';
-  }
-}
 
 /** A type's icon on the strip. */
 const TypeIcons: Record<string, IconName> = {
@@ -102,7 +55,7 @@ const Providers: Readonly<Record<string, string>> = {
 };
 
 /** The eye: a ghost button that shows its state; a hidden one stays (a row state, not a hover). */
-function Eye(props: { visible: ReadonlyState<boolean>; label: string; onClick(): void }) {
+function Eye(props: { visible: ReadonlyState<boolean>; label: ReadonlyState<string> | string; onClick(): void }) {
   return (
     <Button
       variant="ghost"
@@ -132,7 +85,6 @@ function Mark(props: { icon: IconName; tip: string }) {
   );
 }
 
-/** The menu at a point, over the viewer's root (the row's "…" and its right-click). */
 /** Where each tree's last menu opened: its row (a rename from it opens over that row). */
 const MenuRows = new WeakMap<SceneTreeModel, HTMLElement>();
 
@@ -144,7 +96,16 @@ function menuAt(model: SceneTreeModel, row: SceneRow, anchor: HTMLElement, at: {
   openContextMenu(anchor.closest<HTMLElement>('.msui-root') ?? document.body, at, items);
 }
 
-/** What a row shows: its icon, label, facts, the marks, the eye and "…"; the pointer over it lights its target. */
+/** An icon that follows its name (a representation's after a type change). */
+function LiveIcon(props: { name: ReadonlyState<string> }) {
+  return (
+    <For each={derive(props.name, (n) => [n])} by={(n) => n}>
+      {(n) => <Icon name={n as IconName} />}
+    </For>
+  );
+}
+
+/** What a row shows: its icon, label, facts, the marks, the eye and "…" (its key marked for the one pointer listener). */
 function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   if (row.type === 'loading') return { icon: 'loader-circle', label: 'Loading…', busy: true };
   if (row.type === 'show-all') return { label: model.label(row) };
@@ -153,29 +114,22 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   const label = model.label(row);
   const pending = node ? derive(node, (n) => n?.state === 'pending') : undefined;
   const own = model.ownLook(row);
-  const hasMenu = row.type === 'node' && model.menu(row).length > 0;
   const trailing = (
-    <span
-      style="display: contents;"
-      ref={(el: HTMLElement) =>
-        queueMicrotask(() => {
-          // the row is the tree's element: its hover is the row's target on the scene's surface
-          const item = el.closest<HTMLElement>('[role="treeitem"]');
-          item?.addEventListener('pointerenter', () => model.hover(row));
-          item?.addEventListener('pointerleave', () => model.hover(undefined));
-        })
-      }
-    >
+    <span style="display: contents;" data-scene-key={row.key}>
       {pending ? <Show when={pending}>{() => <Mark icon="loader-circle" tip="Loading" />}</Show> : null}
       <Show when={own}>{() => <Mark icon="palette" tip="Has its own look" />}</Show>
       {visible ? (
-        <Eye visible={visible} label={`Show or hide ${label.value}`} onClick={() => model.toggleVisible(row)} />
+        <Eye
+          visible={visible}
+          label={derive(label, (l) => `Show or hide ${l}`)}
+          onClick={() => model.toggleVisible(row)}
+        />
       ) : null}
-      {hasMenu ? (
+      {model.hasMenu(row) ? (
         <Button
           variant="ghost"
           size="xs"
-          title={`More for ${label.value}`}
+          title={derive(label, (l) => `More for ${l}`)}
           icon={<Icon name="ellipsis" />}
           onClick={(e: MouseEvent) => {
             e.stopPropagation();
@@ -188,7 +142,7 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
     </span>
   );
   return {
-    icon: row.type === 'node' ? nodeIcon(node?.value) : GroupIcons[row.group ?? row.section ?? ''],
+    icon: <LiveIcon name={model.icon(row)} />,
     label,
     description: model.facts(row),
     muted: visible ? derive(visible, (v) => !v) : undefined,
@@ -236,8 +190,43 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       render={(r) => rowView(model, r)}
     />
   );
+  // one pointer listener for the whole window of rows: the row under the pointer lights its target (no listener a row)
+  let hovered: string | undefined;
+  const over = (e: PointerEvent) => {
+    const item = (e.target as HTMLElement).closest?.('[role="treeitem"]');
+    const key = item?.querySelector<HTMLElement>('[data-scene-key]')?.dataset.sceneKey;
+    if (key === hovered) return;
+    hovered = key;
+    model.hover(key === undefined ? undefined : model.rowOf(key));
+  };
+  const leave = () => {
+    if (hovered === undefined) return;
+    hovered = undefined;
+    model.hover(undefined);
+  };
+  // the keys of the tree (viewer › Scene › Tree): Escape unpicks, F2 renames the picked component
+  const keys = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest?.('input, textarea')) return;
+    if (e.key === 'Escape' && model.picked.value !== undefined) {
+      model.unpick();
+      e.stopPropagation();
+    } else if (e.key === 'F2') {
+      const id = model.picked.value;
+      if (!id || model.node(id).value?.kind !== 'component') return;
+      e.preventDefault();
+      const row = host.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]');
+      if (row) MenuRows.set(model, row);
+      model.renaming.set(id);
+    }
+  };
   return (
-    <div style="flex: 1; min-height: 0; display: flex; flex-direction: column;" ref={(el: HTMLElement) => (host = el)}>
+    <div
+      style="flex: 1; min-height: 0; display: flex; flex-direction: column;"
+      ref={(el: HTMLElement) => (host = el)}
+      onPointerOver={over}
+      onPointerLeave={leave}
+      onKeyDown={keys}
+    >
       <Show when={derive(model.empty, (e) => e ?? 'tree')}>
         {(what) =>
           what === 'tree' ? (
@@ -273,8 +262,14 @@ function ComponentOptions(props: { ctx: StructViewContext; anchor: HTMLElement; 
     onChange: (next, changed) =>
       void ctx.viewer.run('look.set', { values: { [changed]: (next as Record<string, unknown>)[changed] } }),
   });
-  // the look as it is now (the defaults until read)
-  void ctx.plugin.api.look?.get().then((r) => r.ok && r.value && form.load(r.value as LookValues as never));
+  // the look as it is now (the defaults until read), and again after any other run while open (an undo)
+  const read = () =>
+    void ctx.plugin.api.look?.get().then((r) => r.ok && r.value && form.load(r.value as LookValues as never));
+  read();
+  const sub = ctx.plugin.events.command.subscribe((e) => {
+    if (e.id !== 'look.get') read();
+  });
+  onCleanup(() => sub.unsubscribe());
   return (
     <Popover
       anchor={props.anchor}
@@ -292,7 +287,11 @@ function SceneToolbar(props: { model: SceneTreeModel; ctx: StructViewContext }) 
   const { model, ctx } = props;
   const options = new State<HTMLElement | undefined>(undefined);
   // the command menu at a family's group (MENU's `view.open` of the menu with its group)
-  const menu = (group: string) => void ctx.viewer.run('view.open', { view: 'commands', context: { group } });
+  // the picked structure, or all when none is picked (viewer › Scene › Toolbar)
+  const menu = (group: string) => {
+    const target = model.familyTarget();
+    void ctx.viewer.run('view.open', { view: 'commands', context: target ? { group, target } : { group } });
+  };
   return (
     <>
       <Show
@@ -375,7 +374,12 @@ function StructureFacts(props: { ctx: StructViewContext; id: string }) {
 }
 
 /** One node's inspector: the header, facts, the quick section, the full form, contributed sections. */
-function NodeView(props: { i: NodeInspector; ctx: StructViewContext; editors: ParamsEditors }) {
+function NodeView(props: {
+  i: NodeInspector;
+  ctx: StructViewContext;
+  editors: ParamsEditors;
+  elsewhere: (node: string) => (path: string, param: PD.Any) => (() => void) | undefined;
+}) {
   const { i, ctx } = props;
   const node = i.node;
   const n0 = node.value;
@@ -391,7 +395,7 @@ function NodeView(props: { i: NodeInspector; ctx: StructViewContext; editors: Pa
   const sectionCtx: ShellViewContext = Object.assign(Object.create(ctx) as ShellViewContext, { subject: node });
   const header = (
     <ViewRow
-      icon={nodeIcon(n0)}
+      icon={<LiveIcon name={derive(node, nodeIcon)} />}
       label={title}
       description={i.kind}
       trailing={
@@ -408,32 +412,81 @@ function NodeView(props: { i: NodeInspector; ctx: StructViewContext; editors: Pa
               }}
             />
           ) : null}
-          {n0.kind === 'entity' || n0.kind === 'chain' ? null : (
-            <Eye visible={derive(node, (n) => n.visible)} label="Show or hide" onClick={() => i.toggleVisible()} />
-          )}
+          <Eye visible={derive(node, (n) => n.visible)} label="Show or hide" onClick={() => i.toggleVisible()} />
         </>
       }
     />
   );
-  const full = (
+  const quick = i.types.length ? (
+    <ViewStack gap="blocks">
+      <div class="msui-block" style="display: grid;">
+        <Segmented
+          label="Type"
+          valueLabel={typeLabel}
+          options={i.types.map((t) => ({ value: t.value, label: t.label, icon: TypeIcons[t.value] ?? 'shapes' }))}
+          value={i.type}
+          iconOnly
+          size="lg"
+          onChange={(t) => i.setType(t)}
+        />
+      </div>
+      <For each={themes} by={(s) => s}>
+        {(options) =>
+          options.length ? (
+            <div class="msui-block" style="display: grid;">
+              <Swatches
+                label="Color"
+                valueLabel={derive(i.theme, (t) => options.find((o) => o.value === t)?.label ?? t ?? '')}
+                options={options}
+                value={i.theme}
+                onChange={(t) => i.setTheme(t)}
+              />
+            </div>
+          ) : (
+            <span />
+          )
+        }
+      </For>
+      <For each={derive(i.quick, (q) => (q ? [q] : []))} by={(q) => q}>
+        {(q) => <ParamsForm form={q} units={{ opacity: '%', size: '×' }} />}
+      </For>
+    </ViewStack>
+  ) : null;
+  const full = i.form ? (
+    <ParamsForm
+      form={i.form}
+      editors={props.editors}
+      elsewhere={props.elsewhere(n0.id)}
+      describe={(path, param) => {
+        // a choice's provider (`color-theme:chain-id`): an extension's editor claims its params by it
+        const kind = Providers[path];
+        const name = (i.form!.values.value[path] as { name?: string } | undefined)?.name;
+        return param.type === 'mapped' && kind && name ? { provider: `${kind}:${name}` } : undefined;
+      }}
+    />
+  ) : null;
+  // the quick section and the full form hold what comes from elsewhere while the person is in them (EC-42); a press is
+  // a gesture until its release (a slider's drag: one undo step)
+  const edits = (
     <div
+      style="display: grid;"
       onFocusIn={() => i.setEditing(true)}
       onFocusOut={(e: FocusEvent) => {
         if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) i.setEditing(false);
       }}
+      onPointerDown={() => {
+        i.beginGesture();
+        const end = () => {
+          window.removeEventListener('pointerup', end, true);
+          window.removeEventListener('pointercancel', end, true);
+          i.endGesture();
+        };
+        window.addEventListener('pointerup', end, true);
+        window.addEventListener('pointercancel', end, true);
+      }}
     >
-      {i.form ? (
-        <ParamsForm
-          form={i.form}
-          editors={props.editors}
-          describe={(path, param) => {
-            // a choice's provider (`color-theme:chain-id`): an extension's editor claims its params by it
-            const kind = Providers[path];
-            const name = (i.form!.values.value[path] as { name?: string } | undefined)?.name;
-            return param.type === 'mapped' && kind && name ? { provider: `${kind}:${name}` } : undefined;
-          }}
-        />
-      ) : null}
+      {quick}
+      {full}
     </div>
   );
   return (
@@ -458,49 +511,33 @@ function NodeView(props: { i: NodeInspector; ctx: StructViewContext; editors: Pa
           }}
         </Show>
         {n0.kind === 'structure' ? <StructureFacts ctx={ctx} id={n0.id} /> : null}
-        {i.types.length ? (
-          <ViewStack gap="blocks">
-            <div class="msui-block" style="display: grid;">
-              <Segmented
-                label="Type"
-                valueLabel={typeLabel}
-                options={i.types.map((t) => ({ value: t.value, label: t.label, icon: TypeIcons[t.value] ?? 'shapes' }))}
-                value={i.type}
-                iconOnly
-                size="lg"
-                onChange={(t) => i.setType(t)}
-              />
-            </div>
-            <For each={themes} by={(s) => s}>
-              {(options) =>
-                options.length ? (
-                  <div class="msui-block" style="display: grid;">
-                    <Swatches
-                      label="Color"
-                      valueLabel={derive(i.theme, (t) => options.find((o) => o.value === t)?.label ?? t ?? '')}
-                      options={options}
-                      value={i.theme}
-                      onChange={(t) => i.setTheme(t)}
-                    />
-                  </div>
-                ) : (
-                  <span />
-                )
-              }
-            </For>
-            {i.quick ? <ParamsForm form={i.quick} units={{ opacity: '%', size: '×' }} /> : null}
-          </ViewStack>
-        ) : null}
-        {full}
+        {edits}
         <SectionList shell={ctx.shell} slot="inspector-section" ctx={sectionCtx} collapsed variant="flat" />
       </ViewStack>
     </ScrollArea>
   );
 }
 
+/** `plugin.commands.run` by an id held as text, with the run's options. */
+interface PersonRun {
+  run(id: string, args: object, options: { origin: 'person'; gesture?: string }): Promise<StructResult>;
+}
+
+/**
+ * Where a param the form draws no control for is edited (EC-248): the node's cell in the state tree, where every
+ * param of it is (`view.open` of the state tree at the node and path); none without the state tree's commands.
+ */
+export function whereItLives(ctx: StructViewContext) {
+  return (node: string) => (path: string) =>
+    ctx.plugin.commands.get('state.update') === undefined
+      ? undefined
+      : () => void ctx.viewer.run('view.open', { view: 'state-tree', context: { node, path } });
+}
+
 /** The inspector at a fixed height: the picked node's, a hint when none is; it closes when the node goes (EC-37). */
 function Inspector(props: { model: SceneInspectorModel; ctx: StructViewContext }) {
   const editors = new ParamsEditors();
+  const elsewhere = whereItLives(props.ctx);
   return (
     <section
       aria-label="Inspector"
@@ -512,7 +549,7 @@ function Inspector(props: { model: SceneInspectorModel; ctx: StructViewContext }
         by={(c) => c}
         fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
       >
-        {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} />}
+        {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} elsewhere={elsewhere} />}
       </For>
     </section>
   );
@@ -520,9 +557,11 @@ function Inspector(props: { model: SceneInspectorModel; ctx: StructViewContext }
 
 /** The default Scene (a `rail-tab` part's view, `fill`: the tree fills, the inspector keeps its height). */
 export const SceneView = domView<StructViewContext>(({ ctx }) => {
-  const run = (id: string, args?: object) => ctx.viewer.run(id, args);
+  // as the person's, a drag's runs one gesture (one undo step, `coalesce`)
+  const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
+    (ctx.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person', ...options });
   const tree = new SceneTreeModel({ plugin: ctx.plugin, run });
-  const inspector = new SceneInspectorModel({ plugin: ctx.plugin, run });
+  const inspector = new SceneInspectorModel({ plugin: ctx.plugin, run }, tree.picked, (id) => tree.node(id));
   onCleanup(() => {
     tree.dispose();
     inspector.dispose();

@@ -114,7 +114,7 @@ export { Export } from './features/export/index.js';
 export { Look, type LookOptions } from './features/look/index.js';
 export { LookParams, type LookValues } from './features/look/look-defaults.js';
 export { Representation, type RepresentationOptions } from './features/representation/index.js';
-export { Scene, type SceneInspection, type ScenePick, type ScenePickArgs } from './features/scene/index.js';
+export { Scene, type SceneNodeParams, type ScenePick, type ScenePickArgs } from './features/scene/index.js';
 export { sceneDisplayLabels } from './models/scene-labels.js';
 export { Security } from './features/security/index.js';
 export { Settings } from './features/settings/index.js';

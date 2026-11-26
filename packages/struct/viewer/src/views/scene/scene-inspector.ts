@@ -4,23 +4,24 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Scene's inspector as data (viewer › Scene › Inspector), headless: the inspected node (`plugin.models.inspected`), its
-// header (title, kind), facts, the quick section (the common types and color themes with their swatches, opacity,
-// size) and the full form (a `ParamsFormModel` over the node's own params and definition). Every edit runs the node
-// kind's update command with the changed path; an edit in flight is never overwritten (EC-42); a new node, a new form.
+// Scene's inspector as data (viewer › Scene › Inspector), headless: the picked node (the tree's), its header (title,
+// kind), facts, the quick section (the common types and color themes with their swatches, opacity, size) and the full
+// form (a `ParamsFormModel` over the node's own params and definition, read by `scene.read-node`). Every edit runs the
+// node kind's update command with the changed path, a drag's as one gesture; an edit in flight is never overwritten
+// (EC-42); a new node, a new form.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { deepEqual, isPlainRecord } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { SceneInspection, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 
 export interface SceneInspectorHost {
   readonly plugin: StructPlugin;
-  /** Runs a command as the person's (the viewer's `run`). */
-  run(id: string, args?: object): Promise<StructResult>;
+  /** Runs a command as the person's (the viewer's `run`); `gesture` makes a drag's runs one step. */
+  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
   /** The type strip's types, those the node has (viewer › Scene › Inspector). */
   readonly commonTypes?: readonly string[];
   /** The swatches' color themes, those that apply. */
@@ -62,6 +63,15 @@ export const kindWord = (n: SceneNode) =>
 const Updates: Partial<Record<string, string>> = { representation: 'representation.update' };
 
 type Mapped = { name: string; params: Record<string, unknown> };
+
+/** What the inspector shows of a node: the node, and its params and their definition when it has them. */
+export interface Inspection {
+  readonly node: SceneNode;
+  readonly params?: object;
+  readonly definition?: PD.Params;
+}
+
+let gestures = 0;
 type Values = Record<string, unknown>;
 
 /**
@@ -106,31 +116,36 @@ export function keepSame<T>(prev: unknown, next: T): T {
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
-/** The inspector of one node: what the view draws while that node is inspected. */
+/** The inspector of one node: what the view draws while that node is picked. */
 export class NodeInspector {
   readonly node: ReadonlyState<SceneNode>;
   readonly kind: string;
   /** The full form (the node's own params), when its kind has an update command. */
   readonly form: ParamsFormModel | undefined;
-  /** The quick section's opacity (percent) and size, a form of their own. */
-  readonly quick: ParamsFormModel | undefined;
+  /** The quick section's opacity (percent) and size (where the type has a size factor): made again for a new type. */
+  readonly quick: ReadonlyState<ParamsFormModel | undefined>;
   /** The current type and color theme, and their lists (the type strip's, the swatches'). */
   readonly type: ReadonlyState<string | undefined>;
   readonly theme: ReadonlyState<string | undefined>;
   readonly types: readonly { value: string; label: string }[];
   readonly swatches = new State<readonly SwatchOption<string>[]>([]);
-  readonly #inspection: State<SceneInspection>;
+  readonly #inspection: State<Inspection>;
+  readonly #quick = new State<ParamsFormModel | undefined>(undefined);
   readonly #update: string | undefined;
-  /** The person is editing (the focus is in the form): a change from elsewhere waits (EC-42). */
-  #editing = false;
+  /** The focus is in the inspector's controls: a change from elsewhere waits (EC-42). */
+  #focused = false;
+  /** A press in progress (a slider's drag): its runs are one gesture, one step; a change from elsewhere waits. */
+  #gesture: string | undefined;
   #pending = false;
+  /** The type the quick section was made for. */
+  #quickType: string | undefined;
   /** The full form's values as last loaded or edited: an edit's path is found against them. */
   #last: unknown;
   #disposed = false;
 
   constructor(
     private readonly host: SceneInspectorHost,
-    first: SceneInspection,
+    first: Inspection,
   ) {
     this.#inspection = new State(first);
     this.node = derive(this.#inspection, (i) => i.node);
@@ -154,13 +169,17 @@ export class NodeInspector {
             .filter(([v]) => common.includes(v as string))
             .map(([value, label]) => ({ value: value as string, label: label as string }))
         : [];
-    this.quick = this.form ? this.#quickForm(first) : undefined;
-    if (this.form) void this.#paint();
+    this.quick = this.#quick.asReadonly;
+    if (this.form) {
+      this.#quick.set(this.#quickForm(first));
+      void this.#paint();
+    }
   }
 
   /** The opacity in percent and the size factor (when the type has one), a small form edited by path. */
-  #quickForm(first: SceneInspection): ParamsFormModel | undefined {
-    const quick = this.#quickValues(first);
+  #quickForm(i: Inspection): ParamsFormModel {
+    this.#quickType = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
+    const quick = this.#quickValues(i);
     const params: PD.Params = { opacity: PD.Numeric(100, { min: 0, max: 100, step: 1 }, { label: 'Opacity' }) };
     if (quick.size !== undefined) params.size = PD.Numeric(1, { min: 0.1, max: 3, step: 0.05 }, { label: 'Size' });
     return new ParamsFormModel(params, quick as never, {
@@ -172,7 +191,7 @@ export class NodeInspector {
     });
   }
 
-  #quickValues(i: SceneInspection): { opacity: number; size?: number } {
+  #quickValues(i: Inspection): { opacity: number; size?: number } {
     const type = (i.params as Values | undefined)?.type as Mapped | undefined;
     const alpha = type?.params.alpha;
     const size = type?.params.sizeFactor;
@@ -215,31 +234,59 @@ export class NodeInspector {
     if (!this.#disposed) this.swatches.set(painted);
   }
 
-  /** The node's inspection moved (an edit, an undo, another command): the forms follow unless edited (EC-42). */
-  follow(next: SceneInspection) {
+  get #held() {
+    return this.#focused || this.#gesture !== undefined;
+  }
+
+  /** What is shown now. */
+  get inspection(): Inspection {
+    return this.#inspection.value;
+  }
+
+  /** The node was read again (an edit, an undo, another command): the forms follow unless held (EC-42). */
+  follow(next: Inspection) {
     this.#inspection.set(next);
-    if (this.#editing) {
+    if (this.#held) {
       this.#pending = true;
       return;
     }
     this.#load(next);
   }
 
-  #load(i: SceneInspection) {
+  #load(i: Inspection) {
     if (i.params && this.form) {
       this.form.load(keepSame(this.form.values.value, i.params) as never);
       this.#last = this.form.values.value;
     }
-    this.quick?.load(this.#quickValues(i) as never);
+    const quick = this.#quick.value;
+    if (!quick) return;
+    const type = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
+    // the quick section follows the type: made again for a new one (Size only where it has a size factor)
+    if (type !== this.#quickType) this.#quick.set(this.#quickForm(i));
+    else quick.load(keepSame(quick.values.value, { ...quick.values.value, ...this.#quickValues(i) }) as never);
   }
 
-  /** The focus entered (true) or left the inspector's form: while in it, a change from elsewhere waits (EC-42). */
+  #release() {
+    if (this.#held || !this.#pending) return;
+    this.#pending = false;
+    this.#load(this.#inspection.value);
+  }
+
+  /** The focus entered (true) or left the inspector's controls: while in them, a change from elsewhere waits (EC-42). */
   setEditing(on: boolean) {
-    this.#editing = on;
-    if (!on && this.#pending) {
-      this.#pending = false;
-      this.#load(this.#inspection.value);
-    }
+    this.#focused = on;
+    this.#release();
+  }
+
+  /** A press began (a slider's drag): the runs until it ends are one gesture, one undo step (`coalesce`). */
+  beginGesture() {
+    this.#gesture = `scene-inspector:${++gestures}`;
+  }
+
+  /** The press ended: what came from elsewhere meanwhile loads. */
+  endGesture() {
+    this.#gesture = undefined;
+    this.#release();
   }
 
   /** A type from the strip (EC-38: the form is the same, its rows made again in place). */
@@ -252,10 +299,13 @@ export class NodeInspector {
     if (theme !== this.theme.value) this.#run('colorTheme.name', theme);
   }
 
-  /** The eye in the header. */
+  /** The eye in the header: a node's, an entity's or chain's (`contents.set-visibility`). */
   toggleVisible() {
     const n = this.node.value;
-    void this.host.run('scene.set-visibility', { node: n.id, visible: !n.visible });
+    if (n.kind === 'entity' || n.kind === 'chain') {
+      const structure = n.id.slice(0, n.id.indexOf('/'));
+      void this.host.run('contents.set-visibility', { structure, target: `@${n.id}`, visible: !n.visible });
+    } else void this.host.run('scene.set-visibility', { node: n.id, visible: !n.visible });
   }
 
   /** A component's new name (its header title). */
@@ -264,6 +314,20 @@ export class NodeInspector {
     const text = label.trim();
     if (n.kind === 'component' && text && text !== n.label)
       void this.host.run('component.rename', { ref: n.id, label: text });
+  }
+
+  /** A new type's params from its defaults, with the values of the params the current type has too. */
+  #carry(name: string): Mapped | undefined {
+    const def = this.form?.params.type as PD.Mapped<PD.NamedParams> | undefined;
+    const now = ((this.#inspection.value.params as Values | undefined)?.type as Mapped | undefined)?.params;
+    if (def?.type !== 'mapped' || !now) return undefined;
+    const choice = def.map(name);
+    if (choice.type !== 'group') return undefined;
+    const params = PD.getDefaultValues(choice.params) as Record<string, unknown>;
+    for (const k of Object.keys(params)) {
+      if (k in now && choice.params[k].type !== 'group' && choice.params[k].type !== 'mapped') params[k] = now[k];
+    }
+    return { name, params };
   }
 
   /** The full form's edit: its changed path through the kind's update command. */
@@ -279,7 +343,12 @@ export class NodeInspector {
 
   #run(path: string, value: unknown) {
     if (!this.#update) return;
-    const done = this.host.run(this.#update, { ref: this.node.value.id, path, value });
+    // EC-249: a type switched keeps what carries over (opacity, quality, …: the params both types have)
+    const carried = path === 'type.name' ? this.#carry(value as string) : undefined;
+    const args = carried
+      ? { ref: this.node.value.id, path: 'type', value: carried }
+      : { ref: this.node.value.id, path, value };
+    const done = this.host.run(this.#update, args, this.#gesture ? { gesture: this.#gesture } : undefined);
     // a refused edit puts the form back to the node's values
     void done.then((r) => {
       if (!r.ok && !this.#disposed) this.#load(this.#inspection.value);
@@ -291,36 +360,85 @@ export class NodeInspector {
   }
 }
 
-/** The inspector: a `NodeInspector` per inspected node, made again when another node is inspected. */
+/**
+ * The inspector: a `NodeInspector` for the tree's picked node, made again when another node is picked; the node read
+ * again (`scene.read-node`) each time its version moves, and none when it goes (EC-37).
+ */
 export class SceneInspectorModel {
   readonly #current = new State<NodeInspector | undefined>(undefined);
-  /** The inspector of the inspected node; undefined when none is (EC-37: its node went). */
+  /** The inspector of the picked node; undefined when none is. */
   readonly current: ReadonlyState<NodeInspector | undefined> = this.#current.asReadonly;
   readonly #stop: () => void;
+  #stopNode?: () => void;
+  #reads = 0;
+  /** The last read: tests and the view await it. */
+  reading: Promise<void> = Promise.resolve();
 
-  constructor(private readonly host: SceneInspectorHost) {
-    const inspected = host.plugin.models.inspected;
-    this.#sync(inspected.value);
-    this.#stop = listen(inspected, () => this.#sync(inspected.value));
+  constructor(
+    private readonly host: SceneInspectorHost,
+    picked: ReadonlyState<Ref | undefined>,
+    /** A row's node (the tree's: an Entities row is no scene model node). */
+    private readonly nodeOf: (id: Ref) => ReadonlyState<SceneNode | undefined> = (id) =>
+      host.plugin.models.scene.node(id),
+  ) {
+    this.#pick(picked.value);
+    this.#stop = listen(picked, () => this.#pick(picked.value));
   }
 
-  #sync(i: SceneInspection | undefined) {
+  #pick(id: Ref | undefined) {
+    if (id !== undefined && id === this.#current.value?.node.value.id) return;
+    this.#stopNode?.();
+    this.#stopNode = undefined;
+    this.#current.value?.dispose();
+    this.#current.set(undefined);
+    this.#reads++;
+    if (id === undefined) return;
+    const node = this.nodeOf(id);
+    let version = -1;
+    const read = () => {
+      const n = node.value;
+      if (!n) {
+        // EC-37: the node went; the tree unpicks it
+        this.#current.value?.dispose();
+        this.#current.set(undefined);
+        return;
+      }
+      const now = this.#current.value;
+      if (n.version === version && now) {
+        // the same derivation, another state of it (a lazy row's eye): the node follows, its params stay
+        now.follow({ ...now.inspection, node: n });
+        return;
+      }
+      version = n.version;
+      this.reading = this.#read(n);
+    };
+    this.#stopNode = listen(node, read);
+    read();
+  }
+
+  async #read(n: SceneNode) {
+    const seq = ++this.#reads;
+    const kinds = n.kind === 'entity' || n.kind === 'chain';
+    const r = kinds
+      ? undefined
+      : await (
+          this.host.plugin.commands as unknown as {
+            run(id: string, args: object): Promise<StructResult<SceneNodeParams | null>>;
+          }
+        ).run('scene.read-node', { node: n.id });
+    if (seq !== this.#reads) return;
+    const node = this.nodeOf(n.id).value ?? n;
+    const data = r?.ok ? (r.value ?? undefined) : undefined;
+    const inspection: Inspection = { node, params: data?.params, definition: data?.definition };
     const now = this.#current.value;
-    if (i && now && now.node.value.id === i.node.id) {
-      now.follow(i);
-      return;
-    }
-    now?.dispose();
-    this.#current.set(i ? new NodeInspector(this.host, i) : undefined);
-  }
-
-  /** Inspects nothing (the inspector's close). */
-  close() {
-    void this.host.run('scene.inspect', { node: null });
+    if (now) now.follow(inspection);
+    else this.#current.set(new NodeInspector(this.host, inspection));
   }
 
   dispose() {
     this.#stop();
+    this.#stopNode?.();
+    this.#reads++;
     this.#current.value?.dispose();
   }
 }

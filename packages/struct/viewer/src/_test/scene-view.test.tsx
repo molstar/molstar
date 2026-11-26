@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** @jsxImportSource @molstar/ui/dom */
 
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
@@ -9,7 +10,12 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DomProbe, flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { render } from '@molstar/ui/dom';
+import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { whereItLives } from '../views/scene/scene-view.js';
+import { crowdedCif, defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, a test per row: F-SCENE-1…6 (the tree, eyes,
 // lazy rows, search, the inspector, the picked row), F-LOOK-1 (Component options), F-REPR-1…3 (the quick section),
@@ -32,7 +38,6 @@ afterEach(async () => {
   await m?.close();
   m = undefined;
   ran = [];
-  await plugin.commands.run('scene.inspect', { node: null });
   await plugin.commands.run('session.clear', { confirm: true });
   await plugin.settle();
 });
@@ -65,6 +70,14 @@ const button = (root: HTMLElement, title: string) =>
 const click = async (el: HTMLElement) => {
   el.click();
   flush();
+  await settle();
+};
+/** The row of a node (by the key the view marks it with). */
+const rowOfNode = (id: string) =>
+  scene().querySelector(`[data-scene-key="${id}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
+/** A node picked as the person picks it: a click on its row. */
+const pick = async (id: string) => {
+  await click(rowOfNode(id));
   await settle();
 };
 const nodeOf = (kind: string) =>
@@ -109,7 +122,8 @@ describe('Scene', () => {
     const repr = nodeOf('representation');
     const label = plugin.models.scene.get(repr.id)!.label;
     await click(rows().find((x) => Number(x.getAttribute('aria-level')) >= 3 && rowText(x).startsWith(label))!);
-    expect(ran.at(-1)).toMatchObject({ id: 'scene.inspect', args: { node: repr.id } });
+    // the view's own state: nothing ran but the read of the node's params
+    expect(ran.filter((x) => x.id.startsWith('scene.')).map((x) => x.id)).toEqual(['scene.read-node']);
     expect(rows().find((x) => x.getAttribute('aria-selected') === 'true')).toBeDefined();
     const text = inspector().textContent!;
     expect(text).toContain('Representation');
@@ -124,15 +138,14 @@ describe('Scene', () => {
   it('F-REPR-1, EC-38: a type from the strip runs representation.update at type.name, in place', async () => {
     await open();
     const repr = nodeOf('representation');
-    await plugin.commands.run('scene.inspect', { node: repr.id });
-    await settle();
+    await pick(repr.id);
     const spacefill = [...inspector().querySelectorAll<HTMLElement>('[role="radio"], button')].find(
       (b) => b.getAttribute('aria-label') === 'Spacefill' || b.title === 'Spacefill',
     )!;
     await click(spacefill);
     expect(ran.at(-1)).toMatchObject({
       id: 'representation.update',
-      args: { ref: repr.id, path: 'type.name', value: 'spacefill' },
+      args: { ref: repr.id, path: 'type', value: { name: 'spacefill' } },
     });
     expect(inspector().textContent).toContain('Spacefill');
   });
@@ -144,8 +157,7 @@ describe('Scene', () => {
     await click(button(r, `Show or hide ${plugin.models.scene.get(comp.id)!.label}`));
     expect(ran.at(-1)).toMatchObject({ id: 'scene.set-visibility', args: { node: comp.id, visible: false } });
     expect(plugin.models.scene.get(comp.id)!.visible).toBe(false);
-    await plugin.commands.run('scene.inspect', { node: comp.id });
-    await settle();
+    await pick(comp.id);
     expect(inspector().textContent).toContain('Component');
     await plugin.commands.run('component.remove', { ref: comp.id });
     await settle();
@@ -209,10 +221,10 @@ describe('Scene', () => {
 
   it('the pointer over a row lights it (hover.set on the scene surface)', async () => {
     await open();
-    rows()[0].dispatchEvent(new Event('pointerenter'));
+    rows()[0].dispatchEvent(new Event('pointerover', { bubbles: true }));
     await settle();
     expect(ran.find((x) => x.id === 'hover.set')).toMatchObject({ args: { surface: 'scene' } });
-    rows()[0].dispatchEvent(new Event('pointerleave'));
+    rows()[0].parentElement!.closest('[data-scene-panel] > div')!.dispatchEvent(new Event('pointerleave'));
     await settle();
     expect(ran.at(-1)).toMatchObject({ id: 'hover.clear' });
   });
@@ -221,12 +233,15 @@ describe('Scene', () => {
     await open();
     const repr = nodeOf('representation');
     let rendered = 0;
+    let written = 0;
     DomProbe.on = (kind) => {
       if (kind === 'render') rendered++;
+      else written++;
     };
     try {
-      await plugin.commands.run('scene.inspect', { node: repr.id });
+      rowOfNode(repr.id).click();
       flush();
+      await settle();
       // in one frame: the header, the quick section and the full form's first level
       expect(inspector().querySelectorAll('input, [role="combobox"], button').length).toBeGreaterThan(10);
       await settle();
@@ -242,12 +257,140 @@ describe('Scene', () => {
         flush();
       }
       const fields = inspector().querySelectorAll('input, [role="combobox"], button').length;
-      const before = rendered;
-      await plugin.commands.run('representation.update', { ref: repr.id, path: 'type.params.aspectRatio', value: 7 });
-      await settle();
-      // the changed field's row (and nothing of the other rows)
       expect(fields).toBeGreaterThan(100);
-      expect(rendered - before).toBeLessThanOrEqual(2);
+      // an edit driven through the form: the field typed in, its command run, the node read back and loaded
+      const label = [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].find(
+        (e) => e.textContent === 'Aspect Ratio',
+      )!;
+      const input = inspector().querySelector<HTMLInputElement>(`input[type="text"][aria-labelledby~="${label.id}"]`)!;
+      const before = [rendered, written];
+      input.value = '7';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      flush();
+      await settle();
+      expect(ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
+        args: { path: 'type.params.aspectRatio', value: 7 },
+      });
+      // the changed field's row, and nothing of the other rows; its few writes (the value, the status line's)
+      expect(rendered - before[0]).toBe(1);
+      expect(written - before[1]).toBeLessThanOrEqual(2);
+    } finally {
+      DomProbe.on = undefined;
+    }
+  });
+
+  it("L1: the status line says a type switch in the person's terms, never a param path", async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const ball = [...inspector().querySelectorAll<HTMLElement>('[role="radio"], button')].find(
+      (b) => b.getAttribute('aria-label') === 'Ball & Stick' || b.title === 'Ball & Stick',
+    )!;
+    await click(ball);
+    const text = m!.viewer.status.current.value?.text ?? '';
+    expect(text).toBe(`${plugin.models.scene.get(repr.parent!)!.label} shown as Ball & Stick`);
+    expect(text).not.toMatch(/type\.name|'/);
+  });
+
+  it("the keys: Escape unpicks; F2 renames the picked component; a double-click focuses the row's target", async () => {
+    await open();
+    const comp = nodeOf('component');
+    await pick(comp.id);
+    key(rowOfNode(comp.id), 'F2');
+    await settle();
+    expect(document.querySelector('[aria-label="Component name"]')).not.toBeNull();
+    key(document.querySelector('[aria-label="Component name"]')!, 'Escape');
+    await settle();
+    key(rowOfNode(comp.id), 'Escape');
+    await settle();
+    expect(rows().find((x) => x.getAttribute('aria-selected') === 'true')).toBeUndefined();
+    expect(inspector().textContent).toContain('Pick a row to see it here.');
+    rowOfNode(comp.id).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+    expect(ran.filter((x) => x.id === 'focus.set').at(-1)).toMatchObject({ args: { target: `@${comp.id}` } });
+  });
+
+  it('Preset acts on the picked structure (the menu opened with its target)', async () => {
+    await open();
+    await pick(nodeOf('component').id);
+    await click(button(scene(), 'Preset'));
+    expect(ran.find((x) => x.id === 'view.open' && (x.args as { view: string }).view === 'commands')).toMatchObject({
+      args: { context: { group: 'preset', target: `@${nodeOf('structure').id}` } },
+    });
+  });
+
+  it('Component options follows an undo while open', async () => {
+    await open();
+    await click(button(scene(), 'Component options'));
+    const pop = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Component options"]')!;
+    const toggle = () => pop().querySelector<HTMLInputElement>('input[type="checkbox"], [role="switch"]')!;
+    const before = toggle().checked ?? toggle().getAttribute('aria-checked');
+    toggle().click();
+    flush();
+    await settle();
+    await plugin.commands.run('history.undo');
+    await settle();
+    expect(toggle().checked ?? toggle().getAttribute('aria-checked')).toBe(before);
+  });
+
+  it('EC-31: a long name: the row and the inspector carry it whole; the eye and "…" titles follow a rename', async () => {
+    await open();
+    const comp = nodeOf('component');
+    const long = 'Cellular retinoic acid-binding protein type II, the whole polymer chain';
+    await plugin.commands.run('component.rename', { ref: comp.id, label: long });
+    await settle();
+    await pick(comp.id);
+    expect(rowText(rowOfNode(comp.id))).toContain(long);
+    expect(inspector().textContent).toContain(long);
+    expect(button(rowOfNode(comp.id), `More for ${long}`)).toBeDefined();
+    expect(button(rowOfNode(comp.id), `Show or hide ${long}`)).toBeDefined();
+  });
+
+  it('EC-248: a param the form draws no control for opens where it lives (the state tree at the node)', async () => {
+    await open();
+    const form = new ParamsFormModel({
+      source: { type: 'node-ref', defaultValue: 'x', label: 'Source' } as unknown as PD.Any,
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(
+      () => <ParamsForm form={form} elsewhere={whereItLives({ plugin, viewer: m!.viewer } as never)('node-1')} />,
+      host,
+    );
+    [...host.querySelectorAll('button')].find((b) => b.textContent === 'Open where it lives')!.click();
+    await settle();
+    expect(ran.at(-1)).toMatchObject({
+      id: 'view.open',
+      args: { view: 'state-tree', context: { node: 'node-1', path: 'source' } },
+    });
+    dispose();
+    host.remove();
+  });
+
+  it('EC-35: 2,000 chains shown in full: a one-node change renders a bounded few, one pointer listener for the rows', async () => {
+    const r = await plugin.api.data.loadData({ data: crowdedCif(2000), format: 'mmcif' }, { origin: 'host' });
+    expect(r.ok, r.message).toBe(true);
+    await open(false);
+    await click(row('Entities'));
+    rowOfNode(nodeOf('structure').id);
+    const entitiesRow = row('Entities');
+    entitiesRow.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
+    flush();
+    await settle();
+    const entity = rows().find((x) => x.getAttribute('aria-level') === '3')!;
+    entity.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
+    flush();
+    await settle();
+    await click(row(/^Show all \(2,000\)/));
+    let rendered = 0;
+    DomProbe.on = (kind) => {
+      if (kind === 'render') rendered++;
+    };
+    try {
+      const comp = nodeOf('component');
+      await plugin.commands.run('scene.set-visibility', { node: comp.id, visible: false });
+      await settle();
+      expect(rendered).toBeLessThanOrEqual(10);
     } finally {
       DomProbe.on = undefined;
     }

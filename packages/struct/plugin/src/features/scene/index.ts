@@ -6,9 +6,8 @@
 
 // The `scene` feature: `plugin.models.scene` and `plugin.models.properties`, the eye of any node and of a structure's
 // Components group, the scene in words; `scene.behavior.properties-on-load` (off) attaches properties on load;
-// `scene.inspect` and `plugin.models.inspected`, the inspector's node (`inspect.ts`).
+// `scene.read-node`, a node's params for a view's form (`read-node.ts`).
 
-import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
@@ -19,8 +18,8 @@ import type { Granularity } from '../../selection/types.js';
 import type { ScenePick, ScenePickArgs } from './pick.js';
 
 export type { ScenePick, ScenePickArgs } from './pick.js';
-export type { SceneInspection } from './inspect.js';
-import { inspectCommand, type SceneInspection, SceneInspectedModel } from './inspect.js';
+export type { SceneNodeParams } from './read-node.js';
+import { readNodeCommand, type SceneNodeParams } from './read-node.js';
 import { InternalTagPrefix, StructSceneModel } from '../../models/scene.js';
 import { Changed, cellOf, nodeOf, optional, setCellVisible, Unchanged } from '../../models/scene-edit.js';
 import { StructPropertiesModel } from '../../models/scene-properties.js';
@@ -34,8 +33,6 @@ declare module '../../commands/types.js' {
     readonly scene: StructSceneModel;
     /** Custom properties per structure, attached on demand (plugin › Properties). */
     readonly properties: StructPropertiesModel;
-    /** The node a scene view's inspector edits, with its params, following it (plugin › Scene › Inspect). */
-    readonly inspected: ReadonlyState<SceneInspection | undefined>;
   }
 }
 
@@ -46,8 +43,8 @@ declare module '../../commands/table.js' {
     'scene.describe': Cmd<{ hidden?: boolean }, string>;
     /** What is under a point or along a ray, as a target and its label; `null` for nothing (or what is hidden). */
     'scene.pick': Cmd<ScenePickArgs, ScenePick | null>;
-    /** The node the inspector edits (the tree's picked row), `null` for none: a view run answering the inspection. */
-    'scene.inspect': Cmd<{ node: Ref | null }, SceneInspection | null>;
+    /** A node's own params and their definition (a view's form); `null` for a node without params. */
+    'scene.read-node': Cmd<{ node: Ref }, SceneNodeParams | null>;
   }
 }
 
@@ -201,24 +198,15 @@ export const PropertiesOnLoad: StructBehavior<BehaviorParams<'scene.behavior.pro
   },
 };
 
-/** Each scene model's inspected node (one per plugin): the command writes it, `models.inspected` reads it. */
-const Inspected = new WeakMap<StructSceneModel, SceneInspectedModel>();
-
 export const Scene: StructFeature = {
   id: 'scene',
   title: 'Scene',
   models(ctx) {
     const scene = new StructSceneModel({ state: ctx.engine.state.data, data: ctx.engineData }, { config: ctx.config });
     const properties = new StructPropertiesModel(ctx.engine, scene);
-    const inspected = new SceneInspectedModel(ctx.engine, scene);
-    Inspected.set(scene, inspected);
-    return { scene, properties, inspected: inspected.value };
+    return { scene, properties };
   },
-  commands: (ctx) => [
-    ...sceneCommands(ctx),
-    ...pickStub(ctx),
-    inspectCommand(() => ({ scene: ctx.models.scene, inspected: Inspected.get(ctx.models.scene)! })),
-  ],
+  commands: (ctx) => [...sceneCommands(ctx), ...pickStub(ctx), readNodeCommand(ctx.engine, () => ctx.models.scene)],
   behaviors: [PropertiesOnLoad],
   init(ctx) {
     const { scene, properties } = ctx.models;
@@ -230,7 +218,6 @@ export const Scene: StructFeature = {
     // the models go with the feature (plugin › Lifecycle)
     return () => {
       for (const off of offs) off();
-      Inspected.get(scene)?.dispose();
       properties.dispose();
       scene.dispose();
     };

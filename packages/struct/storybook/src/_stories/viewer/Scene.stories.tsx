@@ -75,7 +75,11 @@ function sceneStory(options: SceneOptions, notes: readonly string[]): StoryObj {
           await r.plugin.settle();
           await viewer.run('view.open', { view: 'scene' });
           const picked = options.picked && firstOf(r.plugin, options.picked);
-          if (picked) await viewer.run('scene.inspect', { node: picked });
+          // picked as the person picks: a click on its row (the pick is the view's state, no command)
+          if (picked) {
+            await r.plugin.settle();
+            host.querySelector(`[data-scene-key="${picked}"]`)?.closest<HTMLElement>('[role="treeitem"]')?.click();
+          }
         });
         return (
           <div style="display: grid; align-content: start;">

@@ -49,7 +49,7 @@ export interface SceneRow {
 export interface SceneTreeHost {
   readonly plugin: StructPlugin;
   /** Runs a command as the person's (the viewer's `run`). */
-  run(id: string, args?: object): Promise<StructResult>;
+  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
   /** The first children of a long list shown before Show all (default 8, EC-35). */
   readonly showAllAfter?: number;
 }
@@ -71,6 +71,46 @@ export const GroupLabels: Readonly<Record<SceneGroup, string>> = {
 export const SectionLabels: Readonly<Record<SceneSection, string>> = Object.fromEntries(
   Sections.map(([s, label]) => [s, label]),
 ) as Record<SceneSection, string>;
+
+const GroupIcons: Readonly<Record<string, string>> = {
+  trajectory: 'trajectory',
+  entities: 'list',
+  sequence: 'sequence',
+  components: 'layers',
+  other: 'folder-open',
+  volumes: 'volume',
+  particles: 'hexagon',
+  shapes: 'shapes',
+  measurements: 'ruler',
+};
+
+/** A node's kind icon (a representation's by its type, read from its label: the engine names it by its type). */
+export function nodeIcon(n: SceneNode | undefined): string {
+  switch (n?.kind) {
+    case 'structure':
+      return 'structure';
+    case 'representation': {
+      const l = n.label.toLowerCase();
+      if (l.includes('cartoon')) return 'cartoon';
+      if (l.includes('ball')) return 'ball-and-stick';
+      if (l.includes('spacefill')) return 'spacefill';
+      return l.includes('surface') ? 'surface' : 'shapes';
+    }
+    case 'entity':
+      return 'pick-entity';
+    case 'chain':
+      return 'pick-chain';
+    case 'volume':
+    case 'volume-representation':
+      return 'volume';
+    case 'measurement':
+      return 'measure-distance';
+    case 'shape':
+      return 'shapes';
+    default:
+      return 'box';
+  }
+}
 
 /** Rows open until the person closes them: a structure, its Components, each component, a section. */
 const OpenByDefault = (r: SceneRow) =>
@@ -100,6 +140,9 @@ export class SceneTreeModel {
   /** What the flatten in progress read: the rest is let go after it. */
   #touched = new Set<ReadonlyState<unknown>>();
   readonly #kept = new Map<string, SceneRow>();
+  /** The list each lazy row (an entity, a chain) came from: such rows are no scene model nodes. */
+  readonly #lazyLists = new Map<Ref, ReadonlyState<readonly SceneNode[]>>();
+  readonly #lazyNodes = new Map<Ref, ReadonlyState<SceneNode | undefined>>();
   #dirty = false;
   #disposed = false;
 
@@ -113,14 +156,16 @@ export class SceneTreeModel {
   readonly searching = new State(false);
   /** The component whose label is being edited. */
   readonly renaming = new State<Ref | undefined>(undefined);
-  /** The picked row's key: the inspected node (`models.inspected`). */
-  readonly picked: ReadonlyState<string | undefined>;
+  /** The picked row: the node the inspector shows. The view's state (per Scene view), never the plugin's. */
+  readonly picked: ReadonlyState<Ref | undefined>;
+  readonly #picked = new State<Ref | undefined>(undefined);
+  #stopPicked?: () => void;
   /** Nothing loaded, or a search with no match: the view's empty states. */
   readonly empty: ReadonlyState<'nothing' | 'no-match' | undefined>;
 
   constructor(private readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
-    this.picked = derive(host.plugin.models.inspected, (i) => i?.node.id);
+    this.picked = this.#picked.asReadonly;
     this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
       roots.length === 0 ? 'nothing' : rows.length === 0 && q.trim() ? 'no-match' : undefined,
     );
@@ -162,6 +207,7 @@ export class SceneTreeModel {
       this.#lists.set(key, list);
     }
     this.#watch(list);
+    if (group === 'entities' || this.#lazyLists.has(id)) for (const n of list.value) this.#lazyLists.set(n.id, list);
     return list.value;
   }
 
@@ -320,30 +366,63 @@ export class SceneTreeModel {
     this.search('');
   }
 
-  /** A click on a row: a node is inspected (`scene.inspect`); Show all shows the rest. */
+  /** A click on a row: its node is picked (the inspector shows it); Show all shows the rest. */
   pick(row: SceneRow) {
     if (row.type === 'show-all') this.showAll(row.list!);
-    else if (row.type === 'node') void this.host.run('scene.inspect', { node: row.id });
+    else if (row.type === 'node') this.pickNode(row.id!);
   }
 
-  /** Enter or a double-click: a node's own view (its `opens`), else the pick. */
+  /** Picks a node by id (`undefined`: none); it is unpicked when it goes (EC-37). */
+  pickNode(id: Ref | undefined) {
+    if (id === this.#picked.value) return;
+    this.#stopPicked?.();
+    this.#stopPicked = undefined;
+    if (id !== undefined && !this.#get(id)) id = undefined;
+    this.#picked.set(id);
+    if (id === undefined) return;
+    const node = this.node(id);
+    this.#stopPicked = listen(node, () => {
+      if (!node.value) this.pickNode(undefined);
+    });
+  }
+
+  /** Escape: nothing picked. */
+  unpick() {
+    this.pickNode(undefined);
+  }
+
+  /** Enter or a double-click: the camera to the row's target (`focus.set`); a row with no target, its own view. */
   activate(row: SceneRow) {
+    const target = this.target(row);
+    if (target && this.#has('focus.set')) {
+      void this.host.run('focus.set', { target });
+      return;
+    }
     const opens = row.id ? this.#scene.get(row.id)?.opens : undefined;
     if (opens) void this.host.run(opens, { node: row.id });
-    else this.pick(row);
   }
 
-  /** The pointer over a row lights what it stands for (`hover.set` on the scene's surface); none, cleared. */
-  hover(row: SceneRow | undefined) {
-    const target = row && this.#hoverTarget(row);
-    if (target) void this.host.run('hover.set', { target, surface: 'scene' });
-    else void this.host.run('hover.clear', { surface: 'scene' });
+  /** The row of a key among the shown ones (the view's one pointer listener finds a row by it). */
+  rowOf(key: string): SceneRow | undefined {
+    return this.#kept.get(key);
   }
 
-  #hoverTarget(row: SceneRow): string | undefined {
+  /** What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar). */
+  familyTarget(): string | undefined {
+    const picked = this.#picked.value;
+    const structure = picked ? this.#scene.structureOf(picked) : undefined;
+    return structure ? `@${structure}` : undefined;
+  }
+
+  #has(id: string) {
+    return this.host.plugin.commands.get(id) !== undefined;
+  }
+
+  /** The atoms a row stands for, as a target (`@<node>`; a representation's: its component's). */
+  target(row: SceneRow): string | undefined {
     if (row.type === 'group' && row.group === 'components') return `@${row.structure}`;
     if (row.type !== 'node') return undefined;
-    const n = this.#scene.get(row.id!);
+    const n = this.#get(row.id!);
     if (!n) return undefined;
     if (n.kind === 'representation' && n.parent) return `@${n.parent}`;
     if (n.kind === 'structure' || n.kind === 'component' || n.kind === 'entity' || n.kind === 'chain')
@@ -351,10 +430,29 @@ export class SceneTreeModel {
     return undefined;
   }
 
+  /** The pointer over a row lights what it stands for (`hover.set` on the scene's surface); none, cleared. */
+  hover(row: SceneRow | undefined) {
+    const target = row && this.target(row);
+    if (target) void this.host.run('hover.set', { target, surface: 'scene' });
+    else void this.host.run('hover.clear', { surface: 'scene' });
+  }
+
   // --- what a row shows ---
 
+  /** A row's node, a lazy row's too (read from its list). */
   node(id: Ref): ReadonlyState<SceneNode | undefined> {
-    return this.#scene.node(id);
+    const list = this.#lazyLists.get(id);
+    if (!list) return this.#scene.node(id);
+    let state = this.#lazyNodes.get(id);
+    if (!state) {
+      state = derive(list, (l) => l.find((n) => n.id === id));
+      this.#lazyNodes.set(id, state);
+    }
+    return state;
+  }
+
+  #get(id: Ref): SceneNode | undefined {
+    return this.node(id).value;
   }
 
   /** The label as the row shows it: same names told apart (EC-32, EC-33). */
@@ -363,7 +461,7 @@ export class SceneTreeModel {
     if (row.type === 'section') return new State(SectionLabels[row.section!]);
     if (row.type === 'show-all') return new State(`Show all (${count(row.count!)})`);
     if (row.type === 'loading') return new State('Loading…');
-    const node = this.#scene.node(row.id!);
+    const node = this.node(row.id!);
     return derive([this.#labels, node], (labels, n) => labels.get(row.id!) ?? n?.label ?? '');
   }
 
@@ -411,7 +509,7 @@ export class SceneTreeModel {
       return derive(this.host.plugin.models.sequence!.structure, (s) => s === row.structure);
     }
     if (row.type !== 'node') return undefined;
-    return derive(this.#scene.node(row.id!), (n) => !!n?.visible);
+    return derive(this.node(row.id!), (n) => !!n?.visible);
   }
 
   /** The eye: a node's (`scene.set-visibility`; an Entities row's, `contents.set-visibility`), a group's. */
@@ -423,7 +521,7 @@ export class SceneTreeModel {
     } else if (row.type === 'group' && row.group === 'sequence') {
       void this.host.run('sequence.show', { structure: shown ? null : row.structure });
     } else {
-      const n = this.#scene.get(row.id!);
+      const n = this.#get(row.id!);
       if (!n) return;
       if (n.kind === 'entity' || n.kind === 'chain') {
         const structure = n.id.slice(0, n.id.indexOf('/'));
@@ -440,12 +538,38 @@ export class SceneTreeModel {
     return derive(node, (n) => n?.kind === 'representation' && looks.overrides(n.id).length > 0);
   }
 
+  /** The row's kind icon, following its node (a representation's type: its label after a type change). */
+  icon(row: SceneRow): ReadonlyState<string> {
+    if (row.type !== 'node') return new State(GroupIcons[row.group ?? row.section ?? ''] ?? 'box');
+    return derive(this.node(row.id!), nodeIcon);
+  }
+
   // --- menus ---
+
+  /** Whether the row has a "…" menu: by its kind, without making the menu (a 2,000-row list draws it per row). */
+  hasMenu(row: SceneRow): boolean {
+    if (row.type !== 'node') return false;
+    switch (row.kind) {
+      case 'structure':
+      case 'component':
+      case 'representation':
+        return true;
+      case 'entity':
+      case 'chain':
+        return this.#has('focus.set') || this.#has('selection.set');
+      case 'volume':
+        return this.#has('volume.remove');
+      case 'measurement':
+        return this.#has('measurement.remove');
+      default:
+        return false;
+    }
+  }
 
   /** The row's "…" menu: each item runs its command (the structure menu: views' Scene). */
   menu(row: SceneRow): ContextMenuItem[] {
     if (row.type !== 'node') return [];
-    const n = this.#scene.get(row.id!);
+    const n = this.#get(row.id!);
     if (!n) return [];
     const run = (id: string, args: object) => () => void this.host.run(id, args);
     const focus: ContextMenuItem = {
@@ -454,7 +578,12 @@ export class SceneTreeModel {
       icon: 'focus',
       run: run('focus.set', { target: `@${n.id}` }),
     };
-    const has = (id: string) => this.host.plugin.commands.get(id) !== undefined;
+    const has = (id: string) => this.#has(id);
+    const target = this.target(row);
+    const select: ContextMenuItem[] =
+      target && has('selection.set')
+        ? [{ id: 'select', label: 'Select', icon: 'mouse-pointer-click', run: run('selection.set', { target }) }]
+        : [];
     switch (n.kind) {
       case 'structure': {
         const presets = this.host.plugin.models.presets?.catalog.value.filter((p) => p.kind === 'representation') ?? [];
@@ -478,6 +607,7 @@ export class SceneTreeModel {
               ]
             : []),
           ...(has('focus.set') ? [focus] : []),
+          ...select,
           {
             id: 'reset-transform',
             label: 'Reset transform',
@@ -495,6 +625,7 @@ export class SceneTreeModel {
       case 'component':
         return [
           ...(has('focus.set') ? [focus] : []),
+          ...select,
           { id: 'rename', label: 'Rename', icon: 'pencil', run: () => this.renaming.set(n.id) },
           {
             id: 'remove',
@@ -505,10 +636,13 @@ export class SceneTreeModel {
           },
         ];
       case 'representation':
-        return [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('representation.remove', { ref: n.id }) }];
+        return [
+          ...select,
+          { id: 'remove', label: 'Remove', icon: 'trash-2', run: run('representation.remove', { ref: n.id }) },
+        ];
       case 'entity':
       case 'chain':
-        return has('focus.set') ? [focus] : [];
+        return [...(has('focus.set') ? [focus] : []), ...select];
       case 'volume':
         return has('volume.remove')
           ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('volume.remove', { ref: n.id }) }]
@@ -526,12 +660,13 @@ export class SceneTreeModel {
   async rename(id: Ref, label: string) {
     this.renaming.set(undefined);
     const text = label.trim();
-    if (!text || text === this.#scene.get(id)?.label) return;
+    if (!text || text === this.#get(id)?.label) return;
     await this.host.run('component.rename', { ref: id, label: text });
   }
 
   dispose() {
     this.#disposed = true;
+    this.#stopPicked?.();
     for (const stop of this.#watched.values()) stop();
     this.#watched.clear();
   }
