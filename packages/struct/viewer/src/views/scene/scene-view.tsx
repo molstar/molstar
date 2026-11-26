@@ -712,7 +712,7 @@ function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost[
                 </Button>
               }
             />
-            {model.form ? <ParamsForm form={model.form} /> : null}
+            <Show when={model.form}>{(form) => <ParamsForm form={form} />}</Show>
           </ViewStack>
         )}
       </Show>

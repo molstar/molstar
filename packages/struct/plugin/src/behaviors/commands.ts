@@ -15,6 +15,7 @@ import type { StructCommand, StructResult, StructRunOptions } from '../commands/
 import type { SettingsArea } from '../features/settings/settings-model.js';
 import { optional } from '../models/scene-edit.js';
 import { codeMessage } from '../reporting/codes.js';
+import { codedError } from '../reporting/errors.js';
 import { type BehaviorRegistry, paramsProblem, sourceOf } from './registry.js';
 import type { BehaviorId, BehaviorInfo, StructBehavior, StructBehaviors } from './types.js';
 
@@ -97,7 +98,7 @@ export function behaviorCommands(registry: BehaviorRegistry): StructCommand<any,
       const b = args.behavior as StructBehavior<any> | undefined;
       if (!b || typeof b.register !== 'function' || typeof b.id !== 'string')
         return { message: '"behavior" takes a behavior.', code: 'struct.behavior.invalid', field: 'behavior' };
-      // params from the engine are a built-in's (plugin › Behaviors › Params)
+      // params from the engine are a built-in's (plugin › Behaviors › Composed)
       if (typeof b.params === 'function')
         return {
           message: 'A host’s behavior has its params as values.',
@@ -122,8 +123,15 @@ export function behaviorCommands(registry: BehaviorRegistry): StructCommand<any,
     id: 'behavior.update',
     title: 'Change a behavior',
     params: () => ({ id: id(), params: PD.Value({}) }),
-    check: (args) => unknown(args) ?? invalid(registry.get(args.id as string)!, args.params),
+    // params from the engine are checked once read (in the run)
+    check: (args) => {
+      const b = registry.get(args.id as string);
+      return unknown(args) ?? (b && typeof b.params !== 'function' ? invalid(b, args.params) : undefined);
+    },
     async run(args, _ctx, _signal, options) {
+      const refusal = invalid(await registry.resolve(args.id), args.params);
+      if (refusal)
+        throw codedError('struct.behavior.invalid', refusal.message, undefined, undefined, { field: refusal.field });
       const changed = registry.update(args.id, args.params, layerOf(options), sourceOfRun(options));
       return { changed, message: changed ? `Changed ${args.id}` : 'Already so' };
     },
@@ -174,7 +182,8 @@ export function behaviorCommands(registry: BehaviorRegistry): StructCommand<any,
     params: () => ({ id: id() }),
     check: (args) => unknown(args),
     async run(args) {
-      return { data: registry.get(args.id)!.params as PD.Params, changed: false };
+      // read from the engine at the first ask (plugin › Behaviors › Composed)
+      return { data: (await registry.resolve(args.id)).params as PD.Params, changed: false };
     },
   };
 
@@ -188,7 +197,7 @@ export function behaviorsApi(registry: BehaviorRegistry, run: Run): StructBehavi
   const host = { origin: 'host' } as const;
   return {
     list: () => registry.list(),
-    params: (id) => registry.get(id)?.params as PD.Params | undefined,
+    params: async (id) => (registry.has(id) ? ((await registry.resolve(id)).params as PD.Params) : undefined),
     register: (behavior, params) => run('behavior.register', { behavior, ...(params ? { params } : {}) }, host),
     update: (id, params) => run('behavior.update', { id, params }, host),
     unregister: (id) => run('behavior.unregister', { id }, host),

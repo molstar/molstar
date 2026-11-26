@@ -735,7 +735,7 @@ export const SelectionCodes = {
   'struct.focus.surroundings-failed': {
     class: 'issue',
     message: 'The focus surroundings could not be drawn: {message}',
-    when: 'a draw of `focus.behavior.surroundings` failed (its chunk, the engine): the next change draws again',
+    when: 'a focus surroundings draw failed',
   },
   'struct.focus.none': {
     class: 'invalid',
@@ -756,6 +756,11 @@ export const SelectionCodes = {
 
 /** Behaviors (plugin › Behaviors). */
 export const BehaviorCodes = {
+  'struct.behavior.params-failed': {
+    class: 'issue',
+    message: '"{id}" is off: its params could not be read ({message})',
+    when: 'a behavior’s params from the engine failed',
+  },
   'struct.behavior.threw': {
     class: 'issue',
     message: '"{id}" stopped: {message}',

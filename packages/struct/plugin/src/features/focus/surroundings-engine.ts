@@ -16,7 +16,8 @@ import {
   StructureFocusRepresentationTags,
 } from '@molstar/plugin/behavior/dynamic/selection/structure-focus-representation';
 import type { PluginContext } from '@molstar/plugin/context';
-import { addTransientTags } from '../../engine/transient-cells.js';
+import { setTransientCells } from '../../engine/transient-cells.js';
+import { transientFilter } from '../../engine/transient-filter.js';
 import type { FocusOptions } from './index.js';
 
 /** The engine behavior's params the focus's options set: not the person's to set twice. */
@@ -34,53 +35,62 @@ const Ref = 'struct-focus-surroundings';
 const InteractionsRef = 'struct-focus-interactions';
 /** Its engine behaviors' tag: transient in the behavior tree (a session's behaviors level never holds them). */
 const DrawingTag = 'struct-focus-drawing';
+/** The selections the engine's focus representation makes: their representations go with them. */
+const SelectionTags = new Set<string>([
+  StructureFocusRepresentationTags.TargetSel,
+  StructureFocusRepresentationTags.SurrSel,
+]);
 
-/** The engine's side of the drawing: on with params, off (its cells gone). */
+/**
+ * The engine's side of the drawing: on with params, off (its cells gone). Owned, not by tag: an engine focus
+ * representation someone else composed (an extension's, a host's spec) is theirs: the drawing refuses to stand beside it
+ * and touches none of its cells; an Interactions behavior already there is reused.
+ */
 export class SurroundingsDrawing {
-  readonly #untag: () => void;
-  #interactions = false;
+  /** Ours applied: what the transient filter and `off` act for. */
+  #owned = false;
 
-  constructor(private readonly engine: PluginContext) {
-    const untag = [
-      addTransientTags(engine.state.data, Object.values(StructureFocusRepresentationTags)),
-      addTransientTags(engine.state.behaviors, [DrawingTag]),
-    ];
-    this.#untag = () => {
-      for (const u of untag) u();
-    };
-  }
+  constructor(private readonly engine: PluginContext) {}
 
   get on() {
-    return this.engine.state.behaviors.cells.has(Ref);
+    return this.#owned && this.engine.state.behaviors.cells.has(Ref);
   }
 
-  /** Draws with `params` and the focus's options; the same again changes nothing. */
+  /** Someone else's focus representation: the drawing stands aside. */
+  get taken() {
+    return !this.#owned && this.engine.state.hasBehavior(StructureFocusRepresentation);
+  }
+
+  /** Draws with `params` and the focus's options; the same again changes nothing. False: someone else's draws. */
   async set(params: object, options: Pick<FocusOptions, 'surroundings' | 'showInteractions'> | undefined) {
+    if (this.taken) return false;
     const behaviors = this.engine.state.behaviors;
-    if (options?.showInteractions && !this.#interactions) {
-      // the interactions representation is the engine's Interactions part's: registered once asked for
-      this.#interactions = true;
-      if (!behaviors.cells.has(InteractionsRef)) {
-        const b = behaviors.build();
-        b.to(PluginBehavior.getCategoryId(Interactions)).apply(
-          Interactions,
-          { autoAttach: false, showTooltip: false },
-          { ref: InteractionsRef, tags: DrawingTag },
-        );
-        await this.engine.runTask(behaviors.updateTree(b, { doNotUpdateCurrent: true, doNotLogTiming: true }));
-      }
+    const interactions = options?.showInteractions ?? true;
+    if (interactions && !this.engine.state.hasBehavior(Interactions) && !behaviors.cells.has(InteractionsRef)) {
+      // the interactions representation is the engine's Interactions part's (v5's defaults): registered once asked for
+      const b = behaviors.build();
+      b.to(PluginBehavior.getCategoryId(Interactions)).apply(
+        Interactions,
+        Interactions.createDefaultParams(undefined as never, this.engine),
+        {
+          ref: InteractionsRef,
+          tags: DrawingTag,
+        },
+      );
+      await this.engine.runTask(behaviors.updateTree(b, { doNotUpdateCurrent: true, doNotLogTiming: true }));
     }
     const props = {
       ...params,
       expandRadius: options?.surroundings ?? 5,
-      components: ['target', 'surroundings', ...(options?.showInteractions ? ['interactions'] : [])],
+      components: ['target', 'surroundings', ...(interactions ? ['interactions'] : [])],
     };
     const b = behaviors.build();
-    if (behaviors.cells.has(Ref)) {
+    if (this.on) {
       const old = behaviors.cells.get(Ref)!.transform.params;
-      if (JSON.stringify(old) === JSON.stringify(props)) return;
+      if (JSON.stringify(old) === JSON.stringify(props)) return true;
       b.to(Ref).update(props);
     } else {
+      this.#own(true);
       b.to(PluginBehavior.getCategoryId(StructureFocusRepresentation)).apply(StructureFocusRepresentation, props, {
         ref: Ref,
         tags: DrawingTag,
@@ -89,6 +99,16 @@ export class SurroundingsDrawing {
     await this.engine.runTask(behaviors.updateTree(b, { doNotUpdateCurrent: true, doNotLogTiming: true }));
     // a component the engine's update does not make (interactions turned on): drawn at the next focus, so now
     this.redraw();
+    return true;
+  }
+
+  /** Its cells transient while it owns them (plugin › Engine › Transient cells). */
+  #own(on: boolean) {
+    this.#owned = on;
+    const { data, behaviors } = this.engine.state;
+    const redraw = () => this.redraw();
+    setTransientCells(data, on ? transientFilter(Object.values(StructureFocusRepresentationTags), redraw) : undefined);
+    setTransientCells(behaviors, on ? transientFilter([DrawingTag]) : undefined);
   }
 
   /** The focused part drawn again (after a restore took the drawing away, a component added). */
@@ -97,21 +117,20 @@ export class SurroundingsDrawing {
     if (this.on && focus.current) focus.behaviors.current.next(focus.current);
   }
 
-  /** Off: the engine behavior gone, its cells removed. */
+  /** Off: its engine behavior gone, its cells removed; nothing when it owns none. */
   async off() {
+    if (!this.#owned) return;
     const behaviors = this.engine.state.behaviors;
     if (behaviors.cells.has(Ref)) {
       await this.engine.runTask(behaviors.updateTree(behaviors.build().delete(Ref), { doNotLogTiming: true }));
     }
     const data = this.engine.state.data;
-    // the selections: their representations go with them
-    const roots = new Set<string>([
-      StructureFocusRepresentationTags.TargetSel,
-      StructureFocusRepresentationTags.SurrSel,
-    ]);
     const b = data.build();
-    for (const [ref, cell] of cellsOf(data)) if (cell.transform.tags?.some((t) => roots.has(t))) b.delete(ref);
+    data.cells.forEach((cell, ref) => {
+      if (cell.transform.tags?.some((t) => SelectionTags.has(t))) b.delete(ref);
+    });
     if (b.editInfo.count) await this.engine.runTask(data.updateTree(b, { doNotLogTiming: true }));
+    this.#own(false);
   }
 
   async dispose() {
@@ -122,14 +141,5 @@ export class SurroundingsDrawing {
         behaviors.updateTree(behaviors.build().delete(InteractionsRef), { doNotLogTiming: true }),
       );
     }
-    this.#untag();
   }
-}
-
-function cellsOf(state: PluginContext['state']['data']) {
-  const out: [string, { transform: { tags?: string[] } }][] = [];
-  state.cells.forEach((cell, ref) => {
-    out.push([ref, cell]);
-  });
-  return out;
 }

@@ -12,6 +12,10 @@ import { sessionCodecs } from '../../session/io.js';
 import { sessionFeatures, sessionTestPlugin, treeOf } from '../../session/_test/fixture.js';
 import type { StructFeature } from '../../spec.js';
 import { DefaultStructPluginSpec } from '../../spec-default.js';
+import { StateSelection } from '@molstar/core/state';
+import { StructureFocusRepresentation } from '@molstar/plugin/behavior/dynamic/selection/structure-focus-representation';
+import { PluginSpec } from '@molstar/plugin/spec';
+import { Interactions } from '@molstar/plugin/behavior/dynamic/custom-props/computed/interactions';
 import { surroundingsChunk } from '../../features/focus/surroundings.js';
 
 // The focus's surroundings (plugin › Focus › Surroundings): `focus.behavior.surroundings` on draws the focused part
@@ -166,6 +170,27 @@ describe('the focus surroundings', () => {
     expect(tags()).toContain('structure-focus-surr-repr');
   });
 
+  it('an undo brings back no drawing: a step taken while drawn, undone after Turn off, draws nothing', async () => {
+    await p.run('focus.set', { target: 'ligand' });
+    await p.settle();
+    await p.run('component.add', { target: 'A:10-20', label: 'Part', structures: [one.structure] });
+    await p.settle();
+    await p.run('behavior.set-enabled', { id: Id, on: false });
+    await p.settle();
+    expect(tags()).toEqual([]);
+    await p.run('history.undo');
+    await p.settle();
+    expect(tags()).toEqual([]);
+  });
+
+  it('the State tree hides the drawing', async () => {
+    await p.run('focus.set', { target: 'ligand' });
+    await p.settle();
+    expect(tags().length).toBeGreaterThan(0);
+    const nodes = (await p.run<{ nodes: readonly { tags: readonly string[] }[] }>('state.get')).data!.nodes;
+    expect(nodes.some((n) => n.tags.some((t) => t.startsWith('structure-focus-')))).toBe(false);
+  });
+
   it('a session saved while focused holds no surroundings; focus.keep makes a real component', async () => {
     await p.run('focus.set', { target: 'ligand' });
     await p.settle();
@@ -185,6 +210,40 @@ describe('the focus surroundings', () => {
   });
 });
 
+describe('the focus surroundings in story steps', () => {
+  const step = async () =>
+    (await p.run<{ key: string }>('snapshot.add', { include: ['data', 'behaviors', 'scene'] })).data!.key;
+  const engineBehavior = () => p.engine.state.behaviors.cells.has('struct-focus-surroundings');
+
+  it('a step holds none of its behaviors; applied after Turn off, it draws nothing', async () => {
+    await p.run('focus.set', { target: 'ligand' });
+    await p.settle();
+    const key = await step();
+    const saved = p.engine.managers.snapshot.state.entries.toArray().at(-1)!.snapshot.behaviour!.tree.transforms;
+    expect(saved.some((t) => t.ref === 'struct-focus-surroundings')).toBe(false);
+    await p.run('behavior.set-enabled', { id: Id, on: false });
+    await p.settle();
+    await p.run('snapshot.apply', { key });
+    await p.settle();
+    expect(engineBehavior()).toBe(false);
+    expect(tags()).toEqual([]);
+  });
+
+  it('a step taken while off, applied with it on: the drawing stays', async () => {
+    await p.run('behavior.set-enabled', { id: Id, on: false });
+    await p.run('focus.set', { target: 'ligand' });
+    await p.settle();
+    const key = await step();
+    await p.run('behavior.set-enabled', { id: Id, on: true });
+    await p.settle();
+    expect(tags()).toContain('structure-focus-surr-repr');
+    await p.run('snapshot.apply', { key });
+    await p.settle();
+    expect(engineBehavior()).toBe(true);
+    if (p.models.focus.current.value) expect(tags()).toContain('structure-focus-surr-repr');
+  });
+});
+
 describe('the focus surroundings, failing and going', () => {
   afterEach(() => surroundingsChunk(undefined));
 
@@ -197,6 +256,20 @@ describe('the focus surroundings, failing and going', () => {
     await p.run('focus.set', { target: 'A:5' });
     await p.settle();
     expect(tags()).toContain('structure-focus-surr-repr');
+  });
+
+  it('its chunk failing to load: the plugin is made, the behavior listed failed with the reason', async () => {
+    surroundingsChunk(() => Promise.reject(new Error('chunk gone')));
+    const q = await sessionTestPlugin({
+      features: sessionFeatures(DefaultStructPluginSpec().features as StructFeature[]),
+    });
+    try {
+      await q.settle();
+      const b = q.plugin.behaviors.list().find((x) => x.id === Id);
+      expect(b).toMatchObject({ state: 'failed', issue: { code: 'struct.behavior.params-failed' } });
+    } finally {
+      await q.dispose();
+    }
   });
 
   it('disposed while its chunk loads: nothing made, the disposal awaits it, nothing after the engine goes', async () => {
@@ -225,5 +298,61 @@ describe('the focus surroundings, failing and going', () => {
     release();
     await gone;
     expect(made).toEqual([]);
+  });
+});
+
+describe('the focus surroundings beside an engine focus representation of its own', () => {
+  it('stands aside: the other one draws, Turn off removes none of its cells', async () => {
+    const own: StructFeature = {
+      id: 'focus-look',
+      title: 'An extension’s focus look',
+      engine: {
+        behaviors: [PluginSpec.Behavior(StructureFocusRepresentation, { components: ['target', 'surroundings'] })],
+      },
+    };
+    const q = await sessionTestPlugin({
+      features: [...sessionFeatures(DefaultStructPluginSpec().features as StructFeature[]), own],
+    });
+    try {
+      await load1cbs(q.engine);
+      await q.settle();
+      await q.run('focus.set', { target: 'ligand' });
+      await q.settle();
+      const theirs = () =>
+        q.engine.state.data.select(StateSelection.Generators.root.subtree().withTag('structure-focus-surr-repr'))
+          .length;
+      expect(theirs()).toBe(1);
+      expect(q.engine.state.behaviors.cells.has('struct-focus-surroundings')).toBe(false);
+      await q.run('behavior.set-enabled', { id: Id, on: false });
+      await q.settle();
+      expect(theirs()).toBe(1);
+    } finally {
+      await q.dispose();
+    }
+  });
+});
+
+describe("the focus's defaults are v5's", () => {
+  it("the radius, the interactions on, the Interactions part's tooltip: as v5's param definitions", async () => {
+    const v5 = StructureFocusRepresentation.definition.params!(undefined, p.engine) as Record<
+      string,
+      { defaultValue: unknown; min?: number; max?: number; step?: number }
+    >;
+    const ours = p.command('focus.set')!.params!({} as never, {} as never) as Record<
+      string,
+      { defaultValue: unknown; min?: number; max?: number; step?: number; isOptional?: boolean }
+    >;
+    const { min, max, step, defaultValue } = v5.expandRadius;
+    expect(ours.surroundings).toMatchObject({ min, max, step, defaultValue });
+    expect(v5.components.defaultValue).toContain('interactions');
+    expect(ours.showInteractions.defaultValue).toBe(true);
+    await p.run('focus.set', { target: 'ligand' });
+    await p.settle();
+    expect(p.models.focus.current.value?.options.showInteractions).toBe(true);
+    expect(tags()).toContain('structure-focus-surr-nci-repr');
+    const tooltip = (Interactions.definition.params!(undefined, p.engine) as { showTooltip: { defaultValue: boolean } })
+      .showTooltip.defaultValue;
+    const cell = [...p.engine.state.behaviors.cells.values()].find((c) => c.transform.transformer === Interactions)!;
+    expect((cell.transform.params as { showTooltip: boolean }).showTooltip).toBe(tooltip);
   });
 });

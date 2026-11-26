@@ -330,9 +330,10 @@ describe("Scene's Focus inspector: the surroundings", () => {
     await plugin.commands.run('focus.set', { target: 'ligand' });
     await tick();
     const s = new FocusSurroundingsModel(host);
+    await tick();
     expect(s.on.value).toBe(true);
-    expect(Object.keys(s.form!.params)).toContain('targetParams');
-    s.form!.setAt('ignoreLight', true);
+    expect(Object.keys(s.form.value!.params)).toContain('targetParams');
+    s.form.value!.setAt('ignoreLight', true);
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'behavior.update', args: { params: { ignoreLight: true } } });
     expect(plugin.behaviors.list().find((b) => b.id === SurroundingsBehavior)?.params).toMatchObject({

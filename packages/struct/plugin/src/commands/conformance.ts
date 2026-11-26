@@ -10,7 +10,7 @@
 // and its undo restores the document. Framework-free: it returns findings; a test asserts there are none. A lane's
 // checks join `ConformanceChecks` at its merge (the security part's `safe` flag check).
 
-import { withoutTransient } from '../engine/transient-cells.js';
+import { transientCells } from '../engine/transient-cells.js';
 import { StateTree } from '@molstar/core/state';
 import type { RunOutcome } from '@molstar/ui/commands/types';
 import type { StructPluginInternals } from '../plugin.js';
@@ -38,7 +38,7 @@ export type ConformanceCheck = (subject: ConformanceSubject) => Promise<readonly
 function documentOf(plugin: StructPluginInternals): string {
   // the document only: transient cells are a drawing (plugin › Engine › Transient cells)
   const state = plugin.host.engine.state.data;
-  const tree = StateTree.toJSON(withoutTransient(state, state.tree));
+  const tree = StateTree.toJSON(transientCells(state)?.withoutTransient(state.tree) ?? state.tree);
   const levels = plugin.runner.levels.list.map((l) => [l.id, l.checkpoint()]);
   return JSON.stringify([tree, levels]);
 }

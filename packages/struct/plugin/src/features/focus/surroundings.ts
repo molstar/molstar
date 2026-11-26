@@ -40,7 +40,7 @@ export const FocusSurroundings: StructBehavior<Record<string, unknown>> = {
   category: 'Focus',
   enabled: true,
   triggers: [],
-  params: async ({ engine }) => (await import('./surroundings-engine.js')).surroundingsParams(engine) as never,
+  params: async ({ engine }) => (await load()).surroundingsParams(engine) as never,
   // the switch and its params: the feature's drawing follows them (`followSurroundings`)
   register: () => ({ update: () => {}, unregister: () => {} }),
 };
@@ -90,16 +90,7 @@ export function followSurroundings(ctx: StructFeatureContext): () => Promise<voi
       });
     void engine.pendingWork.track('focus', 'focus surroundings', queue);
   };
-  const offs = [
-    listen(models.behaviors, sync),
-    listen(models.focus.current, sync),
-    ctx.checkpoint.add({
-      id: 'focus-surroundings',
-      revision: () => 0,
-      checkpoint: () => undefined,
-      restore: () => drawing?.redraw(),
-    }),
-  ];
+  const offs = [listen(models.behaviors, sync), listen(models.focus.current, sync)];
   sync();
   // awaited by the plugin's disposal before the engine goes: the queue drained, the drawing undone
   return async () => {

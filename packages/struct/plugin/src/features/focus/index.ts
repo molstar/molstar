@@ -26,6 +26,9 @@ import { type FocusEntry, focusEntries } from './entries.js';
 import { FocusSurroundings, followSurroundings } from './surroundings.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
 
+/** v5's surroundings radius (its focus representation's `expandRadius`). */
+export const FocusRadius = { min: 1, max: 10, step: 1 } as const;
+
 export interface FocusOptions {
   /** The surroundings' radius (Å). */
   readonly surroundings: number;
@@ -126,7 +129,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     const [structure, loci] = hits[0];
     const options: FocusOptions = {
       surroundings: args.surroundings ?? args.radius ?? config.focus.radius,
-      showInteractions: args.showInteractions ?? false,
+      showInteractions: args.showInteractions ?? true,
       frame: args.frame ?? config.focus.frame,
     };
     // what is focused is stored, never the live selection (focus again reads what was focused)
@@ -170,9 +173,10 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     safe: true,
     params: () => ({
       target: PD.Value<TargetInput>('selection'),
-      surroundings: optional(PD.Numeric(config.focus.radius, { min: 0, max: 50, step: 0.5 })),
-      radius: optional(PD.Numeric(config.focus.radius, { min: 0, max: 50, step: 0.5 })),
-      showInteractions: optional(PD.Boolean(false)),
+      // v5's focus representation's: the radius 1–10 Å by 1, the interactions among its components
+      surroundings: optional(PD.Numeric(config.focus.radius, FocusRadius)),
+      radius: optional(PD.Numeric(config.focus.radius, FocusRadius)),
+      showInteractions: optional(PD.Boolean(true)),
       frame: optional(PD.Boolean(config.focus.frame)),
       add: optional(PD.Boolean(false, { description: 'Join what is focused (in the same structure)' })),
     }),

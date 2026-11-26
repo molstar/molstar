@@ -15,7 +15,7 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
-import { BehaviorRegistry, paramsProblem, resolvedBehavior } from './behaviors/registry.js';
+import { addComposed, BehaviorRegistry } from './behaviors/registry.js';
 import type { CommandRunEvent, StructBehaviors } from './behaviors/types.js';
 import { toDefinition } from './commands/adapter.js';
 import { createApi } from './commands/api.js';
@@ -359,6 +359,7 @@ export async function createStructPlugin(
       ambient: () => runner.ambient(),
       // a generated id is a command before it is made (EC-10)
       accepts: (id) => generated.accepts(id),
+      track: (work) => void host.engine.pendingWork.track('task', 'behavior params', work),
     });
     models.behaviors = registry.model;
     const after = afterRuns(registry);
@@ -676,29 +677,15 @@ export async function createStructPlugin(
     // The composed behaviors, after every feature's wiring (plugin › Behaviors › Composed): the person's kept layer
     // read first, then each in order; one whose override's params its params refuse fails creation.
     const kept = models.settings as SettingsModel | undefined;
-    if (kept?.ids.includes(BehaviorsArea.id))
+    if (kept?.ids.includes(BehaviorsArea.id)) {
+      const area = BehaviorsArea.id;
       registry.keep({
-        read: () => kept.get(BehaviorsArea.id),
-        write: (id, layer) => {
-          kept.set(BehaviorsArea.id, { [id]: layer });
-        },
-        listen: (fn) => kept.group(BehaviorsArea.id).listen(fn),
+        read: () => kept.get(area),
+        write: (id, l) => kept.set(area, { [id]: l }),
+        listen: (fn) => kept.group(area).listen(fn),
       });
-    for (const { behavior: given, owner, patch } of composition.behaviors) {
-      // a built-in's params from the engine (plugin › Behaviors › Params); an extension never gets the engine
-      const behavior = composition.extensions.has(owner)
-        ? given
-        : await resolvedBehavior(given, { engine: host.engine });
-      const problem = patch.params ? paramsProblem(behavior, patch.params) : undefined;
-      if (problem) {
-        const code = 'struct.compose.invalid-options';
-        throw codedError(code, codeMessage(code, { id: behavior.id, problem: problem.message }), undefined, undefined, {
-          field: problem.field,
-          allowed: problem.allowed,
-        });
-      }
-      registry.add(behavior, owner, patch);
     }
+    addComposed(registry, composition.behaviors, (owner) => composition.extensions.has(owner), { engine: host.engine });
     for (const go of early.splice(0)) go();
     early = undefined;
 

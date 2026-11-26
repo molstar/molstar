@@ -84,9 +84,12 @@ interface Live {
 }
 
 interface Entry {
-  readonly behavior: StructBehavior<any>;
+  behavior: StructBehavior<any>;
   readonly owner: string;
-  readonly defaults: { readonly enabled: boolean; readonly params: object };
+  defaults: { readonly enabled: boolean; readonly params: object };
+  /** Params from the engine not read yet (plugin › Behaviors › Composed): read on `params` or when switched on. */
+  lazy?: { readonly ctx: StructBehaviorParamsContext; readonly patch: BehaviorLayer };
+  resolving?: Promise<void>;
   host: BehaviorLayer;
   person: BehaviorLayer;
   state: 'on' | 'off' | 'failed';
@@ -105,15 +108,8 @@ export interface BehaviorRegistryOptions {
   ambient(): Ambient | undefined;
   /** An id that is a command though not registered now (a generated one, EC-10): `hasCommand` says yes. */
   accepts?(id: string): boolean;
-}
-
-/** A built-in's behavior whose params are a function, with them resolved (static ones as they are). */
-export async function resolvedBehavior<B extends StructBehavior<any>>(
-  b: B,
-  ctx: StructBehaviorParamsContext,
-): Promise<B> {
-  if (typeof b.params !== 'function') return b;
-  return { ...b, params: await b.params(ctx) };
+  /** Work settle waits for: a behavior's params read from the engine. */
+  track?(work: Promise<unknown>): void;
 }
 
 /** The person's kept layers (`settings` under `behaviors.<id>`, plugin › Behaviors › Layers). */
@@ -214,7 +210,7 @@ export class BehaviorRegistry {
     this.#unkept = kept.listen(() => {
       for (const e of this.#entries.values()) {
         const before = JSON.stringify(e.person);
-        e.person = this.#keptLayer(e.behavior);
+        if (!e.lazy) e.person = this.#keptLayer(e.behavior);
         // another tab's write: the person's
         if (JSON.stringify(e.person) !== before) this.#apply(e, PersonSource, true);
       }
@@ -226,15 +222,21 @@ export class BehaviorRegistry {
    * Adds a behavior with the composition's patch (`overrides[id]`, or a host's params at register), then the person's
    * kept layer, and registers it when on. A duplicate id throws `struct.behavior.duplicate-id`.
    */
-  add(given: StructBehavior<any>, owner: string, patch: BehaviorLayer = {}, source: Source = HostSource): void {
-    if (typeof given.params === 'function') {
+  add(
+    behavior: StructBehavior<any>,
+    owner: string,
+    patch: BehaviorLayer = {},
+    source: Source = HostSource,
+    paramsContext?: StructBehaviorParamsContext,
+  ): void {
+    const lazy = typeof behavior.params === 'function';
+    if (lazy && !paramsContext) {
       const code = 'struct.behavior.invalid';
       throw codedError(
         code,
-        codeMessage(code, { id: given.id, problem: 'its params are a built-in’s, resolved at composition' }),
+        codeMessage(code, { id: behavior.id, problem: 'its params are a built-in’s, from the engine' }),
       );
     }
-    const behavior = given;
     if (this.#entries.has(behavior.id)) {
       const code = 'struct.behavior.duplicate-id';
       const other = this.#entries.get(behavior.id)!.owner;
@@ -243,18 +245,55 @@ export class BehaviorRegistry {
         owners: [other, owner],
       });
     }
-    const params = mergeParams(PD.getDefaultValues(behavior.params as PD.Params), patch.params);
+    const params = lazy
+      ? (patch.params ?? {})
+      : mergeParams(PD.getDefaultValues(behavior.params as PD.Params), patch.params);
     const entry: Entry = {
       behavior,
       owner,
       defaults: { enabled: patch.enabled ?? behavior.enabled ?? true, params },
       host: {},
-      person: this.#keptLayer(behavior),
+      // the person's layer read with the params
+      person: lazy ? {} : this.#keptLayer(behavior),
       state: 'off',
+      ...(lazy ? { lazy: { ctx: paramsContext!, patch } } : {}),
     };
     this.#entries.set(behavior.id, entry);
     if (this.#enabled(entry)) this.#on(entry, source);
     this.#publish();
+  }
+
+  /**
+   * The behavior with its params read (plugin › Behaviors › Composed): from the engine once, at the first ask (its
+   * params, its switch on); a failure lists it `failed` with `struct.behavior.params-failed`, said once, and rejects.
+   */
+  async resolve(id: string): Promise<StructBehavior<any>> {
+    const e = this.#entry(id);
+    const lazy = e.lazy;
+    if (!lazy) return e.behavior;
+    if (!e.resolving) {
+      e.resolving = (async () => {
+        const params = (await (e.behavior.params as (c: unknown) => PD.Params)(lazy.ctx)) as PD.Params;
+        const b = { ...e.behavior, params };
+        const problem = lazy.patch.params && paramsProblem(b, lazy.patch.params);
+        if (problem) throw new Error(problem.message);
+        e.behavior = b;
+        e.defaults = { ...e.defaults, params: mergeParams(PD.getDefaultValues(params), lazy.patch.params) };
+        e.lazy = undefined;
+        e.person = this.#keptLayer(b);
+      })().catch((err: unknown) => {
+        const code = 'struct.behavior.params-failed';
+        e.resolving = undefined;
+        e.state = 'failed';
+        e.issue = { code, severity: 'warning', message: codeMessage(code, { id, message: String(err) }), source: id };
+        this.#o.report(e.issue);
+        this.#publish();
+        throw err;
+      });
+      this.#o.track?.(e.resolving.catch(() => {}));
+    }
+    await e.resolving;
+    return e.behavior;
   }
 
   /** New params in a layer (the host's for the run, the person's kept), checked before by the caller. */
@@ -500,6 +539,18 @@ export class BehaviorRegistry {
   }
 
   #on(e: Entry, source: Source) {
+    if (e.lazy) {
+      // its params first: registered once read, if still on
+      void this.resolve(e.behavior.id).then(
+        () => {
+          if (this.#entries.get(e.behavior.id) !== e) return;
+          this.#apply(e, source);
+          this.#publish();
+        },
+        () => {},
+      );
+      return;
+    }
     const live: Live = {
       ctl: new AbortController(),
       events: [],
@@ -710,4 +761,29 @@ export class BehaviorRegistry {
 
 function messageOf(e: unknown) {
   return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * The composed behaviors added in order (plugin › Behaviors › Composed): one whose override's params its params refuse
+ * fails creation; a built-in's params from the engine are read at the first ask, never here.
+ */
+export function addComposed(
+  registry: BehaviorRegistry,
+  list: readonly { behavior: StructBehavior<any>; owner: string; patch: BehaviorLayer }[],
+  isExtension: (owner: string) => boolean,
+  ctx: StructBehaviorParamsContext,
+): void {
+  for (const { behavior, owner, patch } of list) {
+    const lazy = typeof behavior.params === 'function' && !isExtension(owner);
+    const problem = patch.params && !lazy ? paramsProblem(behavior, patch.params) : undefined;
+    if (problem) {
+      const code = 'struct.compose.invalid-options';
+      const { field, allowed } = problem;
+      throw codedError(code, codeMessage(code, { id: behavior.id, problem: problem.message }), undefined, undefined, {
+        field,
+        allowed,
+      });
+    }
+    registry.add(behavior, owner, patch, undefined, lazy ? ctx : undefined);
+  }
 }

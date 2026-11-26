@@ -7,7 +7,7 @@
 // The scene model (plugin › Scene): derived from the engine's state tree, per changed cell. It holds no state of its
 // own beyond caches: the bridge writes which cells an update changed, and only those nodes are derived again.
 
-import { isTransient } from '../engine/transient-cells.js';
+import { transientCells } from '../engine/transient-cells.js';
 import { batch, derive, KeyedState, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { State as EngineState, StateObjectCell } from '@molstar/core/state';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
@@ -292,7 +292,7 @@ export class StructSceneModel implements SceneModel {
       return;
     }
     // a drawing, not the document (plugin › Engine › Transient cells)
-    const view = isTransient(this.source.state, cell.transform) ? undefined : this.cellView(cell);
+    const view = transientCells(this.source.state)?.isTransient(cell.transform) ? undefined : this.cellView(cell);
     const kind = view && matchKind(this._kinds.value, view);
     if (!kind || !view) {
       this.remove(ref, dirty);

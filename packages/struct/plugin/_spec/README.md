@@ -254,11 +254,13 @@ lazy part's checked against its stub's `behaviors`). `StructOverrides` is a clos
 ids, `*.command.*`.
 
 - **Params from the engine**: a built-in feature's behavior may give its `params` as a function of the engine
-  (`StructBehaviorParamsContext`), awaited once at composition, after every feature's wiring, the engine up; static
-  params are unchanged. Why: a behavior whose params are the engine's own representation params (the focus's
-  surroundings, v5's groups) cannot list them before the engine is made. Never a host's or an extension's (the engine is
-  never public): `behavior.register` refuses one (`struct.behavior.invalid`); an override replacing one is compared by
-  id only.
+  (`StructBehaviorParamsContext`), read once at the first ask: `behavior.params`, an update, or its switch on (on by
+  default: at once, never awaited by creation, counted by settle); until then it lists its patch's params. A failure
+  lists it `failed` with `struct.behavior.params-failed` and leaves the plugin made; on again reads again. Static params
+  are unchanged. Why: a behavior whose params are the engine's own representation params (the focus's surroundings, v5's
+  groups) cannot list them before the engine is made, and a chunk that fails to load must not fail creation. Never a
+  host's or an extension's (the engine is never public): `behavior.register` refuses one (`struct.behavior.invalid`); an
+  override replacing one is compared by id only.
 
 ### What is not a behavior
 
@@ -336,12 +338,16 @@ process-wide parts are plugin › Lifetime's.
 
 ### Transient cells
 
-A feature's tags (`addTransientTags`, `src/engine/transient-cells.ts`, per engine state) mark cells of the data or the
-behavior tree as a drawing, not the document: the focus's surroundings. Never a scene node; not in a checkpoint (a
-restore leaves them out; their feature draws them again), a session's data or behaviors level, or a step; a `view` run
-that changed only them changed nothing (the effect check, the conformance). Why: the focus is transient, and a drawing
-restored from an old checkpoint or saved in a session would outlive the focus it shows. The walk is one pass over the
-tree per checkpoint while tags are registered.
+Cells of the data or the behavior tree that are a drawing, not the document: the focus's surroundings. The readers of
+the document ask a state's hook (`transientCells(state)`, `src/engine/transient-cells.ts`: a `WeakMap`, all a
+composition without a drawing carries); the chunk that draws installs a filter (`transient-filter.ts`) while it owns its
+cells. Never a scene node or a State tree row; not in a checkpoint (a restore leaves them out and the drawer draws
+again: `restored`), a session's data or behaviors level, or a step (its data and behaviors; a step applied keeps the
+live drawing's behaviors and draws again); a `view` run that changed only them changed nothing (the effect check, the
+conformance; children's order is the document's). Why: the focus is transient, and a drawing restored from an old
+checkpoint or a step, or saved in a session, would outlive the focus it shows. Owned, not by tag: an engine behavior
+someone else composed is theirs, and the drawer stands aside. The walk is one pass over the tree per checkpoint while a
+filter is installed.
 
 ## Engine bridge
 
@@ -862,7 +868,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.selection.no-addition`           | invalid   | No picked part {n}                                                      | `selection.move-addition` or `.remove-addition` past the additions                                                             |
 | `struct.selection.no-history`            | invalid   | No earlier selection                                                    | `selection.previous` or `.restore` past the history                                                                            |
 | `struct.selection.no-named`              | not-found | No named selection "{name}"                                             | `selection.apply-named` or `.remove-named` of a name not saved                                                                 |
-| `struct.focus.surroundings-failed`       | issue     | The focus surroundings could not be drawn: {message}                    | a draw of `focus.behavior.surroundings` failed (its chunk, the engine): the next change draws again                            |
+| `struct.focus.surroundings-failed`       | issue     | The focus surroundings could not be drawn: {message}                    | a focus surroundings draw failed                                                                                               |
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
 | `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | too few points, or too few added to the selection (F-MEAS-1)                                                                   |
 | `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
@@ -972,6 +978,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.layer.not-found`                 | not-found | No style layer "{ref}"                                                  | a layer command naming a layer that is not there                                                                               |
 | `struct.layer.many`                      | issue     | {count} style layers on "{label}": many layers slow updates             | past `config.themes.layers.maxPerStructure` (a warning, never a refusal)                                                       |
 | `struct.look.bad-value`                  | invalid   | {problem}                                                               | `look.set` with an unknown key or a value its param refuses (`data.field`)                                                     |
+| `struct.behavior.params-failed`          | issue     | "{id}" is off: its params could not be read ({message})                 | a behavior’s params from the engine failed                                                                                     |
 | `struct.behavior.threw`                  | issue     | "{id}" stopped: {message}                                               | a behavior threw in `register`, `update` or a handler: unregistered, listed `failed` (EC-382)                                  |
 | `struct.behavior.undeclared-trigger`     | issue     | "{id}" opened {trigger}, which it does not declare                      | a behavior opened a trigger it did not declare: listed `failed` (EC-389)                                                       |
 | `struct.behavior.duplicate-id`           | invalid   | A behavior "{id}" is registered already (by {owner})                    | `behavior.register` of an id registered (EC-388)                                                                               |
@@ -1429,12 +1436,13 @@ PyMOL text. There are no "groups": a named selection is the group.
 `plugin.models.focus` (the `focus` feature): what is looked at closely, **transient**: never saved, never undone (a
 story step keeps the camera and a component instead).
 
-- `focus.set { target, surroundings | radius, frame, showInteractions }` resolves the target in one structure (the live
-  selection's first, said in the message, EC-72; any other target in several is ambiguous), writes the engine's focus
-  and frames the camera when `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). The same again changes
-  nothing (F-FOCUS-1). The same target with other options refocuses without framing, unless it turns `frame` on: why,
-  the inspector's options change the drawing, and the camera stays where the person put it (framing again is
-  `camera.frame`). What is stored is what it selects, never the live selection.
+- `focus.set { target, surroundings | radius (v5's: 1–10 Å by 1), frame, showInteractions (on, as v5) }` resolves the
+  target in one structure (the live selection's first, said in the message, EC-72; any other target in several is
+  ambiguous), writes the engine's focus and frames the camera when `frame` (`config.focus.frame`, on;
+  `config.focus.radius`, 5 Å). The same again changes nothing (F-FOCUS-1). The same target with other options refocuses
+  without framing, unless it turns `frame` on: why, the inspector's options change the drawing, and the camera stays
+  where the person put it (framing again is `camera.frame`). What is stored is what it selects, never the live
+  selection.
 - `add`: the target joined to what is focused (a union of the two), when it is in the focused structure (v5's
   shift-click); in another structure it is focused alone. Why: the engine's focus is one loci, one structure.
 - The focused structure is the current rule's `focused` (plugin › Scene › Current structures).
@@ -1450,17 +1458,23 @@ story step keeps the camera and a component instead).
   name first when it has one entry); an entity of 2000 entries or more is left out. Computed on the call, once per
   structure version: a list nobody opens costs nothing.
 - `focus.keep` makes the focus a component (its surroundings as an `around` target), a `commit`.
-- **Surroundings** (`focus.behavior.surroundings`, category Focus, on in the default composition; the minimal has no
-  focus): the focused part and the residues around it drawn by the engine's focus representation behavior (v5's),
-  registered from a chunk of its own once on. The author (2026-11-26): "it should be a configurable optional behavior
-  again"; why: v5 drew the surroundings, and a host or a person who wants the focus without them switches it off. Its
-  params are v5's (the target's, the surroundings' and the interactions' representation groups, excludeTarget,
-  ignoreHydrogens and its variant, ignoreLight, material, clip, interior, animation), from the engine (plugin ›
-  Behaviors › Composed); the focus's options give the radius and the interactions (the engine's Interactions part
-  registered once asked for). The behavior is the switch and its params; the drawing follows them and the focus as the
-  feature's model keeping itself true (plugin › Behaviors › What is not a behavior), each change one engine update
-  counted by settle; off removes it. Its cells are transient (plugin › Engine › Transient cells); a restore draws the
-  focus again (a checkpoint level). `focus.keep` still makes a real component.
+
+### Surroundings
+
+`focus.behavior.surroundings` (category Focus, on in the default composition; the minimal has no focus): the focused
+part and the residues around it drawn by the engine's focus representation behavior (v5's), registered from a chunk of
+its own once on. The author (2026-11-26): "it should be a configurable optional behavior again"; why: v5 drew the
+surroundings, and a host or a person who wants the focus without them switches it off. Its params are v5's (the
+target's, the surroundings' and the interactions' representation groups, excludeTarget, ignoreHydrogens and its variant,
+ignoreLight, material, clip, interior, animation), from the engine (plugin › Behaviors › Composed); the focus's options
+give the radius and the interactions (the engine's Interactions part registered once asked for). The behavior is the
+switch and its params; the drawing follows them and the focus as the feature's model keeping itself true (plugin ›
+Behaviors › What is not a behavior), each change one engine update counted by settle, a failure said
+(`struct.focus.surroundings-failed`) and the next change drawing again; off removes it; the feature's disposal awaits it
+before the engine goes. Its cells are transient (plugin › Engine › Transient cells). An engine focus representation
+someone else composed (an extension's) draws instead: this one stands aside and touches none of its cells; an
+Interactions behavior already there is reused. v5's defaults: the radius 5 Å, 1–10 by 1, the interactions on, the
+Interactions part's own (its tooltip on). `focus.keep` still makes a real component.
 
 ## Measurements
 

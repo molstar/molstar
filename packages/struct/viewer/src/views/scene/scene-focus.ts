@@ -121,27 +121,34 @@ export const SurroundingsBehavior = 'focus.behavior.surroundings';
  */
 export class FocusSurroundingsModel {
   readonly on: ReadonlyState<boolean | undefined>;
-  readonly form: ParamsFormModel | undefined;
+  /** The form once the params' definitions are read (`behavior.params`: from the engine at the first ask). */
+  readonly form: ReadonlyState<ParamsFormModel | undefined>;
+  readonly #form = new State<ParamsFormModel | undefined>(undefined);
   readonly #stop: () => void;
+  #gone = false;
 
   constructor(private readonly host: SceneFocusHost) {
     const { plugin } = host;
     const info = derive(plugin.models.behaviors, (list) => list.find((b) => b.id === SurroundingsBehavior));
     this.on = derive(info, (i) => (i ? i.state === 'on' : undefined));
-    const defs = plugin.behaviors.params(SurroundingsBehavior as never);
-    this.form =
-      defs && info.value
-        ? new ParamsFormModel(defs, info.value.params as never, {
-            onChange: (next, changed) =>
-              void host.run('behavior.update', {
-                id: SurroundingsBehavior,
-                params: { [changed]: (next as Record<string, unknown>)[changed] },
-              }),
-          })
-        : undefined;
+    this.form = this.#form.asReadonly;
+    void host.run('behavior.params', { id: SurroundingsBehavior }).then((r) => {
+      const defs = r.ok ? (r.value as PD.Params | undefined) : undefined;
+      const i = info.value;
+      if (this.#gone || !defs || !i) return;
+      const form = new ParamsFormModel(defs, i.params as never, {
+        onChange: (next, changed) =>
+          void host.run('behavior.update', {
+            id: SurroundingsBehavior,
+            params: { [changed]: (next as Record<string, unknown>)[changed] },
+          }),
+      });
+      this.#form.set(form);
+    });
     this.#stop = listen(info, () => {
       const i = info.value;
-      if (i && this.form) this.form.load(i.params as never);
+      const form = this.#form.value;
+      if (i && form) form.load(i.params as never);
     });
   }
 
@@ -151,6 +158,7 @@ export class FocusSurroundingsModel {
   }
 
   dispose() {
+    this.#gone = true;
     this.#stop();
   }
 }

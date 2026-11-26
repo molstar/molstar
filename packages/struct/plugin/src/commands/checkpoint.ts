@@ -13,7 +13,7 @@ import type { StateTree } from '@molstar/core/state';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { HistoryPort } from '@molstar/ui/history/history-model';
 import type { SessionLevel } from '../session/types.js';
-import { sameDocument, withoutTransient } from '../engine/transient-cells.js';
+import { transientCells } from '../engine/transient-cells.js';
 
 /** One item of a level in a saved session: its id (a structure's ref when `refs`), its value (plain data). */
 export interface SessionLevelItem {
@@ -100,7 +100,8 @@ export function revisionOf(engine: PluginContext, levels: CheckpointLevels): Rev
 
 export function sameRevision(a: Revision, b: Revision): boolean {
   // a run that changed only transient cells (a drawing) changed nothing (plugin › Engine › Transient cells)
-  if (a.levels.length !== b.levels.length || !sameDocument(a.state, a.tree, b.tree)) return false;
+  if (a.levels.length !== b.levels.length) return false;
+  if (a.tree !== b.tree && !transientCells(a.state)?.sameDocument(a.tree, b.tree)) return false;
   for (let i = 0; i < a.levels.length; i++) if (a.levels[i] !== b.levels[i]) return false;
   return true;
 }
@@ -116,12 +117,14 @@ export function checkpointPort(
       const saved = new Map<string, unknown>();
       for (const l of levels.list) saved.set(l.id, l.checkpoint());
       // the document only: a drawing (transient cells) is never restored; its feature draws it again (a level)
-      const tree = withoutTransient(engine.state.data, immutableTree(engine));
+      const tree = transientCells(engine.state.data)?.withoutTransient(immutableTree(engine)) ?? immutableTree(engine);
       return { tree, cells: engine.state.data.cells.size, levels: saved };
     },
     async restore(c) {
       const t0 = performance.now();
       await engine.runTask(engine.state.data.updateTree(c.tree, { doNotLogTiming: true }));
+      // the restored tree holds no drawing: what draws it draws again (plugin › Engine › Transient cells)
+      transientCells(engine.state.data)?.restored?.();
       for (const l of levels.list) if (c.levels.has(l.id)) await l.restore(c.levels.get(l.id));
       restored?.(performance.now() - t0);
     },

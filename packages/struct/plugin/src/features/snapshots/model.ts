@@ -11,7 +11,7 @@
 // `adoptEngineTransitions`, `playbackTick`, `transitionTick`. Every transition is the model's, whoever started it; the
 // current step's is read for a playback bar: its time, length, loop and shortest frame (plugin › Session › Snapshots).
 
-import { withoutTransientSerialized } from '../../engine/transient-cells.js';
+import { transientCells } from '../../engine/transient-cells.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
 import { PluginState } from '@molstar/plugin/state';
@@ -190,13 +190,20 @@ export class SnapshotsModel {
       structureSelection: false,
       image: false,
     });
-    // a step keeps the document only: transient cells (a drawing) are not in it (plugin › Engine › Transient cells)
-    const tree = snapshot.data?.tree;
-    if (!tree) return snapshot;
-    const transforms = withoutTransientSerialized(this.engine.state.data, tree.transforms);
-    return transforms === tree.transforms
-      ? snapshot
-      : { ...snapshot, data: { ...snapshot.data!, tree: { ...tree, transforms } } };
+    // a step keeps the document only: transient cells (a drawing, its behaviors) are not in it (plugin › Engine ›
+    // Transient cells)
+    const strip = <S extends { tree: { transforms: { ref: string; parent: string; tags?: string[] }[] } } | undefined>(
+      s: S,
+      cells: ReturnType<typeof transientCells>,
+    ): S => {
+      if (!s || !cells) return s;
+      const transforms = cells.withoutTransientSerialized(s.tree.transforms);
+      return transforms === s.tree.transforms ? s : ({ ...s, tree: { ...s.tree, transforms } } as S);
+    };
+    const data = strip(snapshot.data, transientCells(this.engine.state.data));
+    const behaviour = strip(snapshot.behaviour, transientCells(this.engine.state.behaviors));
+    if (data === snapshot.data && behaviour === snapshot.behaviour) return snapshot;
+    return { ...snapshot, data, behaviour };
   }
 
   /** A new key from a title: an id, unique in the list. */
@@ -377,7 +384,23 @@ export class SnapshotsModel {
     const { onLoadMarkdownCommands, transition, ...rest } = e.snapshot;
     // an autoplaying transition plays on the clock (`transitionTick`), never on the engine's own timers
     const snapshot = transition ? { ...rest, transition: { ...transition, autoplay: false } } : rest;
-    await this.engine.state.setSnapshot(snapshot as PluginState.Snapshot);
+    // transient cells (a drawing, plugin › Engine › Transient cells): the step's dropped, the live behaviors kept, the
+    // drawing drawn again after
+    const { data, behaviors } = this.engine.state;
+    const keep = transientCells(behaviors);
+    const own = snapshot.behaviour;
+    const applied =
+      keep && own
+        ? {
+            ...snapshot,
+            behaviour: {
+              ...own,
+              tree: { ...own.tree, transforms: keep.keepLive(own.tree.transforms, behaviors.tree) },
+            },
+          }
+        : snapshot;
+    await this.engine.state.setSnapshot(applied as PluginState.Snapshot);
+    transientCells(data)?.restored?.();
     this.#shownAt = undefined;
     this.sync();
     if (transition?.autoplay && this.#autoplay.value && this.#duration.value > 0) this.#startTransition(0);

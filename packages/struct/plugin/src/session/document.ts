@@ -26,7 +26,7 @@ export { stepKeys } from './meta.js';
 import type { SessionConfig, SessionLevel } from './types.js';
 import { decodeValue, encodeValue } from './values.js';
 import { dataLevel, liveCells, type SessionWriter } from './write.js';
-import { isTransient, withoutTransient } from '../engine/transient-cells.js';
+import { transientCells } from '../engine/transient-cells.js';
 
 /** The session's own levels: any other root child is a feature's level (owned, or kept opaque). */
 const CoreLevels = new Set(['data', 'scene', 'behaviors', 'sequences', 'selections', 'view', 'snapshots', 'assets']);
@@ -45,7 +45,7 @@ function behaviorsLevel(engine: PluginContext, w: SessionWriter): Node {
     const t = cell.transform;
     if (t.ref === StateTransform.RootRef || !t.params) continue;
     // a drawing's behaviors (transient, plugin › Engine › Transient cells)
-    if (isTransient(state, t)) continue;
+    if (transientCells(state)?.isTransient(t)) continue;
     let defaults: unknown;
     try {
       defaults = t.transformer.createDefaultParams(
@@ -94,7 +94,8 @@ export function writeSession(engine: PluginContext, w: SessionWriter, o: WriteOp
   const has = (l: SessionLevel) => o.include.includes(l);
   const children: Node[] = [];
   // the document only: transient cells (a drawing) are never saved (plugin › Engine › Transient cells)
-  const tree = withoutTransient(engine.state.data, engine.state.data.tree);
+  const live = engine.state.data;
+  const tree = transientCells(live)?.withoutTransient(live.tree) ?? live.tree;
   const data = dataLevel(liveCells(tree), w, o.placeholders);
   if (has('data')) children.push(data);
   if (has('scene')) children.push(sceneLevel(engine, w));

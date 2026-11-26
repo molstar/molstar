@@ -121,7 +121,7 @@ export interface StructBehaviorContext {
   hasCommand(id: string): boolean;
 }
 
-/** What a built-in's params function reads: the engine, up (plugin › Behaviors › Params); never a host's. */
+/** What a built-in's params function reads: the engine, up (plugin › Behaviors › Composed); never a host's. */
 export interface StructBehaviorParamsContext {
   readonly engine: import('@molstar/plugin/context').PluginContext;
 }
@@ -144,8 +144,8 @@ export interface StructBehavior<P extends object = object> {
   readonly category?: string;
   /**
    * Each with its default: the Settings form; an update is checked against them. A built-in feature's may be a
-   * function of the engine, resolved once at composition, the engine up (plugin › Behaviors › Params): params that are
-   * the engine's own (a representation's).
+   * function of the engine, read at the first ask (its params, its switch on; plugin › Behaviors › Composed): params
+   * that are the engine's own (a representation's).
    */
   readonly params: PD.For<P> | ((ctx: StructBehaviorParamsContext) => PD.For<P> | Promise<PD.For<P>>);
   /** Its default on/off; on when omitted. */
@@ -210,7 +210,7 @@ export interface StructBehaviors {
   /** Also `plugin.models.behaviors`, reactive. */
   list(): readonly BehaviorInfo[];
   /** Its params' definitions (`PD`, a built-in's resolved from the engine): what a Settings form draws. */
-  params(id: BehaviorId): PD.Params | undefined;
+  params(id: BehaviorId): Promise<PD.Params | undefined>;
   register<P extends object>(behavior: StructBehavior<P>, params?: Partial<P>): Promise<StructResult>;
   /** Merged into the params below, key by key; a table by entry. */
   update<K extends BehaviorId>(id: K, params: Partial<BehaviorParams<K>>): Promise<StructResult>;
