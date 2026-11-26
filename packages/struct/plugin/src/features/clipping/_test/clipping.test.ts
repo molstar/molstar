@@ -27,6 +27,7 @@ beforeAll(async () => {
 afterAll(() => p.dispose());
 beforeEach(async () => {
   one = await load1cbs(p.engine);
+  await p.settle();
 });
 afterEach(() => clearScene(p.engine));
 

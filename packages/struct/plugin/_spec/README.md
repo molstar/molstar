@@ -678,6 +678,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
 | `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | points that are not single atoms, or too few added to the selection (F-MEAS-1)                                                 |
 | `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
+| `struct.move.not-movable`                | invalid   | "{label}" cannot be moved: there is no "{command}"                      | `move.start` of a node whose kind's transform command is not composed (volume, particles)                                      |
 | `struct.shape.not-movable`               | invalid   | "{label}" cannot be moved: it has no provider of its own                | `shape.transform` or `shape.reset-transform` of a shape with no provider (a unit cell)                                         |
 | `struct.shape.no-param`                  | invalid   | "{label}" has no param "{param}"                                        | `shape.update` of a param the representation does not have                                                                     |
 | `struct.clipping.not-found`              | invalid   | No cut "{ref}"                                                          | a `clipping.*` command of a cut that is not there (the cuts listed in the data)                                                |
@@ -1248,7 +1249,8 @@ representations under the provider keep their refs); a shape with no provider (t
 
 `plugin.models.move.active` is the node the handles are on (`MoveTarget`: its `kind` and the commands that write its
 matrix); `move.start { ref }` and `move.end` set it (`view`, `needs: ['page']`: headless they are `blocked`), and a node
-that is removed clears it. A drag runs the kind's own command (`structure.transform`, `shape.transform`) with a
+that is removed clears it; a kind whose transform command is not composed (a volume without the volume feature) is
+`struct.move.not-movable`. A drag runs the kind's own command (`structure.transform`, `shape.transform`) with a
 `gesture`: each declares `coalesce`, so the drag is one step and its undo one step back (F-MOVE-1).
 
 ### Clipping

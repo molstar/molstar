@@ -18,6 +18,7 @@ import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { nodeOf, Unchanged } from '../../models/scene-edit.js';
 import type { Ref, SceneNodeKind } from '../../models/scene-types.js';
+import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { shapeMatrix } from '../shape/index.js';
 
@@ -25,6 +26,7 @@ import { shapeMatrix } from '../shape/index.js';
 export const MoveCommands = {
   structure: { transform: 'structure.transform', reset: 'structure.reset-transform' },
   shape: { transform: 'shape.transform', reset: 'shape.reset-transform' },
+  /** A volume has no reset of its own: the handles' Reset writes the identity through `volume.transform`. */
   volume: { transform: 'volume.transform', reset: 'volume.transform' },
   particles: { transform: 'particles.transform', reset: 'particles.reset-transform' },
 } as const;
@@ -104,6 +106,19 @@ export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
       const kinds = Object.keys(MoveCommands) as SceneNodeKind[];
       const node = nodeOf(ctx.models.scene, args.ref, kinds, 'structure, shape, volume or particle list');
       const kind = node.kind as MoveKind;
+      // the kind's own transform command must be composed (the volume and particles features bring theirs)
+      const wanted = MoveCommands[kind].transform;
+      if (!ctx.commands.commands.value.some((c) => c.id === wanted)) {
+        throw codedError(
+          'struct.move.not-movable',
+          `'${node.label}' cannot be moved: there is no '${wanted}'`,
+          undefined,
+          undefined,
+          {
+            command: wanted,
+          },
+        );
+      }
       if (model().active.value?.ref === args.ref) return Unchanged(`The handles are already on '${node.label}'`);
       model().set({ ref: args.ref, kind, ...MoveCommands[kind] });
       return { changed: true, message: `Moving '${node.label}'` };

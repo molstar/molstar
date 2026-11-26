@@ -1050,6 +1050,11 @@ export const CommandSurfaceCodes = {
 
 /** The tools' areas: shapes, clipping, move, superposition, the state tree (plugin › Tools). */
 export const ToolsCodes = {
+  'struct.move.not-movable': {
+    class: 'invalid',
+    message: '"{label}" cannot be moved: there is no "{command}"',
+    when: "`move.start` of a node whose kind's transform command is not composed (volume, particles)",
+  },
   'struct.shape.not-movable': {
     class: 'invalid',
     message: '"{label}" cannot be moved: it has no provider of its own',

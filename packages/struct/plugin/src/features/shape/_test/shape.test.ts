@@ -25,6 +25,7 @@ async function addBox() {
   const provider = p.engine.build().toRoot().apply(BoxShape3D, {});
   const repr = provider.apply(ShapeRepresentation3D, {});
   await provider.commit();
+  await p.settle();
   return { provider: provider.ref, repr: repr.ref };
 }
 

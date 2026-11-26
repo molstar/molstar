@@ -43,6 +43,7 @@ afterAll(() => p.dispose());
 beforeEach(async () => {
   flaky.max = Number.POSITIVE_INFINITY;
   one = await load1cbs(p.engine);
+  await p.settle();
 });
 afterEach(() => clearScene(p.engine));
 
@@ -62,6 +63,7 @@ describe('the state tree model (F-TREE-1)', () => {
     expect(tree().failed).toBe(0);
     // the read follows the engine's write
     await p.engine.build().toRoot().apply(Flaky, {}).commit();
+    await p.settle();
     const after = tree().nodes.length;
     expect(after).toBe(nodes.length + 1);
     await clearScene(p.engine);
@@ -165,12 +167,14 @@ describe('state.* commands (F-TREE-1)', () => {
         { gesture: 'drag-state' },
       );
     }
+    await p.settle();
     expect(p.models.history.steps.value.length).toBe(before + 1);
   });
 
   it('a failed cell stays failed, counted; an Update of it is refused; Retry (force) runs it again and is no step', async () => {
     flaky.max = 0;
     await p.engine.build().toRoot().apply(Flaky, { n: 1 }).commit();
+    await p.settle();
     const failed = tree().nodes.find((n) => n.failed)!;
     expect(failed).toMatchObject({
       transformer: 'ms-plugin.struct-test-flaky',

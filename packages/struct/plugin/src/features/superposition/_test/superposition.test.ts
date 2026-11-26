@@ -35,6 +35,7 @@ beforeEach(async () => {
     Mat4.fromTranslation(Mat4(), [30, -10, 5]),
     Mat4.fromRotation(Mat4(), 1.1, [0, 1, 0]) as never,
   );
+  await p.settle();
   await p.run('structure.transform', { structure: b.structure, matrix: away });
 });
 afterEach(() => clearScene(p.engine));
@@ -118,6 +119,7 @@ describe('superposition (F-SUP-1, F-SUP-2)', () => {
 
   it('a different protein with nothing in common fails with the engine’s reason, nothing left half done', async () => {
     const small = await load1cbs(p.engine, '1grm', exampleCif('1grm_updated.cif'));
+    await p.settle();
     const before = p.models.history.steps.value.length;
     const r = await p.run('superposition.by-tm-align', { structures: [a.structure, small.structure] }).catch((e) => e);
     // either it finds a (poor) alignment or it fails: never a partial write
