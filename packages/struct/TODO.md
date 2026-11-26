@@ -46,7 +46,11 @@
   +120 kB bound).
 - **Extension host followups (EXTHOST)**: a MolViewSpec runtime extension through the registrar (the runtime has no
   registry of its own); `settings`, `labels`, `presets` and `loadActions` of a lazy or mounted extension (read once at
-  creation: `struct.extension.not-applied`); a menu model's field formats rebuilt when a part is removed
-  (`MenuHost.remove` raises `version`, `onPart` is told only of additions); a stub command's run from the menu or a key
-  reports two outcomes (the proxy's and the replay's) where the plugin's `run` reports one; a mounted stub's generated
-  prefixes (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code).
+  creation: `struct.extension.not-applied`): the rule, slice 2: a lazy extension declares its settings area and label
+  sources in its stub, or the composition refuses those parts on it; a menu model's field formats rebuilt when a part is
+  removed (`MenuHost.remove` raises `version`, `onPart` is told only of additions); a stub command without a declared
+  `effect` reports two outcomes from the menu or a key (the stub's and the replay's); a mounted stub's generated
+  prefixes (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code) and the
+  stub commands' `params` and `effect`.
+- **Places, before slice 3 (EXTHOST)**: `PlacesModel` wired to the plugin and the viewer; a lazy viewer part's stub
+  places (`when`, label) fed to it as stubs.
