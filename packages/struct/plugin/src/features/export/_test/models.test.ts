@@ -124,6 +124,7 @@ describe('session.upload (v5’s remote states)', () => {
     }
     const none = await sceneTestPlugin({ features: [...sceneFeatures(), ExportFiles] });
     try {
+      await load1cbs(none.engine);
       await expect(none.run('session.upload', {})).rejects.toMatchObject({ code: 'struct.session.no-server' });
     } finally {
       await none.dispose();

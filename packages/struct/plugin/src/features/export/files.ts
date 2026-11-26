@@ -11,6 +11,7 @@
 
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { LoadedStructure } from '../../commands/adapter.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructFile } from '../../engine/ports.js';
@@ -78,8 +79,8 @@ export function exportFileCommands(ctx: StructFeatureContext): StructCommand[] {
       ),
       selection: optional(PD.Boolean(false)),
     }),
-    when: () =>
-      structureRoots(ctx).length ? true : { message: 'Nothing is loaded.', code: 'struct.command.nothing-loaded' },
+    // nothing loaded: the adapter's "Nothing is loaded." (EC-6)
+    needs: [LoadedStructure],
     check: (args) =>
       args.selection && !sourcesOf(ctx, true).length
         ? { message: 'Nothing is selected', code: 'struct.selection.empty', field: 'selection' }
@@ -107,12 +108,11 @@ export function exportFileCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Session',
     effect: 'output',
     params: () => ({ name: optional(PD.Text('')), description: optional(PD.Text('')) }),
+    needs: [LoadedStructure],
     when: () =>
-      !ctx.config.session.stateServer
-        ? { message: 'No state server is set (config.session.stateServer)', code: 'struct.session.no-server' }
-        : structureRoots(ctx).length
-          ? true
-          : { message: 'Nothing is loaded.', code: 'struct.command.nothing-loaded' },
+      ctx.config.session.stateServer
+        ? true
+        : { message: 'No state server is set (config.session.stateServer)', code: 'struct.session.no-server' },
     async run(args, _ctx, signal, options) {
       // the state through `session.save`, joined to this run (a lane run composing another, commands §4.6)
       let file: SavedFile | undefined;
