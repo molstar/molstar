@@ -206,6 +206,9 @@ export async function probes(plugin: StructPlugin) {
   const kept = await plugin.api.focus.keep();
   if (kept.ok) void kept.value?.ref;
   void plugin.models.focus.history.value.length;
+  const entries = await plugin.api.focus.entries();
+  if (entries.ok) void entries.value?.[0]?.entries[0]?.target.select;
+  await plugin.api.focus.set({ target: 'ligand', add: true });
 
   // A group's scope runs typed too.
   await plugin.commands.group('Two', async ({ run }) => {

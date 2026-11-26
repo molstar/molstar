@@ -63,6 +63,7 @@ describe('the selection conformance', () => {
       'focus.clear': {},
       'focus.again': {},
       'focus.history': {},
+      'focus.entries': {},
       'focus.keep': {},
       'measurement.add-distance': { a: 'A:1.CA', b: 'A:2.CA' },
       'measurement.add-angle': { a: 'A:1.CA', b: 'A:2.CA', c: 'A:3.CA' },

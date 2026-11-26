@@ -21,6 +21,7 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { currentFollowsSelection, focusFollowsStructures } from '../../selection/reactions.js';
 import type { Ref, Target, TargetInput } from '../../selection/types.js';
 import { ensureComponents } from '../component/index.js';
+import { type FocusEntry, focusEntries } from './entries.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
 
 export interface FocusOptions {
@@ -89,7 +90,13 @@ declare module '../../commands/types.js' {
   }
 }
 
-type FocusArgs = { target: TargetInput } & Partial<FocusOptions> & { radius?: number };
+type FocusArgs = { target: TargetInput } & Partial<FocusOptions> & { radius?: number; add?: boolean };
+
+/** A structure's focus entries (plugin › Focus › Entries). */
+export interface FocusEntries {
+  readonly structure: Ref;
+  readonly entries: readonly FocusEntry[];
+}
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
@@ -97,6 +104,8 @@ declare module '../../commands/table.js' {
     'focus.clear': Cmd<Record<never, never>>;
     'focus.again': Cmd<{ index?: number }>;
     'focus.history': Cmd<Record<never, never>, readonly Target[]>;
+    /** What can be focused, per structure (v5's focus menu): computed on the call, once per structure version. */
+    'focus.entries': Cmd<{ structures?: readonly Ref[] }, readonly FocusEntries[]>;
     /** "Keep this view": the focus made a component. */
     'focus.keep': Cmd<{ label?: string }, { ref: Ref }>;
   }
@@ -107,8 +116,8 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
   const model = () => ctx.models.focus;
 
   /** Focuses `input`: resolved in one structure (EC-72: the selection's first, said), drawn, framed. */
-  const focus = (input: TargetInput, args: Partial<FocusOptions> & { radius?: number }) => {
-    const target = targets.readInput(input);
+  const focus = (input: TargetInput, args: Partial<FocusOptions> & { radius?: number; add?: boolean }) => {
+    const target = withFocus(targets.readInput(input), args.add);
     const live = 'selection' in target.select || ('live' in target.select && target.select.live === 'selection');
     const r = targets.resolveLoci(target, { single: !live });
     if (isEmptyResolution(r)) notFound(targets, r);
@@ -142,6 +151,16 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     return { changed: true, message: `Focused${more}` };
   };
 
+  /** `add`: the target joined to what is focused, when it is in the same structure (v5's shift-click); else alone. */
+  const withFocus = (target: Target, add: boolean | undefined): Target => {
+    const now = model().state;
+    if (!add || !now) return target;
+    const part = targets.snapshot(target);
+    const r = targets.resolveLoci(part);
+    if (isEmptyResolution(r) || ![...r.loci.keys()].every((s) => s === now.structure)) return target;
+    return { structures: [now.structure], select: { combine: 'union', of: [now.target.select, part.select] } };
+  };
+
   const set: StructCommand<FocusArgs> = {
     id: 'focus.set',
     needs: ['loaded-structure'],
@@ -156,6 +175,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
       showInteractions: optional(PD.Boolean(false)),
       dimRest: optional(PD.Boolean(false)),
       frame: optional(PD.Boolean(config.focus.frame)),
+      add: optional(PD.Boolean(false, { description: 'Join what is focused (in the same structure)' })),
     }),
     check: (args) => targetRefusal(targets, args.target as TargetInput, { single: true }),
     async run(args) {
@@ -226,7 +246,26 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  return [set, clear, again, history, keep];
+  const entries: StructCommand<{ structures?: readonly Ref[] }, readonly FocusEntries[]> = {
+    id: 'focus.entries',
+    title: 'What can be focused',
+    category: 'Focus',
+    effect: 'read',
+    safe: true,
+    params: () => ({ structures: optional(PD.Value<readonly Ref[]>([])) }),
+    async run(args) {
+      const scene = ctx.models.scene;
+      const data: FocusEntries[] = [];
+      for (const ref of scene.resolveStructures(args.structures?.length ? args.structures : undefined).refs) {
+        const s = scene.structureData(ref);
+        if (s) data.push({ structure: ref, entries: focusEntries(s, ref) });
+      }
+      const n = data.reduce((a, d) => a + d.entries.length, 0);
+      return { data, message: `${n} to focus` };
+    },
+  };
+
+  return [set, clear, again, history, keep, entries];
 }
 
 function sameOptions(a: FocusOptions, b: FocusOptions) {
