@@ -18,7 +18,6 @@ import { openContextMenu } from '@molstar/ui/components/context-menu/context-men
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
-import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -27,7 +26,7 @@ import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
-import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
@@ -489,32 +488,38 @@ function NodeView(props: {
       {full}
     </div>
   );
+  // the header stays while the inspector's body scrolls (ui's `PinnedHeader`, shell §3.1)
   return (
-    <ScrollArea>
+    <PinnedHeader
+      header={
+        <ViewStack gap="blocks">
+          <div class="msui-list">{header}</div>
+          <Show when={renaming}>
+            {() => {
+              const bar = (
+                <ViewToolbar label="Rename">
+                  <TextInput value={name} onInput={(v) => name.set(v)} aria-label="Component name" />
+                </ViewToolbar>
+              ) as HTMLElement;
+              bar.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                  i.rename(name.value);
+                  renaming.set(false);
+                } else if (e.key === 'Escape') renaming.set(false);
+              });
+              queueMicrotask(() => bar.querySelector('input')?.focus());
+              return bar;
+            }}
+          </Show>
+        </ViewStack>
+      }
+    >
       <ViewStack gap="sections">
-        <div class="msui-list">{header}</div>
-        <Show when={renaming}>
-          {() => {
-            const bar = (
-              <ViewToolbar label="Rename">
-                <TextInput value={name} onInput={(v) => name.set(v)} aria-label="Component name" />
-              </ViewToolbar>
-            ) as HTMLElement;
-            bar.addEventListener('keydown', (e) => {
-              if (e.key === 'Enter') {
-                i.rename(name.value);
-                renaming.set(false);
-              } else if (e.key === 'Escape') renaming.set(false);
-            });
-            queueMicrotask(() => bar.querySelector('input')?.focus());
-            return bar;
-          }}
-        </Show>
         {n0.kind === 'structure' ? <StructureFacts ctx={ctx} id={n0.id} /> : null}
         {edits}
         <SectionList shell={ctx.shell} slot="inspector-section" ctx={sectionCtx} collapsed variant="flat" />
       </ViewStack>
-    </ScrollArea>
+    </PinnedHeader>
   );
 }
 

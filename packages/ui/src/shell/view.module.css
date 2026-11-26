@@ -41,9 +41,32 @@
   padding-inline: calc(var(--msui-view-pad) + var(--msui-inner));
   min-width: 0;
 
+  /* Beside the rail (shell §3.1): the rail's padding above, then a row as tall as a rail item, so the title, the
+     actions and ✕ are centred on the rail's first item (`--msui-shell-head-inset`, `--msui-shell-head-row`). */
   &[data-head="rail"] {
+    box-sizing: border-box;
     height: var(--msui-shell-head, var(--msui-header));
+    padding-top: var(--msui-shell-head-inset, 0px);
   }
+}
+
+/* A header that stays while its body scrolls (`PinnedHeader`, shell §3.1): the header outside the scrolling element. */
+.pinned {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pinnedHeader {
+  flex: none;
+  min-width: 0;
+}
+
+.pinnedBody {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .title {

@@ -218,7 +218,8 @@ defaults (the manager's `mergeArgs`), and `look.set` changes only the keys it is
   read by `scene.read-node` (plugin › Scene › Read a node), again each time its version moves.
 - **Header**: the node's title (a representation's is its component's, "Polymer"; its type is the caption below, B3),
   its kind muted, Rename (a component), the eye (an entity's or chain's: `contents.set-visibility`). A structure shows
-  its facts as plain rows. Volume and measurement inspectors are the volume and selection lanes'.
+  its facts as plain rows. Volume and measurement inspectors are the volume and selection lanes'. The header (with
+  Rename's field) stays while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never a sticky row of Scene's.
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
   ball & stick, spacefill, molecular and gaussian surface) under "Type <current>"; the swatches (the common themes that
   apply to the structure, `themes.appliesNow`, painted from `themes.preview`; uniform a dot) under "Color <current>";

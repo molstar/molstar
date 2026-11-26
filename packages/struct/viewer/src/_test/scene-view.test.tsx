@@ -135,6 +135,20 @@ describe('Scene', () => {
     expect(text.startsWith(plugin.models.scene.get(repr.parent!)!.label)).toBe(true);
   });
 
+  it("the inspector's header stays while its body scrolls: outside the scrolling element (ui's PinnedHeader)", async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const pinned = inspector().querySelector<HTMLElement>('[data-msui-pinned]')!;
+    const header = pinned.querySelector<HTMLElement>('[data-msui-pinned-header]')!;
+    expect(header.textContent).toContain(plugin.models.scene.get(repr.parent!)!.label);
+    const viewport = pinned.querySelector<HTMLElement>('.msui-scroll-area-viewport')!;
+    expect(viewport.contains(header)).toBe(false);
+    // the body is the scrolling element's: the type strip, the swatches, the form
+    expect(viewport.textContent).toContain('Opacity');
+    expect(header.textContent).not.toContain('Opacity');
+  });
+
   it('F-REPR-1, EC-38: a type from the strip runs representation.update at type.name, in place', async () => {
     await open();
     const repr = nodeOf('representation');
