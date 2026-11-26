@@ -414,8 +414,12 @@ empty), Hide legends or Show legends (`view.legends`), Screenshot (the export ca
 - **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
   first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
   last; each tile painted from `themes.preview` (16 colors of its strip as a gradient; a placeholder until painted, or
-  for a theme that needs data), one preview at a time; the picked theme's legend under the tiles. The theme's own params
+  for a theme that needs data), one preview at a time; the picked theme's help under the tiles. The theme's own params
   stay in the Options fold (v5's every param).
+- **Theme help** (`theme-help.tsx`, v5's color theme help): wherever a theme is chosen (Color by's tiles, the Scene
+  inspector's Color row) the chosen theme's description, then its legend (ui's Legend, folding to its title; the fold is
+  `legendFold`, one per theme and plugin, shared with the corner), then "Show on canvas" or "Hide on canvas"
+  (`view.legends`). Uniform has no legend. The Selection panel's color takes a color, not a theme: no help there.
 - **The palette** (`representation.set-palette`'s own form): Default, Standard (each theme's own: painted as the chain
   theme's list), Colorblind safe, painted from their colors, and Custom: colors typed as text (`#rrggbb`, `rgb()`, a CSS
   name, by commas or spaces), set as a list.

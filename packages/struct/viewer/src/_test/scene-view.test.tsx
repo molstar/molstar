@@ -150,6 +150,22 @@ describe('Scene', () => {
     expect(header.textContent).not.toContain('Opacity');
   });
 
+  it("the Color row's help: the chosen theme's description and legend; Uniform has no legend", async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const theme = () => inspector().querySelector<HTMLElement>('[data-struct-theme-help]');
+    const chain = inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Chain Id"]')!;
+    await click(chain);
+    await settle();
+    expect(theme()?.getAttribute('data-struct-theme-help')).toBe('chain-id');
+    expect(theme()?.querySelector('p')?.textContent).toMatch(/chain/i);
+    expect(theme()?.querySelector('[role=group] button')?.textContent).toBe('Chain Id');
+    await click(inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!);
+    await settle();
+    expect(theme()?.querySelector('[role=group]')).toBeFalsy();
+  });
+
   it('L1: a theme from the swatches shows in the full form at once: one state, the focus on the swatch', async () => {
     await open();
     const repr = nodeOf('representation');

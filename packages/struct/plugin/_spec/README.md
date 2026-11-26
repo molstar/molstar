@@ -2440,9 +2440,10 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
 ## Themes
 
 `plugin.models.themes` (`src/features/look/themes.ts`): the engine's color theme registry through one shape
-(`ThemeInfo`: name, label, category, params, applies, legend, needs). The look registers chain, entity, element and
-uniform beside what the representations bring; residue name, sequence, secondary structure and uncertainty load on first
-use (`lazy.ts`), listed before by name, label and category (applying, previewing or listing annotations loads them).
+(`ThemeInfo`: name, label, category, params, applies, legend, description, needs). The look registers chain, entity,
+element and uniform beside what the representations bring; residue name, sequence, secondary structure and uncertainty
+load on first use (`lazy.ts`), listed before by name, label and category (applying, previewing or listing annotations
+loads them).
 
 - **Applies** per structure, by the provider's `isApplicable`: `all`, `{ some: n }` or `none`. `choices(target)` is a
   form's list (a choice's own `when`): every-structure themes first, then some-structure ones (hidden when

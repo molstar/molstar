@@ -7,17 +7,17 @@
  */
 
 // The Styles group's own forms (viewer › Looks): Color by as painted tiles (every theme of the engine, by category,
-// "Applies to some" last, the picked theme's legend under them; its params in the Options fold), and the palette as
+// "Applies to some" last, the picked theme's help under them (description and legend); its params in the Options fold), and the palette as
 // painted tiles with a custom list. Each writes through the invocation, so the run, the preview and `check` see it.
 
 import { derive, State } from '@molstar/core/reactive';
 import type { CommandFormView, CommandViewProps } from '@molstar/ui/components/command-menu/types';
-import { Legend } from '@molstar/ui/components/legend/legend';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { Palettes, paletteTile, readPalette, ThemeTilesModel } from './looks-model.js';
+import { ThemeHelp, themeHelp } from './theme-help.js';
 
 /** The plugin's models and commands, as the menu's manager holds them (its context's models; itself the commands). */
 const pluginOf = (props: CommandViewProps): Pick<StructPlugin, 'models' | 'commands'> | undefined => {
@@ -25,7 +25,10 @@ const pluginOf = (props: CommandViewProps): Pick<StructPlugin, 'models' | 'comma
   return models && { models, commands: props.manager as unknown as StructPlugin['commands'] };
 };
 
-/** Color by (`representation.color-by`): the themes as tiles painted on this structure, then the picked one's legend. */
+/**
+ * Color by (`representation.color-by`): the themes as tiles painted on this structure, then the picked one's help (its
+ * description and legend, `ThemeHelp`).
+ */
 export const ColorByForm: CommandFormView = {
   fields: ['theme'],
   render: (props) => {
@@ -37,7 +40,7 @@ export const ColorByForm: CommandFormView = {
     const theme = derive(props.invocation.state, (s) =>
       typeof s.values.theme === 'string' ? s.values.theme : undefined,
     );
-    const legend = derive(theme, (t) => (t ? model.legend(t) : undefined));
+    const help = derive(theme, (t) => themeHelp(plugin, t, model.structure));
     return (
       <div data-theme-tiles="" style="display: grid; gap: var(--msui-space-2);">
         <For each={model.groups} by={(g) => g.title}>
@@ -54,7 +57,7 @@ export const ColorByForm: CommandFormView = {
             />
           )}
         </For>
-        <Show when={legend}>{(l) => <Legend items={l.items} ramps={l.ramps} />}</Show>
+        <ThemeHelp plugin={plugin} help={help} />
       </div>
     );
   },

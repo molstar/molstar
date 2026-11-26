@@ -24,6 +24,7 @@ import { legendView, paletteTile, readPalette, ThemeTilesModel } from '../views/
 import { freeCorner } from '../layout.js';
 import { cornerLegends, legendsShown, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { legendFold, ThemeHelp, themeHelp } from '../views/looks/theme-help.js';
 import { menuValues } from '@molstar/struct-plugin/commands/menu-values';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -250,6 +251,47 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     const forms = DefaultMenuForms();
     expect(forms['representation.color-by']?.fields).toEqual(['theme']);
     expect(forms['representation.set-palette']?.fields).toEqual(['palette']);
+  });
+});
+
+describe('theme help where a theme is chosen (viewer › Looks › Theme help)', () => {
+  it("Color by's help: the picked theme's description and legend; its link shows and hides the corner", async () => {
+    await plugin.commands.run('view.legends', { show: false });
+    viewer.menu.open({ command: 'representation.color-by', values: { theme: 'element-symbol' } });
+    for (let k = 0; k < 20 && !el.querySelector('[data-theme-tiles]'); k++) {
+      await microtasks();
+      await new Promise((r) => setTimeout(r, 0));
+      flush();
+    }
+    const tile = el.querySelector<HTMLButtonElement>('[data-theme-tiles] [role="radio"][aria-label="Element Symbol"]')!;
+    tile.click();
+    flush();
+    const help = el.querySelector<HTMLElement>('[data-theme-tiles] [data-struct-theme-help="element-symbol"]')!;
+    expect(help.querySelector('p')?.textContent).toMatch(/element/i);
+    expect(help.querySelector('[role=group] button')?.textContent).toBe('Element Symbol');
+    const link = [...help.querySelectorAll('button')].find((b) => b.textContent === 'Show on canvas')!;
+    link.click();
+    await plugin.settle();
+    flush();
+    expect(legendsShown(plugin).value).toBe(true);
+    expect(link.textContent).toBe('Hide on canvas');
+    viewer.menu.close();
+  });
+
+  it("the theme's help shares the corner's fold, per theme", () => {
+    const help = new State(themeHelp(plugin, 'element-symbol', plugin.models.scene.current.value[0]));
+    expect(help.value?.description).toBeTruthy();
+    expect(help.value?.legend?.items.length).toBeGreaterThan(0);
+    expect(themeHelp(plugin, 'no-such-theme', plugin.models.scene.current.value[0])).toBeUndefined();
+    expect(legendFold(plugin, 'element-symbol')).toBe(legendFold(plugin, 'element-symbol'));
+    const host = document.createElement('div');
+    const dispose = render(() => <ThemeHelp plugin={plugin} help={help} />, host);
+    flush();
+    host.querySelector<HTMLButtonElement>('[role=group] button')!.click();
+    flush();
+    expect(legendFold(plugin, 'element-symbol').value).toBe(true);
+    legendFold(plugin, 'element-symbol').set(false);
+    dispose();
   });
 });
 

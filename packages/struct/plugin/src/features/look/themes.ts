@@ -49,6 +49,8 @@ export interface ThemeInfo {
   params(target: ThemeTarget): PD.Params;
   applies(target: ThemeTarget): boolean;
   legend(target: ThemeTarget, values?: object): Legend | undefined;
+  /** What the theme colors by, in its own words (v5's theme help: the description over the legend). */
+  description(target: ThemeTarget, values?: object): string | undefined;
   /** It attaches custom properties when applied (computed or fetched): no preview fetches them. */
   readonly needs?: readonly string[];
 }
@@ -202,7 +204,16 @@ export class StructThemesModel {
 
   /** A lazy theme before it loads: listed by name, label and category; its params, legend and `applies` after. */
   private stub(name: string, label: string, category: string): ThemeInfo {
-    return { kind: 'color', name, label, category, params: () => ({}), applies: () => true, legend: () => undefined };
+    return {
+      kind: 'color',
+      name,
+      label,
+      category,
+      params: () => ({}),
+      applies: () => true,
+      legend: () => undefined,
+      description: () => undefined,
+    };
   }
 
   private info(name: string, provider: Provider): ThemeInfo {
@@ -218,6 +229,11 @@ export class StructThemesModel {
         const d = data(t);
         if (!d.structure) return undefined;
         return legendOf(this.registry.create(name, d, values ?? {}) as ColorTheme<PD.Params>);
+      },
+      description: (t, values) => {
+        const d = data(t);
+        if (!d.structure) return undefined;
+        return (this.registry.create(name, d, values ?? {}) as ColorTheme<PD.Params>).description || undefined;
       },
       ...(provider.ensureCustomProperties ? { needs: [provider.label] } : {}),
     };

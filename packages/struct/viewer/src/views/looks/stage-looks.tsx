@@ -12,12 +12,13 @@
 // in the menu, its chip ("Preview: <title>") first. Shown while `legendsShown` (the person's `view.legends`); a legend
 // folds to its title (the ui Legend's own), its fold kept per theme. Only a legend's title takes the pointer.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Legend } from '@molstar/ui/components/legend/legend';
 import { For, Show } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { PresetPreview, ThemeLegend } from '@molstar/struct-plugin/default';
 import { legendView } from './looks-model.js';
+import { legendFold } from './theme-help.js';
 
 /**
  * `viewerSpec.legends`: whether the corner shows the legends by default (on; the person's `view.legends` is kept in the
@@ -36,7 +37,10 @@ interface LookMenuModels {
 }
 
 /** Whether the legends show: the person's choice (`layout.legends`, by `view.legends`), else the spec's default. */
-export function legendsShown(plugin: StructPlugin, spec: StructViewerLegendsSpec = {}): ReadonlyState<boolean> {
+export function legendsShown(
+  plugin: Pick<StructPlugin, 'models'>,
+  spec: StructViewerLegendsSpec = {},
+): ReadonlyState<boolean> {
   return derive(plugin.models.settings.group('layout'), (v) =>
     typeof v.legends === 'boolean' ? v.legends : spec.show !== false,
   );
@@ -76,13 +80,6 @@ export function StageLooks(props: { plugin: StructPlugin; spec?: StructViewerLeg
   const looks = (props.plugin.models as unknown as LookMenuModels).lookMenu;
   if (!looks) return null;
   const legends = cornerLegends(props.plugin, props.spec);
-  // A legend's fold, per theme: kept while the corner lives, so a theme applied again (a new legend) stays folded.
-  const folds = new Map<string, State<boolean>>();
-  const fold = (theme: string) => {
-    let f = folds.get(theme);
-    if (!f) folds.set(theme, (f = new State(false)));
-    return f;
-  };
   const preview = derive(looks.preview, (p) =>
     p ? (p.skipped ? `${p.title}: ${p.skipped}` : `Preview: ${p.title}`) : undefined,
   );
@@ -93,7 +90,7 @@ export function StageLooks(props: { plugin: StructPlugin; spec?: StructViewerLeg
         <For each={legends} by={(l) => l.id}>
           {(l) => (
             <div data-struct-legend={l.id}>
-              <Legend title={l.title} items={l.items} ramps={l.ramps} folded={fold(l.theme)} />
+              <Legend title={l.title} items={l.items} ramps={l.ramps} folded={legendFold(props.plugin, l.theme)} />
             </div>
           )}
         </For>
