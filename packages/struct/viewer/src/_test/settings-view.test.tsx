@@ -125,8 +125,12 @@ describe('the canvas settings card’s search (styles §8.4)', () => {
     expect(lighting.hidden).toBe(false);
     expect(lighting.querySelector('[aria-expanded="true"]')).toBeTruthy();
     expect(card('background').hidden).toBe(true);
-    expect(lighting.querySelector<HTMLElement>('[data-canvas-form="outline"]')!.hidden).toBe(false);
-    expect(lighting.querySelector<HTMLElement>('[data-canvas-form="fog"]')!.hidden).toBe(true);
+    // the rows that show: Outline's, not Fog's
+    const shownLabels = [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')]
+      .filter((r) => !r.closest('[hidden]'))
+      .map((r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim());
+    expect(shownLabels).toContain('Outline');
+    expect(shownLabels).not.toContain('Fog');
     input.value = '';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     flush();

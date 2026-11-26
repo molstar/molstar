@@ -1,6 +1,6 @@
 /** @jsxImportSource @molstar/ui/dom */ /** * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info. * * @author David Sehnal <david.sehnal@gmail.com> */
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { type Child, Show, uniqueId } from '../../dom/index.js';
+import { type Child, type MaybeReactive, Show, uniqueId } from '../../dom/index.js';
 import type { ParamsFormModel } from '../../forms/params-form.js';
 import { classes } from './_generated/params-form.module.css.js';
 import type { FieldBinding } from './field-binding.js';
@@ -45,9 +45,17 @@ export function FormGroup(props: { children: Child }) {
  * other child (a row, a note) across both (styles §5, one label column). Use it for a section that holds a form among
  * others of one view (the focus's options and its surroundings' params).
  */
-export function FormGroupSection(props: { label: string; children: Child }) {
+export function FormGroupSection(props: {
+  label: string;
+  children: Child;
+  /** Hidden (a search with no match in it): the part goes, its place in the grid with it. */
+  hidden?: MaybeReactive<boolean>;
+  /** A host's handle on the part (`data-*`: a test's, a story's). */
+  data?: Readonly<Record<string, string>>;
+}) {
+  const data = Object.fromEntries(Object.entries(props.data ?? {}).map(([k, v]) => [`data-${k}`, v]));
   return (
-    <section class={classes.part} aria-label={props.label}>
+    <section class={classes.part} aria-label={props.label} hidden={props.hidden} {...data}>
       {props.children}
     </section>
   );

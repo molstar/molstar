@@ -12,7 +12,7 @@
 // the card's first open (`canvas-card-view.ts`): the app's start carries none of it.
 
 import { derive, State } from '@molstar/core/reactive';
-import { For, onCleanup, domView } from '@molstar/ui/dom';
+import { For, onCleanup, domView, Show } from '@molstar/ui/dom';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup, formSearch, ParamsForm, shownRows } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -41,13 +41,17 @@ function Forms(props: { model: CanvasCardModel; section: CanvasCardSection; quer
   const one = (f: CanvasCardForm, titled: boolean) => {
     const search = formSearch(f.form, props.query, `${props.section.title} ${f.title}`);
     const heading = titled && shownRows(f.form.params, f.form.values.value as Record<string, unknown>) > 1;
+    // the forms stay the group's children (one grid, L2): a form with no match shows no row, its heading hides with it
     return (
-      <div hidden={derive(search, (s) => !!s && !s.any)} data-canvas-form={f.id}>
-        {heading ? <ViewHeading>{f.title}</ViewHeading> : null}
+      <>
+        {heading ? (
+          <Show when={derive(search, (s) => !s || s.any)}>{() => <ViewHeading>{f.title}</ViewHeading>}</Show>
+        ) : null}
         <ParamsForm form={f.form} search={search} />
-      </div>
+      </>
     );
   };
+
   return (
     <div
       onPointerDown={begin}

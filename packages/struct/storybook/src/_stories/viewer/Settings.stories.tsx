@@ -47,7 +47,9 @@ const extensionSection = {
   place: 'settings-section' as const,
   id: 'ext.section.server',
   label: 'Example server',
-  view: domView(() => <p class="msui-muted">An extension’s own settings: its server’s address, its options.</p>),
+  view: domView(() => (
+    <p class="msui-muted msui-block">An extension’s own settings: its server’s address, its options.</p>
+  )),
 };
 
 function settingsStory(options: SettingsOptions, notes: readonly string[]): StoryObj {

@@ -14,7 +14,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { ParamsForm, shownRows } from '@molstar/ui/components/params/params-form';
+import { FormGroup, FormGroupSection, ParamsForm, shownRows } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
@@ -30,7 +30,7 @@ function opened(own: boolean, searching: ReadonlyState<boolean>) {
   return { open: derive([state, searching], (o, s) => o || s), onToggle: (o: boolean) => state.set(o) };
 }
 
-function FormGroupSection(props: { model: SettingsViewModel; group: SettingsFormGroup; first: boolean }) {
+function SettingsSection(props: { model: SettingsViewModel; group: SettingsFormGroup; first: boolean }) {
   const { model, group } = props;
   const search = model.groupSearch(group);
   const hidden = derive(search, (s) => !!s && !s.any);
@@ -38,7 +38,7 @@ function FormGroupSection(props: { model: SettingsViewModel; group: SettingsForm
   const form = <ParamsForm form={group.form} search={search} />;
   const note =
     group.area === 'device' ? (
-      <p class="msui-muted" data-settings-note="">
+      <p class="msui-muted msui-block" data-settings-note="">
         This device: neither undone nor saved in a session.
       </p>
     ) : null;
@@ -74,15 +74,19 @@ function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: 
     if (params.value === undefined) void model.paramsOf(row.id).then((f) => params.set(f ?? 'none'));
   };
   return (
-    <div hidden={derive(shown, (s) => !s)} data-settings-behavior={row.id}>
+    <FormGroupSection
+      label={row.info.value.label}
+      hidden={derive(shown, (s) => !s)}
+      data={{ 'settings-behavior': row.id }}
+    >
       <ParamsForm form={row.switch} />
-      <div class="msui-muted" data-settings-behavior-meta="">
+      <div class="msui-muted msui-block" data-settings-behavior-meta="">
         {row.runsOn ? `Runs on ${row.runsOn}.` : 'Runs when asked.'}
         <Show when={derive(row.info, (i) => (i.state === 'failed' ? (i.issue?.message ?? 'It failed') : undefined))}>
           {(why) => <span data-settings-behavior-failed="">{` Failed: ${why}; switch it on to try again.`}</span>}
         </Show>
       </div>
-      <div data-settings-behavior-actions="">
+      <div class="msui-block" data-settings-behavior-actions="">
         <Button size="xs" pressed={unfolded} onClick={unfold}>
           Options
         </Button>
@@ -99,10 +103,10 @@ function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: 
       </div>
       <Show when={unfolded}>
         {() => (
-          <Show when={params} fallback={() => <p class="msui-muted">Reading its options…</p>}>
+          <Show when={params} fallback={() => <p class="msui-muted msui-block">Reading its options…</p>}>
             {(form) =>
               form === 'none' ? (
-                <p class="msui-muted" data-settings-note="">
+                <p class="msui-muted msui-block" data-settings-note="">
                   No options.
                 </p>
               ) : (
@@ -112,7 +116,7 @@ function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: 
           </Show>
         )}
       </Show>
-    </div>
+    </FormGroupSection>
   );
 }
 
@@ -124,19 +128,20 @@ function Behaviors(props: { model: SettingsViewModel; say(t: string): void }) {
     <div data-settings-group="behaviors">
       <Expandable title="Behaviors" open={o.open} onToggle={o.onToggle}>
         {() => (
-          <ViewStack>
+          // one grid for every behavior's forms (their switches and options share one value column, L2)
+          <FormGroup>
             <For each={model.behaviors} by={(g) => g.id}>
               {(group) => (
-                <section data-settings-category={group.id}>
+                <>
                   {/* a category of one behavior: no heading, the row names itself */}
                   {group.rows.length > 1 ? <ViewHeading>{group.title}</ViewHeading> : null}
                   {group.rows.map((row) => (
                     <Behavior model={model} group={group} row={row} say={props.say} />
                   ))}
-                </section>
+                </>
               )}
             </For>
-          </ViewStack>
+          </FormGroup>
         )}
       </Expandable>
     </div>
@@ -171,7 +176,7 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
               return (
                 <>
                   {rows.map(row)}
-                  <div data-settings-forget-all="">
+                  <div class="msui-block" data-settings-forget-all="">
                     <Button size="sm" onClick={() => void model.forgetEverything().then((t) => t && props.say(t))}>
                       {derive(model.confirming, (c) => (c ? 'Forget everything: sure?' : 'Forget everything'))}
                     </Button>
@@ -212,7 +217,7 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
       </ViewToolbar>
       <ExpandableList>
         {model.groups.map((g, i) => (
-          <FormGroupSection model={model} group={g} first={i === 0} />
+          <SettingsSection model={model} group={g} first={i === 0} />
         ))}
         <Behaviors model={model} say={say} />
         <SectionList shell={ctx.shell} slot="settings-section" ctx={ctx} collapsed />

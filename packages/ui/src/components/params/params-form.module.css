@@ -51,6 +51,10 @@
     row-gap: var(--msui-space-1);
     min-width: 0;
 
+    &[hidden] {
+      display: none;
+    }
+
     & > * {
       grid-column: 1 / -1;
     }
