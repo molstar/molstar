@@ -208,7 +208,8 @@ export class ExportImageModel {
   readonly #options: Required<ExportImageOptions>;
   /** Bumped by every change of what the preview shows: a render that saw an older one ends stale. */
   #version = 0;
-  #rendering = false;
+  #running: Promise<void> | undefined;
+  #pending = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
   /** The options as one form: its edits write the states above (a unit's change converts the print size). */
   readonly form: ParamsFormModel<typeof ImageParams>;
@@ -297,6 +298,8 @@ export class ExportImageModel {
     this.#version++;
     edit?.();
     if (this.#exp.preview.value === 'settled') this.#exp.setPreview('stale');
+    // mid-render: once more after it (the render in flight saw the older one)
+    if (this.#running) this.#pending = true;
     if (this.#watching) this.#schedule();
   }
 
@@ -323,10 +326,30 @@ export class ExportImageModel {
 
   /**
    * The preview through the one image path (`export.image`, raw RGBA at `previewPx` on its long side): `rendering`,
-   * then `settled`, or `stale` when what it shows changed meanwhile. Nothing without a view.
+   * then `settled`, or `stale` when what it shows changed meanwhile. Asked again while one renders, it renders once more
+   * after it (a pending flag: the change that arrived mid-render is shown); resolves when the last is done. Nothing
+   * without a view.
    */
-  async renderPreview(): Promise<void> {
-    if (this.#rendering) return;
+  renderPreview(): Promise<void> {
+    if (this.#running) {
+      this.#pending = true;
+      return this.#running;
+    }
+    const loop = async () => {
+      try {
+        do {
+          this.#pending = false;
+          await this.#renderOnce();
+        } while (this.#pending);
+      } finally {
+        this.#running = undefined;
+      }
+    };
+    this.#running = loop();
+    return this.#running;
+  }
+
+  async #renderOnce(): Promise<void> {
     const plan = this.plan.value;
     if (!isPlan(plan) || !this.plugin.views.value.length || !this.plugin.commands.get('export.image')) return;
     const version = this.#version;
@@ -334,19 +357,14 @@ export class ExportImageModel {
     const width = Math.max(32, Math.round(plan.width * k));
     const height = Math.max(32, Math.round(plan.height * k));
     const transparent = this.request.value.transparent;
-    this.#rendering = true;
     this.#exp.setPreview('rendering');
-    try {
-      const r = await this.plugin.commands.run(
-        'export.image',
-        { size: { width, height }, format: 'rgba', ...(transparent ? { transparent } : {}) },
-        { origin: 'person' },
-      );
-      if (r.ok) this.previewImage.set({ data: r.value as Uint8Array, width, height, transparent: !!transparent });
-      this.#exp.setPreview(r.ok && version === this.#version ? 'settled' : 'stale');
-    } finally {
-      this.#rendering = false;
-    }
+    const r = await this.plugin.commands.run(
+      'export.image',
+      { size: { width, height }, format: 'rgba', ...(transparent ? { transparent } : {}) },
+      { origin: 'person' },
+    );
+    if (r.ok) this.previewImage.set({ data: r.value as Uint8Array, width, height, transparent: !!transparent });
+    this.#exp.setPreview(r.ok && version === this.#version ? 'settled' : 'stale');
   }
 
   /** Resolves true once the preview is settled, false after `ms` (asking for a render when none runs). */

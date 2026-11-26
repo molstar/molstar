@@ -47,6 +47,27 @@ let openGate: () => void;
 const exp = () => plugin.models.export;
 
 describe('the view’s plan and preview are the plugin’s export model’s (EC-195)', () => {
+  it('a change that arrives mid-render is rendered after it (a pending flag), and settles', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    const calls = fake.calls.length;
+    holdNext();
+    const first = m.renderPreview();
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(m.preview.value).toBe('rendering');
+    // the person picks HD while the viewport's preview renders
+    m.form.set('resolution', 'hd');
+    const again = m.renderPreview();
+    openGate();
+    await Promise.all([first, again]);
+    expect(fake.calls.slice(calls).map((c) => [c.width, c.height])).toEqual([
+      [320, 200],
+      [320, 180],
+    ]);
+    expect(m.previewImage.value).toMatchObject({ width: 320, height: 180 });
+    expect(m.preview.value).toBe('settled');
+    m.dispose();
+  });
+
   it('an edit is `models.export.edit`; the plan follows a resize of the view', async () => {
     const m = new ExportImageModel(plugin, ports);
     m.form.set('format', 'webp');

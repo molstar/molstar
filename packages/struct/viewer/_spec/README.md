@@ -564,15 +564,16 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   and the preview's state are the plugin's `models.export` (its `edit` on each change, its `plan` re-resolved with the
   look and the view's size, its `preview`); the preview (the same `export.image` path, raw RGBA at 320 px on its long
   side, again 300 ms after the request, the look, the camera or the plan changed, while the section is shown: `watch`):
-  a change marks a settled preview `stale`, a render that saw one ends `stale` (EC-195); the crop (`CropBox` fractions,
-  clamped; a drag starts or moves it, arrows nudge, Delete clears); Auto-crop is `crop: 'auto'`, its box shown only once
-  the preview settled (the content box of its picture, EC-195), and Download with it waits for the settle up to
-  `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form (`ImageParams`:
-  Resolution with its Custom and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and
-  rounded only where shown (back and forth keeps the pixels); Format and quality, v5's 0.9; Transparent not for JPEG;
-  Axes, Scale, Legend as `overlays`; Name, the file's); the footer (ui's `ActionFooter`: the output line as its info,
-  Copy as its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy renders PNG to the
-  clipboard port, else "Download instead". What an action did goes to the status line.
+  a change marks a settled preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending
+  flag: a change mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped; a drag starts or moves it,
+  arrows nudge, Delete clears); Auto-crop is `crop: 'auto'`, its box shown only once the preview settled (the content
+  box of its picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs`
+  (2,000), then the render crops itself; the options as one form (`ImageParams`: Resolution with its Custom and Print
+  rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where shown (back and
+  forth keeps the pixels); Format and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`;
+  Name, the file's); the footer (ui's `ActionFooter`: the output line as its info, Copy as its second action, Download
+  greyed with `export.image`'s refusal or its dry run's). Copy renders PNG to the clipboard port, else "Download
+  instead". What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera); Copy MVS camera, Save viewport (`camera.snapshot` as
   JSON), Load viewport (ui's file field; `camera.set`).
 - **Session & state**: Name, Include (`session.save`'s levels), Save session (`form: 'archive'`) and Save state
