@@ -10,7 +10,9 @@
 // changes came (coalesced; `settle` waits for it). The canvas's hover reaches it through its registration with the
 // pointer input; what names a structure that left the scene is cleared.
 
+import { MarkerAction } from '@molstar/core/util/marker-action';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { EveryLoci } from '@molstar/model/model/loci';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Cmd } from '../../commands/table.js';
@@ -189,6 +191,17 @@ export class MarksWriter implements SettleSource {
     this.#listeners.clear();
   }
 
+  /**
+   * A view attached (again): its representations may carry a highlight from before (one cleared while detached reached
+   * no canvas): cleared on the canvas, and what wins written again.
+   */
+  attached() {
+    this.engine.canvas3d?.mark(EveryHighlight, MarkerAction.RemoveHighlight);
+    this.engine.managers.interactivity?.lociHighlights.clearHighlights(true);
+    this.#kind = -1;
+    this.schedule();
+  }
+
   #priority(channel: string): number {
     return this.channels[channel]?.priority ?? 0;
   }
@@ -276,6 +289,8 @@ export class MarksWriter implements SettleSource {
 
 type Highlights = PluginContext['managers']['interactivity']['lociHighlights'];
 
+const EveryHighlight = { loci: EveryLoci };
+
 export const Hover: StructFeature = {
   id: 'hover',
   title: 'Hover and highlight',
@@ -320,6 +335,11 @@ export const Hover: StructFeature = {
     );
     models.highlight.writer = writer;
     const offSettle = ctx.settle.add(writer);
+    let views = ctx.views.value.length;
+    const offViews = ctx.views.listen((list) => {
+      if (list.length > views) writer.attached();
+      views = list.length;
+    });
     // the structures changed (one went, an undo, a redo): what names one no longer there leaves, and the 3D is redrawn
     const cells = ctx.engine.state.data.cells;
     const has = (ref: string) => cells.has(ref);
@@ -331,6 +351,7 @@ export const Hover: StructFeature = {
         writer.schedule();
     });
     return () => {
+      offViews();
       offData();
       offSettle();
       writer.dispose();

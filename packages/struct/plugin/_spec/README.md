@@ -1363,8 +1363,9 @@ selections are the saved form.
 - **Reactions** (`src/selection/reactions.ts`, each one named trigger and effect): the selection follows its structures;
   its atoms are written to the engine's selection manager and marks once per frame, only the structures that changed and
   those with a representation the engine made since (the bridge's `representations`: a new object carries no marks),
-  always from the plugin's selection, never the engine's (a settle source while pending); the scene's current structures
-  follow the selection's and the focus's.
+  always from the plugin's selection, never the engine's; on a view attached (again) every select mark is cleared and
+  every structure's written (what changed while detached reached no canvas; a settle source while pending); the scene's
+  current structures follow the selection's and the focus's.
 
 ### Channels
 
@@ -1590,11 +1591,12 @@ pick (the measure tool's, a plot's) and a host's ask the same pass the pointer d
 a mark's tones `config.interaction.marks.tones`. **In 3D one highlight** (the engine has one mark): the channel of the
 highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40, measurement 35, search
 30, marks 10) draws it, every owner's marks together, written to the engine's highlight manager (drawn on the attached
-canvas through the bridge's mark provider, plugin › Engine bridge) once a microtask (however many changes came; a settle
-source while pending) and only when what wins changed: its kind, name and version, or the scene (an engine update
-redraws, an undo and a redo too). The comparison reads numbers and names; a hover's pick goes to the engine as it gave
-it, with the hover level as the highlight's granularity (the engine makes the level's atoms). Selection is not a channel
-(plugin › Selection).
+canvas through the bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight on the
+canvas is cleared and what wins written, as a hover cleared while detached reached no canvas) once a microtask (however
+many changes came; a settle source while pending) and only when what wins changed: its kind, name and version, or the
+scene (an engine update redraws, an undo and a redo too). The comparison reads numbers and names; a hover's pick goes to
+the engine as it gave it, with the hover level as the highlight's granularity (the engine makes the level's atoms).
+Selection is not a channel (plugin › Selection).
 
 ### Granularity
 

@@ -14,6 +14,7 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { ModifiersKeys } from '@molstar/core/util/input/input-observer';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ClickEvent } from '../../../events/types.js';
+import type { StructView } from '../../../plugin.js';
 import type { StructTargetReader } from '../../../selection/reader.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { atomLoci, click, hover, Leave, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
@@ -26,12 +27,14 @@ let polymer: string;
 /** The polymer component's structure: what the cartoon draws and the canvas picks. */
 let component: Structure;
 const marks: [Representation.Loci, MarkerAction][] = [];
+let standIn: ReturnType<typeof standInCanvasHost>;
+let view: StructView;
 const clicks: ClickEvent[] = [];
 beforeAll(async () => {
   p = await pointerTestPlugin();
-  const standIn = standInCanvasHost();
+  standIn = standInCanvasHost();
   (standIn.canvas3d as { mark: unknown }).mark = (l: Representation.Loci, a: MarkerAction) => marks.push([l, a]);
-  await p.plugin.attachCanvas(standIn.host);
+  view = await p.plugin.attachCanvas(standIn.host);
   p.plugin.on('click', (e) => clicks.push(e));
   const cells = p.engine.state.data.cells;
   polymer = [...cells.keys()].find((ref) => {
@@ -84,6 +87,30 @@ describe('the canvas marks', () => {
     expect(marks.at(-1)![1]).toBe(MarkerAction.Select);
     expect(same(last(MarkerAction.Select)?.loci, selected)).toBe(true);
     await p.engine.build().delete(added.ref).commit();
+  });
+
+  it('a view attached again: the highlight from before cleared, the selection changed while detached marked', async () => {
+    hover(p.engine, {
+      current: { loci: atomLoci(component, 30) },
+      buttons: 0,
+      button: 0,
+      modifiers: ModifiersKeys.None,
+    });
+    await p.settle();
+    expect(last(MarkerAction.Highlight)).toBeDefined();
+    view.dispose();
+    await p.run('selection.set', { target: 'A:20-24' });
+    hover(p.engine, Leave);
+    await p.settle();
+    marks.length = 0;
+    view = await p.plugin.attachCanvas(standIn.host);
+    await p.settle();
+    // every highlight and select mark on the reused representations cleared, then the model's drawn
+    expect(marks.some(([l, a]) => a === MarkerAction.RemoveHighlight && l.loci.kind === 'every-loci')).toBe(true);
+    expect(marks.some(([l, a]) => a === MarkerAction.Deselect && l.loci.kind === 'every-loci')).toBe(true);
+    expect(last(MarkerAction.Highlight)).toBeUndefined();
+    const selected = (p.plugin.targets as StructTargetReader).resolveLoci('A:20-24').loci.get(p.structureRef)!;
+    expect(same(last(MarkerAction.Select)?.loci, selected)).toBe(true);
   });
 
   it('the bridge reads no selection and marks nothing of it: the selection’s reaction does', () => {

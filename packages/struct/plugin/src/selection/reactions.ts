@@ -30,8 +30,8 @@ export function selectionFollowsStructures(
 }
 
 /**
- * Trigger: the selection's atoms, or a representation the engine made (the bridge's `representations`: its object
- * carries no marks). Effect: the engine's selection manager and its marks written, once per frame however many
+ * Trigger: the selection's atoms, a representation the engine made (the bridge's `representations`: its object
+ * carries no marks), or a view attached. Effect: the engine's selection manager and its marks written, once per frame however many
  * operations ran (coalesced), only the structures that changed, and those whose representation is new, from the
  * plugin's selection; `settle` waits for the write (plugin › Selection › Marks).
  */
@@ -40,6 +40,7 @@ export function selectionMarks(
   selection: StructSelectionModel,
   settle: { add(source: SettleSource): () => void },
   representations?: Observable<string>,
+  views?: ReadonlyState<readonly unknown[]>,
 ): () => void {
   let written = new Map<Ref, StructureElement.Loci>();
   let scheduled = false;
@@ -69,6 +70,17 @@ export function selectionMarks(
     for (const fn of listeners) fn();
   };
   const off = selection.parts.listen(schedule);
+  // a view attached (again): what its representations carry from before (a selection changed while detached reached no
+  // canvas) is cleared, and every structure's selection written again (plugin › Selection › Marks)
+  let attached = views?.value.length ?? 0;
+  const offViews = views?.listen((list) => {
+    const grew = list.length > attached;
+    attached = list.length;
+    if (!grew) return;
+    engine.managers.interactivity?.lociSelects.deselectAll();
+    written = new Map();
+    schedule();
+  });
   // a new representation of a selected structure: that structure's marks written again
   const made = representations?.subscribe((ref) => {
     const structure = structureOfCell(engine, ref);
@@ -90,6 +102,7 @@ export function selectionMarks(
     disposed = true;
     off();
     made?.unsubscribe();
+    offViews?.();
     offSettle();
   };
 }

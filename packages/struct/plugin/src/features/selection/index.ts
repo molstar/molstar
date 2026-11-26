@@ -485,7 +485,7 @@ export const Selection: StructFeature = {
         restore: (saved) => selection.setNamed(saved as readonly NamedSelection[]),
       }),
       selectionFollowsStructures(selection, ctx.engineData),
-      selectionMarks(ctx.engine, selection, ctx.settle, ctx.engineRepresentations),
+      selectionMarks(ctx.engine, selection, ctx.settle, ctx.engineRepresentations, ctx.views),
       currentFollowsSelection(ctx.models.scene, { selection: selection.structures }),
       // the generated `selection.set.<kind>.<id>`, made again on the next read after the data or the current change
       generatedFollowsScene(ctx),
