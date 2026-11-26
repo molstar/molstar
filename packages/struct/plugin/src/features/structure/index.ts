@@ -57,6 +57,14 @@ declare module '../../commands/table.js' {
       properties: readonly string[];
       params?: Readonly<Record<string, object>>;
     }>;
+    /**
+     * v5's Source panel's hierarchy preset on a loaded structure: its trajectory's models and structures made again by
+     * the preset (an id or alias of the engine's: default, all models, unit cell, supercell, crystal contacts, …).
+     */
+    'structure.apply-hierarchy': Cmd<
+      { structure: Ref; preset: string; params?: object },
+      { structures: readonly Ref[] }
+    >;
     /** v5's custom properties of a structure (its Source panel's): those that apply, with where each is. */
     'structure.list-properties': Cmd<{ structure: Ref }, readonly StructurePropertyRow[]>;
   }
@@ -277,6 +285,100 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  /** The trajectory a structure was built from (its nearest ancestor holding one). */
+  const trajectoryOf = (ref: Ref): Ref | undefined => {
+    const cells = engine.state.data.cells;
+    let t = cells.get(ref)?.transform;
+    while (t && t.parent !== t.ref) {
+      const parent = cells.get(t.parent);
+      if (parent?.obj?.type.name === 'Trajectory') return t.parent;
+      t = parent?.transform;
+    }
+    return undefined;
+  };
+
+  const applyHierarchy: StructCommand<
+    { structure: Ref; preset: string; params?: object },
+    { structures: readonly Ref[] }
+  > = {
+    id: 'structure.apply-hierarchy',
+    needs: ['loaded-structure'],
+    title: 'Apply hierarchy preset',
+    category: 'Structure',
+    effect: 'commit',
+    reshapesScene: true,
+    params: (_c, v) => {
+      const select = engine.builders.structure.hierarchy.getPresetSelect();
+      const known = v.preset === undefined || select.options.some(([o]) => o === v.preset);
+      // an alias (`default`, `all-models`) or an unknown id is the run's to resolve or refuse
+      return {
+        structure: PD.Text(''),
+        preset: known ? { ...select, label: 'Hierarchy preset' } : PD.Text(''),
+        params: optional(PD.Value<object>({})),
+      };
+    },
+    async run(args, _c, signal, options) {
+      const node = structure(args.structure);
+      const hierarchy = engine.builders.structure.hierarchy;
+      if (!hierarchy.has(args.preset)) {
+        const known = hierarchy.providers.map((p) => p.id);
+        throw codedError(
+          'struct.structure.no-hierarchy',
+          `No hierarchy preset '${args.preset}'`,
+          `Presets: ${known.join(', ')}`,
+          undefined,
+          { allowed: known },
+        );
+      }
+      const trajectory = trajectoryOf(args.structure);
+      if (!trajectory)
+        throw codedError('struct.structure.no-hierarchy', `'${node.label}' has no trajectory to rebuild`);
+      const state = engine.state.data;
+      const label = `'${node.label}': ${args.preset}`;
+      // one step: the engine's preset (its models and structures, its own representations none), then the plugin's
+      // representation preset over what it made, as a load's (plugin › Loading)
+      const r = await ctx.commands.group(
+        label,
+        async (scope) => {
+          // v5's `hierarchy.applyPreset`: the trajectory's models (and what hangs from them) removed, the preset applied
+          const remove = engine.build();
+          for (const child of state.tree.children.get(trajectory).toArray()) remove.delete(child);
+          await remove.commit();
+          const before = new Set(state.cells.keys());
+          const own = { ...(args.params as Record<string, unknown> | undefined) };
+          await hierarchy.applyPreset(trajectory, args.preset, {
+            ...own,
+            representationPreset: 'preset-structure-representation-empty',
+          });
+          // the root structures it made (a component's structure hangs from one)
+          const isStructure = (ref: Ref | undefined) => !!ref && state.cells.get(ref)?.obj?.type.name === 'Structure';
+          const structures = [...state.cells.keys()].filter(
+            (ref) => !before.has(ref) && isStructure(ref) && !isStructure(state.cells.get(ref)?.transform.parent),
+          );
+          if (structures.length && ctx.commands.commands.value.some((c) => c.id === 'structure.apply-preset')) {
+            ctx.models.scene.deriveNow(structures);
+            const preset = (own.representationPreset as string | undefined) || ctx.config.presets.defaultRepresentation;
+            const applied = await scope.run('structure.apply-preset', {
+              target: { structures, select: { all: true } },
+              preset,
+              mode: 'replace',
+            });
+            if (!applied.ok) throw codedError(applied.detail?.code ?? 'struct.structure.no-hierarchy', applied.message);
+          }
+          return structures;
+        },
+        undefined,
+        { signal: options?.signal ?? signal },
+      );
+      if (!r.ok)
+        throw codedError(
+          (r as { detail?: { code?: string } }).detail?.code ?? 'struct.structure.no-hierarchy',
+          r.message,
+        );
+      return { ...Changed(label), data: { structures: r.value! } };
+    },
+  };
+
   const listProperties: StructCommand<{ structure: Ref }, readonly StructurePropertyRow[]> = {
     id: 'structure.list-properties',
     needs: ['loaded-structure'],
@@ -392,6 +494,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     remove,
     computeProperties,
     listProperties,
+    applyHierarchy,
   ];
 }
 
@@ -461,4 +564,12 @@ export const Structure: StructFeature = {
   depends: ['scene'],
   engine: { registry: [StructureBonds] },
   commands: structureCommands,
+  async init(ctx) {
+    // the engine's hierarchy presets (`structure.apply-hierarchy`), from a chunk of their own
+    const { HierarchyPresetEntries } = await import('./hierarchy-presets.js');
+    const undo = HierarchyPresetEntries.map((entry) => ctx.engine.register(entry));
+    return () => {
+      for (const u of undo) u();
+    };
+  },
 };

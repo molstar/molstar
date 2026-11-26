@@ -243,6 +243,10 @@ export async function probes(plugin: StructPlugin) {
     properties: ['p'],
     params: { p: { level: 2 } },
   });
+  const rebuilt = await plugin.commands.run('structure.apply-hierarchy', { structure: 'ref', preset: 'all-models' });
+  if (rebuilt.ok) void rebuilt.value?.structures[0];
+  // @ts-expect-error: `structure.apply-hierarchy` needs its preset
+  await plugin.commands.run('structure.apply-hierarchy', { structure: 'ref' });
   // @ts-expect-error: `structure.list-properties` needs its structure
   await plugin.commands.run('structure.list-properties', {});
 

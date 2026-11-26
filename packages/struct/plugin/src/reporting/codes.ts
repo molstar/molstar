@@ -335,6 +335,11 @@ export const SceneCodes = {
     message: '"{label}" has no assembly "{id}"',
     when: '`structure.set-assembly` of an id the model lacks (`data.assemblies`)',
   },
+  'struct.structure.no-hierarchy': {
+    class: 'invalid',
+    message: 'No hierarchy preset "{id}"',
+    when: '`structure.apply-hierarchy` with a preset the engine lacks, or a structure without a trajectory',
+  },
   'struct.structure.no-model': {
     class: 'invalid',
     message: '"{label}" has no model {index}',

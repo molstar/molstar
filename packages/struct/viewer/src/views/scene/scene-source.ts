@@ -35,6 +35,11 @@ export class StructureSource {
   readonly type: ParamsFormModel | undefined;
   /** The model of several (1-based, as v5's), none for one model. */
   readonly model = new State<ParamsFormModel | undefined>(undefined);
+  /**
+   * v5's hierarchy preset (its Source panel's Preset): the engine's presets (`structure.apply-hierarchy`'s), applied on
+   * Apply; none when the command is not composed.
+   */
+  readonly hierarchy: ParamsFormModel | undefined;
   /** The custom properties that apply. */
   readonly properties = new State<readonly SourceProperty[]>([]);
   readonly #ref: Ref;
@@ -53,6 +58,9 @@ export class StructureSource {
     const onChange = (next: object) => this.#setType((next as { type: Mapped }).type);
     this.type =
       def?.type === 'mapped' && value ? new ParamsFormModel(params, { type: value } as never, { onChange }) : undefined;
+    const apply = host.plugin.commands.get('structure.apply-hierarchy');
+    const preset = apply?.params?.(host.plugin.commands.context.value, {} as never).preset;
+    this.hierarchy = preset?.type === 'select' ? new ParamsFormModel({ preset } as PD.Params) : undefined;
     void this.refresh();
   }
 
@@ -106,6 +114,16 @@ export class StructureSource {
       const id = (given as string | undefined) || first;
       if (id) void this.host.run('structure.set-assembly', { structure, assembly: id, params });
     } else void this.host.run('structure.set-symmetry', { structure, symmetry: type.name, params: type.params ?? {} });
+  }
+
+  /**
+   * The hierarchy preset picked, applied to the structure (`structure.apply-hierarchy`, one step): its trajectory's
+   * structures made again, so the inspector closes on the old one (EC-37) as the tree shows the new.
+   */
+  applyHierarchy() {
+    const preset = (this.hierarchy?.values.value as { preset?: string } | undefined)?.preset;
+    if (!preset) return Promise.resolve(undefined);
+    return this.host.run('structure.apply-hierarchy', { structure: this.#ref, preset });
   }
 
   /** A custom property computed on the structure, with its form's params (v5's "Custom Structure Properties"). */

@@ -147,6 +147,26 @@ describe("a structure's source (v5's Source panel)", () => {
     expect(plugin.models.history.steps.value).toHaveLength(steps + 1);
   });
 
+  it("v5's hierarchy preset: the engine's presets, applied to the structure (structure.apply-hierarchy, one step)", async () => {
+    await load1cbs(plugin);
+    const first = structureId();
+    const source = await inspectStructure();
+    const form = source.hierarchy!;
+    const options = (form.params.preset as unknown as { options: [string, string][] }).options.map((o) => o[0]);
+    expect(options).toEqual(expect.arrayContaining(['preset-trajectory-default', 'preset-trajectory-unitcell']));
+    form.set('preset', 'preset-trajectory-unitcell' as never);
+    const steps = plugin.models.history.steps.value.length;
+    const r = await source.applyHierarchy();
+    await read();
+    expect(r?.ok).toBe(true);
+    expect(lastSet()).toMatchObject({
+      id: 'structure.apply-hierarchy',
+      args: { structure: first, preset: 'preset-trajectory-unitcell' },
+    });
+    expect(structureId()).not.toBe(first);
+    expect(plugin.models.history.steps.value).toHaveLength(steps + 1);
+  });
+
   it('symmetry mates with their radius: structure.set-symmetry', async () => {
     await load1cbs(plugin);
     const source = await inspectStructure();

@@ -390,6 +390,19 @@ function SourceView(props: { source: StructureSource }) {
   return (
     <ViewStack gap="blocks">
       <ViewHeading>Source</ViewHeading>
+      {source.hierarchy ? (
+        <div class="msui-block" style="display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px;">
+          <ParamsForm form={source.hierarchy} />
+          <Button
+            variant="ghost"
+            size="sm"
+            title="Apply the hierarchy preset"
+            onClick={() => void source.applyHierarchy()}
+          >
+            Apply
+          </Button>
+        </div>
+      ) : null}
       {source.type ? <ParamsForm form={source.type} /> : null}
       <For each={derive(source.model, (m) => (m ? [m] : []))} by={(m) => m}>
         {(m) => <ParamsForm form={m} />}

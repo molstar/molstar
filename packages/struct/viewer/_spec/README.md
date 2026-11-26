@@ -271,9 +271,9 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
   plugin's `StructurePropertyRow`): each its state or its failure's message, its own params as a form, and Compute
   (Apply once computed) with them. A read overtaken by a newer one is dropped. A type runs `structure.set-assembly` (the
   model, an assembly: the first when none is given) or `structure.set-symmetry`; a model `structure.set-model`; Compute
-  `structure.compute-properties`, all as the person's; the node read again follows. Not here: v5's hierarchy preset (the
-  plugin applies one at load only, Home's Options; switching it on a loaded structure needs a command that rebuilds the
-  hierarchy: the TODO).
+  `structure.compute-properties`, all as the person's; the node read again follows. v5's hierarchy preset is a select of
+  the engine's presets with Apply (`structure.apply-hierarchy`, one step): the structure is made again, so the inspector
+  closes on the old one (EC-37).
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
   ball & stick, spacefill, molecular and gaussian surface) under "Type <current>"; the swatches (the common themes that
   apply to the structure, `themes.appliesNow`, painted from `themes.preview`; Uniform a dot on its own color,
