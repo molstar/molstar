@@ -60,6 +60,21 @@ describe('scene.pick', () => {
     expect(p.models.history.steps.value.length).toBe(steps);
   });
 
+  it('at the chosen picking level when none is asked: Chain picks the chain (the context menu\'s title and Focus)', async () => {
+    await p.run('selection.set-granularity', { level: 'chain' });
+    try {
+      under = { loci: atomLoci(p.structure, 0), visible: true };
+      const v = (await pick({ point: [10, 20] })).value as ScenePick;
+      const count = p.plugin.targets.resolve(v.target).count;
+      expect(count.chains).toBe(1);
+      expect(count.residues).toBeGreaterThan(100);
+      expect(v.label).not.toMatch(/^[A-Z]{3} \d/);
+    } finally {
+      await p.run('selection.set-granularity', { level: 'residue' });
+      await p.run('selection.set-mode', { mode: 'interact' });
+    }
+  });
+
   it('at a level asked: one atom at element', async () => {
     under = { loci: atomLoci(p.structure, 0), visible: true };
     const v = (await pick({ point: [10, 20], granularity: 'element' })).value as ScenePick;

@@ -41,6 +41,15 @@ const InstanceBase: Partial<Record<Granularity, Granularity>> = {
   'chain-instances': 'chain',
 };
 
+/**
+ * The picking level (plugin › Interaction › Granularity): the selection's (the toolbar's) when composed, else
+ * `config.interaction.granularity.hover`; one for the hover, the canvas's clicks and the context menu's pick. A field
+ * read: the hover path calls it a move.
+ */
+export function pickingLevel(models: object, hover: Granularity): Granularity {
+  return (models as { selection?: { granularity: { value: Granularity } } }).selection?.granularity.value ?? hover;
+}
+
 /** The engine's level for a gesture's (secondary structure: a residue). */
 export function engineGranularity(g: Granularity): Loci.Granularity {
   return EngineGranularity[g];
