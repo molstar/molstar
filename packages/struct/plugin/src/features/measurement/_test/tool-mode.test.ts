@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Tool mode (plugin › Tools › Tool mode, G1-1): `tool.set` gives the canvas's clicks to a tool, Escape and another tool
+// Tool mode (plugin › Tools › Tool mode): `tool.set` gives the canvas's clicks to a tool, Escape and another tool
 // release them, and the pointer bindings act again. The measure tool over 1CBS, clicked as the canvas clicks.
 
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
@@ -31,13 +31,30 @@ const mark: StructCommand<{ target: unknown }> = {
     return { changed: true, message: 'Marked' };
   },
 };
+const ended: string[] = [];
+const end: StructCommand<object> = {
+  id: 'host.end-mark',
+  title: 'End marking',
+  category: 'Host',
+  effect: 'view',
+  async run() {
+    ended.push('ended');
+    return { changed: true };
+  },
+};
 const Marker: StructTool = {
   id: 'host-marker',
   title: 'Marker',
   hint: () => 'Click to mark',
   pick: (target) => ({ command: 'host.mark', args: { target } }),
+  end: () => ({ command: 'host.end-mark' }),
 };
-const HostTools: StructFeature = { id: 'host-tools', title: 'Host tools', commands: () => [mark], tools: [Marker] };
+const HostTools: StructFeature = {
+  id: 'host-tools',
+  title: 'Host tools',
+  commands: () => [mark, end],
+  tools: [Marker],
+};
 
 let p: PointerTestPlugin;
 beforeAll(async () => {
@@ -132,7 +149,7 @@ describe('tool mode', () => {
   it('a pick is a command: a host picks as the canvas does; none on: blocked', async () => {
     const blocked = await p.plugin.commands.run('tool.pick', { target: 'A:1.CA' });
     expect(blocked).toMatchObject({ ok: false, code: 'blocked' });
-    await p.run('tool.set', { tool: 'measure' });
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
     await p.run('tool.pick', { target: 'A:1.CA' });
     await p.run('tool.pick', { target: 'A:2.CA' });
     await p.settle();
@@ -162,5 +179,40 @@ describe('tool mode', () => {
     await p.run('tool.clear');
     expect(p.models.history.steps.value.length).toBe(steps);
     expect((await p.run('tool.clear')).changed).toBe(false);
+  });
+
+  it('none named: the last tool with its last kind (the M key); on already as asked, nothing changes', async () => {
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'angle' } });
+    await p.run('tool.clear');
+    await p.run('tool.set', {});
+    expect(p.models.tool.value).toMatchObject({ id: 'measure', args: { kind: 'angle' } });
+    expect((await p.run('tool.set', {})).changed).toBe(false);
+  });
+
+  it('`measurement.cancel` from elsewhere turns the measure tool off', async () => {
+    await p.run('tool.set', { tool: 'measure' });
+    await clickAtom();
+    await p.run('measurement.cancel');
+    await p.settle();
+    expect(p.models.tool.value).toBeUndefined();
+  });
+
+  it('a link never picks (not `safe`); a script (an agent) or a host does (plugin › Security › Origins)', async () => {
+    await p.run('tool.set', { tool: 'measure' });
+    const link = await p.plugin.commands.run('tool.pick', { target: 'A:1.CA' }, { origin: 'link' });
+    expect(link.ok).toBe(false);
+    expect(p.models.measureTool.value?.picks).toHaveLength(0);
+    const script = await p.plugin.commands.run('tool.pick', { target: 'A:1.CA' }, { origin: 'script' });
+    expect(script.ok, script.message).toBe(true);
+  });
+});
+
+describe('a tool on when the plugin goes', () => {
+  it('its end runs', async () => {
+    const q = await pointerTestPlugin({ features: [Measurement, HostTools] });
+    await q.run('tool.set', { tool: 'host-marker' });
+    ended.length = 0;
+    await q.dispose();
+    expect(ended).toEqual(['ended']);
   });
 });

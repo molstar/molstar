@@ -5,12 +5,13 @@
  */
 
 // Tools (plugin › Tools › Tool mode): a tool claims the canvas's clicks while it is on. A part declares its tools
-// (`StructFeature.tools`); `tool.set { tool, args? }` turns one on (the one on before ends first), `tool.clear` ends it,
-// Escape on the canvas runs `tool.clear` (`core.behavior.tool`). While one is on, a canvas click runs its `pick` with
-// the click's target, made at its level (`config.interaction.granularity.<granularity>`: the pointer input reads it),
-// every modifier included, never a double click; the pointer bindings yield the canvas to it, so a tool's clicks never
-// change the selection (EC-345). Picks are commands (`tool.pick { target }`): a view, a host and a test pick the same way. A tool is view
-// state: no step, no session.
+// (`StructFeature.tools`); `tool.set { tool?, args? }` turns one on (the one on before ends first; none named: the last
+// one, with its last args), `tool.clear` ends it, Escape on the canvas runs `tool.clear` (`core.behavior.tool`). While
+// one is on, a canvas click runs its `pick` with the click's target, made at its level
+// (`config.interaction.granularity.<granularity>`: the pointer input reads it), every modifier included, never a double
+// click; the pointer bindings yield the canvas to it, so a tool's clicks never change the selection (EC-345). Picks are
+// commands (`tool.pick { target }`): a view, a host and a test pick the same way. A tool is view state: no step, no
+// session. Not `safe`: a link never runs one (plugin › Security › Origins).
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -68,7 +69,7 @@ declare module '../../commands/types.js' {
 declare module '../../commands/table.js' {
   interface StructCommandTable {
     /** Turns a tool on (the one on ends first): `measure` with `{ kind }`, an extension's own. */
-    'tool.set': Cmd<{ tool: 'measure' | (string & {}); args?: Readonly<Record<string, unknown>> }>;
+    'tool.set': Cmd<{ tool?: 'measure' | (string & {}); args?: Readonly<Record<string, unknown>> }>;
     'tool.clear': Cmd<Record<never, never>>;
     /** The tool's pick: what a canvas click runs while it is on. */
     'tool.pick': Cmd<{ target: TargetInput }>;
@@ -86,9 +87,23 @@ declare module '../../behaviors/types.js' {
 export class ToolModel {
   readonly state = new State<ActiveTool | undefined>(undefined);
   readonly #tools: ReadonlyMap<string, StructTool<any>>;
+  /** Each tool's last args, and the last tool on: what `tool.set` with none named turns on (the M key). */
+  readonly #last = new Map<string, Readonly<Record<string, unknown>>>();
+  #lastTool: string | undefined;
 
   constructor(tools: readonly StructTool<any>[]) {
     this.#tools = new Map(tools.map((t) => [t.id, t]));
+  }
+
+  /** The tool and args `tool.set` takes when not given: the last on, else the first declared. */
+  defaults(tool?: string): { tool: string | undefined; args: Readonly<Record<string, unknown>> } {
+    const id = tool ?? this.#lastTool ?? this.#tools.keys().next().value;
+    return { tool: id, args: (id && this.#last.get(id)) || {} };
+  }
+
+  remember(tool: string, args: Readonly<Record<string, unknown>>): void {
+    this.#lastTool = tool;
+    this.#last.set(tool, args);
   }
 
   get(id: string): StructTool<any> | undefined {
@@ -121,13 +136,19 @@ export function toolCommands(model: ToolModel, commands: StructCommandManager): 
     record: false,
     // a tool's start may queue a commit (a measurement from a first pick)
     queues: true,
-    params: () => ({ tool: PD.Text(''), args: optional(PD.Value<Record<string, unknown>>({})) }),
-    async run({ tool, args = {} }, ctx, signal, options) {
+    params: () => ({ tool: optional(PD.Text('')), args: optional(PD.Value<Record<string, unknown>>({})) }),
+    async run(given, ctx, signal, options) {
+      const d = model.defaults(given.tool || undefined);
+      const tool = d.tool ?? '';
+      const args = given.args ?? d.args;
       const t = model.get(tool);
       if (!t) {
         throw codedError('struct.tool.unknown', `No tool "${tool}"`, undefined, undefined, { tool, tools: model.ids });
       }
       const was = model.state.value;
+      // on already as asked: nothing to do (the M key again)
+      if (was?.id === t.id && JSON.stringify(was.args) === JSON.stringify(args)) return Unchanged(`${t.title} is on`);
+      model.remember(t.id, args);
       if (was) await runOf(model.get(was.id)?.end?.(was.args, ctx.models), signal, options);
       const hint = t.hint(args, ctx.models);
       model.state.set({

@@ -786,8 +786,11 @@ export async function createStructPlugin(
       dispose() {
         if (disposed) return disposing;
         disposed = true;
-        // What is in flight stops first, while what it runs on is still there.
-        disposing = runner.stop().then(disposeAll);
+        // A tool on ends first (its `end` runs, plugin › Tools › Tool mode); then what is in flight stops, while what it
+        // runs on is still there.
+        const tool = (models as Partial<StructModels>).tool?.value;
+        const ended = tool ? manager.run('tool.clear', {}).then(() => undefined) : Promise.resolve();
+        disposing = ended.then(() => runner.stop()).then(disposeAll);
         return disposing;
       },
       host,

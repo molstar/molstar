@@ -149,6 +149,7 @@ export const Core: StructFeature = {
   commands: (ctx) => [...historyCommands(ctx.models.history), ...toolCommands(Tools.get(ctx.config)!, ctx.commands)],
   behaviors: [KeepLight, PointerBindings, ToolMode],
   init(ctx) {
+    // the tool on ends with the plugin (its `end` runs before the runner stops: the plugin's dispose)
     return () => void Tools.delete(ctx.config);
   },
 };

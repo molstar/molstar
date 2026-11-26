@@ -185,10 +185,17 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     category: 'Measurement',
     effect: 'view',
     record: false,
-    async run() {
+    async run(_args, c, signal, options) {
       const tool = model.state.value;
       if (!tool) return Unchanged('No measurement is in progress');
       model.state.set(undefined);
+      // cancelled from elsewhere (a view, a host): the measure tool goes off too (its end, run first, finds no picks)
+      if (c.models.tool?.value?.id === 'measure')
+        await ctx.commands.run(
+          'tool.clear',
+          {},
+          { signal: options?.signal ?? signal, ...(options?.origin ? { origin: options.origin } : {}) },
+        );
       return { changed: true, message: `Stopped measuring the ${tool.kind}` };
     },
   };

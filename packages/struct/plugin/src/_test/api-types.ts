@@ -143,8 +143,10 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.representation.set({ target: 'ligand', type: 'spacefill', label: 1 });
   // Tools (plugin › Tools › Tool mode): the one on claims the canvas's clicks.
   await plugin.api.tool.set({ tool: 'measure', args: { kind: 'angle' } });
-  // @ts-expect-error: `tool.set` needs the tool
-  await plugin.api.tool.set({ args: {} });
+  // none named: the last tool with its last args (the M key)
+  await plugin.api.tool.set({});
+  // @ts-expect-error: a tool is named by its id
+  await plugin.api.tool.set({ tool: 1 });
   // @ts-expect-error: `tool.pick` needs its target
   await plugin.api.tool.pick({});
   await plugin.api.tool.clear();
