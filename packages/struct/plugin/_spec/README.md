@@ -1920,9 +1920,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **Files** (the `export-files` feature, default spec only: the minimal one carries none of it):
   `export.models { format?: 'mmcif' | 'bcif', selection? }` is v5's model export (each structure a file named by its
   label, its categories copied whole; several zipped, a name again numbered; multi-model and coarse ones left out with a
-  warning; `selection` the selected atoms, a structure with none left out; refused with nothing loaded or nothing
-  selected); `session.upload { name?, description? }` is v5's remote states' Upload: `session.save`'s tree, joined to
-  its run by a group (a lane run composing another), posted as JSON to
+  warning; `selection` the selected atoms, a structure with none left out; greyed with nothing loaded (EC-6), refused
+  with nothing selected); `session.upload { name?, description? }` is v5's remote states' Upload: `session.save`'s tree,
+  joined to its run by a group (a lane run composing another), posted as JSON to
   `<config.session.stateServer>/set?name=…&description=…`; blocked without a server (none by default), refused for a
   binary state. Both outputs: no step. The work is a chunk. Geometry (glTF, STL, OBJ: v5's geo-export) is not here: its
   exporters are the geo-export extension's, which the plugin does not depend on (TODO).
