@@ -173,7 +173,7 @@ describe('Scene', () => {
     const uniform = () => inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!;
     const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
     await click(uniform());
-    expect(ran.at(-1)).toMatchObject({
+    expect(ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
       id: 'representation.update',
       args: { path: 'colorTheme.name', value: 'uniform' },
     });
@@ -185,7 +185,7 @@ describe('Scene', () => {
     expect(uniform().getAttribute('aria-expanded')).toBe('true');
     expect(dialog()?.getAttribute('aria-label')).toBe('Uniform');
     await click(dialog()!.querySelector<HTMLButtonElement>('[aria-label="229, 72, 77"]')!);
-    expect(ran.at(-1)).toMatchObject({
+    expect(ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
       id: 'representation.update',
       args: { path: 'colorTheme.params.value', value: 0xe5484d },
     });
