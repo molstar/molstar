@@ -2233,6 +2233,11 @@ key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` 
   manager bound to the run's own scope (`forScope`): a `view` or `read` run beside the lane is judged as itself, never
   as the lane, and never as the strictest `file` when it has its own origin. A read with no run at all is `file`. Why: a
   link's read must never borrow a person's lane, nor a person's run a link's.
+- **One sweep over every path** (`src/_test/origins.test.ts`): a load, a file's locations, an archive's entries, a
+  behavior's state trigger, streaming, a link's commands and a lazy part's replayed call, each caused by a person (read)
+  and by an origin that may not read the location (refused), a file's reads refused whoever opened it. A part that adds
+  a read path or a reaction adds its row. Why: the same class of bug (a reaction or a path judged as the lane's,
+  `host`'s or the last run's) was found one lane at a time; a row a path, not a finding.
 - **The policy is outermost and built in**: the security feature's seam (`readPolicy`) wraps every other built-in's,
   whatever the spec's order; a seam listed after it fails `struct.compose.assets-outside-policy`, and the feature as an
   extension or a lazy part fails `struct.compose.policy-not-built-in` (it would read unjudged until it loads).
