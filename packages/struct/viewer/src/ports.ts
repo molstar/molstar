@@ -14,6 +14,10 @@ import type { StructMediaPort, StructPluginOptions } from '@molstar/struct-plugi
 export function frameClock(): NonNullable<StructPluginOptions['clock']> {
   return {
     now: () => performance.now(),
+    // a hidden page draws no animation frames
+    get paused() {
+      return typeof document !== 'undefined' && document.hidden;
+    },
     requestFrame(fn) {
       const id = requestAnimationFrame(fn);
       return () => cancelAnimationFrame(id);

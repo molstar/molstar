@@ -768,6 +768,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.view.attach-failed`              | error     | The canvas could not be attached                                        | `attachCanvas`: the engine refused the canvas                                                                                  |
 | `struct.plugin.disposed`                 | failed    | The plugin is disposed                                                  | a run after `dispose`                                                                                                          |
 | `struct.plugin.settle-timeout`           | error     | Not settled after {ms} ms: {pending}                                    | `settle` past its timeout, naming what is pending                                                                              |
+| `struct.plugin.clock-paused`             | issue     | The clock draws no frames: settle does not wait for one                 | `settle` with a frame asked for on a paused clock: told once per pause                                                         |
 | `struct.command.effect`                  | issue     | "{id}" is a {effect} command but changed the document                   | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes                                |
 | `struct.command.needs-missing`           | blocked   | "{id}" needs {needs}                                                    | a need of the command is not composed (`data`: the needs)                                                                      |
 | `struct.history.nothing-to-undo`         | blocked   | Nothing to undo                                                         | `history.undo` with no step                                                                                                    |
@@ -1009,6 +1010,10 @@ quiescence signal, so each source is listed:
   each pending kind and label, the list on `error.pending`; `resolve` returns `{ settled: false, pending }`).
 - Sources with a change signal wake the wait; the rest are read again every `pollMs` (4). Settle waits on real timers;
   under fake timers its timeout message says so.
+- **A paused clock** (`StructClock.paused`, read live: a hidden page, whose animation frames never come) holds no frame:
+  settle neither lists nor drives the frame and does not wait for it, so it resolves, and reports
+  `struct.plugin.clock-paused` once per pause: not once per settle, again only after a settle saw the clock running. The
+  DOM clock is paused while `document.hidden`.
 - An abort is checked before settle resolves, so an aborted signal never reads as settled.
 
 ## Performance
@@ -2207,11 +2212,12 @@ load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
 
 ### Auto
 
-`auto` is a rule (`choose`), not a build: small, atomic detail with carbohydrate symbols; medium, atomic detail, or
-polymer and ligand when residues per polymer gap fall under `config.presets.auto.gapRatio`; large, polymer cartoon; huge
-and gigantic, coarse surface, or `auto-lod` for a mesoscale model. A choice not composed falls back to polymer cartoon.
-A model with a confidence score is colored by `config.presets.auto.qualityThemeName` when `qualityTheme` is on (and the
-theme is composed). `appliedPreset` records `auto`, not its choice.
+`auto` is a rule (`choose`), not a build: small, atomic detail with carbohydrate symbols; medium, polymer and ligand
+when residues per polymer gap exceed `config.presets.auto.gapRatio` (always with no gap, as the engine's), else atomic
+detail; large, polymer cartoon; huge and gigantic, coarse surface, or `auto-lod` for a mesoscale model. A choice not
+composed falls back to polymer cartoon. A model with a confidence score is colored by
+`config.presets.auto.qualityThemeName` when `qualityTheme` is on (and the theme is composed). `appliedPreset` records
+`auto`, not its choice.
 
 ### Saved
 

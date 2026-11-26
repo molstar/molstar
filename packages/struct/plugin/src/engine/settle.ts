@@ -17,7 +17,7 @@ import { isManualClock, type StructClock } from './ports.js';
  * Settle (plugin › Settle): resolves when every source of pending work is idle. The engine has no single quiescence
  * signal, so each source is listed and read: the engine's state updates, its tasks, its commands in flight, the focus
  * representation's and volume streaming's updates, the immediates and timers it scheduled, the bridge's writes, and
- * (with `frames`) a frame asked for and not drawn; the plugin adds its own (its commands, lazy parts, properties).
+ * (with `frames`, unless the clock is paused) a frame asked for and not drawn; the plugin adds its own (its commands, lazy parts, properties).
  */
 export type PendingKind =
   | 'command'
@@ -75,7 +75,10 @@ export function engineSettleSources(
   loop: EngineLoop,
   clock: StructClock,
   config: SettleConfig = DefaultSettleConfig,
+  onClockPaused?: () => void,
 ): SettleSource[] {
+  // a paused clock is told once per pause, not once per settle (plugin › Settle)
+  let toldPaused = false;
   return [
     {
       collect(out) {
@@ -94,10 +97,17 @@ export function engineSettleSources(
     },
     {
       collect(out, frames) {
-        if (frames && loop.hasWork) out.push({ kind: 'frame', label: 'a frame asked for' });
+        if (!clock.paused) toldPaused = false;
+        if (!frames || !loop.hasWork) return;
+        if (!clock.paused) {
+          out.push({ kind: 'frame', label: 'a frame asked for' });
+        } else if (!toldPaused) {
+          toldPaused = true;
+          onClockPaused?.();
+        }
       },
       drive(frames) {
-        if (!frames || !loop.hasWork) return;
+        if (!frames || !loop.hasWork || clock.paused) return;
         loop.requestFrame();
         if (isManualClock(clock)) clock.step(config.frameMs);
       },

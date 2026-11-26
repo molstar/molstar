@@ -7,6 +7,7 @@
 import type { PluginContext } from '@molstar/plugin/context';
 import { describe, expect, it, vi } from 'vitest';
 import { CommandRunner } from '../commands/runner.js';
+import { manualClock } from '../engine/ports.js';
 import { createStructPlugin } from '../plugin.js';
 import type { StructFeature } from '../spec.js';
 import { DefaultStructPluginSpec } from '../spec-default.js';
@@ -185,6 +186,30 @@ describe('createStructPlugin and dispose', () => {
       ac.abort();
       await running;
       expect((await plugin.settle()).settled).toBe(true);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  it('settle on a clock that draws no frames resolves and logs the paused clock once', async () => {
+    const clock = Object.assign(manualClock(), { paused: true });
+    let engine!: PluginContext;
+    const seeEngine: StructFeature = {
+      id: 'see',
+      title: 'See',
+      models: (ctx) => {
+        engine = ctx.engine;
+        return {};
+      },
+    };
+    const plugin = await testStructPlugin({ features: [seeEngine], clock });
+    try {
+      // a state animation asks for frames; the paused clock never draws them
+      Object.defineProperty(engine.managers.animation, 'isAnimating', { get: () => true });
+      for (let i = 0; i < 3; i++) expect((await plugin.settle({ timeoutMs: 1000 })).settled).toBe(true);
+      plugin.log.model.flush();
+      const said = plugin.log.entries.value.filter((e) => e.code === 'struct.plugin.clock-paused');
+      expect(said).toHaveLength(1);
     } finally {
       plugin.dispose();
     }

@@ -15,7 +15,7 @@ import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Markdown } from '@molstar/ui/components/markdown/markdown';
 import { headingRepeatsTitle } from '@molstar/ui/components/playback/stepper-model';
-import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, For, observeResize, onCleanup, Show } from '@molstar/ui/dom';
 import { Docked } from './docked.js';
 import { DesignNotes } from './mock-frame.js';
 import { createRealPlugin, followLink, type RealPlugin, type RealPluginOptions } from './real-plugin.js';
@@ -35,6 +35,16 @@ export interface RealStageProps extends Omit<RealPluginOptions, 'stage'> {
   lead?: (real: RealPlugin) => Child;
   notes?: readonly string[];
   height?: string;
+  /** The frame's width under which the panel stacks under the canvas (px); none: always beside it. */
+  stackBelowPx?: number;
+}
+
+/** The phone width the MolViewSpec stories stack at: the panel under the canvas, not 95 % of the row. */
+export const StackBelowPx = 600;
+
+/** The frame stacks its panel under the canvas when it is narrower than `belowPx` (none: never). */
+export function isStacked(width: number, belowPx: number | undefined): boolean {
+  return belowPx !== undefined && width > 0 && width < belowPx;
 }
 
 /** The bottom row's middle, as the stage's: clear of the edges, taking no pointer but its content's. */
@@ -71,6 +81,7 @@ export function RealStage(props: RealStageProps) {
     kind: 'loading',
     text: 'Creating the plugin…',
   });
+  const stacked = new State(false);
   let made: RealPlugin | undefined;
   let gone = false;
   onCleanup(() => {
@@ -100,7 +111,11 @@ export function RealStage(props: RealStageProps) {
         });
       }}
       data-real="stage"
-      style="position: relative; flex: 1; min-width: 0; background: var(--msui-bg);"
+      style={derive(
+        stacked,
+        (s) =>
+          `position: relative; min-width: 0; background: var(--msui-bg); ${s ? 'flex: none; height: 60vh; min-height: 280px;' : 'flex: 1;'}`,
+      )}
     >
       <Show when={derive(status, (s) => s.kind !== 'ready')}>
         {() => (
@@ -139,15 +154,35 @@ export function RealStage(props: RealStageProps) {
   return (
     <div style="display: grid; align-content: start;">
       <div
-        style={`display: flex; height: ${props.height ?? '720px'}; overflow: hidden; border-bottom: 1px solid var(--msui-line);`}
+        data-real="frame"
+        ref={(el: HTMLElement) => {
+          if (props.stackBelowPx === undefined) return;
+          const measure = (width: number) => stacked.set(isStacked(width, props.stackBelowPx));
+          measure(el.clientWidth);
+          observeResize(el, (entries) => measure(entries[0]?.contentRect.width ?? el.clientWidth));
+        }}
+        style={derive(
+          stacked,
+          (s) =>
+            `display: flex; border-bottom: 1px solid var(--msui-line); ${s ? 'flex-direction: column;' : `height: ${props.height ?? '720px'}; overflow: hidden;`}`,
+        )}
       >
         {stage}
         {props.panel ? (
-          <Docked width={360}>
-            <Show when={real} fallback={() => <span style="padding: var(--msui-space-3);">…</span>}>
-              {(r) => props.panel!(r)}
-            </Show>
-          </Docked>
+          <div
+            data-real="panel"
+            style={derive(
+              stacked,
+              (s) =>
+                `display: flex; flex: none; ${s ? 'width: 100%; height: 420px;' : 'width: 360px; max-width: 100%;'}`,
+            )}
+          >
+            <Docked width="100%">
+              <Show when={real} fallback={() => <span style="padding: var(--msui-space-3);">…</span>}>
+                {(r) => props.panel!(r)}
+              </Show>
+            </Docked>
+          </div>
         ) : null}
       </div>
       <Show when={real}>{(r) => <RealRanStrip real={r} />}</Show>
