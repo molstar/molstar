@@ -251,8 +251,9 @@ process-wide parts are plugin › Lifetime's.
 
 - **One file, `src/engine/bridge.ts`, is the only rxjs** in the plugin (lint). It subscribes to the engine's streams and
   feeds the plugin's own states and streams (`@molstar/core/reactive`): the data tree's changes, the updating flag, the
-  tasks, the log, coded errors, the canvas's events, and its interaction (hover, click, drag, key: `followInput`, the
-  engine's own event objects passed as they are). Why: the engine moves off rxjs later; then only this file changes.
+  tasks, the log, coded errors, the canvas's events, a snapshot transition the engine starts on its own (`transitions`,
+  once a start: the story takes it over), and its interaction (hover, click, drag, key: `followInput`, the engine's own
+  event objects passed as they are). Why: the engine moves off rxjs later; then only this file changes.
 - **One write per engine state update**: cell events during an update (the data tree's `isUpdating`) are collected and
   written as one `EngineDataChange` (`changed`, `removed`, `revision`) when it ends; a transaction is one update; a
   change outside an update (a cell's state set) is one write. Why: derived models recompute once per update, not once
@@ -1913,8 +1914,10 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 ### Snapshots
 
 - **The list is the engine's** for now (its owner until the MolViewSpec runtime has a port): `plugin.models.snapshots`
-  (`steps`, `current`, `playing`, `transitionPlaying`, `lastRemoved`) reads it again after each engine update
-  (`followEngineList`) and after each of its commands; an entry without a key gets `step-<n>`.
+  (`steps`, `current`, `playing`, `transitionPlaying`, `lastRemoved`; the current step's transition read only for a
+  playback bar: `transitionTime`, `transitionDuration`, `transitionFrameMs` in ms, 0 without one, `transitionLoop`)
+  reads it again after each engine update (`followEngineList`) and after each of its commands; an entry without a key
+  gets `step-<n>`.
 - **A step** keeps its key, title, Markdown description, duration, picture, the levels it includes
   (`config.snapshot.include` on Add) and its content: a patch over the session's `data` level, or a full state past
   `config.session.fullRatio` of the base (`config.session.stepForm`); the rest of the engine's snapshot in its `engine`
@@ -1931,7 +1934,12 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   follows a visual's link: its step, else its commands the same way (a failure `struct.snapshot.link-failed`).
 - **Playback and transitions step on the clock port** (`StructFeatureContext.clock`), never the host's timers: a step
   shows for its duration (else the list's delay), the list wraps as the engine's does; a transition shows the frame its
-  time falls in. The step being shown is a settle source; one that fails stops playback
+  time falls in, from `play-transition`'s `from` (at the end of one that does not loop, the start). **Every transition
+  is the model's, whoever started it**: one that autoplays plays on the clock when its step shows (never the engine's
+  timers) and keeps the story playing; one the engine started (a snapshot it applied outside `apply`: a document's load)
+  is stopped and played on the clock from the start (`adoptEngineTransitions`); `autoplay` off (`setAutoplay`, a viewer
+  under reduced motion) shows the step at the transition's start, waiting for its play; `seek` holds to the length and
+  stops what plays (a scrub took over). The step being shown is a settle source; one that fails stops playback
   (`struct.snapshot.apply-failed`). Playback's steps are shown outside a command (no transaction, the redo list kept).
   Each reaction is one named function (`followEngineList`, `playbackTick`, `transitionTick`).
 

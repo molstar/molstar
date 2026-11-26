@@ -6,11 +6,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The playback views (playback §3): rows over the DOM-free models, a deck holding them, a step's card. Views render the
-// models' state; the ticking is the models' (or the app's).
+// The playback views (playback §3, §4): rows over the DOM-free models, a deck holding them, a step's card, the playback
+// bar. Views render the models' state; the ticking is the models' (or the app's).
 
 import { derive, KeyedSelector, type ReadonlyState, State } from '@molstar/core/reactive';
-import { type Child, effect, For, frameState, Show } from '../../dom/index.js';
+import { type Child, effect, For, frameState, type MaybeReactive, Show } from '../../dom/index.js';
 import { held, state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon, type IconName } from '../icon/icon.js';
@@ -19,13 +19,22 @@ import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { Select } from '../select/select.js';
 import { TextInput } from '../text-input/text-input.js';
 import { classes } from './_generated/playback.module.css.js';
+import {
+  type ClipModel,
+  clipAction,
+  clipShown,
+  type PlaybackSequenceModel,
+  playbackBarShown,
+  pressClip,
+} from './bar-model.js';
 import { DefaultPlaybackLabels, type PlaybackLabels } from './labels.js';
-import { type StepperModel, withoutTitle } from './stepper-model.js';
+import { headingRepeatsTitle, type StepperModel } from './stepper-model.js';
 import {
   type TimelineModel,
   timelineKind,
   timelinePosition,
   timelineShown,
+  formatSeconds,
   timelineValueText,
 } from './timeline-model.js';
 
@@ -91,8 +100,9 @@ export function StepCard(props: {
 }) {
   const { model } = props;
   const label = held(props.label, labelsOf(props.labels).steps);
-  // The description without a heading that only repeats the title (shown above it).
-  const description = derive([model.description ?? None, model.title], (d, t) => (d ? withoutTitle(d, t ?? '') : d));
+  const description = model.description ?? None;
+  // A first heading that repeats the title: the title goes, the heading stays (the description's words).
+  const repeated = derive([description, model.title], headingRepeatsTitle);
   return (
     <Show when={derive(model.count, (c) => c > 0)}>
       {() => (
@@ -100,7 +110,7 @@ export function StepCard(props: {
           class={[props.bare ? classes.bare : classes.card, props.class ?? ''].join(' ').trim()}
           aria-label={label}
         >
-          <StepperBar model={model} label={label} labels={props.labels} title />
+          <StepperBar model={model} label={label} labels={props.labels} title repeated={repeated} />
           <Show when={description}>
             {(source) => (
               <ScrollArea class={classes.description} contentClass={classes.descriptionContent}>
@@ -130,6 +140,8 @@ function StepperBar(props: {
   labels?: Partial<PlaybackLabels>;
   /** The current title at its start (a card), else a lead icon (a row). */
   title?: boolean;
+  /** The description's heading repeats the title: the title's place stays, empty. */
+  repeated?: ReadonlyState<boolean>;
   lead?: boolean;
 }) {
   const { model } = props;
@@ -146,7 +158,11 @@ function StepperBar(props: {
     <>
       <div class={classes.bar} role="group" aria-label={label}>
         {props.lead ? <Lead icon={props.icon ?? 'list'} /> : null}
-        {props.title ? <span class={classes.title}>{model.title}</span> : null}
+        {props.title ? (
+          <span class={classes.title}>
+            {props.repeated ? derive([model.title, props.repeated], (t, r) => (r ? '' : (t ?? ''))) : model.title}
+          </span>
+        ) : null}
         <Show when={several}>
           {() => (
             <>
@@ -506,5 +522,236 @@ function Lead(props: { icon: IconName }) {
     <span class={classes.lead} aria-hidden="true">
       <Icon name={props.icon} />
     </span>
+  );
+}
+
+// --- The playback bar (playback §4) -------------------------------------------------------------------------------
+
+export type PlaybackBarLayout = 'full' | 'compact';
+
+export interface PlaybackBarProps {
+  /** The steps (a story) or the frames (`frames`: a trajectory, a particle list's). */
+  sequence: PlaybackSequenceModel;
+  /** The scrubber goes over the sequence's frames; no clip. */
+  frames?: boolean;
+  /** The current step's clip (steps only). */
+  clip?: ClipModel;
+  /** `full` (default): every part; `compact`: no time, no loop mark (the scrubber says them). */
+  layout?: MaybeReactive<PlaybackBarLayout>;
+  /** The bar's name (default `labels.bar`). */
+  label?: string | ReadonlyState<string>;
+  labels?: Partial<PlaybackLabels>;
+  /** A host's own buttons at the bar's end. */
+  actions?: () => Child;
+  class?: string;
+}
+
+/** The bar, while there is something to play: more than a step or a frame, or a clip's part (`playbackBarShown`). */
+export function PlaybackBar(props: PlaybackBarProps) {
+  const { sequence, clip } = props;
+  const labels = labelsOf(props.labels);
+  const label = held(props.label, labels.bar);
+  const layout = held<PlaybackBarLayout>(props.layout, 'full');
+  const sources = clip ? [sequence.count, clip.duration, clip.reserve ?? new State(false)] : [sequence.count];
+  const shown = derive(sources, () => playbackBarShown(sequence, clip));
+  return (
+    <Show when={shown}>
+      {() => (
+        <section
+          class={props.class ? `${classes.playbackBar} ${props.class}` : classes.playbackBar}
+          aria-label={label}
+          data-layout={layout}
+        >
+          <Show when={derive(sequence.count, (n) => n > 1)}>{() => <SequenceGroup {...props} labels={labels} />}</Show>
+          {props.frames ? (
+            <FrameScrubber sequence={sequence} labels={labels} />
+          ) : clip ? (
+            <Show when={derive(sources, () => clipShown(clip))}>
+              {() => <ClipGroup clip={clip} title={sequence.title} labels={labels} layout={layout} />}
+            </Show>
+          ) : null}
+          {props.actions?.()}
+        </section>
+      )}
+    </Show>
+  );
+}
+
+/** Previous, play, next, where it is (the step's title in the tooltip). */
+function SequenceGroup(props: PlaybackBarProps & { labels: PlaybackLabels }) {
+  const { sequence, labels } = props;
+  const position = derive([sequence.index, sequence.count], (i, n) => labels.barPosition(i + 1, n));
+  return (
+    <div class={classes.barGroup} role="group" aria-label={props.frames ? labels.frames : labels.steps}>
+      <Button
+        variant="ghost"
+        icon={<Icon name="chevron-left" />}
+        title={props.frames ? labels.previousFrame : labels.previous}
+        onClick={() => sequence.previous()}
+      />
+      <Button
+        variant="ghost"
+        icon={
+          <Show when={sequence.playing} fallback={() => <Icon name="play" />}>
+            {() => <Icon name="pause" />}
+          </Show>
+        }
+        title={derive(sequence.playing, (p) => (p ? labels.pause : labels.play))}
+        onClick={() => sequence.togglePlay()}
+      />
+      <Button
+        variant="ghost"
+        icon={<Icon name="chevron-right" />}
+        title={props.frames ? labels.nextFrame : labels.next}
+        onClick={() => sequence.next()}
+      />
+      {props.frames ? null : (
+        // Where it is: focusable, so its tooltip (the step's title) shows by keyboard too; a polite live region, so a
+        // screen reader hears each move ("Step 3 of 8: Ligand"), its title included.
+        <span
+          class={classes.barPosition}
+          tabIndex={0}
+          role="status"
+          data-tip={derive([sequence.title ?? None, position], (t, p) => t ?? p)}
+        >
+          <span aria-hidden="true">{position}</span>
+          <span class={classes.barSr}>
+            {derive([sequence.index, sequence.count, sequence.title ?? None], (i, n, t) =>
+              labels.barPositionSaid(i + 1, n, t),
+            )}
+          </span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** A range over the frames: a pixel a fraction for long ones, the label exact; a scrub seeks once a frame. */
+function FrameScrubber(props: { sequence: PlaybackSequenceModel; labels: PlaybackLabels }) {
+  const { sequence, labels } = props;
+  const seeking = frameState<number | undefined>(undefined, () => false);
+  // A drag takes over: what plays stops first (the stepper's `goTo` would only restart its interval).
+  effect(seeking, (v) => {
+    if (v === undefined) return;
+    if (sequence.playing.value) sequence.togglePlay();
+    sequence.goTo(v);
+  });
+  const said = derive([sequence.index, sequence.count], (i, n) => labels.countedValue(i + 1, n));
+  const progress = derive(
+    [sequence.index, sequence.count],
+    (i, n) => `${n > 1 ? (100 * Math.max(0, i)) / (n - 1) : 0}%`,
+  );
+  return (
+    <div class={classes.barGroup} data-grow="">
+      <input
+        class={classes.scrubber}
+        type="range"
+        min="0"
+        max={derive(sequence.count, (n) => String(Math.max(0, n - 1)))}
+        step="1"
+        value={derive(sequence.index, (i) => String(Math.max(0, i)))}
+        style={{ '--msui-progress': progress }}
+        aria-label={labels.frame}
+        aria-valuetext={said}
+        data-tip={said}
+        onInput={(e: Event) => seeking.offer(Number((e.currentTarget as HTMLInputElement).value))}
+      />
+    </div>
+  );
+}
+
+/** The clip: loop (a toggle, or a mark while it loops), the scrubber, the time, play / pause / replay. */
+function ClipGroup(props: {
+  clip: ClipModel;
+  title?: ReadonlyState<string | undefined>;
+  labels: PlaybackLabels;
+  layout: ReadonlyState<PlaybackBarLayout>;
+}) {
+  const { clip, labels } = props;
+  const none = derive(clip.duration, (d) => !(d > 0));
+  const action = derive([clip.playing, clip.time, clip.duration, clip.loop], () => clipAction(clip));
+  const progress = derive([clip.time, clip.duration], (t, d) => `${d > 0 ? (100 * Math.min(t, d)) / d : 0}%`);
+  const full = derive(props.layout, (l) => l === 'full');
+  const seeking = frameState<number | undefined>(undefined, () => false);
+  effect(seeking, (v) => {
+    if (v !== undefined) clip.seek(v);
+  });
+  return (
+    <div
+      class={classes.barGroup}
+      role="group"
+      aria-label={labels.animation}
+      aria-disabled={derive(none, (n) => (n ? 'true' : undefined))}
+      data-tip={derive(none, (n) => (n ? labels.noAnimation : undefined))}
+      data-grow=""
+    >
+      {clip.setLoop ? (
+        <Button
+          variant="ghost"
+          icon={<Icon name="repeat" />}
+          title={labels.loop}
+          pressed={clip.loop}
+          disabled={none}
+          onClick={() => clip.setLoop?.(!clip.loop.value)}
+        />
+      ) : (
+        <Show when={derive([clip.loop, full], (l, f) => l && f)}>
+          {() => (
+            <span class={classes.barMark} data-tip={labels.looping} role="img" aria-label={labels.looping}>
+              <Icon name="repeat" />
+            </span>
+          )}
+        </Show>
+      )}
+      <input
+        class={classes.scrubber}
+        type="range"
+        min="0"
+        max={derive(clip.duration, (d) => String(Math.max(0, d)))}
+        step={derive(clip.step ?? new State(0), (s) => (s > 0 ? String(s) : 'any'))}
+        value={derive(clip.time, String)}
+        style={{ '--msui-progress': progress }}
+        aria-label={labels.time}
+        aria-valuetext={derive([clip.time, clip.duration, clip.loop], (t, d, l) => {
+          const v = labels.timedValue(formatSeconds(t), formatSeconds(d));
+          return l ? labels.loopingValue(v) : v;
+        })}
+        data-tip={derive(
+          [props.layout, props.title ?? None, clip.time, clip.duration, clip.loop],
+          (layout, title, t, d, l) => {
+            // Full: the step's title (the time is beside it); compact: the time and the loop the bar does not show.
+            if (layout === 'full') return title;
+            const at = labels.timedPosition(formatSeconds(t), formatSeconds(d));
+            return l ? labels.loopingValue(at) : at;
+          },
+        )}
+        disabled={none}
+        onInput={(e: Event) => seeking.offer(Number((e.currentTarget as HTMLInputElement).value))}
+      />
+      <Show when={full}>
+        {() => (
+          <span class={classes.barTime}>
+            {derive([clip.time, clip.duration], (t, d) => labels.timedPosition(formatSeconds(t), formatSeconds(d)))}
+          </span>
+        )}
+      </Show>
+      <Button
+        variant="ghost"
+        icon={
+          <Show when={derive(action, (a) => a !== 'play')} fallback={() => <Icon name="play" />}>
+            {() => (
+              <Show when={derive(action, (a) => a === 'pause')} fallback={() => <Icon name="rotate-ccw" />}>
+                {() => <Icon name="pause" />}
+              </Show>
+            )}
+          </Show>
+        }
+        title={derive(action, (a) =>
+          a === 'pause' ? labels.pauseAnimation : a === 'replay' ? labels.replay : labels.playAnimation,
+        )}
+        disabled={none}
+        onClick={() => pressClip(clip)}
+      />
+    </div>
   );
 }

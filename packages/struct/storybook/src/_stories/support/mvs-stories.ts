@@ -33,7 +33,7 @@ export const MvsStoryNotes: Readonly<Record<MvsStoryId, { readonly name: string;
     'animation-example': {
       name: 'Animation',
       gaps: [
-        "gap: the transitions between this story's snapshots are not played in a step (`snapshot.next` shows the step; `snapshot.play-transition` and the camera feature are CANVAS's lane), so each step cuts.",
+        "check: a step's transition plays on show (on the plugin's clock) and is scrubbed in the playback bar (`snapshot.seek`); the `molstar_trackball` rock of its first step is the camera feature's, not played.",
       ],
     },
     'audio-example': {

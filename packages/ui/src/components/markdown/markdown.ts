@@ -187,9 +187,28 @@ function table(root: HTMLElement, lines: readonly string[], start: number, ctx: 
   return i;
 }
 
+/**
+ * A link's destination: no spaces, parentheses balanced (CommonMark), nested up to four deep (a MolScript query a story
+ * encodes with `encodeURIComponent`, which leaves `(` and `)` as they are).
+ */
+const Destination = (() => {
+  let d = '[^()\\s]';
+  for (let i = 0; i < 4; i++) d = `(?:[^()\\s]|\\((?:${d})*\\))`;
+  return `(${d}+)`;
+})();
+
 // `[[label]](href)` (a button-styled link, MolViewSpec's form) is tried before `[label](href)`.
-const InlinePattern =
-  /\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|!\[([^\]]*)\]\(([^)\s]+)\)|\[\[([^\]]+)\]\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)/g;
+const InlinePattern = new RegExp(
+  [
+    '\\*\\*([^*]+)\\*\\*',
+    '\\*([^*]+)\\*',
+    '`([^`]+)`',
+    `!\\[([^\\]]*)\\]\\(${Destination}\\)`,
+    `\\[\\[([^\\]]+)\\]\\]\\(${Destination}\\)`,
+    `\\[([^\\]]+)\\]\\(${Destination}\\)`,
+  ].join('|'),
+  'g',
+);
 
 function inline(parent: Node, text: string, ctx: InlineContext) {
   let last = 0;

@@ -75,6 +75,7 @@ export class EngineBridge {
   private readonly _log = new Subject<EngineLogEntry>();
   private readonly _errors = new Subject<CodedError>();
   private readonly _canvas = new Subject<EngineCanvasEvent>();
+  private readonly _transitions = new Subject<void>();
 
   /** Collected while the data tree updates; written as one change when it is done. */
   private changed = new Set<string>();
@@ -93,6 +94,11 @@ export class EngineBridge {
   readonly errors: Observable<CodedError> = this._errors.asObservable();
   /** The attached canvas: woken (given work while idle, or a state animation started), drew, its backend changed. */
   readonly canvas: Observable<EngineCanvasEvent> = this._canvas.asObservable();
+  /**
+   * The engine started a snapshot's transition on its own animation manager (a snapshot it applied that autoplays):
+   * once per start, for the story to take over on the plugin's clock (plugin › Session › Snapshots).
+   */
+  readonly transitions: Observable<void> = this._transitions.asObservable();
 
   constructor(private readonly engine: PluginContext) {
     const data = engine.state.data;
@@ -126,6 +132,16 @@ export class EngineBridge {
         this._log.next(entry);
         if (e.type === 'error')
           this._errors.next(codedError('struct.engine.error', 'The engine reported an error', e.message));
+      }),
+    );
+
+    const animation = engine.managers.animation;
+    let transitionOn = false;
+    this.subs.push(
+      animation.events.updated.subscribe(() => {
+        const on = animation.isAnimating && animation.isAnimatingStateTransition;
+        if (on && !transitionOn) this._transitions.next();
+        transitionOn = on;
       }),
     );
 
@@ -238,6 +254,7 @@ export class EngineBridge {
     this._log.complete();
     this._errors.complete();
     this._canvas.complete();
+    this._transitions.complete();
   }
 
   private touch(ref: string) {
