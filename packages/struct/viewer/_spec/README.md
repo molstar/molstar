@@ -106,9 +106,11 @@ viewer's dependency (packages.md allows it for the canvas host): not yet.
 
 ### Lint
 
-`_lint/visual-language.mjs` over `src` (tests left out; comments not read): no `<input>`, `<select>`, `<textarea>`,
-`<button>` in JSX; no inline style setting `border*`, `background*`, `box-shadow`, `outline*`, `padding*`, `margin*`,
-`font*`, `color`; no `--msui-accent`; no hex, `rgb()` or `hsl()` in an inline style. A line opts out with
+`_lint/visual-language.mjs` over the viewer's `src` and the Storybook's built-viewer stories (`_stories/viewer/`; tests
+left out; comments not read): no `<input>`, `<select>`, `<textarea>`, `<button>` in JSX nor made by
+`document.createElement`; no inline style setting `border*`, `background*`, `box-shadow`, `outline*`, `padding*`,
+`margin*`, `font*`, `color`, in any form (a string or a template over lines, `style={{ … }}`, `el.style.*`, `cssText`,
+`setProperty`); no `--msui-accent`; no hex, `rgb()` or `hsl()` in an inline style. A line opts out with
 `// visual-language-ignore: <why>` on the line before (a data color). Run by a quick test and by `pnpm lint`.
 
 ## The app

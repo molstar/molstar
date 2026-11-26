@@ -28,6 +28,24 @@ describe('the visual-language lint', () => {
     expect(rules('const css = "--msui-accent";', 'x.ts')).toEqual(['accent']);
   });
 
+  it('catches every form of an inline style and a control made by createElement', () => {
+    expect(rules('<div style={{ display: "flex", borderRadius: 4 }}>')).toEqual(['inline-look']);
+    expect(rules('<div\n  style={{\n    gap: 4,\n    backgroundColor: "#fff",\n  }}\n>')).toEqual([
+      'inline-look',
+      'hard-color',
+    ]);
+    expect(rules('<div style={`display: grid;\n  padding: 4px;`}>')).toEqual(['inline-look']);
+    expect(rules("el.style.cssText = 'position: absolute; color: red';", 'x.ts')).toEqual(['inline-look']);
+    expect(rules("el.style.background = 'rgb(0, 0, 0)';", 'x.ts')).toEqual(['inline-look', 'hard-color']);
+    expect(rules("el.style.setProperty('margin-top', '4px');", 'x.ts')).toEqual(['inline-look']);
+    expect(rules("const b = document.createElement('button');", 'x.ts')).toEqual(['raw-control']);
+    // layout written by script stays allowed
+    expect(rules("el.style.cssText = 'position: absolute; inset: 0; width: 100%';", 'x.ts')).toEqual([]);
+    expect(rules("el.style.width = '12px';", 'x.ts')).toEqual([]);
+    // the line a multi-line style starts on is the one named
+    expect((lintSource('const a = 1;\n<div style={{\n  padding: 2,\n}}>', 'x.tsx') as Problem[])[0].line).toBe(2);
+  });
+
   it('allows layout, comments, and a line opted out with its reason', () => {
     expect(rules('<div style="display: grid; gap: var(--msui-space-2); width: 340px">')).toEqual([]);
     expect(rules('// a <button> in a comment, --msui-accent too')).toEqual([]);
