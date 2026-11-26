@@ -21,14 +21,15 @@
 - [x] **HOVER** (`briefs/hover.md`, strong; the author's look, 2026-11-26) the hover drawn on the canvas; the label's place configurable (v5's bottom right)
 - [x] **LAYERS** (`briefs/layers.md`, fast; the author's look, 2026-11-26) an applied layer's row as one ui pattern: its swatch drawn, its value editable, reorder and remove
 - [ ] **QA-LAYOUT** (`briefs/qa-layout.md`, strong; the quality pass, the author, 2026-11-26) layout rules, a Chrome check over every story, the shared fixes
-- [ ] **QA-FIDELITY** (`briefs/qa-fidelity.md`, strong; the quality pass) v5's actions run with their defaults and URLs; the stories' security; Allow once
-- [ ] **FOCUS** (`briefs/focus.md`, fast; the author's word, 2026-11-26) Focus as a Scene group, v5's focus options in the inspector
+- [x] **QA-FIDELITY** (`briefs/qa-fidelity.md`, strong; the quality pass) v5's actions run with their defaults and URLs; the stories' security; Allow once
+- [x] **FOCUS** (`briefs/focus.md`, fast; the author's word, 2026-11-26) Focus as a Scene group, v5's focus options in the inspector
 - [ ] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings
 - [ ] **SUPERPOSE** (`briefs/superpose.md`, fast; the author's word, 2026-11-26) each structure's contribution picked per method, as v5
 - [ ] **MOVE** (`briefs/move.md`, strong; the author's word, 2026-11-26) Prism's move and v5's transform: handles, section, Reset
+- [ ] **SINGLE** (fast; the author's question, 2026-11-26) a single-file `struct-viewer.js` with every lazy part inlined, built with the app, a Chrome smoke check
 - [x] **LOOKS**
 - [ ] **HIST-LOG**
-- [ ] **SETTINGS**
+- [ ] **SETTINGS** — with a Behaviors section listing every optional behavior with its toggle and params through the plugin's generic behavior commands, the focus surroundings first (the author, 2026-11-26: "add the focus behavior toggle to the settings panel too")
 - [ ] **HELP**
 - [ ] **SNAPSHOTS** (with slice-1's playback bar)
 - [ ] **EXPORT**

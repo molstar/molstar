@@ -84,3 +84,9 @@
   `storyPlayback` and the reduced-motion follow (`setAutoplay`) are in
   `storybook/src/_stories/support/story-playback.tsx` until the viewer's spec; SHELL (slice-2) moves them into
   `@molstar/struct-viewer`.
+- **v5's state actions without a command** (QA-FIDELITY, slice-2): AddTrajectory (a loaded model plus coordinates; only
+  `state.apply` by name), Boxify volume streaming (the box made permanent: `volume.set-streaming`), and Explode, Unwind
+  assembly, the structure's bounding box and theme strength (not loaded by the plugin). Owners: STATE-TREE, VOLUME,
+  LOOKS' successors.
+- **Focus: dim the rest** (FOCUS, slice-2): an engine "dim the rest" mode (dimming follows only selection marks);
+  `dimRest` was dropped from the focus behavior until then (v5's focus never dimmed).

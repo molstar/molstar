@@ -31,8 +31,11 @@ canvas's clicks) for the handles' clicks; views.md › Selection (Clipping) and 
 3. **The 3D handles** for the active cut on the graphics gizmo library, its clicks claimed through `tool.set` (no focus,
    no select while dragging), a drag one undo step through `clipping.update`. If it needs an engine change, stop at the
    binding's design and report. Proof: binding tests headless (a drag's pose to the update's args).
-4. **Drawn in the scene**: a cut's walls and edges (the `show-cut` drawing), one drawing per cut. Proof: tests.
-5. **Specs**: the plugin's › Clipping; the viewer's › Selection › Clipping; views.md's Clipping line. Proof: the
+4. **The active tool's chip** (fixes.md, the orchestrator, 2026-11-26): one stage chip while a tool claims the
+   canvas (its name, what to click, the picks so far, Esc and Done), shared by measure, clip and move, in
+   interaction.md's tool line and the viewer's stage spec. Proof: tests; the measure tool shows it.
+5. **Drawn in the scene**: a cut's walls and edges (the `show-cut` drawing), one drawing per cut. Proof: tests.
+6. **Specs**: the plugin's › Clipping; the viewer's › Selection › Clipping; views.md's Clipping line. Proof: the
    sections, a table in your report (Prism's and v5's control → where now).
 
 **How**: headless first; commands for every action; port Prism's rules and their reasons, not its React-free code

@@ -34,10 +34,21 @@ type Mounted = Awaited<ReturnType<typeof mountViewer>>;
 let m: Mounted | undefined;
 let ran: { id: string; args: unknown }[] = [];
 let stop: (() => void) | undefined;
+/** Hosts a test mounted beside the viewer: removed after it, whatever it did. */
+const hosts: HTMLElement[] = [];
+const hostEl = () => {
+  const h = document.createElement('div');
+  document.body.append(h);
+  hosts.push(h);
+  return h;
+};
 afterEach(async () => {
   stop?.();
   await m?.close();
   m = undefined;
+  for (const h of hosts.splice(0)) h.remove();
+  // popovers are portaled to `body`: none outlives its test's viewer (the file shares its document: `isolate: false`)
+  expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(0);
   ran = [];
   await plugin.commands.run('session.clear', { confirm: true });
   await plugin.settle();
@@ -52,6 +63,19 @@ async function open(loaded = true) {
   await settle();
   return m;
 }
+
+/** The newest popover (portaled to `body`), optionally by its label: this test's, as none outlives its own. */
+const popover = (label?: string) => {
+  const all = document.querySelectorAll<HTMLElement>(
+    label ? `[role="dialog"][aria-label="${label}"]` : '[role="dialog"]',
+  );
+  return all.length ? all[all.length - 1] : null;
+};
+/** The newest element matching `selector` in the document (a field in a portaled popover). */
+const newest = <E extends Element = HTMLElement>(selector: string) => {
+  const all = document.querySelectorAll<E>(selector);
+  return all.length ? all[all.length - 1] : null;
+};
 
 const settle = async () => {
   await plugin.settle();
@@ -124,7 +148,8 @@ describe('Scene', () => {
     const label = plugin.models.scene.get(repr.id)!.label;
     await click(rows().find((x) => Number(x.getAttribute('aria-level')) >= 3 && rowText(x).startsWith(label))!);
     // the view's own state: nothing ran but the read of the node's params
-    expect(ran.filter((x) => x.id.startsWith('scene.')).map((x) => x.id)).toEqual(['scene.read-node']);
+    // (a read again, when an earlier file's engine update lands meanwhile, is still a read)
+    expect([...new Set(ran.filter((x) => x.id.startsWith('scene.')).map((x) => x.id))]).toEqual(['scene.read-node']);
     expect(rows().find((x) => x.getAttribute('aria-selected') === 'true')).toBeDefined();
     const text = inspector().textContent!;
     expect(text).toContain('Representation');
@@ -187,7 +212,7 @@ describe('Scene', () => {
     const repr = nodeOf('representation');
     await pick(repr.id);
     const uniform = () => inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!;
-    const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+    const dialog = () => popover();
     await click(uniform());
     expect(ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
       id: 'representation.update',
@@ -240,17 +265,18 @@ describe('Scene', () => {
   });
 
   it('the "…" of a component opens its menu: Focus, Rename, Remove; F-COMP: Rename in place', async () => {
+    // the viewer's own container only: a menu left in the shared document by another file is not this one's
     await open();
     const comp = nodeOf('component');
     const label = plugin.models.scene.get(comp.id)!.label;
     await click(button(row(label), `More for ${label}`));
-    const items = [...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim());
+    const items = [...m!.el.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim());
     expect(items).toEqual(expect.arrayContaining(['Focus', 'Rename', 'Remove']));
     // Rename: a field over the row; Enter runs component.rename
     await click(
-      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => e.textContent?.trim() === 'Rename')!,
+      [...m!.el.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => e.textContent?.trim() === 'Rename')!,
     );
-    const input = document.querySelector<HTMLInputElement>('[aria-label="Component name"]')!;
+    const input = m!.el.querySelector<HTMLInputElement>('[aria-label="Component name"]')!;
     input.value = 'Protein';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -291,7 +317,7 @@ describe('Scene', () => {
   it('F-LOOK-1: Component options is the look as a form in a popover; a change runs look.set with its key', async () => {
     await open();
     await click(button(scene(), 'Component options'));
-    const pop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Component options"]')!;
+    const pop = popover('Component options')!;
     expect(pop).not.toBeNull();
     const toggle = pop.querySelector<HTMLInputElement>('input[type="checkbox"], [role="switch"]')!;
     toggle.click();
@@ -380,8 +406,8 @@ describe('Scene', () => {
     await pick(comp.id);
     key(rowOfNode(comp.id), 'F2');
     await settle();
-    expect(document.querySelector('[aria-label="Component name"]')).not.toBeNull();
-    key(document.querySelector('[aria-label="Component name"]')!, 'Escape');
+    expect(newest('[aria-label="Component name"]')).not.toBeNull();
+    key(newest('[aria-label="Component name"]')!, 'Escape');
     await settle();
     key(rowOfNode(comp.id), 'Escape');
     await settle();
@@ -409,7 +435,7 @@ describe('Scene', () => {
   it('Component options follows an undo while open', async () => {
     await open();
     await click(button(scene(), 'Component options'));
-    const pop = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Component options"]')!;
+    const pop = () => popover('Component options')!;
     const toggle = () => pop().querySelector<HTMLInputElement>('input[type="checkbox"], [role="switch"]')!;
     const before = toggle().checked ?? toggle().getAttribute('aria-checked');
     toggle().click();
@@ -438,8 +464,7 @@ describe('Scene', () => {
     const form = new ParamsFormModel({
       source: { type: 'node-ref', defaultValue: 'x', label: 'Source' } as unknown as PD.Any,
     });
-    const host = document.createElement('div');
-    document.body.append(host);
+    const host = hostEl();
     const dispose = render(
       () => <ParamsForm form={form} elsewhere={whereItLives({ plugin, viewer: m!.viewer } as never)('node-1')} />,
       host,
@@ -451,7 +476,6 @@ describe('Scene', () => {
       args: { view: 'state-tree', context: { node: 'node-1', path: 'source' } },
     });
     dispose();
-    host.remove();
   });
 
   it('EC-35: 2,000 chains shown in full: a one-node change renders a bounded few, one pointer listener for the rows', async () => {
@@ -481,5 +505,59 @@ describe('Scene', () => {
     } finally {
       DomProbe.on = undefined;
     }
+  });
+
+  it('F-FOCUS: the Focus group: opened, an entry focuses, the focused row with Keep this view and Unfocus, its options in the inspector', async () => {
+    await open();
+    const focusKey = (k: string) =>
+      scene().querySelector(`[data-scene-key="${k}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
+    // closed until opened: its entries read then
+    expect(rows().some((r) => rowText(r).startsWith('RETINOIC ACID'))).toBe(false);
+    await click(row(/^Focus/).querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    const rea = rows().find((r) => rowText(r).startsWith('RETINOIC ACID: REA'))!;
+    await click(rea);
+    expect(ran.filter((x) => x.id === 'focus.set').at(-1)).toBeDefined();
+    const focused = focusKey('focus:current');
+    expect(focused).toBeDefined();
+    expect(rowText(focused)).toMatch(/^RETINOIC ACID: REA/);
+    expect(button(focused, 'Keep this view')).toBeDefined();
+    expect(button(focused, 'Unfocus')).toBeDefined();
+    // picked: its options in the inspector, the radius among them
+    await click(focused);
+    expect(inspector().textContent).toContain('Surroundings');
+    const label = [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].find(
+      (e) => e.textContent === 'Surroundings',
+    )!;
+    const input = inspector().querySelector<HTMLInputElement>(`input[type="text"][aria-labelledby~="${label.id}"]`)!;
+    input.value = '9';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    flush();
+    await settle();
+    expect(plugin.models.focus.current.value?.options.surroundings).toBe(9);
+    // the surroundings' drawing: on with its params; off said, Turn on through the generic behavior command
+    const surroundings = () => inspector().querySelector<HTMLElement>('[data-focus-surroundings]')!;
+    // the switch is the section's first row, on or off
+    const first = () => surroundings().querySelector<HTMLElement>('[role="listitem"], .msui-row')!;
+    expect(first().textContent).toContain('drawn');
+    expect(button(first(), 'Turn off')).toBeDefined();
+    await settle();
+    expect(surroundings().textContent).toContain('Ignore Light');
+    await click(button(first(), 'Turn off'));
+    expect(first().textContent).toContain('off: not drawn');
+    expect(surroundings().textContent).not.toContain('Ignore Light');
+    await click(button(first(), 'Turn on'));
+    expect(ran.filter((x) => x.id === 'behavior.set-enabled').map((x) => (x.args as { on: boolean }).on)).toEqual([
+      false,
+      true,
+    ]);
+    expect(button(first(), 'Turn off')).toBeDefined();
+    // the person's layer forgotten: the next test starts from the composition's
+    await plugin.commands.run('behavior.reset', { id: 'focus.behavior.surroundings' });
+    await settle();
+    await click(button(focusKey('focus:current'), 'Unfocus'));
+    expect(plugin.models.focus.current.value).toBeUndefined();
+    expect(focusKey('focus:current')).toBeFalsy();
+    expect(inspector().textContent).toContain('Pick a row to see it here.');
   });
 });

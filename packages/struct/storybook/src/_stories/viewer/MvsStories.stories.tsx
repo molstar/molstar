@@ -11,7 +11,7 @@
 // `snapshot.previous`, the step's markdown beside the canvas (its audio bar in the card's footer), the playback bar
 // where `viewerSpec.playback.place` puts it (`auto`: the steps panel, the Story card's stand-in, is open, so the bar is
 // its step row; `stage`: the stage's top-left corner). Under 600 px the panel stacks under the canvas
-// (`RealStage`'s `stackBelowPx`). Their structures are read from the URLs the stories name, through the read policy (the hosts in `MvsHosts`): the one place the Storybook reaches the network. Their headless
+// (`RealStage`'s `stackBelowPx`). Their structures are read from the URLs the stories name, through the read policy (the app's: any public host; `MvsHosts` lists the ones they name). Their headless
 // twins are not run in tests (`mvs-stories.test.ts` builds them and checks the locations they read).
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
@@ -43,7 +43,6 @@ function mvsStory(id: MvsStoryId, playback: PlaybackOptions & { name?: string } 
     render: () =>
       mock(() => (
         <RealStage
-          hosts={MvsHosts}
           stackBelowPx={StackBelowPx}
           panel={(real) => (
             <StepsPanel

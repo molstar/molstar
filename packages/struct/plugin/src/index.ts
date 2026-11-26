@@ -158,6 +158,7 @@ export type {
   KeyTable,
   StructBehavior,
   StructBehaviorContext,
+  StructBehaviorParamsContext,
   StructBehaviors,
   StructBehaviorTable,
   StructEventKind,

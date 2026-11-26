@@ -5,12 +5,14 @@
  */
 
 // The `focus` feature (plugin › Focus): what is looked at closely, transient (never saved, never undone), with a short
-// history for "Focus again". `focus.set` writes the engine's focus (its surroundings are drawn by the view) and frames
+// history for "Focus again". `focus.set` writes the engine's focus (its surroundings drawn by
+// `focus.behavior.surroundings`, plugin › Focus › Surroundings) and frames
 // the camera when asked; `focus.keep` makes the focus a component, so a session keeps it. A focus whose structure
 // changes is cleared by the model; `focus.behavior.on-switch` (off) focuses it again after a switch.
 
 import { State, derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { lociLabel } from '@molstar/model/model/label';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -21,18 +23,24 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { currentFollowsSelection, focusFollowsStructures } from '../../selection/reactions.js';
 import type { Ref, Target, TargetInput } from '../../selection/types.js';
 import { ensureComponents } from '../component/index.js';
+import { type FocusEntry, focusEntries } from './entries.js';
+import { FocusSurroundings, followSurroundings } from './surroundings.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
+
+/** v5's surroundings radius (its focus representation's `expandRadius`). */
+export const FocusRadius = { min: 1, max: 10, step: 1 } as const;
 
 export interface FocusOptions {
   /** The surroundings' radius (Å). */
   readonly surroundings: number;
   readonly showInteractions: boolean;
-  readonly dimRest: boolean;
   readonly frame: boolean;
 }
 
 export interface FocusState {
   readonly target: Target;
+  /** What is focused in words, as v5's focus named it (`REA 200 | A`): never the target's keyword. */
+  readonly label: string;
   readonly options: FocusOptions;
   /** The structure it is in (the current rule's `focused`). */
   readonly structure: Ref;
@@ -44,7 +52,8 @@ export interface FocusState {
 export class StructFocusModel {
   readonly #current = new State<FocusState | undefined>(undefined);
   readonly #history = new State<readonly Target[]>([]);
-  readonly current: ReadonlyState<{ target: Target; options: FocusOptions } | undefined> = this.#current.asReadonly;
+  readonly current: ReadonlyState<{ target: Target; options: FocusOptions; label: string } | undefined> =
+    this.#current.asReadonly;
   /** Recent foci, newest first, bounded by `config.focus.history.limit`. */
   readonly history: ReadonlyState<readonly Target[]> = this.#history.asReadonly;
   readonly structure: ReadonlyState<Ref | undefined> = derive(this.#current, (c) => c?.structure);
@@ -89,7 +98,13 @@ declare module '../../commands/types.js' {
   }
 }
 
-type FocusArgs = { target: TargetInput } & Partial<FocusOptions> & { radius?: number };
+type FocusArgs = { target: TargetInput } & Partial<FocusOptions> & { radius?: number; add?: boolean };
+
+/** A structure's focus entries (plugin › Focus › Entries). */
+export interface FocusEntries {
+  readonly structure: Ref;
+  readonly entries: readonly FocusEntry[];
+}
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
@@ -97,6 +112,8 @@ declare module '../../commands/table.js' {
     'focus.clear': Cmd<Record<never, never>>;
     'focus.again': Cmd<{ index?: number }>;
     'focus.history': Cmd<Record<never, never>, readonly Target[]>;
+    /** What can be focused, per structure (v5's focus menu): computed on the call, once per structure version. */
+    'focus.entries': Cmd<{ structures?: readonly Ref[] }, readonly FocusEntries[]>;
     /** "Keep this view": the focus made a component. */
     'focus.keep': Cmd<{ label?: string }, { ref: Ref }>;
   }
@@ -107,8 +124,8 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
   const model = () => ctx.models.focus;
 
   /** Focuses `input`: resolved in one structure (EC-72: the selection's first, said), drawn, framed. */
-  const focus = (input: TargetInput, args: Partial<FocusOptions> & { radius?: number }) => {
-    const target = targets.readInput(input);
+  const focus = (input: TargetInput, args: Partial<FocusOptions> & { radius?: number; add?: boolean }) => {
+    const target = withFocus(targets.readInput(input), args.add);
     const live = 'selection' in target.select || ('live' in target.select && target.select.live === 'selection');
     const r = targets.resolveLoci(target, { single: !live });
     if (isEmptyResolution(r)) notFound(targets, r);
@@ -116,8 +133,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     const [structure, loci] = hits[0];
     const options: FocusOptions = {
       surroundings: args.surroundings ?? args.radius ?? config.focus.radius,
-      showInteractions: args.showInteractions ?? false,
-      dimRest: args.dimRest ?? false,
+      showInteractions: args.showInteractions ?? true,
       frame: args.frame ?? config.focus.frame,
     };
     // what is focused is stored, never the live selection (focus again reads what was focused)
@@ -131,11 +147,26 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     ) {
       return Unchanged('Already focused');
     }
-    model().set({ target: stored, options, structure, version: loci.structure }, (t) => targets.key(t));
+    // a refocus of what is focused with other options (its radius, its drawing) leaves the camera where the person put
+    // it, unless it turns framing on (plugin › Focus)
+    const same = !!now && now.structure === structure && targets.key(now.target) === targets.key(stored);
+    const frame = options.frame && (!same || !now!.options.frame);
+    const label = lociLabel(loci, { reverse: true, hidePrefix: true, htmlStyling: false });
+    model().set({ target: stored, label, options, structure, version: loci.structure }, (t) => targets.key(t));
     engine.managers.structure.focus.setFromLoci(loci);
-    if (options.frame && engine.canvas3d) engine.managers.camera.focusLoci(loci);
+    if (frame && engine.canvas3d) engine.managers.camera.focusLoci(loci);
     const more = hits.length > 1 ? ` (the first of ${hits.length} structures)` : '';
     return { changed: true, message: `Focused${more}` };
+  };
+
+  /** `add`: the target joined to what is focused, when it is in the same structure (v5's shift-click); else alone. */
+  const withFocus = (target: Target, add: boolean | undefined): Target => {
+    const now = model().state;
+    if (!add || !now) return target;
+    const part = targets.snapshot(target);
+    const r = targets.resolveLoci(part);
+    if (isEmptyResolution(r) || ![...r.loci.keys()].every((s) => s === now.structure)) return target;
+    return { structures: [now.structure], select: { combine: 'union', of: [now.target.select, part.select] } };
   };
 
   const set: StructCommand<FocusArgs> = {
@@ -147,11 +178,12 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     safe: true,
     params: () => ({
       target: PD.Value<TargetInput>('selection'),
-      surroundings: optional(PD.Numeric(config.focus.radius, { min: 0, max: 50, step: 0.5 })),
-      radius: optional(PD.Numeric(config.focus.radius, { min: 0, max: 50, step: 0.5 })),
-      showInteractions: optional(PD.Boolean(false)),
-      dimRest: optional(PD.Boolean(false)),
+      // v5's focus representation's: the radius 1–10 Å by 1, the interactions among its components
+      surroundings: optional(PD.Numeric(config.focus.radius, FocusRadius)),
+      radius: optional(PD.Numeric(config.focus.radius, FocusRadius)),
+      showInteractions: optional(PD.Boolean(true)),
       frame: optional(PD.Boolean(config.focus.frame)),
+      add: optional(PD.Boolean(false, { description: 'Join what is focused (in the same structure)' })),
     }),
     check: (args) => targetRefusal(targets, args.target as TargetInput, { single: true }),
     async run(args) {
@@ -222,16 +254,30 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  return [set, clear, again, history, keep];
+  const entries: StructCommand<{ structures?: readonly Ref[] }, readonly FocusEntries[]> = {
+    id: 'focus.entries',
+    title: 'What can be focused',
+    category: 'Focus',
+    effect: 'read',
+    safe: true,
+    params: () => ({ structures: optional(PD.Value<readonly Ref[]>([])) }),
+    async run(args) {
+      const scene = ctx.models.scene;
+      const data: FocusEntries[] = [];
+      for (const ref of scene.resolveStructures(args.structures?.length ? args.structures : undefined).refs) {
+        const s = scene.structureData(ref);
+        if (s) data.push({ structure: ref, entries: focusEntries(s, ref) });
+      }
+      const n = data.reduce((a, d) => a + d.entries.length, 0);
+      return { data, message: `${n} to focus` };
+    },
+  };
+
+  return [set, clear, again, history, keep, entries];
 }
 
 function sameOptions(a: FocusOptions, b: FocusOptions) {
-  return (
-    a.surroundings === b.surroundings &&
-    a.showInteractions === b.showInteractions &&
-    a.dimRest === b.dimRest &&
-    a.frame === b.frame
-  );
+  return a.surroundings === b.surroundings && a.showInteractions === b.showInteractions && a.frame === b.frame;
 }
 
 /**
@@ -292,7 +338,7 @@ export const Focus: StructFeature = {
   depends: ['selection'],
   models: (ctx) => ({ focus: new StructFocusModel(() => ctx.config.focus.history.limit) }),
   commands: focusCommands,
-  behaviors: [FocusOnSwitch],
+  behaviors: [FocusOnSwitch, FocusSurroundings],
   init(ctx) {
     const focus = ctx.models.focus;
     const offs = [
@@ -302,7 +348,10 @@ export const Focus: StructFeature = {
       focusFollowsStructures(ctx.engineData, focusStillThere(ctx)),
       currentFollowsSelection(ctx.models.scene, { focused: focus.structure }),
     ];
-    return () => {
+    const surroundings = followSurroundings(ctx);
+    // the drawing undone first, awaited: the engine is still there (plugin › Lifecycle)
+    return async () => {
+      await surroundings();
       for (const off of offs.reverse()) off();
     };
   },

@@ -671,3 +671,48 @@ describe('the built reactions as behaviors', () => {
     expect(info(p, 'core.behavior.keep-light')?.last).toMatchObject({ command: 'session.keep-light' });
   });
 });
+
+describe('params from the engine (plugin › Behaviors › Composed)', () => {
+  it('a built-in’s params function is read at the first ask (on: at once, not awaited by creation); a host’s is refused', async () => {
+    let seen: unknown;
+    const fromEngine: StructBehavior<{ radius: number }> = {
+      ...behavior('probe.behavior.engine', [{ event: 'command' }], () => {}),
+      params: async (ctx) => {
+        seen = ctx.engine;
+        return { radius: PD.Numeric(5) } as PD.For<{ radius: number }>;
+      },
+    } as StructBehavior<{ radius: number }>;
+    const p = await make({ features: [testFeature(), probeFeature([fromEngine])] });
+    await p.settle();
+    expect(seen).toBe((p as StructPluginInternals).host.engine);
+    expect(info(p, 'probe.behavior.engine')?.params).toEqual({ radius: 5 });
+    expect((await p.behaviors.update('probe.behavior.engine', { radius: 8 })).ok).toBe(true);
+    expect((await p.behaviors.update('probe.behavior.engine', { radius: 'x' } as never)).ok).toBe(false);
+    const host = { ...fromEngine, id: 'host.behavior.engine' };
+    const r = await p.commands.run('behavior.register', { behavior: host });
+    expect(r).toMatchObject({ ok: false, code: 'invalid' });
+  });
+
+  it('a params function that fails: creation resolves, the behavior listed failed with the reason; on again retries', async () => {
+    let fail = true;
+    const flaky: StructBehavior<{ radius: number }> = {
+      ...behavior('probe.behavior.flaky', [{ event: 'command' }], () => {}),
+      params: async () => {
+        if (fail) throw new Error('chunk gone');
+        return { radius: PD.Numeric(5) } as PD.For<{ radius: number }>;
+      },
+    } as StructBehavior<{ radius: number }>;
+    const p = await make({ features: [testFeature(), probeFeature([flaky])] });
+    await p.settle();
+    expect(info(p, 'probe.behavior.flaky')).toMatchObject({
+      state: 'failed',
+      issue: { code: 'struct.behavior.params-failed' },
+    });
+    expect(issues(p, 'struct.behavior.params-failed')).toHaveLength(1);
+    expect((await p.commands.run('behavior.params', { id: 'probe.behavior.flaky' })).ok).toBe(false);
+    fail = false;
+    await p.behaviors.setEnabled('probe.behavior.flaky', true);
+    await p.settle();
+    expect(info(p, 'probe.behavior.flaky')).toMatchObject({ state: 'on', params: { radius: 5 } });
+  });
+});

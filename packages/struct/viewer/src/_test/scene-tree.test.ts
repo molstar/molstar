@@ -204,7 +204,7 @@ describe('the scene tree', () => {
     const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif', copy: true }, { origin: 'host' });
     expect(r.ok, r.message).toBe(true);
     await tick();
-    const roots = m.rows.value.filter((r) => r.level === 0);
+    const roots = m.rows.value.filter((r) => r.level === 0 && r.type === 'node');
     expect(roots.map((r) => m.label(r).value)).toEqual(['1CBS', '1CBS (2)']);
     expect(plugin.models.scene.roots.value.map((n) => n.label)).toEqual(['1CBS', '1CBS']);
   });
@@ -220,11 +220,11 @@ describe('the scene tree', () => {
     m.setOpen(entity, true);
     const chains = m.rows.value.filter((x) => x.kind === 'chain');
     expect(chains.length).toBe(8);
-    const more = m.rows.value.find((x) => x.type === 'show-all')!;
+    const more = m.rows.value.find((x) => x.type === 'show-all' && x.list !== 'section:focus')!;
     expect(m.label(more).value).toBe('Show all (2,000)');
     m.pick(more);
     expect(m.rows.value.filter((x) => x.kind === 'chain').length).toBe(2000);
-    expect(m.rows.value.some((x) => x.type === 'show-all')).toBe(false);
+    expect(m.rows.value.some((x) => x.type === 'show-all' && x.list !== 'section:focus')).toBe(false);
   });
 
   it('EC-37: the picked node goes, the pick goes with it', async () => {
@@ -294,14 +294,14 @@ describe('the scene tree', () => {
     const m = make(2);
     await load1cbs(plugin);
     await tick();
-    const more = m.rows.value.find((x) => x.type === 'show-all');
+    const more = m.rows.value.find((x) => x.type === 'show-all' && x.list !== 'section:focus');
     if (!more) return expect(m.rows.value.filter((r) => r.kind === 'component').length).toBeLessThanOrEqual(2);
     m.pick(more);
     const shown = m.rows.value.length;
     m.search('x');
     m.closeSearch();
     expect(m.rows.value.length).toBe(shown);
-    expect(m.rows.value.some((x) => x.type === 'show-all')).toBe(false);
+    expect(m.rows.value.some((x) => x.type === 'show-all' && x.list !== 'section:focus')).toBe(false);
   });
 
   it('an entity row: its node and eye, read from its list (no scene model node)', async () => {

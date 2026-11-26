@@ -13,9 +13,7 @@ what differs or must not be missed is here. Read this file and `state.md` before
 
 ## Rules that bit in slice-1
 
-- **2 lanes at once** (the author, 2026-11-26, resuming after a pause: "let's resume, 2 parallel lanes"; before that "2–3
-  agents" to fit the 5h token window): two lanes running, a review or fix round of one of them the short third; every
-  agent counts (the novice too).
+- **1 lane at a time** (the author, 2026-11-26, after FOCUS and QA-LAYOUT: "let's slow down to just 1 lane after the current batch is done"; before that "2 parallel lanes"): one lane, its review the second agent.
 - **Excluded test suites, every run** (the author, 2026-11-25): filtered to the touched folders, never an unfiltered
   `vitest run`, and always
   `--exclude '**/*particle*/**' --exclude '**/*particle*' --exclude 'packages/prism/**'`
@@ -67,6 +65,17 @@ what differs or must not be missed is here. Read this file and `state.md` before
   table is a map, not the proof.
 - **The orchestrator's look walks the core tasks** in the app with live data (load, color, select, measure,
   superpose, density, export), not only the lane's stories and gestures.
+- **Lanes reuse their owner's context** (the author, 2026-11-26: "we are not reusing subagent context effectively
+  enough and rebuilding it too much. we should be able to reuse agent for related functionality"): related work goes
+  to the agent that built the area, resumed by `SendMessage` with a new brief, a new worktree and branch, and
+  `git reset --hard struct-viewer` first; a fresh agent only for an area nobody built or a context grown too large to
+  steer. The owners: Scene, Focus: SCENE; the Selection panel, `tool.set`, clipping, move, the tool chip: SELECTION;
+  Measure's picks, superposition: LAYERS; looks, legends, the canvas card, settings: LOOKS; the shell, the app, the
+  single file: SHELL; commands, history, the log: CMDS; Home, the load actions: FIDELITY (QA-FIDELITY's area now);
+  hover: HOVER. Reviews stay fresh (a read not anchored on the lane's).
+- **Nothing left running** (the author, 2026-11-26: "the converse is we create too many processes in the background,
+  which is even worse"): a look's server is stopped when the look is done, one at a time; at each merge, `ps` for
+  stray Storybook, Vite, esbuild and Vitest processes and stop those of no running lane.
 - **A view lane deletes its mock at merge** (`packages/struct/storybook`), and any fake-plugin path it leaves unused;
   the fake plugin goes with the last (G-10).
 - **A command a view needs**: CMDS's if two views need it, otherwise the view lane's, designed where its design is,

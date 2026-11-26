@@ -10,10 +10,13 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 ## Next
 
 
-Pace (the author, 2026-11-26): 2 lanes at once, a review the short third (loop.md). Resumed after a pause.
+Pace (the author, 2026-11-26): 1 lane at a time once FOCUS and QA-LAYOUT finish (loop.md).
 
-1. The quality pass (the author, 2026-11-26): LOOKS and LAYERS merged; QA-FIDELITY and QA-LAYOUT running; new feature lanes wait. After: FOCUS, CLIPPING and SUPERPOSE (each its
-   own section file), MOVE after CLIPPING, then HIST-LOG and SETTINGS, under the new gates (loop.md).
+1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; FOCUS merged; QA-LAYOUT in its fix round; new feature lanes wait. After, one at a time, each to its owner (loop.md › Lanes reuse
+   their owner's context): EXPORT first (the author: Prism's Export tab, all its options) to LOOKS (the canvas card,
+   the image) ; CLIPPING (with the tool chip) then MOVE to SELECTION; SUPERPOSE to LAYERS; SINGLE to
+   SHELL; HIST-LOG to CMDS; SETTINGS to LOOKS. Agent ids: SCENE ac83607beb11e1b09, SELECTION a0e6d6200f19f508b,
+   LAYERS a2f0d4bf14e637c63, SHELL a7a4418ff128ea5e7, CMDS a917ecb8e6270fc42, LOOKS a880d1bdcdf5708b8.
 2. Then HELP and SNAPSHOTS (with G1-7's
    `models.session.summary`); EXPORT and SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
 3. G1-6: the heavy lane and the perf tier alone at a quiet moment (load under 3), before GATE 2. G1-8: stage B's FIX.

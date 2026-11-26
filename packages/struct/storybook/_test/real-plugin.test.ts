@@ -7,8 +7,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Asset } from '@molstar/core/util/assets';
 import type { ReadOrigin } from '@molstar/struct-plugin/security/codes';
-import { judgeRead } from '@molstar/struct-plugin/security/policy';
-import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
+import { appSecurityDefaults, judgeRead } from '@molstar/struct-plugin/security/policy';
+import { ccp4Map, fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
 import { FakeStructPlugin } from '../src/_stories/support/fake-plugin.js';
 import {
   FakePluginGaps,
@@ -18,6 +18,7 @@ import {
   createRealPlugin,
   followLink,
   storyPolicyDefaults,
+  storySecurity,
   storySettle,
   type RealPlugin,
 } from '../src/_stories/support/real-plugin.js';
@@ -66,11 +67,25 @@ describe('the real plugin of the stories', () => {
     }
   });
 
-  it('refuses what is not a fixture or a listed host: the network is never reached', async () => {
+  it("reads any public host on the app's policy; the twin's fixture port never reaches the network", async () => {
     const r = await real.plugin.api.data.loadUrl({ url: 'https://www.ebi.ac.uk/pdbe/entry-files/download/1cbs.bcif' });
+    // judged allowed (a person's read), then failed by the fixture port: not a refusal of the policy
     expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).not.toContain('struct.security');
     const fixture = await real.plugin.api.data.loadUrl({ url: 'fixture:missing.cif' });
     expect(fixture.ok).toBe(false);
+  });
+
+  it("a story's person-origin read of an unlisted public host goes out (Home's density download)", async () => {
+    const port = recordingAssets((url) => (url.endsWith('.ccp4') ? ccp4Map('map').bytes : undefined));
+    const twin = await createRealPlugin({ assets: port, clock: manualClock() });
+    try {
+      const r = await twin.surface.commands.run('data.load-volume', { id: '1tqn' }, 'person');
+      expect(r.ok, r.ok ? '' : r.message).toBe(true);
+      expect(port.reads[0]).toBe('https://www.ebi.ac.uk/pdbe/coordinates/files/1tqn.ccp4');
+    } finally {
+      await twin.dispose();
+    }
   });
 
   it('runs a command by id through the surface, and says whether one exists', async () => {
@@ -177,8 +192,7 @@ describe("the fake plugin's gaps", () => {
 });
 
 describe("the stories' read policy", () => {
-  const defaults = storyPolicyDefaults(['www.ebi.ac.uk']);
-  const judge = (location: string, origin: ReadOrigin = 'file') => judgeRead(location, origin, defaults);
+  const judge = (location: string, origin: ReadOrigin = 'file') => judgeRead(location, origin, storyPolicyDefaults());
 
   it('refuses a fixture location outside the set (the policy names no host for `fixture:`): the manager fails it', async () => {
     const manager = new ServedFixtureAssets();
@@ -189,17 +203,46 @@ describe("the stories' read policy", () => {
     }
   });
 
-  it('allows a listed host, a fixture and a data URI, and refuses the rest', () => {
-    for (const origin of ['person', 'host', 'file', 'link'] as const) {
-      const ok = judge('https://www.ebi.ac.uk/pdbe/entry-files/download/1cbs.bcif', origin);
-      expect(ok.allowed).toBe(true);
-      // a redirect is refused: the grant says `error`, so a listed host cannot send the read elsewhere
-      expect((ok as { redirect: string }).redirect).toBe('error');
+  it("the app's, plus fixtures: any public host and a data URI for every origin, the private network from a person only", () => {
+    for (const origin of ['person', 'host', 'url', 'file', 'link'] as const) {
+      expect(judge('https://www.ebi.ac.uk/pdbe/densities/x-ray/1tqn/cell?detail=3', origin).allowed, origin).toBe(true);
       expect(judge('fixture:1crn.cif', origin).allowed).toBe(true);
+      expect(judge('data:audio/mpeg;base64,AAAA', origin).allowed).toBe(true);
+      expect(judge('https://192.168.0.1/x.cif', origin).allowed).toBe(origin === 'person' || origin === 'host');
     }
-    expect(judge('https://example.org/x.cif').allowed).toBe(false);
-    // `data:` for a story's inline audio, within the policy's bound; never `blob:`
-    expect(judge('data:audio/mpeg;base64,AAAA').allowed).toBe(true);
+    // never a blob the plugin did not make
     expect(judge('blob:https://www.ebi.ac.uk/1234').allowed).toBe(false);
+  });
+
+  it("the app's defaults exactly, plus fixture:: a file's read of an unlisted host is neither asked nor refused", () => {
+    const app = appSecurityDefaults();
+    const story = storyPolicyDefaults();
+    for (const origin of ['person', 'host', 'url', 'file', 'link'] as const)
+      expect(story[origin]).toEqual({ ...app[origin], schemes: [...app[origin].schemes, 'fixture:'] });
+    expect(judge('https://unlisted.example.org/x.cif', 'file')).toMatchObject({ allowed: true });
+    // no story narrows it (the MolViewSpec stories gave a list, and a file's unlisted host was asked)
+    expect(storySecurity.length).toBe(0);
+    expect(storyPolicyDefaults.length).toBe(0);
+    expect(storySecurity()).toEqual({ security: { host: 'app', app: story } });
+  });
+
+  it("the Focused story's steps, on a plugin of its own: 1CBS focused on REA draws its surroundings", async () => {
+    const own = await createRealPlugin({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+    try {
+      const plugin = own.plugin;
+      expect((await own.loadFixture('1cbs_full.bcif')).ok).toBe(true);
+      await plugin.settle();
+      expect((await plugin.commands.run('focus.set', { target: 'ligand' })).ok).toBe(true);
+      await plugin.settle();
+      // the drawing is the engine's (no public reach): read through the plugin's internals, as a test may
+      type Cells = { forEach(f: (c: { transform: { tags?: string[] } }) => void): void };
+      const engine = (plugin as unknown as { host: { engine: { state: { data: { cells: Cells } } } } }).host.engine;
+      const tags: string[] = [];
+      engine.state.data.cells.forEach((c) => tags.push(...(c.transform.tags ?? [])));
+      expect(tags).toEqual(expect.arrayContaining(['structure-focus-target-repr', 'structure-focus-surr-repr']));
+      expect(plugin.behaviors.list().find((b) => b.id === 'focus.behavior.surroundings')?.state).toBe('on');
+    } finally {
+      await own.dispose();
+    }
   });
 });

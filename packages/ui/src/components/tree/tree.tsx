@@ -62,8 +62,8 @@ export interface TreeProps<R> {
   readonly render: (row: R) => TreeRowView;
   /** The picked row's key (`aria-selected`). */
   readonly selected?: ReadonlyState<string | undefined>;
-  /** A click on the row, Space; Enter too without `onActivate`. */
-  readonly onPick?: (row: R) => void;
+  /** A click on the row, Space; Enter too without `onActivate`. The event, for its modifiers (Shift adds, say). */
+  readonly onPick?: (row: R, e: MouseEvent | KeyboardEvent) => void;
   /** Enter and a double-click: what the row opens (a view of its own). */
   readonly onActivate?: (row: R) => void;
   /** Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). */
@@ -190,8 +190,8 @@ export function Tree<R>(props: TreeProps<R>) {
         description={v.description}
         trailing={v.trailing}
         content={v.content}
-        onClick={() => {
-          if (!v.busy) props.onPick?.(item);
+        onClick={(e: MouseEvent) => {
+          if (!v.busy) props.onPick?.(item, e);
         }}
         onDblClick={() => props.onActivate?.(item)}
         onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
@@ -199,10 +199,11 @@ export function Tree<R>(props: TreeProps<R>) {
           if (e.target !== e.currentTarget) return;
           if (e.key === 'Enter') {
             e.preventDefault();
-            (props.onActivate ?? props.onPick)?.(item);
+            if (props.onActivate) props.onActivate(item);
+            else props.onPick?.(item, e);
           } else if (e.key === ' ') {
             e.preventDefault();
-            if (!v.busy) props.onPick?.(item);
+            if (!v.busy) props.onPick?.(item, e);
           } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
         }}
       />

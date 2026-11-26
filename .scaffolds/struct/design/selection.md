@@ -172,7 +172,7 @@ interface FocusModel {
   readonly current: ReadonlyState<{ target: Target; options: FocusOptions } | undefined>;
   readonly history: ReadonlyState<readonly Target[]>;      // recent foci, newest first (F-FOCUS-2), bounded
 }
-interface FocusOptions { surroundings: number; showInteractions: boolean; dimRest: boolean; frame: boolean }
+interface FocusOptions { surroundings: number; showInteractions: boolean; frame: boolean }
 ```
 
 - `focus.set` resolves the target, draws its surroundings (the focus representation within `focus.radius`), frames the

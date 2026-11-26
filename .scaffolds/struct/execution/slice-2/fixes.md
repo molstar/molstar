@@ -5,10 +5,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 ## Open
 
 
-- **Focus belongs in Scene** (the author, 2026-11-26, at the Selection panel's Focus section: "the focus should be part
-  of the 'scene' ... to have a 'focus' category there"). The design had no Focus panel. Kind: design change (v5's
-  Focus controls). Owner: FOCUS. Done when: Scene has a Focus group (what can be focused, the focused part, Unfocus,
-  Keep this view), the focus look's v5 options in the inspector, views.md amended; tests; looked at in the pane.
 
 - **Clipping is two choices** (the author, 2026-11-26, at Selection › Clipping, "Clip to it" / "Keep it whole":
   "clipping was also a lot more sophisticated in Prism"). Kind: missing feature (Prism's clipping; v5's clip objects).
@@ -25,17 +21,63 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   feature (Prism's move; v5's transform). Owner: MOVE (after CLIPPING, reusing its gizmo binding). Done when: Prism's
   handles and section, v5's transform params, Reset, Move… in Scene's rows; tests; looked at in the pane.
 
+- **Show as's strip cuts its options** (the author, 2026-11-26: "show as also broken. seems like we need better rules
+  for these in general"). Kind: look (rules). Owner: QA-LAYOUT. Done when: the layout rules in the visual-language
+  spec, a Chrome check over every story at two widths and both themes, its findings fixed in shared patterns.
+
+- **A wrapped strip leaves one option alone and centred; picks reorder by arrows only** (the author, 2026-11-26, at
+  Measure after LAYERS: "this should obviously get drag and drop reorder", "the measure is broken too .. with the
+  'plane' position"). Kind: look (rules). Owner: QA-LAYOUT (added). Done when: a strip's overflow rule with a
+  deliberate shape (an even grid or a select), one reorder pattern (grip, drag, keys) for every reorderable list; the
+  check catches a lone centred segment; tests.
+
+- **An active tool shows nothing** (the orchestrator, 2026-11-26, checking the author's "Measure on the canvas"
+  report on a fresh Storybook: `tool.set` ran, nothing on the stage says the canvas now measures, nor how to stop).
+  The author's loader error itself was the orchestrator's: the LAYERS worktree's Storybook was stopped and the
+  worktree removed under the open tab. Kind: missing design (interaction.md › a tool). Owner: CLIPPING (its handles
+  are the second tool). Done when: one stage chip for the active tool (its name, what to click, the picks so far,
+  Esc / Done), shared by measure, clip and move; tests; looked at in the pane.
+- **A single-file viewer** (the author, 2026-11-26: "will we be able to create a static bundle too? so some people
+  could open just a single js file"). The build has it (`config.single`, Prism's `app.md` §2); Struct*'s app doesn't
+  set it. Kind: missing feature. Owner: SINGLE (after the quality pass). Done when: `struct-viewer.js`, every lazy part
+  inlined, built with the app, checked in Chrome by a smoke page opening it from a file with no other script request.
+
+- **"Measure on the canvas" says where, not what** (the author, 2026-11-26: "i don't know what 'measure on the canvas'
+  is supposed to mean"). Kind: words. Owner: QA-LAYOUT (added). Done when: the button names the action ("Pick atoms
+  in 3D…"), Words' rule (a button names what happens next), the viewer's labels swept.
+
+- **The image export is a wider stand-in card, apart from an Export tab** (the author, 2026-11-26, with Prism's
+  Export: "the screenshot tab is wider than the rest.... i think it should be accessible via the 'export' tab on the
+  left like it is in prism and the export tab should have all the options"). Kind: missing feature (Prism's export;
+  the design's Export). Owner: EXPORT (next after the current batch). Done when: one Export view in the panel's width
+  from the rail (Image & animation with the preview and crop, Camera, Session & state, Upload to the state server,
+  Geometry, Models: Prism's sections, v5's export options), the toolbar's camera and mod+E opening it; tests; looked
+  at in the pane.
+- **`pnpm check:layout`** (the author, 2026-11-26: "add the layout check as pnpm check:layout too"). Owner: the
+  orchestrator at QA-LAYOUT's merge (the root manifest).
+
+- **Two cross-file flakes** (FOCUS's runs, 2026-11-26): looks "Color by's help" fails in full runs and passes alone;
+  seq/viewer theme "unchanged theme keeps the version" failed in two shuffled full runs. Kind: test order (files share
+  their registry, `isolate: false`). Owner: EXPORT (LOOKS' agent, first item) for the looks one; the seq one with it,
+  as the same kind. Done when: each file restores what it changes; ten full shuffled runs without either.
+
+## Fixed
+
+FOCUS (`399ac09e3`):
+
+- **Focus belongs in Scene** (the author, 2026-11-26, at the Selection panel's Focus section: "the focus should be part
+  of the 'scene' ... to have a 'focus' category there"). The design had no Focus panel. Kind: design change (v5's
+  Focus controls). Owner: FOCUS. Done when: Scene has a Focus group (what can be focused, the focused part, Unfocus,
+  Keep this view), the focus look's v5 options in the inspector, views.md amended; tests; looked at in the pane.
+
+QA-FIDELITY (`710961cd3`):
+
 - **Download density: no default id, and the download fails** (the author, 2026-11-26, two screenshots: Id empty;
   with `1tqn`, an error naming `https://www.ebi.ac.uk/pdbe/densitie…`). Causes (the orchestrator, in the pane): the
   well has no v5 example id; the stories run the plugin under `embeddedSecurityDefaults`, refusing `www.ebi.ac.uk`
   before any request, with no way to allow it. Kind: bug and fidelity. Owner: QA-FIDELITY. Done when: v5's defaults
   and URLs compared by a table test, each action run end to end on recorded fetches, the stories on the app's policy,
   a refused host offering Allow once; looked at in the app with live data.
-- **Show as's strip cuts its options** (the author, 2026-11-26: "show as also broken. seems like we need better rules
-  for these in general"). Kind: look (rules). Owner: QA-LAYOUT. Done when: the layout rules in the visual-language
-  spec, a Chrome check over every story at two widths and both themes, its findings fixed in shared patterns.
-
-## Fixed
 
 LAYERS (`55e374283`):
 

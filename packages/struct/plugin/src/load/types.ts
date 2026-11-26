@@ -174,6 +174,10 @@ export interface RegisteredFormat extends StructFormat {
   /** `engine` for the engine's own readers, else the feature or extension id. */
   readonly owner: string;
   readonly state: 'built-in' | 'loaded' | 'lazy';
+  /** An engine reader's place in the engine's auto order (its priority, then registration): v5's choice among a name's. */
+  readonly rank?: number;
+  /** An engine reader's own test on the first bytes (v5's `isApplicable`), by the file's name; none: it applies. */
+  readonly applies?: (name: string, head: Uint8Array) => boolean;
 }
 
 /** An entry of the load-action registry: a command, drawn by Home as a well (plugin › Loading › Actions). */

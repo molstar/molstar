@@ -383,16 +383,15 @@ export async function loadSource(
 ): Promise<LoadResult> {
   const name = nameOf(source);
   // the format given, or told by the name (no read yet): a session or a MolViewSpec URL goes to its command whole
-  let format: RegisteredFormat | undefined;
-  try {
-    format = ctx.formats.detect({ ...(options.format ? { format: options.format } : {}), ...(name ? { name } : {}) });
-  } catch (e) {
-    if (options.format && options.format !== 'auto') throw e;
-  }
+  // several readers of the name's extension (mmCIF and CIF core): the first bytes choose, as v5's (plugin › Loading › Formats)
+  let format: RegisteredFormat | undefined = ctx.formats.detectBeforeRead({
+    ...(options.format ? { format: options.format } : {}),
+    ...(name ? { name } : {}),
+  });
   if (format && commandOf(ctx, format)) return openWith(ctx, scope, format, source, options.copy, extraOf(format));
   const before = cellRefs(ctx.engine);
   const data = await dataCell(ctx, source, format, options.label);
-  if (!format) format = ctx.formats.detect({ head: headOf(data) });
+  if (!format) format = ctx.formats.detect({ ...(name ? { name } : {}), head: headOf(data) });
   format = await loadedFormat(ctx, format);
   if (commandOf(ctx, format)) {
     // sniffed as a format another command opens: its bytes go there, the cell read for it goes
@@ -535,14 +534,12 @@ async function trajectoryPart(ctx: LoadContext, part: TrajectorySource) {
       ? { url: part.url, ...(part.binary !== undefined ? { binary: part.binary } : {}) }
       : { file: part.file! };
   const name = nameOf(source);
-  let format: RegisteredFormat | undefined;
-  try {
-    format = ctx.formats.detect({ ...(part.format ? { format: part.format } : {}), ...(name ? { name } : {}) });
-  } catch (e) {
-    if (part.format) throw e;
-  }
+  let format = ctx.formats.detectBeforeRead({
+    ...(part.format ? { format: part.format } : {}),
+    ...(name ? { name } : {}),
+  });
   const data = await dataCell(ctx, source, format, undefined);
-  format ??= ctx.formats.detect({ head: headOf(data) });
+  format ??= ctx.formats.detect({ ...(name ? { name } : {}), head: headOf(data) });
   format = await loadedFormat(ctx, format);
   return {
     format,

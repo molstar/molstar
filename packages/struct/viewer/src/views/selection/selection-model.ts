@@ -694,6 +694,8 @@ export class SelectionPanelModel {
   };
 
   keepView = () => this.#run('focus.keep');
+  /** Where the focus's options live: Scene's Focus group (viewer › Scene › Focus). */
+  focusOptions = () => this.#run('view.open', { view: 'scene' });
   unfocus = () => this.#run('focus.clear');
 
   dispose(): void {
