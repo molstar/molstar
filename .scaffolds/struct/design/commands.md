@@ -83,7 +83,7 @@ transaction, a checkpoint, a dry run for pure commands, previews as overlays) is
 
 **The effect decides concurrency**, not each command's `when`: `view`, `transient` and `read` runs go beside a running
 commit (a click, a camera move, a selection during a load); `commit` and `output` runs queue in order (an image never
-shows half a commit); a `history` run is refused while a commit is in flight (EC-130). A command's `when` says only whether it can run at all (`Mocks/Commands`). A `view` command may queue a commit (the measure tool's finishing pick runs `measurement.add`): the commit is its own run and step, never the view run's, and conformance checks the view run by undoing the steps it queued (an amendment, CMDS, 2026-11-26).
+shows half a commit); a `history` run is refused while a commit is in flight (EC-130). A command's `when` says only whether it can run at all (`Mocks/Commands`). A `view` command may queue a commit (the measure tool's finishing pick runs `measurement.add`) only when it declares so (`queues: true` on the definition): the commit is its own run and step, never the view run's; conformance fails any other view run that adds a step, and a declared one whose document differs from what its last queued step left, or whose undone steps do not restore it (an amendment, CMDS, 2026-11-26).
 
 ### The commands by area
 

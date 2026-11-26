@@ -482,10 +482,11 @@ lazy in their minimal features. Why: the minimal bundle carries their stubs only
 `checkConformance(plugin, { cases, skip, checks })` runs every registered command through `ConformanceChecks`: an
 unknown key is `invalid` naming it (EC-246); `describe` and a run agree; a run returns an outcome and never throws; the
 effect matches what changed (the document compared by value: the engine's tree as JSON and each level's checkpoint, so a
-level's value is plain data); a `view` run that queued a commit (the measure tool's finishing pick) passes when undoing
-the steps it added restores the document; a `commit` that changed something is one step and its undo restores the
-document; `changed: false` adds no step (EC-9); a failed commit leaves nothing. A lane's checks join `ConformanceChecks`
-at its merge; every lane's commands enter the suite through the default composition.
+level's value is plain data); a `view` run may add a step only when its command declares `queues` (the measure tool's
+`start` and `pick`): the document must be what its last queued step left and its undone steps must restore it (each undo
+accepted); a `commit` that changed something is one step and its undo restores the document; `changed: false` adds no
+step (EC-9); a failed commit leaves nothing. A lane's checks join `ConformanceChecks` at its merge; every lane's
+commands enter the suite through the default composition.
 
 ### Results
 

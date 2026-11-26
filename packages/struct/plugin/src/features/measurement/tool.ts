@@ -142,6 +142,8 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     title: 'Measure',
     category: 'Measurement',
     effect: 'view',
+    // a first pick may complete it: `measurement.add`, its own step
+    queues: true,
     record: false,
     params: () => ({ kind: kindParam(), from: optional(PD.Value<TargetInput>('')) }),
     async run(args, _c, signal, options) {
@@ -163,6 +165,8 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     title: 'Pick for the measurement',
     category: 'Measurement',
     effect: 'view',
+    // the last pick runs `measurement.add`, its own step
+    queues: true,
     record: false,
     when: () => (model.state.value ? true : 'No measurement is in progress: start one first'),
     params: () => ({ target: PD.Value<TargetInput>('') }),

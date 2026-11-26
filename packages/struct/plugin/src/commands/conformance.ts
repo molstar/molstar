@@ -65,22 +65,41 @@ const resultsAndEffect: ConformanceCheck = async ({ plugin, command, args }) => 
   const before = documentOf(plugin);
   const steps = plugin.models.history.steps.value.length;
   let r: RunOutcome;
+  // the document as each step the run adds is recorded: a queued commit's end (a declared view run's check)
+  let atStep: string | undefined;
+  const offSteps = plugin.models.history.steps.listen(() => {
+    atStep = documentOf(plugin);
+  });
   try {
     r = await plugin.commands.run(command.id, args);
   } catch (e) {
     return [`the run threw: ${e instanceof Error ? e.message : String(e)}`];
+  } finally {
+    offSteps();
   }
   if (typeof r?.ok !== 'boolean') return ['the run returned no outcome'];
   await plugin.settle();
   const changed = documentOf(plugin) !== before;
   const stepped = plugin.models.history.steps.value.length !== steps;
   const effect = command.effect;
-  if (effect === 'view' && changed && stepped) {
-    // a view run may queue a commit (the measure tool's finishing pick): its change is that commit's own step, so
-    // undoing the steps it added restores the document (plugin › Commands › Conformance)
-    for (let n = plugin.models.history.steps.value.length - steps; n > 0; n--)
-      await plugin.commands.run('history.undo');
-    if (documentOf(plugin) !== before) out.push('a view run changed the document outside the steps it queued');
+  if (effect !== 'commit' && effect !== 'history' && stepped) {
+    // only a view command that declares it queues commits may add a step (plugin › Commands › Conformance): undoing
+    // the steps it queued must restore the document, each undo accepted
+    if (effect !== 'view' || !command.queues) out.push(`a ${effect} run added a step it did not declare (\`queues\`)`);
+    else {
+      // as its last queued step left it (nothing of its own after), and undone as before (nothing of its own before)
+      if (atStep !== undefined && documentOf(plugin) !== atStep)
+        out.push('a view run changed the document outside the steps it queued');
+      for (let n = plugin.models.history.steps.value.length - steps; n > 0; n--) {
+        const undo = await plugin.commands.run('history.undo');
+        if (!undo.ok) {
+          out.push(`the undo of a step it queued was refused: ${undo.message}`);
+          break;
+        }
+      }
+      if (!out.length && documentOf(plugin) !== before)
+        out.push('a view run changed the document outside the steps it queued');
+    }
   } else if (effect !== 'commit' && effect !== 'history' && changed) out.push(`a ${effect} run changed the document`);
   if (effect === 'commit' && r.ok && r.result.changed === false && (stepped || changed))
     out.push('`changed: false` but it changed the document or added a step');
