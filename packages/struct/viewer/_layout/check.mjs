@@ -155,11 +155,15 @@ async function measure(page, url, width, shot) {
   // with an inline width in px reaching past the page; its narrow layouts are stories of their own
   const frame = await page.evaluate(() => {
     const W = window.innerWidth;
-    const framed = [...document.querySelectorAll('[style*="width"]')].some((e) => {
+    let declared = 0;
+    let framed = false;
+    for (const e of document.querySelectorAll('[style*="width"]')) {
       const px = /(?:^|;)\s*(?:min-)?width:\s*(\d+)px/.exec(e.getAttribute('style') ?? '');
-      return !!px && (Number(px[1]) > W || e.getBoundingClientRect().right > W + 1);
-    });
-    return framed ? document.documentElement.scrollWidth : 0;
+      if (!px) continue;
+      declared = Math.max(declared, Number(px[1]));
+      if (Number(px[1]) > W || e.getBoundingClientRect().right > W + 1) framed = true;
+    }
+    return framed ? Math.max(declared, document.documentElement.scrollWidth) : 0;
   });
   if (frame > width) {
     await page.setViewportSize({ width: frame, height: Height });
