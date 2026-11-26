@@ -91,6 +91,8 @@
   top: calc(var(--msui-stage-top-inset) + var(--msui-stage-edge));
   left: var(--msui-stage-edge);
   display: grid;
+  /* Its column never past its own width (the stage's less the edges): a wide item (the playback bar) fits it. */
+  grid-template-columns: minmax(0, auto);
   justify-items: start;
   gap: var(--msui-space-2);
   max-width: calc(100% - 2 * var(--msui-stage-edge));
