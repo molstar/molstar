@@ -12,7 +12,6 @@ import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Representation } from '@molstar/graphics/repr/representation';
 import type { DragFrame } from '@molstar/graphics/util/gizmo/gestures';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { testFeature } from '../../../_test/fixture.js';
 import {
   clearScene,
   load1cbs,
@@ -63,14 +62,11 @@ describe('a drag on a handle', () => {
   });
 });
 
-// `move.start` needs the page: a feature with that id stands for it
-const page = { ...testFeature({ id: 'page' }), commands: undefined, init: undefined };
-
 describe('the binding and the move tool (plugin › Tools › Move, Handles)', () => {
   let p: SceneTestPlugin;
   let one: Awaited<ReturnType<typeof load1cbs>>;
   beforeAll(async () => {
-    p = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Tools, page, Move] });
+    p = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Tools, Move] });
   });
   afterAll(() => p.dispose());
   beforeEach(async () => {

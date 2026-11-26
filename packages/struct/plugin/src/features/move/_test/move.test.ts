@@ -9,7 +9,6 @@ import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
 import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
 import { checkConformance } from '../../../commands/conformance.js';
-import { testFeature } from '../../../_test/fixture.js';
 import {
   clearScene,
   load1cbs,
@@ -25,14 +24,11 @@ import { Volume } from '../../volume/index.js';
 import { ccp4Map } from '../../volume/_test/fixtures.js';
 import { Move } from '../index.js';
 
-// `move.*` need the page: a feature with that id stands for it, so the handles' model can run headless.
-const page = { ...testFeature({ id: 'page' }), commands: undefined, init: undefined };
-
 let p: SceneTestPlugin;
 let headless: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Tools, page, Move] });
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Tools, Move] });
   headless = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Tools, Move] });
 });
 afterAll(async () => {
@@ -49,9 +45,9 @@ const shift = (x: number) => Mat4.fromTranslation(Mat4(), [x, 0, 0]);
 const steps = () => p.models.history.steps.value.length;
 
 describe('move (F-MOVE-1)', () => {
-  it('without the page the handles are blocked, as every move.* command is', async () => {
-    await expect(headless.run('move.start', { ref: 'x' })).rejects.toMatchObject({ run: 'blocked' });
-    await expect(headless.run('move.end')).rejects.toMatchObject({ run: 'blocked' });
+  it('headless the handles have no canvas to be drawn on: the model says where they would be', async () => {
+    expect((await headless.run('move.start', { ref: 'x' }).catch((e) => e)).code).toBe('struct.scene.not-found');
+    expect((await headless.run('move.end')).changed).toBe(false);
   });
 
   it('the handles are on one structure at a time; the model says where they are drawn', async () => {
@@ -123,7 +119,7 @@ describe('move (F-MOVE-1)', () => {
 
 describe('move.start of a volume (F-MOVE-1)', () => {
   const compose = async (volume: typeof Volume) =>
-    (await testStructPlugin({ features: [volume, Shape, Tools, page, Move] })) as StructPluginInternals;
+    (await testStructPlugin({ features: [volume, Shape, Tools, Move] })) as StructPluginInternals;
   const load = async (q: StructPluginInternals) => {
     const r = await q.api.data.loadVolume({ file: ccp4Map('blob.ccp4') });
     await q.settle();

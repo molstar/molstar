@@ -562,7 +562,9 @@ export class SceneTreeModel {
       case 'chain':
         return this.#has('focus.set') || this.#has('selection.set');
       case 'volume':
-        return this.#has('volume.remove') || this.#has('clipping.add');
+        return this.#has('volume.remove') || this.#has('clipping.add') || this.#has('move.start');
+      case 'shape':
+        return this.#has('move.start');
       case 'measurement':
         return this.#has('measurement.remove');
       default:
@@ -588,6 +590,10 @@ export class SceneTreeModel {
     // shown), the selection left as it is
     const clip: ContextMenuItem[] = has('clipping.add')
       ? [{ id: 'clip', label: 'Clip this…', icon: 'scissors', run: () => void this.clipThis(n.id) }]
+      : [];
+    // Move…: the move tool on the row's model, Selection's Move open (viewer › Scene › Tree)
+    const move: ContextMenuItem[] = has('move.start')
+      ? [{ id: 'move', label: 'Move…', icon: 'move-3d', run: () => void this.moveThis(n.id) }]
       : [];
     const target = this.target(row);
     const select: ContextMenuItem[] =
@@ -628,6 +634,7 @@ export class SceneTreeModel {
                 },
               ]
             : []),
+          ...move,
           {
             id: 'reset-transform',
             label: 'Reset transform',
@@ -719,11 +726,14 @@ export class SceneTreeModel {
         return [...(has('focus.set') ? [focus] : []), ...select];
       case 'volume':
         return [
+          ...move,
           ...clip,
           ...(has('volume.remove')
             ? [{ id: 'remove', label: 'Remove', icon: 'trash-2' as const, run: run('volume.remove', { ref: n.id }) }]
             : []),
         ];
+      case 'shape':
+        return move;
       case 'measurement':
         return has('measurement.remove')
           ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('measurement.remove', { ref: n.id }) }]
@@ -740,6 +750,12 @@ export class SceneTreeModel {
     if (!cut) return;
     await this.host.run('tool.set', { tool: 'clip', args: { ref: cut } });
     await this.host.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+  }
+
+  /** Move…: the move tool on the node (its handles), shown in Selection's Move. */
+  async moveThis(ref: Ref) {
+    const r = await this.host.run('tool.set', { tool: 'move', args: { ref } });
+    if (r.ok) await this.host.run('view.show-section', { view: 'core.tab.selection', section: 'move' });
   }
 
   /** A component's new name (`component.rename`); an empty one keeps the old. */

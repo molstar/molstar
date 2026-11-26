@@ -28,6 +28,7 @@ import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { ClippingBody } from './clipping-view.js';
 import { MeasureBody } from './measure-view.js';
+import { MoveBody } from './move-view.js';
 import {
   LayerColors,
   LayerKinds,
@@ -326,6 +327,9 @@ function Sections(props: { model: SelectionPanelModel }) {
         trailing={count(model.clipping.cuts)}
       >
         {() => <ClippingBody model={model.clipping} selected={derive(model.summary, (s) => !s.empty)} />}
+      </Section>
+      <Section model={model} id="move">
+        {() => <MoveBody model={model.move} />}
       </Section>
       <Section
         model={model}

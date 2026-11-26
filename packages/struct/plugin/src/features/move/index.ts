@@ -93,7 +93,6 @@ export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
     title: 'Move by hand',
     category: 'Move',
     effect: 'view',
-    needs: ['page'],
     params: () => ({ ref: PD.Text('') }),
     async run(args) {
       // what can be moved (its command composed, not a streamed volume, a shape drawn): else refused, said why
@@ -109,7 +108,6 @@ export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
     title: 'Stop moving',
     category: 'Move',
     effect: 'view',
-    needs: ['page'],
     async run() {
       if (!model().active.value) return Unchanged('Nothing is being moved');
       model().set(undefined);
