@@ -351,15 +351,17 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
   beforeEach(() => {
     canvas = standIn();
     ports = preview().ports;
-    preview().ports = { ...ports, canvas: () => canvas };
+    // the clock stopped: the budget is the test's to spend (a slow machine's real time over 200 ms skipped the draw)
+    preview().ports = { ...ports, canvas: () => canvas, now: () => 0 };
   });
   afterEach(() => {
     commands().browse(undefined);
     preview().ports = ports;
   });
+  // until the overlay asked for a draw (its representations are built off the frame), at most 200 turns
   const drawn = async () => {
-    for (let i = 0; i < 20; i++) await Promise.resolve();
-    await new Promise((r) => setTimeout(r, 0));
+    const before = canvas.draws;
+    for (let i = 0; i < 200 && canvas.draws === before; i++) await new Promise((r) => setTimeout(r, 0));
   };
 
   it('drawn on the canvas, the replaced hidden; reverted on menu close, on a run, on a second preview, on dispose', async () => {
