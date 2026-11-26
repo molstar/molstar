@@ -324,6 +324,9 @@ process-wide parts are plugin › Lifetime's.
   › Loading) for the preset it composes next; the end's write derives it again.
 - **Zero subscriptions after dispose** (`liveSubscriptions`); its streams complete. The canvas's streams are followed
   while a view is attached (`followCanvas`, `unfollowCanvas`).
+- **What it gives the engine**: on each attach, the canvas's click slop from `config.interaction.clickSlopPx` (the
+  engine's input observer's `clickSlop`, plugin › Events › Pointer). Volume streaming's camera is given by its feature
+  (plugin › Volumes › Streaming), not here: it reads a model, no stream.
 
 ## Lifetime
 
