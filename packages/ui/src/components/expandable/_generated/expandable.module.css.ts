@@ -78,6 +78,26 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   overflow: hidden;
 }
 
+.msui-expandable-expandable[data-dragging] {
+  outline: 1px dashed var(--msui-line-strong);
+  outline-offset: -1px;
+}
+
+[data-title-fixed] .msui-expandable-title {
+  flex: none;
+  animation: none;
+  mask-image: none;
+}
+
+[data-title-fixed] .msui-expandable-trailing {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 0;
+  margin-inline-start: var(--msui-space-2);
+  overflow: hidden;
+}
+
 .msui-expandable-trailing {
   color: var(--msui-text-muted);
   font-size: var(--msui-text-sm);

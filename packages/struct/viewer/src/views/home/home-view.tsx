@@ -33,7 +33,11 @@ function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean })
   const form = well.form;
   const el = (
     <Expandable
-      title={well.action.title}
+      title={
+        well.files ? <span data-tip={`Readable: ${model.formats()}.`}>{well.action.title}</span> : well.action.title
+      }
+      fixedTitle
+      onToggle={(o) => well.setOpen(o)}
       trailing={<span class="msui-muted">{well.action.description}</span>}
       open={well.open}
       footer={
@@ -49,7 +53,7 @@ function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean })
   if (well.files) dropTarget(el, { onDrop: (files) => void model.openFiles(files) });
   el.setAttribute('data-well', well.action.command);
   // an empty viewer: the first well's field has the focus, so opening an entry is two steps
-  if (well.open)
+  if (props.well.open)
     queueMicrotask(() => {
       if (props.focus())
         el.querySelector<HTMLElement>('input:not([type="file"]), textarea')?.focus({ preventScroll: true });
@@ -86,6 +90,7 @@ export const HomeView = domView<StructViewContext>(({ ctx }) => {
                   <Button
                     variant="ghost"
                     size="xs"
+                    rowState
                     title="Remove everything loaded (Undo brings it back)"
                     onClick={() => void model.clear()}
                   >

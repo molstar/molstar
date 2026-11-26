@@ -31,8 +31,9 @@ export interface HomeWell {
   readonly form: ParamsFormModel | undefined;
   /** Open files: the picker and the drop target. */
   readonly files: boolean;
-  /** The first well starts open. */
+  /** Open now: the first well until the person folds or opens one, then as they left it (kept across a rebuild). */
   readonly open: boolean;
+  setOpen(open: boolean): void;
   /** A load of this well is in flight. */
   readonly busy: ReadonlyState<boolean>;
   /** Runs the action; a check on what is typed that fails stays at the field and nothing runs. */
@@ -78,6 +79,8 @@ export class HomeModel {
   /** Open files' wait: its well is made with the model's, drops on it and its picker share it. */
   readonly #filesBusy = new State(false);
   readonly #made = new Map<string, { well: HomeWell; signature: string }>();
+  /** What the person opened or folded, by well key (a well made again keeps it). */
+  readonly #opened = new Map<string, boolean>();
   #stops: (() => void)[] = [];
   #factStops: (() => void)[] = [];
 
@@ -107,8 +110,13 @@ export class HomeModel {
     const { plugin } = this.#host;
     const wells: HomeWell[] = [];
     const live = new Set<string>();
+    const seen = new Map<string, number>();
     for (const action of plugin.models.loadActions.value) {
-      const key = `${action.command}|${action.title}`;
+      // unique by construction: a repeated command and title gets its occurrence
+      const base = `${action.command}|${action.title}`;
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      const key = n ? `${base}#${n}` : base;
       live.add(key);
       const spec = BuiltInWells[action.command] ?? actionSpec(plugin, action);
       const signature = spec.signature?.(plugin) ?? '';
@@ -116,7 +124,7 @@ export class HomeModel {
       // a well is made again only when what its form lists changed (a format registered), keeping what was typed
       if (!kept || kept.signature !== signature) {
         kept = {
-          well: this.#makeWell(action, spec, key, wells.length === 0, kept?.well.form?.values.value),
+          well: this.#makeWell(action, spec, key, signature, wells.length === 0, kept?.well.form?.values.value),
           signature,
         };
         this.#made.set(key, kept);
@@ -127,21 +135,33 @@ export class HomeModel {
     this.#wells.set(wells);
   }
 
-  #makeWell(action: LoadAction, spec: WellSpec, key: string, first: boolean, values?: Record<string, any>): HomeWell {
+  #makeWell(
+    action: LoadAction,
+    spec: WellSpec,
+    key: string,
+    signature: string,
+    first: boolean,
+    values?: Record<string, any>,
+  ): HomeWell {
     const { plugin } = this.#host;
     const params = spec.params(plugin);
     const files = action.command === 'data.load-files';
+    const opened = this.#opened;
     const busy = files ? this.#filesBusy : new State(false);
     let form: ParamsFormModel | undefined;
     const well: HomeWell = {
-      id: key,
+      // the id includes what the form lists: a well made again is a new row of the view, with its new form
+      id: `${key}@${signature}`,
       action,
       label: files ? undefined : spec.label,
       get form() {
         return form;
       },
       files,
-      open: first,
+      get open() {
+        return opened.get(key) ?? first;
+      },
+      setOpen: (o) => void opened.set(key, o),
       busy: busy.asReadonly,
       run: async () => {
         if (busy.value || !form) return;

@@ -113,7 +113,6 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
       files: PD.FileList({
         multiple: true,
         label: 'Files',
-        description: `Readable: ${formatSummary(plugin)}.`,
       }),
       options: PD.Group(
         {

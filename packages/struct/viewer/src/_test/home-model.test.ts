@@ -250,3 +250,48 @@ describe('Scene after a person’s load (F-HOME-3)', () => {
     expect(scenes).toBe(0);
   });
 });
+
+describe('what the person opened or folded', () => {
+  it('stays when a well is made again (a format registered), and every well has its own id', async () => {
+    const m = home();
+    m.wells.value[0].setOpen(false);
+    m.wells.value[2].setOpen(true);
+    const before = m.wells.value.map((w) => w.id);
+    expect(new Set(before).size).toBe(before.length);
+    const remove = await plugin.extensions.mount({
+      id: 'zzz',
+      title: 'ZZZ',
+      formats: [{ id: 'zzz', label: 'ZZZ', category: 'structure', extensions: ['zzz'], binary: false }],
+    });
+    try {
+      // the files well lists formats: it is made again, its id with it
+      expect(m.wells.value[1].id).not.toBe(before[1]);
+      expect(m.wells.value.map((w) => w.open)).toEqual([false, false, true, false, false, false, false]);
+    } finally {
+      await remove();
+    }
+  });
+
+  it('two actions of one command and title get ids of their own', async () => {
+    const twin = await testStructPlugin({
+      features: [
+        ...DefaultStructPluginSpec().features,
+        {
+          id: 'twins',
+          title: 'Twins',
+          loadActions: [
+            { command: 'data.load-url', title: 'Same', description: 'a', order: 100 },
+            { command: 'data.load-url', title: 'Same', description: 'b', order: 101 },
+          ],
+        },
+      ],
+      replace: true,
+    });
+    const t = new HomeModel({ plugin: twin, shows: () => true, openScene: () => {} });
+    const same = t.wells.value.filter((w) => w.action.title === 'Same');
+    expect(same).toHaveLength(2);
+    expect(same[0].id).not.toBe(same[1].id);
+    t.dispose();
+    await twin.dispose();
+  });
+});
