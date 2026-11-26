@@ -210,7 +210,8 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'search',
       corner: true,
       caption: formatChord({ key: 'k', mod: true }),
-      run: (v) => v.menu.toggle(),
+      // the command, as mod+K: a key, the rail and a host open it the same way
+      run: (v) => void v.run('view.open-commands'),
     },
   ];
 }
