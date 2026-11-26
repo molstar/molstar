@@ -75,6 +75,15 @@ function selectsNothing(target: Target, ctx: Ctx): ResolvedTarget | undefined {
   return r.byStructure.size === 0 ? r : undefined;
 }
 
+/**
+ * One row per text a row inserts, the first kept: a live word and a keyword of one name (`all`), a named selection named
+ * as a keyword, a query read back as a row the reader also lists.
+ */
+function once(rows: readonly FormatCompletion[]): FormatCompletion[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => !seen.has(r.value) && !!seen.add(r.value));
+}
+
 /** `target`: the target reader's text forms (plugin › Targets): a query's language as its second control (EC-5). */
 export const TargetFormat: CommandFormat<Ctx> = {
   hint: () => 'A keyword, an address (A:12-40), a named selection or a query',
@@ -126,14 +135,14 @@ export const TargetFormat: CommandFormat<Ctx> = {
       ...ctx.targets.keywords.map((k) => ({ value: k.name, label: k.name, detail: k.description })),
     ];
     const q = text.trim();
-    if (!q) return [...all.slice(0, MaxCompletions - Examples.length), ...Examples];
+    if (!q) return once([...all.slice(0, MaxCompletions - Examples.length), ...Examples]);
     const scored: [FormatCompletion, number][] = [];
     for (const c of all) {
       const s = fuzzyScore(c.label, q);
       if (s !== undefined) scored.push([c, s]);
     }
     scored.sort((a, b) => b[1] - a[1]);
-    return [...readRows(q, ctx, language), ...scored.slice(0, MaxCompletions).map(([c]) => c)];
+    return once([...readRows(q, ctx, language), ...scored.slice(0, MaxCompletions).map(([c]) => c)]);
   },
 };
 

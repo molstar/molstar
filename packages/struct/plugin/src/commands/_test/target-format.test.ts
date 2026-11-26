@@ -104,3 +104,13 @@ describe('the target format', () => {
     });
   });
 });
+
+describe('one row per text', () => {
+  it('a live word and a keyword of one name (all) are one row, empty or typed', () => {
+    for (const text of ['', 'all']) {
+      const values = TargetFormat.complete(text, ctx()).map((c) => c.value);
+      expect(values.filter((v) => v === 'all')).toHaveLength(1);
+      expect(new Set(values).size).toBe(values.length);
+    }
+  });
+});
