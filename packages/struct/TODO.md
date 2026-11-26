@@ -7,7 +7,7 @@
   (or the parent link) on ui's `CommandRun` would replace that lookup (slice-2, with the run-parent link).
 - **Keys in `@molstar/ui`'s keymap** (CMD, slice-1): the plugin's keys are `core.behavior.keys`; ui's `Keymap`,
   `KeysModel` and the menu rows' caps still read a command's one `shortcut` and their own layers. The viewer feeds ui
-  the plugin's keymap (`models.keys`), or ui takes several keys per command (packages.md's row; slice-2).
+  the plugin's keymap (`models.keys`), or ui takes several keys per command (slice-2).
 - **`@molstar/ui`'s `LogEntry` gains `code`, `context`, `action`, `count`**: then the plugin's extras map goes
   (slice-2).
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.
@@ -55,5 +55,5 @@
 - **Places, before slice 3 (EXTHOST)**: `PlacesModel` wired to the plugin and the viewer; a lazy viewer part's stub
   places (`when`, label) fed to it as stubs.
 - **`particles.set-targets` not built** (VOLPART): targets by file, PDB id or URL; `blocked` for a list read by tiles.
-- **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; composition.md keeps it
-  as a configuration item): load after `ready`, idle.
+- **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; the design keeps it as a
+  configuration item): load after `ready`, idle.

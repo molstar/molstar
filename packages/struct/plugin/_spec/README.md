@@ -1667,7 +1667,8 @@ density streaming on a structure: off removes its streaming cells; on makes them
   to its origin (`bindScope`, by the stream's info cell: off, an undo or its structure removed unbinds them, a redo
   binds them again), so a later query (a focus, the camera, a query firing during another run, a link's) is judged as
   that origin, never as whichever run holds the lane. A person's grant covers the person's stream; a stream set up by a
-  `url` origin cannot read past that origin's grant. Why: security.md, never by the lane's run.
+  `url` origin cannot read past that origin's grant. Why: a run's origin travels with the run, never the lane's
+  (Security).
 - **A query in flight or queued at off or dispose** is the engine's to drop (`VolumeStreaming`'s queue): until it ends,
   its `streaming` pending work holds `settle` (an engine change asked of the author).
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
@@ -1677,9 +1678,9 @@ density streaming on a structure: off removes its streaming cells; on makes them
 ## Particles
 
 The `particles` feature (`src/features/particles/`, in the default composition, not the minimal one): the engine's
-opt-in particles registry (the formats of formats.md's table, the four representations and their themes, the list and
-tile transforms, the frames' animation) registered by `init` from a chunk of its own; the runs from another. A list
-loads like any file through `data.load-*`.
+opt-in particles registry (the particle formats of the Loading section, the four representations and their themes, the
+list and tile transforms, the frames' animation) registered by `init` from a chunk of its own; the runs from another. A
+list loads like any file through `data.load-*`.
 
 - **The source form**: a load's `params` are the format's read params, written on the list's cell before anything draws
   it; `particles.set-source` (`{ ref, params }`) writes them again on the reader's cell (a list's own, or its
