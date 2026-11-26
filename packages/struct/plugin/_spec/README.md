@@ -1851,6 +1851,8 @@ the engine's interaction behaviors, their replayed values skipped), and a surfac
 (`input.gesture`, `input.keyInput`). Payloads carry the plugin's `Target` (JSON-safe, what commands take); `loci()`
 makes the engine's atoms on request; a pointer event's `label` is made when read.
 
+- **A right click is the canvas menu's** (the viewer's): it runs no binding and goes out as no click. Why: a right click
+  on nothing reset the camera and then opened the menu.
 - **A host takes the canvas's clicks** (`StructExtensionContext.canvasClicks.take(take)`, `input.takeCanvasClicks`):
   while `take()` says so, a canvas click runs no binding and goes out as no event. Why: an overlay a press outside
   closes (the viewer's command menu) closes on that click without it also focusing or resetting the camera; a drag is no

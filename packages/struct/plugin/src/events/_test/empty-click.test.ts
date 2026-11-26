@@ -71,6 +71,22 @@ describe('a click on nothing', () => {
   });
 
   for (const mode of ['interact', 'select'] as const) {
+    it(`a right click on nothing in ${mode} changes nothing: it is the canvas menu's`, async () => {
+      await p.run('selection.set-mode', { mode });
+      await p.run('selection.set', { target: 'A:5' });
+      const atoms = p.models.selection.summary.value.count.atoms;
+      p.engine.behaviors.interaction.click.next({
+        current: { loci: { kind: 'empty-loci' } },
+        buttons: 2,
+        button: 2,
+        modifiers: { shift: false, alt: false, control: false, meta: false },
+      });
+      await p.settle();
+      expect(clicks).toEqual([]);
+      expect(standIn.moves).toHaveLength(0);
+      expect(p.models.selection.summary.value.count.atoms).toBe(atoms);
+    });
+
     it(`a double click on nothing resets the camera in ${mode}`, async () => {
       await p.run('selection.set-mode', { mode });
       click(p.engine, undefined);

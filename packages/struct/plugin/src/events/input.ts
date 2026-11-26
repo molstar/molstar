@@ -12,7 +12,7 @@
 
 import { isEmptyLoci, type Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import type { KeyInput } from '@molstar/core/util/input/input-observer';
+import { ButtonsType, type KeyInput } from '@molstar/core/util/input/input-observer';
 import { isClickMove } from '@molstar/core/util/input/click-slop';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
@@ -222,6 +222,8 @@ export class StructInput implements EngineInputSink, PointerHooks {
   readonly #takers = new Set<() => boolean>();
 
   click(e: InteractivityManager.ClickEvent): void {
+    // a right click is the canvas menu's (the viewer's, plugin › Events › Pointer): never a binding's, never a click
+    if (e.button === ButtonsType.Flag.Secondary) return;
     for (const take of this.#takers) if (take()) return;
     this.gesture({
       surface: 'canvas',
