@@ -11,6 +11,7 @@ import { Asset } from '@molstar/core/util/assets';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type Child, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
+import { Button } from '../button/button.js';
 import { ColorPicker, colorToHex, colorToRgb } from '../color/color-picker.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/params-form.module.css.js';
@@ -160,8 +161,55 @@ export function control(
     case 'url':
       return <UrlControl binding={binding} labelId={labelId} />;
     default:
-      return <span class={classes.unsupported}>{param.type}</span>;
+      return null;
   }
+}
+
+/** A value read as a short line (a param no editor claims). */
+export function summarize(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'item' : 'items'}`;
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+
+/**
+ * A param no editor claims (a type the form does not draw: a value reference, a type of an extension): its value
+ * read-only, and "Open where it lives" when a command or node edits it elsewhere (`elsewhere`); never "unsupported"
+ * (EC-248). The rest of the form works.
+ */
+export function Unclaimed(props: {
+  label: string;
+  labelId: string;
+  binding: FieldBinding;
+  open?: () => void;
+  labels: ParamsFormLabels;
+}) {
+  const text = document.createTextNode('');
+  watch([props.binding.value], () => setText(text, summarize(props.binding.value.value)));
+  return (
+    <>
+      <span class={classes.count} id={`${props.labelId}-value`} data-tip-overflow="">
+        {text}
+      </span>
+      {props.open ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={props.labels.openWhereItLivesOf(props.label)}
+          onClick={props.open}
+        >
+          {props.labels.openWhereItLives}
+        </Button>
+      ) : null}
+    </>
+  );
 }
 
 /** Text: one line, or several (a description, a script: a field that grows by hand, Enter makes a new line). */

@@ -55,9 +55,19 @@ export function ParamsForm(props: {
   editors?: ParamsEditors;
   /** What a row is, to find its editor by (`path`: `group/name`): its field format, its provider (`registry:name`). */
   describe?: FormOptions['describe'];
+  /**
+   * Where a param no editor claims is edited (`path`: `group/name`): the action that opens it (a command's form, the
+   * node's inspector), or none. The row shows its value read-only with "Open where it lives" (EC-248).
+   */
+  elsewhere?: FormOptions['elsewhere'];
 }) {
   const labels = props.labels ? { ...DefaultParamsFormLabels, ...props.labels } : DefaultParamsFormLabels;
-  const options: FormOptions = { units: props.units, editors: props.editors, describe: props.describe };
+  const options: FormOptions = {
+    units: props.units,
+    editors: props.editors,
+    describe: props.describe,
+    elsewhere: props.elsewhere,
+  };
   const search = props.search;
   // The words the search leaves to the form's rows: folds open while any are left (a scope that took them all: none).
   const filter = search && derive(search, (s) => s?.query ?? '');

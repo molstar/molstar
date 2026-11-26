@@ -36,6 +36,8 @@ export interface FormOptions {
   units?: { readonly [name: string]: string };
   /** The editors that replace a row's control. */
   editors?: ParamsEditors;
+  /** Where a param no editor claims is edited (a command or a node's form), as an action to open it; none: nowhere. */
+  elsewhere?: (path: string, param: PD.Any) => (() => void) | undefined;
   /** What a row is, to find its editor by: the param's format, its provider. */
   describe?: (path: string, param: PD.Any) => { format?: string; provider?: string } | undefined;
 }

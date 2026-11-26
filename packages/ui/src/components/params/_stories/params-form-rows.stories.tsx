@@ -84,3 +84,25 @@ export const Editors = render(() => {
         : undefined;
   return <Demo form={form} form_={{ editors, describe }} />;
 });
+
+/** A type no editor draws (an extension's): its value read-only, and where a node or command edits it, a button. */
+const alien = (value: unknown, label: string) =>
+  ({ type: 'node-ref', defaultValue: value, label }) as unknown as PD.Any;
+
+/**
+ * A param no editor claims (EC-248): "Source" shows its value read-only with "Open where it lives" (the host says where:
+ * here a log line); "Reference" has nowhere, so only its value. Never "unsupported"; the other rows work.
+ */
+export const OpenWhereItLives = render(() => {
+  const form = new ParamsFormModel({
+    name: PD.Text('Chain A', { label: 'Name' }),
+    source: alien({ ref: 'volume-1' }, 'Source'),
+    reference: alien('1cbs', 'Reference'),
+  });
+  return (
+    <Demo
+      form={form}
+      form_={{ elsewhere: (path) => (path === 'source' ? () => console.log(`open ${path}`) : undefined) }}
+    />
+  );
+});

@@ -16,7 +16,7 @@ import { type FieldBinding, keyBinding } from './field-binding.js';
 import { helpOf, withHelp } from './help.js';
 import type { ParamsFormLabels } from './labels.js';
 import type { ParamEditor, ParamEditorContext } from './params-editors.js';
-import { ColorRow, control, Toggle } from './params-fields.js';
+import { ColorRow, control, Toggle, Unclaimed } from './params-fields.js';
 import { Collapsible, ExpandButton, PresetsRow, ScriptControl, SelectRow } from './params-folds.js';
 import { at, type FormOptions, hasRows, labelOf, Nested, type Place, searching } from './params-place.js';
 import { type ParamsSearch, searchRest } from './params-search.js';
@@ -297,7 +297,17 @@ function ParamRow(props: {
       return wrap(<ScriptControl head={head} label={label} labelId={labelId} binding={binding} place={place} />);
     default:
       return wrap(
-        <Row head={head}>{control(param, binding, labelId, label, place.labels, place.options.units?.[name])}</Row>,
+        <Row head={head}>
+          {control(param, binding, labelId, label, place.labels, place.options.units?.[name]) ?? (
+            <Unclaimed
+              label={label}
+              labelId={labelId}
+              binding={binding}
+              open={place.options.elsewhere?.(place.path.slice(1), param)}
+              labels={place.labels}
+            />
+          )}
+        </Row>,
       );
   }
 }
