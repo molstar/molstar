@@ -24,11 +24,13 @@ import type { SettleSource } from '../../engine/settle.js';
 import type { StructIssue } from '../../reporting/log.js';
 import { type LinkCommand, type LinkContext, readOnLoad } from './links.js';
 
-/** What the story reaches of the plugin: the link context, a link's run (origin `link`), the log. */
+/** What the story reaches of the plugin: the link context, a link's run (origin `link`), the log, its occurrences. */
 export interface SnapshotsHost {
   links(): LinkContext;
   runLink(command: LinkCommand): Promise<{ readonly ok: boolean; readonly message?: string }>;
   report(issue: StructIssue): void;
+  /** A step shown, once whichever path showed it (`apply`, or the engine's own): the `snapshot` occurrence. */
+  applied?(key: string): void;
 }
 
 /** A step of the story. */
@@ -110,6 +112,8 @@ export class SnapshotsModel {
     },
   };
   #inFlight: Promise<unknown> | undefined;
+  /** The engine's current step as last said applied: a change of it outside `apply` is the engine's own. */
+  #appliedId: string | undefined;
 
   get #manager() {
     return this.engine.managers.snapshot;
@@ -127,7 +131,21 @@ export class SnapshotsModel {
     const steps = m.state.entries.toArray().map((e) => this.#stepOf(e));
     this.#steps.set(steps);
     this.#current.set(m.current?.key);
+    this.noticeApplied();
     this.#readTransition();
+  }
+
+  /**
+   * A step the engine showed on its own (its keys, a loaded story's first) said applied, once: its list's current moved
+   * outside `apply`. The reaction to `followEngineCurrent`, and part of every `sync`.
+   */
+  noticeApplied() {
+    const m = this.#manager;
+    const id = m.state.current;
+    if (id === this.#appliedId) return;
+    this.#appliedId = id;
+    const key = m.current?.key;
+    if (id !== undefined && key !== undefined) this.host.applied?.(key);
   }
 
   /** The current step's transition as the engine's list holds it: its length, loop and time. */
@@ -352,6 +370,8 @@ export class SnapshotsModel {
   async apply(key: string): Promise<LinkCommand[]> {
     const e = this.entry(key);
     this.#stopTransition();
+    // said applied here, once shown: the list's read in between does not say it again
+    this.#appliedId = e.snapshot.id;
     this.#manager.setCurrent(e.snapshot.id);
     const { onLoadMarkdownCommands, transition, ...rest } = e.snapshot;
     // an autoplaying transition plays on the clock (`transitionTick`), never on the engine's own timers
@@ -360,6 +380,8 @@ export class SnapshotsModel {
     this.#shownAt = undefined;
     this.sync();
     if (transition?.autoplay && this.#autoplay.value && this.#duration.value > 0) this.#startTransition(0);
+    // before its on-load commands: what reacts to a step (stopping audio) runs before the step's own links
+    this.host.applied?.(key);
     const onLoad = readOnLoad(onLoadMarkdownCommands, this.host.links());
     for (const c of onLoad) {
       const r = await this.host.runLink(c);

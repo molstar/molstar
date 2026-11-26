@@ -175,6 +175,10 @@ export async function probes(plugin: StructPlugin) {
   const audioState: 'idle' | 'loading' | 'playing' | 'paused' | 'failed' = plugin.models.audio.state.value;
   void audioState;
   void (plugin.models.audio.time.value + plugin.models.audio.duration.value);
+  await plugin.behaviors.setEnabled('audio.behavior.stop-on-step', true);
+  plugin.events.snapshot.subscribe((e) => void e.key.length);
+  // @ts-expect-error: a step shown is `applied`
+  plugin.on('snapshot', (e) => e.kind === 'removed');
   void plugin.models.session.placeholders.value.length;
 
   // Behaviors are typed by id: their params, and only the ids the table has (plugin › Behaviors).

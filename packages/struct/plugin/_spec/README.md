@@ -112,8 +112,10 @@ switches and replaces every reaction the same way; nothing the plugin does on it
 The occurrences an `event` trigger hears (`StructEventTable`, extended by the areas that emit theirs): `command` (every
 run the runner ran: id, args, origin, outcome, duration; a run refused before it starts is none) and `history`
 (`committed` for a step a lane run or a group recorded, a gesture's coalesced runs once when the gesture ends; `undone`,
-`redone`), and `loaded` (a load that made something: its origin, whether the scene was empty, whether it set the camera
-itself, what it made, skipped and its issues; plugin › Loading). An event object is made only when something hears it.
+`redone`), `loaded` (a load that made something: its origin, whether the scene was empty, whether it set the camera
+itself, what it made, skipped and its issues; plugin › Loading), and `snapshot` (`applied`, its key: a step shown, once
+whichever path showed it: `snapshot.*`, playback, or the engine's own list moving its current step; emitted before the
+step's on-load commands run; plugin › Session › Snapshots). An event object is made only when something hears it.
 
 - **A feature's occurrence** (`StructFeatureContext.events.emit`, after `wants`): one emitted in a group's run is held
   with the group's; one emitted in any other lane run goes out once that run's step is recorded, heard through its
@@ -203,8 +205,9 @@ behaving differently.
 | `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
 | `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
 | `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
+| `audio.behavior.stop-on-step`               | event `snapshot` (`applied`) while audio plays or loads                                                                                               | `audio.stop` (transient)                                                                                                                                                                   | none                                                     | off |
 
-The rest (the background following the UI, audio, annotations) register with their features.
+The rest (the background following the UI, annotations) register with their features.
 
 ## Lifecycle
 
@@ -2101,13 +2104,13 @@ _SEQ writes this section._
 ## Markdown
 
 `readLink(href, { commands, linkCommands, focusRadius })` (`src/features/snapshots/links.ts`, no DOM): `#key` a step,
-`https:` a page, `!k=v&…` (URI-decoded; a malformed escape `unknown`) an engine action through the link table, each
-event (`click`, `enter`, `leave`) its commands: `apply-snapshot`, `next-snapshot`, `play-snapshots`, `stop-animation`,
-`play-transition`, `center-camera`, `focus-refs`, `highlight-refs` (channel `link`), `query` (highlight on enter by
-default, focus on click with `action=focus`, radius 3 Å), the audio actions, `cmd=<id>&<param>=<text>` (enter and leave
-only for `highlight.*`). A command not flagged `safe`, or not registered, makes the link `blocked` with its reason
-(plugin › Commands › Links); a key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` tags: a
-TODO).
+`https:` a page, `!k=v&…` (URI-decoded; a part encoded whole, `k%3Dv`, decoded before its split, as the engine reads it;
+a malformed escape `unknown`) an engine action through the link table, each event (`click`, `enter`, `leave`) its
+commands: `apply-snapshot`, `next-snapshot`, `play-snapshots`, `stop-animation`, `play-transition`, `center-camera`,
+`focus-refs`, `highlight-refs` (channel `link`), `query` (highlight on enter by default, focus on click with
+`action=focus`, radius 3 Å), the audio actions, `cmd=<id>&<param>=<text>` (enter and leave only for `highlight.*`). A
+command not flagged `safe`, or not registered, makes the link `blocked` with its reason (plugin › Commands › Links); a
+key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` tags: a TODO).
 
 ## Security
 

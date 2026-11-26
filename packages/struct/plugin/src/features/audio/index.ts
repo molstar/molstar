@@ -7,7 +7,7 @@
 // The `audio` feature (plugin › Models › Audio): `plugin.models.audio` and `audio.play`, `toggle`, `pause`, `stop`,
 // `close` (transient, `safe`: the descriptions' audio links run them). One player per plugin, on the host's media port
 // (plugin › Ports); with none (headless) every `audio.*` is blocked as `struct.audio.unsupported` (EC-366). The player
-// is a lazy chunk, loaded at the first run.
+// is a lazy chunk, loaded at the first run. Its behavior: `audio.behavior.stop-on-step` (off).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd, NoArgs } from '../../commands/table.js';
@@ -17,6 +17,7 @@ import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { AudioModel } from './model.js';
 import type { AudioPlayer } from './player.js';
+import { StopOnStep } from './stop-on-step.js';
 
 export { AudioModel, type AudioModelPatch, type AudioPlayState } from './model.js';
 
@@ -121,6 +122,7 @@ export const AudioFeature: StructFeature = {
       void part.player?.then((p) => p.dispose());
     };
   },
+  behaviors: [StopOnStep],
 };
 
 export { AudioFeature as Audio };

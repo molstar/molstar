@@ -295,3 +295,34 @@ describe('audio headless', () => {
     expect(snapshot(p)).toEqual({ src: undefined, state: 'idle', time: 0, duration: 0 });
   });
 });
+
+describe('audio.behavior.stop-on-step', () => {
+  async function story() {
+    const { port, players } = fakeMedia();
+    const p = await make(port);
+    for (const title of ['one', 'two']) await p.commands.run('snapshot.add', { title });
+    await p.api.audio.play({ src: `fixture:${Mp3}` });
+    return { p, players };
+  }
+
+  it('off by default: a step shown keeps the narration playing', async () => {
+    const { p } = await story();
+    expect(p.behaviors.enabled('audio.behavior.stop-on-step')).toBe(false);
+    await p.api.snapshot.apply({ key: 'two' });
+    await p.settle({ frames: false });
+    expect(snapshot(p).state).toBe('playing');
+  });
+
+  it('on: a step shown stops it, whichever path showed it', async () => {
+    const { p, players } = await story();
+    await p.behaviors.setEnabled('audio.behavior.stop-on-step', true);
+    await p.api.snapshot.apply({ key: 'two' });
+    await p.settle({ frames: false });
+    expect(snapshot(p)).toMatchObject({ state: 'idle', src: `fixture:${Mp3}` });
+    await p.api.audio.play({ src: `fixture:${Mp3}` });
+    await (p as StructPluginInternals).host.engine.managers.snapshot.applyKey('one');
+    await p.settle({ frames: false });
+    expect(snapshot(p).state).toBe('idle');
+    expect(players).toHaveLength(1);
+  });
+});

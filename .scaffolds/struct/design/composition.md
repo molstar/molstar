@@ -420,7 +420,7 @@ config item now its params. Each has a Configuration row in that design.
 | `focus.behavior.on-switch` | event `command`: an assembly, model or symmetry switch that changed something (its undo and redo too, by `history`) | `focus.set` with the cleared focus's target, re-resolved ("focus again") | none | off (the focus stays cleared: the model's) | scene-model.md |
 | `particles.behavior.tiles-follow-camera` | state `camera`, each view's, at most once a frame | `particles.stream-tiles` (transient, unrecorded) | none | on | views.md |
 | `look.behavior.background-follows-ui` | state `settings` (`uiTheme`) | `canvas.set-shown-background` (view: the color drawn over the look's own, never saved, no undo step) | `light`: white, `dark`: black | off | themes.md |
-| `snapshots.behavior.stop-audio-on-step` | event `snapshot`, `applied` | `audio.stop` | none | off | markdown.md |
+| `audio.behavior.stop-on-step` | event `snapshot`, `applied` (the snapshots feature's, once per step shown, whichever path showed it) | `audio.stop` while audio plays or loads | none | off | markdown.md |
 | `annotation.behavior.offer-on-load` | event `loaded`, origin `person` | `annotation.offer` | none | on | formats.md |
 | `core.behavior.keep-light` | event `history` (committed, undone, redone) | `session.keep-light` (`safe`, `view`: writes the restore slot only; the store debounces) | none | off; the app's `?restore` on | persistence.md |
 | `core.behavior.pointer-bindings` | gestures `*`: every surface, before the event | the table's command for the gesture, surface, modifiers and click mode | `table`: the interaction matrix | on | events.md |

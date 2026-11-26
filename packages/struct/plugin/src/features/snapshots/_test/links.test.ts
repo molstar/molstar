@@ -38,6 +38,9 @@ describe('readLink over the link table', () => {
     // the documented meaning: `action=highlight` (the default) lights on enter, and focuses on nothing
     expect(Object.keys(c('!query=x') as object)).toEqual(['enter', 'leave']);
     expect(c('!play-audio=a.mp3')).toEqual({ click: [{ id: 'audio.play', args: { src: 'a.mp3' } }] });
+    // a link encoded whole (a story's `encodeURIComponent`): read as the engine reads it
+    const url = 'https://example.org/a.mp3?x=1';
+    expect(c(encodeURIComponent(`!play-audio=${url}`))).toEqual({ click: [{ id: 'audio.play', args: { src: url } }] });
     expect(c('!toggle-audio')).toEqual({ click: [{ id: 'audio.toggle', args: {} }] });
     expect(c('!pause-audio')).toEqual({ click: [{ id: 'audio.pause', args: {} }] });
     expect(c('!stop-audio')).toEqual({ click: [{ id: 'audio.stop', args: {} }] });

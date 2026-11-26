@@ -27,7 +27,8 @@ export const MvsStoryNotes: Readonly<Record<MvsStoryId, { readonly name: string;
     motm1: {
       name: 'MotM 1',
       gaps: [
-        "gap: the story's audio narration has no player yet (the plugin has no `models.audio`; the snapshots' audio links are not played); its images are shown as links (`remoteImages` is off).",
+        "check: the narration's links (`play-audio`, `toggle-audio`, …) run `audio.*` as `link`: the audio is read through the policy and plays in the step card's footer bar (play/pause, time, stop), across steps.",
+        'gap: its images are shown as links (`remoteImages` is off).',
       ],
     },
     'animation-example': {
@@ -38,7 +39,9 @@ export const MvsStoryNotes: Readonly<Record<MvsStoryId, { readonly name: string;
     },
     'audio-example': {
       name: 'Audio',
-      gaps: ['gap: no audio player (the plugin has no `models.audio`): the steps show, the sound does not play.'],
+      gaps: [
+        "check: the step's audio links play through `models.audio` (the DOM media port); the bar in the step card's footer.",
+      ],
     },
     molql: { name: 'MolQL', gaps: [] },
   };

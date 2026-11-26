@@ -227,16 +227,17 @@ export function domMediaPort(): StructMediaPort {
 
 /**
  * The stories' read policy (`config.security`), the same for every origin (the host's own loads and what a MolViewSpec
- * file names): the schemes `fixture:` and `https:` only, `https:` of the listed hosts only, redirects refused (as the
- * tests' defaults: a listed host redirecting elsewhere is not followed). No `blob:` or `data:`: no story needs one. The
- * one place the Storybook reaches the network is the MolViewSpec stories (their hosts listed with them).
+ * file names): the schemes `fixture:`, `https:` and `data:` only, `https:` of the listed hosts only, redirects refused
+ * (as the tests' defaults: a listed host redirecting elsewhere is not followed). `data:` for a story's inline audio (the
+ * Audio story's narration), within the policy's `dataUrlMaxBytes`; no `blob:`. The one place the Storybook reaches the
+ * network is the MolViewSpec stories (their hosts listed with them).
  */
 export function storyPolicyDefaults(hosts: readonly string[] = []) {
   const base = testSecurityDefaults({ hosts });
   return Object.fromEntries(
     Object.entries(base).map(([origin, p]) => [
       origin,
-      { ...p, schemes: ['https:', 'fixture:'], redirect: 'error' } satisfies StructSecurityPolicy,
+      { ...p, schemes: ['https:', 'fixture:', 'data:'], redirect: 'error' } satisfies StructSecurityPolicy,
     ]),
   ) as unknown as typeof base;
 }
