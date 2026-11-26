@@ -287,18 +287,26 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
 
 The Focus group (`scene-focus.ts`, with the focus feature), the last root group, beside Measurements:
 
-- **Present** while the current structures offer something to focus or something is focused. Its facts: what is focused,
-  else "nothing focused".
-- **The offers**: the current structures' ligands (by name, a MolScript residue-name query) and polymer chains (by
-  address), from the structures' facts; a click runs `focus.set` on it; the first few and Show all, as any long list.
-  Why these: the earlier viewer's focus menu offered the same (entities' chains, ligands).
-- **The focused row** first: named by the offer that focused it, else the target printed, else its residue count; its
+- **Present** while structures are loaded or something is focused; **closed** until opened, open by itself while
+  something is focused. Its facts: what is focused, else "nothing focused". Why closed: closed, nothing is read (no
+  entries, no facts), so a structure of thousands of ligands costs nothing until the person asks.
+- **The offers**, read when the group opens (a Loading row meanwhile), once per structure version: v5's focus entries
+  (`focus.entries`: a ligand per residue instance, `HEM 201 | B`; a branched entity per residue; a BIRD molecule per
+  chain; an entity of one entry named first), then the polymer chains (from the facts). With several current structures
+  each row's facts start with the structure's name (`1cbs · …`). The first few and Show all; the tree draws only the
+  rows in view (virtualized), Show all or not. A click runs `focus.set`; Shift-click (and the row's menu's Add to the
+  focus) runs it with `add` (v5's shift-click: a union in the focused structure).
+- **Recent**: the focus history but the current one (`plugin.models.focus.history`), newest first, a click Focus again
+  (`focus.again { index }`); one in a structure now gone is not shown.
+- **The focused row** first: named by the row that focused it (kept while that target is focused or recent; a focus of
+  the same target from elsewhere names itself), else the target printed, else its residue count, never a throw; its
   facts the surroundings' radius. A click picks it (its options in the inspector) and frames the camera on it again
   (`camera.frame` of the live focus); Keep this view (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its
-  menu with Frame again. Nothing focused any more unpicks it.
+  menu with Frame again and, with a view, Unfocus and reset the camera (v5's Reset: `focus.clear`, `camera.reset`).
+  Nothing focused any more unpicks it.
 - **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header; the focus's options as the one
   form, from `focus.set`'s own params (surroundings in Å, showInteractions, dimRest, frame), each change a `focus.set`
-  of the same target with the other options kept.
+  of the same target with the other options kept; the camera stays (plugin › Focus), Frame again frames.
 - The Selection panel's Focus section stays the action on the selection (Focus, Keep this view) and opens Scene for the
   options.
 

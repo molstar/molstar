@@ -91,3 +91,27 @@ export function crowdedCif(n: number) {
   }
   return `${lines.join('\n')}\n`;
 }
+
+/** An mmCIF of a one-residue polymer and `n` copies of one ligand, each in its own chain (a crowded binding site). */
+export function ligandsCif(n: number) {
+  const lines = [
+    'data_LIGANDS',
+    '_entry.id LIGANDS',
+    'loop_',
+    '_entity.id',
+    '_entity.type',
+    '_entity.pdbx_description',
+    "1 polymer 'protein'",
+    "2 non-polymer 'HEME'",
+    'loop_',
+    ...['group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_comp_id', 'label_asym_id', 'label_entity_id']
+      .concat(['label_seq_id', 'Cartn_x', 'Cartn_y', 'Cartn_z', 'auth_asym_id', 'auth_seq_id', 'pdbx_PDB_model_num'])
+      .map((c) => `_atom_site.${c}`),
+    'ATOM 1 C CA ALA A 1 1 0.0 0.0 0.0 A 1 1',
+  ];
+  for (let i = 0; i < n; i++) {
+    const chain = `L${i}`;
+    lines.push(`HETATM ${i + 2} FE FE HEM ${chain} 2 . ${i % 50}.0 ${Math.floor(i / 50)}.0 5.0 ${chain} ${i + 1} 1`);
+  }
+  return `${lines.join('\n')}\n`;
+}

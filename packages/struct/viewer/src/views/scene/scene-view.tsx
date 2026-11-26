@@ -129,8 +129,8 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
       ) : null}
       {row.type === 'focus' && row.focus === 'current'
         ? model
-            .focusActions()
-            .filter((a) => a.id !== 'frame')
+            .focus!.actions()
+            .filter((a) => a.id !== 'frame' && a.id !== 'reset')
             .map((a) => (
               <Button
                 variant="ghost"
@@ -202,7 +202,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       expanded={model.expanded}
       onToggle={(r, open) => model.setOpen(r, open)}
       selected={model.picked}
-      onPick={(r) => model.pick(r)}
+      onPick={(r, e) => model.pick(r, e.shiftKey)}
       onActivate={(r) => model.activate(r)}
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"
@@ -668,7 +668,7 @@ function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: S
             description="Focus"
             trailing={
               <>
-                {props.tree.focusActions().map((a) => (
+                {props.tree.focus!.actions().map((a) => (
                   <Button
                     variant="ghost"
                     size="xs"

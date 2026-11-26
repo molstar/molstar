@@ -1992,9 +1992,10 @@ over the same translation.
   `null`, sent from inside the side's `onHover` call); a selection equal (`locationsEqual`) to the one last set from the
   side is not sent; a jump made while a message from the side is applied (its selection's reveal, its focus) is not
   sent, also when the side applies it from inside a state flush and the jump is told after the apply returns (the jump
-  count it left is skipped): why, a focus of a ligand and a chain came back as the chain alone. So a host keeps Seq\*'s highlight apart from its own hover: a `highlight(null)` arriving while it reports its
-  own hover clears what Seq\* lit earlier, never the side's hover. Of the jumps, only those naming a Location go out
-  (`focus`, `reveal`, and back and forward over them); `fit`, `zoom` and `move` name none.
+  count it left is skipped): why, a focus of a ligand and a chain came back as the chain alone. So a host keeps Seq\*'s
+  highlight apart from its own hover: a `highlight(null)` arriving while it reports its own hover clears what Seq\* lit
+  earlier, never the side's hover. Of the jumps, only those naming a Location go out (`focus`, `reveal`, and back and
+  forward over them); `fit`, `zoom` and `move` name none.
 - **The model** translated against is the spec's static model with the store's current overlay
   (`StoreModel.currentOverlay`; an empty one before the first frame reads as the model alone, core's Structures).
 - **Clearing**: the disposer, the side's `signal` or the viewer retiring (`retiredSignal`) ends the link once: its

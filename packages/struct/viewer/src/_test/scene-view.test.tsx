@@ -506,17 +506,20 @@ describe('Scene', () => {
     }
   });
 
-  it('F-FOCUS: the Focus group: an offer focuses, the focused row with Keep this view and Unfocus, its options in the inspector', async () => {
+  it('F-FOCUS: the Focus group: opened, an entry focuses, the focused row with Keep this view and Unfocus, its options in the inspector', async () => {
     await open();
     const focusKey = (k: string) =>
       scene().querySelector(`[data-scene-key="${k}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
-    expect(row(/^Focus/)).toBeDefined();
-    const rea = rows().find((r) => rowText(r).startsWith('REA'))!;
+    // closed until opened: its entries read then
+    expect(rows().some((r) => rowText(r).startsWith('RETINOIC ACID'))).toBe(false);
+    await click(row(/^Focus/).querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    const rea = rows().find((r) => rowText(r).startsWith('RETINOIC ACID: REA'))!;
     await click(rea);
     expect(ran.filter((x) => x.id === 'focus.set').at(-1)).toBeDefined();
     const focused = focusKey('focus:current');
     expect(focused).toBeDefined();
-    expect(rowText(focused)).toMatch(/^REA/);
+    expect(rowText(focused)).toMatch(/^RETINOIC ACID: REA/);
     expect(button(focused, 'Keep this view')).toBeDefined();
     expect(button(focused, 'Unfocus')).toBeDefined();
     // picked: its options in the inspector, the radius among them
