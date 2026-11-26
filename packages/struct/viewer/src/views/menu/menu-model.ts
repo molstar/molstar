@@ -50,7 +50,10 @@ export interface MenuOpened {
   readonly anchor?: Element;
 }
 
-/** What to open the menu at: a group (a family's button), a command with values (a row's menu), or the text. */
+/**
+ * What to open the menu at: a group (a family's button; `values` then start every sentence opened from it where its
+ * params take them: the family's target), a command with values (a row's menu), or the text.
+ */
 export interface MenuRequest {
   readonly group?: string;
   readonly command?: string;
@@ -66,6 +69,9 @@ export class CommandMenuModel {
   readonly #menu: StructMenu<CommandFormView>;
   readonly placement: 'centred' | 'anchored';
   readonly #places: Readonly<Record<string, MenuPlace>>;
+  /** Values every sentence opened from this menu starts with, where its params take them (a family's target). */
+  #values: Readonly<Record<string, unknown>> | undefined;
+  readonly #activeSub: { unsubscribe(): void };
 
   constructor(
     readonly plugin: StructPlugin,
@@ -79,6 +85,13 @@ export class CommandMenuModel {
     });
     this.placement = spec.placement ?? 'centred';
     this.#places = spec.places ?? DefaultMenuPlaces;
+    // a sentence opened from a menu opened with values (a family's target) starts with them, where it has those params
+    this.#activeSub = plugin.commands.active.subscribe((inv) => {
+      const values = this.#values;
+      if (!inv || !values || !this.#opened.value) return;
+      for (const [k, v] of Object.entries(values))
+        if (k in inv.params && inv.state.value.values[k] === undefined) inv.set(k, v, { stay: true });
+    });
   }
 
   /** Open: where; closed: none. */
@@ -132,6 +145,7 @@ export class CommandMenuModel {
     }
     const group = request.group !== undefined && this.#shown(request.group) ? request.group : undefined;
     this.commands.close();
+    this.#values = request.values;
     this.#opened.set({
       direct: false,
       ...(group !== undefined ? { group } : {}),
@@ -144,6 +158,7 @@ export class CommandMenuModel {
   /** Closes it (an open sentence too). */
   close(): void {
     if (!this.#opened.value) return;
+    this.#values = undefined;
     this.commands.close();
     this.#opened.set(undefined);
   }
@@ -155,6 +170,7 @@ export class CommandMenuModel {
   }
 
   dispose(): void {
+    this.#activeSub.unsubscribe();
     this.close();
     this.#menu.dispose();
   }

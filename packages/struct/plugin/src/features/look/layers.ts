@@ -384,6 +384,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const color: StructCommand<{ target: TargetInput; color: string | number }, { ref: Ref }> = {
     id: 'representation.color',
+    group: 'styles',
     needs: ['loaded-structure'],
     title: 'Color',
     category: 'Representation',
@@ -397,6 +398,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     { ref: Ref }
   > = {
     id: 'representation.add-layer',
+    group: 'styles',
     needs: ['loaded-structure'],
     title: 'Add style layer',
     category: 'Representation',

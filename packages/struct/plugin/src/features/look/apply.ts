@@ -325,6 +325,7 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
     { nodes: readonly Ref[] }
   > = {
     id: 'structure.apply-preset',
+    group: 'preset',
     needs: ['loaded-structure'],
     title: 'Apply preset',
     category: 'Structure',
@@ -381,6 +382,7 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
 
   const saveCurrent: StructCommand<{ target: TargetInput; title: string }, { id: string }> = {
     id: 'preset.save-current',
+    group: 'preset',
     needs: ['loaded-structure'],
     title: 'Save look as preset',
     category: 'Preset',
@@ -437,6 +439,7 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
 
   const removeSaved: StructCommand<{ id: string }> = {
     id: 'preset.remove-saved',
+    group: 'preset',
     title: 'Remove saved preset',
     category: 'Preset',
     effect: 'view',

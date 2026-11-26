@@ -286,11 +286,11 @@ function ComponentOptions(props: { ctx: StructViewContext; anchor: HTMLElement; 
 function SceneToolbar(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   const { model, ctx } = props;
   const options = new State<HTMLElement | undefined>(undefined);
-  // the command menu at a family's group (MENU's `view.open` of the menu with its group)
-  // the picked structure, or all when none is picked (viewer › Scene › Toolbar)
+  // the command menu at a family's group (`view.open-commands`, viewer › Command menu), its sentences on the picked
+  // structure, or all when none is picked (viewer › Scene › Toolbar)
   const menu = (group: string) => {
     const target = model.familyTarget();
-    void ctx.viewer.run('view.open', { view: 'commands', context: target ? { group, target } : { group } });
+    void ctx.viewer.run('view.open-commands', target ? { group, values: { target } } : { group });
   };
   return (
     <>

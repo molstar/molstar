@@ -117,7 +117,8 @@ only (the view measured 42 kB minified).
 - **Centred over the stage wherever it is opened from** (F-CMD-1, `viewerSpec.menu.placement`: `centred`; `anchored`
   opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, its key as caption),
   mod+K (`view.open-commands`, effect `view`: a key, the rail and a host open it the same way; no args toggles it), a
-  family's button at its group (`viewer.menu.open({ group })`: Preset, Styles), a row's menu on one command
+  family's button at its group (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence
+  opened from that menu where its params take them, the family's target), a row's menu on one command
   (`open({ command, values })`: its sentence is the menu, Esc closes it, EC-7). Why the stage: the canvas stays live for
   previews, and a menu anchored to its button ends up too small.
 - **The plugin's menu model** (`createStructMenu`, plugin › Commands › Menu), made with the viewer and released with it:
@@ -236,12 +237,12 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
 
 ### Toolbar
 
-Preset and Styles run `view.open { view: 'commands', context: { group, target? } }` (`preset`, `styles`): the command
-menu at its group, for the picked node's structure (`@<structure>`), or all when none is picked; the menu lane's to
-open. Component options (F-LOOK-1) is the look's params (`LookParams`) as the one form in a popover under the toolbar,
-read by `look.get` and again after any other run while open (an undo), each change one `look.set` with its key. Why
-`LookParams` is exported rather than `look.set` taking a group: a group param fills the keys left out with their
-defaults (the manager's `mergeArgs`), and `look.set` changes only the keys it is given.
+Preset and Styles run `view.open-commands { group, values: { target? } }` (`preset`, `styles`, the look's groups): the
+command menu at its group (Command menu), each sentence opened from it on the picked node's structure (`@<structure>`),
+or all when none is picked. Component options (F-LOOK-1) is the look's params (`LookParams`) as the one form in a
+popover under the toolbar, read by `look.get` and again after any other run while open (an undo), each change one
+`look.set` with its key. Why `LookParams` is exported rather than `look.set` taking a group: a group param fills the
+keys left out with their defaults (the manager's `mergeArgs`), and `look.set` changes only the keys it is given.
 
 ### Inspector
 
