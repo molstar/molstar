@@ -54,13 +54,11 @@ export type {
   StructMediaSource,
   StructMediaState,
 } from './engine/ports.js';
-export type { AudioModel, AudioPlayState } from './features/audio/index.js';
 export type { PendingWork, SettleOptions, SettleResult } from './engine/settle.js';
 export { createStructPlugin, type StructPlugin, type StructPluginOptions, type StructView } from './plugin.js';
 export { StructCodeCatalog } from './reporting/codes.js';
 export { type CodedError, codedError, isCodedError, type StructCode } from './reporting/errors.js';
 export type { LogAction, LogContext, StructIssue, StructLogEntry } from './reporting/log.js';
-export type { FocusOptions, StructFocusModel } from './features/focus/index.js';
 export type {
   CanvasEvent,
   ClickEvent,
@@ -176,8 +174,6 @@ export {
   type AssetManagerProvider,
   type AssetReadSeam,
   bytesFileSink,
-  type ManualClock,
-  manualClock,
   memoryStorage,
   type StructClock,
   type StructFile,
@@ -185,6 +181,6 @@ export {
   type StructStorage,
 } from './engine/ports.js';
 export type { LoadAction, LoadEvent, LoadResult, StructFormat } from './load/types.js';
+export type { HostSecurityDefaults, StructSecurityPolicy } from './security/policy.js';
+export type { ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './features/export/plan.js';
 export type { LinkCommand } from './features/snapshots/links.js';
-export type { SnapshotEvent } from './features/snapshots/index.js';
-export type { LoadSvsArgs, StructSequenceModel } from './features/sequence/index.js';

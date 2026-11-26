@@ -35,7 +35,6 @@ import { Mvs } from './features/mvs/index.js';
 import { Sequence } from './features/sequence/index.js';
 // the tools' features (shapes, clipping, move, superposition, the state tree)
 import { Clipping } from './features/clipping/index.js';
-import { Move } from './features/move/index.js';
 import { Shape } from './features/shape/index.js';
 import { StateTree } from './features/state-tree/index.js';
 import { Superposition } from './features/superposition/index.js';
@@ -82,21 +81,3 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
     extensions: [],
   };
 }
-
-// what `@molstar/struct-plugin/default` (`default.ts`) re-exports
-export { Audio, Camera, Canvas, Component, Core, Data, DataLoads, Export, Focus, Hover, Keys, Look, Measurement, Mvs };
-export {
-  QueryLanguages,
-  Representation,
-  Scene,
-  Security,
-  Selection,
-  Sequence,
-  Session,
-  Settings,
-  Snapshots,
-  Structure,
-};
-// Move is opt-in (F-MOVE-1): a host adds it beside Shape
-export { Clipping, Move, Shape, StateTree, Superposition };
-export { Particles, Trajectory, Volume };

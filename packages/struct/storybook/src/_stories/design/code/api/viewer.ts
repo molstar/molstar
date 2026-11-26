@@ -11,7 +11,6 @@
 // the extensions design, the interaction design and the formats design (theirs).
 
 import type { MarkdownHost } from '@molstar/ui/components/markdown/markdown';
-import type { ImageSizePreset } from '@molstar/struct-plugin/features/export/plan';
 import type {
   EditorContribution,
   LazyStructViewerExtension,
@@ -20,6 +19,7 @@ import type {
 } from './extensions.js';
 import type {
   CanvasHost,
+  ImageSizePreset,
   Ref,
   StructOrigin,
   StructPlugin,

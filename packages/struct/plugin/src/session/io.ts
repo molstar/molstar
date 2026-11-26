@@ -6,8 +6,8 @@
 
 // The session's reading and writing (plugin › Session): what `session.save` and `session.open` load when they run
 // (the language, the codecs, patches and the archive), apart from the feature so a plugin that never saves carries
-// none of it. `@molstar/struct-plugin/session/io`: `readSession`, `saveSession`, `openSession`, `sessionCodecs`,
-// `translateV5`.
+// none of it: `readSession`, `saveSession`, `openSession`. A host's converter takes `sessionCodecs` and `translateV5`
+// from `@molstar/struct-plugin/session-io`.
 
 import { fromJson } from '@molstar/core/repr/codecs/json';
 import { MsgPackCodec } from '@molstar/core/repr/codecs/msgpack';

@@ -8,38 +8,44 @@
 // optional ones only here. Apart from the root so a host that composes the minimal spec never reaches the optional
 // features and the code their lazy chunks share (plugin › Composition, Built-in features).
 
-export {
-  Audio,
-  Camera,
-  Canvas,
-  Clipping,
-  Component,
-  Core,
-  Data,
-  DataLoads,
-  DefaultStructPluginSpec,
-  Export,
-  Focus,
-  Hover,
-  Keys,
-  Look,
-  Measurement,
-  Move,
-  Mvs,
-  Particles,
-  QueryLanguages,
-  Representation,
-  Scene,
-  Security,
-  Selection,
-  Sequence,
-  Session,
-  Settings,
-  Shape,
-  Snapshots,
-  StateTree,
-  Structure,
-  Superposition,
-  Trajectory,
-  Volume,
-} from './spec-default.js';
+export { DefaultStructPluginSpec } from './spec-default.js';
+export { Audio } from './features/audio/index.js';
+export { Camera } from './features/camera/index.js';
+export { Canvas } from './features/canvas/index.js';
+export { Clipping } from './features/clipping/index.js';
+export { Component } from './features/component/index.js';
+export { Core } from './features/core/index.js';
+export { DataLoads } from './features/data-loads/index.js';
+export { Data } from './features/data/index.js';
+export { Export } from './features/export/index.js';
+export { Focus } from './features/focus/index.js';
+export { Hover } from './features/hover/index.js';
+export { Keys } from './features/keys/index.js';
+export { Look } from './features/look/index.js';
+export { Measurement } from './features/measurement/index.js';
+// Move is opt-in (F-MOVE-1): not in the default list, a host adds it beside Shape
+export { Move } from './features/move/index.js';
+export { Mvs } from './features/mvs/index.js';
+export { Particles } from './features/particles/index.js';
+export { Representation } from './features/representation/index.js';
+export { Scene } from './features/scene/index.js';
+export { Security } from './features/security/index.js';
+export { Selection } from './features/selection/index.js';
+export { Sequence } from './features/sequence/index.js';
+export { Settings } from './features/settings/index.js';
+export { Shape } from './features/shape/index.js';
+export { Snapshots } from './features/snapshots/index.js';
+export { StateTree } from './features/state-tree/index.js';
+export { Structure } from './features/structure/index.js';
+export { Superposition } from './features/superposition/index.js';
+export { Trajectory } from './features/trajectory/index.js';
+export { Volume } from './features/volume/index.js';
+export { QueryLanguages } from './selection/languages.js';
+export { Session } from './session/index.js';
+// the optional features' types, apart from the root: their `declare module` rows promise models and commands a
+// minimal plugin lacks
+export type { AudioModel, AudioPlayState } from './features/audio/index.js';
+export type { FocusOptions, StructFocusModel } from './features/focus/index.js';
+export type { LoadSvsArgs, StructSequenceModel } from './features/sequence/index.js';
+export type { SnapshotEvent, SnapshotStep } from './features/snapshots/index.js';
+export { type LinkContext, type LinkReading, readLink } from './features/snapshots/links.js';
