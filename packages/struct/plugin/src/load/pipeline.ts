@@ -30,6 +30,7 @@ import { securityPartOf } from '../features/security/index.js';
 import { redactLocation, redactText } from '../security/text.js';
 import { cellRefs, madeSince } from './made.js';
 import type { FormatRegistry } from './registry.js';
+import type { ExtensionsPort } from '../extensions/types.js';
 import type {
   LoadFile,
   LoadResult,
@@ -54,6 +55,8 @@ export interface LoadContext {
    * `loaded`, so the load's leaves them out of its own.
    */
   readonly announced: Set<Ref>;
+  /** The extension host: a file of a lazy owner's format loads that owner first (EC-54). */
+  readonly extensions?: Pick<ExtensionsPort, 'load'>;
 }
 
 /** A source, one of three (EC-244). */
@@ -217,14 +220,35 @@ function bytesOf(cell: StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.
   return data as string | Uint8Array;
 }
 
+/**
+ * A lazy owner's format: the owner loaded first (the extension host, EC-54, F-LOAD-10), the format read again; its
+ * failure is the load's. Any other format as it is.
+ */
+export async function loadedFormat(ctx: LoadContext, format: RegisteredFormat): Promise<RegisteredFormat> {
+  if (format.state !== 'lazy' || !ctx.extensions) return format;
+  const r = await ctx.extensions.load(format.owner);
+  if (!r.ok) {
+    const code = 'struct.data.lazy-format';
+    const message = codeMessage(code, { format: format.label, owner: format.owner, why: r.message });
+    throw codedError(code, message, r.message, undefined, { format: format.id, owner: format.owner, cause: r.code });
+  }
+  return ctx.formats.get(format.id) ?? format;
+}
+
 /** The engine reader of a registered format, or why there is none (a lazy owner's: the extension host, EC-54). */
 export function readerOf(ctx: LoadContext, format: RegisteredFormat): DataFormatProvider {
   if (format.state === 'lazy') {
     const code = 'struct.data.lazy-format';
-    throw codedError(code, codeMessage(code, { format: format.label, owner: format.owner }), undefined, undefined, {
-      format: format.id,
-      owner: format.owner,
-    });
+    throw codedError(
+      code,
+      codeMessage(code, { format: format.label, owner: format.owner, why: 'not loaded' }),
+      undefined,
+      undefined,
+      {
+        format: format.id,
+        owner: format.owner,
+      },
+    );
   }
   if (!ctx.engine.dataFormats.has(format.id)) throw ctx.formats.unknown(`format "${format.id}"`);
   return ctx.engine.dataFormats.get(format.id)!;
@@ -367,6 +391,7 @@ export async function loadSource(
   const before = cellRefs(ctx.engine);
   const data = await dataCell(ctx, source, format, options.label);
   if (!format) format = ctx.formats.detect({ head: headOf(data) });
+  format = await loadedFormat(ctx, format);
   if (commandOf(ctx, format)) {
     // sniffed as a format another command opens: its bytes go there, the cell read for it goes
     const bytes = bytesOf(data);
@@ -449,6 +474,7 @@ async function trajectoryPart(ctx: LoadContext, part: TrajectorySource) {
   }
   const data = await dataCell(ctx, source, format, undefined);
   format ??= ctx.formats.detect({ head: headOf(data) });
+  format = await loadedFormat(ctx, format);
   return {
     format,
     parsed: (await readerOf(ctx, format).parse(ctx.engine, data)) as Record<string, StateObjectSelector>,

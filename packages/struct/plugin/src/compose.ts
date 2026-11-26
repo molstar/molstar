@@ -139,24 +139,37 @@ function composeBehaviors(parts: readonly Part[], overrides: Readonly<Record<str
     }
     for (const b of p.behaviors ?? []) {
       own(b.id, p.id);
-      const o = overrides[b.id];
-      if (o === null) continue;
-      if (o && typeof (o as StructBehavior).register === 'function') {
-        // a replacement keeps the id and the params (their names): other params are another behavior
-        const r = o as StructBehavior<any>;
-        const names = (x: StructBehavior<any>) => Object.keys(x.params).sort().join(', ');
-        const problem =
-          r.id !== b.id
-            ? `a replacement keeps the id (it has "${r.id}")`
-            : names(r) !== names(b)
-              ? `a replacement keeps the params (${names(b) || 'none'}; it has ${names(r) || 'none'})`
-              : undefined;
-        if (problem) fail('struct.compose.invalid-options', { id: b.id, problem }, { id: b.id });
-        out.push({ behavior: r, owner: p.id, patch: {} });
-      } else out.push({ behavior: b, owner: p.id, patch: (o ?? {}) as BehaviorLayer });
+      const composed = overriddenBehavior(b, p.id, overrides[b.id]);
+      if (composed) out.push(composed);
     }
   }
   for (const id of Object.keys(overrides))
     if (BehaviorPart.test(id) && !owners.has(id)) fail('struct.compose.unknown-override', { id }, { id });
   return out;
+}
+
+/**
+ * One behavior with its override (plugin › Behaviors › Composed): `null` leaves it out, a behavior replaces it (the same
+ * id and params' names), an object patches its defaults. A lazy part's apply when it loads (plugin › Extensions › Lazy).
+ */
+export function overriddenBehavior(
+  b: StructBehavior<any>,
+  owner: string,
+  o: null | object | undefined,
+): ComposedBehavior | undefined {
+  if (o === null) return undefined;
+  if (o && typeof (o as StructBehavior).register === 'function') {
+    // a replacement keeps the id and the params (their names): other params are another behavior
+    const r = o as StructBehavior<any>;
+    const names = (x: StructBehavior<any>) => Object.keys(x.params).sort().join(', ');
+    const problem =
+      r.id !== b.id
+        ? `a replacement keeps the id (it has "${r.id}")`
+        : names(r) !== names(b)
+          ? `a replacement keeps the params (${names(b) || 'none'}; it has ${names(r) || 'none'})`
+          : undefined;
+    if (problem) fail('struct.compose.invalid-options', { id: b.id, problem }, { id: b.id });
+    return { behavior: r, owner, patch: {} };
+  }
+  return { behavior: b, owner, patch: (o ?? {}) as BehaviorLayer };
 }

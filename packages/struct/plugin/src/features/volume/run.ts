@@ -29,6 +29,7 @@ import {
   type LoadContext,
   loadedUrl,
   nameOf,
+  loadedFormat,
   readerOf,
   type Source,
 } from '../../load/pipeline.js';
@@ -198,6 +199,8 @@ export async function loadVolume(
           })
         : await dataCell(lc, source, format, label);
     format ??= formats.detect({ head: headOf(data) });
+    // a lazy owner's volume format: its owner loads first (EC-54)
+    format = await loadedFormat(lc, format);
     if (format.category !== 'volume') {
       const code = 'struct.volume.not-a-volume';
       throw codedError(code, codeMessage(code, { label: `'${label}'`, format: format.label }));

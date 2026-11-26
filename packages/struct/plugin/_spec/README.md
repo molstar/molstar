@@ -8,10 +8,10 @@ for how. Every section a design names has its heading here; a section its area h
 
 - **One object, `StructPlugin`** (`createStructPlugin`, `src/plugin.ts`): `spec`, `config`, `commands`, `api`,
   `behaviors` (plugin › Behaviors), `models`, `issues`, `settle`, `views`, `attachCanvas`, `detachCanvas`, `dispose`;
-  the areas add theirs (`events`, `targets`, `on`, `runTask`). A `StructView` is its `id`, `size`, `camera` (plugin ›
-  Canvas › Camera), `canvas` (its look) and `image()` (plugin › Canvas › Image). Nothing public returns or accepts the
-  engine, a cell, an rxjs observable or an immutable.js value; the implementation's internals (`host`, `runner`, `log`)
-  are the plugin's own modules' and its tests'.
+  the areas add theirs (`events`, `targets`, `on`, `runTask`, `extensions`: plugin › Extensions). A `StructView` is its
+  `id`, `size`, `camera` (plugin › Canvas › Camera), `canvas` (its look) and `image()` (plugin › Canvas › Image).
+  Nothing public returns or accepts the engine, a cell, an rxjs observable or an immutable.js value; the
+  implementation's internals (`host`, `runner`, `log`) are the plugin's own modules' and its tests'.
 - **Entries**: `@molstar/struct-plugin` (the public surface, `src/index.ts`), `@molstar/struct-plugin/testing` (Node:
   `testStructPlugin`, `fixtureAssets`, `manualClock`), `@molstar/struct-plugin/engine/canvas-host`
   (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never resolves the native modules).
@@ -210,9 +210,9 @@ The rest (the background following the UI, audio, annotations) register with the
 - **Creation** (`createStructPlugin(spec, options)`): the config patched over the defaults; the spec checked
   (Composition › Parts); the engine host made (plugin › Engine; `options.assets`, `clock`, `readSeam`); the runner, the
   history and the manager (its `groupHooks` the runner's); each feature's `models`, then every feature's `commands`
-  (overridden, adapted, registered at once), its `groups`, then each feature's `init` (awaited: it may be async), all in
-  the composed order; then the composed behaviors (plugin › Behaviors › Composed); then it resolves. No canvas until
-  `attachCanvas`.
+  (overridden, adapted, registered at once), its `groups`, then the lazy parts' stubs and the eager extensions' engine
+  hooks (plugin › Extensions), then each feature's `init` (awaited: it may be async), all in the composed order; then
+  the composed behaviors (plugin › Behaviors › Composed); then it resolves. No canvas until `attachCanvas`.
 - **All or nothing** (EC-241): a throw in a feature's `models`, `commands` or `init` disposes what was made, in reverse,
   and rejects with `struct.compose.feature-failed` (`data.id` the feature, `detail` its message); a coded composition
   error passes as it is.
@@ -771,7 +771,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.behavior.listener-threw`         | issue     | A listener of {kind} threw: {message}                                   | a host's listener threw: the others still hear it                                                                              |
 | `struct.data.source`                     | invalid   | One source: {problem}                                                   | a load with no source or two (EC-244): the field names the one at fault                                                        |
 | `struct.data.unknown-format`             | failed    | No reader for {what}: the known formats are {formats}                   | a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55)                       |
-| `struct.data.lazy-format`                | failed    | {format} is read by "{owner}", which is not loaded yet                  | a file of a lazy part's format before the extension host loads it (EC-54)                                                      |
+| `struct.data.lazy-format`                | failed    | {format} is read by "{owner}", which could not load: {why}              | a file of a lazy part's format whose owner the extension host could not load (EC-54, EC-220)                                   |
 | `struct.data.unknown-source`             | invalid   | No database "{source}": {known}                                         | `data.load-entry` with a source `config.data.entries` lacks (`field: source`)                                                  |
 | `struct.data.no-hierarchy`               | failed    | No hierarchy preset "{id}": {ids}                                       | a structure load naming a hierarchy preset the loads do not build                                                              |
 | `struct.data.not-a-model`                | failed    | {format} is not a model or a topology                                   | `data.load-trajectory` whose model's format reads neither                                                                      |
@@ -824,6 +824,15 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.keys.invalid`                    | issue     | Keys skipped, not keys: {keys}                                          | a keys table entry that reads as no key                                                                                        |
 | `struct.task.aborted`                    | aborted   | The task "{label}" was cancelled                                        | `plugin.runTask` aborted: its promise rejects, never logged                                                                    |
 | `struct.task.failed`                     | issue     | The task "{label}" failed: {message}                                    | `plugin.runTask`'s work threw: logged, its promise rejects                                                                     |
+| `struct.extension.failed`                | failed    | "{id}" could not load: {message}                                        | a lazy part's load or a mount threw; what it registered is undone, the stub stays, a later use retries (EC-220)                |
+| `struct.extension.stale`                 | failed    | A newer version is available: reload ("{id}" could not load)            | a lazy part's chunk is gone (a deploy since the page loaded) (EC-220)                                                          |
+| `struct.extension.stub-mismatch`         | failed    | "{id}" does not match its stub: {problem}                               | a lazy part loaded with a command, behavior, format, prefix or session kind its stub does not declare (EC-220)                 |
+| `struct.extension.not-applied`           | issue     | "{id}" brings parts applied only at creation, left out: {parts}         | a lazy or mounted extension with settings, labels, presets or load actions (a warning)                                         |
+| `struct.place.when-threw`                | issue     | The place entry "{id}" is left out: its `when` failed: {message}        | a place entry's `when` threw: left out, said once (a warning)                                                                  |
+| `struct.extension.duplicate-format`      | error     | The format "{name}" is read by "{a}" and "{b}"                          | a mount: a format id another part reads                                                                                        |
+| `struct.extension.unknown`               | failed    | No extension "{id}"                                                     | `plugin.extensions.load` of an id nothing composed or mounted                                                                  |
+| `struct.extension.unmounted`             | failed    | "{id}" was removed while it loaded                                      | a lazy part unmounted while its load was in flight: what the load did is undone                                                |
+| `struct.extension.in-use`                | failed    | "{id}" is needed by "{by}": remove that first                           | the removal of a mounted extension another mounted one depends on                                                              |
 
 ## Errors
 
@@ -1519,7 +1528,8 @@ change (a feature's `init`, a runtime).
 - **A format another command opens** (`StructFormat.command`: `session.open`, `data.load-mvs`) goes to that command with
   its source, in the load's group. A map goes to `data.load-volume` when the volume feature is composed (plugin ›
   Volumes); a particle list's read params are the load's `params` (plugin › Particles).
-- **A lazy owner's format** fails `struct.data.lazy-format` naming the owner until the extension host loads it (EC-54).
+- **A lazy owner's format** loads its owner first, then the file (F-LOAD-10, EC-54); an owner that cannot load fails the
+  file `struct.data.lazy-format` naming the owner and why, nothing made; a later file retries.
 
 ### MolViewSpec
 
@@ -1792,8 +1802,14 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 
 ### Extensions
 
-A feature's `session` (`FeatureSession`): `transformers`, `kinds`, `translate` (v5 translators by v5 id). Built-in
-features only for now; extensions' parts join with the extension host.
+A feature's `session` (`FeatureSession`): `transformers`, `kinds`, `translate` (v5 translators by v5 id). The built-in
+features' are read at creation; an extension's (eager, loaded or mounted) join while it is active
+(`SessionContributions`), and the language is built again when they change. Opening checks the tree's bounds, its step
+count and its version first (a refused session loads nothing), then reads its kinds: a kind a lazy stub declares
+(`stub.session.kinds`) loads its owner before the tree is checked (EC-140); a v5 file's transformer ids that a stub
+declares (`stub.session.v5`) load it before the file is translated, with its translators (EC-160). An owner that fails
+to load leaves its nodes placeholders (its failure in the log); a kind with no owner is a placeholder
+(`struct.session.unknown-kind`).
 
 ### MolViewSpec
 
@@ -2114,8 +2130,106 @@ opening a session never changes a preference.
 
 ## Extensions
 
-_EXTHOST writes this section._
+The extension host (`src/extensions/`): an extension is a feature from another package (plugin › Composition), eager or
+lazy, composed at creation or mounted at run time. `plugin.extensions` lists each (`ExtensionInfo`: id, title, `lazy`,
+`mounted`, `state` `stub` | `loading` | `loaded` | `failed`, the last failure), loads a lazy one (`load(id)`, what first
+use and Retry run; never throws: `{ ok }` or `{ ok: false, code, message }`, `code` a catalog code; an id unknown:
+`struct.extension.unknown`) and mounts one (`mount`). Built features reach it through `StructFeatureContext.extensions`
+(a lazy owner's `load`, the session part: none until the host loads). The host's code is its own chunk: loaded at
+creation only when the composition has a lazy part or an eager extension with a hook or a session part, else at the
+first `mount`. Why: a composition without extensions carries only the stub check and the facade.
+
+- **An extension's context is the narrow one** (`StructExtensionContext`): no engine, no guards, no checkpoint levels;
+  its behaviors' owner is its id. A lazy built-in (a stub in `features`) gets the built-in's context when it loads.
+- **What is applied at run time** (a lazy load, a mount): `engine`, `engineHook`, `models` (`models.ext[id]`),
+  `commands` (its overrides applied), its menu part (`groups`, `menu`), `init`, `behaviors` (their overrides applied),
+  `formats`, `session`. `settings`, `labels`, `presets` and `loadActions` are read once at creation: an extension
+  bringing them later is told so once (`struct.extension.not-applied`, a warning) and they are left out. The rule (slice
+  2): a lazy extension declares its settings area and label sources in its stub, or the composition refuses those parts
+  on it. A read seam (`assets`, `readPolicy`) is a built-in's only: `struct.compose.policy-not-built-in`.
+- **All or nothing** (EC-220): an activation checks first, then runs in that order; a throw anywhere undoes what it did,
+  in reverse (`init`'s disposal, then every behavior it owns, those `init` registered before a throw too, the menu part,
+  the commands, the models, the hook and the registrar), and fails `struct.extension.failed`
+  (`"<id>" could not load: <message>`); a coded composition error passes as it is. A removal (disposal, unmount) runs
+  the same undo.
 
 ### Engine hook
 
+- **`engine` and `engineHook` are an extension's only routes to the engine.** `engine` (registry entries, dynamic
+  behaviors, config items) is composed into the engine spec at creation (plugin › Engine); a lazy or mounted one's goes
+  through the registrar when it activates. `engineHook({ engine, registrar, models })` runs once, at creation (an eager
+  extension, before the features' `init`) or when it loads or mounts; it may be async and may return its own undo.
+- **The registrar** (`EngineRegistrar`, `engineRegistration`): `registryEntry` (the engine's `register`: checked against
+  what is registered, a conflict throws and changes nothing; undone exactly), `behavior` (a cell of the behavior tree in
+  its category; a cell that fails fails the activation; deleted when it goes), `config` (a stack per item and engine
+  over the value before the first: one extension's undo leaves a later one's value, the last puts back the earlier
+  value), `add(undo)`. Everything is undone in reverse when the extension goes; twice is once. Why: the list of
+  extensions with a hook is the list of what must move when the engine is replaced, and nothing an extension did
+  outlives it.
+- A MolViewSpec runtime extension has no registrar method yet (the runtime has no registry of its own): TODO.
+
 ### Lazy
+
+- **A stub composes** (F-COMPOSE-5): `LazyStructExtension.stub` declares its commands (id, title, category, group,
+  shortcut, scope, and optionally `params`, their shape, and `effect`), behaviors (id, label), formats, generated
+  prefixes and `session` (`kinds`, the `v5` transformer ids it translates). Its commands are registered as proxies (an
+  override's `null` leaves one out, a patch's title and key apply): listed, keyed, run. Declared `params` are checked
+  before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a loaded command's do. Its formats
+  are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors' overrides are checked at creation and
+  applied when it loads.
+- **First use loads it**: a run of one of its commands (the plugin's `run` loads first, then runs: one outcome, the
+  loaded command's), from the menu, a key or a group (the stub's own run: with a declared `effect`, the runner's run in
+  its lane, which loads and runs the loaded command in place, its `check` first: one run, one outcome, its signal, so a
+  cancel while it loads runs nothing; without, beside the lane, a load then a replay through the manager with the
+  caller's signal, a group's run joining the group: two outcomes, the stub's and the replay's), a file of its format
+  (plugin › Loading › Formats), a session naming its kinds or v5 transformers (plugin › Session › Extensions),
+  `plugin.extensions.load`, a place's Retry. Calls while it loads share one load. The load is a task (`models.tasks`,
+  `Loading <title>`).
+- **Checked against the stub** before anything changes (its id, behaviors, formats, prefixes, session kinds with its
+  transformers' kinds, v5 translators: one it does not declare), and its commands once made (one undeclared, or one
+  declared and missing): `struct.extension.stub-mismatch` naming them.
+- **A failure keeps the stub** (EC-220): the state `failed` with its error, an error issue in the log naming the
+  extension, the call `failed` with `detail.code` the failure's; the next use retries (no background retry). A chunk
+  gone after a deploy (the bundlers' "dynamically imported module" errors) is `struct.extension.stale`: "A newer version
+  is available: reload". A plugin disposed meanwhile: `struct.plugin.disposed`; the part unmounted meanwhile:
+  `struct.extension.unmounted`; either way what the load did is undone. Disposal never waits for a chunk.
+- **A loaded command's effect is its stub's** when the stub declares one, else `struct.extension.stub-mismatch`.
+- **Session kinds** a stub declares are names; a transformer's kind is its id with the first dot a colon (`stand.marker`
+  is `stand:marker`; plugin › Session › Data), checked so against the stub.
+
+### Mount
+
+- **`plugin.extensions.mount(extension)`** (F-COMPOSE-6): an eager one activated at once, all or nothing (its failure
+  rejects); a lazy one declared as a stub (its commands, its formats `lazy`, its kinds). Resolves with its removal: an
+  async function that undoes what it registered (the stub's too); twice is once. An id composed or mounted fails
+  `struct.compose.duplicate-id`; a dependency neither composed nor loaded, `struct.compose.missing-dependency`; a format
+  id another part reads, `struct.extension.duplicate-format`; after disposal, `struct.plugin.disposed` (before any host
+  is made). A lazy mount is all or nothing too: a stub whose formats fail takes its commands back.
+- **Concurrency**: one host per plugin, whatever asks for it at once (its creation memoized; disposal meanwhile disposes
+  it). An id is taken from the moment its mount starts: a second mount of it is refused (`struct.compose.duplicate-id`)
+  until the first ends; a failed one frees it. Loads of one part share one load.
+- **Dependent mounts**: a mounted extension's `depends` are kept; the removal of one another mounted extension needs is
+  refused (`struct.extension.in-use`, naming it) until that one is removed. Disposal removes in reverse order of
+  mounting, so dependents go first.
+- A mounted extension's commands are registered and unregistered with the manager; its format list entries come and go
+  with it (`FormatRegistry.add`), the list read again once its engine readers are gone.
+
+### Places
+
+The places' contracts as a headless model (`PlacesModel`, `src/extensions/places.ts`; the viewer draws them): the one
+list (`PlaceNames`, the design's places in kebab case) and each place's rules (`PlaceContracts`).
+
+- **What a place shows** (`shown(place, ctx)`): its entries in the order added (the viewer's built-ins first, then each
+  extension's as composed), each whose `when` holds for the context, asked again for each (EC-40, EC-222). A `when` that
+  throws leaves the entry out, said once (`struct.place.when-threw`, a warning; EC-123, EC-321).
+- **A lazy owner's entry** (added as a stub) shows as a placeholder (its label, the owner's state, its error, `retry()`:
+  `plugin.extensions.load`) until the owner loads; then only its loaded entries show (EC-220). A loaded entry with the
+  stub's id (`<owner>.<kind>.<name>`) takes the stub's place in the order, and a place open on the id stays open on it.
+- The model is not wired to the plugin or the viewer yet, and a lazy viewer part's stub places (`when`, label) are fed
+  by the viewer: TODO (before slice 3).
+- **Exclusive places** (a card, a tool mode, an export output, the rail's tabs): `open` closes the one before; `close`
+  ends it. A conditional tab whose `when` turns false while open gives way to the one opened before it (EC-209).
+- **Grouped places** (a canvas overlay by its corner): each group's first `maxPerGroup`
+  (`viewerSpec.overlay.maxPerCorner`, 2) shown, the rest behind its button.
+- An entry id twice fails `struct.compose.duplicate-id` (but a loaded entry over its stub's); `add` returns the removal
+  (an unmounted extension's entries), which forgets their `when` warnings.

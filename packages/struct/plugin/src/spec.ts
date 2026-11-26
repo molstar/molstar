@@ -32,6 +32,8 @@ import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import type { PointerHooks } from './events/input.js';
 import type { LabelProvider } from './models/hover-labels.js';
+import type { ExtensionsPort, StructEngineContext } from './extensions/types.js';
+import type { StubSession } from './extensions/session.js';
 import type { StructPreset } from './features/look/presets.js';
 import type {
   BehaviorId,
@@ -128,6 +130,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly labels: readonly LabelProvider[];
   /** Its generated commands (plugin › Commands › Generated): made on demand, their ids accepted before (EC-10). */
   readonly generated: GeneratedRegistry;
+  /** The extension host (plugin › Extensions): a lazy owner's load (a file, a session kind), the sessions' parts. */
+  readonly extensions: ExtensionsPort;
 }
 
 /**
@@ -199,6 +203,11 @@ export interface StructExtension extends StructFeature {
   models?(ctx: StructExtensionContext): Readonly<Record<string, object>>;
   commands?(ctx: StructExtensionContext): readonly StructCommand[];
   init?(ctx: StructExtensionContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
+  /**
+   * The imperative rest of its engine part (plugin › Extensions › Engine hook): run once, at creation or when it loads
+   * or mounts; what goes through the registrar, and the function it returns, are undone when it goes.
+   */
+  engineHook?(ctx: StructEngineContext): undefined | void | (() => void) | Promise<undefined | void | (() => void)>;
 }
 
 /** Declared before the code loads: enough to compose, list and bind keys (the extension host loads it). */
@@ -206,17 +215,22 @@ export interface LazyStructExtension {
   readonly id: string;
   readonly title: string;
   readonly stub: {
-    readonly commands?: readonly Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>[];
+    /**
+     * Its commands as listed before it loads: `params` (their shape: the menu opens their form, args are checked) and
+     * `effect` (then the first run is the loaded command's own, in its lane: one outcome) besides the listing's fields.
+     */
+    readonly commands?: readonly (Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'> &
+      Partial<Pick<StructCommand, 'params' | 'effect'>>)[];
     /** Registered when it loads; overrides are checked against these. */
     readonly behaviors?: readonly Pick<StructBehavior, 'id' | 'label'>[];
     /** The formats its reader owns: listed `lazy` until it loads (EC-54, EC-57). */
     readonly formats?: readonly StructFormat[];
     /** The prefixes of its generated commands: keys and overrides naming them pass before it loads (EC-10). */
     readonly generated?: readonly GeneratedPrefix[];
+    /** Its session kinds and the v5 transformer ids it translates: a session naming one loads it first (EC-140). */
+    readonly session?: StubSession;
   };
   load(): Promise<StructExtension>;
-  /** Off: a chunk is loaded when used. */
-  readonly preload?: boolean;
 }
 
 export interface StructPluginSpec {

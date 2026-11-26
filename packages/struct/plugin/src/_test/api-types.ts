@@ -11,7 +11,7 @@
 import { createStructMenu } from '../commands/menu.js';
 import type { StructCommand } from '../commands/types.js';
 import type { StructPlugin } from '../plugin.js';
-import type { StructOverrides } from '../spec.js';
+import type { LazyStructExtension, StructExtension, StructOverrides } from '../spec.js';
 
 export async function probes(plugin: StructPlugin) {
   // Results are typed by id.
@@ -380,6 +380,42 @@ export async function eventProbes(plugin: StructPlugin) {
   plugin.models.tasks.begin;
   // @ts-expect-error: nor the engine's
   plugin.models.tasks.engine([]);
+
+  // Extensions (plugin › Extensions): the hook sees the engine, the registrar and the models; a stub declares its
+  // session kinds and v5 ids as strings; a mount resolves with its removal; the list is read-only.
+  const ext: StructExtension = {
+    id: 'probe-ext',
+    title: 'Probe',
+    engineHook({ engine, registrar, models }) {
+      void engine.dataFormats;
+      void models.history;
+      registrar.add(() => {});
+      // @ts-expect-error: the registrar takes registry entries, not strings
+      registrar.registryEntry('formats');
+      return () => {};
+    },
+    models(ctx) {
+      // @ts-expect-error: an extension's own context has no engine (its hook has)
+      void ctx.engine;
+      return {};
+    },
+  };
+  const stub: LazyStructExtension = {
+    id: 'probe-lazy',
+    title: 'Probe',
+    stub: { session: { kinds: ['probe-lazy:node'], v5: ['probe-lazy.v5'] } },
+    load: async () => ext,
+  };
+  // @ts-expect-error: a stub's session kinds are their names, not kinds with params
+  const badStub: LazyStructExtension = { ...stub, stub: { session: { kinds: [{ kind: 'x' }] } } };
+  void badStub;
+  const remove: () => Promise<void> = await plugin.extensions.mount(stub);
+  await remove();
+  const loaded = await plugin.extensions.load('probe-lazy');
+  // @ts-expect-error: a failed load has its code and message; a loaded one none
+  if (loaded.ok) void loaded.message;
+  // @ts-expect-error: the list is read-only
+  plugin.extensions.list.set([]);
 
   // the sequence feature (plugin › Sequence)
   const svs = await plugin.commands.run('data.load-svs', { data: '{}' });

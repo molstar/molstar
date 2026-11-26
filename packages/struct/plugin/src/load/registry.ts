@@ -71,6 +71,8 @@ export class FormatRegistry {
   readonly #options: FormatRegistryOptions;
   /** A lazy part loaded since (the extension host): its formats are `loaded`. */
   readonly #loaded = new Set<string>();
+  /** Formats added at run time by owner (a mounted extension's, or its stub's while lazy). */
+  readonly #added = new Map<string, { readonly formats: readonly StructFormat[]; readonly lazy: boolean }>();
   /** The engine's readers when last read: a reader registered since (a feature's `init`, a runtime) reads again. */
   #engineCount = 0;
 
@@ -88,8 +90,13 @@ export class FormatRegistry {
   refresh(): void {
     this.#engineCount = this.#options.engine?.list.length ?? 0;
     const out: RegisteredFormat[] = [];
-    // a feature's format of an id the engine also reads (MolViewSpec's, once its runtime registered) is the feature's
-    const own = new Set((this.#options.features ?? []).flatMap((p) => p.formats.map((f) => f.id.toLowerCase())));
+    // a feature's format of an id the engine also reads (MolViewSpec's, once its runtime registered) is the feature's;
+    // a lazy owner's, once it loaded and registered its reader, its owner's
+    const own = new Set(
+      [...(this.#options.features ?? []), ...(this.#options.lazy ?? []), ...this.#added.values()].flatMap((p) =>
+        p.formats.map((f) => f.id.toLowerCase()),
+      ),
+    );
     for (const { name, provider } of this.#options.engine?.list ?? []) {
       if (own.has(name.toLowerCase())) continue;
       const extensions = [...(provider.stringExtensions ?? []), ...(provider.binaryExtensions ?? [])];
@@ -108,17 +115,52 @@ export class FormatRegistry {
     for (const { owner, formats } of this.#options.features ?? []) {
       for (const f of formats) out.push({ ...f, owner, state: 'built-in' });
     }
-    for (const { owner, formats } of this.#options.lazy ?? []) {
-      const state = this.#loaded.has(owner) ? 'loaded' : 'lazy';
+    const lazy: { owner: string; formats: readonly StructFormat[]; lazy?: boolean }[] = [
+      ...(this.#options.lazy ?? []),
+      ...[...this.#added].map(([owner, a]) => ({ owner, formats: a.formats, lazy: a.lazy })),
+    ];
+    for (const { owner, formats, lazy: isLazy = true } of lazy) {
+      const state = !isLazy || this.#loaded.has(owner) ? 'loaded' : 'lazy';
       for (const f of formats) out.push({ ...f, owner, state });
     }
     this.#list.set(out);
   }
 
-  /** A lazy part's reader is here now (the extension host): its formats read as `loaded`. */
-  markLoaded(owner: string): void {
+  /** A lazy part's reader is here now (the extension host): its formats read as `loaded`; the returned undo, `lazy`. */
+  markLoaded(owner: string): () => void {
     this.#loaded.add(owner);
     this.refresh();
+    return () => {
+      if (!this.#loaded.delete(owner)) return;
+      this.refresh();
+    };
+  }
+
+  /**
+   * An owner's formats at run time (plugin › Extensions › Mount): a mounted extension's (`lazy: false`), or a mounted
+   * stub's until it loads. A format id another owner lists fails `struct.extension.duplicate-format`. Returns the removal.
+   */
+  add(owner: string, formats: readonly StructFormat[], lazy: boolean): () => void {
+    for (const f of formats) {
+      // the engine's reader of it is its own (registered by its engine part first)
+      const other = this.#list.value.find((x) => x.owner !== 'engine' && x.id.toLowerCase() === f.id.toLowerCase());
+      if (other) {
+        const code = 'struct.extension.duplicate-format';
+        throw codedError(code, codeMessage(code, { name: f.id, a: other.owner, b: owner }), undefined, undefined, {
+          name: f.id,
+          owners: [other.owner, owner],
+        });
+      }
+    }
+    const added = { formats, lazy };
+    this.#added.set(owner, added);
+    this.refresh();
+    return () => {
+      if (this.#added.get(owner) !== added) return;
+      this.#added.delete(owner);
+      this.#loaded.delete(owner);
+      this.refresh();
+    };
   }
 
   /** The list, read again first when the engine's readers changed since. */
