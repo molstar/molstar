@@ -152,13 +152,24 @@ describe('Scene', () => {
     expect(inspector().textContent).toContain('Pick a row to see it here.');
   });
 
-  it('the "…" of a component opens its menu: Focus, Rename, Remove', async () => {
+  it('the "…" of a component opens its menu: Focus, Rename, Remove; F-COMP: Rename in place', async () => {
     await open();
     const comp = nodeOf('component');
     const label = plugin.models.scene.get(comp.id)!.label;
     await click(button(row(label), `More for ${label}`));
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim());
     expect(items).toEqual(expect.arrayContaining(['Focus', 'Rename', 'Remove']));
+    // Rename: a field over the row; Enter runs component.rename
+    await click(
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => e.textContent?.trim() === 'Rename')!,
+    );
+    const input = document.querySelector<HTMLInputElement>('[aria-label="Component name"]')!;
+    input.value = 'Protein';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    expect(ran.at(-1)).toMatchObject({ id: 'component.rename', args: { ref: comp.id, label: 'Protein' } });
+    expect(row('Protein')).toBeDefined();
   });
 
   it("F-SCENE-4: Search takes the toolbar's place; typing lists the matches; none says so", async () => {

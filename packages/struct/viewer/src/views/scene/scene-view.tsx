@@ -133,9 +133,15 @@ function Mark(props: { icon: IconName; tip: string }) {
 }
 
 /** The menu at a point, over the viewer's root (the row's "…" and its right-click). */
+/** Where each tree's last menu opened: its row (a rename from it opens over that row). */
+const MenuRows = new WeakMap<SceneTreeModel, HTMLElement>();
+
+/** The menu at a point, over the viewer's root (the row's "…" and its right-click). */
 function menuAt(model: SceneTreeModel, row: SceneRow, anchor: HTMLElement, at: { x: number; y: number }) {
   const items = model.menu(row);
-  if (items.length) openContextMenu(anchor.closest<HTMLElement>('.msui-root') ?? document.body, at, items);
+  if (!items.length) return;
+  MenuRows.set(model, anchor.closest<HTMLElement>('[role="treeitem"]') ?? anchor);
+  openContextMenu(anchor.closest<HTMLElement>('.msui-root') ?? document.body, at, items);
 }
 
 /** What a row shows: its icon, label, facts, the marks, the eye and "…"; the pointer over it lights its target. */
@@ -212,9 +218,7 @@ function Rename(props: { model: SceneTreeModel; id: string; anchor: HTMLElement 
 function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   const { model, ctx } = props;
   let host!: HTMLElement;
-  const anchor = derive(model.renaming, (id) =>
-    id ? ([...host.querySelectorAll<HTMLElement>('[role="treeitem"][aria-selected="true"]')][0] ?? host) : undefined,
-  );
+  const anchor = derive(model.renaming, (id) => (id ? (MenuRows.get(model) ?? host) : undefined));
   const tree = () => (
     <Tree
       rows={model.rows}
