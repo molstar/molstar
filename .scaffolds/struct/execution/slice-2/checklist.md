@@ -26,6 +26,7 @@
 - [ ] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings
 - [ ] **SUPERPOSE** (`briefs/superpose.md`, fast; the author's word, 2026-11-26) each structure's contribution picked per method, as v5
 - [ ] **INTERACT** (`briefs/interact.md`, strong, HOVER's agent; the author's batch, 2026-11-26) empty-canvas clicks, granularity highlight, All instances, the toolbar's mode and More, Spacefill, stale refs
+- [ ] **HOME-2** (`briefs/home-2.md`, strong, QA-FIDELITY's agent; the author's look, 2026-11-26) Download as v5's, params per source, the help's padding, right-aligned descriptions
 - [ ] **SCENE-2** (`briefs/scene-2.md`, SCENE's agent; the author's batch) a simpler Focus, focus from Entities, Entities' ligand residues and ids
 - [ ] **LOOKS-2** (`briefs/looks-2.md`, LOOKS' agent after SETTINGS; the author's batch) element-symbol carbon colors, the preview at scale, quick rows first, theme ↔ background
 - [ ] **MOVE** (`briefs/move.md`, strong; the author's word, 2026-11-26) Prism's move and v5's transform: handles, section, Reset

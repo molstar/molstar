@@ -66,6 +66,12 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
     large structures and with the menu over the canvas, telling thumbnails; Styles' and Preset's quick rows first;
     the light/dark theme switching the canvas background.
 
+- **Home's wells against Prism and v5** (the author, 2026-11-26): descriptions right-aligned?; the Data help without
+  padding ("again!"); "what the hell is that download panel?" (ours pastes data; v5's and Prism's Download is the
+  `Download` transformer: Url, Label, As Response, Decompress); "periodic box ui together with file imports doesn't
+  make sense. how did that get in?" (slice-1's DATA put the box on the trajectory load, `aae1b3c5c`; HOME kept it,
+  `6217cb808`; no one checked it per source against v5). Kind: fidelity and look. Owner: HOME-2 (QA-FIDELITY's agent).
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):
