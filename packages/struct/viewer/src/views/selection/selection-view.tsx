@@ -406,7 +406,17 @@ function Sections(props: { model: SelectionPanelModel }) {
         apply={() => model.focus()}
         secondary={{ label: 'Keep this view', onClick: () => void model.keepView() }}
       >
-        {() => <ViewRow plain label="Focus the selection: its surroundings shown, the camera on it." />}
+        {() => (
+          <ViewRow
+            plain
+            label="Focus the selection: its surroundings shown, the camera on it. What is focused, its radius and its options are Scene's Focus group."
+            trailing={
+              <Button variant="ghost" size="xs" onClick={() => void model.focusOptions()}>
+                Focus in Scene
+              </Button>
+            }
+          />
+        )}
       </Section>
     </ExpandableList>
   );
