@@ -23,7 +23,7 @@
 - [x] **QA-LAYOUT** (`briefs/qa-layout.md`, strong; the quality pass, the author, 2026-11-26) layout rules, a Chrome check over every story, the shared fixes
 - [x] **QA-FIDELITY** (`briefs/qa-fidelity.md`, strong; the quality pass) v5's actions run with their defaults and URLs; the stories' security; Allow once
 - [x] **FOCUS** (`briefs/focus.md`, fast; the author's word, 2026-11-26) Focus as a Scene group, v5's focus options in the inspector
-- [ ] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings
+- [x] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings
 - [ ] **SUPERPOSE** (`briefs/superpose.md`, fast; the author's word, 2026-11-26) each structure's contribution picked per method, as v5
 - [ ] **INTERACT** (`briefs/interact.md`, strong, HOVER's agent; the author's batch, 2026-11-26) empty-canvas clicks, granularity highlight, All instances, the toolbar's mode and More, Spacefill, stale refs
 - [ ] **HOME-2** (`briefs/home-2.md`, strong, QA-FIDELITY's agent; the author's look, 2026-11-26) Download as v5's, params per source, the help's padding, right-aligned descriptions
