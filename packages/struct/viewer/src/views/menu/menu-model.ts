@@ -120,6 +120,8 @@ export class CommandMenuModel {
    */
   open(request: MenuRequest = {}): MenuOpenResult {
     const anchor = request.anchor ? { anchor: request.anchor } : {};
+    // open already: the menu goes first (its view closes what it showed), then opens where asked
+    if (this.#opened.value) this.close();
     if (request.command) {
       const r = this.commands.open(request.command);
       if (r.kind === 'blocked') return { ok: false, reason: r.reason };

@@ -138,7 +138,7 @@ export const TwoStructures = menuStory(
   { loaded: 'twice', open: { command: 'focus.set', values: { target: 'ligand' } }, enter: true },
   [
     'check: "It selects atoms in 2 structures: name one (…)" on the target field, naming both; the caret in the target field.',
-    'gap: the completion row per structure (one row each) needs a text that names a target within one structure; the target reader has none yet (its `allowed` prints "1CBS · ligand", which it cannot read back).',
+    'check: type "ligand" into a fresh Focus: one completion row per structure ("1CBS · ligand", "1CBS (2) · ligand"), each the target in that one (`@<ref>: ligand`); picking one runs on it alone.',
     ...common,
   ],
 );

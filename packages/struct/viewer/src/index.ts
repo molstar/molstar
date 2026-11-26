@@ -55,3 +55,4 @@ export {
   type StructViewerMenuSpec,
 } from './views/menu/menu-model.js';
 export { CommandMenuLayer, loadCommandMenu } from './views/menu/menu-view.js';
+export { ColorByForm, DefaultMenuForms, FormColumns, ShowAsForm } from './views/menu/forms.js';

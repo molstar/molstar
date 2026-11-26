@@ -131,8 +131,17 @@ only (the view measured 42 kB minified).
   the Select group's shared mode. Nothing loaded: the commands that need a loaded structure greyed "Nothing is loaded."
   (EC-6, `struct.command.nothing-loaded`); a failed run keeps the sentence with its error, the caret at the field it
   names (EC-8); a target in two structures, run as typed, fails on its field naming them (`struct.target.ambiguous`).
-- **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input), none while the
-  menu is open (its keys are its own). Only the focused viewer reacts (EC-240).
+- **Own forms** (`views/menu/forms.tsx`, `viewerSpec.menu.forms`' default, `@molstar/ui` commands §5.4): Show as
+  (`representation.set`) with its type strip, Color by (`representation.color-by`) with the plugin's themes by category,
+  each `Choices` two columns narrow and four from 360 px; each draws its field's choices and writes through the
+  invocation. What they replace of v5's controls stays whole: the type's and the theme's every param are the commands'
+  `params` groups, in the Options fold (EC-2).
+- **Opened while open**: the menu goes first, then opens where asked (the view closes the invocation it showed).
+- **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
+  is prevented (mod+S, mod+O, mod+K never reach the browser); a ⌘/Ctrl chord a text field acts on itself (undo, redo,
+  select all, the clipboard) in a text field is the field's, never run on the scene. While the menu is open its keys are
+  its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). The rail's corner item runs
+  `view.open-commands`, as the key does.
 - **Narrow**: the menu takes its container's whole width when the container is narrower than it (ui's).
 
 ## Home

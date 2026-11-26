@@ -134,7 +134,7 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     await plugin.settle();
   });
 
-  it('a search finds commands at any depth; a group opens at its rows (the Select group)', () => {
+  it("a search finds commands at any depth; the Select group (EC-10's rows) with its shared mode as toggles", () => {
     viewer.menu.open();
     flush();
     type('focus');
@@ -142,8 +142,36 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     viewer.menu.open({ group: 'select' });
     flush();
     expect(input().getAttribute('placeholder')).toBe('Search in Select');
-    // a group of fewer than three commands is not shown (By chain: one chain); By entity is
-    expect(rows().map((r) => r.textContent)).toEqual(['By entitySelect']);
+    // By chain has one command for 1CBS's one chain (under the minimum of three): its row lists in Select
+    expect(row('By entity')).toBeTruthy();
+    expect(row('Select')).toBeTruthy();
+    const mode = [...dialog()!.querySelectorAll<HTMLElement>('button[aria-pressed]')];
+    expect(mode.map((b) => b.textContent)).toEqual(['Replace', 'Add', 'Subtract', 'Intersect']);
+    mode[1]!.click();
+    flush();
+    expect(viewer.menu.commands.sharedValue('select')).toBe('add');
+    mode[0]!.click();
+    flush();
+  });
+
+  it('Recent: a command run from the menu is listed first when it opens again', async () => {
+    viewer.menu.open();
+    flush();
+    type('reset layout');
+    key(input(), 'Enter');
+    await microtasks();
+    expect(dialog()).toBeNull();
+    viewer.menu.open();
+    flush();
+    const caption = [...dialog()!.querySelectorAll('[role=presentation]')].map((c) => c.textContent);
+    expect(caption[0]).toBe('Recent');
+    expect(rows()[0]!.textContent).toContain('Reset');
+  });
+
+  it('prefixes: ? lists the prefixes and every command with a key', () => {
+    viewer.menu.open({ initial: '?' });
+    flush();
+    expect(row('Search commands')).toBeTruthy();
   });
 
   it('a group the plugin does not show opens at the top', () => {
@@ -152,12 +180,76 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     expect(input().getAttribute('placeholder')).toBe('Search commands, or type ? for help');
   });
 
-  it("the sentence's target field completes from the target reader", () => {
+  it('EC-5: the target field completes from the reader; an example fills the field for editing', () => {
     viewer.menu.open({ command: 'focus.set' });
     flush();
-    viewer.menu.commands.active.value!.focus('target');
     type('lig');
-    expect(rows().some((r) => r.textContent?.includes('ligand'))).toBe(true);
+    expect(row('ligand')).toBeTruthy();
+    type('');
+    row('A:12-40')!.click();
+    flush();
+    expect(input().value).toBe('A:12-40');
+  });
+
+  it("EC-5: a query's language is the field's second control, only while the text is a query; picked, it reads by it", () => {
+    viewer.menu.open({ command: 'focus.set' });
+    flush();
+    type('ligand');
+    expect(dialog()!.querySelector('[role=radiogroup]')).toBeNull();
+    type('resn REA');
+    const group = dialog()!.querySelector('[role=radiogroup]')!;
+    expect(group.textContent).toContain('PyMOL');
+    const vmd = [...group.querySelectorAll<HTMLElement>('[role=radio]')].find((b) => b.textContent === 'VMD')!;
+    vmd.click();
+    flush();
+    expect(viewer.menu.commands.active.value!.control.value?.value).toBe('vmd');
+  });
+
+  it('EC-5: a query explained (its language, what it selects); one that matches nothing is not-found, a warning', () => {
+    viewer.menu.open({ command: 'focus.set' });
+    flush();
+    type('resn REA');
+    key(input(), 'ArrowDown');
+    expect(dialog()!.textContent).toContain('Read as a PyMOL query: resn REA');
+    expect(dialog()!.textContent).toMatch(/Selects 1 residue · \d+ atoms in 1CBS/);
+    type('chain Z');
+    key(input(), 'Enter');
+    const line = dialog()!.querySelector('[role=alert]')!;
+    expect(line.textContent).toContain('Nothing matches “chain Z”');
+    expect(line.getAttribute('data-tone')).toBe('warning');
+  });
+
+  it('EC-1: Show as draws its type strip (the sentence lists none for it); a pick sets the type', () => {
+    viewer.menu.open({ command: 'representation.set', values: { target: 'ligand' } });
+    flush();
+    const inv = viewer.menu.commands.active.value!;
+    inv.focus('type');
+    flush();
+    const strip = [...dialog()!.querySelectorAll<HTMLElement>('[role=radiogroup]')].find((g) =>
+      g.textContent?.includes('Spacefill'),
+    )!;
+    expect(strip).toBeTruthy();
+    expect(dialog()!.querySelectorAll('[role=listbox] [role=option]').length).toBe(0);
+    [...strip.querySelectorAll<HTMLElement>('[role=radio]')].find((b) => b.textContent === 'Spacefill')!.click();
+    flush();
+    expect(inv.state.value.values.type).toBe('spacefill');
+  });
+
+  it("EC-2, v5's fidelity: the type's and the theme's every param are in the Options fold", () => {
+    viewer.menu.open({ command: 'representation.set', values: { target: 'ligand', type: 'cartoon' } });
+    flush();
+    let inv = viewer.menu.commands.active.value!;
+    expect(inv.state.value.formOnly).toContain('params');
+    const typeParams = Object.keys((inv.params.params as { params: object }).params);
+    expect(typeParams).toEqual(expect.arrayContaining(['sizeFactor', 'alpha', 'quality']));
+    expect(dialog()!.textContent).toContain('Options');
+    // opened while the menu shows another command: that one goes, this one opens
+    viewer.menu.open({ command: 'representation.color-by', values: { target: 'polymer', theme: 'chain-id' } });
+    flush();
+    inv = viewer.menu.commands.active.value!;
+    expect(Object.keys((inv.params.params as { params: object }).params)).toContain('palette');
+    // Color by's own form: the themes by category
+    expect(dialog()!.textContent).toContain('Chain Id');
   });
 
   it('a failed run keeps the sentence open with its values and its error (EC-8)', async () => {
@@ -208,16 +300,38 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     }
   });
 
-  it('a target in two structures, run as typed, fails on its field naming them', async () => {
-    await loadCopy(plugin);
-    viewer.menu.open({ command: 'focus.set', values: { target: 'ligand' } });
-    flush();
-    key(input(), 'Enter');
-    await microtasks(10);
-    flush();
-    const alert = dialog()!.querySelector('[role=alert]')?.textContent ?? '';
-    expect(alert).toContain('2 structures');
-    expect(viewer.menu.commands.active.value?.state.value.field).toBe('target');
+  describe('two structures', () => {
+    beforeAll(async () => {
+      await loadCopy(plugin);
+    });
+    afterAll(async () => {
+      await plugin.commands.run('session.clear', { confirm: true });
+      await load1cbs(plugin);
+    });
+
+    it('EC-5: a target in both is one completion row per structure, each the target in that one', async () => {
+      viewer.menu.open({ command: 'focus.set' });
+      flush();
+      type('ligand');
+      const each = rows().filter((r) => r.textContent?.includes('· ligand'));
+      expect(each.map((r) => r.textContent?.split('·')[0]?.trim())).toEqual(['1CBS', '1CBS (2)']);
+      each[1]!.click();
+      flush();
+      const value = viewer.menu.commands.active.value?.state.value.values.target as string;
+      expect(value).toMatch(/^@\S+: ligand$/);
+      expect(plugin.targets.read(value).structures).toHaveLength(1);
+    });
+
+    it('run as typed, it fails on its field naming them', async () => {
+      viewer.menu.open({ command: 'focus.set', values: { target: 'ligand' } });
+      flush();
+      key(input(), 'Enter');
+      await microtasks(10);
+      flush();
+      const alert = dialog()!.querySelector('[role=alert]')?.textContent ?? '';
+      expect(alert).toContain('2 structures');
+      expect(viewer.menu.commands.active.value?.state.value.field).toBe('target');
+    });
   });
 });
 

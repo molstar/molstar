@@ -16,6 +16,7 @@ import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { PlaybackOptions } from './playback.js';
+import { DefaultMenuForms } from './views/menu/forms.js';
 import type { StructViewerMenuSpec } from './views/menu/menu-model.js';
 import type { StructViewer } from './viewer.js';
 import { DefaultParts } from './views.js';
@@ -178,7 +179,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     cards: ['core.card.export', 'core.card.canvas', '...'],
     toolbar: ['...'],
     playback: { place: 'auto' },
-    menu: { groupMin: 3, placement: 'centred' },
+    menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
   };
 }
