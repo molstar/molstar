@@ -1698,8 +1698,9 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
 - **Other picks**: a pick that is not atoms (a volume, an isosurface, a cell, a shape, a particle, any other kind) is
   the hover's `engineLoci`, as the engine gave it (compared by the engine's equality): no target; lit on the canvas as
   it is; labelled in the engine's words for any loci (v5's label manager's default, `lociLabel`), its parts a line each,
-  a volume's value at the point under the pointer beside them. A click on one runs no binding (v5's: nothing, or its
-  link), never a click on nothing. Why: the author's "no hover label on volumes".
+  a volume's value at the point under the pointer beside them (in the picked instance's frame; a move over the same loci
+  is a new hover for a volume, its value moved, and nothing for any other kind). A click on one runs no binding (v5's:
+  nothing, or its link), never a click on nothing. Why: the author's "no hover label on volumes".
 - **Order**: the state first, then `current`, then the `hover` channel, then the event (plugin › Events).
 - **One set of lines a hover**: the event and the state share the slot's lines while it holds that hover, so a provider
   runs once a hover, however many read it (the budget counts hovers, not reads).

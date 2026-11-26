@@ -9,7 +9,8 @@
 // change its slot is updated in place: its `target`, `lines` and `label` are made when read, and an event object only
 // when someone listens (plugin › Performance: the plugin's part of the hover path allocates nothing).
 
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { lociLabel } from '@molstar/model/model/label';
 import { isEmptyLoci, Loci } from '@molstar/model/model/loci';
@@ -200,6 +201,25 @@ class HoverSlot implements HoverState, Source {
 
 /** A volume's value at a point, its interpolation made once per volume. */
 const ValueAt = new WeakMap<Volume, (p: Vec3) => number>();
+const Inverse = Mat4();
+const Local = Vec3();
+
+/** The volume of a pick that has one (a volume's, an isosurface's, a segment's), when it has values. */
+function valuedVolume(loci: Loci): Volume | undefined {
+  const volume = (loci as { volume?: Volume }).volume;
+  return volume?.grid && !Grid.isEmpty(volume.grid) ? volume : undefined;
+}
+
+/** The point in the volume's own frame: the picked instance's transform undone (the first of the pick's). */
+function volumePoint(volume: Volume, loci: Loci, position: Vec3): Vec3 {
+  const instances = (loci as { instances?: OrderedSet<Volume.InstanceIndex> }).instances;
+  const transform =
+    instances && OrderedSet.size(instances) > 0
+      ? volume.instances[OrderedSet.getAt(instances, 0)]?.transform
+      : undefined;
+  if (!transform || Mat4.isIdentity(transform)) return position;
+  return Vec3.transformMat4(Local, position, Mat4.invert(Inverse, transform));
+}
 
 /**
  * The lines of a pick that is not atoms: the engine's label (any kind of loci, v5's label manager's default), its parts
@@ -211,11 +231,11 @@ function otherLines(loci: Loci, position: Vec3 | undefined): LabelLine[] {
     .split(' | ')
     .filter((t) => t)
     .map((t, i) => (i === 0 ? { text: t } : { text: t, tone: 'muted' as const }));
-  const volume = (loci as { volume?: Volume }).volume;
-  if (volume?.grid && position) {
+  const volume = valuedVolume(loci);
+  if (volume && position) {
     let at = ValueAt.get(volume);
     if (!at) ValueAt.set(volume, (at = Grid.makeGetTrilinearlyInterpolated(volume.grid, 'none')));
-    const v = at(position);
+    const v = at(volumePoint(volume, loci, position));
     if (Number.isFinite(v)) {
       const { mean, sigma } = volume.grid.stats;
       const rel = sigma > 0 ? ` (${((v - mean) / sigma).toFixed(2)} σ)` : '';
@@ -342,7 +362,15 @@ export class HoverModel implements StructHoverModel {
     const slot = this.#canvas;
     // not atoms (a volume, a shape, …): carried as the engine gave it (compared by the engine's equality)
     if (!Bond.isLoci(l) && !StructureElement.Loci.is(l) && !isEmptyLoci(l)) {
-      if (slot.given === undefined && slot.engineLoci && Loci.areEqual(slot.engineLoci, l)) return;
+      // the same pick changes nothing, but a volume's value moves with the point (plugin › Interaction, Other picks)
+      const moved = !!e.position && !(slot.hasPosition && Vec3.exactEquals(slot.position, e.position));
+      if (
+        slot.given === undefined &&
+        slot.engineLoci &&
+        Loci.areEqual(slot.engineLoci, l) &&
+        !(moved && valuedVolume(l))
+      )
+        return;
       writePickKey(slot.key, undefined, 'element');
       slot.pick = undefined;
       slot.given = undefined;

@@ -5,7 +5,7 @@
  */
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Tensor, Vec3 } from '@molstar/core/math/linear-algebra';
 import { ModifiersKeys } from '@molstar/core/util/input/input-observer';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import type { Representation } from '@molstar/graphics/repr/representation';
@@ -84,6 +84,33 @@ describe('a pick that is not atoms', () => {
       expect(p.models.hover.current.value).toBeUndefined();
     });
   }
+
+  it('a volume’s value follows the point over the same isosurface, in the picked instance’s frame', async () => {
+    // a 2×2×2 grid whose value is its x index, the instance moved 10 Å along x
+    const space = Tensor.Space([2, 2, 2], [0, 1, 2]);
+    const data = Tensor.Data1(new Float32Array(8));
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) space.set(data, i, j, k, i);
+    const ramp: Volume = {
+      ...Volume.One,
+      label: 'Ramp',
+      grid: {
+        transform: { kind: 'matrix', matrix: Mat4.identity() },
+        cells: Tensor.create(space, data),
+        stats: { min: 0, max: 1, mean: 0.5, sigma: 0.5 },
+      },
+      instances: [{ transform: Mat4.fromTranslation(Mat4(), Vec3.create(10, 0, 0)) as never }],
+    };
+    const loci = Volume.Isosurface.Loci(ramp, Volume.IsoValue.absolute(0.5), OrderedSet.ofSingleton(0 as never));
+    const value = () => p.models.hover.current.value!.lines.find((l) => l.text.startsWith('Value'))?.text;
+    at(loci, Vec3.create(10.25, 0, 0));
+    expect(value()).toBe('Value 0.2500 (-0.50 σ)');
+    at(loci, Vec3.create(10.75, 0, 0));
+    expect(value()).toBe('Value 0.7500 (0.50 σ)');
+    // the same point again changes nothing
+    const v = (p.models.hover as HoverModel).version;
+    at(loci, Vec3.create(10.75, 0, 0));
+    expect((p.models.hover as HoverModel).version).toBe(v);
+  });
 
   it('a click on it runs nothing (no camera reset, no focus), never an error', async () => {
     p.engine.behaviors.interaction.click.next({
