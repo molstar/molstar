@@ -81,6 +81,7 @@
     "tslib": "catalog:"
   },
   "devDependencies": {
+    "@molstar/mvs-stories-example": "workspace:*",
     "@molstar/test-harness": "workspace:*",
     "@types/node": "catalog:",
     "esbuild": "catalog:",

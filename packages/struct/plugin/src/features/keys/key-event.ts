@@ -7,7 +7,8 @@
 // One key path (plugin › Keys): `@molstar/ui`'s `manager.handleKey(event)` reads a keydown as the plugin's key input,
 // so a viewer that calls it runs a key once, through `core.behavior.keys`. The keydown is read as ui reads it (commands
 // §6.1–6.2): repeats, IME and handled events ignored; in a text field only ⌘/Ctrl chords without Alt; a control that
-// steps with arrows keeps plain keys; the scope the nearest `data-msui-scope` around the target. DOM-free: an event is
+// steps with arrows keeps plain keys; a control a press activates (a button, a link, a check) keeps Space and Enter;
+// the scope the nearest `data-msui-scope` around the target. DOM-free: an event is
 // the fields it has. (ui keeps these readers private; exported, this would reuse them.)
 
 import { chordFromEvent, chordId, type KeyEventLike } from '@molstar/ui/commands/keys';
@@ -34,6 +35,15 @@ const KeyRoles = /* @__PURE__ */ new Set([
   'option',
   'treeitem',
   'listbox',
+]);
+
+const PressRoles = /* @__PURE__ */ new Set([
+  'button',
+  'link',
+  'checkbox',
+  'switch',
+  'menuitemcheckbox',
+  'menuitemradio',
 ]);
 
 interface NodeLike {
@@ -69,6 +79,17 @@ function usesKeys(target: unknown): boolean {
   return role !== null && KeyRoles.has(role);
 }
 
+/** A control that Space or Enter presses: the press is its own, never a key's command. */
+function pressedByKeys(target: unknown): boolean {
+  const t = target as NodeLike | null | undefined;
+  if (!t || typeof t !== 'object') return false;
+  const tag = t.tagName?.toUpperCase();
+  if (tag === 'BUTTON' || tag === 'SUMMARY' || (tag === 'A' && attribute(t, 'href') !== null)) return true;
+  if (tag === 'INPUT' && NotText.has((t.type ?? '').toLowerCase())) return true;
+  const role = attribute(t, 'role');
+  return role !== null && PressRoles.has(role);
+}
+
 /** The nearest scope around the event's target: its composed path, else its ancestors; `global` without one. */
 function scopeOf(e: KeyEventLike): string {
   const path = e.composedPath?.();
@@ -100,6 +121,7 @@ export function keyInputOf(
   const plain = !chord.mod && !chord.alt && !chord.shift;
   if (typesText(target) && !(chord.mod && !chord.alt)) return undefined;
   if (plain && usesKeys(target)) return undefined;
+  if (plain && (chord.key === ' ' || chord.key.toLowerCase() === 'enter') && pressedByKeys(target)) return undefined;
   const modifiers = { shift: !!e.shiftKey, alt: !!e.altKey, control: !!e.ctrlKey, meta: !!e.metaKey };
   return { key: chordId(chord), modifiers, scope: scopeOf(e) };
 }

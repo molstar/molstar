@@ -36,6 +36,10 @@ export interface ButtonProps {
   disabled?: MaybeReactive<boolean | undefined>;
   /** A toggle button's state (`aria-pressed`). */
   pressed?: MaybeReactive<boolean | undefined>;
+  /** A disclosure's state (`aria-expanded`): it shows or hides what `aria-controls` names. */
+  'aria-expanded'?: MaybeReactive<boolean | undefined>;
+  /** The id of what it shows or hides. */
+  'aria-controls'?: MaybeReactive<string | undefined>;
   /**
    * In a row's trailing actions: the button says a state of the row (an eye showing it is hidden), so it shows while the
    * row is idle; the others show on the row's hover (`data-row-state`, styles §8.5).
@@ -71,6 +75,8 @@ export function Button(props: ButtonProps) {
       aria-keyshortcuts={props['aria-keyshortcuts']}
       disabled={props.disabled}
       aria-pressed={props.pressed}
+      aria-expanded={props['aria-expanded']}
+      aria-controls={props['aria-controls']}
       data-row-state={
         props.rowState === undefined ? undefined : derive(held(props.rowState, false), (v) => (v ? '' : undefined))
       }

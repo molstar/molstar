@@ -18,9 +18,10 @@ import { MolViewSpec } from '@molstar/mvs/behavior';
 import { loadMVSX } from '@molstar/mvs/components/formats';
 import { loadMVS } from '@molstar/mvs/load';
 import { MVSRuntimeRegistry } from '@molstar/mvs/registry';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
 import type { PluginContext } from '@molstar/plugin/context';
+import { PluginSpec } from '@molstar/plugin/spec';
 import type { RunScope, StructRunOptions } from '../../commands/types.js';
+import { lazyEnginePart } from '../../extensions/lazy-part.js';
 import { cellVersions, madeSince } from '../../load/made.js';
 import { checkFileSize, fileBytes } from '../../load/pipeline.js';
 import { asStep } from '../../load/runs.js';
@@ -30,24 +31,27 @@ import { codedError } from '../../reporting/errors.js';
 import { redactText } from '../../security/text.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
+import { ensureLookNames } from '../look/index.js';
 import { securityPartOf } from '../security/index.js';
+import type { MvsRuntimeSlot } from './index.js';
+import { themeNamesOf } from './names.js';
 
 const decoder = new TextDecoder();
 
 /**
  * What the runtime needs on the engine, at the first load: the representations and themes a document names by
  * (`MVSRuntimeRegistry`: the surfaces, putty, backbone, the `physical` size theme; the ones the plugin has are the same
- * providers, so no conflict) and its engine behavior (its own themes, label representations, ref resolvers). Without
- * the registry a document's sizes fall back and its surfaces are not drawn.
+ * providers, so no conflict) and its engine behavior (its own themes, label representations, ref resolvers), one lazy
+ * engine part (plugin › Engine › Lazy parts). Without the registry a document's sizes fall back and its surfaces are
+ * not drawn.
  */
-async function ensureRuntime(engine: PluginContext) {
-  if (engine.state.hasBehavior(MolViewSpec)) return;
-  engine.register(MVSRuntimeRegistry);
-  const b = engine.state.behaviors
-    .build()
-    .to(PluginBehavior.getCategoryId(MolViewSpec))
-    .apply(MolViewSpec, { autoAttach: false }, { ref: MolViewSpec.id });
-  await engine.runTask(engine.state.behaviors.updateTree(b, { doNotUpdateCurrent: true, doNotLogTiming: true }));
+async function ensureRuntime(engine: PluginContext, slot: MvsRuntimeSlot) {
+  slot.part ??= lazyEnginePart(engine, async () => ({
+    registry: [MVSRuntimeRegistry],
+    // a host's own composition may list the behavior already: then it is that one
+    behaviors: engine.state.hasBehavior(MolViewSpec) ? [] : [PluginSpec.Behavior(MolViewSpec, { autoAttach: false })],
+  }));
+  await slot.part.ensure();
 }
 
 /** The source's bytes: a URL through the run's own assets (judged by its scope), a file or data its size checked. */
@@ -103,6 +107,7 @@ function firstIndex(data: MVSData, first: string | number | undefined): number |
 export async function loadMvs(
   ctx: StructFeatureContext,
   args: LoadMvsArgs,
+  runtime: MvsRuntimeSlot,
   run: { signal: AbortSignal; options: StructRunOptions; assets?: AssetManager },
 ) {
   const { engine, config } = ctx;
@@ -116,7 +121,7 @@ export async function loadMvs(
     run.options,
     async (): Promise<LoadResult> => {
       const { bytes, name } = await bytesOf(ctx, args, run.assets);
-      await ensureRuntime(engine);
+      await ensureRuntime(engine, runtime);
       const security = securityPartOf(config);
       let data: MVSData;
       let sourceUrl = args.url;
@@ -149,6 +154,9 @@ export async function loadMvs(
           throw codedError('struct.security.host-unconfirmed', 'Nothing opened: its hosts were not allowed');
         scope = asked;
       }
+      // the themes it names by `molstar_color_theme_name`, which the runtime leaves to the app: registered through the
+      // look before its snapshots are made (plugin › Themes › On demand), else the registry's default draws them
+      const missing = await ensureLookNames(config, themeNamesOf(data));
       const before = cellVersions(engine);
       const index = firstIndex(data, args.firstSnapshot);
       const extensions = args.extensions ?? config.mvs.extensions;
@@ -171,7 +179,12 @@ export async function loadMvs(
         throw codedError(code, codeMessage(code, { message: redactText(cell.errorText ?? 'a cell failed') }));
       }
       // the step shown is the whole scene (its refs are the document's, rebuilt in place): all of it is what it made
-      return { ...madeSince(engine, new Set()), skipped: [], issues: [] };
+      // a name it could not register is drawn with the registry's default: said on the load
+      const code = 'struct.mvs.names-missing' as const;
+      const issues = missing.length
+        ? [{ code, severity: 'warning' as const, message: codeMessage(code, { names: missing.join(', ') }) }]
+        : [];
+      return { ...madeSince(engine, new Set()), skipped: [], issues };
     },
     camera,
   );

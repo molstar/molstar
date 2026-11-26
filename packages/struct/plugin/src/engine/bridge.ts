@@ -39,12 +39,18 @@ export interface EngineLogEntry {
   readonly timestamp: number;
 }
 
-export type EngineCanvasEvent = { readonly kind: 'wake' } | { readonly kind: 'drew' } | { readonly kind: 'backend' };
+export type EngineCanvasEvent =
+  | { readonly kind: 'wake' }
+  | { readonly kind: 'drew' }
+  | { readonly kind: 'backend' }
+  /** The engine set the canvas's props itself (a snapshot step's, a runtime's reset): what the look model follows. */
+  | { readonly kind: 'settings' };
 
 /** The events, made once: a frame's `drew` allocates nothing (plugin › Canvas › Performance). */
 const Wake: EngineCanvasEvent = { kind: 'wake' };
 const Drew: EngineCanvasEvent = { kind: 'drew' };
 const Backend: EngineCanvasEvent = { kind: 'backend' };
+const Settings: EngineCanvasEvent = { kind: 'settings' };
 /**
  * Where the engine's pointer and key input goes (plugin › Events › Pointer): its own event objects, passed as they
  * are (the hover path makes nothing of its own here).
@@ -211,6 +217,7 @@ export class EngineBridge {
       }),
     );
     this.canvasSubs.push(this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next(Backend)));
+    this.canvasSubs.push(this.engine.events.canvas3d.settingsUpdated.subscribe(() => this._canvas.next(Settings)));
   }
 
   /**

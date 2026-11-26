@@ -7,6 +7,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
+import { mergeParams } from '../behaviors/registry.js';
 import type { CommandRunEvent, HistoryEvent, StructBehavior } from '../behaviors/types.js';
 import type { StructModels } from '../commands/types.js';
 import type { StructPlugin, StructPluginInternals } from '../plugin.js';
@@ -26,7 +27,7 @@ const info = (p: StructPlugin, id: string) => p.behaviors.list().find((b) => b.i
 /** The behaviors a test composed or registered (the built features' left out). */
 // the built features' own behaviors are not what these tests register
 const listed = (p: StructPlugin) =>
-  p.behaviors.list().filter((b) => !['core', 'scene', 'canvas', 'camera'].includes(b.owner));
+  p.behaviors.list().filter((b) => !['core', 'scene', 'canvas', 'camera', 'snapshots'].includes(b.owner));
 const issues = (p: StructPlugin, code: string) => p.issues.value.filter((i) => i.code === code);
 
 let plugins: StructPlugin[] = [];
@@ -488,6 +489,15 @@ describe('gestures and keys', () => {
   });
 });
 
+describe('params by entry', () => {
+  it('a table merges by entry: null kept (none), undefined removes the entry (the layer below shows)', () => {
+    const layer = mergeParams({ table: { a: 'x', b: 'y' } }, { table: { a: null, b: undefined, c: 'z' } });
+    expect(layer).toEqual({ table: { a: null, c: 'z' } });
+    expect(Object.hasOwn((layer as { table: object }).table, 'b')).toBe(false);
+    expect(mergeParams({}, { table: { a: undefined } })).toEqual({ table: {} });
+  });
+});
+
 describe('layers and composition', () => {
   const tunable = (calls: object[] = []) =>
     ({
@@ -615,6 +625,7 @@ describe('the built reactions as behaviors', () => {
       ['scene.behavior.properties-on-load', 'scene', false],
       ['look.behavior.background-follows-ui', 'canvas', false],
       ['camera.behavior.frame-on-load', 'camera', true],
+      ['snapshots.behavior.click-links', 'snapshots', true],
     ]);
   });
 

@@ -9,8 +9,8 @@
 // The playback views (playback §3, §4): rows over the DOM-free models, a deck holding them, a step's card, the playback
 // bar. Views render the models' state; the ticking is the models' (or the app's).
 
-import { derive, KeyedSelector, type ReadonlyState, State } from '@molstar/core/reactive';
-import { type Child, effect, For, frameState, type MaybeReactive, Show } from '../../dom/index.js';
+import { derive, isState, KeyedSelector, type ReadonlyState, State } from '@molstar/core/reactive';
+import { type Child, effect, For, frameState, type MaybeReactive, Show, toStream, uniqueId } from '../../dom/index.js';
 import { held, state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon, type IconName } from '../icon/icon.js';
@@ -538,6 +538,20 @@ export interface PlaybackBarProps {
   clip?: ClipModel;
   /** `full` (default): every part; `compact`: no time, no loop mark (the scrubber says them). */
   layout?: MaybeReactive<PlaybackBarLayout>;
+  /**
+   * The clip's part folds behind the animation's control (playback §4): folded, the bar is its step controls and that
+   * control. With one step there is nothing to fold beside: the part shows, no control.
+   */
+  foldable?: boolean;
+  /**
+   * Unfolded, as `Expandable`'s `open`: a `State` is set by the control (the host keeps it, e.g. to remember it); a
+   * plain value is how it starts; a read-only state or a stream is followed (`onExpand` updates its source). Default folded.
+   */
+  expanded?: State<boolean> | MaybeReactive<boolean>;
+  /** Told the new state when the control is pressed: `true` unfolded. */
+  onExpand?(expanded: boolean): void;
+  /** `floating` (default): a pill over a canvas; `inline`: a row in a surface (a card's step row), no surface of its own. */
+  variant?: 'floating' | 'inline';
   /** The bar's name (default `labels.bar`). */
   label?: string | ReadonlyState<string>;
   labels?: Partial<PlaybackLabels>;
@@ -554,6 +568,7 @@ export function PlaybackBar(props: PlaybackBarProps) {
   const layout = held<PlaybackBarLayout>(props.layout, 'full');
   const sources = clip ? [sequence.count, clip.duration, clip.reserve ?? new State(false)] : [sequence.count];
   const shown = derive(sources, () => playbackBarShown(sequence, clip));
+  const fold = props.foldable && clip ? foldOf(props, sequence) : undefined;
   return (
     <Show when={shown}>
       {() => (
@@ -561,13 +576,14 @@ export function PlaybackBar(props: PlaybackBarProps) {
           class={props.class ? `${classes.playbackBar} ${props.class}` : classes.playbackBar}
           aria-label={label}
           data-layout={layout}
+          data-variant={props.variant ?? 'floating'}
         >
           <Show when={derive(sequence.count, (n) => n > 1)}>{() => <SequenceGroup {...props} labels={labels} />}</Show>
           {props.frames ? (
             <FrameScrubber sequence={sequence} labels={labels} />
           ) : clip ? (
             <Show when={derive(sources, () => clipShown(clip))}>
-              {() => <ClipGroup clip={clip} title={sequence.title} labels={labels} layout={layout} />}
+              {() => <ClipGroup clip={clip} title={sequence.title} labels={labels} layout={layout} fold={fold} />}
             </Show>
           ) : null}
           {props.actions?.()}
@@ -575,6 +591,41 @@ export function PlaybackBar(props: PlaybackBarProps) {
       )}
     </Show>
   );
+}
+
+/** The clip's fold: whether it is unfolded now, and the control's press. */
+interface Fold {
+  /** The control shows (more than one step: the step controls beside it). */
+  readonly folds: ReadonlyState<boolean>;
+  /** The part shows: unfolded, or nothing to fold beside. */
+  readonly open: ReadonlyState<boolean>;
+  readonly expanded: ReadonlyState<boolean>;
+  toggle(): void;
+  readonly id: string;
+}
+
+/** The fold's state, as `Expandable`'s: a writable state or a plain value takes the press; a read-only one is followed. */
+function foldOf(props: PlaybackBarProps, sequence: PlaybackSequenceModel): Fold {
+  const v = props.expanded;
+  const own = v instanceof State ? (v as State<boolean>) : !isState(v) && !toStream(v) ? new State(!!v) : undefined;
+  const source: ReadonlyState<boolean> = own ?? held<boolean>(v as MaybeReactive<boolean>, false);
+  // What the control says now: a press turns it at once, ahead of a host whose state follows later (a command), so two
+  // quick presses fold back; a change of the source wins.
+  const expanded = new State(source.value);
+  effect(source, (e) => expanded.set(e));
+  const folds = derive(sequence.count, (n) => n > 1);
+  return {
+    folds,
+    open: derive([folds, expanded], (f, e) => !f || e),
+    expanded,
+    toggle: () => {
+      const next = !expanded.value;
+      expanded.set(next);
+      own?.set(next);
+      props.onExpand?.(next);
+    },
+    id: uniqueId('msui-playback-clip'),
+  };
 }
 
 /** Previous, play, next, where it is (the step's title in the tooltip). */
@@ -666,8 +717,9 @@ function ClipGroup(props: {
   title?: ReadonlyState<string | undefined>;
   labels: PlaybackLabels;
   layout: ReadonlyState<PlaybackBarLayout>;
+  fold?: Fold;
 }) {
-  const { clip, labels } = props;
+  const { clip, labels, fold } = props;
   const none = derive(clip.duration, (d) => !(d > 0));
   const action = derive([clip.playing, clip.time, clip.duration, clip.loop], () => clipAction(clip));
   const progress = derive([clip.time, clip.duration], (t, d) => `${d > 0 ? (100 * Math.min(t, d)) / d : 0}%`);
@@ -676,15 +728,9 @@ function ClipGroup(props: {
   effect(seeking, (v) => {
     if (v !== undefined) clip.seek(v);
   });
-  return (
-    <div
-      class={classes.barGroup}
-      role="group"
-      aria-label={labels.animation}
-      aria-disabled={derive(none, (n) => (n ? 'true' : undefined))}
-      data-tip={derive(none, (n) => (n ? labels.noAnimation : undefined))}
-      data-grow=""
-    >
+  const open = fold?.open ?? new State(true);
+  const part = () => (
+    <>
       {clip.setLoop ? (
         <Button
           variant="ghost"
@@ -738,12 +784,9 @@ function ClipGroup(props: {
       <Button
         variant="ghost"
         icon={
-          <Show when={derive(action, (a) => a !== 'play')} fallback={() => <Icon name="play" />}>
-            {() => (
-              <Show when={derive(action, (a) => a === 'pause')} fallback={() => <Icon name="rotate-ccw" />}>
-                {() => <Icon name="pause" />}
-              </Show>
-            )}
+          // a replay glyph, never the story's ▶: two plays told apart by their glyphs (playback §4)
+          <Show when={derive(action, (a) => a === 'pause')} fallback={() => <Icon name="rotate-ccw" />}>
+            {() => <Icon name="pause" />}
           </Show>
         }
         title={derive(action, (a) =>
@@ -752,6 +795,48 @@ function ClipGroup(props: {
         disabled={none}
         onClick={() => pressClip(clip)}
       />
+    </>
+  );
+  return (
+    <div
+      class={classes.barGroup}
+      role="group"
+      aria-label={labels.animation}
+      aria-disabled={derive(none, (n) => (n ? 'true' : undefined))}
+      data-tip={derive(none, (n) => (n ? labels.noAnimation : undefined))}
+      data-grow={derive(open, (o) => (o ? '' : undefined))}
+    >
+      {fold ? (
+        <Show when={fold.folds}>
+          {() => (
+            // The animation's control: unfolds its part; folded while it plays, its progress a hairline under it.
+            <span
+              class={classes.barFold}
+              data-playing={derive([clip.playing, fold.expanded], (p, e) => (p && !e ? '' : undefined))}
+              style={{ '--msui-progress': progress }}
+            >
+              <Button
+                variant="ghost"
+                icon={<Icon name="film" />}
+                title={derive(fold.expanded, (e) => (e ? labels.hideAnimation : labels.showAnimation))}
+                aria-label={labels.animationScrubber}
+                aria-expanded={fold.expanded}
+                aria-controls={fold.id}
+                disabled={none}
+                onClick={() => fold.toggle()}
+              />
+            </span>
+          )}
+        </Show>
+      ) : null}
+      {/* the fold opens as a disclosure does (sideways; the tokens are 0 under reduced motion) */}
+      <Show when={open} reveal={fold ? 'side' : false}>
+        {() => (
+          <span class={classes.barClip} id={fold?.id}>
+            {part()}
+          </span>
+        )}
+      </Show>
     </div>
   );
 }

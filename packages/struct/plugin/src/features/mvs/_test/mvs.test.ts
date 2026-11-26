@@ -154,6 +154,18 @@ describe('data.load-mvs', () => {
     for (const c of q.host.engine.state.data.cells.values()) expect(c.status).not.toBe('error');
   });
 
+  it('a theme it names that the plugin cannot register: drawn with the default, said on the load', async () => {
+    const q = await make();
+    const root = tree('fixture:1cbs_full.bcif', 'bcif');
+    const repr = root.children[0].children[0].children[0].children[0].children[0] as { children?: object[] };
+    repr.children = [
+      { kind: 'color', custom: { molstar_color_theme_name: 'no-such-theme' }, params: { color: 'red' } },
+    ];
+    const r = await value<LoadResult>(q.api.data.loadMvs({ data: JSON.stringify({ metadata: Metadata, root }) }));
+    expect(r.issues.map((i) => i.code)).toContain('struct.mvs.names-missing');
+    expect(r.issues[0].message).toContain('no-such-theme');
+  });
+
   it('EC-244: exactly one source', async () => {
     const q = await make();
     const r = await q.commands.run('data.load-mvs', { url: 'fixture:a.mvsj', data: '{}' } as never);

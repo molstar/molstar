@@ -425,9 +425,21 @@
     gap: var(--msui-space-1);
   }
 
-  /* Steps only (no scrubber): as wide as its buttons. */
+  /* Steps only (no scrubber), or the clip folded: as wide as its buttons. Not a size container then: inline-size
+     containment would size it as if empty (and its narrow steps would hide the position). */
   &:not(:has([data-grow])) {
     width: fit-content;
+    container-type: normal;
+  }
+
+  /* A row in a surface (a card's step row): no surface of its own, the row's width; it does not enter. */
+  &[data-variant="inline"] {
+    width: 100%;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    animation: none;
   }
 
   /* Quiet over content: muted until hovered or pressed. */
@@ -435,7 +447,8 @@
     color: var(--msui-text-muted);
 
     &:hover:not(:disabled),
-    &[aria-pressed="true"] {
+    &[aria-pressed="true"],
+    &[aria-expanded="true"] {
       color: var(--msui-text);
     }
   }
@@ -467,6 +480,36 @@
 
   & .scrubber {
     min-width: var(--msui-playback-scrubber-min, 64px);
+  }
+}
+
+/* The clip's part after its control: the scrubber takes the rest. */
+.barClip {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The animation's control: folded while it plays, its progress a hairline under its icon (linear: a progress). */
+.barFold {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+
+  &[data-playing]::after {
+    position: absolute;
+    inset-inline: 4px;
+    bottom: 1px;
+    height: 2px;
+    border-radius: 1px;
+    background: linear-gradient(
+      to right,
+      var(--msui-text-muted) var(--msui-progress, 0%),
+      var(--msui-line) var(--msui-progress, 0%)
+    );
+    content: "";
+    pointer-events: none;
   }
 }
 

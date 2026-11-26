@@ -648,6 +648,11 @@ export const SessionCodes = {
     message: 'The step "{key}" runs `{id}` on load: {message}',
     when: 'a step shown whose on-load command (run as `link`) failed or was refused',
   },
+  'struct.snapshot.link-failed': {
+    class: 'issue',
+    message: 'A link to "{key}" runs `{id}`: {message}',
+    when: "a visual's link command (run as `link`) failed or was refused",
+  },
   'struct.snapshot.apply-failed': {
     class: 'issue',
     message: 'The step "{key}" could not be shown: {message}',
@@ -893,6 +898,11 @@ export const DataCodes = {
     class: 'issue',
     message: 'Opened {name} only: {count} more MolViewSpec files not opened',
     when: '`data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`',
+  },
+  'struct.mvs.names-missing': {
+    class: 'issue',
+    message: 'Drawn with the defaults: this viewer has no {names}',
+    when: 'a MolViewSpec names a theme the plugin cannot register',
   },
   'struct.mvs.invalid': {
     class: 'failed',

@@ -29,8 +29,10 @@ export interface RealStageProps extends Omit<RealPluginOptions, 'stage'> {
   setup?: RealSetup;
   /** The right-hand panel. */
   panel?: (real: RealPlugin) => Child;
-  /** The stage's bottom row, centered over the canvas (a playback bar). */
+  /** The stage's bottom row, centered over the canvas. */
   chips?: (real: RealPlugin) => Child;
+  /** The stage's top-left corner (the playback bar when it is not in the Story card). */
+  lead?: (real: RealPlugin) => Child;
   notes?: readonly string[];
   height?: string;
 }
@@ -38,6 +40,10 @@ export interface RealStageProps extends Omit<RealPluginOptions, 'stage'> {
 /** The bottom row's middle, as the stage's: clear of the edges, taking no pointer but its content's. */
 const chips =
   'position: absolute; left: var(--msui-space-3); right: var(--msui-space-3); bottom: var(--msui-space-3); display: flex; justify-content: center; pointer-events: none; z-index: 1;';
+
+/** The top left, as the stage's `lead`: 12 px in, never wider than the stage less its insets. */
+const lead =
+  'position: absolute; left: var(--msui-space-3); top: var(--msui-space-3); max-width: calc(100% - 2 * var(--msui-space-3)); display: grid; justify-items: start; z-index: 1;';
 
 const strip =
   'display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted);';
@@ -118,6 +124,15 @@ export function RealStage(props: RealStageProps) {
           )}
         </Show>
       ) : null}
+      {props.lead ? (
+        <Show when={real}>
+          {(r) => (
+            <div data-real="lead" style={lead}>
+              {props.lead!(r)}
+            </div>
+          )}
+        </Show>
+      ) : null}
     </div>
   );
 
@@ -142,11 +157,13 @@ export function RealStage(props: RealStageProps) {
 }
 
 /**
- * The story's steps beside the canvas: the current step's title and its markdown, Previous and Next (`snapshot.previous`,
- * `snapshot.next`, the plugin's own commands), a link `#key` to a step (`snapshot.apply`), a command link `!…` its
- * commands (`followLink`: the plugin's link table, origin `link`). Its footer: the audio bar, while a link opened audio.
+ * The story's steps beside the canvas (the Story card's stand-in): the current step's title and its markdown, its step
+ * row, a link `#key` to a step (`snapshot.apply`), a command link `!…` its commands (`followLink`: the plugin's link
+ * table, origin `link`). The step row is `bar` (the playback bar, `inline`) where the bar is the card's; `null` none
+ * (the bar is in the stage's corner); else Previous and Next (`snapshot.previous`, `snapshot.next`). Its footer: the
+ * audio bar, while a link opened audio.
  */
-export function StepsPanel(props: { real: RealPlugin }) {
+export function StepsPanel(props: { real: RealPlugin; bar?: (() => Child) | null }) {
   const { plugin, surface } = props.real;
   const snaps = plugin.models.snapshots;
   const index = derive([snaps.steps, snaps.current], (steps, key) => steps.findIndex((s) => s.key === key));
@@ -164,31 +181,40 @@ export function StepsPanel(props: { real: RealPlugin }) {
   };
   return (
     <div style="display: flex; flex-direction: column; min-height: 0; flex: 1;">
-      <div style="display: flex; align-items: center; gap: var(--msui-space-2); padding: var(--msui-space-3); border-bottom: 1px solid var(--msui-line);">
-        <Button
-          size="sm"
-          data-real="previous"
-          disabled={derive(index, (i) => i <= 0)}
-          onClick={press('snapshot.previous')}
+      {props.bar ? (
+        <div
+          data-real="step-row"
+          style="padding: var(--msui-space-2) var(--msui-space-3); border-bottom: 1px solid var(--msui-line);"
         >
-          Previous
-        </Button>
-        <Button
-          size="sm"
-          variant="primary"
-          data-real="next"
-          disabled={derive([snaps.steps, index], (steps, i) => i < 0 || i >= steps.length - 1)}
-          onClick={press('snapshot.next')}
-        >
-          Next
-        </Button>
-        <span
-          data-real="position"
-          style="margin-left: auto; color: var(--msui-text-muted); font-size: var(--msui-text-xs);"
-        >
-          {derive([snaps.steps, index], (steps, i) => (steps.length ? `${i + 1} / ${steps.length}` : 'No steps'))}
-        </span>
-      </div>
+          {props.bar()}
+        </div>
+      ) : props.bar === null ? null : (
+        <div style="display: flex; align-items: center; gap: var(--msui-space-2); padding: var(--msui-space-3); border-bottom: 1px solid var(--msui-line);">
+          <Button
+            size="sm"
+            data-real="previous"
+            disabled={derive(index, (i) => i <= 0)}
+            onClick={press('snapshot.previous')}
+          >
+            Previous
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            data-real="next"
+            disabled={derive([snaps.steps, index], (steps, i) => i < 0 || i >= steps.length - 1)}
+            onClick={press('snapshot.next')}
+          >
+            Next
+          </Button>
+          <span
+            data-real="position"
+            style="margin-left: auto; color: var(--msui-text-muted); font-size: var(--msui-text-xs);"
+          >
+            {derive([snaps.steps, index], (steps, i) => (steps.length ? `${i + 1} / ${steps.length}` : 'No steps'))}
+          </span>
+        </div>
+      )}
       <Show when={derive(linkStatus, (t) => t !== '')}>
         {() => (
           <div

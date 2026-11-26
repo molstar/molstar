@@ -27,14 +27,16 @@ const story = (o: { loopToggle?: boolean } = {}) =>
   });
 
 describe('the playback bar model', () => {
-  it('shows with two steps or a clip; the clip part stays (reserved) on a step without one while another has one', () => {
+  it('shows with two steps or a clip; the clip part shows on a step without one only when kept (`keepClip`)', () => {
     const one = new ReferenceStory({ steps: [{ title: 'Only' }] });
     expect(playbackBarShown(one.sequence, one.clip)).toBe(false);
     const clipOnly = new ReferenceStory({ steps: [{ title: 'Only', clip: 1, autoplay: false }] });
     expect(playbackBarShown(clipOnly.sequence, clipOnly.clip)).toBe(true);
     const s = story();
     expect(s.clip.duration.value).toBe(0);
-    expect(clipShown(s.clip)).toBe(true);
+    expect(clipShown(s.clip)).toBe(false);
+    const kept = story({ keepClip: true });
+    expect(clipShown(kept.clip)).toBe(true);
     expect(clipShown(undefined)).toBe(false);
   });
 

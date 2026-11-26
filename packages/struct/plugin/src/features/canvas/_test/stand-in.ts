@@ -57,11 +57,16 @@ export function standInCanvasHost(size: readonly [number, number] = [640, 480]) 
     commit: () => {},
     tick: () => {},
     syncVisibility: () => {},
+    // what the engine's marking and a MolViewSpec load's precompile call
+    mark: () => {},
+    precompile: () => {},
+    requestDraw: () => {},
     cancelAnimationFrame: () => {},
     dispose: () => {},
   } as unknown as Canvas3D;
   const context = {
     setProps: (p: Record<string, unknown>) => Object.assign(contextProps, p),
+    dispose: () => {},
   } as unknown as Canvas3DContext;
   const host: CanvasHost = {
     kind: 'headless',

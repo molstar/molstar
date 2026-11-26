@@ -80,9 +80,9 @@ desktop, something loaded                                         rail (the righ
   `layout` store (persistence.md).
 - **Pages**: the full main area, opaque, for what needs room: the state tree (expert).
 - **Over the canvas** (the stage's chrome only): bottom left the status column, bottom right the toolbar, the stage's
-  bottom row shared by the selection bar and the trajectory bar (one slot each, side by side, the newest nearest the
-  toolbar), the hover label in the corner or beside the pointer, the glass mark when empty (F-SHELL-1, F-SHELL-11,
-  F-SHELL-13).
+  bottom row shared by the selection bar and the trajectory's chip (one slot each, side by side, the newest nearest the
+  toolbar), the top left the playback bar (a story's steps, a trajectory's frames; below), the hover label in the top
+  right corner or beside the pointer, the glass mark when empty (F-SHELL-1, F-SHELL-11, F-SHELL-13).
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task
   (F-SHELL-12).
 
@@ -149,9 +149,9 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
   which opens the Log. Binds `plugin.models.log`, `plugin.models.tasks` through `@molstar/ui`'s `StatusModel`.
 - **Hover label** (F-FOCUS-6): what is under the pointer in Mol\* words, cut at 16 rem with a fade, never taking the
   pointer. Binds `plugin.models.hover`.
-- **Trajectory bar** (F-TRAJ-3): in the stage's bottom row, the playing structure's frames: a chip while its row is on
-  screen, the full bar when not: the playback bar (below) over its frames.
-- **Playback bar**: the one bar for what plays over the canvas (below).
+- **Trajectory bar** (F-TRAJ-3): the playing structure's frames: a chip in the stage's bottom row while its row is on
+  screen, the full bar when not: the playback bar (below) over its frames, in the top-left corner.
+- **Playback bar**: the one bar for what plays over the canvas, in the top-left corner or the Story card (below).
 - **Empty mark**: the glass splash (`GlassEmptyMark`), only.
 - **The canvas** is attached before the first load (until the engine change, plugin-context.md, Lifetime): the stage
   creates its view with `domCanvasHost()` when it mounts, and the viewer passes `domPorts()` to the plugin.
@@ -167,49 +167,95 @@ landscape phone, embedded) and the chrome in `Mocks/Selection`, `Mocks/History` 
 
 One bar for what plays over the canvas: a story's steps and the current step's animation (its transition), a
 trajectory's models (F-TRAJ-3), a particle list's frames (F-PART-4). `@molstar/ui`'s `PlaybackBar` over the plugin's
-models; every press a command. Why one: a person learns one control; a host gets one part to mount.
+models; every press a command. Why one: a person learns one control; a host gets one part to mount. The author
+(2026-11-26), on its first iteration: "make it more compact (with the 'scrubber' being expandable) and use the top left
+corner instead"; "maybe we make this configurable instead? or just keep the scrubber just in the story card?"; "should
+prolly not show it at all for things that don't have the animation".
 
-- **Parts, in order**: the sequence's group (Previous, Play / Pause, Next, where it is: "3 / 8", the step's title in its
-  tooltip), a hairline, then the clip's group (the loop, the scrubber, the time "0.4 / 2.0 s", the clip's button).
-  Frames: the scrubber goes over the frames ("model 3 of 10" said), no clip group. Why this order: the step buttons
-  lead, so they never move under the pointer; what comes and goes is at the end.
-- **Two plays, told apart by place and name**: the sequence's Play plays the story (a step shows for its duration, its
-  animation plays on show when it autoplays); the clip's button plays the current animation from where it is ("Play the
-  animation"), Pause while it plays, **Replay** at its end (not looping). Pause on either stops all that plays
-  (`snapshot.stop`). Why: reading a story and rewatching one step are both common; one button would hide one.
+- **Where, one place at a time** (`viewerSpec.playback.place`, default `auto`): while the Story card is open the bar is
+  the card's step row, under its title (never its footer: the audio bar's); otherwise the stage's **top-left corner**
+  (a closed card, an embedded viewer, a trajectory's frames). Why `auto`: the step buttons sit beside the text they
+  step (proximity), the canvas stays clear while a story is read, and a story stays playable with its card closed; two
+  bars for one story would be two answers to "where do I press". **The alternative**, the author's other option:
+  `card`, the bar only in the Story card (a closed card: no bar; the keys still step); and `stage`, only the corner (the
+  card then has no step row). `off`: a host's own (its own `PlaybackBar` over the same models).
+- **The corner**: 12 px in from the stage's top left (`--msui-space-3`), clear of the bottom row (status, selection
+  bar, toolbar), the axes and the scale line (the bottom left), the hover label and a floating stage pane (the top
+  right); it grows to the right, so what comes and goes never moves the step buttons. On a phone the same corner of
+  the canvas above the sheet; the bar never wider than the stage less its insets.
+- **Compact by default, the scrubber folded**: collapsed, the bar is its step controls (Previous, Play / Pause, Next,
+  where it is: "3 / 8") and **one control, the animation** (`film`), only on a step that has one. A press (or Enter /
+  Space on it) unfolds the animation's part after it: the scrubber, the time, the animation's button; pressed again it
+  folds (one name, "Animation scrubber", its state `aria-expanded`; Space and Enter on a focused control are its own,
+  never the canvas's keys). While the animation plays folded, the control shows its progress as a hairline under its
+  icon, so a folded bar still says something plays. The choice is the person's, kept per viewer in the `layout` store
+  (`playback.expanded`), never in a session or a snapshot. Why folded: most stories are read step by step; the
+  scrubber is for the few who rewatch, and a corner over the canvas should cover little (`viewerSpec.playback.expanded`
+  sets the default).
+- **Two plays, told apart by place and glyph**: the step controls' Play (▶) plays the story (a step shows for its
+  duration, its animation plays on show when it autoplays); the animation's button (`rotate-ccw`, a replay glyph) plays
+  the step's animation from the scrubber's place ("Play the animation from here"), from the start at its end ("Replay
+  the animation"), Pause while it plays. Pause on either stops all that plays (`snapshot.stop`). Why a replay glyph:
+  the same ▶ twice read as one button (the author: "we should use a different icon, like 'rewind' or something").
 - **States**: none (one step and no animation, one frame: no bar, EC-110); idle (Play); playing (Pause: the stop always
-  in view, ux-principles.md 10); at the end (Replay); looping (the loop mark, the scrubber wraps); a step with no
-  animation in a story with some: the clip's group stays, disabled, with why ("No animation in this step"), so the
-  bar keeps its width and the step buttons stay put (`viewerSpec.playback.keepClip`).
+  in view, ux-principles.md 10); at the end (Replay); looping (the loop mark, the scrubber wraps); **a step with no
+  animation: nothing of the animation's** (no control, no scrubber; `viewerSpec.playback.keepClip` off), the step
+  controls stay put because the bar grows from its left edge. A story of one step with an animation: the animation's
+  control only, unfolded.
 - **The loop** is the story's (the transition's `loop`): a mark while it loops, never a dead toggle. A toggle (a
-  viewing override) where the model offers one (`viewerSpec.playback.loopToggle`; the plugin offers none yet).
+  viewing override) where the model offers one (`viewerSpec.playback.loopToggle`; the plugin offers none yet,
+  `packages/struct/TODO.md`).
 - **The scrubber** (matrix row): drag seeks once a frame and stops what plays (the person took over); a press on the
   track goes there; ← → a step (the animation's frame; one model), Page Up / Down a tenth, Home / End the ends. Viewing:
   `snapshot.seek { time }` (`trajectory.set-frame` for frames), no undo step. A hundred thousand frames: a pixel is a
-  fraction of the track, the label exact.
+  fraction of the track, the label exact. Frames have no fold: the scrubber is the bar.
 - **Said and told**: the scrubber's tooltip is the step's title (full) or the time and the loop (compact; frames: the
   frame); its value says "looping" while it loops. The position takes the focus (its tooltip the title) and is a polite
-  live region: "Step 3 of 8: Ligand" on each move.
-- **Keys**: the bar's own (Tab to each part, Space / Enter presses, the scrubber's keys above); no global key yet.
-- **Where**: the stage's bottom row, its middle column (the stage's `chips`), between the status and the toolbar; a
-  floating pill as the toolbar is (rounded, raised: visual-language.md B7), its targets a row high (24 px); 448 px wide
-  (`--msui-playback-width`), the scrubber at least 64 px. Compact (below `layout.compactBelowPx`, or a stage under
-  `cornerRowBelowPx`): the compact layout, 320 px, on the row with the folded toolbar. Narrower: the time goes under
-  360 px of bar, the position and the loop mark under 280 px; the buttons and the scrubber never.
-- **Layouts** (`viewerSpec.playback.layout`): `full`, every part; `compact`, no time and no loop mark (the scrubber's
-  value text and tooltip say them).
-- **Motion**: it enters as what floats does (base, eases out; cut under reduced motion); the progress runs linear (a
-  progress); a scrub follows the pointer, never eased. A clip under reduced motion does not autoplay
-  (`viewerSpec.playback.autoplayReducedMotion`, through the story's `setAutoplay`); Play still plays it.
-- **The trajectory's chip rule stays**: while its frame row is on screen, a chip; otherwise this bar.
+  live region: "Step 3 of 8: Ligand" on each move. The animation control's tooltip says what a press does ("Show the
+  animation's scrubber", "Hide the animation's scrubber").
+- **Keys**: the bar's own (Tab to each part, Space / Enter presses, the scrubber's keys above), and, on the canvas,
+  the story's keys, commands with keys in the one keymap (commands.md, Keys): ← → the previous and next step
+  (`snapshot.previous`, `.next`), Space play or pause (`snapshot.toggle-play`: what plays stops; else the story, or a
+  one-step story's animation), `,` and `.` the animation a frame back and forward (`snapshot.frame-back`,
+  `.frame-forward`). The snapshots feature owns them (each its command's `shortcut`, scope `canvas`); they are changed,
+  added or taken away as every key is, through `core.behavior.keys`'s table (a host's `update`, a person's remap);
+  on, as the keys table says. Why command keys and not a key behavior of the feature's own: a key behavior in a
+  nearer scope takes its keys before the keymap and is reported as shadowing it (EC-383), and Help lists the keymap;
+  one table keeps every key in one place.
+- **Sizes**: a floating pill as the toolbar is (rounded, raised: visual-language.md B7), its targets a row high
+  (24 px); unfolded at most 448 px wide (`--msui-playback-width`), the scrubber at least 64 px. Narrower: the time goes
+  under 360 px of bar, the position and the loop mark under 280 px; the buttons and the scrubber never.
+- **Layouts** (`viewerSpec.playback.layout`, the unfolded part): `full`, every part; `compact`, no time and no loop mark
+  (the scrubber's value text and tooltip say them). Compact under `layout.compactBelowPx`.
+- **Motion**: it enters as what floats does (base, eases out; cut under reduced motion); the fold opens with the
+  disclosure's motion (cut under reduced motion); the progress runs linear (a progress); a scrub follows the pointer,
+  never eased. A clip under reduced motion does not autoplay (`viewerSpec.playback.autoplayReducedMotion`, through the
+  story's `setAutoplay`); Play still plays it.
+- **The trajectory's chip rule stays**: while its frame row is on screen, a chip in the bottom row; otherwise this bar
+  in the corner. A story and frames at once: the story's bar; the frames keep their chip.
 
 Binds `plugin.models.snapshots` (`steps`, `current`, `playing`, `transitionPlaying`, `transitionTime`,
-`transitionDuration`, `transitionLoop`); runs `snapshot.previous`, `.next`, `.apply`, `.play`, `.stop`, `.seek`,
-`.play-transition { from }`. Frames: `trajectory.*`, `particles.*` (their slices).
+`transitionDuration`, `transitionLoop`, `transitionFrameMs`), `plugin.models.settings` (`layout`: `playback.expanded`);
+runs `snapshot.previous`, `.next`, `.apply`, `.play`, `.stop`, `.seek`, `.play-transition { from }`, `settings.set`
+(the fold). Frames: `trajectory.*`, `particles.*` (their slices).
 
-**Defaults**: a story without animations: the sequence's group only; one step with one: the clip's group only; empty:
-no bar. Dark: the bar is chrome, its ink the canvas's (stage). **Mock**: `UI/Components/Playback bar` (Full, Compact,
-States, Frames, InStage, InStagePhone); bound in `Struct*/Viewer/MolViewSpec stories` (Animation scrubs its steps).
+```
+the corner, folded        ┌──────────────────────┐
+                          │ ‹  ▶  ›  3 / 8 │ 🎞  │   🎞: the animation (only on a step with one)
+                          └──────────────────────┘
+unfolded                  ┌──────────────────────────────────────────────┐
+                          │ ‹  ▶  ›  3 / 8 │ 🎞 ━━━━●━━━━━ 0.4 / 2.0 s ⟲ │   ⟲: play from here, replay at the end
+                          └──────────────────────────────────────────────┘
+a step without one        ┌────────────────┐
+                          │ ‹  ▶  ›  3 / 8 │
+                          └────────────────┘
+```
+
+**Defaults**: a story without animations: the step controls only; one step with one: the animation's control and its
+part, unfolded; empty: no bar; the Story card open: the bar is its step row, the corner empty. Dark: the bar is chrome,
+its ink the canvas's (stage). **Mock**: `UI/Components/Playback bar` (Folded, NoAnimation, InCard, Full, Compact,
+States, Frames, InStage, InStagePhone); bound in `Struct*/Viewer/MolViewSpec stories` (Animation in the card, Animation
+in the corner, MOTM1).
 
 ### Home (optional)
 
@@ -579,8 +625,10 @@ button in the list. In a description a `#key` to no snapshot is inert and muted,
 in its tooltip ([markdown.md](markdown.md)). Story card: titled by the current step in its header (one
 title, not "Story" over the step's title); a description whose first heading repeats the title (trimmed, case and
 whitespace aside, either a prefix of the other) drops the title and keeps the heading (the author, 2026-11-26), the description rendered with its command links (the engine's dialect, hover
-highlights, inline swatches: [markdown.md](markdown.md)), step and play, the transition scrubber, the audio bar in its
-footer. Binds `plugin.models.snapshots`, `snapshot.*`.
+highlights, inline swatches: [markdown.md](markdown.md)), under the title the playback bar as its step row (step and
+play, the animation's control and its folded scrubber; with `viewerSpec.playback.place` `auto` or `card`, Playback bar
+above: while the card is open the stage's corner has no bar), the audio bar in its footer. Binds
+`plugin.models.snapshots`, `snapshot.*`.
 
 **Defaults**: empty: "No snapshots. Add the current scene as one." with Add (EC-180); a duplicate key is refused at the
 field, a check on what is typed (EC-181); after an MVS load with snapshots the Story card opens on its own (EC-58).
@@ -911,9 +959,10 @@ stories for the layout.
 | `config.particles.playback` | loop, 5 s per pass | as a trajectory's (F-TRAJ-2) | any mode and seconds |
 | `viewerSpec.settings.debounceMs` | 150 ms | a settings edit is one step, not one per keystroke | any |
 | `config.snapshot.playDelayMs` | 1,500 ms | a story reads at that pace (F-SNAP-3) | per list or per snapshot; per call (`snapshot.play`) |
-| `viewerSpec.playback.place` | the stage's bottom row, its middle | beside the toolbar, under the eye, off the panels | `card` (the Story card's foot), `off` (a host's own) |
-| `viewerSpec.playback.layout` | `full`; `compact` under `layout.compactBelowPx` or `cornerRowBelowPx` | every part where there is room | `compact` always |
-| `viewerSpec.playback.keepClip` | on: the clip's group stays, disabled, on a step without one while another step has one | the bar keeps its width; the step buttons stay put | off: it comes and goes |
+| `viewerSpec.playback.place` | `auto`: the Story card's step row while the card is open, else the stage's top-left corner | the step buttons beside the text they step; the canvas clear while reading; a closed card still playable; one bar at a time | `card` (the card only), `stage` (the corner only), `off` (a host's own) |
+| `viewerSpec.playback.expanded` | off: the scrubber folded behind the animation's control (the person's choice kept per viewer in `layout`, `playback.expanded`); a one-step story unfolded | most read step by step; a corner over the canvas covers little | on |
+| `viewerSpec.playback.layout` | `full`; `compact` under `layout.compactBelowPx` | every part where there is room | `compact` always |
+| `viewerSpec.playback.keepClip` | off: a step without an animation shows nothing of one | the author: "should prolly not show it at all"; the bar grows from its left edge, so the step buttons stay put | on: the animation's control stays, disabled, with why |
 | `viewerSpec.playback.loopToggle` | off: the loop is the story's, a mark | how a step plays is the story author's | on: a viewing override (with `snapshot.set-loop`) |
 | `viewerSpec.playback.autoplayReducedMotion` | off | an animation that starts on its own is motion the person asked to avoid | on |
 | `--msui-playback-width`, `--msui-playback-compact-width`, `--msui-playback-scrubber-min` | 448, 320, 64 px | the scrubber long enough to aim at a tenth of a 2 s animation | any |
@@ -936,6 +985,12 @@ stories for the layout.
 - **History newest first, undone struck through**: rejected for `HistoryView`'s order (oldest first, the position at
   the foot, undone muted after it): one history view for every `@molstar/ui` app.
 - **Inline errors in forms**: rejected (visual-language.md, B9): every failure is in the status line.
+- **The playback bar in the stage's bottom row, every part shown** (its first iteration): rejected by the author ("make
+  it more compact (with the 'scrubber' being expandable) and use the top left corner instead"); the bottom row stays the
+  selection bar's and the trajectory's chip.
+- **The scrubber in both the Story card and the stage at once**: rejected; one bar at a time (`viewerSpec.playback.place`).
+- **A key behavior of the snapshots feature's own** for the story's keys: rejected; it would take its keys before the
+  keymap and be reported as shadowing it (EC-383), and Help lists the keymap. The keys are its commands' (commands.md).
 
 ## Consequences
 

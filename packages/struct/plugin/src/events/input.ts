@@ -15,7 +15,7 @@ import type { KeyInput } from '@molstar/core/util/input/input-observer';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
 import { type BehaviorRegistry, PersonScope } from '../behaviors/registry.js';
-import type { GestureInput, ModifierKeys } from '../behaviors/types.js';
+import type { GestureInput, GestureLink, ModifierKeys } from '../behaviors/types.js';
 import type { StructModels } from '../commands/types.js';
 import type { StructPluginConfig } from '../config.js';
 import type { EngineInputSink } from '../engine/bridge.js';
@@ -37,6 +37,8 @@ export interface PointerGesture {
   readonly target?: Target;
   /** The engine's atoms when the canvas picked them: the target is made from them at the gesture's level. */
   readonly loci?: StructureElement.Loci;
+  /** What the picked visual links to (a label's step): its click is a `click-link`. */
+  readonly link?: GestureLink;
   readonly modifiers?: ModifierKeys;
   readonly button?: number;
   readonly buttons?: number;
@@ -201,6 +203,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
       surface: 'canvas',
       gesture: 'click',
       ...lociOf(e.current.loci),
+      ...linkOf(e.current.repr),
       modifiers: e.modifiers,
       button: e.button,
       buttons: e.buttons,
@@ -349,6 +352,12 @@ export class StructInput implements EngineInputSink, PointerHooks {
       button: g.button ?? 0,
       count,
     };
+    // a click on a visual that links is a `click-link` first; one nothing takes (Select mode, a modifier, its behavior
+    // off) is the plain click it is (plugin › Events › Bindings)
+    if (gesture === 'click' && g.link) {
+      const taken = this.#o.registry.gesture({ ...input, gesture: 'click-link', link: g.link })[0];
+      if (taken) return taken;
+    }
     return this.#o.registry.gesture(input)[0];
   }
 
@@ -370,6 +379,21 @@ export class StructInput implements EngineInputSink, PointerHooks {
     );
     r.emit(kind, e, PersonScope);
   }
+}
+
+/** What a picked representation links to (its props' `snapshotKey`, `markdownCommands`), none when nothing. */
+function linkOf(repr: unknown): { link?: GestureLink } {
+  const props = (repr as { props?: { snapshotKey?: unknown; markdownCommands?: unknown } } | undefined)?.props;
+  const key = typeof props?.snapshotKey === 'string' ? props.snapshotKey.trim() : '';
+  const commands = props?.markdownCommands;
+  const hasCommands = !!commands && typeof commands === 'object' && Object.keys(commands).length > 0;
+  if (!key && !hasCommands) return {};
+  return {
+    link: {
+      ...(key ? { snapshotKey: key } : {}),
+      ...(hasCommands ? { commands: commands as Readonly<Record<string, unknown>> } : {}),
+    },
+  };
 }
 
 /** The engine's pick as the gesture's atoms: element atoms only (a shape, a volume, nothing: empty space). */

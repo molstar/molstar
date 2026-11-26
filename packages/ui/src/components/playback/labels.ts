@@ -77,6 +77,10 @@ export interface PlaybackLabels {
   looping: string;
   /** The clip's part, disabled: why. */
   noAnimation: string;
+  /** The animation's control: its name (fixed; `aria-expanded` says its state), its tooltip by what a press does. */
+  animationScrubber: string;
+  showAnimation: string;
+  hideAnimation: string;
   /** The bar's position as shown, 1-based ("3 / 8"; "–" for none). */
   barPosition: (index: number, count: number) => string;
   /** The bar's position as said, with the step's title ("Step 3 of 8: Ligand"). */
@@ -129,12 +133,15 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   mute: 'Mute',
   bar: 'Playback',
   animation: 'Animation',
-  playAnimation: 'Play the animation',
+  playAnimation: 'Play the animation from here',
   pauseAnimation: 'Pause the animation',
   replay: 'Replay the animation',
   loop: 'Loop',
   looping: 'Loops',
   noAnimation: 'No animation in this step',
+  animationScrubber: 'Animation scrubber',
+  showAnimation: 'Show the animation’s scrubber',
+  hideAnimation: 'Hide the animation’s scrubber',
   barPosition: (index, count) => `${index < 1 ? '–' : index} / ${count}`,
   barPositionSaid: (index, count, title) =>
     index < 1 ? `No step of ${count}` : `Step ${index} of ${count}${title ? `: ${title}` : ''}`,
