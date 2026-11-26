@@ -9,12 +9,14 @@
 // structure and several zipped, a selection's atoms when asked. `session.upload`: v5's remote states' Upload, the state
 // (`session.save`'s tree) posted to `config.session.stateServer`. Their work is a chunk loaded at the first run.
 
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { LoadedStructure } from '../../commands/adapter.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructFile } from '../../engine/ports.js';
+import { tipOf } from '../../models/scene-cells.js';
 import { optional } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import type { SavedFile } from '../../session/types.js';
@@ -46,16 +48,18 @@ const structureRoots = (ctx: StructFeatureContext) =>
 
 type SelectionLoci = { lociOf(ref: string): StructureElement.Loci | undefined };
 
-/** What `export.models` writes: each structure, or its selected atoms (a structure with none left out). */
+/**
+ * What `export.models` writes: each structure as drawn (its tip's data), or its selected atoms, remapped onto it in the
+ * chunk (a structure with none left out).
+ */
 function sourcesOf(ctx: StructFeatureContext, selection: boolean) {
   const sel = (ctx.models as { selection?: SelectionLoci }).selection;
-  const out: {
-    label: string;
-    data: NonNullable<ReturnType<typeof ctx.models.scene.structureData>>;
-    selected?: StructureElement.Loci;
-  }[] = [];
+  const out: { label: string; data: Structure; selected?: StructureElement.Loci }[] = [];
+  const cells = ctx.engine.state.data.cells;
   for (const r of structureRoots(ctx)) {
-    const data = ctx.models.scene.structureData(r.id);
+    // the structure as drawn: its tip's data (after a superposition's or a move's transform), not as loaded
+    const tip = cells.get(tipOf(ctx.engine, r.id))?.obj;
+    const data = tip?.type.name === 'Structure' ? (tip.data as Structure) : ctx.models.scene.structureData(r.id);
     if (!data) continue;
     const selected = selection ? sel?.lociOf(r.id) : undefined;
     if (selection && (!selected || selected.elements.length === 0)) continue;

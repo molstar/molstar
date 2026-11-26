@@ -17,7 +17,7 @@ import type { StructFile } from '../../engine/ports.js';
 
 export type ModelFormat = 'mmcif' | 'bcif';
 
-/** What is exported: a structure's label and data, a selection's loci in it. */
+/** What is exported: a structure's label and data (as drawn: its tip's), a selection's loci (remapped onto it). */
 export interface ModelSource {
   readonly label: string;
   readonly data: Structure;
@@ -53,7 +53,12 @@ export async function modelsFile(
   const skipped: { label: string; reason: string }[] = [];
   const names = new Map<string, number>();
   for (const s of sources) {
-    const data = s.selected ? StructureElement.Loci.toStructure(s.selected) : s.data;
+    // the selection's loci onto the structure as drawn (a transform's structure is another instance)
+    const data = s.selected
+      ? StructureElement.Loci.toStructure(
+          s.selected.structure === s.data ? s.selected : StructureElement.Loci.remap(s.selected, s.data),
+        )
+      : s.data;
     const reason = skipReason(data);
     if (reason) {
       skipped.push({ label: s.label, reason });

@@ -6,6 +6,7 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodeMsgPack } from '@molstar/core/data/msgpack/decode';
+import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { unzip } from '@molstar/core/util/zip/zip';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import {
@@ -37,6 +38,16 @@ afterEach(async () => {
 });
 
 const text = (f: StructFile) => new TextDecoder().decode(f.bytes);
+
+/** The first atom's x in an mmCIF file (its `_atom_site` loop's Cartn_x column). */
+function firstX(cif: string): number {
+  const fields = cif.match(/^_atom_site\.\w+/gm)!;
+  const atom = cif
+    .match(/^ATOM .*$/m)![0]
+    .trim()
+    .split(/\s+/);
+  return Number(atom[fields.indexOf('_atom_site.Cartn_x')]);
+}
 
 describe('export.models (v5’s model export)', () => {
   it('nothing loaded: blocked with the reason', async () => {
@@ -82,6 +93,20 @@ describe('export.models (v5’s model export)', () => {
     const rows = text(sel).match(/^ATOM/gm)?.length ?? 0;
     expect(rows).toBeGreaterThan(10);
     expect(rows).toBeLessThan(200);
+  });
+
+  it('a structure moved (a superposition’s or a move’s transform): written where it is drawn, its selection too', async () => {
+    const { structure } = await load1cbs(p.engine);
+    const x0 = firstX(text((await p.run('export.models', {})).data as StructFile));
+    await p.run('selection.set', { target: 'A:1-10' });
+    const s0 = firstX(text((await p.run('export.models', { selection: true })).data as StructFile));
+    await p.run('structure.transform', { structure, matrix: Mat4.fromTranslation(Mat4(), [30, 0, 0]) });
+    expect(firstX(text((await p.run('export.models', {})).data as StructFile))).toBeCloseTo(x0 + 30, 2);
+    // the selection's loci are the loaded structure's: remapped onto the moved one
+    expect(firstX(text((await p.run('export.models', { selection: true })).data as StructFile))).toBeCloseTo(
+      s0 + 30,
+      2,
+    );
   });
 
   it('a coarse (IHM) structure is left out with the reason, as v5 did; only it: nothing could be exported', async () => {
