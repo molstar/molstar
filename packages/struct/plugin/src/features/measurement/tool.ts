@@ -14,7 +14,7 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
-import type { StructCommand } from '../../commands/types.js';
+import type { StructCommand, StructRunOptions } from '../../commands/types.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import { bundleTarget } from '../../selection/pick.js';
@@ -78,6 +78,12 @@ export class MeasureToolModel {
   }
 }
 
+/** The run a pick is part of: what the finishing add runs with. */
+interface Run {
+  readonly signal: AbortSignal;
+  readonly options: StructRunOptions;
+}
+
 const label = (n: number) => `${n} pick${n === 1 ? '' : 's'}`;
 
 /**
@@ -104,16 +110,31 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
   };
 
   /** The tool with one more pick; the measurement made when it is complete. */
-  const add = async (tool: MeasureTool, pick: Target, message: string) => {
+  const add = async (tool: MeasureTool, pick: Target, message: string, run: Run) => {
     const next = { ...tool, picks: [...tool.picks, pick] };
     if (next.picks.length < next.needs) {
       model.state.set(next);
       return { changed: true, message: `${message}: ${label(next.picks.length)} of ${next.needs}` };
     }
-    model.state.set(undefined);
-    const r = await ctx.commands.run('measurement.add', { kind: tool.kind, targets: next.picks });
-    if (!r.ok) return { changed: true, message: `The ${tool.kind} was not made: ${r.message}` };
-    return { changed: true, message: r.message, data: r.value };
+    // the add runs as this run does: a group joined by its signal (inside a group, that group's step; a plain run of a
+    // lane command from inside one is refused, ui's commands §4.7), with its origin; the picks go once it is made
+    const r = await ctx.commands.group(
+      `Measure ${tool.kind}`,
+      async (scope) => {
+        const o = await scope.run('measurement.add', { kind: tool.kind, targets: next.picks });
+        if (!o.ok) throw codedError(o.detail?.code ?? 'struct.measurement.failed', o.message);
+        return o;
+      },
+      undefined,
+      { signal: run.options.signal ?? run.signal, ...(run.options.origin ? { origin: run.options.origin } : {}) },
+    );
+    if (!r.ok) {
+      // the tool keeps its picks before this one: the last pick may be made again
+      model.state.set(tool);
+      throw codedError(r.detail?.code ?? 'struct.measurement.failed', `The ${tool.kind} was not made: ${r.message}`);
+    }
+    if (model.state.value === tool || model.state.value === undefined) model.state.set(undefined);
+    return { changed: true, message: r.value?.message ?? r.message, data: r.value?.value };
   };
 
   const start: StructCommand<{ kind: MeasureKind; from?: TargetInput }> = {
@@ -123,7 +144,7 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     effect: 'view',
     record: false,
     params: () => ({ kind: kindParam(), from: optional(PD.Value<TargetInput>('')) }),
-    async run(args) {
+    async run(args, _c, signal, options) {
       const was = model.state.value;
       const tool: MeasureTool = { kind: args.kind, needs: MeasureNeeds[args.kind], picks: [] };
       // a new start ends the one in progress (its picks dropped)
@@ -133,7 +154,7 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
         return { changed: true, message: `Measuring a ${args.kind}: pick ${label(tool.needs)}${said}` };
       }
       const pick = pickOf(args.kind, args.from);
-      return add(tool, pick, `Measuring a ${args.kind}${said}`);
+      return add(tool, pick, `Measuring a ${args.kind}${said}`, { signal, options });
     },
   };
 
@@ -145,10 +166,10 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     record: false,
     when: () => (model.state.value ? true : 'No measurement is in progress: start one first'),
     params: () => ({ target: PD.Value<TargetInput>('') }),
-    async run(args) {
+    async run(args, _c, signal, options) {
       const tool = model.state.value;
       if (!tool) return Unchanged('No measurement is in progress');
-      return add(tool, pickOf(tool.kind, args.target), 'Picked');
+      return add(tool, pickOf(tool.kind, args.target), 'Picked', { signal, options });
     },
   };
 

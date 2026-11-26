@@ -9,18 +9,18 @@
 
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Focus } from '../../features/focus/index.js';
-import { Measurement } from '../../features/measurement/index.js';
-import { Selection } from '../../features/selection/index.js';
+import { Focus } from '../../focus/index.js';
+import { Measurement } from '../index.js';
+import { Selection } from '../../selection/index.js';
 import {
   clearScene,
   load1cbs,
   type SceneTestPlugin,
   sceneFeatures,
   sceneTestPlugin,
-} from '../../models/_test/scene-fixture.js';
-import { QueryLanguages } from '../languages.js';
-import { fakeFont } from './font.js';
+} from '../../../models/_test/scene-fixture.js';
+import { QueryLanguages } from '../../../selection/languages.js';
+import { fakeFont } from '../../../selection/_test/font.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
@@ -162,5 +162,36 @@ describe('the measure tool', () => {
     await p.run('measurement.cancel');
     expect(steps()).toBe(before);
     expect((await p.run('measurement.cancel')).changed).toBe(false);
+  });
+  it('the finishing pick inside a group joins it: one step, no deadlock', async () => {
+    await p.run('measurement.start', { kind: 'distance', from: 'A:1.CA' });
+    const before = steps();
+    const r = await p.plugin.commands.group('Measure in a group', async (scope) => {
+      const o = await scope.run('measurement.pick', { target: 'A:2.CA' });
+      if (!o.ok) throw new Error(o.message);
+    });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(await kinds()).toEqual(['distance']);
+    expect(tool()).toBeUndefined();
+    expect(steps()).toBe(before + 1);
+  });
+
+  it('a failed add: the pick fails with its code, the tool keeps the picks before it', async () => {
+    await p.run('measurement.start', { kind: 'distance', from: 'A:1.CA' });
+    // no font: the engine makes no label, so no measurement
+    setCanvasModule(undefined);
+    clearFontAtlasCache();
+    try {
+      await expect(p.run('measurement.pick', { target: 'A:2.CA' })).rejects.toMatchObject({
+        code: 'struct.measurement.failed',
+      });
+    } finally {
+      fakeFont();
+    }
+    expect(tool()).toMatchObject({ kind: 'distance', picks: [expect.anything()] });
+    await p.run('measurement.pick', { target: 'A:2.CA' });
+    await p.settle();
+    expect(await kinds()).toEqual(['distance']);
   });
 });
