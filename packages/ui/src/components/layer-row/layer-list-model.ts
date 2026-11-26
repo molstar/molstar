@@ -106,23 +106,24 @@ export class LayerListModel {
     return this.#gesture !== undefined;
   }
 
-  setColor(ref: string, color: number): void {
-    this.actions.update(ref, color, this.#gesture);
+  /** The gesture now: a control that publishes later (a frame after the input) takes it when the input comes. */
+  get gesture(): string | undefined {
+    return this.#gesture;
   }
 
-  setAmount(ref: string, amount: number): void {
-    this.actions.update(ref, Math.max(0, Math.min(1, amount)), this.#gesture);
+  setColor(ref: string, color: number, gesture = this.#gesture): void {
+    this.actions.update(ref, color, gesture);
   }
 
-  setMaterial(ref: string, part: keyof Material, amount: number): void {
+  setAmount(ref: string, amount: number, gesture = this.#gesture): void {
+    this.actions.update(ref, Math.max(0, Math.min(1, amount)), gesture);
+  }
+
+  setMaterial(ref: string, part: keyof Material, amount: number, gesture = this.#gesture): void {
     const item = this.items.value.find((i) => i.ref === ref);
     if (!item || !isMaterial(item.value)) return;
     const { metalness, roughness, bumpiness } = item.value;
-    this.actions.update(
-      ref,
-      { metalness, roughness, bumpiness, [part]: Math.max(0, Math.min(1, amount)) },
-      this.#gesture,
-    );
+    this.actions.update(ref, { metalness, roughness, bumpiness, [part]: Math.max(0, Math.min(1, amount)) }, gesture);
   }
 
   /**

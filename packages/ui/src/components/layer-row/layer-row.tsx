@@ -53,12 +53,13 @@ function AmountSlider(props: {
   label: string;
   value: ReadonlyState<number>;
   model: LayerListModel;
-  onInput(amount: number): void;
+  /** `gesture`: the one the input came in (the publish is a frame later, the release may be before it). */
+  onInput(amount: number, gesture: string | undefined): void;
 }) {
   const percent = (v: number) => Math.round(v * 100);
-  const drag = frameInput<number>(
-    (v) => props.onInput(v / 100),
-    (v) => v === percent(props.value.value),
+  const drag = frameInput<{ v: number; gesture: string | undefined }>(
+    (o) => props.onInput(o.v / 100, o.gesture),
+    (o) => o.v === percent(props.value.value),
   );
   const range = (
     <input
@@ -69,7 +70,9 @@ function AmountSlider(props: {
       step="1"
       aria-label={props.label}
       onPointerDown={() => holdGesture(props.model)}
-      onInput={(e: Event) => drag(Number((e.currentTarget as HTMLInputElement).value))}
+      onInput={(e: Event) =>
+        drag({ v: Number((e.currentTarget as HTMLInputElement).value), gesture: props.model.gesture })
+      }
     />
   ) as HTMLInputElement;
   bind(props.value, (v) => {
@@ -100,7 +103,7 @@ function MaterialPopover(props: {
                 label={label}
                 model={model}
                 value={derive(item, (i) => (i.value as Material)[part])}
-                onInput={(v) => model.setMaterial(item.value.ref, part, v)}
+                onInput={(v, g) => model.setMaterial(item.value.ref, part, v, g)}
               />
             }
           />
@@ -157,7 +160,7 @@ export function LayerRow(props: { model: LayerListModel; layer: string }) {
                 label={`${layerWords(item.value.kind, 0).split(' ')[0]} of ${item.value.where}`}
                 model={model}
                 value={derive(item, (i) => i.value as number)}
-                onInput={(v) => model.setAmount(ref, v)}
+                onInput={(v, g) => model.setAmount(ref, v, g)}
               />
             )}
           </Show>

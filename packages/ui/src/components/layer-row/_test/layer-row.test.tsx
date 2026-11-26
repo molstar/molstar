@@ -103,6 +103,20 @@ describe('LayerList', () => {
     expect(calls.at(-1)?.[3]).toMatch(/^layer-list:/);
   });
 
+  it('a release before the frame that publishes the last input keeps that input in the gesture', async () => {
+    const { calls, rows } = setup();
+    const range = rows()[1].querySelector<HTMLInputElement>('input[type=range]')!;
+    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    range.value = '55';
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    // released before the frame runs: the gesture has ended when the value is published
+    window.dispatchEvent(new Event('pointerup'));
+    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+    flush();
+    expect(calls.at(-1)?.slice(0, 3)).toEqual(['update', 's/l2', 0.55]);
+    expect(calls.at(-1)?.[3]).toMatch(/^layer-list:/);
+  });
+
   it('the grip’s arrows move the layer one place; the first and last cannot leave the list', () => {
     const { calls, rows } = setup();
     const grip = (i: number) => rows()[i].querySelector<HTMLElement>('[data-grip]')!;
