@@ -7,81 +7,32 @@
  */
 
 // Design mock: Help (views.md, Help; commands.md, Keys; ux-principles.md 3 and 8; F-CMD-12 to 14). `@molstar/ui`'s own
-// `HelpView` over a `KeysModel` on a command manager with Struct*-named stand-in commands: the viewer's Help is that view
-// with the app's prose (Basics, links that run commands) and the canvas bindings. Fake data, crude on purpose; deleted
-// when the built view lands.
+// `HelpView` over a `KeysModel` on the real plugin's command manager (its commands, its keymap: the defaults the
+// plugin ships): the viewer's Help is that view with the app's prose (Basics, links that run commands) and the canvas
+// bindings. Crude on purpose; deleted when the built view lands.
 
 import { derive, State } from '@molstar/core/reactive';
 import { HelpView, type InputBindingGroup } from '@molstar/ui/commands/help-view';
-import { chordKeys, formatChord, isMac } from '@molstar/ui/commands/keys';
+import { chordId, chordKeys, formatChord, isMac } from '@molstar/ui/commands/keys';
 import { type InputBinding, KeysModel } from '@molstar/ui/commands/keys-model';
-import { CommandManager } from '@molstar/ui/commands/manager';
-import type { CommandDefinition, KeyChord } from '@molstar/ui/commands/types';
+import type { CommandManager } from '@molstar/ui/commands/manager';
+import type { KeyChord } from '@molstar/ui/commands/types';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Markdown, type MarkdownHost } from '@molstar/ui/components/markdown/markdown';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
-import { type Child, domView, onCleanup, Show, watch } from '@molstar/ui/dom';
+import { type Child, domView, Show, watch } from '@molstar/ui/dom';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewFrame, ViewHeading, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { StatusModel } from '@molstar/ui/status/status-model';
-import { FakeStructPlugin } from '../../support/fake-plugin.js';
-import { MockFrame } from '../../support/mock-frame.js';
+import { chordOfId } from '@molstar/struct-plugin/features/keys/keymap';
+import type { RealPlugin } from '../../support/real-plugin.js';
+import { RealMockFrame } from '../../support/real-mock.js';
 import { Docked } from '../../support/docked.js';
 
 type Ctx = object;
-
-interface KeyedCommand {
-  id: string;
-  title: string;
-  /** The area: what the command is about (the menu's category). */
-  category: string;
-  shortcut?: KeyChord;
-  scope?: string;
-}
-
-/** The commands with a default key (commands.md, Keys: Defaults) and some without, named as commands.md names them. */
-const commandList: readonly KeyedCommand[] = [
-  { id: 'history.undo', title: 'Undo', category: 'History', shortcut: { key: 'z', mod: true } },
-  { id: 'history.redo', title: 'Redo', category: 'History', shortcut: { key: 'z', mod: true, shift: true } },
-  { id: 'help.show', title: 'Show Help', category: 'View', shortcut: { key: '?' } },
-  { id: 'session.save', title: 'Save the session', category: 'Session', shortcut: { key: 's', mod: true } },
-  { id: 'session.open', title: 'Open a session', category: 'Session', shortcut: { key: 'o', mod: true } },
-  { id: 'view.open', title: 'Open the image export', category: 'Export', shortcut: { key: 'e', mod: true } },
-  { id: 'tool.set', title: 'Measure', category: 'Tools', shortcut: { key: 'm' }, scope: 'canvas' },
-  { id: 'camera.back', title: 'Back one camera step', category: 'Camera', shortcut: { key: 'b' }, scope: 'canvas' },
-  { id: 'camera.frame', title: 'Frame the selection', category: 'Camera', shortcut: { key: 'f' }, scope: 'canvas' },
-  { id: 'camera.reset', title: 'Reset the camera', category: 'Camera', shortcut: { key: 'r' }, scope: 'canvas' },
-  {
-    id: 'snapshot.previous',
-    title: 'Previous snapshot',
-    category: 'Snapshots',
-    shortcut: { key: 'ArrowLeft' },
-    scope: 'canvas',
-  },
-  {
-    id: 'snapshot.next',
-    title: 'Next snapshot',
-    category: 'Snapshots',
-    shortcut: { key: 'ArrowRight' },
-    scope: 'canvas',
-  },
-  {
-    id: 'selection.all',
-    title: 'Select everything',
-    category: 'Selection',
-    shortcut: { key: 'a', mod: true },
-    scope: 'canvas',
-  },
-  // No key by default: what "Give a key to…" offers.
-  { id: 'selection.clear', title: 'Clear the selection', category: 'Selection' },
-  { id: 'selection.previous', title: 'Restore the selection', category: 'Selection' },
-  { id: 'focus.clear', title: 'Clear the focus', category: 'Camera' },
-  { id: 'export.image', title: 'Export an image', category: 'Export' },
-  { id: 'snapshot.play', title: 'Play the snapshots', category: 'Snapshots' },
-];
 
 /** The text a search reads: the command's title, its area and its key as shown. */
 function haystack(title: string, category: string, chord: KeyChord | undefined): string {
@@ -89,7 +40,7 @@ function haystack(title: string, category: string, chord: KeyChord | undefined):
 }
 
 /**
- * The keys Help lists, narrowed by the search text, and saved the way the drafts say a remap is kept: `settings.set`.
+ * The keys Help lists, narrowed by the search text.
  * (gap: `HelpView` has no search and no areas, so the mock narrows the model's `listed`.)
  */
 class MockKeys extends KeysModel<Ctx> {
@@ -137,9 +88,8 @@ export interface HelpMockOptions {
   width?: number;
 }
 
-/** The mock's whole state: the stand-in plugin, the command manager and the keys model over it, the stage's toasts. */
+/** The mock's whole state: the real plugin, the keys model over its command manager, the stage's toasts. */
 export class HelpMock {
-  readonly plugin = new FakeStructPlugin();
   readonly status = new StatusModel();
   readonly manager: CommandManager<Ctx>;
   readonly keys: MockKeys;
@@ -148,49 +98,77 @@ export class HelpMock {
   readonly last = new State<string | undefined>(undefined);
   readonly width: number;
 
-  constructor(options: HelpMockOptions = {}) {
+  constructor(
+    readonly real: RealPlugin,
+    options: HelpMockOptions = {},
+  ) {
     this.width = options.width ?? 340;
     this.query = new State(options.query ?? '');
-    for (const c of commandList) {
-      if (!this.plugin.commands.has(c.id)) this.plugin.register(c.id, () => ({ ok: true, changed: false }));
+    // The plugin's own manager: its commands and the keymap it gives (its defaults under the person's remaps).
+    this.manager = real.plugin.commands as unknown as CommandManager<Ctx>;
+    // The person's layer starts from the plugin's own table (its keys behavior: a kept remap, a host's update), then
+    // the story's remaps, so a saved table never drops what the plugin already holds.
+    const held = real.plugin.models.behaviors.value.find((b) => b.id === 'core.behavior.keys')?.params as
+      | { table?: Record<string, string | readonly string[] | null> }
+      | undefined;
+    for (const [id, keys] of Object.entries(held?.table ?? {})) {
+      const first = typeof keys === 'string' ? keys : keys?.[0];
+      this.manager.keymap.remap(id, first ? chordOfId(first) : null);
     }
-    this.plugin.register('settings.set', () => ({ ok: true, changed: true }));
-    this.manager = new CommandManager<Ctx>({
-      context: new State<Ctx>({}).asReadonly,
-      formats: { get: () => undefined },
-    });
-    this.manager.register(
-      commandList.map(
-        (c): CommandDefinition<Ctx> => ({
-          id: c.id,
-          title: c.title,
-          category: c.category,
-          ...(c.shortcut ? { shortcut: c.shortcut } : {}),
-          ...(c.scope ? { scope: c.scope } : {}),
-          run: () => {
-            this.run(c.id);
-            return {};
-          },
-        }),
-      ),
-    );
     for (const [id, chord] of Object.entries(options.remap ?? {})) this.manager.keymap.remap(id, chord);
+    if (options.remap) this.saveKeys();
+    this.#heard = real.plugin.events.command.subscribe((e) => {
+      if (e.origin !== 'person' || e.id.startsWith('behavior.')) return;
+      const title = this.manager.get(e.id)?.title ?? e.id;
+      this.last.set(`Last: ${title}`);
+      this.status.post(e.result.ok ? title : `${title}: ${e.result.message}`, e.result.ok ? 'success' : 'warning');
+    });
     this.keys = new MockKeys(this.manager, this);
     if (options.editing || options.recording) this.keys.setEditing(true);
     if (options.recording) this.keys.record(options.recording);
   }
 
-  /** A command the person ran from a key or a link: one command, and its result said as a toast. */
-  run(id: string, args: unknown = {}): void {
-    const r = this.plugin.commands.run(id, args);
-    const title = commandList.find((c) => c.id === id)?.title ?? id;
-    this.last.set(`Last: ${title}`);
-    this.status.post(title, r.ok ? 'success' : 'warning');
+  /** A command the person ran from a link: one command, said as a toast like a key's (`#heard`). */
+  async run(id: string, args: object = {}): Promise<void> {
+    await this.real.surface.commands.run(id, args);
   }
 
-  /** Keys are kept as a setting (commands.md: `settings.set`, keys: no undo step). */
+  dispose(): void {
+    this.#disposed = true;
+    this.#heard.unsubscribe();
+    this.keys.cancel();
+    this.manager.keymap.resetAll();
+  }
+
+  /** Every command the person ran (a key, a link): its result said as a toast, the last one named on the stage. */
+  readonly #heard;
+  #saving: Promise<void> = Promise.resolve();
+  #disposed = false;
+
+  /**
+   * Keys are kept in the plugin's keys behavior (plugin › Keys): the person's whole user layer as its table, origin
+   * `person` (the keymap `KeysModel` changed shows it already; the plugin's key input runs from this table). A reset
+   * of the behavior first, so a key put back drops out of the table.
+   */
   saveKeys(): void {
-    this.plugin.commands.run('settings.set', { keys: this.manager.keymap.layers.value.user });
+    if (this.#disposed) return;
+    const user = this.manager.keymap.layers.value.user;
+    const table = Object.fromEntries(Object.entries(user).map(([id, c]) => [id, c ? chordId(c) : null]));
+    const run = this.real.surface.commands.run;
+    // One chain: a later save waits for the earlier one, so two quick remaps never interleave (the last table wins).
+    this.#saving = this.#saving
+      .then(async () => {
+        if (this.#disposed) return;
+        await run('behavior.reset', { id: 'core.behavior.keys' });
+        if (Object.keys(table).length && !this.#disposed)
+          await run('behavior.update', { id: 'core.behavior.keys', params: { table } });
+      })
+      .catch((e) => console.error('Saving the keys failed', e));
+  }
+
+  /** The saves so far (a test waits on it). */
+  get saved(): Promise<void> {
+    return this.#saving;
   }
 }
 
@@ -280,7 +258,7 @@ function markdownHost(mock: HelpMock): MarkdownHost {
       params.delete('cmd');
       const args = Object.fromEntries(params);
       return (event) => {
-        if (event === 'click') mock.run(id, args);
+        if (event === 'click') void mock.run(id, args);
       };
     },
   };
@@ -393,19 +371,29 @@ function Stage(props: { mock: HelpMock }) {
 
 /** A story's whole mock: Help beside the stage that takes keys, the commands strip and the notes under it. */
 export function HelpMockView(props: HelpMockOptions & { notes: readonly string[]; height?: string }): Child {
-  const mock = new HelpMock(props);
-  onCleanup(() => mock.manager.retire());
   return (
-    <MockFrame plugin={mock.plugin} notes={props.notes} height={props.height ?? '760px'}>
-      <div
-        style="display: flex; flex: 1; min-width: 0;"
-        onKeyDown={(e: KeyboardEvent) => {
-          if (mock.manager.handleKey(e)) e.preventDefault();
-        }}
-      >
-        <Stage mock={mock} />
-        <HelpPanel mock={mock} />
-      </div>
-    </MockFrame>
+    <RealMockFrame<HelpMock>
+      notes={props.notes}
+      height={props.height ?? '760px'}
+      make={async (real) => {
+        // A scene to act on: the canvas keys (frame, reset) are available once a structure is loaded.
+        await real.loadFixture('1crn.cif');
+        await real.plugin.settle();
+        return new HelpMock(real, props);
+      }}
+      dispose={(mock) => mock.dispose()}
+    >
+      {(mock) => (
+        <div
+          style="display: flex; flex: 1; min-width: 0;"
+          onKeyDown={(e: KeyboardEvent) => {
+            if (mock.manager.handleKey(e)) e.preventDefault();
+          }}
+        >
+          <Stage mock={mock} />
+          <HelpPanel mock={mock} />
+        </div>
+      )}
+    </RealMockFrame>
   );
 }
