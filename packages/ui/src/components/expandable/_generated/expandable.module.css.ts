@@ -128,6 +128,10 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
     display: none;
   }
 
+  & > [data-strip] {
+    padding-inline: var(--msui-inner);
+  }
+
   &[data-footer] {
     padding-block-end: var(--msui-space-1);
 

@@ -98,9 +98,10 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
 }
 
 .msui-action-footer-secondary {
+  min-width: 0;
   padding-inline: var(--msui-control-inset);
   color: var(--msui-text-muted);
-  flex: none;
+  flex: 0 auto;
 
   &:hover:not(:disabled) {
     color: var(--msui-text);
@@ -110,6 +111,12 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
       text-decoration: underline;
     }
   }
+}
+
+.msui-action-footer-secondary > span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .msui-action-footer-footer:not(:has(.msui-action-footer-info)) .msui-action-footer-secondary {

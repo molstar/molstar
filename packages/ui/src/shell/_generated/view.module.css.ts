@@ -216,6 +216,10 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   & .msui-shell-view-stack {
     flex-grow: 0;
   }
+
+  & > [data-strip] {
+    padding-inline: var(--msui-inner);
+  }
 }
 
 .msui-shell-view-toolbar {

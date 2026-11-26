@@ -128,6 +128,11 @@
     display: none;
   }
 
+  /* A strip the body holds itself (`data-strip`): at the inset, as a form is. */
+  & > [data-strip] {
+    padding-inline: var(--msui-inner);
+  }
+
   /* A footer (an `ActionFooter`, a row) is the well's last row: two units under the body's content, a unit over the
      well's bottom, so its action reads as the section's, not as one more field. */
   &[data-footer] {

@@ -150,7 +150,7 @@ export function Swatches<T>(props: SwatchesProps<T>) {
   });
 
   return (
-    <div class={props.class ? `${classes.swatches} ${props.class}` : classes.swatches}>
+    <div class={props.class ? `${classes.swatches} ${props.class}` : classes.swatches} data-strip="">
       {props.label ? (
         <Caption
           label={props.label}

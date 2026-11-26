@@ -41,13 +41,13 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
 }
 
 .msui-segmented-well {
+  row-gap: var(--msui-space-1);
   padding: var(--msui-segmented-pad);
   border-radius: var(--msui-segmented-radius);
   background: var(--msui-surface-sunken);
   box-shadow: var(--msui-surface-edge);
-  grid-auto-columns: minmax(max-content, 1fr);
-  grid-auto-flow: column;
-  display: grid;
+  flex-wrap: wrap;
+  display: flex;
 }
 
 .msui-segmented-segment {
@@ -55,15 +55,17 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
   justify-content: center;
   align-items: center;
   gap: var(--msui-icon-gap);
-  min-width: var(--msui-segmented-height);
+  min-width: max-content;
   height: var(--msui-segmented-height);
   padding: 0 var(--msui-control-inset);
   border-radius: max(0px, calc(var(--msui-segmented-radius) - var(--msui-segmented-pad)));
   color: var(--msui-text-muted);
   white-space: nowrap;
+  flex: 1 1 0;
   display: flex;
 
   [data-icons] > & {
+    min-width: var(--msui-segmented-height);
     padding: 0;
   }
 
