@@ -10,6 +10,10 @@
 // hidden are the viewer's to apply (it makes the canvas and runs the loop).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+
+const C = Canvas3DParams as Record<string, PD.Any>;
+const group = (p: PD.Any) => (p as PD.Group<PD.Params>).params as Record<string, PD.Any>;
 
 export const DeviceParams = {
   pixelScale: PD.Numeric(1, { min: 0.1, max: 2, step: 0.05 }),
@@ -17,23 +21,31 @@ export const DeviceParams = {
   pickScale: PD.Numeric(0.25, { min: 0.1, max: 1, step: 0.05 }),
   backend: PD.Select('auto', PD.arrayToOptions(['auto', 'webgpu', 'webgl2', 'webgl1'] as const)),
   powerPreference: PD.Select('default', PD.arrayToOptions(['default', 'high-performance', 'low-power'] as const)),
-  /** The engine's multi-sampling: off, on (when still), temporal. */
-  antialiasing: PD.Select('temporal', PD.arrayToOptions(['off', 'on', 'temporal'] as const)),
-  sampleCount: PD.Numeric(2, { min: 0, max: 5, step: 1 }),
-  /** The engine's sharpening of a scaled or antialiased frame (v5's Advanced). */
-  sharpening: PD.Boolean(false),
+  /** The engine's multi-sampling (off, on when still, temporal), its level and extras: v5's group. */
+  multiSample: C.multiSample as PD.Group<PD.Params>,
+  /** The engine's sharpening of a scaled or antialiased frame, with its params (v5's Advanced). */
+  sharpening: group(C.postprocessing).sharpening as PD.Mapped<PD.NamedParams>,
   /** How transparency is drawn: blended, weighted blended, depth peeling (v5's Advanced). */
   transparency: PD.Select('wboit', PD.arrayToOptions(['blended', 'wboit', 'dpoit'] as const)),
-  /** Hierarchical Z-buffer occlusion culling (v5's Advanced). */
-  hiZ: PD.Boolean(false),
+  /** Hierarchical Z-buffer occlusion culling, its group (v5's Advanced). */
+  hiZ: C.hiZ as PD.Group<PD.Params>,
   /** Progressive illumination's iterations per still frame (2^x). */
   illuminationBudget: PD.Numeric(5, { min: 0, max: 16, step: 1 }),
+  /** Progressive illumination's pace: renders per frame and the target frame rate (v5's illumination group). */
+  illuminationPace: PD.Group({
+    rendersPerFrame: group(C.illumination).rendersPerFrame,
+    targetFps: group(C.illumination).targetFps,
+  }),
   /** 0: none. */
   frameRateCap: PD.Numeric(0, { min: 0, max: 240, step: 1 }),
   renderWhileHidden: PD.Boolean(false),
   xr: PD.Select('auto', PD.arrayToOptions(['auto', 'always', 'never'] as const)),
   rotateSpeed: PD.Numeric(5, { min: 1, max: 10, step: 1 }),
   zoomSpeed: PD.Numeric(7, { min: 1, max: 15, step: 1 }),
+  /** The trackball's spin or rock (v5's `animate`): the toolbar's Spin, `camera.spin`. */
+  animate: group(C.trackball).animate as PD.Mapped<PD.NamedParams>,
+  /** The camera's helper: the axes and the scale bar over the canvas (v5's camera group). */
+  cameraHelper: group(C.camera).helper as PD.Group<PD.Params>,
   /** Side-by-side stereo: the viewer's hardware (a headset, glasses), not the picture. */
   stereo: PD.Boolean(false),
   /** Camera moves are cuts (the person's setting; the platform's is the viewer's to pass). */

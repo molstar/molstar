@@ -157,19 +157,11 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
         ? { name: 'on' as const, params: onDefaults((Canvas3DParams.camera as PD.Group<any>).params.stereo) as never }
         : { name: 'off' as const, params: {} };
   canvas3d.setProps({
-    camera: { ...p.camera, stereo },
-    multiSample: { ...p.multiSample, mode: d.antialiasing, sampleLevel: d.sampleCount },
-    illumination: { ...p.illumination, maxIterations: d.illuminationBudget },
-    trackball: { ...p.trackball, rotateSpeed: d.rotateSpeed, zoomSpeed: d.zoomSpeed },
-    hiZ: { ...p.hiZ, enabled: d.hiZ },
-    postprocessing: {
-      ...p.postprocessing,
-      sharpening:
-        (p.postprocessing.sharpening.name === 'on') === d.sharpening
-          ? p.postprocessing.sharpening
-          : d.sharpening
-            ? { name: 'on' as const, params: onDefaults(PP.sharpening) as never }
-            : { name: 'off' as const, params: {} },
-    },
+    camera: { ...p.camera, stereo, helper: { ...p.camera.helper, ...(d.cameraHelper as object) } },
+    multiSample: { ...p.multiSample, ...(d.multiSample as object) },
+    illumination: { ...p.illumination, maxIterations: d.illuminationBudget, ...(d.illuminationPace as object) },
+    trackball: { ...p.trackball, rotateSpeed: d.rotateSpeed, zoomSpeed: d.zoomSpeed, animate: d.animate as never },
+    hiZ: { ...p.hiZ, ...(d.hiZ as object) },
+    postprocessing: { ...p.postprocessing, sharpening: d.sharpening as never },
   });
 }

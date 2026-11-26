@@ -37,6 +37,8 @@ declare module '../../commands/table.js' {
     'representation.wiggle': Cmd<{ target?: TargetInput; mode: WiggleMode; scale?: number }>;
     /** Every color theme the engine has, registered and listed in the catalog (v5's list). */
     'look.load-themes': Cmd<Record<never, never>, { themes: number }>;
+    /** v5's trackball spin (the toolbar's Spin): on, off, or toggled; the device's, no undo step. */
+    'camera.spin': Cmd<{ on?: boolean }>;
   }
 }
 
@@ -259,7 +261,23 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  return [applyStyle, wiggle, loadThemes];
+  const spin: StructCommand<{ on?: boolean }> = {
+    id: 'camera.spin',
+    title: 'Spin',
+    category: 'Camera',
+    effect: 'view',
+    params: () => ({ on: optional(PD.Boolean(true)) }),
+    async run(args) {
+      const now = (ctx.models.settings.device.value.animate as { name: string } | undefined)?.name ?? 'off';
+      const on = args.on ?? now === 'off';
+      if ((now !== 'off') === on) return Unchanged(on ? 'Spinning already' : 'Not spinning');
+      const animate = on ? { name: 'spin', params: { speed: 0.1, axis: [0, -1, 0] } } : { name: 'off', params: {} };
+      failed(await ctx.commands.run('settings.set', { area: 'device', values: { animate } }));
+      return { changed: true, message: on ? 'Spinning' : 'Spin stopped' };
+    },
+  };
+
+  return [applyStyle, wiggle, loadThemes, spin];
 }
 
 /** Whether a target names this structure's node. */

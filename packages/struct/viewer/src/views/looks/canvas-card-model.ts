@@ -23,9 +23,34 @@ import {
   canvasLookValues,
 } from '@molstar/struct-plugin/features/canvas/look-params';
 
-/** A part of a card section: one look section's form, or the device's. */
+/** The device's groups (the canvas's design: Performance, Graphics backend, XR), then the camera and the controls. */
+export const DeviceGroups: readonly (readonly [id: DeviceGroup, title: string, keys: readonly string[]])[] = [
+  [
+    'performance',
+    'Performance',
+    [
+      'pixelScale',
+      'resolutionMode',
+      'pickScale',
+      'multiSample',
+      'sharpening',
+      'transparency',
+      'hiZ',
+      'illuminationBudget',
+      'illuminationPace',
+      'frameRateCap',
+      'renderWhileHidden',
+    ],
+  ],
+  ['backend', 'Graphics backend', ['backend', 'powerPreference']],
+  ['xr', 'XR', ['xr', 'stereo']],
+  ['controls', 'Camera and controls', ['animate', 'cameraHelper', 'rotateSpeed', 'zoomSpeed', 'reducedMotion']],
+];
+export type DeviceGroup = 'performance' | 'backend' | 'xr' | 'controls';
+
+/** A part of a card section: one look section's form, or a group of the device's. */
 export interface CanvasCardForm {
-  readonly id: CanvasLookSection | 'device';
+  readonly id: CanvasLookSection | DeviceGroup;
   readonly title: string;
   readonly form: ParamsFormModel;
 }
@@ -77,7 +102,7 @@ export class CanvasCardModel {
   readonly sections: readonly CanvasCardSection[];
   readonly #look: ReadonlyState<CanvasLook>;
   readonly #forms = new Map<CanvasLookSection, ParamsFormModel>();
-  readonly #device: ParamsFormModel;
+  readonly #device = new Map<DeviceGroup, ParamsFormModel>();
   readonly #subs: { unsubscribe(): void }[] = [];
   /** A press in progress (a slider's drag): its runs are one gesture, one step; a change from elsewhere waits. */
   #gesture: string | undefined;
@@ -105,36 +130,37 @@ export class CanvasCardModel {
       }),
     }));
     const device = plugin.models.settings.device;
-    this.#device = new ParamsFormModel(
-      DeviceParams as unknown as PD.Params,
-      { ...PD.getDefaultValues(DeviceParams), ...device.value } as never,
-      {
-        onChange: (values, changed) =>
+    const deviceValues = () => ({ ...PD.getDefaultValues(DeviceParams), ...device.value }) as Record<string, unknown>;
+    const all = DeviceParams as unknown as PD.Params;
+    const forms: CanvasCardForm[] = DeviceGroups.map(([id, title, keys]) => {
+      const params = Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params;
+      const values = deviceValues();
+      const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
+        onChange: (next, changed) =>
           void this.#run('settings.set', {
             area: 'device',
-            values: { [changed]: (values as Record<string, unknown>)[changed] },
+            values: { [changed]: (next as Record<string, unknown>)[changed] },
           }),
-      },
-    );
-    sections.push({
-      id: 'device',
-      title: 'This device',
-      open: false,
-      device: true,
-      forms: [{ id: 'device', title: 'This device', form: this.#device }],
+      });
+      this.#device.set(id, form);
+      return { id, title, form };
     });
+    sections.push({ id: 'device', title: 'This device', open: false, device: true, forms });
     this.sections = sections;
     this.#subs.push(
       this.#look.subscribe(() => this.#follow()),
-      device.subscribe((d) => {
-        if (!this.#editing) this.#device.load({ ...PD.getDefaultValues(DeviceParams), ...d } as never);
+      device.subscribe(() => {
+        if (this.#editing) return;
+        const values = deviceValues();
+        for (const [id, , keys] of DeviceGroups)
+          this.#device.get(id)!.load(Object.fromEntries(keys.map((k) => [k, values[k]])) as never);
       }),
     );
   }
 
   /** A look section's form (a test's handle). */
-  form(section: CanvasLookSection | 'device'): ParamsFormModel {
-    return section === 'device' ? this.#device : this.#forms.get(section)!;
+  form(section: CanvasLookSection | DeviceGroup): ParamsFormModel {
+    return (this.#forms.get(section as CanvasLookSection) ?? this.#device.get(section as DeviceGroup))!;
   }
 
   /** A press began (a slider's drag): its runs are one gesture until `endGesture`. */

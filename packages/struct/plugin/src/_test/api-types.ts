@@ -97,6 +97,10 @@ export async function probes(plugin: StructPlugin) {
   // the look's menu (plugin › Presets › Menu): quick styles, wiggle, every theme, the scope and the preview
   // @ts-expect-error: a quick style is default, illustrative or stylized
   await plugin.api.structure.applyStyle({ style: 'cartoon' });
+  // @ts-expect-error: `camera.spin` takes on or off, not a speed
+  await plugin.api.camera.spin({ on: 0.1 });
+  // @ts-expect-error: `look.set`'s reset names the look's keys
+  await plugin.api.look.set({ values: {}, reset: ['visualQuality'] });
   // @ts-expect-error: a wiggle mode is dynamics, uncertainty or clear
   await plugin.api.representation.wiggle({ mode: 'tumble' });
   await plugin.api.representation.wiggle({ mode: 'uncertainty', scale: 0.5 });

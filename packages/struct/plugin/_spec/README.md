@@ -1743,11 +1743,13 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   always of the look's background.
 - **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
   `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
-  and on each change: pixel scale, resolution mode, pick scale and transparency (blended, weighted blended, depth
-  peeling: the canvas context), antialiasing and sample count, sharpening, hierarchical-Z culling, illumination's
-  budget, the controls' speeds, stereo; reduced motion makes camera moves cuts (v5's Advanced, every item). The backend,
-  power preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes the canvas
-  and runs the loop).
+  and on each change: pixel scale, resolution mode, pick scale and transparency (the canvas context), multi-sampling
+  (v5's group: mode, level, flicker, occlusion reuse), sharpening (its params), hierarchical-Z culling (its group),
+  illumination's budget and pace (renders per frame, target frame rate), the trackball's spin or rock (`animate`,
+  `camera.spin`: the toolbar's Spin), the camera helper (axes, scale bar), the controls' speeds, stereo; reduced motion
+  makes camera moves cuts. Every item of v5's canvas settings is the look's or the device's (a test reads v5's params).
+  The backend, power preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes
+  the canvas and runs the loop).
 - **The look as params** (`features/canvas/look-params.ts`, imported by a view only): each section of the look as the
   engine's params of the same meaning (`canvasLookParams`), a section's values from the look (`canvasLookValues`) and
   the `canvas.set` patch of edited values (`canvasLookPatch`). Why: the canvas settings card draws every item with the

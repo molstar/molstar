@@ -115,7 +115,7 @@ export const Legends = looksStory({}, [
 /** The canvas settings card. */
 export const CanvasSettings = looksStory({ then: (v) => void v.run('view.open', { view: 'core.card.canvas' }) }, [
   "check: the card in the panel's place: Background and Lighting and effects open (Lighting, Occlusion, Shadow, Outline, Fog, Illumination, Depth of field, Bloom), Marking, Camera, Clipping folded, then This device ⌁ folded (Pixel scale, Resolution, Antialiasing, Sharpening, Transparency, Hi-Z, Backend, …: neither undone nor saved).",
-  "check: every v5 canvas setting is here (background color, transparent, style; occlusion, shadow, outline, depth of field, fog; clipping; illumination, multi-sample, Hi-Z, sharpening, bloom, resolution mode, pixel scale, transparency, backend); a slider's drag is one step; Close and Back are the card's.",
+  "check: every v5 canvas setting is here (background color, transparent, style; occlusion, shadow, outline, depth of field, fog; clipping; illumination and its pace, multi-sample, Hi-Z, sharpening with its params, bloom, resolution mode, pixel scale, transparency, backend; the camera helper; spin); a slider's drag is one step; Close and Back are the card's.",
   ...common,
 ]);
 

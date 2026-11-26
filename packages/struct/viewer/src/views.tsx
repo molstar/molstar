@@ -138,7 +138,18 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'sliders-horizontal',
       view: CanvasCardView,
     },
-    // the toolbar's pill: mode · camera, expand · canvas settings · more (viewer › Stage)
+    // the toolbar's pill: spin · mode · camera, expand · canvas settings · more (viewer › Stage)
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.spin',
+      label: 'Spin',
+      icon: 'rotate-3d',
+      group: 'spin',
+      command: 'camera.spin',
+      pressed: (v) =>
+        derive(v.plugin.models.settings.device, (d) => (d.animate as { name?: string } | undefined)?.name === 'spin'),
+      run: (v) => void v.run('camera.spin'),
+    },
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.mode',

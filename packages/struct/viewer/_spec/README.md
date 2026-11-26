@@ -94,9 +94,9 @@ plugin's to add.
   allocates nothing new).
 - **The toolbar** (`canvas-toolbar` parts): blocks by `group` in the parts' order, `more` (or `where: 'more'`) under one
   More button; shown once something is loaded; folded to one button below `layout.cornerRowBelowPx` (560) of the stage's
-  width. The default pill: Select (its level as a badge and menu), Measure (the measure tool, pressed while on;
-  Selection › Tools), Reset camera (Orient), Expand (Fullscreen, greyed with the page's reason), Canvas settings, More:
-  Export.
+  width. The default pill: Spin (`camera.spin`, pressed while it spins), Select (its level as a badge and menu), Measure
+  (the measure tool, pressed while on; Selection › Tools), Reset camera (Orient), Expand (Fullscreen, greyed with the
+  page's reason), Canvas settings, More: Export.
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`) and the tool's hint (`tool`, Selection), the
   trajectory chip's to come, the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not used: the stage's
   chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status scope comes with split
@@ -423,13 +423,14 @@ empty), Screenshot (the export card). Each row runs its command.
 The card (`core.card.canvas`, the toolbar's Canvas settings; a chunk of its own loaded at its first open,
 `loadCanvasCard`: the app's start carries none of it): `CanvasCardModel`'s sections as expandable wells, in the design's
 order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field,
-bloom), Marking, Camera, Clipping, then This device (folded, marked: a preference, neither undone nor saved), then
-extensions' `canvas-section` parts. Each look section is the one form over the engine's params (`canvasLookParams`,
-plugin › Canvas › Look and device): an edit runs `canvas.set` with its section's patch (a press a gesture: a drag one
-step); the device's is `settings.set { area: 'device' }` per key. The forms follow the look and the device when they
-change elsewhere (an undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a table test against v5's
-`SimpleSettingsParams`): its look items are the engine's own params; trackball spin is the toolbar's, the layout the
-shell's. The shell's card chrome holds its title, Close and Back.
+bloom), Marking, Camera, Clipping, then This device (folded, marked: a preference, neither undone nor saved; its groups
+as the canvas's design: Performance, Graphics backend, XR, then Camera and controls), then extensions' `canvas-section`
+parts. Each look section is the one form over the engine's params (`canvasLookParams`, plugin › Canvas › Look and
+device): an edit runs `canvas.set` with its section's patch (a press a gesture: a drag one step); the device's is
+`settings.set { area: 'device' }` per key. The forms follow the look and the device when they change elsewhere (an
+undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5's `SimpleSettingsParams` from its
+source): its look items are the engine's own params, the device's v5's groups; the trackball's spin is the device's (and
+the toolbar's Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
 
 ## Ports
 

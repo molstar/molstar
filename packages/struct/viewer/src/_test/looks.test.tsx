@@ -14,7 +14,10 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructViewer } from '../index.js';
 import { DefaultMenuForms } from '../views/menu/forms.js';
-import { CanvasCardLayout, CanvasCardModel } from '../views/looks/canvas-card-model.js';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
+import { CanvasCardLayout, CanvasCardModel, DeviceGroups } from '../views/looks/canvas-card-model.js';
 import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { legendView, paletteTile, readPalette, ThemeTilesModel } from '../views/looks/looks-model.js';
 import { cornerLegends, StageLooks } from '../views/looks/stage-looks.js';
@@ -40,37 +43,100 @@ afterAll(async () => {
 
 const C = Canvas3DParams as Record<string, PD.Any>;
 const group = (p: PD.Any) => (p as PD.Group<any>).params as Record<string, PD.Any>;
-const PP = group(C.postprocessing);
-const R = group(C.renderer);
 
 /**
- * v5's canvas settings (`packages/plugin/ui/src/viewport/simple-settings.tsx`, `SimpleSettingsParams`) item by item:
- * its param, and where the card has it (a look section and key, or the device's key). `animate` (the trackball's
- * spin) is the toolbar's and `layout` the shell's: not the card's.
+ * v5's canvas settings (`SimpleSettingsParams`, `packages/plugin/ui/src/viewport/simple-settings.tsx`) read from its
+ * source item by item: a group's items one level down (a spread's keys too), each with its param where it is the
+ * engine's. A new v5 item fails until it has a row below.
  */
-const V5: readonly (readonly [string, PD.Any, string, string])[] = [
-  ['camera', C.camera, 'camera', 'projection'],
-  ['background.color', R.backgroundColor, 'background', 'color'],
-  ['background.transparent', C.transparentBackground, 'background', 'transparent'],
-  ['background.style', group(PP.background).variant, 'background', 'style'],
-  ['lighting.occlusion', PP.occlusion, 'occlusion', 'occlusion'],
-  ['lighting.shadow', PP.shadow, 'shadow', 'shadow'],
-  ['lighting.outline', PP.outline, 'outline', 'outline'],
-  ['lighting.dof', PP.dof, 'depthOfField', 'depthOfField'],
-  ['lighting.fog', C.cameraFog, 'fog', 'fog'],
-  ['clipping.radius', group(C.cameraClipping).radius, 'clipping', 'radius'],
-  ['clipping.far', group(C.cameraClipping).far, 'clipping', 'far'],
-  ['clipping.minNear', group(C.cameraClipping).minNear, 'clipping', 'minNear'],
-  ['advanced.illumination', C.illumination, 'illumination', 'enabled'],
-  ['advanced.bloom', PP.bloom, 'bloom', 'bloom'],
-  ['advanced.multiSample', C.multiSample, 'device', 'antialiasing'],
-  ['advanced.hiZ', C.hiZ, 'device', 'hiZ'],
-  ['advanced.sharpening', PP.sharpening, 'device', 'sharpening'],
-  ['advanced.resolutionMode', Canvas3DContext.Params.resolutionMode, 'device', 'resolutionMode'],
-  ['advanced.pixelScale', Canvas3DContext.Params.pixelScale, 'device', 'pixelScale'],
-  ['advanced.transparency', Canvas3DContext.Params.transparency, 'device', 'transparency'],
-  ['advanced.backend', PD.Select('', []), 'device', 'backend'],
-];
+function v5Items(): { path: string; param?: PD.Any }[] {
+  const src = readFileSync(
+    resolve(import.meta.dirname, '../../../../plugin/ui/src/viewport/simple-settings.tsx'),
+    'utf8',
+  );
+  const body = src.slice(src.indexOf('const SimpleSettingsParams = {'));
+  const lines = body.slice(0, body.indexOf('\n};')).split('\n').slice(1);
+  const roots: Record<string, unknown> = { Canvas3DParams, Canvas3DContext };
+  const engineParam = (expr: string): PD.Any | undefined => {
+    const m = /^(Canvas3DParams|Canvas3DContext)((?:\.\w+)+),?$/.exec(expr.trim());
+    if (!m) return undefined;
+    let at: any = roots[m[1]];
+    for (const k of m[2].slice(1).split('.')) at = at?.[k];
+    return at;
+  };
+  const out: { path: string; param?: PD.Any }[] = [];
+  let parent: string | undefined;
+  // a group's items are at the indent of its first one (deeper lines are their arguments)
+  let indent: number | undefined;
+  for (const line of lines) {
+    const top = /^ {2}(\w+): (.*)$/.exec(line);
+    if (top) {
+      parent = undefined;
+      indent = undefined;
+      const param = engineParam(top[2]);
+      if (top[2].startsWith('PD.Group')) parent = top[1];
+      // an engine group as one item of v5's (the camera): its items
+      else if (param?.type === 'group' && top[1] === 'camera')
+        for (const [k, p] of Object.entries(group(param))) out.push({ path: `camera.${k}`, param: p });
+      else out.push({ path: top[1], ...(param ? { param } : {}) });
+      continue;
+    }
+    if (!parent) continue;
+    const inner = /^( +)(\w+): (.*)$/.exec(line);
+    const spread = /^( +)\.\.\.(\S+)\.params,$/.exec(line);
+    const at = (inner ?? spread)?.[1].length;
+    if (at === undefined || at < 4) continue;
+    indent ??= at;
+    if (at !== indent) continue;
+    if (inner) {
+      const param = engineParam(inner[3]);
+      // an engine group whose items v5 drew (illumination): each of them
+      if (param?.type === 'group' && inner[2] === 'illumination')
+        for (const [k, p] of Object.entries(group(param))) out.push({ path: `${parent}.illumination.${k}`, param: p });
+      else out.push({ path: `${parent}.${inner[2]}`, ...(param ? { param } : {}) });
+    } else if (spread) {
+      for (const [k, p] of Object.entries(group(engineParam(spread[2])!)))
+        out.push({ path: `${parent}.${k}`, param: p });
+    }
+  }
+  return out;
+}
+
+/**
+ * Where the card has each v5 item: a look section or a device group and its key (`pick` a param inside the card's: the
+ * style's variant), or why it is not the card's. Look items are the engine's own params (`same`).
+ */
+const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'variant')?] | { not: string }>> = {
+  animate: ['controls', 'animate', 'same'],
+  'camera.mode': ['camera', 'projection', 'same'],
+  'camera.helper': ['controls', 'cameraHelper', 'same'],
+  'camera.stereo': ['xr', 'stereo'],
+  'camera.fov': ['camera', 'fov', 'same'],
+  'camera.manualReset': { not: "the engine's own flag (hidden in v5)" },
+  'background.color': ['background', 'color'],
+  'background.transparent': ['background', 'transparent'],
+  'background.style': ['background', 'style', 'variant'],
+  'lighting.occlusion': ['occlusion', 'occlusion', 'same'],
+  'lighting.shadow': ['shadow', 'shadow', 'same'],
+  'lighting.outline': ['outline', 'outline', 'same'],
+  'lighting.dof': ['depthOfField', 'depthOfField', 'same'],
+  'lighting.fog': ['fog', 'fog', 'same'],
+  'clipping.radius': ['clipping', 'radius', 'same'],
+  'clipping.far': ['clipping', 'far', 'same'],
+  'clipping.minNear': ['clipping', 'minNear', 'same'],
+  layout: { not: "the shell's (which panels show)" },
+  'advanced.illumination.maxIterations': ['performance', 'illuminationBudget'],
+  'advanced.illumination.rendersPerFrame': ['performance', 'illuminationPace'],
+  'advanced.illumination.targetFps': ['performance', 'illuminationPace'],
+  'advanced.multiSample': ['performance', 'multiSample', 'same'],
+  'advanced.hiZ': ['performance', 'hiZ', 'same'],
+  'advanced.sharpening': ['performance', 'sharpening', 'same'],
+  'advanced.bloom': ['bloom', 'bloom', 'same'],
+  'advanced.resolutionMode': ['performance', 'resolutionMode'],
+  'advanced.pixelScale': ['performance', 'pixelScale'],
+  'advanced.transparency': ['performance', 'transparency'],
+  'advanced.backend': ['backend', 'backend'],
+};
 
 describe('the canvas settings card (viewer › Looks › Canvas settings)', () => {
   let card: CanvasCardModel;
@@ -79,20 +145,42 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
   });
   afterAll(() => card.dispose());
 
-  it("every v5 canvas setting is on the card: the engine's own param for a look item, a device row else", () => {
-    for (const [v5, param, section, key] of V5) {
-      const form = card.form(section as never);
-      expect(form, v5).toBeDefined();
-      const params = form.params as Record<string, PD.Any>;
-      expect(params[key], `${v5} → ${section}.${key}`).toBeDefined();
-      // a look item is the engine's param itself (the same definition v5 drew), so a new engine param needs no control
-      if (section !== 'device' && section !== 'camera' && section !== 'illumination')
-        expect(params[key], v5).toBe(param);
+  it("every v5 canvas setting, read from v5's own params, is on the card: a look item the engine's param itself", () => {
+    const items = v5Items();
+    expect(items.length).toBeGreaterThan(30);
+    for (const { path, param } of items) {
+      // illumination's look items are the look's illumination section, each the engine's param
+      const illum = /^advanced\.illumination\.(\w+)$/.exec(path);
+      const row = V5Rows[path] ?? (illum ? (['illumination', illum[1], 'same'] as const) : undefined);
+      expect(row, `${path}: a row`).toBeDefined();
+      if (!row || 'not' in row) continue;
+      const [section, key, how] = row;
+      const params = card.form(section as never).params as Record<string, PD.Any>;
+      expect(params[key], `${path} → ${section}.${key}`).toBeDefined();
+      if (how === 'same') expect(params[key], path).toBe(param);
+      if (how === 'variant') expect(params[key], path).toBe(group(param!).variant);
     }
-    // the camera's projection and field of view are the camera param's; illumination's look items its own
-    const cam = group(C.camera);
-    expect(card.form('camera').params).toMatchObject({ projection: cam.mode, fov: cam.fov });
-    expect((card.form('illumination').params as Record<string, PD.Any>).enabled).toBe(group(C.illumination).enabled);
+  });
+
+  it('every device setting is in one of the device groups', () => {
+    const grouped = DeviceGroups.flatMap(([, , keys]) => keys);
+    expect([...grouped].sort()).toEqual(Object.keys(DeviceParams).sort());
+    expect(card.sections.at(-1)!.forms.map((f) => f.title)).toEqual([
+      'Performance',
+      'Graphics backend',
+      'XR',
+      'Camera and controls',
+    ]);
+  });
+
+  it("Spin: the toolbar's button runs camera.spin, the device's trackball spin (no step), pressed while it spins", async () => {
+    const steps = plugin.models.history.steps.value.length;
+    await plugin.commands.run('camera.spin', {});
+    expect((plugin.models.settings.device.value.animate as { name: string }).name).toBe('spin');
+    await plugin.commands.run('camera.spin', {});
+    expect((plugin.models.settings.device.value.animate as { name: string }).name).toBe('off');
+    expect(plugin.models.history.steps.value.length).toBe(steps);
+    expect(viewer.spec.places.some((p) => p.id === 'core.toolbar.spin' && p.place === 'canvas-toolbar')).toBe(true);
   });
 
   it('the sections in the design’s order, the device last and folded, marked', () => {
@@ -110,7 +198,7 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
     await plugin.settle();
     expect(plugin.models.canvas.look().value.outline.on).toBe(true);
     expect(steps()).toBe(before + 1);
-    card.form('device').set('pixelScale', 1.5 as never);
+    card.form('performance').set('pixelScale', 1.5 as never);
     await plugin.settle();
     expect(plugin.models.settings.device.value.pixelScale).toBe(1.5);
     expect(steps()).toBe(before + 1);
