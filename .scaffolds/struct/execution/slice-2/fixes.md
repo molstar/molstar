@@ -4,6 +4,12 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+(none)
+
+## Fixed
+
+FIDELITY (`1c417d861`):
+
 - **A panel's header is not centred on the rail's row** (the author, 2026-11-26, screenshots of Scene's header: the
   title and ✕ sit above the rail icon's centre line). Kind: look. Owner: FIDELITY. Done when: the shell's panel header
   is one `@molstar/ui` pattern whose row height and centre match the rail's, used by every view, with a test of the
@@ -27,7 +33,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   Owner: FIDELITY. Done when: the second press on a picked Uniform swatch opens the picker, a pick is one undo step,
   as the swatches' common behaviour; tests.
 
-## Fixed
 
 FIX stage A (`28f25d29f`):
 
