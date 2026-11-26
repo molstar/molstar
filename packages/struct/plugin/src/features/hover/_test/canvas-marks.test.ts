@@ -4,6 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import type { Representation } from '@molstar/graphics/repr/representation';
 import { Loci } from '@molstar/model/model/loci';
@@ -77,11 +79,18 @@ describe('the canvas marks', () => {
       type: 'ball-and-stick',
     });
     await p.settle();
-    const [loci, action] = marks.at(-1)!;
-    expect(action).toBe(MarkerAction.Select);
-    expect(loci.repr).toBe(added.obj!.data.repr);
-    expect(same(loci.loci, selected)).toBe(true);
+    // written again from the plugin's selection: the structure's marks cleared, then its selection
+    expect(marks[0][1]).toBe(MarkerAction.Deselect);
+    expect(marks.at(-1)![1]).toBe(MarkerAction.Select);
+    expect(same(last(MarkerAction.Select)?.loci, selected)).toBe(true);
     await p.engine.build().delete(added.ref).commit();
+  });
+
+  it('the bridge reads no selection and marks nothing of it: the selection’s reaction does', () => {
+    const bridge = readFileSync(fileURLToPath(new URL('../../../engine/bridge.ts', import.meta.url)), 'utf8');
+    expect(bridge).not.toMatch(/from '\.\.\/selection\//);
+    expect(bridge).not.toContain('managers.structure.selection');
+    expect(bridge).not.toContain('MarkerAction');
   });
 
   it("a click on a component's residue focuses that residue of the structure", async () => {

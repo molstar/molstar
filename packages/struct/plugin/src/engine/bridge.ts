@@ -14,10 +14,6 @@ import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginState } from '@molstar/plugin/state';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
 import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { MarkerAction } from '@molstar/core/util/marker-action';
-import type { Representation } from '@molstar/graphics/repr/representation';
-import { Loci } from '@molstar/model/model/loci';
-import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { skip, type Subscription } from 'rxjs';
 import { type CodedError, codedError, wrapEngineError } from './errors.js';
 
@@ -97,6 +93,7 @@ export class EngineBridge {
   private readonly _canvas = new Subject<EngineCanvasEvent>();
   private readonly _transitions = new Subject<void>();
   private readonly _snapshotApplied = new Subject<PluginState.Snapshot>();
+  private readonly _representations = new Subject<string>();
 
   /** Collected while the data tree updates; written as one change when it is done. */
   private changed = new Set<string>();
@@ -122,6 +119,11 @@ export class EngineBridge {
   readonly transitions: Observable<void> = this._transitions.asObservable();
   /** Each snapshot the engine applied (`state.setSnapshot`): what tells a story's step shown from an edit of its list. */
   readonly snapshotApplied: Observable<PluginState.Snapshot> = this._snapshotApplied.asObservable();
+  /**
+   * The ref of each representation the engine made: what marks it carries are the plugin's to write again (the
+   * selection's, plugin › Selection › Marks); its fresh object has none.
+   */
+  readonly representations: Observable<string> = this._representations.asObservable();
 
   constructor(
     private readonly engine: PluginContext,
@@ -151,6 +153,11 @@ export class EngineBridge {
       }),
     );
     this.subs.push(data.events.object.updated.subscribe((e) => this.touch(e.ref)));
+    this.subs.push(
+      data.events.object.created.subscribe((e) => {
+        if (SO.isRepresentation3D(e.obj)) this._representations.next(e.ref);
+      }),
+    );
 
     this.subs.push(
       engine.events.log.subscribe((e) => {
@@ -248,12 +255,6 @@ export class EngineBridge {
     if (interactivity) {
       interactivity.lociHighlights.addProvider(this.markProvider);
       interactivity.lociSelects.addProvider(this.markProvider);
-      // a representation made later shows its structure's selection (the marks are per representation)
-      this.canvasSubs.push(
-        this.engine.state.data.events.object.created.subscribe(({ ref, obj }) => {
-          if (SO.isRepresentation3D(obj)) this.markSelection(ref, obj.data.repr);
-        }),
-      );
     }
     this.canvasSubs.push(this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next(Backend)));
     this.canvasSubs.push(this.engine.events.canvas3d.settingsUpdated.subscribe(() => this._canvas.next(Settings)));
@@ -280,21 +281,6 @@ export class EngineBridge {
     interactivity?.lociSelects.removeProvider(this.markProvider);
   }
 
-  /** The selection of the representation's structure marked on it (`ref`: its cell). */
-  private markSelection(ref: string, repr: Representation.Any) {
-    const cells = this.engine.state.data.cells;
-    let cell = cells.get(ref);
-    while (cell && !SO.Molecule.Structure.is(cell.obj)) {
-      const parent = cell.transform.parent;
-      cell = parent === cell.transform.ref ? undefined : cells.get(parent);
-    }
-    if (!cell) return;
-    const loci = this.engine.managers.structure.selection.getLoci(cell.obj!.data as Structure);
-    // an empty selection marks nothing (the canvas would ask every representation)
-    if (Loci.isEmpty(loci)) return;
-    this.engine.canvas3d?.mark({ loci, repr }, MarkerAction.Select);
-  }
-
   /**
    * Runs engine work, wrapping what it throws (plugin › Errors): a coded error with `code`, the engine's message as
    * detail. Errors the plugin coded itself pass through.
@@ -319,6 +305,7 @@ export class EngineBridge {
     this._canvas.complete();
     this._transitions.complete();
     this._snapshotApplied.complete();
+    this._representations.complete();
   }
 
   private touch(ref: string) {
