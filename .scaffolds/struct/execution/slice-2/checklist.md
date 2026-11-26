@@ -8,7 +8,7 @@
 - [x] **CMDS** (`0bfc24a30`) (`briefs/cmds.md`, strong) the commands two or more views need: measurements, `representation.show`/`hide`, `scene.pick`, `camera.save-view`, the `sequence.*` family; probes and conformance
 - [x] **FORMS** (`da83c50d4`) (`briefs/forms.md`, fast) every params-form row (slicing plan)
 - [x] **SHELL** (`90fe383a8`) (`briefs/shell.md`, strong) the shell, the stage, `domPorts()`, `domCanvasHost` (replacing the Storybook's), `apps/struct-viewer`
-- [ ] **HOME** (`briefs/home.md`, fast) Home, its load actions and drop
+- [x] **HOME** (`913e46207`) (`briefs/home.md`, fast) Home, its load actions and drop
 - [x] **ENGINE2** (`2b94d6366`) (`briefs/engine2.md`, strong) the engine asks Gate 0 agrees (G2-2): click slop, streaming without a canvas, a state retry; each measured
 - [x] **FIX** (`28f25d29f`) (`briefs/fix.md`) `fixes.md`'s open items (slice-1's three carried) after stage A
 - [ ] GATE 1

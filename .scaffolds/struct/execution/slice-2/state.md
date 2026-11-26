@@ -20,7 +20,9 @@ Pace (the author, 2026-11-26): 2–3 agents at once, two lanes and a short third
 
 Stage A merged: FORMS (`da83c50d4`), PUBLIC (`51980a6e8`), CMDS (`0bfc24a30`), ENGINE2 (`2b94d6366`), SHELL
 (`90fe383a8`, citations `767de4dcf`). Running, each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- HOME (fast), FIX stage A (fast, `struct/fix-a`): started 2026-11-26.
+- FIX stage A: merged (`28f25d29f`).
+- HOME (fast): reported; review (fast) and the orchestrator's look: one fix round running (the wells' titles, Clear
+  hidden until hover, the glass wordmark, Load a copy with other ids, tooltips, a folded well kept).
 
 ## Carried from slice-1
 
