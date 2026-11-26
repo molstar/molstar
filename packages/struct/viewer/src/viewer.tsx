@@ -13,6 +13,7 @@
 // backwards; a creation that fails half way disposes what it made before it rejects (EC-241).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { chordMatches, isMac } from '@molstar/ui/commands/keys';
 import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
 import '@molstar/ui/styles/base';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
@@ -297,10 +298,20 @@ export async function createStructViewer(
     );
     const themeSub = theme.subscribe((t) => root.setAttribute('data-msui-theme', t));
     undo.push(() => themeSub.unsubscribe());
-    // A focused viewer's keys (EC-240): the plugin's key input runs the command on a key (mod+K the menu); none while
-    // the menu is open, its own keys are its.
+    // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
+    // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
+    // clipboard). While the menu is open its keys are its own, but the menu's key closes it.
     const onKey = (e: KeyboardEvent) => {
-      if (!e.defaultPrevented && !menu.opened.value) plugin.commands.handleKey(e);
+      if (e.defaultPrevented) return;
+      if (menu.opened.value) {
+        if (isMenuKey(plugin, e)) {
+          e.preventDefault();
+          menu.close();
+        }
+        return;
+      }
+      if (fieldKeepsChord(e)) return;
+      if (plugin.commands.handleKey(e)) e.preventDefault();
     };
     root.addEventListener('keydown', onKey);
     undo.push(() => root.removeEventListener('keydown', onKey));
@@ -336,6 +347,28 @@ export async function createStructViewer(
     await disposeAll();
     throw e;
   }
+}
+
+/** The chords a text field acts on itself: undo, redo, select all, the clipboard. */
+const FieldChords = new Set(['z', 'y', 'a', 'c', 'v', 'x']);
+
+/** A ⌘/Ctrl chord a text field handles itself, in a text field: left to the field, never run on the scene. */
+function fieldKeepsChord(e: KeyboardEvent): boolean {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || !FieldChords.has(e.key.toLowerCase())) return false;
+  const t = (e.composedPath()[0] ?? e.target) as Element | null;
+  if (!t || typeof (t as HTMLElement).tagName !== 'string') return false;
+  const el = t as HTMLElement;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && !NotTextInputs.has((el as HTMLInputElement).type);
+}
+
+const NotTextInputs = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file']);
+
+/** The menu's own key (`view.open-commands`' chord after the keymap). */
+function isMenuKey(plugin: StructPlugin, e: KeyboardEvent): boolean {
+  const c = plugin.commands.get('view.open-commands');
+  const chord = c ? plugin.commands.shortcut(c) : undefined;
+  return !!chord && chordMatches(chord, e, isMac());
 }
 
 /** No built-in slot in the bottom row yet: the selection bar and the trajectory's chip bring theirs. */
