@@ -15,8 +15,11 @@ export type CommandStub<D extends { run: unknown }> = Omit<D, 'run'>;
 /** What a chunk gives: each stub's run by its id. */
 export type CommandRuns<D extends { run: unknown }> = Readonly<Record<string, D['run']>>;
 
-/** Why a lazy run failed: the chunk did not load, it has no run for the id, the owner went during the load. */
-export type LazyRunFailure = 'load-failed' | 'missing-run' | 'disposed';
+/**
+ * Why a lazy run failed: the chunk did not load, its `make` threw, it has no run for the id, the owner went during the
+ * load.
+ */
+export type LazyRunFailure = 'load-failed' | 'make-failed' | 'missing-run' | 'disposed';
 
 export interface LazyRunsOptions {
   /** False once the owner is gone: a load that settles after makes nothing (`disposed`). */
@@ -31,6 +34,8 @@ export interface LazyRunsOptions {
 const Messages: Readonly<Record<LazyRunFailure, (id: string, cause: unknown) => string>> = {
   'load-failed': (id, cause) =>
     `The code of "${id}" could not be loaded: ${cause instanceof Error ? cause.message : String(cause)}`,
+  'make-failed': (id, cause) =>
+    `The code of "${id}" could not be made: ${cause instanceof Error ? cause.message : String(cause)}`,
   'missing-run': (id) => `The loaded code has no run for "${id}".`,
   disposed: (id) => `"${id}" was removed while its code loaded.`,
 };
@@ -45,8 +50,8 @@ function defaultError(failure: LazyRunFailure, info: { readonly id: string; read
 
 /**
  * The stubs with a run each (commands §4.2.1). `load` fetches the chunk at the first run and keeps it (two first runs
- * share one load; a failed load is not kept, so the next run tries again); `make` gives its runs once, only while
- * `alive`. An id the chunk lacks is `missing-run`, never a `TypeError`.
+ * share one load, each failing with its own id; a failed load is not kept, so the next run tries again); `make` gives
+ * its runs once, only while `alive` (a throw is `make-failed`, tried again next run). An id the chunk lacks is `missing-run`, never a `TypeError`.
  */
 export function lazyRuns<D extends { readonly id: string; run: (...args: any[]) => unknown }, M>(
   stubs: readonly CommandStub<D>[],
@@ -58,12 +63,22 @@ export function lazyRuns<D extends { readonly id: string; run: (...args: any[]) 
   let loading: Promise<M> | undefined;
   let runs: CommandRuns<D> | undefined;
   const runOf = async (id: string): Promise<D['run']> => {
-    const chunk = await (loading ??= load().catch((cause: unknown) => {
-      loading = undefined;
+    // one load for every waiting run; each run's error names its own id
+    let chunk: M;
+    try {
+      chunk = await (loading ??= load().catch((cause: unknown) => {
+        loading = undefined;
+        throw cause;
+      }));
+    } catch (cause) {
       throw error('load-failed', { id, cause });
-    }));
+    }
     if (options.alive && !options.alive()) throw error('disposed', { id });
-    runs ??= make(chunk);
+    try {
+      runs ??= make(chunk);
+    } catch (cause) {
+      throw error('make-failed', { id, cause });
+    }
     const run = Object.hasOwn(runs, id) ? runs[id] : undefined;
     if (typeof run !== 'function') throw error('missing-run', { id });
     return run;

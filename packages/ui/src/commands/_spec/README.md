@@ -225,10 +225,10 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 
 - **The first run loads** `load()` and keeps it; runs at once share one load; a failed load is not kept, so the next run
   loads again. `make(chunk)` gives the runs once.
-- **Failures are errors with a code**, so a run's outcome carries it (§4.6): `load-failed`, `missing-run` (an id the
-  chunk lacks: never a `TypeError`), `disposed` (`alive()` false when the load settled: nothing is made over a gone
-  owner). The default error's code is `commands.lazy.<failure>`; a host passes `error(failure, { id, cause })` for its
-  own codes.
+- **Failures are errors with a code**, so a run's outcome carries it (§4.6): `load-failed` (each waiting run's error
+  naming its own id), `make-failed` (`make` threw; tried again next run), `missing-run` (an id the chunk lacks: never a
+  `TypeError`), `disposed` (`alive()` false when the load settled: nothing is made over a gone owner). The default
+  error's code is `commands.lazy.<failure>`; a host passes `error(failure, { id, cause })` for its own codes.
 - Why in ui: any app's rarely run commands cost the bundle their definitions only, and a stub never disagrees with its
   code. Not §4.2's lazy commands: those are lists made from data; these are code loaded once.
 

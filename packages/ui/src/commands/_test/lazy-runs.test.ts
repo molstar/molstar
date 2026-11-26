@@ -52,6 +52,56 @@ describe('lazyRuns', () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it('runs waiting on one failed load each fail naming their own id', async () => {
+    let reject!: (e: Error) => void;
+    const [a, b] = lazyRuns<Def, object>(
+      [stub('x.a'), stub('x.b')],
+      () => new Promise<object>((_, r) => (reject = r)),
+      () => ({}),
+    );
+    const both = Promise.allSettled([call(a!), call(b!)]);
+    reject(new Error('offline'));
+    const [ra, rb] = await both;
+    expect((ra as PromiseRejectedResult).reason).toMatchObject({ code: 'commands.lazy.load-failed' });
+    expect(String((ra as PromiseRejectedResult).reason.message)).toContain('"x.a"');
+    expect(String((rb as PromiseRejectedResult).reason.message)).toContain('"x.b"');
+  });
+
+  it('a throw from make is coded, and the next run makes again', async () => {
+    const make = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error('broken');
+      })
+      .mockReturnValue({ 'x.a': () => ({ data: 1 }) });
+    const [a] = lazyRuns<Def, object>([stub('x.a')], async () => ({}), make);
+    await expect(call(a!)).rejects.toMatchObject({ code: 'commands.lazy.make-failed' });
+    expect((await call(a!)).data).toBe(1);
+  });
+
+  it("the run gets the run's options: origin, scope and its signal", async () => {
+    const manager = new CommandManager<object>({ context: new State({}).asReadonly, formats });
+    let got: { signal?: AbortSignal; options?: Record<string, unknown> } = {};
+    manager.register(
+      lazyRuns<Def, object>(
+        [stub('x.a')],
+        async () => ({}),
+        () => ({
+          'x.a': (_args, _ctx, signal, options) => {
+            got = { signal, options: options as Record<string, unknown> };
+            return {};
+          },
+        }),
+      ),
+    );
+    const caller = new AbortController();
+    await manager.run('x.a', {}, { origin: 'link', scope: { depth: 2 }, signal: caller.signal });
+    expect(got.options).toMatchObject({ origin: 'link', scope: { depth: 2 }, callerSignal: caller.signal });
+    expect(got.signal).toBeInstanceOf(AbortSignal);
+    expect(got.options?.signal).toBe(got.signal);
+    manager.retire();
+  });
+
   it('an id the chunk lacks is a coded error, not a TypeError', async () => {
     const [a] = lazyRuns<Def, object>(
       [stub('x.a')],

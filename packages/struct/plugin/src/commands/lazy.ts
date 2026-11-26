@@ -28,6 +28,7 @@ export type CommandRuns = UiCommandRuns<StructCommand>;
 function structError(failure: LazyRunFailure, info: { readonly id: string; readonly cause?: unknown }): Error {
   if (failure === 'disposed') return codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed'));
   const code = 'struct.data.chunk-failed';
+  // `make-failed` too: the chunk's code could not give its runs
   const message =
     failure === 'missing-run'
       ? `it has no run for '${info.id}'`
