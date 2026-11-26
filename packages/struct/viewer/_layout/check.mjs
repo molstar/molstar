@@ -191,6 +191,18 @@ async function laidOut(page, quiet = QuietMs, max = SettleMaxMs) {
 async function measure(page, url, width, shot) {
   await page.setViewportSize({ width, height: Height });
   await page.goto(url, { waitUntil: 'load' });
+  // the story rendered (Storybook mounts it after the page's load; a fixture page is its body), else a page with no
+  // plugin yet reads as settled
+  await page
+    .waitForFunction(
+      () => {
+        const root = document.querySelector('#storybook-root');
+        return root ? root.childElementCount > 0 : document.body.childElementCount > 0;
+      },
+      undefined,
+      { timeout: SettleMaxMs },
+    )
+    .catch(() => {});
   // a story over the real plugin fills its host once its viewer is made (`data-real`): wait for it, then its settle
   await page
     .waitForFunction(
