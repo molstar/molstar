@@ -62,11 +62,11 @@ desktop, something loaded                                         rail (the righ
   undo step), so a host's own rail and a key do the same as ours (ux-principles.md 3); `view.show-section { view,
   section }` opens a panel with one of its sections unfolded (the selection bar's Color).
 - **Docked panels** (A4): panels dock beside the main area; over the structure float only the stage's chrome and a
-  popped-out stage pane (below). **Cards**: short tasks in the right panel's place (never floating): Export, Canvas
-  settings, Story, Remote states, an extension's. One at a time, with Back to the panel in the card's title bar; Escape,
+  popped-out stage pane (below). **Cards**: short tasks in the right panel's place (never floating): Canvas
+  settings, Story, Remote states, an extension's (Export is a tab: below). One at a time, with Back to the panel in the card's title bar; Escape,
   ✕ or Back closes (a persistent card, Story, stays) (F-SHELL-6); a view that holds the focus and uses Escape itself (a
   box being drawn, a field) claims it first, the next Escape closes the card. A card is the panel's width unless it
-  asks for its own (Export: `viewerSpec.export.cardWidthPx`). A view's title follows its model (a snapshot's name, the
+  asks for its own (none of the built-ins does). A view's title follows its model (a snapshot's name, the
   selection's summary).
 - **The stage pane** (A4, revised by the author's play of the mocks: "should either replace the rightmost panel or be
   floating"): a plot that sits next to the structure (PAE, Ramachandran, RMSD over frames; extensions.md, place "Stage
@@ -656,74 +656,75 @@ field, a check on what is typed (EC-181); after an MVS load with snapshots the S
 **Mock**: `Mocks/Snapshots` (empty, eight snapshots, expanded, editor, story card with links, unsafe and unknown
 links, narrow).
 
-### Export (optional): one frame, an image or an animation
+### Export (optional): one frame, an image or an animation; the camera, the session, the models
 
 The author (playing the mocks): "the video/image toggle should be on top, as they both share the "viewport" ... so this
-will be specialized UI"; then, showing an earlier viewer's export (2026-11-24): "the export animation tab etc". A card
-in the panel's place (F-EXPORT-1 to F-EXPORT-12, F-EXT-VIDEO-1), opened by the toolbar's export button or mod+E:
+will be specialized UI"; then, showing an earlier viewer's export (2026-11-24): "the export animation tab etc"; then,
+with Prism's Export panel beside it (2026-11-26): "the screenshot tab is wider than the rest.... i think it should be
+accessible via the 'export' tab on the left like it is in prism and the export tab should have all the options". A
+**tab** in the panel's place, the panels' width (F-EXPORT-1 to F-EXPORT-12, F-EXT-VIDEO-1): the rail's Export, the
+toolbar's export button, the canvas menu's Screenshot and mod+E run `view.export`. Its sections, Prism's, as wells:
 
-1. **Image & animation**, the card's first section: a two-tab segmented control at full width, icon and word, **Image |
-   Animation** (Animation only when an exporter for it is composed, the video export extension's viewer part). The
-   choice is kept.
-2. **The frame**, shared by both, **previewed in the card**: the picture on its surface at the card's width, a dashed
-   crop box over it and an "Auto-crop" chip at its corner (Auto claims the content box once the view settles; the box is
-   dragged and resized on the preview, moved by keys; a drag on the preview with no crop starts a box). The canvas shows
-   the frame's outline while the card is open (the area outside dimmed), so the person sees what is cut while turning
-   the structure. A size change keeps the crop as fractions of the frame.
-3. **The output's options**: Image: Resolution (a select: Viewport, HD, Full HD, 4K, 8K, Custom, Print; Custom shows
-   width × height in px, Print width × height in mm or in at a DPI and the pixels it makes; switching mm and in converts
-   the numbers), Format (a select: PNG,
-   JPEG, WebP; quality), Transparent (a switch), Axes (a switch), then Scale, Legend (the color themes in use), Name.
-   Animation (the extension): the animation (spin, rock, the snapshots, the trajectory) and its params, duration, frame
-   rate, format (MP4, WebM), quality, Name.
-4. **The footer**, one row: an icon and the output line, muted ("867 × 1290 px · PNG"), then Copy (plain) and Download
-   (the accent, the one primary action); Animation: the same row, Render, then progress ("Frame 120 of 300") and Cancel
-   (it aborts the run's signal). A request the card cannot run disables Download with the reason in its tooltip, checked
-   by the command itself (`export.image` run with `dryRun`), so the card and a host share one rule set. Copy and
-   Download say what they did in the status line, never a row in the card (visual-language.md, B9).
-5. **Camera** (a fold below): information, never a setting (the canvas sets the camera): position, target, distance, up
-   and field of view as read-only facts, live; its footer copies it as a MolViewSpec camera (`camera.snapshot`) and
-   saves or loads the viewport state as a file (F-EXPORT-8, F-EXPORT-9).
+1. **Image & animation**, open first: a two-tab segmented control at full width, icon and word, **Image | Animation**
+   (Animation only when an exporter for it is composed, the video export extension's viewer part). The choice is kept.
+2. **The frame**, shared by both, **previewed in the section**: the picture on its surface at the panel's width (the
+   same path, small, again after the view rests), a dashed crop box over it with the outside dimmed, and an "Auto-crop"
+   button at its corner (the render's own content box). A drag on the preview with no crop starts a box, a drag on the
+   box moves it, arrows move it (shift: further), Delete clears it. A size change keeps the crop as fractions of the
+   frame.
+3. **The output's options**, one form: Resolution (Viewport, HD, Full HD, 4K, 8K, Custom, Print; Custom shows width ×
+   height in px, Print width × height in mm or in at a DPI; switching mm and in converts the numbers), Format (PNG,
+   JPEG, WebP; quality, v5's 0.9), Transparent (not for JPEG), Axes, Scale, Legend (the color themes in use), Name.
+   Animation (the extension): the animation and its params, duration, frame rate, format, quality, Name.
+4. **The footer**, one row: the output line, muted ("867 × 1290 px · PNG"; "up to" with Auto-crop), then Copy (plain)
+   and Download (the accent, the one primary action); Animation: Render, then progress and Cancel. A request that
+   cannot run disables Download with the reason in its tooltip, checked by the command itself (`export.image`'s rules,
+   and its dry run where a view is attached). Copy and Download say what they did in the status line (B9).
+5. **Camera**: information, never a setting: position, its FoV-normalized position, target, direction, up, distance,
+   radius, field of view as read-only facts, live (v5's); Copy MVS camera (MolViewSpec's), Save viewport and Load
+   viewport (the camera as a file: `camera.snapshot`, `camera.set`) (F-EXPORT-8, F-EXPORT-9).
+6. **Session & state**: Name, Include (v5's Save options: the session's levels), Save session (an archive with its
+   data, `.molsx`) and Save state (a tree, `.molsj`): `session.save`. Its keys stay: Save (mod+S), Open (mod+O) in the
+   command menu and on their keys (F-SESS-2, EC-144, EC-145).
+7. **Upload to the state server**: Name, Description, Upload (`session.upload`, v5's remote states), greyed with the
+   reason when no server is set.
+8. **Geometry**: v5's geometry export (glTF, STL, OBJ) when the geo-export extension is composed; else it says so.
+9. **Models**: mmCIF or BinaryCIF, the structures or the selection (`export.models`, v5's model export).
+
+Extensions add sections after (the `export` slot).
 
 ```
 ┌ Export ─────────────────────────── ✕ ┐
-│ Image & animation                    │
+│ ▾ Image & animation                  │
 │ [ ▣ Image  |  ▶ Animation ]          │      the full width, icon and word
 │ ┌──────────────────────────────────┐ │
 │ │      ┌ ─ ─ ─ ─ ─ ─ ─ ─┐ Auto-crop │ │      the preview: the frame on its surface,
-│ │      ╎  the structure  ╎          │ │      the dashed crop box, the chip at its corner
+│ │      ╎  the structure  ╎          │ │      the dashed crop box, the button at its corner
 │ │      └ ─ ─ ─ ─ ─ ─ ─ ─┘           │ │
 │ └──────────────────────────────────┘ │
 │ Resolution   Viewport            ▾   │
 │ Format       PNG                 ▾   │
 │ Transparent                     ( )  │
-│ Axes                            ( )  │
+│ 867 × 1290 px · PNG    Copy Download │      Download: the one accent
 │ ▸ Camera                             │
-├──────────────────────────────────────┤
-│ ▣ 867 × 1290 px · PNG  Copy Download │      Download: the one accent
+│ ▸ Session & state                    │
+│ ▸ Upload to the state server         │
+│ ▸ Geometry                           │
+│ ▸ Models                             │
 └──────────────────────────────────────┘
 ```
 
-Binds `export.image` (`size`, `print: { width, height, unit, dpi }`, `crop`, `legend`), `export.copy-image`,
-`export.viewport`, the animation exporter's `video.export`, the preview and the frame outline from
-the view (`StructView`); the frame is the image path's frame (canvas.md), so what the preview shows is what renders. A
-print size is converted to pixels at its DPI and follows the pixel rules; one bound, `config.export.image.maxPixels`
-([canvas.md](canvas.md)): any size within it renders off screen (EC-190), tiled past the device's texture limit
-(EC-305; the device's limit is not a bound), and out of range is refused with the range (EC-191). The frame overlay
-settles after a rest (`viewerSpec.export.frame.restMs`); Auto crop claims a box only once settled (EC-195), and Download
-with Auto crop waits for the settle, at most `viewerSpec.export.frame.maxWaitMs` (then it renders the last box). Copy without a clipboard says
-"Download instead" (EC-192). One export at a time (EC-194). An export is not a step (F-EXPORT-7).
+Binds `export.image` (`size`, `print: { width, height, unit, dpi }`, `crop`, `overlays`), `camera.snapshot`,
+`camera.set`, `session.save`, `session.upload`, `export.models`, the animation exporter's `video.export`; the frame is
+the image path's frame (canvas.md), so what the preview shows is what renders. A print size is converted to pixels at
+its DPI and follows the pixel rules; one bound, `config.export.image.maxPixels` ([canvas.md](canvas.md)): any size
+within it renders off screen (EC-190), tiled past the device's texture limit (EC-305; the device's limit is not a
+bound), and out of range is refused with the range (EC-191). Copy without a clipboard says "Download instead"
+(EC-192). One export at a time (EC-194). An export is not a step (F-EXPORT-7).
 
-**Saving the session is not here**: Save (mod+S), Save as (mod+shift+S) and Open (mod+O) are the file actions, in the
-command menu and on their keys (Home has no Open or Save buttons: its load actions open); Save's options (data held or by address, what to
-include) are its own small form (F-SESS-2, EC-144, EC-145).
-
-**Defaults**: as sketched; the card at its own width, `viewerSpec.export.cardWidthPx` (640 px; never more than half the
-viewer, never less than the panel's), the preview at its width in the frame's aspect; dark: the
-preview keeps the picture's own background, the dimmed outside on the canvas follows its luminance; narrow: the sheet,
-the preview at the sheet's width. **Mock**: `Mocks/Export` (image with the preview and the crop box, crop drag, print
-size, custom, huge and tiled, settling, the Animation side with an animation and Render, no animation exporter composed,
-narrow).
+**Defaults**: as sketched; the tab at the panels' width (the author: a crop at the panel's width is enough), the preview
+at its width in the frame's aspect; dark: the preview keeps the picture's own background, the dimmed outside follows
+the theme; narrow: the sheet. **Story**: `Viewer/Export` (Image, Camera, Files, Narrow).
 
 ### Settings (optional) and Canvas settings
 
@@ -960,7 +961,6 @@ stories for the layout.
 | `viewerSpec.selection.oneOpen` | on (one action section open at a time) | the panel stays short | off |
 | `viewerSpec.selection.superposeReference` | the first of the selection's structures | predictable; the section's select changes it | `most-atoms` |
 | `viewerSpec.snapshots.view` | compact (the person's choice kept in the `layout` store) | names read at 16 px, pictures do not | expanded |
-| `viewerSpec.export.cardWidthPx` | 640 (at most half the viewer, at least the panel's width) | a crop needs a preview larger than the panel | any; the panel's width |
 | `viewerSpec.export.frame.restMs` | 250 ms | the frame overlay and Auto crop wait for a rest | any |
 | `viewerSpec.export.frame.maxWaitMs` | 2,000 ms | Download with Auto crop waits for the settle, never for ever (a spinning scene) | any |
 | `viewerSpec.export.output` | Image (the last choice kept) | the common case | Animation when composed |

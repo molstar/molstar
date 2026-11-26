@@ -139,6 +139,16 @@ export class LayoutKeeper {
     }, LayoutDebounceMs);
   }
 
+  /** Whether a write waits for its debounce. */
+  get pending(): boolean {
+    return this.#timer !== undefined;
+  }
+
+  /** The pending write, written now; nothing when none waits (the viewer's `settle`). */
+  async settle(): Promise<void> {
+    if (this.#timer !== undefined) await this.flush();
+  }
+
   /** Writes what is pending now (a test, or before disposal). */
   async flush(): Promise<void> {
     if (this.#options.ephemeral) return;

@@ -385,6 +385,14 @@ export async function canvasProbes(plugin: StructPlugin) {
   await plugin.api.canvas.set({ look: { backdrop: { color: 1 } } });
   await plugin.api.canvas.setShownBackground({ color: null });
 
+  // The Export view's files (`export-files`): a models file's bytes, the upload's URL.
+  const cif = await plugin.commands.run('export.models', { format: 'bcif', selection: true });
+  if (cif.ok) void (cif.value?.bytes satisfies Uint8Array | undefined);
+  // @ts-expect-error: mmCIF or BinaryCIF only
+  await plugin.commands.run('export.models', { format: 'pdb' });
+  const up = await plugin.commands.run('session.upload', { name: 'A view' });
+  if (up.ok) void (up.value?.url satisfies string | undefined);
+
   // A dry run of `export.image` answers its plan, not a `SceneDiff`.
   const plan = await plugin.commands.run('export.image', { size: '8k' }, { dryRun: true });
   if (plan.ok) {

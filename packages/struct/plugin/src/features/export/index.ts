@@ -6,7 +6,7 @@
 
 // The `export` feature (plugin › Canvas › Image, Export): `export.image`, the one image path (a screenshot, a preview,
 // a video frame, `StructView.image()`, a headless render), with its dry run returning the `ExportPlan`; and
-// `plugin.models.export`, the export card's view state. The rendering and the encoders load with the first image.
+// `plugin.models.export`, the Export view's state. The rendering and the encoders load with the first image.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -30,7 +30,7 @@ declare module '../../commands/table.js' {
 
 declare module '../../commands/types.js' {
   interface StructModels {
-    /** The export card's view state (plugin › Canvas › Export): never saved. */
+    /** The Export view's state (plugin › Canvas › Export): never saved. */
     readonly export: ExportModel;
   }
 }
@@ -67,7 +67,7 @@ export class ExportModel {
       : plan;
   }
 
-  /** The card's edit: the request changed and resolved again (the dry run); a settled preview goes stale. */
+  /** The Export view's edit: the request changed and resolved again (the dry run); a settled preview goes stale. */
   edit(patch: Partial<ImageRequest> & { output?: ExportOutput }) {
     this.#edited = true;
     this.#request.set({ ...this.#request.value, ...patch });
@@ -75,9 +75,14 @@ export class ExportModel {
     if (this.#preview.value === 'settled') this.#preview.set('stale');
   }
 
-  /** @internal Resolved again: the look or the view's size changed what the request resolves to. */
+  /**
+   * @internal Resolved again: the look or the view's size changed (what the request resolves to, what the preview
+   * shows): a settled preview goes stale (EC-195).
+   */
   refresh() {
-    if (this.#edited) this.#plan.set(this.resolve(this.#request.value));
+    if (!this.#edited) return;
+    this.#plan.set(this.resolve(this.#request.value));
+    if (this.#preview.value === 'settled') this.#preview.set('stale');
   }
 
   /** @internal The preview's state, written by the viewer's preview (the same path at its side). */
@@ -147,6 +152,7 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
       overlays: optional(PD.Value<NonNullable<ImageRequest['overlays']>>({})),
       format: optional(PD.Select('png', PD.arrayToOptions(['png', 'jpeg', 'webp', 'rgba'] as const))),
       quality: optional(PD.Numeric(0.92, { min: 0, max: 1 })),
+      illumination: optional(PD.Value<NonNullable<ImageRequest['illumination']>>({})),
     }),
     // headless a dry run is `models.export.resolve` (the manager asks `when` of a dry run too); a second export waits
     // in the lane (`config.export.queue: 'wait'`) or is blocked while one is in flight (`refuse`)

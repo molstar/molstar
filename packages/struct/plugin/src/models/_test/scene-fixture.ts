@@ -18,6 +18,7 @@ import type { StructPluginInternals } from '../../plugin.js';
 import type { StructFeature } from '../../spec.js';
 import { MinimalStructPluginSpec } from '../../spec-minimal.js';
 import { type ManualClock, testStructPlugin } from '../../testing.js';
+import type { AssetManagerProvider } from '../../engine/ports.js';
 
 /** The features these tests compose: the minimal spec's (the scene's). */
 export function sceneFeatures(): StructFeature[] {
@@ -37,13 +38,20 @@ export interface SceneTestPlugin {
 }
 
 export async function sceneTestPlugin(
-  options: { features?: readonly StructFeature[]; config?: StructPluginConfigPatch; clock?: ManualClock } = {},
+  options: {
+    features?: readonly StructFeature[];
+    config?: StructPluginConfigPatch;
+    clock?: ManualClock;
+    /** The assets port; default the fixtures'. */
+    assets?: AssetManagerProvider;
+  } = {},
 ): Promise<SceneTestPlugin> {
   const plugin = (await testStructPlugin({
     features: [...(options.features ?? sceneFeatures())],
     replace: true,
     ...(options.config ? { config: options.config } : {}),
     ...(options.clock ? { clock: options.clock } : {}),
+    ...(options.assets ? { assets: options.assets } : {}),
   })) as StructPluginInternals;
   return {
     plugin,

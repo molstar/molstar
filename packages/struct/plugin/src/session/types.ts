@@ -76,6 +76,10 @@ export interface SessionSaveArgs {
   include?: readonly SessionLevel[];
   to?: 'file' | 'storage';
   title?: string;
+  /** A picture of the view in the file (v5's image): a PNG data URL the caller made (the Export view's, small). */
+  thumbnail?: string;
+  /** How long it shows as a step of a story (v5's durationInMs). */
+  durationMs?: number;
 }
 
 /** A file the plugin made: what the files port saves (Node: returned). */
@@ -114,6 +118,11 @@ export interface SessionConfig {
     unsavedInputs: 'asset' | 'placeholder';
     /** false: a URL asset's request headers and body are not saved (they carry secrets). */
     keepRequestHeaders: boolean;
+    /**
+     * The state server `session.upload` posts to (v5's remote states: `<server>/set?name=…&description=…`, the state
+     * as JSON); none by default: no upload.
+     */
+    stateServer?: string;
   };
   snapshot: {
     /** data, scene, camera: what Add includes. */

@@ -61,7 +61,7 @@ export interface CardPart extends PartBase {
   readonly view: ViewRenderer<StructViewContext>;
   /** Stays on a press outside (the Story card). */
   readonly persistent?: boolean;
-  /** Its own width (px): at least the panel's, at most half the viewer (`viewerSpec.export.cardWidthPx`). */
+  /** Its own width (px): at least the panel's, at most half the viewer. */
   readonly widthPx?: number;
 }
 
@@ -161,6 +161,11 @@ export interface StructViewerSpec {
    * (below the band), `cursor` (beside the pointer), `auto` (the bottom right, beside the pointer on a small stage).
    */
   readonly hoverLabel?: HoverLabelPlace;
+  /** The Export view (viewer › Export). */
+  readonly export?: {
+    /** Download with Auto-crop waits for the preview to settle this long (ms, 2,000), then crops from the render. */
+    readonly frame?: { readonly maxWaitMs?: number };
+  };
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
   readonly stagePane?: {
     readonly open?: 'panel' | 'floating';
@@ -193,12 +198,13 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
       'core.tab.scene',
       'core.tab.selection',
       'core.tab.snapshots',
+      'core.tab.export',
       '...',
       'core.tab.history',
       'core.tab.settings',
       'core.tab.help',
     ],
-    cards: ['core.card.export', 'core.card.canvas', '...'],
+    cards: ['core.card.canvas', '...'],
     toolbar: ['...'],
     playback: { place: 'auto' },
     menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },

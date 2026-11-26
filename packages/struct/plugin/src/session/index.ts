@@ -96,6 +96,8 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
         ]),
       ),
       title: optional(PD.Text('')),
+      thumbnail: optional(PD.Text('')),
+      durationMs: optional(PD.Numeric(1500, { min: 0, max: 600_000, step: 100 })),
     }),
     check: (args: SessionSaveArgs) => {
       const bad = args.include?.find((l) => !SessionLevels.includes(l));
@@ -106,6 +108,7 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       return undefined;
     },
     async run(args) {
+      // v5's image: the view through the one image path, small (none without a view, said in the message)
       const file = await (await io()).saveSession(engine, config, part, args);
       for (const i of file.issues) ctx.report(i);
       return { data: file, message: `Saved ${file.name}` };

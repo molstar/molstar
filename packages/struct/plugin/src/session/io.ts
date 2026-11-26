@@ -150,6 +150,9 @@ export async function readSession(
   return fromText(decoder.decode(bytes));
 }
 
+/** A thumbnail's bound (v5's image, small: 256 px a side is about 100 kB). */
+const ThumbnailMaxBytes = 1_000_000;
+
 const encoder = new TextEncoder();
 
 function fileName(title: string | undefined, ext: string) {
@@ -163,10 +166,19 @@ export async function saveSession(
   part: SessionPart,
   args: SessionSaveArgs,
 ): Promise<SavedFile> {
+  // v5's image: a PNG data URL the caller made, small (checked here, in the chunk: the minimal start carries none of it)
+  const t = args.thumbnail;
+  if (t !== undefined && (!t.startsWith('data:image/png;base64,') || t.length > ThumbnailMaxBytes))
+    throw codedError(
+      'struct.session.bad-thumbnail',
+      `A thumbnail is a PNG data URL of at most ${ThumbnailMaxBytes} bytes`,
+    );
   const w = new SessionWriter(config.session);
   const root = writeSession(engine, w, {
     include: args.include ?? config.session.include,
     ...(args.title ? { title: args.title } : {}),
+    ...(args.thumbnail ? { thumbnail: args.thumbnail } : {}),
+    ...(args.durationMs !== undefined ? { durationMs: args.durationMs } : {}),
     placeholders: part.placeholders.value,
     config: config.session,
     levels: part.levels(),

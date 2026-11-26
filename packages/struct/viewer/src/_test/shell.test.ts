@@ -111,19 +111,15 @@ describe('the shell', () => {
     expect(m.viewer.shell.hiddenViews.value).toHaveLength(0);
   });
 
-  it("F-SHELL-6: a card in the panel's place, its own width; Back to the card it came from; Escape or ✕ to the panel", async () => {
+  it("F-SHELL-6: a card in the panel's place, the panels' width; Escape or ✕ to the panel", async () => {
     const m = await mountViewer(plugin);
     close = m.close;
     await run('view.open', { view: 'scene' });
-    await run('view.open', { view: 'export' });
-    await microtasks();
-    expect(m.viewer.shell.card.value?.ref).toBe('core.card.export');
-    expect(m.el.querySelector('[data-card="core.card.export"]')?.getAttribute('style')).toContain('640px');
     await run('view.open', { view: 'canvas' });
     await microtasks();
-    expect((await run('view.back')).ok).toBe(true);
-    await microtasks();
-    expect(m.viewer.shell.card.value?.ref).toBe('core.card.export');
+    expect(m.viewer.shell.card.value?.ref).toBe('core.card.canvas');
+    // no card asks for its own width now (Export is a tab: viewer › Export)
+    expect(m.el.querySelector('[data-card="core.card.canvas"]')?.getAttribute('style') ?? '').not.toMatch(/width/);
     key(document.body, 'Escape');
     await microtasks();
     expect(m.viewer.shell.card.value).toBeUndefined();
@@ -131,11 +127,62 @@ describe('the shell', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')).toBeTruthy();
   });
 
+  it("Export is a tab in the panel's place, the panels' width: the rail, the toolbar's button, mod+E, the canvas menu", async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    expect(railLabels(m.el)).toContain('Export');
+    expect((await run('view.export')).ok).toBe(true);
+    await microtasks();
+    expect(findView(m.viewer.shell.layout.value, 'core.tab.export')).toBeTruthy();
+    expect(m.viewer.shell.card.value).toBeUndefined();
+    expect(plugin.commands.get('view.export')?.shortcut).toEqual({ key: 'e', mod: true });
+    expect(m.viewer.spec.cards).not.toContain('core.card.export');
+  });
+
+  it("the kept layout's write never outlives a settle or the viewer: settle and dispose write what is pending", async () => {
+    const due = new Map<number, () => void>();
+    let seq = 0;
+    const timers = {
+      setTimeout: (fn: () => void) => (due.set(++seq, fn), seq),
+      clearTimeout: (id: unknown) => void due.delete(id as number),
+    };
+    const writes: unknown[] = [];
+    const sub = plugin.events.command.subscribe((e) => {
+      if (e.id === 'settings.set' && (e.args as { area?: string }).area === 'layout') writes.push(e.args);
+    });
+    try {
+      const m = await mountViewer(plugin, undefined, { timers });
+      close = m.close;
+      // the shared timers hold the status's and the tasks' too: what is left runs no layout write after a settle
+      const fire = () => {
+        const fns = [...due.values()];
+        due.clear();
+        for (const f of fns) f();
+      };
+      await run('view.open', { view: 'export' });
+      expect(writes).toHaveLength(0);
+      await m.viewer.settle();
+      expect(writes).toHaveLength(1);
+      fire();
+      await microtasks();
+      expect(writes).toHaveLength(1);
+      await run('view.open', { view: 'scene' });
+      await m.close();
+      close = undefined;
+      expect(writes).toHaveLength(2);
+      fire();
+      await microtasks();
+      expect(writes).toHaveLength(2);
+    } finally {
+      sub.unsubscribe();
+    }
+  });
+
   it('F-SHELL-7: Escape closes the innermost thing, one per press', async () => {
     const m = await mountViewer(plugin);
     close = m.close;
     await run('view.expand', { on: true });
-    await run('view.open', { view: 'export' });
+    await run('view.open', { view: 'canvas' });
     await microtasks();
     expect(m.viewer.shell.expanded.value).toBe(true);
     key(document.body, 'Escape');

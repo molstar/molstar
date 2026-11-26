@@ -257,12 +257,12 @@ export class SelectionBarModel {
           separated: true,
           run: run('view.legends', { show: !this.#host.legends.value }),
         },
-      has('view.open') && {
+      has('view.export') && {
         id: 'screenshot',
         label: 'Screenshot',
         icon: 'image',
         separated: true,
-        run: run('view.open', { view: 'core.card.export' }),
+        run: run('view.export'),
       },
     ];
     return rows.filter((r): r is ContextMenuItem => !!r);

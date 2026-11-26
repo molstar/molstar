@@ -174,6 +174,39 @@ describe('one image path: export.image and StructView.image', () => {
     expect(rgba.length).toBe(320 * 200 * 4);
   });
 
+  it("the Export view's run: a print size (20 × 10 mm at 254 DPI) cropped to its right half, a PNG of 100 × 100", async () => {
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const png = (
+      await p.run<Uint8Array>('export.image', {
+        size: { width: 20, height: 10, unit: 'mm', dpi: 254 },
+        crop: { x: 0.5, y: 0, width: 0.5, height: 1 },
+        format: 'png',
+      })
+    ).data!;
+    const ihdr = new DataView(png.buffer, png.byteOffset + 16, 8);
+    expect([ihdr.getUint32(0), ihdr.getUint32(4)]).toEqual([100, 100]);
+    expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 100, y: 0, width: 100, height: 100 });
+  });
+
+  it("the path tracer's options (v5's): extra iterations over the canvas's, the iteration's target time; else the config's", async () => {
+    const fake = fakeImagePass();
+    const standIn = withImagePass(standInCanvasHost(), fake);
+    await p.plugin.attachCanvas(standIn.host);
+    const ill = () => fake.props.at(-1)!.illumination as { maxIterations: number; targetFps: number };
+    await p.run('export.image', { size: { width: 64, height: 48 }, format: 'rgba' });
+    // `config.illumination.exportIterations`: 128, the pass's log2
+    expect(ill().maxIterations).toBe(7);
+    const own = standIn.props.illumination;
+    await p.run('export.image', {
+      size: { width: 64, height: 48 },
+      format: 'rgba',
+      illumination: { extraIterations: 2, targetIterationTimeMs: 500 },
+    });
+    expect(ill().maxIterations).toBe(Math.ceil(Math.log2(2 ** (own.maxIterations + 2) * own.rendersPerFrame[1])));
+    expect(ill().targetFps).toBe(2);
+  });
+
   it('a crop box reads only its part of the frame; auto crops to the content box', async () => {
     const fake = fakeImagePass();
     const view = await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
@@ -281,8 +314,11 @@ describe("the overlap follows the effects' reach at the camera", () => {
     await t.run('canvas.set', { look: { occlusion: { on: false }, shadow: { on: false } } });
     t.models.export.edit({ size: { width: 8192, height: 8192 } });
     expect(t.models.export.plan.value).toMatchObject({ off: [] });
+    t.models.export.setPreview('settled');
     await t.run('canvas.set', { look: { depthOfField: { on: true } } });
     expect(t.models.export.plan.value).toMatchObject({ off: ['dof'] });
+    // a settled preview of another plan is stale (EC-195)
+    expect(t.models.export.preview.value).toBe('stale');
     await t.run('canvas.set', { look: { depthOfField: { on: false } } });
   });
 });

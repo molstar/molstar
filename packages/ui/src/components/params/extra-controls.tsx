@@ -206,7 +206,7 @@ export function MultiSelectRow(props: {
           popup="listbox"
           ref={(el) => (anchor = el)}
         >
-          <span class={classes.value} id={valueId(props.labelId)}>
+          <span class={classes.value} id={valueId(props.labelId)} data-tip-overflow="">
             {names}
           </span>
         </Field>
@@ -302,7 +302,7 @@ export function Mat4Row(props: {
       label={props.label}
       labelledBy={labelledBy(labelId)}
       field={
-        <span class={classes.value} id={valueId(labelId)}>
+        <span class={classes.value} id={valueId(labelId)} data-tip-overflow="">
           {summary}
         </span>
       }
@@ -489,7 +489,7 @@ export function ColorListRow(props: {
           ref={(el) => (anchor = el)}
         >
           <span class={classes.strip} ref={(el: HTMLElement) => (strip = el)} />
-          <span class={classes.value} id={valueId(props.labelId)}>
+          <span class={classes.value} id={valueId(props.labelId)} data-tip-overflow="">
             {name}
           </span>
         </Field>
@@ -586,7 +586,7 @@ export function LineGraphRow(props: {
           <svg class={classes.spark} viewBox="0 0 48 12" preserveAspectRatio="none" aria-hidden="true">
             <path ref={(el: SVGElement) => (spark = el as SVGPathElement)} />
           </svg>
-          <span class={classes.value} id={valueId(props.labelId)}>
+          <span class={classes.value} id={valueId(props.labelId)} data-tip-overflow="">
             {count}
           </span>
         </>

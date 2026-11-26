@@ -16,7 +16,7 @@ managers, commands) and which are the default UI's (views over them), and how a 
 | [features.md](features.md) | 312 rows in 39 areas (`F-<AREA>-<n>`): what the viewer does, its plugin part and its UI part |
 | [edge-cases.md](edge-cases.md) | 280 cases (`EC-<n>`), each citing the features it covers |
 | [ux-principles.md](ux-principles.md) | Part A, interaction: the principles, the core tasks counted, the interaction matrix (one gesture, one meaning), row clicks, the atom menu, the rules for custom command UI and the scene panel's rows |
-| [visual-language.md](visual-language.md) | Part B, the visual language on `@molstar/ui`'s foundations: labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words; worked examples (the inspector, a scene row, the selection summary, the export card); the Visual checks and the lint-able subset; proposed foundations additions |
+| [visual-language.md](visual-language.md) | Part B, the visual language on `@molstar/ui`'s foundations: labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words; worked examples (the inspector, a scene row, the selection summary, the Export tab); the Visual checks and the lint-able subset; proposed foundations additions |
 | [views.md](views.md) | the shell (docked panels, cards in the panel's place, the stage pane) and every view: what it shows, what it binds, Defaults with sketches, its mock; parts a custom UI mounts alone; a 50-line custom panel |
 | [canvas.md](canvas.md) | per view: the look (session) vs the device (preference), the camera's rules, animations as providers, one image path (tiled) |
 | [themes.md](themes.md) | color and size themes as providers (no size layers in v6), painted previews, the data palette in the session, style layers as nodes |

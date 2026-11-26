@@ -16,6 +16,7 @@ for how. Every section a design names has its heading here; a section its area h
   `@molstar/struct-plugin/default` (`src/default.ts`: the default spec and every built-in feature),
   `@molstar/struct-plugin/loci` (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`),
   `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`),
+  `@molstar/struct-plugin/testing-canvas` (a view with no GPU: `standInCanvasHost`, `fakeImagePass`),
   `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command menu's model, plugin › Commands › Menu),
   `@molstar/struct-plugin/engine/canvas-host` (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never
   resolves the native modules). A host imports these entries only; the other `./*` subpaths are the package's own
@@ -930,6 +931,7 @@ creation, `attachCanvas` or `settle` reject with.
 | ---------------------------------------  | --------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------            |
 | `struct.session.source`                  | invalid   | One source, not {sources}                                               | `session.open` with no source or two (EC-246 style: the field names one)                                                       |
 | `struct.session.unsupported`             | invalid   | {what} is not here yet                                                  | `session.save` to storage, `session.open` from storage or a server (slice-2)                                                   |
+| `struct.session.bad-thumbnail`           | invalid   | A thumbnail is a PNG data URL of at most {maxBytes} bytes               | `session.save` with a thumbnail that is not one                                                                                |
 | `struct.session.unknown-level`           | invalid   | No level "{level}"                                                      | a save or a step naming a level the session has not                                                                            |
 | `struct.session.not-a-session`           | failed    | Not a session: {why}                                                    | open: the bytes are no session, v5 session or archive of one; nothing changes                                                  |
 | `struct.session.newer`                   | failed    | A session of version {version}: this viewer reads {ours}                | open: a newer major version; nothing changes                                                                                   |
@@ -1040,6 +1042,12 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.export.busy`                     | blocked   | An image is being exported                                              | `export.image` while one runs and `config.export.queue`: `refuse`                                                              |
 | `struct.export.effects-off`              | issue     | Turned off for a tiled image: {off}                                     | a tiled `export.image` with effects that cannot tile (`config.export.tile.untileable`: `off`), once                            |
 | `struct.export.format-unsupported`       | failed    | No {format} encoder here: use png or rgba                               | `export.image` as JPEG or WebP where the platform has no encoder (Node)                                                        |
+| `struct.export.skipped`                  | issue     | Left out {label}: {reason}                                              | `export.models` with a multi-model or coarse structure (left out, as v5 did)                                                   |
+| `struct.export.nothing`                  | failed    | Nothing could be exported: {reasons}                                    | `export.models` with every structure left out                                                                                  |
+| `struct.session.no-server`               | blocked   | No state server is set (config.session.stateServer)                     | `session.upload` with no server set                                                                                            |
+| `struct.session.insecure-server`         | blocked   | The state server is not https                                           | `session.upload` with a server not on https (a state is never sent in the clear)                                               |
+| `struct.session.upload-failed`           | failed    | The state server answered {status}                                      | `session.upload` refused by the server, or its state not saved                                                                 |
+| `struct.session.not-json`                | invalid   | This state is binary (a large column): save it as a file instead        | `session.upload` of a state written as MessagePack (`config.session.encoding`)                                                 |
 | `struct.binding.missing-command`         | issue     | Pointer bindings skipped, their commands not composed: {bindings}       | a host's or a person's pointer bindings naming commands the composition lacks: one issue, again when the set changes (EC-390)  |
 | `struct.label.slow`                      | issue     | Label line "{id}" over {budget} ms {times} times: off for this session  | a label provider past `config.interaction.labels.budgetMs` three hovers in a row                                               |
 | `struct.pointer.hover-taken`             | issue     | "{owner}" cannot take the hover: "{by}" has it                          | a second hover sink registered with the pointer input: refused, the first keeps it                                             |
@@ -1222,6 +1230,9 @@ params are not config items (plugin › Behaviors › Layers).
   where the tests can share it.
 - **`fixtureAssets(...names)`**: reads `data/examples/<name>` for a URL whose last segment (or `fixture:<name>`) names
   one; any other URL fails at once ("Not a fixture"). Tests never reach the network.
+- **`standInCanvasHost(size)`**, **`fakeImagePass()`** (`@molstar/struct-plugin/testing-canvas`): a view with no GPU,
+  its canvas keeping props and camera as Canvas3D does, its size a state a test sets; the image pass's pixels a function
+  of their position with a disc of content in the middle. The plugin's and the viewer's tests attach it.
 - Module state: the quick lane runs three times, one shuffled (`--sequence.shuffle`).
 
 ## Scene
@@ -1984,8 +1995,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   request (`struct.export.untileable`). The grid is known when the frame resolves.
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background (never the shown one), the request's
-  transparency and overlays (axes, scale drawn into the pixels), illumination at `config.illumination.exportIterations`.
-  The canvas, its props, the scene and the camera are untouched; the export is never a step (`output`).
+  transparency and overlays (axes, scale drawn into the pixels), illumination at `config.illumination.exportIterations`,
+  or, a person's choice on the request, v5's `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's
+  iterations doubled that many times, an iteration's target time as the tracer's `targetFps`). The canvas, its props,
+  the scene and the camera are untouched; the export is never a step (`output`).
 - **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
   rendered); `auto` is the render's content box (pixels not the background's, or not transparent), at least `minPx` a
   side. PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's
@@ -2006,8 +2019,25 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `StructDryRunTable['export.image']` types it.
 - **`plugin.models.export`** (view state, never saved): `request` (an `ImageRequest` and the output, image or
   animation), `plan` (its resolution, re-resolved when the look or the view's size changes), `preview` (`idle`,
-  `rendering`, `settled`, `stale` after an edit), `queue` (the running export's tiles done of N, the waiting ones).
-  `edit(patch)` is the export card's write; the preview's state is the viewer's (its preview is the same path).
+  `rendering`, `settled`, `stale` after an edit or a re-resolve, the look's or the view's: EC-195), `queue` (the running
+  export's tiles done of N, the waiting ones). `edit(patch)` is the Export view's write; the preview's state is the
+  viewer's (its preview is the same path).
+- **Files** (the `export-files` feature, default spec only: the minimal one carries none of it):
+  `export.models { format?: 'mmcif' | 'bcif', selection? }` is v5's model export (each structure a file named by its
+  label, its categories copied whole, its atoms where they are drawn: the tip's data, after a superposition's or a
+  move's transform, a selection's loci remapped onto it; several zipped, a name again numbered; multi-model and coarse
+  ones left out with a warning; `selection` the selected atoms, a structure with none left out; greyed with nothing
+  loaded (EC-6), refused with nothing selected); `session.upload { name?, description? }` is v5's remote states' Upload:
+  `session.save`'s tree, joined to its run by a group (a lane run composing another), posted as JSON to
+  `<config.session.stateServer>/set?name=…&description=…` through the engine's asset manager judged in the run's own
+  scope (an output runs beside the lane: the read policy's hosts, private network and bounds), without credentials, with
+  the run's signal; it returns the state's own link `{ url: <server>/get/<id>, id }` (the id in the answer, else the
+  newest entry of that name in `<server>/list`: v5's server answers nothing); blocked without a server (none by default)
+  or with one not on https (a state is never sent in the clear, no mixed content), refused for a binary state. Both
+  outputs: no step. The work is a chunk. Geometry (glTF/GLB, STL, OBJ, USDZ: v5's geo-export) is an extension's:
+  `@molstar/geo-export-extension/struct` (`GeometryExport`, `export.geometry { format?, name? }`, output: what the
+  canvas shows, its visible render objects, through the engine hook; blocked without a view, `struct.export.nothing`
+  with nothing shown; the exporters chunks of their own). The plugin does not depend on it; the app composes it.
 
 ### Headless
 
@@ -2347,7 +2377,11 @@ snapshots, assets. `plugin.models.session`: the placeholders, the last open's re
 language, codecs, patches, the archive) is `session/io.ts` (`@molstar/struct-plugin/session/io`), loaded at the first
 save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). The `session` feature
 brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks first,
-`struct.session.confirm-required`); `sequences` and `selections` are written by their areas.
+`struct.session.confirm-required`); `sequences` and `selections` are written by their areas. A save may carry v5's
+`image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at most 1 MB, checked in the save's chunk:
+`struct.session.bad-thumbnail`) and `durationMs`, in the root as `thumbnail` and `duration-ms`. v5's `canvas3d` and
+`interactivity` are the `scene` level's; its `canvas3dContext` is not saved (the device is never the session's), nor
+`animation` (no animation yet).
 
 - **Levels**: a checkpoint level with a `session` descriptor (`CheckpointSession`: its node kind, its items' kind and
   param, the save's include it goes with, ids as refs or not, its value as items and back) is a level of a saved

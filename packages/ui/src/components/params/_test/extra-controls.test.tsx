@@ -12,7 +12,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { lostReleases, stubPointerCapture } from '../../../testing/gestures.js';
-import { LineGraphRow } from '../extra-controls.js';
+import { LineGraphRow, MultiSelectRow } from '../extra-controls.js';
 import type { FieldBinding } from '../field-binding.js';
 import { DefaultParamsFormLabels } from '../labels.js';
 
@@ -57,5 +57,37 @@ describe('LineGraphRow', () => {
     });
     expect(r.grown).toBe(0);
     expect(r.worked).toBe(true);
+  });
+});
+
+describe('MultiSelectRow', () => {
+  it('its value (the chosen names) fades when cut and shows its whole text as a tooltip (data-tip-overflow)', () => {
+    const v = state<string[]>(['a', 'b']);
+    const binding: FieldBinding = { value: v, set: (x) => v.set(x as string[]) };
+    const container = document.createElement('div');
+    document.body.append(container);
+    const param = PD.MultiSelect(
+      ['a', 'b'],
+      [
+        ['a', 'Alpha'],
+        ['b', 'Beta'],
+      ],
+    );
+    render(
+      () => (
+        <MultiSelectRow
+          head="Include"
+          label="Include"
+          labelId="inc"
+          param={param}
+          binding={binding}
+          labels={DefaultParamsFormLabels}
+        />
+      ),
+      container,
+    );
+    const value = container.querySelector<HTMLElement>('#inc-value')!;
+    expect(value.textContent).toBe('Alpha, Beta');
+    expect(value.hasAttribute('data-tip-overflow')).toBe(true);
   });
 });

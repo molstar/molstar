@@ -27,6 +27,7 @@ export { Core } from './features/core/index.js';
 export { DataLoads } from './features/data-loads/index.js';
 export { Data } from './features/data/index.js';
 export { Export } from './features/export/index.js';
+export { ExportFiles, type ModelsArgs } from './features/export/files.js';
 export { Focus } from './features/focus/index.js';
 export { Hover } from './features/hover/index.js';
 export { Keys } from './features/keys/index.js';

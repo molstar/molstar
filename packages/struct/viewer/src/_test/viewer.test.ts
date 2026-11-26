@@ -126,6 +126,7 @@ describe('createStructViewer', () => {
       'host.tab.notes',
       'core.tab.scene',
       'core.tab.selection',
+      'core.tab.export',
       'core.tab.history',
       'core.tab.settings',
       'core.tab.help',

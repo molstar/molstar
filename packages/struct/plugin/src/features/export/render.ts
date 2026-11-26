@@ -39,7 +39,14 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
   if (off.includes('dof')) postprocessing.dof = { name: 'off', params: {} };
   if (off.includes('occlusion')) postprocessing.occlusion = { name: 'off', params: {} };
   if (off.includes('shadow')) postprocessing.shadow = { name: 'off', params: {} };
-  const iterations = Math.ceil(Math.log2(Math.max(1, env.config.illumination.exportIterations)));
+  // the person's choice (v5's extra iterations over the canvas's, its target time) else the config's count
+  const ill = req.illumination;
+  const iterations =
+    ill?.extraIterations !== undefined
+      ? Math.ceil(
+          Math.log2(2 ** (p.illumination.maxIterations + ill.extraIterations) * p.illumination.rendersPerFrame[1]),
+        )
+      : Math.ceil(Math.log2(Math.max(1, env.config.illumination.exportIterations)));
   return {
     transparentBackground: req.transparent ?? env.look.background.transparent,
     cameraHelper: {
@@ -57,6 +64,7 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
       ...p.illumination,
       enabled: p.illumination.enabled && !off.includes('illumination'),
       maxIterations: iterations,
+      ...(ill?.targetIterationTimeMs ? { targetFps: 1000 / ill.targetIterationTimeMs } : {}),
     },
     // the look's background, never the one shown over it
     renderer: {

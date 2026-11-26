@@ -86,7 +86,9 @@ plugin's to add.
 - **The kept layout** (`LayoutKeeper`): the shell's `save()` and each pane's place (docked or floating, its box) in the
   plugin's `layout` store, written by `settings.set` 150 ms after the last change; read back at creation (restored
   before the parts register, so they land where the person left them). Embedded keeps nothing (F-SHELL-10). Never in a
-  session or a snapshot.
+  session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what waits: no write runs later
+  from its timer, inside another test or after the viewer. Why: the debounce's timer outliving a settle put a
+  `settings.set` into other tests' recorded runs on a slow machine.
 
 ## Stage
 
@@ -140,7 +142,7 @@ only (the view measured 42 kB minified).
   area; a group the plugin does not show opens the menu at the top), the parts' prefixes, the commands' own forms
   (`viewerSpec.menu.forms`, by command id).
 - **Open where it lives** (F-CMD-6, ⌥↵): `viewerSpec.menu.places` by command id (`{ view, section?, title }`; default
-  `export.image` → the export card), given to the menu as `openIn`; it runs `view.open`. Why the spec's: a Struct\*
+  `export.image` → the Export tab), given to the menu as `openIn`; it runs `view.open`. Why the spec's: a Struct\*
   command's definition holds no view (plugin › Commands).
 - **Its rules are ui's and the plugin's**: Recent, groups, search, the sentence with the target's completions (a
   `TargetInput` param reads as the `target` format, plugin › Commands), the own form or the Options fold, Run, prefixes,
@@ -496,7 +498,7 @@ Show surroundings (`focus.set` without framing), Color… (a swatch per color, `
 (the atom under the pointer, picked again at `element`: the next pick of the measurement running, its kind kept; else
 the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the clipboard where
 there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Hide
-legends or Show legends (`view.legends`), Screenshot (the export card). Each row runs its command.
+legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row runs its command.
 
 ## Looks
 
@@ -548,6 +550,49 @@ undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5
 source): its look items are the engine's own params (Clipping's Near beside Far, the engine's `cameraClipping.near`),
 the device's v5's groups; the trackball's spin is the device's (and the toolbar's Spin), the layout the shell's. The
 shell's card chrome holds its title, Close and Back.
+
+## Export
+
+`views/export/`: the Export tab (`core.tab.export`, the rail's Export after Snapshots, the panels' width), opened by
+`view.export { section? }` (mod+E; the toolbar's export button, the canvas menu's Screenshot, `export.image`'s place in
+the menu). Why a tab, not a card of its own width: the author's (Prism's Export tab), a crop at the panel's width is
+enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`), tested in Node.
+
+- **Sections** (expandable wells, open as the person left them this session): Image & animation (open first), Camera,
+  Session & state, Upload to the state server, Geometry, Models; extensions' `export` sections after.
+- **Image** (`ExportImageModel`): the Image | Animation strip only with `video.export` composed; the request, its plan
+  and the preview's state are the plugin's `models.export` (its `edit` on each change, its `plan` re-resolved with the
+  look and the view's size, its `preview`); the preview (the same `export.image` path, raw RGBA at 320 px on its long
+  side, again 300 ms after the request, the look, the camera or the plan changed, while the section is shown: `watch`):
+  a change marks a settled preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending
+  flag: a change mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least
+  `config.export.crop.minPx` a side; a drag starts or moves it, arrows move it a frame pixel (Shift: 10), Alt+arrows its
+  right and bottom edges, Delete clears; v5's Crop fits the settled preview's content box with a tenth around it once,
+  then it is a box like a drawn one; Reset crop shown while there is one); Auto-crop is `crop: 'auto'`, its box shown
+  only once the preview settled (the content box of its picture, EC-195), and Download with it waits for the settle up
+  to `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
+  (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change
+  converting the numbers, the exact size held and rounded only where shown (back and forth keeps the pixels); Format
+  (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale,
+  Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration time, sent as
+  `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its info, Copy as
+  its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
+  once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
+  write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
+- **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera); Copy MVS camera, Save viewport (`camera.snapshot` as
+  JSON), Load viewport (ui's file field; checked before `camera.set`: `viewportOf`, a file is untrusted); a value cut
+  fades with its whole text a tooltip (`data-tip-overflow`).
+- **Session & state**: Name, Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's), Thumbnail
+  (v5's image: the view through `export.image`, 256 px, as a data URL) and Duration (v5's durationInMs), Save session
+  (`form: 'archive'`) and Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**:
+  with `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (glTF,
+  STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is the extension's. **Models**:
+  `export.models` (mmCIF or BinaryCIF, the structures or the selection).
+- **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
+  `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
+  Models without reopening; the image's dry run is asked again when a view attaches or goes.
+- **Ports** (`ExportPorts`): `save(file)` (the page's download), `copyImage(png: Promise<Blob>)`, `copyText` (the
+  clipboard where it takes them); a test passes its own.
 
 ## Ports
 

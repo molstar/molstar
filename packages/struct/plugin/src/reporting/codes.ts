@@ -518,6 +518,11 @@ export const SessionCodes = {
     message: '{what} is not here yet',
     when: '`session.save` to storage, `session.open` from storage or a server (slice-2)',
   },
+  'struct.session.bad-thumbnail': {
+    class: 'invalid',
+    message: 'A thumbnail is a PNG data URL of at most {maxBytes} bytes',
+    when: '`session.save`',
+  },
   'struct.session.unknown-level': {
     class: 'invalid',
     message: 'No level "{level}"',
@@ -849,6 +854,36 @@ export const CanvasCodes = {
     class: 'failed',
     message: 'No {format} encoder here: use png or rgba',
     when: '`export.image`: no encoder',
+  },
+  'struct.export.skipped': {
+    class: 'issue',
+    message: 'Left out {label}: {reason}',
+    when: '`export.models`',
+  },
+  'struct.export.nothing': {
+    class: 'failed',
+    message: 'Nothing could be exported: {reasons}',
+    when: '`export.models`',
+  },
+  'struct.session.no-server': {
+    class: 'blocked',
+    message: 'No state server is set (config.session.stateServer)',
+    when: '`session.upload`',
+  },
+  'struct.session.insecure-server': {
+    class: 'blocked',
+    message: 'The state server is not https',
+    when: '`session.upload`',
+  },
+  'struct.session.upload-failed': {
+    class: 'failed',
+    message: 'The state server answered {status}',
+    when: '`session.upload`',
+  },
+  'struct.session.not-json': {
+    class: 'invalid',
+    message: 'This state is binary (a large column): save it as a file instead',
+    when: '`session.upload`',
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 

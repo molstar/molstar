@@ -35,7 +35,7 @@ export interface StructViewerMenuSpec {
 }
 
 export const DefaultMenuPlaces: Readonly<Record<string, MenuPlace>> = {
-  'export.image': { view: 'core.card.export', title: 'Export image' },
+  'export.image': { view: 'core.tab.export', title: 'Export' },
 };
 
 /** Where and how the menu is open. */

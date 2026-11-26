@@ -667,8 +667,8 @@ interface StructRunOptions extends CommandRunOptions { origin?: 'person' | 'host
   and `safe` (a step is watched, as v5's are), yet it rebuilds the data tree. It declares `replacesData: true`: the
   effect check skips it, it runs in one engine transaction, and it drops redo; it is no history step, so undo goes to
   the last commit before it. Why not a commit: a show stepped by a link or a person adds no undo steps and stays safe.
-- **A dry run** answers "what would this do" with no second command: the export card's check (the size, the tiles,
-  what the frame holds) is `export.image` run with `dryRun: true` (`Mocks/Export`).
+- **A dry run** answers "what would this do" with no second command: the Export tab's check (the size, the tiles,
+  what the frame holds) is `export.image` run with `dryRun: true` (`Viewer/Export`).
 - **Cancel is the signal**: there are no `*.cancel` commands. A task's Cancel (the status column's, a view's own,
   History's task pill) aborts its run's signal; a host aborts its own call's. The result is `aborted`
   ([reporting.md](reporting.md)).
@@ -785,7 +785,7 @@ size), result, timing (F-LOG-1). The kept record of runs (F-HIST-6) is deferred;
   residue · 20 atoms") through the manager's preview and count ports, after the browse delay
   (`viewerSpec.menu.browseDelayMs`: one delay, the manager's, for every row, presets' previews on hover included).
 - **Open where it lives** (F-CMD-6, ⌥↵): a command whose work needs a panel (picking in 3D, several steps: measuring by
-  picking, superposing by atoms, the export card) has a `view` naming the card or tab and its section; the viewer
+  picking, superposing by atoms, the Export tab) has a `view` naming the card or tab and its section; the viewer
   opens it.
 
 ### Parameter UI everywhere

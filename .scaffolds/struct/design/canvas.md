@@ -9,7 +9,7 @@ exports a picture at any size; a host does the same headless in Node. This draft
 path every image takes (a screenshot, a preview, a video frame, a headless render).
 
 The plugin's part: the canvas and camera models per view, the animation model, the image pipeline and its commands.
-The viewer's: the canvas settings card, the toolbar, the export card's image section (views.md), the animation card.
+The viewer's: the canvas settings card, the toolbar, the Export tab's image section (views.md), the animation card.
 
 ## Precedents
 
@@ -130,7 +130,7 @@ after the fact (review 1). A command during a gesture interrupts the gesture.
 
 ### The image path
 
-One pipeline for every picture: the screenshot, the export card's preview of the frame, an animation exporter's frames
+One pipeline for every picture: the screenshot, the Export tab's preview of the frame, an animation exporter's frames
 (F-EXPORT-10), `StructView.image()` in a host and in Node.
 
 ```ts
@@ -174,9 +174,9 @@ interface ImageRequest {
   (EC-361).
 - **A dry run resolves without rendering**: `export.image` with `dryRun` (commands.md, `run` options) returns the
   frame's pixel size, its tile grid, the effects a tiled render turns off, the memory estimate, or the refusal with
-  the bound. The export card checks every change with it (its Download disabled with the reason), and the busy state
+  the bound. The Export tab checks every change with it (its Download disabled with the reason), and the busy state
   counts the tiles it announced ("Rendering 4 of 9 tiles").
-- **The export card's preview** (views.md, Export) is this path at `viewerSpec.export.preview.sidePx` on its long side,
+- **The Export tab's preview** (views.md, Export) is this path at `viewerSpec.export.preview.sidePx` on its long side,
   debounced, never claiming a crop until settled (EC-195); the canvas draws the frame's outline meanwhile. A host's
   thumbnail is the same path.
 - **The crop in the preview**: a box is kept as fractions of the frame, so a change of size or aspect keeps it; a drag
@@ -185,7 +185,7 @@ interface ImageRequest {
   stays; it never goes under `config.export.crop.minPx` a side. Download with Auto-crop waits for the preview to settle,
   bounded by `viewerSpec.export.frame.maxWaitMs` (views.md); past it, the crop comes from the render's own content box.
 - **Print size**: switching mm and in converts the number shown; the pixels, and so the frame, stay.
-- **Animation** (the export card's Animation output, encoded as video): an exporter asks for `rgba` frames at its size
+- **Animation** (the Export tab's Animation output, encoded as video): an exporter asks for `rgba` frames at its size
   and frame rate, stepping the clock (Animation); the frame settings (size, crop, overlays) are the image section's.
 
 ### The export model
@@ -193,7 +193,7 @@ interface ImageRequest {
 `plugin.models.export` (view state, never saved): the request being edited (the image settings, an `ImageRequest`;
 the chosen output, Image or Animation, with the animation's settings when an exporter brings it), its resolution (the dry run above), the preview's state (`idle`, `rendering`, `settled`, or
 `stale` after a change until the next settle), and the queue: the running export with its progress (tiles done of N,
-frames of M, reported to its task, reporting.md) and the waiting ones. The export card binds it; a host's own export UI
+frames of M, reported to its task, reporting.md) and the waiting ones. The Export tab binds it; a host's own export UI
 reads the same model.
 
 ### Headless and the graphics context
@@ -241,7 +241,7 @@ export async function exampleCanvas(plugin: StructPlugin) {
   const view = plugin.views.value[0];
   const png = await view?.image({ size: { width: 10000, height: 6000 }, crop: 'auto', transparent: true }); // tiled
 
-  // The export card's check: resolved, not rendered.
+  // The Export tab's check: resolved, not rendered.
   const plan = await plugin.commands.run(
     'export.image',
     { size: { width: 180, height: 120, unit: 'mm', dpi: 600 } },
@@ -288,7 +288,7 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
   busy state; the crop at least 32 px a side.
 
 **Mock**: the canvas settings card is part of `Mocks/Settings` (views.md), with the device section; the tiled busy
-state part of `Mocks/Export`. **Precedent**: image editors' export dialogs (a size beyond the screen rendered in
+state part of `Viewer/Export`. **Precedent**: image editors' export dialogs (a size beyond the screen rendered in
 tiles).
 
 ## Configuration
