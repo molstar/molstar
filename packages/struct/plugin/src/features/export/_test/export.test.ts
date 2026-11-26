@@ -296,8 +296,11 @@ describe("the overlap follows the effects' reach at the camera", () => {
     await t.run('canvas.set', { look: { occlusion: { on: false }, shadow: { on: false } } });
     t.models.export.edit({ size: { width: 8192, height: 8192 } });
     expect(t.models.export.plan.value).toMatchObject({ off: [] });
+    t.models.export.setPreview('settled');
     await t.run('canvas.set', { look: { depthOfField: { on: true } } });
     expect(t.models.export.plan.value).toMatchObject({ off: ['dof'] });
+    // a settled preview of another plan is stale (EC-195)
+    expect(t.models.export.preview.value).toBe('stale');
     await t.run('canvas.set', { look: { depthOfField: { on: false } } });
   });
 });

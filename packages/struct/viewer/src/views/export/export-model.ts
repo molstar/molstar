@@ -16,7 +16,10 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { SessionLevel, StructFile, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
+import type { ExportPreview } from '@molstar/struct-plugin/features/export/index';
 import type { ExportPlan, ImageRequest } from '@molstar/struct-plugin/features/export/plan';
+import { contentBox } from '@molstar/struct-plugin/features/export/render';
+import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
 
 /** What the view lends the models: saving a file, copying an image or text. */
 export interface ExportPorts {
@@ -137,6 +140,33 @@ export const ImageParams = {
 };
 export type ImageValues = PD.Values<typeof ImageParams>;
 
+/** The Image section's options (the viewer spec's `export`). */
+export interface ExportImageOptions {
+  /** How long Download with Auto-crop waits for the preview to settle (`viewerSpec.export.frame.maxWaitMs`, 2,000). */
+  readonly maxWaitMs?: number;
+  /** The preview's long side (px, 320). */
+  readonly previewPx?: number;
+  /** The preview again this long after what it shows changed (ms, 300). */
+  readonly debounceMs?: number;
+}
+
+/** A preview's picture: raw RGBA. */
+export interface PreviewImage {
+  readonly data: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+  readonly transparent: boolean;
+}
+
+/** A state's changes after its current value. */
+function changes<T>(s: ReadonlyState<T>, f: (v: T) => void): { unsubscribe(): void } {
+  let first = true;
+  return s.subscribe((v) => {
+    if (first) first = false;
+    else f(v);
+  });
+}
+
 const isPlan = (p: unknown): p is ExportPlan => !!p && typeof p === 'object' && 'width' in p && !('refused' in p);
 
 /** The Image section (viewer › Export › Image & animation). */
@@ -167,13 +197,32 @@ export class ExportImageModel {
   /** The footer's line: "867 × 1290 px · PNG". */
   readonly output: ReadonlyState<string>;
   readonly #blocked = new State<string | undefined>(undefined);
+  /** The preview's state: the plugin's export model's (`idle`, `rendering`, `settled`, `stale`). */
+  readonly preview: ReadonlyState<ExportPreview>;
+  /** The preview's last picture (raw RGBA at the preview's size). */
+  readonly previewImage = new State<PreviewImage | undefined>(undefined);
+  /** Auto-crop's box, claimed only once the preview settled (EC-195); none meanwhile. */
+  readonly autoBox: ReadonlyState<CropBox | undefined>;
+  readonly #exp: StructPlugin['models']['export'];
+  readonly #subs: { unsubscribe(): void }[] = [];
+  readonly #options: Required<ExportImageOptions>;
+  /** Bumped by every change of what the preview shows: a render that saw an older one ends stale. */
+  #version = 0;
+  #rendering = false;
+  #timer: ReturnType<typeof setTimeout> | undefined;
   /** The options as one form: its edits write the states above (a unit's change converts the print size). */
   readonly form: ParamsFormModel<typeof ImageParams>;
 
   constructor(
     private readonly plugin: StructPlugin,
     private readonly ports: ExportPorts,
+    options: ExportImageOptions = {},
   ) {
+    this.#options = {
+      maxWaitMs: options.maxWaitMs ?? 2000,
+      previewPx: options.previewPx ?? 320,
+      debounceMs: options.debounceMs ?? 300,
+    };
     this.animation = plugin.commands.get('video.export') !== undefined;
     this.form = new ParamsFormModel(ImageParams, PD.getDefaultValues(ImageParams), {
       onChange: (v, changed) => this.#fromForm(v, changed),
@@ -215,10 +264,24 @@ export class ExportImageModel {
       },
     );
     const exp = plugin.models.export;
-    this.plan = derive(this.request, (r) => {
-      const p = exp.resolve(r);
-      return 'refused' in p ? { refused: p.refused } : p;
+    // the view's edits are the plugin's export model's (plugin › Canvas › Export): its plan follows the request, the
+    // look and the view's size, its preview's state is this view's
+    this.#exp = exp;
+    exp.edit({ ...this.request.value, output: this.mode.value });
+    this.#subs.push(changes(this.request, (r) => this.#edited(() => exp.edit({ ...r, output: this.mode.value }))));
+    this.plan = derive(exp.plan, (p) => {
+      const q = p ?? exp.resolve(this.request.value);
+      return 'refused' in q ? { refused: q.refused } : q;
     });
+    this.preview = exp.preview;
+    // what the preview shows changes with the look and the camera too: a settled preview goes stale (EC-195)
+    const look = (plugin.models as { canvas?: { look(view: string): ReadonlyState<unknown> } }).canvas?.look('main');
+    const camera = (plugin.models as { camera?: { view(id: string): ReadonlyState<unknown> } }).camera?.view('main');
+    for (const s of [look, camera, exp.plan]) if (s) this.#subs.push(changes(s, () => this.#edited()));
+    // Auto-crop claims a box only from a settled preview (EC-195): the render's own content box, as the preview shows it
+    this.autoBox = derive([this.autoCrop, exp.preview, this.previewImage], (auto, state, img) =>
+      auto && state === 'settled' && img ? this.#contentCrop(img, 0) : undefined,
+    );
     this.reason = derive([this.plan, this.#blocked], (p, blocked) => ('refused' in p ? p.refused : blocked));
     this.output = derive([this.plan, this.format, this.autoCrop, this.crop], (p, f, auto, crop) => {
       if (!isPlan(p)) return p.refused;
@@ -227,6 +290,100 @@ export class ExportImageModel {
       const fmt = Formats.find(([v]) => v === f)?.[1] ?? f;
       return `${auto ? 'up to ' : ''}${w} × ${h} px · ${fmt}${p.tiles > 1 ? ` · ${p.tiles} tiles` : ''}`;
     });
+  }
+
+  /** A change of what the preview shows: an edit's (`edit`), the look's, the camera's, the plan's. */
+  #edited(edit?: () => void) {
+    this.#version++;
+    edit?.();
+    if (this.#exp.preview.value === 'settled') this.#exp.setPreview('stale');
+    if (this.#watching) this.#schedule();
+  }
+
+  #watching = false;
+
+  /** The preview kept current: again `debounceMs` after what it shows changed (the view's while it is shown). */
+  watch(): () => void {
+    this.#watching = true;
+    this.#schedule();
+    return () => {
+      this.#watching = false;
+      if (this.#timer) clearTimeout(this.#timer);
+      this.#timer = undefined;
+    };
+  }
+
+  #schedule() {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => {
+      this.#timer = undefined;
+      void this.renderPreview();
+    }, this.#options.debounceMs);
+  }
+
+  /**
+   * The preview through the one image path (`export.image`, raw RGBA at `previewPx` on its long side): `rendering`,
+   * then `settled`, or `stale` when what it shows changed meanwhile. Nothing without a view.
+   */
+  async renderPreview(): Promise<void> {
+    if (this.#rendering) return;
+    const plan = this.plan.value;
+    if (!isPlan(plan) || !this.plugin.views.value.length || !this.plugin.commands.get('export.image')) return;
+    const version = this.#version;
+    const k = this.#options.previewPx / Math.max(plan.width, plan.height);
+    const width = Math.max(32, Math.round(plan.width * k));
+    const height = Math.max(32, Math.round(plan.height * k));
+    const transparent = this.request.value.transparent;
+    this.#rendering = true;
+    this.#exp.setPreview('rendering');
+    try {
+      const r = await this.plugin.commands.run(
+        'export.image',
+        { size: { width, height }, format: 'rgba', ...(transparent ? { transparent } : {}) },
+        { origin: 'person' },
+      );
+      if (r.ok) this.previewImage.set({ data: r.value as Uint8Array, width, height, transparent: !!transparent });
+      this.#exp.setPreview(r.ok && version === this.#version ? 'settled' : 'stale');
+    } finally {
+      this.#rendering = false;
+    }
+  }
+
+  /** Resolves true once the preview is settled, false after `ms` (asking for a render when none runs). */
+  settled(ms = this.#options.maxWaitMs): Promise<boolean> {
+    if (this.#exp.preview.value === 'settled') return Promise.resolve(true);
+    void this.renderPreview();
+    return new Promise((resolve) => {
+      let sub: { unsubscribe(): void } | undefined;
+      const done = (ok: boolean) => {
+        clearTimeout(timer);
+        sub?.unsubscribe();
+        resolve(ok);
+      };
+      const timer = setTimeout(() => done(false), ms);
+      sub = changes(this.#exp.preview, (p) => p === 'settled' && done(true));
+    });
+  }
+
+  /** The content box of a preview as a crop (fractions), grown by `padding` of its size a side. */
+  #contentCrop(img: PreviewImage, padding: number): CropBox {
+    const look = (this.plugin.models as { canvas?: { look(v: string): ReadonlyState<CanvasLook> } }).canvas?.look(
+      'main',
+    ).value;
+    const r = contentBox(img.data, img.width, img.height, look?.background.color ?? 0, img.transparent);
+    const px = r.width * padding;
+    const py = r.height * padding;
+    const x0 = Math.max(0, r.x - px);
+    const y0 = Math.max(0, r.y - py);
+    const x1 = Math.min(img.width, r.x + r.width + px);
+    const y1 = Math.min(img.height, r.y + r.height + py);
+    return { x: x0 / img.width, y: y0 / img.height, width: (x1 - x0) / img.width, height: (y1 - y0) / img.height };
+  }
+
+  dispose() {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#watching = false;
+    for (const s of this.#subs.splice(0)) s.unsubscribe();
   }
 
   /**
@@ -292,7 +449,9 @@ export class ExportImageModel {
     return data instanceof Uint8Array ? data : new Uint8Array(await data.arrayBuffer());
   }
 
+  /** Downloads the image; with Auto-crop, after the preview settles (up to `maxWaitMs`; then the render crops itself). */
   async download(): Promise<string> {
+    if (this.autoCrop.value) await this.settled();
     const bytes = await this.render();
     const name = this.fileName();
     await this.ports.save({ name, bytes, type: `image/${this.format.value}` });

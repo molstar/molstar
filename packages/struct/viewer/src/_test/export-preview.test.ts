@@ -1,0 +1,111 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
+import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
+import { defaultPlugin, load1cbs } from './fixture.js';
+
+// The Image section's preview over a view (viewer › Export › Image; EC-195): the plugin's export model holds the
+// request, its plan and the preview's state; a stand-in view renders through the one image path with no GPU.
+
+let plugin: StructPlugin;
+let fake: ReturnType<typeof fakeImagePass>;
+let standIn: ReturnType<typeof standInCanvasHost>;
+let release: () => void = () => {};
+const saved: StructFile[] = [];
+const ports: ExportPorts = { save: (f) => void saved.push(f) };
+
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  await load1cbs(plugin);
+  // a pass a test can hold (`hold`): each render waits for the gate open at the time
+  let gate: Promise<void> = Promise.resolve();
+  fake = fakeImagePass({
+    get hold() {
+      return gate;
+    },
+  } as never);
+  standIn = withImagePass(standInCanvasHost([320, 200]), fake);
+  await plugin.attachCanvas(standIn.host);
+  holdNext = () => {
+    gate = new Promise((r) => (release = r));
+  };
+  openGate = () => {
+    release();
+    gate = Promise.resolve();
+  };
+});
+afterAll(() => plugin.dispose());
+let holdNext: () => void;
+let openGate: () => void;
+
+const exp = () => plugin.models.export;
+
+describe('the view’s plan and preview are the plugin’s export model’s (EC-195)', () => {
+  it('an edit is `models.export.edit`; the plan follows a resize of the view', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.form.set('format', 'webp');
+    expect(exp().request.value).toMatchObject({ size: 'viewport', format: 'webp', output: 'image' });
+    expect(m.output.value).toBe('320 × 200 px · WebP');
+    standIn.size.set([640, 400]);
+    expect(exp().plan.value).toMatchObject({ width: 640, height: 400 });
+    expect(m.output.value).toBe('640 × 400 px · WebP');
+    standIn.size.set([320, 200]);
+    m.dispose();
+  });
+
+  it('a look change makes a settled preview stale; Auto-crop claims its box only once settled again', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.autoCrop.set(true);
+    await m.renderPreview();
+    expect(m.preview.value).toBe('settled');
+    // the fake pass draws a disc in the middle: its box, a quarter-size radius
+    const box = m.autoBox.value!;
+    expect(box.x).toBeGreaterThan(0.2);
+    expect(box.width).toBeLessThan(0.6);
+    await plugin.commands.run('canvas.set', { look: { background: { color: 0x102030 } } } as never);
+    expect(m.preview.value).toBe('stale');
+    expect(m.autoBox.value).toBeUndefined();
+    await m.renderPreview();
+    expect(m.preview.value).toBe('settled');
+    expect(m.autoBox.value).toEqual(box);
+    m.dispose();
+  });
+
+  it('Download with Auto-crop waits for the preview to settle, then renders; past `maxWaitMs` it renders anyway', async () => {
+    const m = new ExportImageModel(plugin, ports, { maxWaitMs: 5000 });
+    m.autoCrop.set(true);
+    m.form.set('resolution', 'hd');
+    expect(m.preview.value).not.toBe('settled');
+    holdNext();
+    const calls = fake.calls.length;
+    saved.length = 0;
+    const done = m.download();
+    // the preview's render runs first (held); nothing is saved meanwhile
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(m.preview.value).toBe('rendering');
+    expect(saved).toEqual([]);
+    openGate();
+    expect(await done).toBe('Saved molstar-image.png');
+    expect(fake.calls.slice(calls).map((c) => [c.width, c.height])).toEqual([
+      [320, 180],
+      [1280, 720],
+    ]);
+    // a preview that does not settle in time: the wait ends (false) and Download goes on; the render crops itself
+    const quick = new ExportImageModel(plugin, ports, { maxWaitMs: 20 });
+    quick.autoCrop.set(true);
+    quick.form.set('resolution', 'full-hd');
+    holdNext();
+    expect(await quick.settled()).toBe(false);
+    expect(quick.preview.value).toBe('rendering');
+    openGate();
+    expect(await quick.settled()).toBe(true);
+    m.dispose();
+    quick.dispose();
+  });
+});

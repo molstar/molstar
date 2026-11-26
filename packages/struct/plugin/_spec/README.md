@@ -16,6 +16,7 @@ for how. Every section a design names has its heading here; a section its area h
   `@molstar/struct-plugin/default` (`src/default.ts`: the default spec and every built-in feature),
   `@molstar/struct-plugin/loci` (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`),
   `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`),
+  `@molstar/struct-plugin/testing-canvas` (a view with no GPU: `standInCanvasHost`, `fakeImagePass`),
   `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command menu's model, plugin › Commands › Menu),
   `@molstar/struct-plugin/engine/canvas-host` (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never
   resolves the native modules). A host imports these entries only; the other `./*` subpaths are the package's own
@@ -1228,6 +1229,9 @@ params are not config items (plugin › Behaviors › Layers).
   where the tests can share it.
 - **`fixtureAssets(...names)`**: reads `data/examples/<name>` for a URL whose last segment (or `fixture:<name>`) names
   one; any other URL fails at once ("Not a fixture"). Tests never reach the network.
+- **`standInCanvasHost(size)`**, **`fakeImagePass()`** (`@molstar/struct-plugin/testing-canvas`): a view with no GPU,
+  its canvas keeping props and camera as Canvas3D does, its size a state a test sets; the image pass's pixels a function
+  of their position with a disc of content in the middle. The plugin's and the viewer's tests attach it.
 - Module state: the quick lane runs three times, one shuffled (`--sequence.shuffle`).
 
 ## Scene
@@ -2012,8 +2016,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `StructDryRunTable['export.image']` types it.
 - **`plugin.models.export`** (view state, never saved): `request` (an `ImageRequest` and the output, image or
   animation), `plan` (its resolution, re-resolved when the look or the view's size changes), `preview` (`idle`,
-  `rendering`, `settled`, `stale` after an edit), `queue` (the running export's tiles done of N, the waiting ones).
-  `edit(patch)` is the Export view's write; the preview's state is the viewer's (its preview is the same path).
+  `rendering`, `settled`, `stale` after an edit or a re-resolve that changed the plan: EC-195), `queue` (the running
+  export's tiles done of N, the waiting ones). `edit(patch)` is the Export view's write; the preview's state is the
+  viewer's (its preview is the same path).
 - **Files** (the `export-files` feature, default spec only: the minimal one carries none of it):
   `export.models { format?: 'mmcif' | 'bcif', selection? }` is v5's model export (each structure a file named by its
   label, its categories copied whole, its atoms where they are drawn: the tip's data, after a superposition's or a

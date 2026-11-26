@@ -131,7 +131,8 @@ function opened(ctx: StructViewContext, id: string, first: boolean) {
 function Preview(props: { model: ExportImageModel; image: ReadonlyState<string | undefined> }) {
   const { model } = props;
   let surface!: HTMLElement;
-  const box = derive([model.crop, model.autoCrop], (c, auto) => (auto ? undefined : c));
+  // Auto-crop's box once claimed (a settled preview's), else the drawn one
+  const box = derive([model.crop, model.autoCrop, model.autoBox], (c, auto, a) => (auto ? a : c));
   const at = (e: PointerEvent) => {
     const r = surface.getBoundingClientRect();
     return { x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0 };
@@ -192,45 +193,29 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
 }
 
 function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
-  const { model, ctx } = props;
-  const plugin = ctx.plugin;
+  const { model } = props;
+  // the preview kept current while the section is shown (the model's: viewer › Export › Image); its picture as a URL
   const image = new State<string | undefined>(undefined);
   let url: string | undefined;
-  let busy = false;
-  // the preview through the one image path, small: again after the view rests (a camera's move, a size's change)
-  const refresh = async () => {
-    if (busy || !plugin.commands.get('export.image') || !ctx.viewer.stage) return;
-    const plan = model.plan.value;
-    if (!('width' in plan)) return;
-    busy = true;
-    try {
-      const k = 320 / Math.max(plan.width, plan.height);
-      const bytes = await model.render({
-        size: { width: Math.max(16, Math.round(plan.width * k)), height: Math.max(16, Math.round(plan.height * k)) },
-        format: 'png',
-      });
-      if (typeof URL !== 'undefined' && URL.createObjectURL) {
-        if (url) URL.revokeObjectURL(url);
-        url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'image/png' }));
-        image.set(url);
-      }
-    } catch {
-      // no view, or the lane busy: the last picture stays
-    } finally {
-      busy = false;
-    }
-  };
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const later = () => {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void refresh(), 300);
-  };
-  const camera = (plugin.models as { camera?: { view(id: string): ReadonlyState<unknown> } }).camera;
-  if (camera) effect(camera.view('main'), later);
-  effect(model.plan, later);
+  const stop = model.watch();
+  effect(model.previewImage, (img) => {
+    if (!img || typeof document === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const c2d = canvas.getContext?.('2d');
+    if (!c2d) return;
+    c2d.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      image.set(url);
+    });
+  });
   effect(model.request, () => void model.check());
   onCleanup(() => {
-    if (timer) clearTimeout(timer);
+    stop();
     if (url) URL.revokeObjectURL(url);
   });
   const run = (f: () => Promise<string>) => () => void f().then(props.say, (e: unknown) => props.say(String(e)));
@@ -358,7 +343,9 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
   const { plugin, viewer } = ctx;
   const ports = browserPorts();
   const say = (t: string) => viewer.status.post(t);
-  const image = new ExportImageModel(plugin, ports);
+  const maxWaitMs = viewer.spec.export?.frame?.maxWaitMs;
+  const image = new ExportImageModel(plugin, ports, maxWaitMs !== undefined ? { maxWaitMs } : {});
+  onCleanup(() => image.dispose());
   const files = new ExportFilesModel(plugin, ports);
   const has = (id: string) => plugin.commands.get(id) !== undefined;
   const text = (s: State<string>, label: string, placeholder?: string) => (

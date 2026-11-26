@@ -1,0 +1,157 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A view with no GPU for tests (the plugin's and a host's, the viewer's): a canvas host whose canvas keeps its props and
+// camera as Canvas3D would, and the engine's image pass as the export path drives it, its pixels a function of their
+// position. The native GL tests draw for real.
+
+import { BehaviorSubject, State, Subject } from '@molstar/core/reactive';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { InputObserver } from '@molstar/core/util/input/input-observer';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Camera } from '@molstar/graphics/canvas3d/camera';
+import {
+  type Canvas3D,
+  type Canvas3DContext,
+  Canvas3DParams,
+  type Canvas3DProps,
+} from '@molstar/graphics/canvas3d/canvas3d';
+import { ImageTiles } from '@molstar/graphics/canvas3d/passes/image-tiles';
+import type { ImagePixelsOptions } from '@molstar/graphics/canvas3d/passes/image';
+import type { CanvasHost } from './engine/canvas-host.js';
+import { applyProps } from './features/canvas/view-props.js';
+
+/**
+ * A canvas host whose canvas keeps its props and camera as Canvas3D would, with no GPU: what the look and the camera
+ * write to an attached view is read back from it (the native GL tests draw for real).
+ */
+export function standInCanvasHost(size: readonly [number, number] = [640, 480]) {
+  const sizeState = new State<readonly [number, number]>(size);
+  const subject = () => new Subject<never>();
+  const resize = { pipe: () => ({ subscribe: () => ({ unsubscribe() {} }) }) };
+  let props: Canvas3DProps = PD.getDefaultValues(Canvas3DParams);
+  const home = () => ({ position: Vec3.create(0, 0, 100), target: Vec3.create(0, 0, 0), radius: 50 });
+  const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...home() });
+  const contextProps: Record<string, unknown> = {};
+  const moves: { durationMs?: number; easing?: unknown }[] = [];
+  const canvas3d = {
+    interaction: { click: subject(), drag: subject(), hover: subject() },
+    input: { resize, keyDown: subject(), keyUp: subject() },
+    xr: { isPresenting: new BehaviorSubject(false), requestFailed: subject() },
+    contextChanged: subject(),
+    outOfMemory: subject(),
+    representationFailed: subject(),
+    wake: subject(),
+    didDraw: new BehaviorSubject(0),
+    isIdle: true,
+    camera,
+    get props() {
+      return props;
+    },
+    setProps(p: Partial<Canvas3DProps>) {
+      props = applyProps(props, p);
+      if (p.camera) camera.setState({ mode: props.camera.mode, fov: (props.camera.fov * Math.PI) / 180 });
+    },
+    requestCameraReset(o: { snapshot?: Partial<Camera.Snapshot>; durationMs?: number; easing?: unknown } = {}) {
+      moves.push({ durationMs: o.durationMs, easing: o.easing });
+      camera.setState({ ...camera.getSnapshot(), ...(o.snapshot ?? home()) });
+    },
+    add: () => {},
+    remove: () => {},
+    update: () => {},
+    commit: () => {},
+    tick: () => {},
+    syncVisibility: () => {},
+    // what the engine's marking and a MolViewSpec load's precompile call
+    mark: () => {},
+    precompile: () => {},
+    requestDraw: () => {},
+    cancelAnimationFrame: () => {},
+    dispose: () => {},
+  } as unknown as Canvas3D;
+  // the context's input: no element, its settings only (the click slop the bridge gives it)
+  const input = InputObserver.create();
+  const context = {
+    input,
+    setProps: (p: Record<string, unknown>) => Object.assign(contextProps, p),
+    dispose: () => {},
+  } as unknown as Canvas3DContext;
+  const host: CanvasHost = {
+    kind: 'headless',
+    size: sizeState.asReadonly,
+    async create() {
+      return { canvas3d, context, dispose: () => {} };
+    },
+  };
+  return {
+    host,
+    /** The canvas's size: a test resizes the view by setting it. */
+    size: sizeState,
+    canvas3d,
+    get props() {
+      return props;
+    },
+    contextProps,
+    moves,
+    input,
+  };
+}
+
+/** A frame pixel's color: a function of its position, so a region or a stitched frame is checkable. */
+export const pixelAt = (x: number, y: number) => [(x * 7) & 255, (y * 13) & 255, (x ^ y) & 255, 255] as const;
+
+/**
+ * The engine's image pass as the export path drives it, with no GPU: the tile grid is the engine's own
+ * (`ImageTiles`), each tile reported before it "renders"; pixels by `pixelAt`, a disc of "content" in the middle.
+ */
+export function fakeImagePass(
+  options: { maxRenderbufferSize?: number; untileable?: string[]; hold?: Promise<void> } = {},
+) {
+  const calls: { width: number; height: number; options?: ImagePixelsOptions; tiles: number }[] = [];
+  const props: Record<string, unknown>[] = [];
+  const pass = {
+    setProps: (p: Record<string, unknown>) => props.push(p),
+    untileableEffects: () => options.untileable ?? [],
+    updateBackground: async () => {},
+    async getPixels(_runtime: unknown, width: number, height: number, o?: ImagePixelsOptions) {
+      if (options.hold) await options.hold;
+      const region = o?.region ?? { x: 0, y: 0, width, height };
+      const grid = ImageTiles.grid(width, height, o?.maxTargetSize ?? Number.POSITIVE_INFINITY, o?.overlap ?? 0);
+      const tiles = grid.tiles.filter((t) => ImageTiles.intersect(t.inner, region));
+      for (let i = 0; i < tiles.length; ++i) await o?.onTile?.(i, tiles.length);
+      calls.push({ width, height, ...(o ? { options: o } : {}), tiles: tiles.length });
+      const data = new Uint8Array(region.width * region.height * 4);
+      const bg = ((props.at(-1)?.renderer as { backgroundColor?: number } | undefined)?.backgroundColor ?? 0) as number;
+      const cx = width / 2;
+      const cy = height / 2;
+      const r = Math.min(width, height) / 4;
+      for (let j = 0; j < region.height; ++j)
+        for (let i = 0; i < region.width; ++i) {
+          const x = region.x + i;
+          const y = region.y + j;
+          const inside = (x - cx) ** 2 + (y - cy) ** 2 < r * r;
+          // the background the props give; the content its position's color
+          const c = inside ? pixelAt(x, y) : [(bg >> 16) & 255, (bg >> 8) & 255, bg & 255, 255];
+          data.set(c, (j * region.width + i) * 4);
+        }
+      return { data, width: region.width, height: region.height, grid };
+    },
+  };
+  return { pass, calls, props };
+}
+
+/** The stand-in canvas given the fake image pass and the device's limits. */
+export function withImagePass(
+  standIn: ReturnType<typeof standInCanvasHost>,
+  fake: ReturnType<typeof fakeImagePass>,
+  maxTarget = 8192,
+) {
+  Object.assign(standIn.canvas3d, {
+    getImagePass: () => fake.pass,
+    graphics: { resources: { limits: { maxRenderbufferSize: maxTarget, maxTextureSize: maxTarget } } },
+  });
+  return standIn;
+}
