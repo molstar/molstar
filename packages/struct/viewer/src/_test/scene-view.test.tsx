@@ -144,7 +144,8 @@ describe('Scene', () => {
       (b) => b.getAttribute('aria-label') === 'Spacefill' || b.title === 'Spacefill',
     )!;
     await click(spacefill);
-    expect(ran.at(-1)).toMatchObject({
+    // the last edit's run (the kept layout's own write, a timer after a shell change, may land after it)
+    expect(ran.filter((x) => x.id !== 'settings.set').at(-1)).toMatchObject({
       id: 'representation.update',
       args: { ref: repr.id, path: 'type', value: { name: 'spacefill' } },
     });
