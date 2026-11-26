@@ -59,7 +59,7 @@ function presetOptions(plugin: StructPlugin): [string, string][] {
 function providerOptions(plugin: StructPlugin): [string, string][] {
   const names = new Set<string>([plugin.config.data.providers.pdb]);
   for (const e of Object.values(plugin.config.data.entries))
-    if (typeof e.url !== 'string') for (const k of Object.keys(e.url)) names.add(k);
+    if (typeof e.url === 'object') for (const k of Object.keys(e.url)) names.add(k);
   return [...names].map((n) => [n, n === 'pdbe' ? 'PDBe' : n === 'rcsb' ? 'RCSB PDB' : n]);
 }
 

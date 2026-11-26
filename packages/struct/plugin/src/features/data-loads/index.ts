@@ -29,9 +29,11 @@ import type {
   RegisteredFormat,
   TrajectorySource,
 } from '../../load/types.js';
+import { entryServers, hasServerChoice } from '../../load/entries.js';
 import { optional } from '../../models/scene-edit.js';
 import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { choice, entryParams, formatParam, structureParams } from './params.js';
 
 /** What a load runs: loaded at the first load. */
 const runs = lazyChunk(() => import('../../load/runs.js'));
@@ -67,7 +69,12 @@ const action = (command: string, title: string, description: string, order: numb
 
 /** The built-in load actions, in Home's order; each listed when its command is composed (plugin › Loading › Actions). */
 export const BuiltInLoadActions: readonly LoadAction[] = [
-  action('data.load-entry', 'Download structure', 'From PDB, PDB-IHM, AlphaFold DB or Model Archive', 10),
+  action(
+    'data.load-entry',
+    'Download structure',
+    'From PDB, PDB-IHM, SWISS-MODEL, AlphaFold DB, Model Archive or PubChem',
+    10,
+  ),
   action('data.load-files', 'Open files', 'Structures, sessions, MolViewSpec and more', 20),
   action('data.load-volume', 'Download density', "An entry's map, or EMDB", 30),
   action('data.load-url', 'Download file', 'A file from an address', 40),
@@ -76,16 +83,6 @@ export const BuiltInLoadActions: readonly LoadAction[] = [
 ];
 
 const DataLoad = { category: 'Data', effect: 'commit' as const, reshapesScene: true };
-
-/** The structure options every structure load takes (plugin › Loading). */
-const structureParams = () => ({
-  label: optional(PD.Text('')),
-  hierarchy: optional(PD.Value<string | { id: string; params?: object }>('default')),
-  preset: optional(PD.Value<string | { id: string; params?: object }>('auto')),
-  assembly: optional(PD.Text('')),
-  models: optional(PD.Select<'frames' | 'structures'>('frames', PD.arrayToOptions(['frames', 'structures'] as const))),
-  copy: optional(PD.Boolean(false)),
-});
 
 /** A format's read params (a particle list's source form): the loads of a file, a URL or data take them. */
 const readParams = () => ({ params: optional(PD.Value<object>({})) });
@@ -125,18 +122,16 @@ function load<A extends object, R>(
 export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegistry): StructCommand[] {
   const { config } = ctx;
   const h: LoadHost = { ctx, formats };
+  // the commands' params read the config, the registry and the presets (plugin › Loading › Params)
   return [
     load<LoadEntryArgs, LoadResult>(
       h,
       {
         id: 'data.load-entry',
         title: 'Download structure',
-        params: () => ({
-          ids: PD.Value<string | readonly string[]>(''),
-          source: optional(PD.Text('pdb')),
-          provider: optional(PD.Text('')),
-          ...structureParams(),
-        }),
+        // v5's `DownloadStructure`, flat: its params follow the source and the server (plugin › Loading › Params)
+        params: (c, v) => entryParams(c, config, v),
+        reshapes: ['source', 'provider'],
         check: checks<LoadEntryArgs>((args) => {
           const source = args.source ?? 'pdb';
           const entries = config.data.entries;
@@ -146,13 +141,12 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
             const message = codeMessage(code, { source, known: known.join(', ') });
             return { message, code, field: 'source', allowed: known };
           }
-          // a provider names one of the source's templates, never a silent fallback
-          const urls = entries[source].url;
-          const provider = args.provider || config.data.providers.pdb;
-          if (typeof urls !== 'string' && !Object.hasOwn(urls, provider)) {
+          // a provider names one of the source's servers, never a silent fallback
+          const servers = entryServers(entries[source]);
+          if (args.provider && hasServerChoice(servers) && !Object.hasOwn(servers, args.provider)) {
             const code = 'struct.data.unknown-provider';
-            const known = Object.keys(urls);
-            const message = codeMessage(code, { provider, known: known.join(', ') });
+            const known = Object.keys(servers);
+            const message = codeMessage(code, { provider: args.provider, known: known.join(', ') });
             return { message, code, field: 'provider', allowed: known };
           }
           const all = (typeof args.ids === 'string' ? [args.ids] : args.ids).flatMap((t) => t.split(/[\s,;]+/));
@@ -171,13 +165,28 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-url',
         title: 'Download file',
-        params: () => ({
-          url: PD.Text(''),
-          format: optional(PD.Text('auto')),
-          binary: optional(PD.Value<boolean | 'auto'>('auto')),
-          ...structureParams(),
+        // v5's `DownloadFile` and `DownloadStructure`'s URL source
+        params: (c, v) => ({
+          url: PD.Text('', { label: 'URL' }),
+          format: optional(formatParam(formats, v.format)),
+          binary: optional(
+            choice(
+              v.binary,
+              PD.Select<boolean | 'auto'>(
+                'auto',
+                [
+                  ['auto', 'Auto'],
+                  [true, 'Binary'],
+                  [false, 'Text'],
+                ],
+                { label: 'Is Binary' },
+              ),
+            ),
+          ),
+          ...structureParams(c, config.presets.defaultRepresentation, v),
           ...readParams(),
         }),
+        reshapes: ['preset', 'hierarchy', 'format'],
         check: checks<LoadUrlArgs>((args) => (args.url ? undefined : sourceProblem('url', 'a URL to load'))),
       },
       (m) => m.runUrl,
@@ -187,13 +196,19 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-data',
         title: 'Download',
-        params: () => ({
-          data: PD.Value<string | Uint8Array>(''),
-          format: PD.Text(''),
-          binary: optional(PD.Boolean(false)),
-          ...structureParams(),
+        params: (c, v) => ({
+          data:
+            typeof v.data === 'string' || v.data === undefined
+              ? PD.Text('', { label: 'Data', multiline: true, description: 'Text, or base64 for a binary format.' })
+              : PD.Value<string | Uint8Array>(''),
+          format: formatParam(formats, v.format, 'mmcif'),
+          binary: optional(
+            PD.Boolean(false, { label: 'Base64', description: 'The data is base64 text of a binary file.' }),
+          ),
+          ...structureParams(c, config.presets.defaultRepresentation, v),
           ...readParams(),
         }),
+        reshapes: ['preset', 'hierarchy', 'format', 'data'],
         check: checks<LoadDataArgs>((args) => (args.data.length ? undefined : sourceProblem('data', 'data to load'))),
       },
       (m) => m.runData,
@@ -203,12 +218,14 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-files',
         title: 'Open files',
-        params: () => ({
-          files: PD.Value<LoadFilesArgs['files']>([]),
-          format: optional(PD.Text('auto')),
-          ...structureParams(),
+        // v5's `OpenFiles`: its `format` (auto or one) and `visuals`
+        params: (c, v) => ({
+          files: PD.Value<LoadFilesArgs['files']>([], { label: 'Files' }),
+          format: optional(formatParam(formats, v.format)),
+          ...structureParams(c, config.presets.defaultRepresentation, v),
           ...readParams(),
         }),
+        reshapes: ['preset', 'hierarchy', 'format'],
         check: checks<LoadFilesArgs>((args) =>
           args.files.length ? undefined : sourceProblem('files', 'files to open'),
         ),
@@ -220,11 +237,17 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-trajectory',
         title: 'Load trajectory',
+        // v5's `LoadTrajectory`: a model (URL, format, binary) and coordinates (URL, format), or files
         params: () => ({
-          model: PD.Value<TrajectorySource>({ url: '' }),
-          coordinates: PD.Value<TrajectorySource>({ url: '' }),
-          box: optional(PD.Value<TrajectorySource>({ url: '' })),
-          label: optional(PD.Text('')),
+          model: PD.Value<TrajectorySource>({ url: '' }, { label: 'Model', description: 'A model or a topology.' }),
+          coordinates: PD.Value<TrajectorySource>({ url: '' }, { label: 'Coordinates' }),
+          box: optional(
+            PD.Value<TrajectorySource>(
+              { url: '' },
+              { label: 'Periodic box', description: 'A periodic boxes file (NAMD .xsc).' },
+            ),
+          ),
+          label: optional(PD.Text('', { label: 'Label' })),
           preset: optional(PD.Value<string | { id: string; params?: object }>('auto')),
           copy: optional(PD.Boolean(false)),
         }),

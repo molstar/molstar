@@ -15,7 +15,16 @@ import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
 import type { StructFeatureContext } from '../spec.js';
 import { cellRefs, loadEvent, madeSince, sceneEmpty } from './made.js';
-import { entryIds, entryUrl, type LoadContext, loadedUrl, loadSource, loadTrajectory } from './pipeline.js';
+import { type EntryLocation, entryLocation } from './entries.js';
+import {
+  entryIds,
+  indexedUrl,
+  type LoadContext,
+  loadAsTrajectory,
+  loadedUrl,
+  loadSource,
+  loadTrajectory,
+} from './pipeline.js';
 import type { FormatRegistry } from './registry.js';
 import type {
   LoadDataArgs,
@@ -116,19 +125,21 @@ function merge<R extends LoadResult>(base: R, more: LoadResult): R {
   };
 }
 
-/** `data.load-entry`: each id by its database's template; one loaded already is skipped unless a copy (EC-50, EC-53). */
+/**
+ * `data.load-entry`: each id by its source's server and file (plugin › Loading › Entries); one loaded already is skipped
+ * unless a copy (EC-50, EC-53). An index's id (AlphaFold DB) is read in the step, its file's address checked then.
+ */
 export async function runEntry(h: LoadHost, args: LoadEntryArgs, signal: AbortSignal, options: StructRunOptions) {
   const { config, engine } = h.ctx;
   const source = config.data.entries[args.source ?? 'pdb'];
-  // the check refused an unknown provider: a template by provider has it
-  const template = typeof source.url === 'string' ? source.url : source.url[args.provider || config.data.providers.pdb];
   const { ids, dropped } = entryIds(args.ids, config.data.minIdLength);
   const skipped = dropped.map((what) => ({ what, reason: `shorter than ${config.data.minIdLength} characters` }));
-  const todo: { id: string; url: string }[] = [];
+  const todo: EntryLocation[] = [];
   for (const id of ids) {
-    const url = entryUrl(template, id);
-    if (!args.copy && loadedUrl(engine, url)) skipped.push({ what: id, reason: 'loaded already' });
-    else todo.push({ id, url });
+    // the check refused a server or a file the source lacks
+    const at = entryLocation(source, id, args, config.data.providers.pdb)!;
+    if (!args.copy && !at.index && loadedUrl(engine, at.url)) skipped.push({ what: id, reason: 'loaded already' });
+    else todo.push(at);
   }
   if (!todo.length) {
     if (!skipped.length)
@@ -137,10 +148,21 @@ export async function runEntry(h: LoadHost, args: LoadEntryArgs, signal: AbortSi
   }
   const label = todo.map((t) => t.id.toUpperCase()).join(', ');
   return asStep(h, label, signal, options, async (scope, lc) => {
-    let out: LoadResult = { ...Empty, skipped };
+    const already = [...skipped];
+    const files: { id: string; url: string; binary: boolean }[] = [];
     for (const t of todo) {
-      const o = { ...args, format: source.format, label: args.label || t.id.toUpperCase() };
-      out = merge(out, await loadSource(lc, scope, { url: t.url, binary: source.binary }, o));
+      const url = t.index ? await indexedUrl(lc, t.url, t.index, t.id) : t.url;
+      if (t.index && !args.copy && loadedUrl(engine, url)) already.push({ what: t.id, reason: 'loaded already' });
+      else files.push({ id: t.id, url, binary: t.binary });
+    }
+    let out: LoadResult = { ...Empty, skipped: already };
+    // v5's `asTrajectory`: one trajectory of every entry, read by the mmCIF reader
+    if (args.asTrajectory && files.length && source.format === 'mmcif') {
+      return merge(out, await loadAsTrajectory(lc, scope, files, { ...args, label: args.label || label }));
+    }
+    for (const f of files) {
+      const o = { ...args, format: source.format, label: args.label || f.id.toUpperCase() };
+      out = merge(out, await loadSource(lc, scope, { url: f.url, binary: f.binary }, o));
     }
     return out;
   });

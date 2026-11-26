@@ -1106,13 +1106,13 @@ whole).
 | `config.themes.preview.maxElements`, `budgetMs`, `cacheSize`             | 512; 4; 256                                                                                                                 |
 | `config.themes.layers.maxPerStructure`, `samePlace`                      | 64 (a warning); `'replace'`                                                                                                 |
 | `config.themes.someApplicable`, `annotations`                            | `'listed'`; uncertainty, secondary structure, sequence, residue name                                                        |
-| `config.data.providers.pdb`, `entries`, `minIdLength`                    | `'pdbe'`; PDB (PDBe, RCSB), PDB-IHM, AlphaFold DB, Model Archive as URL templates; 4 (EC-53)                                |
+| `config.data.providers.pdb`, `entries`, `minIdLength`                    | `'pdbe'`; v5's sources (PDB: PDBe, RCSB, PDBj; PDB-IHM, SWISS-MODEL, AlphaFold DB, Model Archive, PubChem); 4 (EC-53)       |
 | `config.files.mvsMultiple`                                               | `'merge'` (the later files' steps appended)                                                                                 |
 | `config.mvs.extensions`                                                  | on (read by the MolViewSpec feature)                                                                                        |
 | `config.trajectory.mode`, `secondsPerPass`                               | `'loop'`; 5                                                                                                                 |
 | `config.data.volume.isoLevel`                                            | 1.5 σ (`{ value: 1.5, unit: 'sigma' }`)                                                                                     |
 | `config.data.volume.maxBytes`                                            | 512 MB: a larger map is refused whole unless `mode: 'whole'` (EC-352)                                                       |
-| `config.data.volume.sources`                                             | `xray` (PDBe's density server, `dscif`), `emdb` (PDBe or RCSB, `ccp4`): URL templates by provider                           |
+| `config.data.volume.sources`                                             | v5's: `pdb-xray` (PDBe maps), `emd-ds`, `xray` (density servers, PDBe or RCSB, `dscif`); `emdb` (map files, `ccp4`)         |
 | `config.volume.histogramBins`                                            | 64                                                                                                                          |
 | `config.volume.streaming.server`, `radius`, `detail`, `levels`           | PDBe's density server (`null`: none); 5 Å; 3; 2Fo-Fc 1.5 σ, Fo-Fc ±3 σ, EM recommended                                      |
 | `config.particles.star.tomograms`                                        | `'first'`                                                                                                                   |
@@ -1777,11 +1777,28 @@ name). Why: the UI, a host and a link load by one path, with one undo step and o
   `structure.apply-preset` (when the look is composed) with `preset`, else `config.presets.defaultRepresentation`. A
   load's engine updates reach the scene at its transaction's end, so the load derives its structures first
   (`StructSceneModel.deriveNow`).
-- **Entries**: ids in one text or a list, commas or white space, shorter than `config.data.minIdLength` dropped unless
-  numeric (EC-53); each read by its source's URL template (`config.data.entries`; `{id}`, `{ID}`, `{id_lower}`) and
-  provider (`config.data.providers.pdb`; one the source lacks is `struct.data.unknown-provider`, never a fallback). An
-  id is letters, digits, `_`, `.`, `-`, never `..` (`struct.data.bad-id`, `field: ids`). Why: an id must never change
-  the template's path, query or host.
+- **Entries** (`load/entries.ts`): ids in one text or a list, commas or white space, shorter than
+  `config.data.minIdLength` dropped unless numeric (EC-53). The sources are v5's `DownloadStructure`'s, server by server
+  and file by file (`config.data.entries`): PDB (PDBe with its `variant`: Updated (bcif), Updated, Archival; RCSB PDB
+  with its `encoding`; PDBj), PDB-IHM (`encoding`, a PDB-IHM id padded to `PDBDEV_`), SWISS-MODEL, AlphaFold DB
+  (`encoding`; its prediction API read first, the file its `bcifUrl` or `cifUrl`, a version suffix dropped), Model
+  Archive, PubChem. A source is one template or one by provider (`url`, a host's plain source, read instead of
+  `servers`), or `servers`, each one file or a choice (`{ arg, default, files }`); templates take `{id}`, `{ID}`,
+  `{id_lower}`, `{id_hash}` (the PDB's divided folder) and a load's values (`{detail}`). The server is `provider`, else
+  `config.data.providers.pdb` where the source has it, else its first; one the source lacks is
+  `struct.data.unknown-provider`, never a fallback. An id is letters, digits, `_`, `.`, `-`, never `..`
+  (`struct.data.bad-id`, `field: ids`), checked before and after a source's `idOf`. Why: an id must never change the
+  template's path, query or host. Maps (`config.data.volume.sources`) are v5's `DownloadDensity`'s the same way: PDBe's
+  X-ray maps (`type`: 2Fo-Fc, Fo-Fc), the X-ray and EMD density servers (PDBe, RCSB PDB, `detail`), and EMDB's files.
+- **Params** (`features/data-loads/params.ts`): each load's params are v5's action's, flat, with v5's labels,
+  descriptions and defaults (a source's example id is the ids' default), following `source` and `provider` (`reshapes`).
+  They are the one definition: a form draws them (Home arranges them in v5's shape, viewer › Home), a host's args are
+  checked against them. v5's `options`: `type` (the structure type before a model is read: auto, model, symmetry mates,
+  symmetry by indices or by assembly; it wins over `assembly`), the representation preset (`preset`), `asTrajectory`
+  (every mmCIF entry one trajectory, one blob read), `visuals` (`false`: no preset, no reader visuals). Not carried: the
+  root structure's bond-provider param (a model's providers; set after the load). A value a form would not offer (a list
+  of ids, a preset with params, an unknown source) widens its param, so the command's own check refuses it with its own
+  code.
 - **PDB and GRO** are every loading composition's (the minimal's too): `data-loads`' `init` registers them with the
   engine from a chunk of their own (`load/formats.ts`).
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD

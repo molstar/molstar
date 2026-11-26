@@ -1,0 +1,238 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The loads' params (plugin › Loading › Params): v5's actions' params, flat, with v5's labels, descriptions and
+// defaults, read from the config, the format registry and the presets. They are the one definition a form draws (Home's
+// wells arrange them in v5's shape) and a host's args are checked against. A value a form would not offer (a list of
+// ids, a preset with its params, a source the config lacks) widens its param, so the command's own check refuses it
+// with its own code.
+
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { StructCommandContext } from '../../commands/types.js';
+import type { DataConfig } from '../../load/config.js';
+import { entryServers, hasServerChoice, serverOf } from '../../load/entries.js';
+import type { FormatRegistry } from '../../load/registry.js';
+import { HierarchyPresets } from '../../load/types.js';
+import { optional } from '../../models/scene-edit.js';
+
+type Values = Readonly<Record<string, unknown>>;
+
+/** `select` while `given` is one of its options (or not given); else a value its command's check judges. */
+export function choice(given: unknown, select: PD.Select<any>): PD.Any {
+  if (given === undefined || select.options.some(([o]) => o === given)) return select;
+  return PD.Value<unknown>(select.defaultValue, { label: select.label, description: select.description });
+}
+
+/** v5's common structure params (`RootStructureDefinition`'s, without the bond providers'). */
+const commonStructure = () => ({
+  dynamicBonds: PD.Optional(
+    PD.Boolean(false, {
+      description:
+        'Ensure bonds are recalculated upon model changes. Also enables calculation of inter-unit bonds in water molecules and ions.',
+    }),
+  ),
+  mergeBySymmetry: PD.Optional(
+    PD.Boolean(false, {
+      description: 'Merge structure units that share the same symmetry operator into a single unit.',
+    }),
+  ),
+});
+
+const ijk = { x: 'I', y: 'J', z: 'K' };
+
+/**
+ * v5's structure type before a model is read (`RootStructureDefinition.getParams(undefined, 'auto').type`): auto,
+ * model, symmetry mates, symmetry by indices or by assembly; an assembly is `assembly` (no model, no ids to list).
+ */
+export function structureTypeParam() {
+  return PD.MappedStatic(
+    'auto',
+    {
+      auto: PD.Group(commonStructure()),
+      model: PD.Group(commonStructure()),
+      'symmetry-mates': PD.Group(
+        { radius: PD.Numeric(5, { min: 0, max: 50, step: 1 }), ...commonStructure() },
+        { isFlat: true },
+      ),
+      symmetry: PD.Group(
+        {
+          ijkMin: PD.Vec3(Vec3.create(-1, -1, -1), { step: 1 }, { label: 'Min IJK', fieldLabels: ijk }),
+          ijkMax: PD.Vec3(Vec3.create(1, 1, 1), { step: 1 }, { label: 'Max IJK', fieldLabels: ijk }),
+          ...commonStructure(),
+        },
+        { isFlat: true },
+      ),
+      'symmetry-assembly': PD.Group(
+        {
+          generators: PD.Value<readonly { operators: readonly { index: number; shift: Vec3 }[]; asymIds: string[] }[]>(
+            [],
+          ),
+          ...commonStructure(),
+        },
+        { isFlat: true },
+      ),
+    },
+    {
+      options: [
+        ['auto', 'Auto'],
+        ['model', 'Model'],
+        ['symmetry-mates', 'Symmetry Mates'],
+        ['symmetry', 'Symmetry (indices)'],
+        ['symmetry-assembly', 'Symmetry (assembly)'],
+      ],
+    },
+  );
+}
+
+/** The representation presets the plugin composes (the look's catalog), or none without the look. */
+function presetOptions(ctx: StructCommandContext): [string, string][] {
+  const presets = (
+    ctx.models as { presets?: { catalog: { value: readonly { id: string; kind: string; title: string }[] } } }
+  ).presets;
+  return (presets?.catalog.value ?? []).filter((p) => p.kind === 'representation').map((p) => [p.id, p.title]);
+}
+
+/**
+ * The structure options every structure load takes: v5's `options` (`type`, the representation preset, `asTrajectory`
+ * for an entry) and the plugin's own (label, hierarchy, assembly, models, a copy, visuals).
+ */
+export function structureParams(ctx: StructCommandContext, defaultPreset: string, v: Values): PD.Params {
+  const presets = presetOptions(ctx);
+  const preset = presets.some(([id]) => id === defaultPreset) ? defaultPreset : (presets[0]?.[0] ?? defaultPreset);
+  return {
+    label: optional(PD.Text('', { label: 'Label', description: 'A name for what is loaded; empty for its own.' })),
+    type: optional(structureTypeParam()),
+    preset: optional(
+      presets.length && typeof v.preset !== 'object'
+        ? choice(
+            v.preset,
+            PD.Select(preset, presets, { label: 'Representation', description: 'Which representation preset to use.' }),
+          )
+        : PD.Value<string | { id: string; params?: object }>(defaultPreset, { label: 'Representation' }),
+    ),
+    hierarchy: optional(
+      typeof v.hierarchy === 'object'
+        ? PD.Value<string | { id: string; params?: object }>('default')
+        : choice(
+            v.hierarchy,
+            PD.Select('default', PD.arrayToOptions(HierarchyPresets), {
+              label: 'Hierarchy',
+              description: 'The first assembly (else the model), the first model, or every model.',
+            }),
+          ),
+    ),
+    assembly: optional(PD.Text('', { label: 'Assembly', description: 'An assembly id; empty for the first.' })),
+    models: optional(
+      PD.Select<'frames' | 'structures'>(
+        'frames',
+        [
+          ['frames', 'Frames'],
+          ['structures', 'Structures'],
+        ],
+        { label: 'Models', description: 'Models as frames of one structure, or each its own structure.' },
+      ),
+    ),
+    copy: optional(PD.Boolean(false, { label: 'Copy', description: 'Load again what is loaded already.' })),
+    visuals: optional(PD.Boolean(true, { label: 'Visuals', description: 'Add default visuals' })),
+  };
+}
+
+/** The formats the registry lists (a category's, or every one), as a select's options. */
+export function formatOptions(formats: FormatRegistry, categories?: readonly string[]): [string, string][] {
+  const seen = new Set<string>();
+  const out: [string, string][] = [];
+  for (const f of formats.formats.value) {
+    if (seen.has(f.id) || (categories && !categories.includes(f.category))) continue;
+    seen.add(f.id);
+    out.push([f.id, f.label]);
+  }
+  return out;
+}
+
+/** A format param: `auto` and the registry's, or a value the run's detection judges (a format not listed yet). */
+export function formatParam(
+  formats: FormatRegistry,
+  given: unknown,
+  defaultValue = 'auto',
+  categories?: readonly string[],
+) {
+  const options = formatOptions(formats, categories);
+  const all: [string, string][] = defaultValue === 'auto' ? [['auto', 'Auto'], ...options] : options;
+  return choice(given, PD.Select(defaultValue, all, { label: 'Format' }));
+}
+
+/**
+ * `data.load-entry`'s params by the source and the server given (v5's `DownloadStructure`, flat): the source, the ids
+ * (the source's id label, description and example as the default), the server, the server's choice (PDBe's `variant`,
+ * an `encoding`), `asTrajectory` and the structure options.
+ */
+/** What the entry params read of the config. */
+type EntryConfig = Pick<DataConfig, 'data'> & { readonly presets: { readonly defaultRepresentation: string } };
+
+export function entryParams(ctx: StructCommandContext, config: EntryConfig, v: Values): PD.Params {
+  const entries = config.data.entries;
+  const ids = Object.keys(entries);
+  const sourceId =
+    typeof v.source === 'string' && Object.hasOwn(entries, v.source) ? v.source : ids.includes('pdb') ? 'pdb' : ids[0];
+  const source = entries[sourceId];
+  const servers = entryServers(source);
+  const named = typeof v.provider === 'string' && v.provider ? v.provider : undefined;
+  const serverId = serverOf(servers, named, config.data.providers.pdb);
+  const server = serverId === undefined ? undefined : servers[serverId];
+  const fallback = serverOf(servers, undefined, config.data.providers.pdb);
+  const id = source.id ?? { label: 'Id(s)', description: 'One or more comma/space separated ids.' };
+  const idParam = Array.isArray(v.ids)
+    ? PD.Value<string | readonly string[]>([], { label: id.label, description: id.description })
+    : PD.Text(id.example ?? '', { label: id.label, description: id.description });
+  const choiceOf = server?.choice;
+  return {
+    source: optional(
+      choice(
+        v.source,
+        PD.Select(
+          ids.includes('pdb') ? 'pdb' : ids[0],
+          ids.map((k): [string, string] => [k, entries[k].label]),
+          {
+            label: 'Source',
+            ...(source.description ? { description: source.description } : {}),
+          },
+        ),
+      ),
+    ),
+    ids: idParam,
+    provider: optional(
+      hasServerChoice(servers)
+        ? choice(
+            named,
+            PD.Select(
+              fallback ?? '',
+              Object.entries(servers).map(([k, s]): [string, string] => [k, s.label]),
+              {
+                label: 'Server',
+              },
+            ),
+          )
+        : // a source of one template has no server to name: what is given is not read
+          PD.Text('', { isHidden: true }),
+    ),
+    ...(choiceOf
+      ? {
+          [choiceOf.arg]: optional(
+            PD.Select(
+              choiceOf.default,
+              Object.entries(choiceOf.files).map(([k, f]): [string, string] => [k, f.label ?? k]),
+              { label: choiceOf.label },
+            ),
+          ),
+        }
+      : {}),
+    asTrajectory: optional(
+      PD.Boolean(false, { label: 'As Trajectory', description: 'Load all entries into a single trajectory.' }),
+    ),
+    ...structureParams(ctx, config.presets.defaultRepresentation, v),
+  };
+}

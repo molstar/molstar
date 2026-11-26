@@ -19,12 +19,12 @@ import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/
 import { VolumeTransform } from '@molstar/plugin/state/transforms/volume/ops';
 import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
 import type { StructCommandReturn, StructRunOptions } from '../../commands/types.js';
+import { entryLocation } from '../../load/entries.js';
 import { asStep } from '../../load/runs.js';
 import { cellRefs, madeSince } from '../../load/made.js';
 import {
   boundedUrlCell,
   dataCell,
-  entryUrl,
   headOf,
   type LoadContext,
   loadedUrl,
@@ -80,10 +80,10 @@ function sourceOf(ctx: StructFeatureContext, args: LoadVolumeArgs): { source: So
   const { config } = ctx;
   if (args.id !== undefined) {
     const entry = config.data.volume.sources[args.source ?? 'xray'];
-    const provider = args.provider || config.data.providers.pdb;
-    const template = typeof entry.url === 'string' ? entry.url : (entry.url[provider] ?? Object.values(entry.url)[0]);
+    // the check refused a server the source lacks (plugin › Loading › Entries)
+    const at = entryLocation(entry, args.id, args, config.data.providers.pdb, { detail: args.detail ?? 3 })!;
     return {
-      source: { url: entryUrl(template, args.id), binary: entry.binary },
+      source: { url: at.url, binary: at.binary },
       format: args.format && args.format !== 'auto' ? args.format : entry.format,
       label: args.label || args.id.toUpperCase(),
     };

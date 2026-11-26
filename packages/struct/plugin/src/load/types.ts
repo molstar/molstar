@@ -11,11 +11,22 @@ import type { StructOrigin } from '../commands/types.js';
 import type { Ref } from '../models/scene-types.js';
 import type { StructIssue } from '../reporting/log.js';
 
+/** The hierarchy presets a load builds itself (plugin › Loading): the first assembly else the model, a model, all. */
+export const HierarchyPresets = ['default', 'model', 'all-models'] as const;
+
 /** A preset named at load: an id, or an id with its params. */
 export type PresetChoice = string | { readonly id: string; readonly params?: object };
 
+/** A root structure's type, v5's `type` (its params as the engine's `RootStructureDefinition` takes them). */
+export interface StructureType {
+  readonly name: 'auto' | 'model' | 'assembly' | 'symmetry' | 'symmetry-mates' | 'symmetry-assembly';
+  readonly params?: object;
+}
+
 /** What every structure load takes beside its source. */
 export interface StructureLoadOptions {
+  /** v5's structure type: `auto` (the hierarchy's), a model, an assembly, symmetry; it wins over `assembly`. */
+  readonly type?: StructureType;
   readonly label?: string;
   /** A hierarchy preset: `default` (the first assembly, else the model), `model`, `all-models`. */
   readonly hierarchy?: PresetChoice;
@@ -26,6 +37,8 @@ export interface StructureLoadOptions {
   readonly models?: 'frames' | 'structures';
   /** Loads again what is loaded already (EC-50). */
   readonly copy?: boolean;
+  /** `false`: no representation preset, no reader's visuals (v5's `visuals`: "Add default visuals"); default on. */
+  readonly visuals?: boolean;
 }
 
 /** A file's, a URL's or data's load: the format's read params, a particle list's source form (plugin › Particles). */
@@ -33,15 +46,22 @@ export interface ReadParams {
   readonly params?: object;
 }
 
-export type EntrySource = 'pdb' | 'pdb-ihm' | 'afdb' | 'model-archive' | (string & {});
+export type EntrySource = 'pdb' | 'pdb-ihm' | 'swissmodel' | 'afdb' | 'model-archive' | 'pubchem' | (string & {});
 
+/** `data.load-entry`: v5's `DownloadStructure`, flat (plugin › Loading › Entries). */
 export interface LoadEntryArgs extends StructureLoadOptions {
-  /** Ids, or one text of ids separated by commas or spaces (EC-53). */
+  /** Ids, or one text of ids separated by commas or spaces (EC-53); the form's default is the source's example. */
   readonly ids: string | readonly string[];
   /** Default `pdb`. */
   readonly source?: EntrySource;
-  /** The database provider (`pdbe`, `rcsb`); default `config.data.providers.pdb`. */
+  /** The server (`pdbe`, `rcsb`, `pdbj`); default `config.data.providers.pdb` where the source has it, else its first. */
   readonly provider?: string;
+  /** PDBe's file: `updated-bcif` (default), `updated`, `archival`. */
+  readonly variant?: 'updated-bcif' | 'updated' | 'archival' | (string & {});
+  /** RCSB's, PDB-IHM's and AlphaFold DB's file: `bcif` (default) or `cif`. */
+  readonly encoding?: 'cif' | 'bcif' | (string & {});
+  /** Every id into one trajectory, its models the frames (v5's; mmCIF sources). */
+  readonly asTrajectory?: boolean;
 }
 
 export interface LoadUrlArgs extends StructureLoadOptions, ReadParams {
@@ -68,8 +88,8 @@ export interface LoadFilesArgs extends StructureLoadOptions, ReadParams {
 
 /** Where one part of a trajectory comes from: a URL or a file, exactly one (EC-244). */
 export type TrajectorySource =
-  | { readonly url: string; readonly file?: never; readonly format?: string }
-  | { readonly file: LoadFile; readonly url?: never; readonly format?: string };
+  | { readonly url: string; readonly file?: never; readonly format?: string; readonly binary?: boolean }
+  | { readonly file: LoadFile; readonly url?: never; readonly format?: string; readonly binary?: never };
 
 export interface LoadTrajectoryArgs {
   /** A model or a topology. */
