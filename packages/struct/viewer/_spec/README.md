@@ -404,7 +404,7 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
   a target (⌘K)." with the menu.
 - **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
   own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
-  composed: "… is not part of this viewer"):
+  composed: "… is not part of this viewer"); Measure has none (its kinds' rows are its actions):
   - **Color, transparency, glow**: Color | Transparency | Glow | Material (`Segmented`, no caption); Color's swatches (a
     data palette and a color the person sets in the picker); an amount (0–1) or a material (metalness, roughness,
     bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
