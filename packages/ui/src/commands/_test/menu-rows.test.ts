@@ -210,3 +210,29 @@ describe('Choices columns by width (choices)', () => {
     expect(columnsAt([[200, 3]], 100)).toBe(3);
   });
 });
+
+describe('a free value with a format (commands §2)', () => {
+  it('reads inline as its text; without a format it is an option', () => {
+    const manager = new CommandManager<Ctx>({
+      context: new State<Ctx>({ chains: ['A'] }).asReadonly,
+      formats: { get: (n) => (n === 'target' ? target : undefined) },
+    });
+    manager.register([
+      {
+        id: 'look.focus',
+        title: 'Focus',
+        category: 'Look',
+        params: () => ({ target: PD.Value<unknown>('A'), extra: PD.Value<unknown>({}) }),
+        fields: { target: { format: 'target' } },
+        run: () => ({}),
+      },
+    ]);
+    const r = manager.open('look.focus');
+    if (r.kind !== 'form') throw new Error(r.kind);
+    expect(r.invocation.state.value.fields.map((f) => [f.id, f.kind, f.format])).toEqual([
+      ['target', 'text', 'target'],
+    ]);
+    expect(r.invocation.state.value.formOnly).toEqual(['extra']);
+    manager.retire();
+  });
+});
