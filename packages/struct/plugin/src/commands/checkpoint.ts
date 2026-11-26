@@ -13,6 +13,7 @@ import type { StateTree } from '@molstar/core/state';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { HistoryPort } from '@molstar/ui/history/history-model';
 import type { SessionLevel } from '../session/types.js';
+import { sameDocument, withoutTransient } from '../engine/transient-cells.js';
 
 /** One item of a level in a saved session: its id (a structure's ref when `refs`), its value (plain data). */
 export interface SessionLevelItem {
@@ -58,6 +59,7 @@ export interface Checkpoint {
 
 /** What changed is read by identity: the tree, and each level's revision. */
 export interface Revision {
+  readonly state: PluginContext['state']['data'];
   readonly tree: StateTree;
   readonly levels: readonly number[];
 }
@@ -93,11 +95,12 @@ export class CheckpointLevels {
 }
 
 export function revisionOf(engine: PluginContext, levels: CheckpointLevels): Revision {
-  return { tree: immutableTree(engine), levels: levels.list.map((l) => l.revision()) };
+  return { state: engine.state.data, tree: immutableTree(engine), levels: levels.list.map((l) => l.revision()) };
 }
 
 export function sameRevision(a: Revision, b: Revision): boolean {
-  if (a.tree !== b.tree || a.levels.length !== b.levels.length) return false;
+  // a run that changed only transient cells (a drawing) changed nothing (plugin › Engine › Transient cells)
+  if (a.levels.length !== b.levels.length || !sameDocument(a.state, a.tree, b.tree)) return false;
   for (let i = 0; i < a.levels.length; i++) if (a.levels[i] !== b.levels[i]) return false;
   return true;
 }
@@ -112,7 +115,9 @@ export function checkpointPort(
     checkpoint() {
       const saved = new Map<string, unknown>();
       for (const l of levels.list) saved.set(l.id, l.checkpoint());
-      return { tree: immutableTree(engine), cells: engine.state.data.cells.size, levels: saved };
+      // the document only: a drawing (transient cells) is never restored; its feature draws it again (a level)
+      const tree = withoutTransient(engine.state.data, immutableTree(engine));
+      return { tree, cells: engine.state.data.cells.size, levels: saved };
     },
     async restore(c) {
       const t0 = performance.now();

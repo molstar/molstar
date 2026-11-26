@@ -140,6 +140,8 @@ export interface StructBehavior<P extends object = object> {
   /** The Settings row and the log's name for it. */
   readonly label: string;
   readonly description?: string;
+  /** What Settings groups it under (`Focus`); its owner's when omitted. */
+  readonly category?: string;
   /**
    * Each with its default: the Settings form; an update is checked against them. A built-in feature's may be a
    * function of the engine, resolved once at composition, the engine up (plugin › Behaviors › Params): params that are
@@ -164,6 +166,8 @@ export interface BehaviorInfo {
   readonly id: string;
   readonly label: string;
   readonly description?: string;
+  /** What Settings groups it under: the behavior's `category`, else its owner. */
+  readonly category: string;
   /** The feature or extension that registered it, `host` for a host's. */
   readonly owner: string;
   readonly triggers: readonly BehaviorTrigger[];
@@ -205,6 +209,8 @@ export type BehaviorOverride<P extends object> =
 export interface StructBehaviors {
   /** Also `plugin.models.behaviors`, reactive. */
   list(): readonly BehaviorInfo[];
+  /** Its params' definitions (`PD`, a built-in's resolved from the engine): what a Settings form draws. */
+  params(id: BehaviorId): PD.Params | undefined;
   register<P extends object>(behavior: StructBehavior<P>, params?: Partial<P>): Promise<StructResult>;
   /** Merged into the params below, key by key; a table by entry. */
   update<K extends BehaviorId>(id: K, params: Partial<BehaviorParams<K>>): Promise<StructResult>;

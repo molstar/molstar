@@ -21,6 +21,8 @@ import type { BehaviorId, BehaviorInfo, StructBehavior, StructBehaviors } from '
 declare module '../commands/table.js' {
   interface StructCommandTable {
     'behavior.list': Cmd<NoArgs, readonly BehaviorInfo[]>;
+    /** A behavior's params' definitions (`PD`): what a Settings form draws, generic over every behavior. */
+    'behavior.params': Cmd<{ id: string }, PD.Params>;
     /** A host's behavior (code): never from a link or a session; its log line names the id. */
     'behavior.register': Cmd<{ behavior: StructBehavior<any>; params?: object }>;
     'behavior.update': Cmd<{ id: string; params: object }>;
@@ -163,7 +165,20 @@ export function behaviorCommands(registry: BehaviorRegistry): StructCommand<any,
     },
   };
 
-  return [list, register, update, setEnabled, unregister, reset];
+  const params: StructCommand<{ id: string }, PD.Params> = {
+    ...view,
+    id: 'behavior.params',
+    title: 'Behavior params',
+    effect: 'read',
+    record: false,
+    params: () => ({ id: id() }),
+    check: (args) => unknown(args),
+    async run(args) {
+      return { data: registry.get(args.id)!.params as PD.Params, changed: false };
+    },
+  };
+
+  return [list, params, register, update, setEnabled, unregister, reset];
 }
 
 type Run = (id: string, args: object, options: StructRunOptions) => Promise<StructResult>;
@@ -173,6 +188,7 @@ export function behaviorsApi(registry: BehaviorRegistry, run: Run): StructBehavi
   const host = { origin: 'host' } as const;
   return {
     list: () => registry.list(),
+    params: (id) => registry.get(id)?.params as PD.Params | undefined,
     register: (behavior, params) => run('behavior.register', { behavior, ...(params ? { params } : {}) }, host),
     update: (id, params) => run('behavior.update', { id, params }, host),
     unregister: (id) => run('behavior.unregister', { id }, host),

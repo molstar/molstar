@@ -5,7 +5,8 @@
  */
 
 // The `focus` feature (plugin › Focus): what is looked at closely, transient (never saved, never undone), with a short
-// history for "Focus again". `focus.set` writes the engine's focus (its surroundings are drawn by the view) and frames
+// history for "Focus again". `focus.set` writes the engine's focus (its surroundings drawn by
+// `focus.behavior.surroundings`, plugin › Focus › Surroundings) and frames
 // the camera when asked; `focus.keep` makes the focus a component, so a session keeps it. A focus whose structure
 // changes is cleared by the model; `focus.behavior.on-switch` (off) focuses it again after a switch.
 
@@ -22,6 +23,7 @@ import { currentFollowsSelection, focusFollowsStructures } from '../../selection
 import type { Ref, Target, TargetInput } from '../../selection/types.js';
 import { ensureComponents } from '../component/index.js';
 import { type FocusEntry, focusEntries } from './entries.js';
+import { FocusSurroundings, followSurroundings } from './surroundings.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
 
 export interface FocusOptions {
@@ -327,7 +329,7 @@ export const Focus: StructFeature = {
   depends: ['selection'],
   models: (ctx) => ({ focus: new StructFocusModel(() => ctx.config.focus.history.limit) }),
   commands: focusCommands,
-  behaviors: [FocusOnSwitch],
+  behaviors: [FocusOnSwitch, FocusSurroundings],
   init(ctx) {
     const focus = ctx.models.focus;
     const offs = [
@@ -336,6 +338,7 @@ export const Focus: StructFeature = {
       }),
       focusFollowsStructures(ctx.engineData, focusStillThere(ctx)),
       currentFollowsSelection(ctx.models.scene, { focused: focus.structure }),
+      followSurroundings(ctx),
     ];
     return () => {
       for (const off of offs.reverse()) off();

@@ -11,6 +11,7 @@
 // `adoptEngineTransitions`, `playbackTick`, `transitionTick`. Every transition is the model's, whoever started it; the
 // current step's is read for a playback bar: its time, length, loop and shortest frame (plugin › Session › Snapshots).
 
+import { withoutTransientSerialized } from '../../engine/transient-cells.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
 import { PluginState } from '@molstar/plugin/state';
@@ -174,7 +175,7 @@ export class SnapshotsModel {
 
   #snapshot(include: readonly SessionLevel[]): PluginState.Snapshot {
     const scene = include.includes('scene');
-    return this.engine.state.getSnapshot({
+    const snapshot = this.engine.state.getSnapshot({
       durationInMs: undefined,
       data: include.includes('data'),
       behavior: include.includes('behaviors'),
@@ -189,6 +190,13 @@ export class SnapshotsModel {
       structureSelection: false,
       image: false,
     });
+    // a step keeps the document only: transient cells (a drawing) are not in it (plugin › Engine › Transient cells)
+    const tree = snapshot.data?.tree;
+    if (!tree) return snapshot;
+    const transforms = withoutTransientSerialized(this.engine.state.data, tree.transforms);
+    return transforms === tree.transforms
+      ? snapshot
+      : { ...snapshot, data: { ...snapshot.data!, tree: { ...tree, transforms } } };
   }
 
   /** A new key from a title: an id, unique in the list. */

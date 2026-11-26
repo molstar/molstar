@@ -234,11 +234,13 @@ before anything changes (`invalid`, `struct.behavior.invalid`, naming `params.<n
 
 ### Commands
 
-`behavior.list` (read), `behavior.register` (`{ behavior, params? }`: a host's code, owner `host`, never `safe`; a taken
-id `struct.behavior.duplicate-id`), `behavior.update`, `behavior.set-enabled`, `behavior.unregister`, `behavior.reset`
-(`{ id? }`); an unknown id `struct.behavior.unknown` (`field: id`). Each a `view` run, never undone, the core's;
-`plugin.behaviors` runs them as `host`. `models.settings.uiTheme` (`light` headless; the viewer's `setUiTheme`, a change
-outside any run) is a state a behavior may follow.
+`behavior.list` (read: each with its label, description, `category`, the behavior's or its owner's, so Settings groups
+it, on/off and params), `behavior.params { id }` (read: the params' definitions, `PD`, what a Settings form draws;
+`plugin.behaviors.params(id)`), `behavior.register` (`{ behavior, params? }`: a host's code, owner `host`, never `safe`;
+a taken id `struct.behavior.duplicate-id`), `behavior.update`, `behavior.set-enabled`, `behavior.unregister`,
+`behavior.reset` (`{ id? }`); an unknown id `struct.behavior.unknown` (`field: id`). Each a `view` run, never undone,
+the core's; `plugin.behaviors` runs them as `host`. `models.settings.uiTheme` (`light` headless; the viewer's
+`setUiTheme`, a change outside any run) is a state a behavior may follow.
 
 ### Composed
 
@@ -280,6 +282,7 @@ behaving differently.
 | `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
 | `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                       | `snapshot.follow-link`: its `snapshotKey`'s step, else its link commands (each run as `link`)                                                                                              | none                                                     | on  |
 | `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
+| `focus.behavior.surroundings`               | none: the switch; the focus's drawing follows it (plugin › Focus › Surroundings)                                                                      | the focused part and its surroundings drawn (the engine's focus representation)                                                                                                            | v5's focus representation params (from the engine)       | on  |
 | `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
 | `audio.behavior.stop-on-step`               | event `snapshot` (`applied`) while audio plays or loads                                                                                               | `audio.stop` (transient)                                                                                                                                                                   | none                                                     | off |
 | `measurement.behavior.tool-keys`            | key `canvas`: Escape while the measure tool measures (else the key goes on)                                                                           | `measurement.cancel`                                                                                                                                                                       | none                                                     | on  |
@@ -330,6 +333,15 @@ process-wide parts are plugin › Lifetime's.
   from its chunk and registered through a registrar at the first `ensure` (a failure undoes it, a later call retries),
   undone at the feature's disposal; an undo while it loads wins (what registers after it is undone at once). Why: the
   same route as an extension's (plugin › Extensions › Engine hook), so nothing a run registered outlives its feature.
+
+### Transient cells
+
+A feature's tags (`addTransientTags`, `src/engine/transient-cells.ts`, per engine state) mark cells of the data or the
+behavior tree as a drawing, not the document: the focus's surroundings. Never a scene node; not in a checkpoint (a
+restore leaves them out; their feature draws them again), a session's data or behaviors level, or a step; a `view` run
+that changed only them changed nothing (the effect check, the conformance). Why: the focus is transient, and a drawing
+restored from an old checkpoint or saved in a session would outlive the focus it shows. The walk is one pass over the
+tree per checkpoint while tags are registered.
 
 ## Engine bridge
 
@@ -1437,8 +1449,17 @@ story step keeps the camera and a component instead).
   name first when it has one entry); an entity of 2000 entries or more is left out. Computed on the call, once per
   structure version: a list nobody opens costs nothing.
 - `focus.keep` makes the focus a component (its surroundings as an `around` target), a `commit`.
-- The surroundings' drawing is the view's: the engine's focus representation behavior writes into the data tree, so it
-  is not composed by the plugin.
+- **Surroundings** (`focus.behavior.surroundings`, category Focus, on in the default composition; the minimal has no
+  focus): the focused part and the residues around it drawn by the engine's focus representation behavior (v5's),
+  registered from a chunk of its own once on. The author (2026-11-26): "it should be a configurable optional behavior
+  again"; why: v5 drew the surroundings, and a host or a person who wants the focus without them switches it off. Its
+  params are v5's (the target's, the surroundings' and the interactions' representation groups, excludeTarget,
+  ignoreHydrogens and its variant, ignoreLight, material, clip, interior, animation), from the engine (plugin ›
+  Behaviors › Composed); the focus's options give the radius and the interactions (the engine's Interactions part
+  registered once asked for). The behavior is the switch and its params; the drawing follows them and the focus as the
+  feature's model keeping itself true (plugin › Behaviors › What is not a behavior), each change one engine update
+  counted by settle; off removes it. Its cells are transient (plugin › Engine › Transient cells); a restore draws the
+  focus again (a checkpoint level). `focus.keep` still makes a real component.
 
 ## Measurements
 

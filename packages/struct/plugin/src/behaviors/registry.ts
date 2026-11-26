@@ -681,6 +681,7 @@ export class BehaviorRegistry {
       id: b.id,
       label: b.label,
       ...(b.description ? { description: b.description } : {}),
+      category: b.category ?? e.owner,
       owner: e.owner,
       triggers: b.triggers,
       enabled: this.#enabled(e),
