@@ -22,8 +22,11 @@ granularity select with its instance option) and v5's toolbar (`packages/plugin/
 
 **Items**, a commit at each, a test each that fails on the parent:
 
-1. **A click on empty canvas** does what v5 does (in Select mode: clears the selection with its Restore toast; in
-   Interact mode: nothing, or v5's focus clear), never an error. Proof: plugin tests for both modes.
+1. **A click on empty canvas** does what v5 does, never an error: in Interact mode it resets the camera (v5's
+   `clickResetCameraOnEmpty`: a click on nothing resets the camera focus), in Select mode it clears the selection with
+   its Restore toast (v5 resets there on a right or mod click: keep that too); a **double click on nothing resets the
+   camera in both modes** (the author, 2026-11-26: "double click on empty space resets camera?"; today
+   `canvas.dblclick` runs `focus.set` with no target). The bindings table and interaction.md amended. Proof: plugin tests for both modes.
 2. **The hover and the selection follow the chosen level**: Chain highlights and selects the chain; every level in
    the menu (Atom … Structure, Operator) checked through the canvas host. Find why Chain highlights a residue (the
    hover's level, the remap onto the root, the level set only for `select`). Proof: tests per level.
