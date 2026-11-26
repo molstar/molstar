@@ -21,7 +21,6 @@ import { OverpaintStructureRepresentation3DFromBundle } from '@molstar/plugin/st
 import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/substance';
 import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
 import type { Cmd } from '../../commands/table.js';
-import { printAddress } from '../../selection/address.js';
 import type { ScriptExpression } from '../../selection/types.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
@@ -231,6 +230,8 @@ export class StructLayersModel {
   constructor(
     private readonly engine: PluginContext,
     private readonly scene: StructSceneModel,
+    /** The selection's, when composed: a layer's `where` as an address (the minimal plugin says its atom count). */
+    private readonly selection: () => SelectionParts | undefined = () => undefined,
   ) {}
 
   /** The stored layers of a structure now. */
@@ -255,7 +256,9 @@ export class StructLayersModel {
       return Object.defineProperty({ ...l, ref, structure, matches }, 'where', {
         enumerable: true,
         get: () =>
-          loci ? (printAddress(loci, WhereRanges) ?? `${StructureElement.Loci.size(loci)} atoms`) : 'nothing',
+          loci
+            ? (this.selection()?.addressOf(loci, WhereRanges) ?? `${StructureElement.Loci.size(loci)} atoms`)
+            : 'nothing',
       }) as StyleLayer;
     });
   }
@@ -310,11 +313,14 @@ export function layerReresolution(ctx: StructFeatureContext): (signal: AbortSign
   };
 }
 
-/** What the selection model gives a layer: each structure's part, and its atoms (`StructSelectionModel`). */
-interface SelectionParts {
+/**
+ * What the selection model gives a layer (`StructSelectionModel`, the default spec's: its code never in the minimal
+ * plugin): each structure's part as a layer's target, and atoms as a short address.
+ */
+export interface SelectionParts {
   readonly structures: ReadonlyState<readonly Ref[]>;
-  partTarget(ref: Ref): Target | undefined;
-  lociOf(ref: Ref): StructureElement.Loci | undefined;
+  layerTarget(ref: Ref, expressionOf: (part: Target) => ScriptExpression): Target | undefined;
+  addressOf(loci: StructureElement.Loci, maxRanges: number): string | undefined;
 }
 
 /**
@@ -336,13 +342,10 @@ function layerTarget(
     for (const ref of read.structures === undefined || read.structures === 'current'
       ? selection.structures.value
       : read.structures.filter((r) => selection.structures.value.includes(r))) {
-      const part = selection.partTarget(ref);
-      if (!part) continue;
-      const expression =
-        'bundle' in part.select
-          ? (StructureElement.Loci.toExpression(selection.lociOf(ref)!) as ScriptExpression)
-          : toExpression(compileTarget(ctx.engine, part.select, (x) => ctx.targets.compile(x)));
-      per.set(ref, { select: { expression } });
+      const part = selection.layerTarget(ref, (t) =>
+        toExpression(compileTarget(ctx.engine, t.select, (x) => ctx.targets.compile(x))),
+      );
+      if (part) per.set(ref, part);
     }
     if (per.size === 0) throw codedError('struct.selection.empty', 'Select something first');
     const structures = [...per.keys()];

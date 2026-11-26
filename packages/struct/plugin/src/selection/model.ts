@@ -20,7 +20,7 @@ import { printAddress } from './address.js';
 import { applyGranularity, bundleTarget } from './pick.js';
 import type { SelectionConfig } from './config.js';
 import { addCounts, countsOf, type LociResolution, type StructTargetReader } from './reader.js';
-import type { Counts, ElementBundle, Granularity, Ref, Target } from './types.js';
+import type { Counts, ElementBundle, Granularity, Ref, ScriptExpression, Target } from './types.js';
 
 export { applyGranularity, bundleTarget };
 
@@ -312,6 +312,25 @@ export class StructSelectionModel {
   partTarget(ref: Ref): Target | undefined {
     const loci = this.parts.value.get(ref);
     return loci ? this.#write(new Map([[ref, loci]])) : undefined;
+  }
+
+  /**
+   * A structure's part as a style layer's target (plugin › Themes › Layers): an expression, its address's when it reads
+   * back (`expressionOf`: the layer's compiler), else its atoms' (the engine's loci → expression).
+   */
+  layerTarget(ref: Ref, expressionOf: (part: Target) => ScriptExpression): Target | undefined {
+    const part = this.partTarget(ref);
+    if (!part) return undefined;
+    const expression =
+      'bundle' in part.select
+        ? (StructureElement.Loci.toExpression(this.lociOf(ref)!) as ScriptExpression)
+        : expressionOf(part);
+    return { select: { expression } };
+  }
+
+  /** Atoms as a short address (at most `maxRanges` ranges), else undefined: a layer's `where`. */
+  addressOf(loci: StructureElement.Loci, maxRanges: number): string | undefined {
+    return printAddress(loci, maxRanges);
   }
 
   #write = (parts: Parts): Target => {
