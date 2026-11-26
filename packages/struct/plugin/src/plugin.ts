@@ -272,7 +272,7 @@ export async function createStructPlugin(
         log.report({
           code: 'struct.plugin.clock-paused',
           severity: 'info',
-          message: 'The clock draws no frames (a hidden page): settle does not wait for them',
+          message: 'The clock draws no frames: settle does not wait for one',
           source: 'plugin',
         }),
       views: config.views,

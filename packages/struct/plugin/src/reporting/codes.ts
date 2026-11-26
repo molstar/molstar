@@ -147,7 +147,7 @@ export const PluginCodes = {
   },
   'struct.plugin.clock-paused': {
     class: 'issue',
-    message: 'The clock draws no frames (a hidden page): settle does not wait for them',
+    message: 'The clock draws no frames: settle does not wait for one',
     when: '`settle` with a frame asked for on a paused clock: told once per pause, the frame not waited for',
   },
 } as const satisfies Record<StructCode, CodeEntry>;
