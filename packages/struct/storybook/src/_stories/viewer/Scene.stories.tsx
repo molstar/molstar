@@ -27,6 +27,8 @@ interface SceneOptions {
   readonly loaded?: readonly FixtureName[];
   /** The kind of the node inspected at the start. */
   readonly picked?: 'representation' | 'component' | 'structure';
+  /** A target focused before Scene opens, its Focus row then picked (its options in the inspector). */
+  readonly focused?: string;
   readonly width?: string;
   readonly height?: string;
 }
@@ -80,6 +82,11 @@ function sceneStory(options: SceneOptions, notes: readonly string[]): StoryObj {
             await r.plugin.settle();
             host.querySelector(`[data-scene-key="${picked}"]`)?.closest<HTMLElement>('[role="treeitem"]')?.click();
           }
+          if (options.focused) {
+            await viewer.run('focus.set', { target: options.focused });
+            await r.plugin.settle();
+            host.querySelector('[data-scene-key="focus:current"]')?.closest<HTMLElement>('[role="treeitem"]')?.click();
+          }
         });
         return (
           <div style="display: grid; align-content: start;">
@@ -104,6 +111,15 @@ export const OneStructure = sceneStory({ loaded: ['1cbs_full.bcif'], picked: 're
   'check: the cartoon is the picked row (the selected state); the inspector: "Polymer" (its component) with "Representation" muted and the eye; the type strip under "Type Cartoon", the swatches under "Color Chain Id" (painted from the structure), opacity in % and size in ×; then the full form: Type, Color Theme, Size Theme, each with its params button.',
   'check: a type from the strip changes the representation in place, the focus stays on the strip (EC-38); a slider is one undo step at release.',
   'check: the "…" of a component: Focus, Rename (a field over the row: Enter keeps it), Remove; of the structure: Preset ›, Focus, Reset transform, Remove; Remove of the picked node closes the inspector (EC-37).',
+  ...common,
+]);
+
+/** A ligand focused: the Focus group with the focused row picked, its options in the inspector. */
+export const Focused = sceneStory({ loaded: ['1cbs_full.bcif'], focused: 'ligand' }, [
+  'check: the Focus group last, beside Measurements: the focused row first (its radius as facts, Keep this view and Unfocus on it), then REA and the polymer chains, each a click that focuses it.',
+  "check: the focused row is picked: the inspector's pinned header names the focus with Frame again, Keep this view and Unfocus; the form below: Surroundings (Å), Show Interactions, Dim Rest, Frame; a radius change refocuses with it.",
+  'check: Unfocus empties the focused row and the inspector; Keep this view adds a "Focus" component under Components.',
+  "gap: the focus's surroundings are not drawn: the engine's focus representation is composed nowhere (plugin › Focus), so v5's look options (target, surroundings, interactions representations, components, exclude target, hydrogens, light, material, clip, interior, animation) wait for that decision.",
   ...common,
 ]);
 

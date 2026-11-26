@@ -13,7 +13,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `layout.ts`        | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                     |
 | `views.tsx`        | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                               |
 | `views/home/`      | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                     |
-| `views/scene/`     | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-view.tsx` (Scene)                                                             |
+| `views/scene/`     | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                           |
 | `views/menu/`      | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                  |
 | `views/selection/` | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection) |
 | `stage.tsx`        | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                |
@@ -282,6 +282,25 @@ or all when none is picked. Component options (F-LOOK-1) is the look's params (`
 popover under the toolbar, read by `look.get` and again after any other run while open (an undo), each change one
 `look.set` with its key. Why `LookParams` is exported rather than `look.set` taking a group: a group param fills the
 keys left out with their defaults (the manager's `mergeArgs`), and `look.set` changes only the keys it is given.
+
+### Focus
+
+The Focus group (`scene-focus.ts`, with the focus feature), the last root group, beside Measurements:
+
+- **Present** while the current structures offer something to focus or something is focused. Its facts: what is focused,
+  else "nothing focused".
+- **The offers**: the current structures' ligands (by name, a MolScript residue-name query) and polymer chains (by
+  address), from the structures' facts; a click runs `focus.set` on it; the first few and Show all, as any long list.
+  Why these: the earlier viewer's focus menu offered the same (entities' chains, ligands).
+- **The focused row** first: named by the offer that focused it, else the target printed, else its residue count; its
+  facts the surroundings' radius. A click picks it (its options in the inspector) and frames the camera on it again
+  (`camera.frame` of the live focus); Keep this view (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its
+  menu with Frame again. Nothing focused any more unpicks it.
+- **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header; the focus's options as the one
+  form, from `focus.set`'s own params (surroundings in Å, showInteractions, dimRest, frame), each change a `focus.set`
+  of the same target with the other options kept.
+- The Selection panel's Focus section stays the action on the selection (Focus, Keep this view) and opens Scene for the
+  options.
 
 ### Inspector
 

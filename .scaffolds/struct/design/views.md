@@ -489,8 +489,13 @@ narrow).
 
 ### Focus and measurements
 
-Focus has no panel: the camera, Unfocus on the bar, Focus again… in the palette (F-FOCUS-1 to F-FOCUS-3). Focus is
-transient, so the bar offers **Keep this view** while focused (`focus.keep`): the focused residue and its surroundings
+Focus is a Scene group beside the measurements' (the author, 2026-11-26: "the focus should be part of the 'scene' ...
+to have a 'focus' category there"; it replaces "Focus has no panel"): while something can be focused, the group lists
+the current structures' ligands and polymer chains, each a `focus.set` (the earlier viewer's focus menu); the focused
+part is its first row (Frame again on a click, Keep this view, Unfocus), and picked, Scene's inspector holds the
+focus's options (radius, interactions, dimming, framing: `focus.set` of the same target). Unfocus is also on the bar,
+Focus again… in the palette (F-FOCUS-1 to F-FOCUS-3); the Selection panel's Focus section stays the action on the
+selection and says where the options are. Focus is transient, so the bar offers **Keep this view** while focused (`focus.keep`): the focused residue and its surroundings
 become a component with the focus look, a commit a session keeps (F-FOCUS-8; EC-186). Saving a session while focused
 says once that focus is not saved, with Keep this view as the action. Measurements are made with the Measure tool (Stage
 chrome, Tools) or from the selection's Measure section, and live in Scene (their group: eye, style, remove) (F-MEAS-1 to
