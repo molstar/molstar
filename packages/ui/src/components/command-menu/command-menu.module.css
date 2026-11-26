@@ -164,7 +164,7 @@
 .row {
   display: grid;
   /* The icon slot, the title (whole: never cut, styles §2), what trails at the end (a path, a count, a detail: it
-     yields and fades first), the key. */
+     yields first: cut with an ellipsis), the key. */
   grid-template-columns: var(--msui-icon-slot) minmax(max-content, 1fr) minmax(0, auto) auto;
   column-gap: var(--msui-icon-gap);
   align-items: center;
@@ -226,19 +226,18 @@
   color: var(--msui-text-muted);
 }
 
-/* Variable content (a path, a count, a reason): cut off, it fades (reset.css). */
+/* Variable content (a path, a count, a reason, a description): in its own cell, never past it (the label keeps its
+   width, `.row`'s columns), at the end while it fits, cut with an ellipsis when it does not; the whole text is its
+   title. Why not `justify-self: end`: a box at the end wider than its cell spills over the label from the left. */
 .rowMeta {
-  justify-self: end;
+  min-width: 0;
   overflow: hidden;
   text-align: end;
+  text-overflow: ellipsis;
   padding-inline-start: var(--msui-space-2);
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* What ends a row (a key, a group's chevron): quiet, clear of the meta. */

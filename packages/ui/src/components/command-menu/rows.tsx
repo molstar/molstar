@@ -90,7 +90,9 @@ export function GroupRow(props: OptionProps & { manager: CommandManager<any>; gr
         <Icon name={props.group.icon ?? 'list-tree'} />
       </span>
       <span class={classes.rowTitle}>{props.group.title}</span>
-      <span class={classes.rowMeta}>{path.join(' › ')}</span>
+      <span class={classes.rowMeta} title={path.join(' › ') || undefined}>
+        {path.join(' › ')}
+      </span>
       <span class={classes.rowEnd}>
         <Icon name="chevron-right" />
       </span>
@@ -115,7 +117,9 @@ export function ItemRow(props: OptionProps & { item: CommandMenuItem }) {
     >
       <span class={classes.rowSlot}>{item.icon ? <Icon name={item.icon} /> : null}</span>
       <span class={classes.rowTitle}>{item.label}</span>
-      <span class={classes.rowMeta}>{item.detail ?? ''}</span>
+      <span class={classes.rowMeta} title={item.detail || undefined}>
+        {item.detail ?? ''}
+      </span>
       <span />
     </div>
   ) as HTMLElement;
@@ -172,7 +176,9 @@ export function CommandRow(
         {titleText}
         {tail ? <span class={classes.tail}>{tail}</span> : null}
       </span>
-      <span class={classes.rowMeta}>{metaText}</span>
+      <span class={classes.rowMeta} title={meta || undefined}>
+        {metaText}
+      </span>
       {chord ? <Keys keys={chord} class={classes.rowEnd} /> : <span />}
     </div>
   ) as HTMLElement;
@@ -184,7 +190,9 @@ export function CommandRow(
     was = writeSelected(el, props.selected.value, was);
     if (counted) {
       const b = manager.browsing.value;
-      setText(metaText, (b?.id === c.id ? b.count : undefined) ?? meta);
+      const text = (b?.id === c.id ? b.count : undefined) ?? meta;
+      setText(metaText, text);
+      (metaText.parentElement as HTMLElement | null)?.setAttribute('title', text);
     }
   });
   // The query's marks in their own watch: the query is a frame state, the highlight a key's.

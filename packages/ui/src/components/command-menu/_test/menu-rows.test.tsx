@@ -7,10 +7,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CommandFormat } from '../../../commands/types.js';
 import { flush } from '../../../dom/index.js';
+import { classes } from '../_generated/command-menu.module.css.js';
 import { manager, mount } from './fixture.js';
 
 // The menu's rows (commands §5.1, §5.3): the second control, the explanation, a not-found line, a row's thumbnail and
@@ -119,6 +122,32 @@ describe('the list’s rows', () => {
     t.type('apply preset surface');
     const preset = t.options().find((r) => r.textContent?.includes('Surface'))!;
     expect(preset.textContent).toContain('A molecular surface');
+  });
+
+  it("a row's label keeps its width; its description stays in its own cell, cut with an ellipsis, whole in its title", () => {
+    const long = 'Cartoon by chain, ligands as sticks, waters hidden, the rest as a gaussian surface';
+    const m = manager([
+      { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
+    ]);
+    const t = mount({ manager: m });
+    const row = t.options().find((r) => r.textContent?.includes('Automatic'))!;
+    const [slot, title, meta] = [...row.children] as HTMLElement[];
+    expect(slot.className).toBe(classes.rowSlot);
+    expect(title.className).toBe(classes.rowTitle);
+    expect(meta.className).toBe(classes.rowMeta);
+    expect(meta.getAttribute('title')).toBe(long);
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/command-menu.module.css.ts'), 'utf8');
+    const rule = (name: string) => new RegExp(`^\\.${name} \\{([^}]*)\\}`, 'm').exec(css)?.[1] ?? '';
+    // the label's column is never narrower than the label; the meta's may shrink to nothing
+    expect(rule(classes.row)).toMatch(
+      /grid-template-columns: var\(--msui-icon-slot\) minmax\(max-content, 1fr\) minmax\(0, auto\)/,
+    );
+    const metaRule = rule(classes.rowMeta);
+    expect(metaRule).toMatch(/min-width: 0/);
+    expect(metaRule).toMatch(/text-overflow: ellipsis/);
+    expect(metaRule).toMatch(/overflow: hidden/);
+    // a box placed at its cell's end spills past the cell's start, over the label
+    expect(metaRule).not.toMatch(/justify-self: end/);
   });
 
   it('anchored under its button, the menu stays in its group: ⌫ on the empty input does not go up', () => {
