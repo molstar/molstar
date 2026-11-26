@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 import type { StructCommand } from '../commands/types.js';
 import { createStructPlugin } from '../plugin.js';
 import { featureWithOptions, type LazyStructExtension, type StructFeature } from '../spec.js';
-import { Core, DefaultStructPluginSpec, MinimalStructPluginSpec } from '../spec-default.js';
+import { Core, DefaultStructPluginSpec } from '../spec-default.js';
+import { MinimalStructPluginSpec } from '../spec-minimal.js';
 import { fixtureAssets, testStructPlugin } from '../testing.js';
 
 const feature = (id: string, extra: Partial<StructFeature> = {}): StructFeature => ({ id, title: id, ...extra });

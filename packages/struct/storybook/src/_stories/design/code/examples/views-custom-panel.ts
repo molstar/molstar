@@ -7,7 +7,8 @@
 // The the views design's "A custom panel in 50 lines": a host's panel against the public surface only (models as
 // `ReadonlyState`, one `Target` shape, typed results), with one default part mounted alone. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
-import { createStructPlugin, DefaultStructPluginSpec, type Target } from '@molstar/struct-plugin';
+import { createStructPlugin, type Target } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { type Ref } from '@molstar/struct-plugin/models/scene-types';
 import { domCanvasHost, domPorts, mountThemePicker } from '../api/index.js';
 

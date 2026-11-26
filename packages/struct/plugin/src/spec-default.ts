@@ -6,7 +6,7 @@
 
 // The default spec (plugin › Composition, Built-in features): every built-in feature, a module apart from the spec's
 // types and helpers (`spec.ts`) and the minimal spec (`spec-minimal.ts`), so a bundle that composes only the minimal
-// spec never reaches the optional features and their lazy chunks. `@molstar/struct-plugin` exports both.
+// spec never reaches the optional features and their lazy chunks. `@molstar/struct-plugin/default` exports it.
 
 import { Camera } from './features/camera/index.js';
 import { Canvas } from './features/canvas/index.js';
@@ -83,10 +83,20 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
   };
 }
 
-export { MinimalStructPluginSpec } from './spec-minimal.js';
-export { Core, Focus, Hover, Keys, Measurement, QueryLanguages, Security, Selection, Settings };
-export { Audio, DataLoads, Mvs, Trajectory };
-export { Sequence };
+// what `@molstar/struct-plugin/default` (`default.ts`) re-exports
+export { Audio, Camera, Canvas, Component, Core, Data, DataLoads, Export, Focus, Hover, Keys, Look, Measurement, Mvs };
+export {
+  QueryLanguages,
+  Representation,
+  Scene,
+  Security,
+  Selection,
+  Sequence,
+  Session,
+  Settings,
+  Snapshots,
+  Structure,
+};
 // Move is opt-in (F-MOVE-1): a host adds it beside Shape
 export { Clipping, Move, Shape, StateTree, Superposition };
-export { Particles, Volume };
+export { Particles, Trajectory, Volume };

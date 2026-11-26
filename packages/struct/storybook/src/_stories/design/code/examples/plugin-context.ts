@@ -9,11 +9,11 @@
 
 import {
   createStructPlugin,
-  DefaultStructPluginSpec,
   MinimalStructPluginSpec,
   type StructCommand,
   type StructExtension,
 } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { domCanvasHost } from '../api/index.js';
 
 type PluginRegistryEntry = NonNullable<NonNullable<StructExtension['engine']>['registry']>[number];

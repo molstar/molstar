@@ -5,8 +5,8 @@
  */
 
 // The minimal spec in a module of its own (plugin › Composition, Built-in features): it imports only the minimal
-// features, so a bundle that composes it (`@molstar/struct-plugin/spec-minimal`) never reaches the default spec's
-// optional features and their lazy chunks. `@molstar/struct-plugin` exports it too.
+// features, so a bundle that composes it (`@molstar/struct-plugin`, the root) never reaches the default spec's
+// optional features and their lazy chunks.
 
 import { Camera } from './features/camera/index.js';
 import { Canvas } from './features/canvas/index.js';

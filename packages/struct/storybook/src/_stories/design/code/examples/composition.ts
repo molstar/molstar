@@ -16,7 +16,6 @@ import {
   Core,
   createStructPlugin,
   DefaultStructPluginConfig,
-  DefaultStructPluginSpec,
   type LazyStructExtension,
   lazy,
   MinimalStructPluginSpec,
@@ -26,6 +25,7 @@ import {
   type StructPluginConfigPatch,
   type StructPluginSpec,
 } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { Security, Settings } from '@molstar/struct-plugin/spec-default';
 import { Session } from '@molstar/struct-plugin/session/index';
 import { fixtureAssets } from '@molstar/struct-plugin/testing';

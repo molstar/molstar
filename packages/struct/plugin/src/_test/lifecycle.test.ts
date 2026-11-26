@@ -9,7 +9,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CommandRunner } from '../commands/runner.js';
 import { createStructPlugin } from '../plugin.js';
 import type { StructFeature } from '../spec.js';
-import { DefaultStructPluginSpec, MinimalStructPluginSpec } from '../spec-default.js';
+import { DefaultStructPluginSpec } from '../spec-default.js';
+import { MinimalStructPluginSpec } from '../spec-minimal.js';
 import { fixtureAssets, testStructPlugin } from '../testing.js';
 import { groupLabels, testFeature } from './fixture.js';
 

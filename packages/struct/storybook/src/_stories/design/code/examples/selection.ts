@@ -7,13 +7,8 @@
 // The the selection design's code mocks: text and data as one target, a named selection, an event's target passed back,
 // Loci from the `loci` entry. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
-import {
-  type StructPlugin,
-  type StructPluginSpec,
-  type Target,
-  MinimalStructPluginSpec,
-  QueryLanguages,
-} from '@molstar/struct-plugin';
+import { type StructPlugin, type StructPluginSpec, type Target, MinimalStructPluginSpec } from '@molstar/struct-plugin';
+import { QueryLanguages } from '@molstar/struct-plugin/default';
 import { toLoci } from '../api/index.js';
 
 export async function exampleSelection(plugin: StructPlugin) {

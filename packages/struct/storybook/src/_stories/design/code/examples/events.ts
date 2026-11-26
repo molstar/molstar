@@ -8,7 +8,8 @@
 // another view synced through states. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
 import { filter } from '@molstar/core/reactive';
-import { createStructPlugin, DefaultStructPluginSpec, type StructPlugin, type Target } from '@molstar/struct-plugin';
+import { createStructPlugin, type StructPlugin, type Target } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 
 declare const myTooltip: { show(text: string, at?: readonly [number, number]): void };
 declare const myPanel: { open(target: Target): void };

@@ -10,10 +10,10 @@
 import {
   type StructPluginSpec,
   createStructPlugin,
-  DefaultStructPluginSpec,
   type StructExtension,
   type StructPlugin,
 } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { type SessionKind, type V5Translator } from '@molstar/struct-plugin/session/types';
 import { type LinkCommand } from '@molstar/struct-plugin/features/snapshots/index';
 import { sessionCodecs, translateV5 } from '@molstar/struct-plugin/session/io';

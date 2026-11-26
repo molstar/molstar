@@ -21,12 +21,12 @@ import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
 import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
 import {
   createStructPlugin,
-  DefaultStructPluginSpec,
   type StructPlugin,
   type StructPluginConfigPatch,
   type StructPluginSpec,
   type StructView,
 } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import type { CanvasHost } from '@molstar/struct-plugin/engine/canvas-host';
 import { readLink } from '@molstar/struct-plugin/features/snapshots/index';
 import type { AssetManagerProvider, StructClock, StructMediaPort } from '@molstar/struct-plugin/engine/ports';
