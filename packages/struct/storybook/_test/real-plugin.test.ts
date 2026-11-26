@@ -222,7 +222,8 @@ describe("the stories' read policy", () => {
     expect(r.message).toMatch(/Focused/);
     await plugin.settle();
     const tree = await plugin.commands.run('state.get', {});
-    const nodes = (tree.ok ? (tree.value as { nodes: { tags: string[]; label: string }[] }).nodes : []) ?? [];
+    const nodes =
+      (tree.ok ? (tree.value as { nodes: readonly { tags: readonly string[]; label: string }[] }).nodes : []) ?? [];
     const tags = nodes.flatMap((n) => n.tags);
     expect(tags).toEqual(expect.arrayContaining(['structure-focus-target-repr', 'structure-focus-surr-repr']));
     expect(nodes.some((n) => n.label.includes('[Focus] Surroundings (5 Å)'))).toBe(true);
