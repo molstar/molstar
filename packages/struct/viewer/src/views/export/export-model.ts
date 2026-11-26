@@ -398,7 +398,7 @@ export class ExportFilesModel {
       { name: this.uploadName.value, description: this.uploadDescription.value },
       { origin: 'person' },
     );
-    return r.ok ? 'Uploaded the state' : r.message;
+    return r.ok ? `Uploaded the state: ${(r.value as { url: string }).url}` : r.message;
   }
 
   async exportModels() {

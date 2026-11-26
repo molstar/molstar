@@ -865,6 +865,11 @@ export const CanvasCodes = {
     message: 'No state server is set (config.session.stateServer)',
     when: '`session.upload` with no server set',
   },
+  'struct.session.insecure-server': {
+    class: 'blocked',
+    message: 'The state server is not https',
+    when: '`session.upload` with a server not on https (a state is never sent in the clear)',
+  },
   'struct.session.upload-failed': {
     class: 'failed',
     message: 'The state server answered {status}',

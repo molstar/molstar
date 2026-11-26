@@ -1043,6 +1043,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.export.skipped`                  | issue     | Left out {label}: {reason}                                              | `export.models` with a multi-model or coarse structure (left out, as v5 did)                                                   |
 | `struct.export.nothing`                  | failed    | Nothing could be exported: {reasons}                                    | `export.models` with every structure left out                                                                                  |
 | `struct.session.no-server`               | blocked   | No state server is set (config.session.stateServer)                     | `session.upload` with no server set                                                                                            |
+| `struct.session.insecure-server`         | blocked   | The state server is not https                                           | `session.upload` with a server not on https (a state is never sent in the clear)                                               |
 | `struct.session.upload-failed`           | failed    | The state server answered {status}                                      | `session.upload` refused by the server, or its state not saved                                                                 |
 | `struct.session.not-json`                | invalid   | This state is binary (a large column): save it as a file instead        | `session.upload` of a state written as MessagePack (`config.session.encoding`)                                                 |
 | `struct.binding.missing-command`         | issue     | Pointer bindings skipped, their commands not composed: {bindings}       | a host's or a person's pointer bindings naming commands the composition lacks: one issue, again when the set changes (EC-390)  |
@@ -2020,9 +2021,13 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   ones left out with a warning; `selection` the selected atoms, a structure with none left out; greyed with nothing
   loaded (EC-6), refused with nothing selected); `session.upload { name?, description? }` is v5's remote states' Upload:
   `session.save`'s tree, joined to its run by a group (a lane run composing another), posted as JSON to
-  `<config.session.stateServer>/set?name=…&description=…`; blocked without a server (none by default), refused for a
-  binary state. Both outputs: no step. The work is a chunk. Geometry (glTF, STL, OBJ: v5's geo-export) is not here: its
-  exporters are the geo-export extension's, which the plugin does not depend on (TODO).
+  `<config.session.stateServer>/set?name=…&description=…` through the engine's asset manager judged in the run's own
+  scope (an output runs beside the lane: the read policy's hosts, private network and bounds), without credentials, with
+  the run's signal; it returns the state's own link `{ url: <server>/get/<id>, id }` (the id in the answer, else the
+  newest entry of that name in `<server>/list`: v5's server answers nothing); blocked without a server (none by default)
+  or with one not on https (a state is never sent in the clear, no mixed content), refused for a binary state. Both
+  outputs: no step. The work is a chunk. Geometry (glTF, STL, OBJ: v5's geo-export) is not here: its exporters are the
+  geo-export extension's, which the plugin does not depend on (TODO).
 
 ### Headless
 
