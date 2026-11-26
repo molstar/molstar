@@ -16,7 +16,7 @@ import { checkArgs } from '@molstar/ui/commands/validate';
 import type { CheckpointLevel } from '../../commands/checkpoint.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
-import { Changed, cellOf, sameValue, Unchanged } from '../../models/scene-edit.js';
+import { Changed, cellOf, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 
@@ -54,7 +54,8 @@ export const LookParams = {
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
-    'look.set': Cmd<{ values: Partial<LookValues> }>;
+    /** `reset`: the representations' own values of those keys go too (v5's quick styles). */
+    'look.set': Cmd<{ values: Partial<LookValues>; reset?: readonly LookKey[] }>;
     'look.reset': Cmd<Record<never, never>>;
     'look.get': Cmd<Record<never, never>, LookValues>;
   }
@@ -111,19 +112,22 @@ export function lookOverrides(engine: PluginContext, representation: Ref): reado
   return (Object.keys(Names) as LookKey[]).filter((k) => (keys as readonly string[]).includes(Names[k]));
 }
 
+/** The look's names as the engine's option keys. */
+export const LookOptionNames: Readonly<Record<LookKey, string>> = Names;
+
 export function lookCommands(engine: PluginContext, initial: Options): StructCommand[] {
-  const apply = async (next: Options, what: string) => {
-    if (sameValue(next, manager(engine).state.options)) return Unchanged(`The look already has ${what}`);
-    await manager(engine).setOptions(next);
+  const apply = async (next: Options, what: string, reset?: readonly LookKey[], owned = false) => {
+    if (!owned && sameValue(next, manager(engine).state.options)) return Unchanged(`The look already has ${what}`);
+    await manager(engine).setOptions(next, reset ? { reset: reset.map((k) => Names[k]) as never } : undefined);
     return Changed(`Set the look's ${what}`);
   };
 
-  const set: StructCommand<{ values: Partial<LookValues> }> = {
+  const set: StructCommand<{ values: Partial<LookValues>; reset?: readonly LookKey[] }> = {
     id: 'look.set',
     title: 'Set the look',
     category: 'Look',
     effect: 'commit',
-    params: () => ({ values: PD.Value<Partial<LookValues>>({}) }),
+    params: () => ({ values: PD.Value<Partial<LookValues>>({}), reset: optional(PD.Value<readonly LookKey[]>([])) }),
     async run(args) {
       const problem = checkArgs(LookParams, args.values ?? {});
       if (problem) {
@@ -133,7 +137,10 @@ export function lookCommands(engine: PluginContext, initial: Options): StructCom
         });
       }
       const keys = Object.keys(args.values);
-      return apply({ ...manager(engine).state.options, ...toOptions(args.values) }, keys.join(', ') || 'nothing new');
+      // a reset is asked for when a representation has its own value of a key (the caller knows: a quick style)
+      const owned = !!args.reset?.length;
+      const next = { ...manager(engine).state.options, ...toOptions(args.values) };
+      return apply(next, keys.join(', ') || 'nothing new', args.reset, owned);
     },
   };
 

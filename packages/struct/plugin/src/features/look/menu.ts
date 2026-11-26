@@ -26,7 +26,7 @@ import type { PresetInfo } from './presets-model.js';
 import { type ThemeLegend, themeLegends } from './legends.js';
 import { type PresetPreview, PresetPreviewModel, shownComponents } from './preview.js';
 import { LayerValueEntries } from './layers.js';
-import { failed, QuickStyles, styleCommands } from './styles.js';
+import { failed, LastStyle, QuickStyles, styleCommands } from './styles.js';
 import { uncertaintyEntries } from './wiggle.js';
 import { type PaintedLook, type PaintedPart, PresetLooks, thumbnailOf } from './thumbnails.js';
 
@@ -171,6 +171,9 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
         preview.hide();
         const r = await ctx.commands.run('structure.apply-preset', args(a), { signal });
         failed(r);
+        // v5's quick styles: the style applied before is applied again (a preset brings its own light)
+        const style = LastStyle.get(ctx.config);
+        if (style) failed(await ctx.commands.run('structure.apply-style', { style }, { signal }));
         return { message: r.message ?? `Applied ${info.title}`, changed: true };
       },
     };

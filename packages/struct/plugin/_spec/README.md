@@ -2398,7 +2398,9 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
 - **Quick styles** (`structure.apply-style { style }`, one step; rows `structure.apply-style.<id>` with thumbnails):
   `default` (lit; the engine's occlusion, shadow and outline: v5's Default), `illustrative` (light ignored, outline and
   occlusion on with v5's params unless on already, shadow off: v5's Illustrative), `stylized` (lit, outline and
-  occlusion). Each is the look's `ignoreLight` (`look.set`) and the canvas's effects (`canvas.set`) in one group.
+  occlusion). Each is the look's `ignoreLight` (`look.set` with `reset: ['ignoreLight']`: a representation's own value
+  goes too, v5's) and the canvas's effects (`canvas.set`) in one group; unchanged only while nothing differs and no
+  representation has its own light. A preset row applies the style applied last again after it, as v5's quick styles.
 - **Wiggle** (`representation.wiggle { target?, mode, scale? }`, one step; v5's Procedural Animation), on the target's
   structures only (each its own layer, the old wiggle layers removed from those structures alone): `dynamics` sets the
   look's animation (speed 7, amplitude 1, frequency 0.2) and removes the wiggle layers; `uncertainty` sets the
@@ -2440,11 +2442,11 @@ returned missing and left to the engine's default, the others still register. Wh
 ### Look
 
 The look's defaults (F-LOOK-1: hydrogens, quality, ignore light, material, solid surface, interior, animation, clip,
-interactions) are the engine's component options, so the engine's presets read them too. `look.set({ values })` changes
-them (checked against their params, `struct.look.bad-value`): a representation on the old default follows, one with its
-own value keeps it. An override is read from the representation's params (`looks.overrides(ref)`, F-LOOK-2), never
-stored apart. The options are a checkpoint level (`look`): undo restores them. `look.reset` returns to the options at
-creation; `look.get` reads them.
+interactions) are the engine's component options, so the engine's presets read them too. `look.set({ values, reset? })`
+changes them (checked against their params, `struct.look.bad-value`): a representation on the old default follows, one
+with its own value keeps it, unless `reset` names the key (its own value goes too). An override is read from the
+representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart. The options are a checkpoint level
+(`look`): undo restores them. `look.reset` returns to the options at creation; `look.get` reads them.
 
 ### Layers
 

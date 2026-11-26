@@ -181,6 +181,31 @@ describe('quick styles (v5’s Default, Illustrative) and Stylized', () => {
   });
 });
 
+describe('quick styles as v5’s', () => {
+  const reprParams = (ref: string) =>
+    p.engine.state.data.cells.get(ref)!.transform.params as { type: { params: { ignoreLight?: boolean } } };
+
+  it('Default resets a representation’s own ignoreLight (v5’s reset); again, unchanged', async () => {
+    await p.run('representation.update', { ref: one.cartoon, path: 'type.params.ignoreLight', value: true });
+    expect(reprParams(one.cartoon).type.params.ignoreLight).toBe(true);
+    await p.run('structure.apply-style', { style: 'default' });
+    expect(reprParams(one.cartoon).type.params.ignoreLight).toBe(false);
+    expect((await p.run('structure.apply-style', { style: 'default' })).changed).toBe(false);
+    await p.run('history.undo');
+    await p.run('history.undo');
+  });
+
+  it('a preset row applies the style applied before again (v5’s quick styles)', async () => {
+    await p.run('structure.apply-style', { style: 'illustrative' });
+    await p.run('canvas.set', { look: { outline: { on: false } } });
+    expect(p.models.canvas.look().value.outline.on).toBe(false);
+    await p.run('structure.apply-preset.polymer-cartoon');
+    expect(p.models.canvas.look().value.outline.on).toBe(true);
+    await p.run('structure.apply-style', { style: 'default' });
+    for (let i = 0; i < 5; i++) await p.run('history.undo');
+  });
+});
+
 describe('wiggle (v5’s Dynamics, Uncertainty, Clear)', () => {
   const wiggleLayers = () => p.models.looks.layers(one.structure).value.filter((l) => l.kind === 'wiggle');
   const animation = async () =>
