@@ -502,8 +502,8 @@ export async function exampleBehaviors() {
 }
 ```
 
-Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/composition.ts`, with
-the declarations in `code/api/behaviors.ts`.
+Compiled in the storybook package's `packages/struct/storybook/src/_stories/design/code/examples/composition.ts`, against
+`@molstar/struct-plugin` (its `behaviors/types` subpath).
 
 ### Lazy features and extensions
 

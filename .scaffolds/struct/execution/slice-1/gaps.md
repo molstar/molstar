@@ -46,3 +46,13 @@ its recommendation. The author answers "as recommended, except …".
   invented settings areas. So `support/fake-plugin.ts` stays (MOCKS2's item 3 not done) and GATE 3 plays the swapped
   mocks on the real plugin, the rest on the fake. **Recommended**: accept; each missing command a slice-2 row or the
   mock retired with slice-2's viewer (the mocks are slice-2's to retire).
+- **G-11 The package's root exports less than a host needs** (EXAMPLES, 2026-11-26). Compiled against
+  `@molstar/struct-plugin`, the examples reach `Ref`, `SceneKind`, `SessionKind`, `V5Translator`, `StructBehavior`,
+  `Bindings`, `BehaviorParams`, `AssetManagerProvider`, `component`, `repr`, `StructPreset` and the features only
+  through deep `./*` subpaths (`features/*/index`, `behaviors/types`, `session/types`, `look/presets`); the stock formats
+  and presets as values, the `loci` entry and `PluginRegistryEntry` are missing. Shapes differ from the mocks:
+  `Structure.with` does not exist (presets through `Look.with`), `Data.with`'s `formats` are registry entries and it has
+  no `sources`, `Representation.with({ types })` takes entries, `repr()`'s `carbon` is `colorParams.carbon`, the
+  registrar has no `mvsExtension`. **Recommended**: slice-2's first lane: the root's public surface (names a host
+  writes, NAMES-style), the stock values and `loci`, then the examples import the root only; the shapes amended in the
+  designs as built.
