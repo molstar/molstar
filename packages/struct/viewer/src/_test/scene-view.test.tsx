@@ -148,7 +148,8 @@ describe('Scene', () => {
     const label = plugin.models.scene.get(repr.id)!.label;
     await click(rows().find((x) => Number(x.getAttribute('aria-level')) >= 3 && rowText(x).startsWith(label))!);
     // the view's own state: nothing ran but the read of the node's params
-    expect(ran.filter((x) => x.id.startsWith('scene.')).map((x) => x.id)).toEqual(['scene.read-node']);
+    // (a read again, when an earlier file's engine update lands meanwhile, is still a read)
+    expect([...new Set(ran.filter((x) => x.id.startsWith('scene.')).map((x) => x.id))]).toEqual(['scene.read-node']);
     expect(rows().find((x) => x.getAttribute('aria-selected') === 'true')).toBeDefined();
     const text = inspector().textContent!;
     expect(text).toContain('Representation');
@@ -504,5 +505,59 @@ describe('Scene', () => {
     } finally {
       DomProbe.on = undefined;
     }
+  });
+
+  it('F-FOCUS: the Focus group: opened, an entry focuses, the focused row with Keep this view and Unfocus, its options in the inspector', async () => {
+    await open();
+    const focusKey = (k: string) =>
+      scene().querySelector(`[data-scene-key="${k}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
+    // closed until opened: its entries read then
+    expect(rows().some((r) => rowText(r).startsWith('RETINOIC ACID'))).toBe(false);
+    await click(row(/^Focus/).querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    const rea = rows().find((r) => rowText(r).startsWith('RETINOIC ACID: REA'))!;
+    await click(rea);
+    expect(ran.filter((x) => x.id === 'focus.set').at(-1)).toBeDefined();
+    const focused = focusKey('focus:current');
+    expect(focused).toBeDefined();
+    expect(rowText(focused)).toMatch(/^RETINOIC ACID: REA/);
+    expect(button(focused, 'Keep this view')).toBeDefined();
+    expect(button(focused, 'Unfocus')).toBeDefined();
+    // picked: its options in the inspector, the radius among them
+    await click(focused);
+    expect(inspector().textContent).toContain('Surroundings');
+    const label = [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].find(
+      (e) => e.textContent === 'Surroundings',
+    )!;
+    const input = inspector().querySelector<HTMLInputElement>(`input[type="text"][aria-labelledby~="${label.id}"]`)!;
+    input.value = '9';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    flush();
+    await settle();
+    expect(plugin.models.focus.current.value?.options.surroundings).toBe(9);
+    // the surroundings' drawing: on with its params; off said, Turn on through the generic behavior command
+    const surroundings = () => inspector().querySelector<HTMLElement>('[data-focus-surroundings]')!;
+    // the switch is the section's first row, on or off
+    const first = () => surroundings().querySelector<HTMLElement>('[role="listitem"], .msui-row')!;
+    expect(first().textContent).toContain('drawn');
+    expect(button(first(), 'Turn off')).toBeDefined();
+    await settle();
+    expect(surroundings().textContent).toContain('Ignore Light');
+    await click(button(first(), 'Turn off'));
+    expect(first().textContent).toContain('off: not drawn');
+    expect(surroundings().textContent).not.toContain('Ignore Light');
+    await click(button(first(), 'Turn on'));
+    expect(ran.filter((x) => x.id === 'behavior.set-enabled').map((x) => (x.args as { on: boolean }).on)).toEqual([
+      false,
+      true,
+    ]);
+    expect(button(first(), 'Turn off')).toBeDefined();
+    // the person's layer forgotten: the next test starts from the composition's
+    await plugin.commands.run('behavior.reset', { id: 'focus.behavior.surroundings' });
+    await settle();
+    await click(button(focusKey('focus:current'), 'Unfocus'));
+    expect(plugin.models.focus.current.value).toBeUndefined();
+    expect(focusKey('focus:current')).toBeFalsy();
+    expect(inspector().textContent).toContain('Pick a row to see it here.');
   });
 });

@@ -6,7 +6,7 @@
 
 // Scene's tree as data (viewer › Scene › Tree), headless: the rows of `plugin.models.scene` flattened by what is open
 // (each structure with its trajectory row, Entities (lazy), Sequence, Components with their representations, Other;
-// then Volumes, Particles, Shapes, Measurements), the first few of a long list and "Show all (N)", a Loading row in a
+// then Volumes, Particles, Shapes, Measurements, Focus), the first few of a long list and "Show all (N)", a Loading row in a
 // lazy group, the search's matches; each row's label, facts, eye, own-look dot and menu, every action a command run as
 // the person's. The view draws it (`scene-view.tsx`).
 
@@ -21,15 +21,16 @@ import {
   sceneDisplayLabels,
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
+import { FocusKey, type FocusOffer, hasFocus, SceneFocus } from './scene-focus.js';
 
 /** The groups under a structure, in their order. */
 export type SceneGroup = 'trajectory' | 'entities' | 'sequence' | 'components' | 'other';
 /** The root sections after the structures, in their order. */
-export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements';
+export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' | 'focus';
 
 /** One row of the flat list the tree draws: kept by key, so a row keeps its element (its parts follow the plugin). */
 export interface SceneRow {
-  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading';
+  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus';
   readonly key: string;
   readonly level: number;
   /** It opens (it has children, or may: a lazy group). */
@@ -44,6 +45,9 @@ export interface SceneRow {
   /** Show all: the list's key and its length. */
   readonly list?: string;
   readonly count?: number;
+  /** A Focus row (viewer › Scene › Focus): what is focused, a recent focus, what can be focused. */
+  readonly focus?: 'current' | 'recent' | 'offer';
+  readonly offer?: FocusOffer;
 }
 
 export interface SceneTreeHost {
@@ -68,9 +72,10 @@ export const GroupLabels: Readonly<Record<SceneGroup, string>> = {
   components: 'Components',
   other: 'Other',
 };
-export const SectionLabels: Readonly<Record<SceneSection, string>> = Object.fromEntries(
-  Sections.map(([s, label]) => [s, label]),
-) as Record<SceneSection, string>;
+export const SectionLabels: Readonly<Record<SceneSection, string>> = {
+  ...(Object.fromEntries(Sections.map(([s, label]) => [s, label])) as Record<SceneSection, string>),
+  focus: 'Focus',
+};
 
 const GroupIcons: Readonly<Record<string, string>> = {
   trajectory: 'trajectory',
@@ -82,6 +87,7 @@ const GroupIcons: Readonly<Record<string, string>> = {
   particles: 'hexagon',
   shapes: 'shapes',
   measurements: 'ruler',
+  focus: 'focus',
 };
 
 /** A node's kind icon (a representation's by its type, read from its label: the engine names it by its type). */
@@ -114,13 +120,17 @@ export function nodeIcon(n: SceneNode | undefined): string {
 
 /** Rows open until the person closes them: a structure, its Components, each component, a section. */
 const OpenByDefault = (r: SceneRow) =>
-  r.type === 'section' ||
+  (r.type === 'section' && r.section !== 'focus') ||
   (r.type === 'group' && r.group === 'components') ||
   (r.type === 'node' && r.level === 0) ||
   (r.type === 'node' && r.kind === 'component');
 
 const sameRow = (a: SceneRow, b: SceneRow) =>
-  a.type === b.type && a.level === b.level && a.expandable === b.expandable && a.count === b.count;
+  a.type === b.type &&
+  a.level === b.level &&
+  a.expandable === b.expandable &&
+  a.count === b.count &&
+  a.offer?.key === b.offer?.key;
 
 const count = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
@@ -165,9 +175,12 @@ export class SceneTreeModel {
   #stopPicked?: () => void;
   /** Nothing loaded, or a search with no match: the view's empty states. */
   readonly empty: ReadonlyState<'nothing' | 'no-match' | undefined>;
+  /** The focus, with the focus feature (viewer › Scene › Focus). */
+  readonly focus: SceneFocus | undefined;
 
   constructor(private readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
+    this.focus = hasFocus(host.plugin) ? new SceneFocus(host) : undefined;
     this.picked = this.#picked.asReadonly;
     this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
       roots.length === 0 ? 'nothing' : rows.length === 0 && q.trim() ? 'no-match' : undefined,
@@ -215,7 +228,9 @@ export class SceneTreeModel {
   }
 
   isOpen(row: SceneRow): boolean {
-    return this.#open.get(row.key) ?? OpenByDefault(row);
+    // Focus opens by itself while something is focused (closed, its entries are not read)
+    const focused = row.section === 'focus' && !!this.focus?.current.value;
+    return this.#open.get(row.key) ?? (focused || OpenByDefault(row));
   }
 
   /** The rows again, now (the view and the tests call it after a change they made). */
@@ -296,6 +311,12 @@ export class SceneTreeModel {
           list(key, members, 1, (m) => node(m, 1));
         }
       }
+      this.focus?.rows({
+        row,
+        watch: (s) => this.#watch(s),
+        limit: (list) => (this.#showAll.has(list) ? Number.POSITIVE_INFINITY : this.#showAllAfter),
+        facts: (s) => this.#facts(s),
+      });
     }
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
@@ -370,10 +391,16 @@ export class SceneTreeModel {
     this.search('');
   }
 
-  /** A click on a row: its node is picked (the inspector shows it); Show all shows the rest. */
-  pick(row: SceneRow) {
+  /** A click on a row: its node is picked (the inspector shows it); Show all shows the rest; `add`: Shift held. */
+  pick(row: SceneRow, add = false) {
     if (row.type === 'show-all') this.showAll(row.list!);
     else if (row.type === 'node') this.pickNode(row.id!);
+    else if (row.type === 'focus' && row.focus !== 'current') void this.focus?.pick(row, add);
+    else if (row.type === 'focus') {
+      // the focused row: its options in the inspector, the camera to it again
+      this.pickNode(FocusKey);
+      void this.focus?.frame();
+    }
   }
 
   /** Picks a node by id (`undefined`: none); it is unpicked when it goes (EC-37). */
@@ -381,6 +408,16 @@ export class SceneTreeModel {
     if (id === this.#picked.value) return;
     this.#stopPicked?.();
     this.#stopPicked = undefined;
+    if (id === FocusKey) {
+      const current = this.focus?.current;
+      if (!current?.value) return;
+      this.#picked.set(id);
+      // unpicked when nothing is focused any more (EC-37's rule for the Focus row)
+      this.#stopPicked = listen(current, () => {
+        if (!current.value) this.pickNode(undefined);
+      });
+      return;
+    }
     if (id !== undefined && !this.#get(id)) id = undefined;
     this.#picked.set(id);
     if (id === undefined) return;
@@ -477,6 +514,7 @@ export class SceneTreeModel {
 
   /** The label as the row shows it: same names told apart (EC-32, EC-33). */
   label(row: SceneRow): ReadonlyState<string> {
+    if (row.type === 'focus') return this.focus!.label(row);
     if (row.type === 'group') return new State(GroupLabels[row.group!]);
     if (row.type === 'section') return new State(SectionLabels[row.section!]);
     if (row.type === 'show-all') return new State(`Show all (${count(row.count!)})`);
@@ -487,6 +525,7 @@ export class SceneTreeModel {
 
   /** The facts on the label's line (B6): a structure's counts, a group's size, a node's state. */
   facts(row: SceneRow): ReadonlyState<string> {
+    if (row.type === 'focus' || (row.type === 'section' && row.section === 'focus')) return this.focus!.facts(row);
     if (row.type === 'section') return new State(count(row.count!));
     if (row.type === 'group' && row.group === 'trajectory') {
       return derive(this.factsOf(row.structure!), (f) => (f === 'pending' ? '' : plural(f.models, 'model')));
@@ -560,6 +599,7 @@ export class SceneTreeModel {
 
   /** The row's kind icon, following its node (a representation's type: its label after a type change). */
   icon(row: SceneRow): ReadonlyState<string> {
+    if (row.type === 'focus') return new State(this.focus!.icon(row));
     if (row.type !== 'node') return new State(GroupIcons[row.group ?? row.section ?? ''] ?? 'box');
     return derive(this.node(row.id!), nodeIcon);
   }
@@ -568,6 +608,7 @@ export class SceneTreeModel {
 
   /** Whether the row has a "…" menu: by its kind, without making the menu (a 2,000-row list draws it per row). */
   hasMenu(row: SceneRow): boolean {
+    if (row.type === 'focus') return true;
     if (row.type !== 'node') return false;
     switch (row.kind) {
       case 'structure':
@@ -588,6 +629,7 @@ export class SceneTreeModel {
 
   /** The row's "…" menu: each item runs its command (the structure menu: views' Scene). */
   menu(row: SceneRow): ContextMenuItem[] {
+    if (row.type === 'focus') return this.focus?.menu(row) ?? [];
     if (row.type !== 'node') return [];
     const n = this.#get(row.id!);
     if (!n) return [];
@@ -748,6 +790,7 @@ export class SceneTreeModel {
 
   dispose() {
     this.#disposed = true;
+    this.focus?.dispose();
     this.#stopPicked?.();
     for (const stop of this.#watched.values()) stop();
     this.#watched.clear();

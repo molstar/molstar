@@ -206,6 +206,9 @@ export async function probes(plugin: StructPlugin) {
   const kept = await plugin.api.focus.keep();
   if (kept.ok) void kept.value?.ref;
   void plugin.models.focus.history.value.length;
+  const entries = await plugin.api.focus.entries();
+  if (entries.ok) void entries.value?.[0]?.entries[0]?.target.select;
+  await plugin.api.focus.set({ target: 'ligand', add: true });
 
   // A group's scope runs typed too.
   await plugin.commands.group('Two', async ({ run }) => {
@@ -254,6 +257,12 @@ export async function probes(plugin: StructPlugin) {
   void audioState;
   void (plugin.models.audio.time.value + plugin.models.audio.duration.value);
   await plugin.behaviors.setEnabled('audio.behavior.stop-on-step', true);
+  // Settings reaches every behavior generically: its category, its params' definitions, on/off
+  void plugin.behaviors.list()[0]?.category.length;
+  void plugin.behaviors.params('focus.behavior.surroundings');
+  const defs = await plugin.api.behavior.params({ id: 'focus.behavior.surroundings' });
+  if (defs.ok) void defs.value;
+  await plugin.behaviors.setEnabled('focus.behavior.surroundings', false);
   plugin.events.snapshot.subscribe((e) => void e.key.length);
   // @ts-expect-error: a step shown is `applied`
   plugin.on('snapshot', (e) => e.kind === 'removed');

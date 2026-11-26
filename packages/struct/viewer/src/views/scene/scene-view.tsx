@@ -31,6 +31,7 @@ import { LookParams, type LookValues, type StructResult } from '@molstar/struct-
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import type { StructureSource } from './scene-source.js';
+import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 
@@ -126,6 +127,24 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
           onClick={() => model.toggleVisible(row)}
         />
       ) : null}
+      {row.type === 'focus' && row.focus === 'current'
+        ? model
+            .focus!.actions()
+            .filter((a) => a.id !== 'frame' && a.id !== 'reset')
+            .map((a) => (
+              <Button
+                variant="ghost"
+                size="xs"
+                title={a.label}
+                aria-label={a.label}
+                icon={<Icon name={a.icon!} />}
+                onClick={(e: MouseEvent) => {
+                  e.stopPropagation();
+                  a.run();
+                }}
+              />
+            ))
+        : null}
       {model.hasMenu(row) ? (
         <Button
           variant="ghost"
@@ -183,7 +202,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       expanded={model.expanded}
       onToggle={(r, open) => model.setOpen(r, open)}
       selected={model.picked}
-      onPick={(r) => model.pick(r)}
+      onPick={(r, e) => model.pick(r, e.shiftKey)}
       onActivate={(r) => model.activate(r)}
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"
@@ -630,8 +649,82 @@ export function whereItLives(ctx: StructViewContext) {
       : () => void ctx.viewer.run('view.open', { view: 'state-tree', context: { node, path } });
 }
 
+/**
+ * The Focus row's inspector (viewer › Scene › Focus): what is focused, Keep this view and Unfocus in the header, the
+ * focus's options as the one form (each change a `focus.set` of the same target).
+ */
+function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: SceneFocusHost['run'] }) {
+  const options = new FocusOptionsModel({ plugin: props.ctx.plugin, run: props.run });
+  onCleanup(() => options.dispose());
+  const label = derive(props.tree.focus!.current, (c) => c?.label ?? '');
+  return (
+    <PinnedHeader
+      header={
+        <div class="msui-list">
+          <ViewRow
+            icon="focus"
+            label={label}
+            description="Focus"
+            trailing={
+              <>
+                {props.tree.focus!.actions().map((a) => (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    title={a.label}
+                    aria-label={a.label}
+                    icon={<Icon name={a.icon!} />}
+                    onClick={() => a.run()}
+                  />
+                ))}
+              </>
+            }
+          />
+        </div>
+      }
+    >
+      <ViewStack gap="sections">
+        <ParamsForm form={options.form} units={{ surroundings: 'Å' }} />
+        <FocusSurroundings ctx={props.ctx} run={props.run} />
+      </ViewStack>
+    </PinnedHeader>
+  );
+}
+
+/**
+ * The surroundings' drawing (viewer › Scene › Focus): on, its switch and v5's params; off, said, with Turn on. Both
+ * through the generic behavior commands Settings uses.
+ */
+function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost['run'] }) {
+  const model = new FocusSurroundingsModel({ plugin: props.ctx.plugin, run: props.run });
+  onCleanup(() => model.dispose());
+  return (
+    <section aria-label="Surroundings" data-focus-surroundings="">
+      {/* the switch first, on or off: always at the top of the section */}
+      <ViewRow
+        icon="focus"
+        label="Surroundings"
+        description={derive(model.on, (on) => (on ? 'drawn' : 'off: not drawn'))}
+        trailing={
+          <Button variant="ghost" size="xs" onClick={() => void model.set(!model.on.value)}>
+            {derive(model.on, (on) => (on ? 'Turn off' : 'Turn on'))}
+          </Button>
+        }
+      />
+      <Show when={derive(model.on, (on) => on === true)}>
+        {() => <Show when={model.form}>{(form) => <ParamsForm form={form} />}</Show>}
+      </Show>
+    </section>
+  );
+}
+
 /** The inspector at a fixed height: the picked node's, a hint when none is; it closes when the node goes (EC-37). */
-function Inspector(props: { model: SceneInspectorModel; ctx: StructViewContext }) {
+function Inspector(props: {
+  model: SceneInspectorModel;
+  tree: SceneTreeModel;
+  ctx: StructViewContext;
+  run: SceneFocusHost['run'];
+}) {
   const editors = new ParamsEditors();
   const elsewhere = whereItLives(props.ctx);
   return (
@@ -640,13 +733,20 @@ function Inspector(props: { model: SceneInspectorModel; ctx: StructViewContext }
       data-scene-inspector=""
       style={`height: ${InspectorHeightPx}px; flex: none; display: flex; flex-direction: column; min-height: 0;`}
     >
-      <For
-        each={derive(props.model.current, (c) => (c ? [c] : []))}
-        by={(c) => c}
-        fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
+      <Show
+        when={derive(props.tree.picked, (p) => p === FocusKey)}
+        fallback={() => (
+          <For
+            each={derive(props.model.current, (c) => (c ? [c] : []))}
+            by={(c) => c}
+            fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
+          >
+            {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} elsewhere={elsewhere} />}
+          </For>
+        )}
       >
-        {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} elsewhere={elsewhere} />}
-      </For>
+        {() => <FocusView tree={props.tree} ctx={props.ctx} run={props.run} />}
+      </Show>
     </section>
   );
 }
@@ -666,7 +766,7 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
     <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;" data-scene-panel="">
       <SceneToolbar model={tree} ctx={ctx} />
       <SceneTree model={tree} ctx={ctx} />
-      <Inspector model={inspector} ctx={ctx} />
+      <Inspector model={inspector} tree={tree} ctx={ctx} run={run} />
     </div>
   );
 });

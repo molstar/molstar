@@ -47,7 +47,8 @@ export { Session } from './session/index.js';
 // the optional features' types, apart from the root: their `declare module` rows promise models and commands a
 // minimal plugin lacks
 export type { AudioModel, AudioPlayState } from './features/audio/index.js';
-export type { FocusOptions, StructFocusModel } from './features/focus/index.js';
+export type { FocusEntries, FocusOptions, StructFocusModel } from './features/focus/index.js';
+export type { FocusEntry, FocusEntryKind } from './features/focus/entries.js';
 export type { MeasureKind, MeasureTool } from './features/measurement/index.js';
 export {
   type PresetPreview,

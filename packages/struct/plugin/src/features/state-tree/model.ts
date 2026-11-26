@@ -8,6 +8,7 @@
 // order with their depth: what the state tree page shows and what the node selectors select over. Read on demand and
 // cached by the engine's write (`revision`): nothing is derived while nobody reads.
 
+import { transientCells } from '../../engine/transient-cells.js';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
@@ -45,9 +46,15 @@ export class StateTreeModel {
     const revision = this.data.value.revision;
     if (this.#cache?.revision === revision) return this.#cache.nodes;
     const state = this.engine().state.data;
+    // a drawing is not the document: its cells hidden (plugin › Engine › Transient cells)
+    const transient = transientCells(state);
+    const kids = (ref: Ref) =>
+      [...(state.tree.children.get(ref)?.values() ?? [])].filter(
+        (c) => !transient?.isTransient(state.tree.transforms.get(c)),
+      );
     const out: StateNode[] = [];
     const visit = (ref: Ref, depth: number) => {
-      for (const child of state.tree.children.get(ref)?.values() ?? []) {
+      for (const child of kids(ref)) {
         const cell = state.cells.get(child);
         if (!cell) continue;
         const t = cell.transform;
@@ -67,7 +74,7 @@ export class StateTreeModel {
           ...(cell.status === 'error' && cell.errorText ? { error: cell.errorText } : {}),
           collapsed: !!cell.state.isCollapsed,
           ghost: !!cell.state.isGhost,
-          children: [...(state.tree.children.get(child)?.values() ?? [])],
+          children: kids(child),
         });
         visit(child, depth + 1);
       }

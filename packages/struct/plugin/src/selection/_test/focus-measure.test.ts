@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import {
   clearScene,
@@ -15,6 +15,7 @@ import {
 } from '../../models/_test/scene-fixture.js';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { fakeFont } from './font.js';
+import { standInCanvasHost } from '../../features/canvas/_test/stand-in.js';
 import { componentTarget } from '../../features/component/index.js';
 import { Focus } from '../../features/focus/index.js';
 import { Measurement } from '../../features/measurement/index.js';
@@ -51,6 +52,8 @@ describe('focus', () => {
     expect((await p.run('focus.set', { target: 'ligand' })).changed).toBe(true);
     expect(focus().current.value?.target).toEqual({ select: { keyword: 'ligand' } });
     expect(focus().current.value?.options).toMatchObject({ surroundings: 5, frame: true });
+    // named as v5's focus named it, not by the keyword
+    expect(focus().current.value?.label).toMatch(/^REA 200/);
     expect((await p.run('focus.set', { target: 'ligand' })).changed).toBe(false);
     expect(p.models.history.steps.value.length).toBe(steps);
     expect(p.engine.managers.structure.focus.current?.loci).toBeDefined();
@@ -58,6 +61,28 @@ describe('focus', () => {
     expect(p.models.scene.currentRule.value).toBe('focused');
     expect((await p.run('focus.clear')).changed).toBe(true);
     expect((await p.run('focus.clear')).changed).toBe(false);
+  });
+
+  it('a refocus with other options keeps the camera; turning frame on frames', async () => {
+    const standIn = standInCanvasHost();
+    const engine = p.engine as { canvas3d?: unknown };
+    engine.canvas3d = standIn.canvas3d;
+    const framed = vi.spyOn(p.engine.managers.camera, 'focusLoci');
+    try {
+      await p.run('focus.set', { target: 'ligand' });
+      expect(framed).toHaveBeenCalledTimes(1);
+      expect((await p.run('focus.set', { target: 'ligand', surroundings: 8 })).changed).toBe(true);
+      expect(focus().current.value?.options.surroundings).toBe(8);
+      expect(framed).toHaveBeenCalledTimes(1);
+      await p.run('focus.set', { target: 'ligand', surroundings: 8, frame: false });
+      await p.run('focus.set', { target: 'ligand', surroundings: 8, frame: true });
+      expect(framed).toHaveBeenCalledTimes(2);
+      await p.run('focus.set', { target: 'A:5' });
+      expect(framed).toHaveBeenCalledTimes(3);
+    } finally {
+      framed.mockRestore();
+      engine.canvas3d = undefined;
+    }
   });
 
   it('the history lists recent foci newest first; focus again picks one (F-FOCUS-2)', async () => {

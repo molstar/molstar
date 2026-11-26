@@ -9,6 +9,7 @@
 // jump's duration, the clearing at each of the three ends, a binding's `via`, the gate, the directions; Seq*'s frame
 // and the side as two consumers of one link.
 
+import { State } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seqx-core/lang';
 import { EmptyLocation, type Location, location, locationsEqual } from '@molstar/seqx-core/query';
@@ -269,6 +270,19 @@ describe('linkStructure', () => {
     v.addresses.focusLocation(onUp(EntStart + 100, EntStart + 120));
     expect(kinds(side)).toEqual(['focus']);
     v.view.back();
+    expect(kinds(side)).toEqual(['focus']);
+  });
+
+  it('focus in inside a flush (the side tells it from a state listener): the jump told later, still not sent back', async () => {
+    const { v, side } = await make();
+    const jumps = v.view.jumps.value;
+    const trigger = new State(0);
+    const off = trigger.listen(() => side.doubleClick(onChains(50, 60, ['B'])));
+    trigger.set(1);
+    off();
+    expect(v.view.jumps.value).toBe(jumps + 1);
+    expect(side.told).toEqual([]);
+    v.addresses.focusLocation(onUp(EntStart + 100, EntStart + 120));
     expect(kinds(side)).toEqual(['focus']);
   });
 

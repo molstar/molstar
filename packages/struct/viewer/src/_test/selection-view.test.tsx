@@ -88,6 +88,27 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(apply.dataset.tip).toBe('Select something first');
   });
 
+  it("Focus: the action on the selection (Focus, Keep this view); its options are Scene's Focus group, opened from here", async () => {
+    await open();
+    const toggle = section('focus').querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    if (toggle.getAttribute('aria-expanded') !== 'true') {
+      toggle.click();
+      await settle();
+    }
+    expect(button(section('focus'), 'Keep this view')).toBeDefined();
+    const words = [...section('focus').querySelectorAll<HTMLElement>('*')].find(
+      (e) => e.children.length === 0 && e.textContent?.includes("Scene's Focus group"),
+    );
+    expect(words?.textContent).toBe("Its surroundings shown, the camera on it; the options are Scene's Focus group.");
+    const runs = ran.length;
+    button(section('focus'), 'Focus in Scene').click();
+    await settle();
+    // one run: Scene opened (what Scene reads as it opens aside)
+    expect(ran.slice(runs).filter((r) => r.id !== 'scene.read-node')).toEqual([
+      { id: 'view.open', args: { view: 'scene' } },
+    ]);
+  });
+
   it('F-REPR-5 selected: the summary, and Color applies `representation.color` on the selection, listed', async () => {
     await plugin.api.representation.clearLayers({});
     await plugin.api.selection.set({ target: 'A:10-17' });

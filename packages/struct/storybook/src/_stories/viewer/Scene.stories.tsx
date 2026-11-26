@@ -27,6 +27,8 @@ interface SceneOptions {
   readonly loaded?: readonly FixtureName[];
   /** The kind of the node inspected at the start. */
   readonly picked?: 'representation' | 'component' | 'structure';
+  /** A target focused before Scene opens, its Focus row then picked (its options in the inspector). */
+  readonly focused?: string;
   readonly width?: string;
   readonly height?: string;
 }
@@ -80,6 +82,11 @@ function sceneStory(options: SceneOptions, notes: readonly string[]): StoryObj {
             await r.plugin.settle();
             host.querySelector(`[data-scene-key="${picked}"]`)?.closest<HTMLElement>('[role="treeitem"]')?.click();
           }
+          if (options.focused) {
+            await viewer.run('focus.set', { target: options.focused });
+            await r.plugin.settle();
+            host.querySelector('[data-scene-key="focus:current"]')?.closest<HTMLElement>('[role="treeitem"]')?.click();
+          }
         });
         return (
           <div style="display: grid; align-content: start;">
@@ -105,6 +112,15 @@ export const OneStructure = sceneStory({ loaded: ['1cbs_full.bcif'], picked: 're
   'check: a type from the strip changes the representation in place, the focus stays on the strip (EC-38); a slider is one undo step at release.',
   'check: the "…" of a component: Focus, Rename (a field over the row: Enter keeps it), Remove; of the structure: Preset ›, Focus, Reset transform, Remove; Remove of the picked node closes the inspector (EC-37).',
   ...common,
+]);
+
+/** 1CBS focused on REA: the surroundings drawn (`focus.behavior.surroundings`), the Focus group, its inspector. */
+export const Focused = sceneStory({ loaded: ['1cbs_full.bcif'], focused: 'ligand' }, [
+  "check: the canvas: REA as ball and stick, the residues within 5 Å of it as thinner ball and stick, the rest as before (v5's focus look).",
+  'check: the Focus group last, open: the focused row first, named REA 200 | A, never "ligand" (its radius as facts, Keep this view and Unfocus on it), then RETINOIC ACID: REA 200 | A and Chain A, each a click that focuses it (Shift adds).',
+  "check: the focused row is picked: the inspector's pinned header names the focus with Frame again, Keep this view and Unfocus; the form: Surroundings (Å), Show Interactions, Frame; a radius change redraws the surroundings, the camera stays.",
+  "check: below it, the Surroundings row first (drawn, Turn off), then v5's params (Target, Surroundings, Non-covalent Int., Exclude Target, hydrogens, light, material, clip, interior, animation); Turn off removes the drawing and says so with Turn on.",
+  'check: Show Interactions draws the interactions; Unfocus empties the focused row, the drawing and the inspector; Keep this view adds a "Focus" component under Components.',
 ]);
 
 /** Nothing loaded. */

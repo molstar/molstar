@@ -21,7 +21,7 @@ comments cite its sections (`tree §3`).
   skeleton behind the rows. In the DOM in screen order (what a screen reader walks).
 - **A tree's keyboard and focus** are `TreeNavigation`'s (`dom/tree-keys.ts`): Up, Down, Home, End; Right and Left click
   the row's `[data-tree-toggle]`. Enter is `onActivate` (else `onPick`), Space `onPick`, Shift+F10 and the menu key
-  `onMenu`.
+  `onMenu`. `onPick` gets the event: a host reads its modifiers (Scene's Focus group adds with Shift).
 
 ## 2. A row
 

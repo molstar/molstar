@@ -161,7 +161,9 @@ export function overriddenBehavior(
   if (o && typeof (o as StructBehavior).register === 'function') {
     // a replacement keeps the id and the params (their names): other params are another behavior
     const r = o as StructBehavior<any>;
-    const names = (x: StructBehavior<any>) => Object.keys(x.params).sort().join(', ');
+    // params from the engine are not known yet: compared by id only (plugin › Behaviors › Composed)
+    const resolved = typeof r.params === 'function' || typeof b.params === 'function';
+    const names = (x: StructBehavior<any>) => (resolved ? '' : Object.keys(x.params).sort().join(', '));
     const problem =
       r.id !== b.id
         ? `a replacement keeps the id (it has "${r.id}")`

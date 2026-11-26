@@ -234,11 +234,13 @@ before anything changes (`invalid`, `struct.behavior.invalid`, naming `params.<n
 
 ### Commands
 
-`behavior.list` (read), `behavior.register` (`{ behavior, params? }`: a host's code, owner `host`, never `safe`; a taken
-id `struct.behavior.duplicate-id`), `behavior.update`, `behavior.set-enabled`, `behavior.unregister`, `behavior.reset`
-(`{ id? }`); an unknown id `struct.behavior.unknown` (`field: id`). Each a `view` run, never undone, the core's;
-`plugin.behaviors` runs them as `host`. `models.settings.uiTheme` (`light` headless; the viewer's `setUiTheme`, a change
-outside any run) is a state a behavior may follow.
+`behavior.list` (read: each with its label, description, `category`, the behavior's or its owner's, so Settings groups
+it, on/off and params), `behavior.params { id }` (read: the params' definitions, `PD`, what a Settings form draws;
+`plugin.behaviors.params(id)`), `behavior.register` (`{ behavior, params? }`: a host's code, owner `host`, never `safe`;
+a taken id `struct.behavior.duplicate-id`), `behavior.update`, `behavior.set-enabled`, `behavior.unregister`,
+`behavior.reset` (`{ id? }`); an unknown id `struct.behavior.unknown` (`field: id`). Each a `view` run, never undone,
+the core's; `plugin.behaviors` runs them as `host`. `models.settings.uiTheme` (`light` headless; the viewer's
+`setUiTheme`, a change outside any run) is a state a behavior may follow.
 
 ### Composed
 
@@ -250,6 +252,15 @@ same id and params' names, else `struct.compose.invalid-options`: other params a
 fails `struct.compose.duplicate-id`; an override of an id nobody registers, `struct.compose.unknown-override` (EC-221; a
 lazy part's checked against its stub's `behaviors`). `StructOverrides` is a closed set: behavior ids, built-in feature
 ids, `*.command.*`.
+
+- **Params from the engine**: a built-in feature's behavior may give its `params` as a function of the engine
+  (`StructBehaviorParamsContext`), read once at the first ask: `behavior.params`, an update, or its switch on (on by
+  default: at once, never awaited by creation, counted by settle); until then it lists its patch's params. A failure
+  lists it `failed` with `struct.behavior.params-failed` and leaves the plugin made; on again reads again. Static params
+  are unchanged. Why: a behavior whose params are the engine's own representation params (the focus's surroundings, v5's
+  groups) cannot list them before the engine is made, and a chunk that fails to load must not fail creation. Never a
+  host's or an extension's (the engine is never public): `behavior.register` refuses one (`struct.behavior.invalid`); an
+  override replacing one is compared by id only.
 
 ### What is not a behavior
 
@@ -273,6 +284,7 @@ behaving differently.
 | `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
 | `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                       | `snapshot.follow-link`: its `snapshotKey`'s step, else its link commands (each run as `link`)                                                                                              | none                                                     | on  |
 | `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
+| `focus.behavior.surroundings`               | none: the switch; the focus's drawing follows it (plugin › Focus › Surroundings)                                                                      | the focused part and its surroundings drawn (the engine's focus representation)                                                                                                            | v5's focus representation params (from the engine)       | on  |
 | `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
 | `audio.behavior.stop-on-step`               | event `snapshot` (`applied`) while audio plays or loads                                                                                               | `audio.stop` (transient)                                                                                                                                                                   | none                                                     | off |
 | `measurement.behavior.tool-keys`            | key `canvas`: Escape while the measure tool measures (else the key goes on)                                                                           | `measurement.cancel`                                                                                                                                                                       | none                                                     | on  |
@@ -323,6 +335,19 @@ process-wide parts are plugin › Lifetime's.
   from its chunk and registered through a registrar at the first `ensure` (a failure undoes it, a later call retries),
   undone at the feature's disposal; an undo while it loads wins (what registers after it is undone at once). Why: the
   same route as an extension's (plugin › Extensions › Engine hook), so nothing a run registered outlives its feature.
+
+### Transient cells
+
+Cells of the data or the behavior tree that are a drawing, not the document: the focus's surroundings. The readers of
+the document ask a state's hook (`transientCells(state)`, `src/engine/transient-cells.ts`: a `WeakMap`, all a
+composition without a drawing carries); the chunk that draws installs a filter (`transient-filter.ts`) while it owns its
+cells. Never a scene node or a State tree row; not in a checkpoint (a restore leaves them out and the drawer draws
+again: `restored`), a session's data or behaviors level, or a step (its data and behaviors; a step applied keeps the
+live drawing's behaviors and draws again); a `view` run that changed only them changed nothing (the effect check, the
+conformance; children's order is the document's). Why: the focus is transient, and a drawing restored from an old
+checkpoint or a step, or saved in a session, would outlive the focus it shows. Owned, not by tag: an engine behavior
+someone else composed is theirs, and the drawer stands aside. The walk is one pass over the tree per checkpoint while a
+filter is installed.
 
 ## Engine bridge
 
@@ -843,6 +868,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.selection.no-addition`           | invalid   | No picked part {n}                                                      | `selection.move-addition` or `.remove-addition` past the additions                                                             |
 | `struct.selection.no-history`            | invalid   | No earlier selection                                                    | `selection.previous` or `.restore` past the history                                                                            |
 | `struct.selection.no-named`              | not-found | No named selection "{name}"                                             | `selection.apply-named` or `.remove-named` of a name not saved                                                                 |
+| `struct.focus.surroundings-failed`       | issue     | The focus surroundings could not be drawn: {message}                    | a focus surroundings draw failed                                                                                               |
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
 | `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | too few points, or too few added to the selection (F-MEAS-1)                                                                   |
 | `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
@@ -952,6 +978,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.layer.not-found`                 | not-found | No style layer "{ref}"                                                  | a layer command naming a layer that is not there                                                                               |
 | `struct.layer.many`                      | issue     | {count} style layers on "{label}": many layers slow updates             | past `config.themes.layers.maxPerStructure` (a warning, never a refusal)                                                       |
 | `struct.look.bad-value`                  | invalid   | {problem}                                                               | `look.set` with an unknown key or a value its param refuses (`data.field`)                                                     |
+| `struct.behavior.params-failed`          | issue     | "{id}" is off: its params could not be read ({message})                 | a behavior’s params from the engine failed                                                                                     |
 | `struct.behavior.threw`                  | issue     | "{id}" stopped: {message}                                               | a behavior threw in `register`, `update` or a handler: unregistered, listed `failed` (EC-382)                                  |
 | `struct.behavior.undeclared-trigger`     | issue     | "{id}" opened {trigger}, which it does not declare                      | a behavior opened a trigger it did not declare: listed `failed` (EC-389)                                                       |
 | `struct.behavior.duplicate-id`           | invalid   | A behavior "{id}" is registered already (by {owner})                    | `behavior.register` of an id registered (EC-388)                                                                               |
@@ -1409,19 +1436,45 @@ PyMOL text. There are no "groups": a named selection is the group.
 `plugin.models.focus` (the `focus` feature): what is looked at closely, **transient**: never saved, never undone (a
 story step keeps the camera and a component instead).
 
-- `focus.set { target, surroundings | radius, frame, dimRest, showInteractions }` resolves the target in one structure
-  (the live selection's first, said in the message, EC-72; any other target in several is ambiguous), writes the
-  engine's focus and frames the camera when `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). The same
-  again changes nothing (F-FOCUS-1). What is stored is what it selects, never the live selection.
+- `focus.set { target, surroundings | radius (v5's: 1–10 Å by 1), frame, showInteractions (on, as v5) }` resolves the
+  target in one structure (the live selection's first, said in the message, EC-72; any other target in several is
+  ambiguous), writes the engine's focus, names it as v5's focus did (`label`: `REA 200 | A`), and frames the camera when
+  `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). The same again changes nothing (F-FOCUS-1). The same
+  target with other options refocuses without framing, unless it turns `frame` on: why, the inspector's options change
+  the drawing, and the camera stays where the person put it (framing again is `camera.frame`). What is stored is what it
+  selects, never the live selection.
+- `add`: the target joined to what is focused (a union of the two), when it is in the focused structure (v5's
+  shift-click); in another structure it is focused alone. Why: the engine's focus is one loci, one structure.
 - The focused structure is the current rule's `focused` (plugin › Scene › Current structures).
 - **History**: recent foci newest first, deduplicated, bounded (`config.focus.history.limit`, 10);
   `focus.again { index }`, `focus.history`.
 - **On a structure change** (EC-276): gone or switched, the focus clears (the model's), its history entry kept; a switch
   keeps its target as `focus.lost`, which `focus.behavior.on-switch` (off) focuses again after the switch and after its
   undo or redo.
+- **Entries** (`focus.entries { structures? }`, `read`): v5's focus menu's entries per current structure, each a bundle
+  target (its exact atoms on the structure's version): a BIRD molecule per chain, a non-polymer per residue instance
+  (two HEM copies, two entries), a branched entity (carbohydrates) per residue, polymers not listed (a chain is focused
+  from Entities). Labelled as v5 (`HEM 201 | B`, the operator when the symmetry group has several units, the entity's
+  name first when it has one entry); an entity of 2000 entries or more is left out. Computed on the call, once per
+  structure version: a list nobody opens costs nothing.
 - `focus.keep` makes the focus a component (its surroundings as an `around` target), a `commit`.
-- The surroundings' drawing is the view's: the engine's focus representation behavior writes into the data tree, so it
-  is not composed by the plugin.
+
+### Surroundings
+
+`focus.behavior.surroundings` (category Focus, on in the default composition; the minimal has no focus): the focused
+part and the residues around it drawn by the engine's focus representation behavior (v5's), registered from a chunk of
+its own once on. The author (2026-11-26): "it should be a configurable optional behavior again"; why: v5 drew the
+surroundings, and a host or a person who wants the focus without them switches it off. Its params are v5's (the
+target's, the surroundings' and the interactions' representation groups, excludeTarget, ignoreHydrogens and its variant,
+ignoreLight, material, clip, interior, animation), from the engine (plugin › Behaviors › Composed); the focus's options
+give the radius and the interactions (the engine's Interactions part registered once asked for). The behavior is the
+switch and its params; the drawing follows them and the focus as the feature's model keeping itself true (plugin ›
+Behaviors › What is not a behavior), each change one engine update counted by settle, a failure said
+(`struct.focus.surroundings-failed`) and the next change drawing again; off removes it; the feature's disposal awaits it
+before the engine goes. Its cells are transient (plugin › Engine › Transient cells). An engine focus representation
+someone else composed (an extension's) draws instead: this one stands aside and touches none of its cells; an
+Interactions behavior already there is reused. v5's defaults: the radius 5 Å, 1–10 by 1, the interactions on, the
+Interactions part's own (its tooltip on). `focus.keep` still makes a real component.
 
 ## Measurements
 

@@ -207,4 +207,24 @@ describe("the stories' read policy", () => {
     expect(storyPolicyDefaults.length).toBe(0);
     expect(storySecurity()).toEqual({ security: { host: 'app', app: story } });
   });
+
+  it("the Focused story's steps, on a plugin of its own: 1CBS focused on REA draws its surroundings", async () => {
+    const own = await createRealPlugin({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+    try {
+      const plugin = own.plugin;
+      expect((await own.loadFixture('1cbs_full.bcif')).ok).toBe(true);
+      await plugin.settle();
+      expect((await plugin.commands.run('focus.set', { target: 'ligand' })).ok).toBe(true);
+      await plugin.settle();
+      // the drawing is the engine's (no public reach): read through the plugin's internals, as a test may
+      type Cells = { forEach(f: (c: { transform: { tags?: string[] } }) => void): void };
+      const engine = (plugin as unknown as { host: { engine: { state: { data: { cells: Cells } } } } }).host.engine;
+      const tags: string[] = [];
+      engine.state.data.cells.forEach((c) => tags.push(...(c.transform.tags ?? [])));
+      expect(tags).toEqual(expect.arrayContaining(['structure-focus-target-repr', 'structure-focus-surr-repr']));
+      expect(plugin.behaviors.list().find((b) => b.id === 'focus.behavior.surroundings')?.state).toBe('on');
+    } finally {
+      await own.dispose();
+    }
+  });
 });
