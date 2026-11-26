@@ -15,18 +15,11 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   of the 'scene' ... to have a 'focus' category there"). The design had no Focus panel. Kind: design change (v5's
   Focus controls). Owner: FOCUS. Done when: Scene has a Focus group (what can be focused, the focused part, Unfocus,
   Keep this view), the focus look's v5 options in the inspector, views.md amended; tests; looked at in the pane.
-- **LOOKS, the orchestrator's look**: a menu row's description painted over its label at a narrow menu; the Element
-  Symbol legend listing the periodic table for 1CBS; the canvas card's Light list showing a raw `0xffffff`. Kind: look.
-  Owner: LOOKS (second round). Done when: ui's menu row truncates; legends list what is drawn; ui's list summary shows a
-  color as a swatch; tests.
 
 - **Clipping is two choices** (the author, 2026-11-26, at Selection › Clipping, "Clip to it" / "Keep it whole":
   "clipping was also a lot more sophisticated in Prism"). Kind: missing feature (Prism's clipping; v5's clip objects).
   Owner: CLIPPING. Done when: Prism's cuts (shapes, editor, settings, ghost, keep whole), 3D handles and drawings in
   Struct*, through the clipping feature's commands; tests; looked at in the pane.
-- **Legends can't be toggled** (the author, 2026-11-26: "how are these legends toggleable?"). Kind: missing feature.
-  Owner: LOOKS (second round). Done when: a `view.legends` command and setting, a legend folds to its title, Hide
-  legends in the canvas menu; tests.
 
 - **The Selection panel's sections: paddings and overflows** (the author, 2026-11-26, three screenshots: "broken UI on
   all"): bodies flush to the card's edge while headers are padded, forms indented apart from their labels, Segmented
@@ -46,10 +39,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **Move is two commands** (the author, 2026-11-26: "the move section also needs the same treatment"). Kind: missing
   feature (Prism's move; v5's transform). Owner: MOVE (after CLIPPING, reusing its gizmo binding). Done when: Prism's
   handles and section, v5's transform params, Reset, Move… in Scene's rows; tests; looked at in the pane.
-- **Legends left v5's theme help** (the author, 2026-11-26: "the legends were part of 'theme help' before ... we
-  definitely need better UX for these overall"). Kind: look and fidelity. Owner: LOOKS (second round, item 5). Done
-  when: a theme's description and legend wherever a theme is chosen, the corner toggled, the legend UX described end
-  to end; tests.
 
 - **Download density: no default id, and the download fails** (the author, 2026-11-26, two screenshots: Id empty;
   with `1tqn`, an error naming `https://www.ebi.ac.uk/pdbe/densitie…`). Causes (the orchestrator, in the pane): the
@@ -62,6 +51,20 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   spec, a Chrome check over every story at two widths and both themes, its findings fixed in shared patterns.
 
 ## Fixed
+
+LOOKS (`e4242e9cc`):
+
+- **LOOKS, the orchestrator's look**: a menu row's description painted over its label at a narrow menu; the Element
+  Symbol legend listing the periodic table for 1CBS; the canvas card's Light list showing a raw `0xffffff`. Kind: look.
+  Owner: LOOKS (second round). Done when: ui's menu row truncates; legends list what is drawn; ui's list summary shows a
+  color as a swatch; tests.
+- **Legends can't be toggled** (the author, 2026-11-26: "how are these legends toggleable?"). Kind: missing feature.
+  Owner: LOOKS (second round). Done when: a `view.legends` command and setting, a legend folds to its title, Hide
+  legends in the canvas menu; tests.
+- **Legends left v5's theme help** (the author, 2026-11-26: "the legends were part of 'theme help' before ... we
+  definitely need better UX for these overall"). Kind: look and fidelity. Owner: LOOKS (second round, item 5). Done
+  when: a theme's description and legend wherever a theme is chosen, the corner toggled, the legend UX described end
+  to end; tests.
 
 HOVER (`e96b83180`):
 

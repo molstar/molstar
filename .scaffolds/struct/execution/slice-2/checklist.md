@@ -26,7 +26,7 @@
 - [ ] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings
 - [ ] **SUPERPOSE** (`briefs/superpose.md`, fast; the author's word, 2026-11-26) each structure's contribution picked per method, as v5
 - [ ] **MOVE** (`briefs/move.md`, strong; the author's word, 2026-11-26) Prism's move and v5's transform: handles, section, Reset
-- [ ] **LOOKS**
+- [x] **LOOKS**
 - [ ] **HIST-LOG**
 - [ ] **SETTINGS**
 - [ ] **HELP**
