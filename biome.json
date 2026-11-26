@@ -532,6 +532,30 @@
       }
     },
     {
+      "includes": ["packages/struct/viewer/**", "apps/struct-viewer/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["rxjs", "rxjs/**"],
+                    "message": "No rxjs in the viewer or its app (packages.md, import rules)."
+                  },
+                  {
+                    "group": ["@molstar/plugin", "@molstar/plugin/**", "@molstar/plugin-ui", "@molstar/plugin-ui/**"],
+                    "message": "The viewer reaches the engine only through @molstar/struct-plugin (packages.md, import rules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/struct/plugin/**", "!packages/struct/plugin/src/engine/bridge.ts"],
       "linter": {
         "rules": {
