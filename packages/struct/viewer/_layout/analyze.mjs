@@ -1,0 +1,417 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The layout rules (viewer › Visual language › Layout, L1 to L7) measured in a laid out page. `analyzeLayout` runs in
+// the page (Playwright serializes it: it must not close over anything), and returns the breaks it finds, each with its
+// rule, a stable selector and what was measured. `markFolds` and `openFold` open the folds one by one (a section's
+// header, a `<details>`), not a menu or a popover.
+
+/**
+ * Marks the closed folds in the page (a section's header, a `<details>`'s summary; not a menu, a listbox or a tree
+ * node: the trees are long enough folded) as `data-layout-fold`, numbered from `from`; returns how many it marked.
+ * With `within` (a marked fold's number), opens the closed folds in what that fold opened instead (the folds it holds).
+ */
+export function markFolds({ from, within }) {
+  let scope = document;
+  if (within !== undefined) {
+    const fold = document.querySelector(`[data-layout-fold="${within}"]`);
+    const controlled = fold?.getAttribute('aria-controls');
+    scope =
+      (controlled && document.getElementById(controlled)) ||
+      fold?.closest('details') ||
+      fold?.parentElement?.parentElement ||
+      undefined;
+    if (!scope) return 0;
+  }
+  const open = within !== undefined;
+  const folds = [...scope.querySelectorAll('details:not([open]) > summary')];
+  for (const el of scope.querySelectorAll('[aria-expanded="false"]')) {
+    if (el.hasAttribute('aria-haspopup') || el.closest('[role="menu"], [role="listbox"], [role="dialog"]')) continue;
+    if (el.getAttribute('role') === 'combobox' || el.getAttribute('aria-disabled') === 'true' || el.disabled) continue;
+    if (el.closest('[role="tree"], [data-layout-skip]')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    folds.push(el);
+  }
+  let n = 0;
+  for (const el of folds) {
+    if (el.hasAttribute('data-layout-fold')) continue;
+    if (open) el.click();
+    else el.setAttribute('data-layout-fold', String(from + n));
+    n++;
+  }
+  return n;
+}
+
+/** Opens the fold marked `index` when it is closed (a list of sections may have closed it when another opened). */
+export function openFold(index) {
+  const el = document.querySelector(`[data-layout-fold="${index}"]`);
+  if (!el) return false;
+  if (el.tagName === 'SUMMARY') {
+    if (el.parentElement.open) return false;
+    el.parentElement.open = true;
+    return true;
+  }
+  if (el.getAttribute('aria-expanded') !== 'false') return false;
+  el.click();
+  return true;
+}
+
+/**
+ * The breaks of the layout rules in the page: `{ rule, selector, text, detail }` each. `tolerance`: pixels a box may
+ * pass another's (subpixel layout and rounding); `minTarget`: the smallest press target.
+ */
+export function analyzeLayout(options) {
+  const tol = options?.tolerance ?? 1;
+  const minTarget = options?.minTarget ?? 16;
+  const findings = [];
+  const seen = new Set();
+
+  const stableSelector = (el) => {
+    const parts = [];
+    for (let e = el; e && e !== document.body && parts.length < 4; e = e.parentElement) {
+      const cls = [...e.classList].find((c) => c.startsWith('msui-') || /^[a-z][\w-]*$/.test(c));
+      const role = e.getAttribute('role');
+      const data = ['data-strip', 'data-real', 'data-section', 'data-view'].find((a) => e.hasAttribute(a));
+      let part = e.tagName.toLowerCase();
+      if (cls) part += `.${cls}`;
+      if (role) part += `[role=${role}]`;
+      if (data) part += `[${data}${e.getAttribute(data) ? `=${e.getAttribute(data)}` : ''}]`;
+      parts.unshift(part);
+    }
+    return parts.join(' > ');
+  };
+  const textOf = (el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const report = (rule, el, detail) => {
+    const selector = stableSelector(el);
+    const key = `${rule}|${selector}|${textOf(el)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    findings.push({ rule, selector, text: textOf(el), detail });
+  };
+
+  const visible = (el) => {
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false;
+    if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+    const r = el.getBoundingClientRect();
+    // a visually hidden live region (1 px, clipped) is for the screen reader
+    return r.width > 2 && r.height > 2;
+  };
+  const ownText = (el) =>
+    [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0);
+  const textRect = (nodes) => {
+    const range = document.createRange();
+    let left = Infinity;
+    let right = -Infinity;
+    for (const n of nodes) {
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        if (r.width === 0) continue;
+        left = Math.min(left, r.left);
+        right = Math.max(right, r.right);
+      }
+    }
+    return { left, right };
+  };
+  const clips = (s) => s.overflowX !== 'visible';
+  const fullTextNear = (el) =>
+    !!el.closest('[title], [data-tip], [data-tip-overflow], [data-tip-row], [aria-label], [aria-describedby]');
+  // the controls whose text is their name: never cut (L4)
+  const ControlLabel =
+    'button, [role="radio"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="checkbox"], [role="switch"]';
+  // a story's harness (its banner, design notes, mock controls, the commands-run strip) and the Storybook's own chrome
+  // are not the views'
+  const Skip =
+    '[data-layout-skip], [data-mock="banner"], [data-mock="notes"], [data-mock="ran"], [data-mock="controls"], [data-real="ran"], .sb-show-errordisplay, #storybook-docs, svg *';
+
+  const all = [...document.body.querySelectorAll('*')].filter((el) => !el.closest(Skip) && visible(el));
+
+  // L5: the page never scrolls sideways
+  if (document.documentElement.scrollWidth > window.innerWidth + tol) {
+    report(
+      'page-overflow',
+      document.documentElement,
+      `page ${document.documentElement.scrollWidth} > ${window.innerWidth}`,
+    );
+  }
+
+  for (const el of all) {
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const text = ownText(el);
+
+    // L4: text that does not fit is cut on purpose (an ellipsis or a fade) with its whole text at hand, never clipped
+    if (text.length > 0 && clips(s) && el.scrollWidth - el.clientWidth > tol) {
+      const cutOnPurpose = s.textOverflow === 'ellipsis' || (s.maskImage && s.maskImage !== 'none');
+      // variable text in a control (a name, a message, a form label past its column's cap) may fade with its whole text
+      // at hand: declared by the component (`data-tip-overflow`, a row's `data-tip-row`) or the control's own tooltip
+      const declared =
+        cutOnPurpose &&
+        (el.closest('[data-tip-overflow], [data-tip-row]') || el.closest(ControlLabel)?.matches('[data-tip], [title]'));
+      if (el.closest(ControlLabel) && !el.closest('[role="menuitem"], [role="option"]') && !declared) {
+        report('label-cut', el, `${el.scrollWidth} px of text in ${el.clientWidth}`);
+      } else if (!cutOnPurpose) {
+        report('clipped-text', el, `${el.scrollWidth} px of text in ${el.clientWidth}, no ellipsis`);
+      } else if (!fullTextNear(el)) {
+        report('cut-without-full-text', el, 'cut, no title or tooltip with the whole text');
+      }
+    }
+    // L4, L5: text painted past its own box (over what is beside it)
+    if (text.length > 0 && !clips(s) && s.whiteSpace !== 'normal') {
+      const t = textRect(text);
+      if (t.right > r.right + tol || t.left < r.left - tol) {
+        report(
+          'text-spill',
+          el,
+          `text ${Math.round(t.left)}–${Math.round(t.right)} past its box ${Math.round(r.left)}–${Math.round(r.right)}`,
+        );
+      }
+    } else if (text.length > 0 && !clips(s)) {
+      const t = textRect(text);
+      if (t.right > r.right + tol) {
+        report('text-spill', el, `text to ${Math.round(t.right)} past its box's ${Math.round(r.right)}`);
+      }
+    }
+
+    // L5: a panel, a card, a menu never scrolls sideways (a table or code in text may: L5's exception)
+    if ((s.overflowX === 'auto' || s.overflowX === 'scroll') && el.scrollWidth - el.clientWidth > tol) {
+      if (
+        !el.matches('pre, code, table') &&
+        !el.querySelector(':scope > table, :scope > pre') &&
+        !el.closest('[data-scroll-x]')
+      ) {
+        report('h-scroll', el, `scrolls sideways: ${el.scrollWidth} in ${el.clientWidth}`);
+      }
+    }
+
+    // L5: a box never past its container (the nearest ancestor that clips or is a surface)
+    if (s.position !== 'fixed' && s.position !== 'absolute' && s.position !== 'sticky') {
+      let c = el.parentElement;
+      let scrolls = false;
+      while (c && c !== document.body) {
+        const cs = getComputedStyle(c);
+        if (cs.display !== 'contents') {
+          if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') {
+            scrolls = true;
+            break;
+          }
+          if (clips(cs)) break;
+          if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') break;
+          if (cs.position === 'absolute' || cs.position === 'fixed') break;
+        }
+        c = c.parentElement;
+      }
+      if (c && c !== document.body && !scrolls && visible(c)) {
+        const cr = c.getBoundingClientRect();
+        // only what shows: a box painted (a fill, a border, a shadow), with its own text, or a control; an unpainted
+        // wrapper past its container is room (a scroll reaching out for its blocks' shadows), its content checked itself
+        const shows =
+          text.length > 0 ||
+          el.matches('svg, img, canvas, input, textarea, button, [role="radio"]') ||
+          (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent') ||
+          s.boxShadow !== 'none' ||
+          (s.borderLeftStyle !== 'none' && parseFloat(s.borderLeftWidth) > 0) ||
+          (s.borderRightStyle !== 'none' && parseFloat(s.borderRightWidth) > 0);
+        // inline text in a box that cuts it on purpose (an ellipsis, a fade) is L4's, not a box past its container
+        const ccs = getComputedStyle(c);
+        const cutOnPurpose =
+          s.display.startsWith('inline') &&
+          (ccs.textOverflow === 'ellipsis' || (ccs.maskImage && ccs.maskImage !== 'none'));
+        const past = shows && !cutOnPurpose ? Math.max(r.right - cr.right, cr.left - r.left) : 0;
+        // a box past its clipping container is cut; the text inside it is reported by itself
+        if (past > tol && r.width <= window.innerWidth) {
+          report('past-container', el, `${Math.round(past)} px past ${stableSelector(c)}`);
+        }
+      }
+    }
+
+    // L6: siblings in a row never overlap
+    // (a row of at most 64 children: a long list's rows are a column, and pairs of thousands cost seconds)
+    if (
+      (s.display === 'flex' || s.display === 'inline-flex' || s.display === 'grid') &&
+      el.children.length > 1 &&
+      el.children.length <= 64
+    ) {
+      const kids = [...el.children].filter((k) => {
+        if (k.closest(Skip) || !visible(k)) return false;
+        const p = getComputedStyle(k).position;
+        return p !== 'absolute' && p !== 'fixed';
+      });
+      const rects = kids.map((k) => k.getBoundingClientRect());
+      for (let i = 0; i < kids.length; i++) {
+        for (let j = i + 1; j < kids.length; j++) {
+          const a = rects[i];
+          const b = rects[j];
+          const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (w > tol && h > tol)
+            report('overlap', kids[j], `overlaps ${stableSelector(kids[i])} by ${Math.round(w)} × ${Math.round(h)}`);
+        }
+      }
+    }
+
+    // L3: a strip that wraps is an even grid: segments of one width, on the first row's columns
+    if (el.getAttribute('role') === 'radiogroup') {
+      const segs = [...el.querySelectorAll(':scope > [role="radio"]')].filter(visible);
+      const rs = segs.map((x) => x.getBoundingClientRect());
+      const top = Math.min(...rs.map((x) => x.top));
+      const first = rs.filter((x) => Math.abs(x.top - top) <= tol);
+      if (segs.length > first.length) {
+        const widths = rs.map((x) => x.width);
+        const columns = first.map((x) => x.left);
+        const offColumn = rs.findIndex((x) => !columns.some((c) => Math.abs(c - x.left) <= tol));
+        if (Math.max(...widths) - Math.min(...widths) > tol) {
+          report(
+            'strip-uneven',
+            el,
+            `wrapped segments ${Math.round(Math.min(...widths))}–${Math.round(Math.max(...widths))} px wide`,
+          );
+        } else if (offColumn >= 0) {
+          report(
+            'strip-uneven',
+            el,
+            `"${textOf(segs[offColumn]) || segs[offColumn].getAttribute('aria-label')}" off the first row's columns`,
+          );
+        }
+      }
+    }
+
+    // L7: a press target at least a control's size
+    if (
+      el.matches(
+        'button, [role="button"], [role="radio"], [role="tab"], [role="checkbox"], [role="switch"], a[href]',
+      ) &&
+      !el.closest('[role="menu"], [role="listbox"]')
+    ) {
+      if (
+        (r.width < minTarget - tol || r.height < minTarget - tol) &&
+        !(el.matches('a[href]') && s.display === 'inline')
+      ) {
+        report('small-target', el, `${Math.round(r.width)} × ${Math.round(r.height)} px`);
+      }
+    }
+  }
+
+  // L1: a section's parts start on its header's text column (one inset); L2: its rows on one value column
+  for (const body of document.querySelectorAll('.msui-expandable-body')) {
+    if (body.closest(Skip) || !visible(body)) continue;
+    const section = body.parentElement;
+    // the header's content: its icon where it has one, else its title's text (the header pads both to the inset)
+    const header = section?.querySelector(
+      ':scope > .msui-expandable-head > .msui-expandable-header, .msui-expandable-header',
+    );
+    const title = header?.querySelector('.msui-expandable-title');
+    if (!header || !title || !visible(title)) continue;
+    const inset = contentLeft(header);
+    if (!Number.isFinite(inset)) continue;
+    // L2: the labelled rows of a section share one value column (one form's columns, or forms on one grid)
+    const columns = new Map();
+    for (const control of body.querySelectorAll('.msui-params-params-form-row > .msui-params-params-form-control')) {
+      if (control.closest(Skip) || !visible(control)) continue;
+      const row = control.parentElement;
+      const label = row.querySelector(':scope > .msui-params-params-form-label');
+      if (!label) continue;
+      // a narrow form puts its labels over their values (a switch keeps its row, at the end): its own layout, not this
+      // rule's
+      const form = control.closest('.msui-params-params-form-form');
+      const stacked = [...(form?.querySelectorAll('.msui-params-params-form-row') ?? [])].some((r) => {
+        const l = r.querySelector(':scope > .msui-params-params-form-label');
+        const c = r.querySelector(':scope > .msui-params-params-form-control');
+        return l && c && visible(c) && l.getBoundingClientRect().top + 4 < c.getBoundingClientRect().top;
+      });
+      if (stacked) continue;
+      const x = Math.round(control.getBoundingClientRect().left);
+      if (![...columns.keys()].some((k) => Math.abs(k - x) <= tol)) columns.set(x, control);
+    }
+    if (columns.size > 1) {
+      const [first, ...others] = [...columns];
+      for (const [x, control] of others)
+        report(
+          'columns',
+          control,
+          `its value column at ${x - first[0]} px from the section's first (${stableSelector(first[1])})`,
+        );
+    }
+    for (const part of body.children) {
+      if (part.closest(Skip) || !visible(part)) continue;
+      const { left, at } = contentStart(part);
+      // a block whose content ends on the trailing column and starts past the inset is aligned to the end (a footer's
+      // actions): only one starting before the inset or off it on the start side breaks the rule
+      const pr = part.getBoundingClientRect();
+      const endAligned = left > inset && contentRight(part) >= pr.right - 2 * (inset - pr.left) - tol;
+      if (Number.isFinite(left) && (left < inset - tol || (left > inset + tol && !endAligned))) {
+        report(
+          'inset',
+          part,
+          `starts at ${Math.round(left - inset)} px from the header's content (${at ? stableSelector(at) : '?'})`,
+        );
+      }
+    }
+  }
+
+  /** Where a block's content ends: its rightmost text, icon, control or painted box. */
+  function contentRight(root) {
+    let right = -Infinity;
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (!visible(el)) continue;
+      const t = ownText(el);
+      if (t.length) right = Math.max(right, textRect(t).right);
+      if (el.matches('svg, img, canvas, input, textarea, button'))
+        right = Math.max(right, el.getBoundingClientRect().right);
+    }
+    return right;
+  }
+
+  /** Where a block's content starts: its leftmost text, icon, control or painted box. */
+  function contentLeft(root) {
+    return contentStart(root).left;
+  }
+
+  /** Where a block's content starts and what starts it: its leftmost text, icon slot, icon, control or painted box. */
+  function contentStart(root) {
+    let left = Infinity;
+    let at;
+    const take = (x, el) => {
+      if (x < left) {
+        left = x;
+        at = el;
+      }
+    };
+    const walk = (el) => {
+      // an icon slot is the start of a row's content, kept when empty (a row's anatomy)
+      if (el.classList.contains('msui-slot') && el !== root) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0) take(r.left, el);
+        return;
+      }
+      if (!visible(el)) return;
+      const s = getComputedStyle(el);
+      if (s.position === 'absolute' || s.position === 'fixed') return;
+      const r = el.getBoundingClientRect();
+      // a control or a strip starts at its box (a field, a button, a strip's well, a tile, a picture); any other painted
+      // box (a help's tinted panel) pads its text onto the column, so its text is where it starts
+      const painted =
+        (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent') ||
+        (s.borderLeftStyle !== 'none' && parseFloat(s.borderLeftWidth) > 0) ||
+        s.boxShadow !== 'none';
+      if (
+        el.matches('svg, img, canvas, input, textarea') ||
+        (painted && el.matches('button, [role="radiogroup"], [role="radio"]'))
+      ) {
+        take(r.left, el);
+        return;
+      }
+      const t = ownText(el);
+      if (t.length) take(textRect(t).left, el);
+      for (const k of el.children) walk(k);
+    };
+    walk(root);
+    return { left, at };
+  }
+
+  return findings;
+}

@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- The layout check's fixture (text-spill, fail): a menu row's description painted past its box (over its neighbour) (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 240px; margin: 16px; background: #eee; }
+button { height: 24px; font: inherit; }
+
+</style></head><body>
+<div class="panel" style="display: flex"><span style="flex: 1">Label</span><span style="width: 40px; white-space: nowrap">A long description</span></div>
+</body></html>

@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- The layout check's fixture (strip-uneven, fail): a wrapped strip with its lone last segment centred (flex-wrap, at most half) (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 240px; margin: 16px; background: #eee; }
+button { height: 24px; font: inherit; }
+[role=radiogroup] > button { flex: 1 1 0; max-width: 50%; min-width: max-content !important; }
+</style></head><body>
+<div class="panel"><div role="radiogroup" style="display: flex; flex-wrap: wrap; justify-content: center"><button role="radio" style="white-space: nowrap; min-width: 0">Distance</button><button role="radio" style="white-space: nowrap; min-width: 0">Angle</button><button role="radio" style="white-space: nowrap; min-width: 0">Dihedral</button><button role="radio" style="white-space: nowrap; min-width: 0">Label</button><button role="radio" style="white-space: nowrap; min-width: 0">Orientation</button><button role="radio" style="white-space: nowrap; min-width: 0">Plane</button></div></div>
+</body></html>
