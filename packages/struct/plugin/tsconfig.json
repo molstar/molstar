@@ -33,5 +33,5 @@
       "path": "../../ui"
     }
   ],
-  "files": ["src/_test/api-types.ts"]
+  "files": ["src/_test/api-types.ts", "src/_test/api-root.ts"]
 }
