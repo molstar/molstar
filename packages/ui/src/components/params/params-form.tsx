@@ -7,7 +7,7 @@ import type { FieldBinding } from './field-binding.js';
 import { DefaultParamsFormLabels, type ParamsFormLabels } from './labels.js';
 import type { ParamsEditors } from './params-editors.js';
 import { disabledId, type FormOptions } from './params-place.js';
-import { FormRows } from './params-rows.js';
+import { FormPage, FormRows } from './params-rows.js';
 import { type ParamsSearch } from './params-search.js';
 
 export type { FieldBinding };
@@ -82,7 +82,16 @@ export function ParamsForm(props: {
   return (
     <div class={classes.form}>
       <FormDisabled form={props.form} formId={options.formId} />
-      <FormRows form={props.form} filter={filter} search={search} level={0} labels={labels} options={options} />
+      <Show when={derive(props.form.pages, (p) => p.length === 0)}>
+        {() => (
+          <FormRows form={props.form} filter={filter} search={search} level={0} labels={labels} options={options} />
+        )}
+      </Show>
+      <Show when={derive(props.form.pages, (p) => p.at(-1))}>
+        {(path) => (
+          <FormPage path={path} place={{ form: props.form, path: '', level: 0, depth: 0, labels, options, search }} />
+        )}
+      </Show>
     </div>
   );
 }

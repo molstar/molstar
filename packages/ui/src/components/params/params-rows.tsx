@@ -7,9 +7,11 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { camelCaseToWords } from '@molstar/core/util/string';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type Child, onCleanup, Show, setAttr, setText, uniqueId, type WatchSource, watch } from '../../dom/index.js';
 import { type ParamSection, ParamsFormModel, paramSections } from '../../forms/params-form.js';
+import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/params-form.module.css.js';
 import { ColorListRow, LineGraphRow, Mat4Row, MultiSelectRow, Row } from './extra-controls.js';
 import { type FieldBinding, keyBinding } from './field-binding.js';
@@ -18,13 +20,14 @@ import type { ParamsFormLabels } from './labels.js';
 import { ChangedMark } from './params-changed.js';
 import type { ParamEditor, ParamEditorContext } from './params-editors.js';
 import { ColorRow, control, Toggle, Unclaimed } from './params-fields.js';
-import { Collapsible, ExpandButton, PresetsRow, ScriptControl, SelectRow } from './params-folds.js';
+import { Collapsible, ExpandButton, PageLink, PresetsRow, ScriptControl, SelectRow } from './params-folds.js';
 import {
   at,
   describeBy,
   disabledId,
   type FormOptions,
   hasRows,
+  inGroup,
   labelOf,
   Nested,
   type Place,
@@ -50,7 +53,15 @@ export function FormRows(props: {
       field={(name) => ({ value: form.field(name), set: (v) => form.set(name, v) })}
       visible={(name) => (form.params[name].hideIf ? form.visible(name) : undefined)}
       filter={props.filter}
-      place={{ form, path: '', level: props.level, search: props.search, labels: props.labels, options: props.options }}
+      place={{
+        form,
+        path: '',
+        level: props.level,
+        depth: 0,
+        search: props.search,
+        labels: props.labels,
+        options: props.options,
+      }}
     />
   );
 }
@@ -447,7 +458,7 @@ function GroupControl(props: {
   const presets = param.presets;
   // A fold's rows are a level deeper; a flat group's at its own level.
   const fields = (params: PD.Params, deeper: boolean) => (
-    <GroupFields params={params} binding={binding} filter={filter} place={at(place, place.path, deeper)} />
+    <GroupFields params={params} binding={binding} filter={filter} place={inGroup(place, deeper)} />
   );
   // Its fold, open as the param says at first, then as the user leaves it (for the form's life).
   const folded = place.form.fold(`${place.path}#open`, !!param.isExpanded);
@@ -468,6 +479,29 @@ function GroupControl(props: {
   const changed = place.options.changes
     ? derive(place.form.changedCount(place.path.slice(1)), (n) => (n ? place.labels.changed(n) : ''))
     : undefined;
+  // Past two groups of nesting a group opens as a page of the form with a way back, not a fold in place (EC-251): the page
+  // is `FormPage`, its rows the group's whole.
+  if (place.depth >= 2) {
+    const path = place.path.slice(1);
+    return (
+      <PageLink
+        title={props.label}
+        onOpen={() => place.form.openPage(path)}
+        meta={current ? derive(current, (i) => (i === undefined ? place.labels.custom : presets![i][1])) : changed}
+        action={
+          presets && current ? (
+            <PresetsButton
+              label={props.label}
+              labels={place.labels}
+              presets={() => presets}
+              current={current}
+              onPick={apply}
+            />
+          ) : undefined
+        }
+      />
+    );
+  }
   // A pivot (Mol*'s: a provider's id) is the group's main field: a row of its own, the rest folded under the group.
   const pivot = typeof param.pivot === 'string' && param.params[param.pivot] ? param.pivot : undefined;
   if (pivot && (!presets || !current)) {
@@ -748,5 +782,43 @@ function ConditionedControl(props: {
         )}
       </Show>
     </>
+  );
+}
+
+/**
+ * A group opened as a page (EC-251): a way back (to the form, or to the page it was opened from) and the group's rows
+ * from the form's first level on, so the nesting past two levels never indents further. Its rows keep their paths in the
+ * form (folds, errors, changes). Groups inside it past two levels open pages of their own, on top.
+ */
+export function FormPage(props: { path: string; place: Place }) {
+  const { path, place } = props;
+  const { form } = place;
+  const param = form.param(path);
+  if (param?.type !== 'group') {
+    // A path that leads nowhere (the params changed under it): back.
+    queueMicrotask(() => form.back());
+    return null;
+  }
+  const pages = form.pages.value;
+  const parent = pages.length > 1 ? form.param(pages[pages.length - 2]) : undefined;
+  const titleOf = (p: string, g: PD.Any | undefined) => g?.label || camelCaseToWords(p.split(/[/:]/).pop() ?? p);
+  const binding: FieldBinding = { value: form.valueOf(path), set: (v) => form.setAt(path, v) };
+  return (
+    <div class={classes.page}>
+      <div class={classes.row}>
+        <span class={classes.label}>
+          <button type="button" class={classes.foldHeader} onClick={() => form.back()}>
+            <Icon name="chevron-left" class={classes.chevron} />
+            <span class={classes.labelText} data-tip-overflow="">
+              {parent ? place.labels.backTo(titleOf(pages[pages.length - 2], parent)) : place.labels.back}
+            </span>
+          </button>
+        </span>
+      </div>
+      <div class={classes.pageTitle} role="heading" aria-level="3">
+        {titleOf(path, param)}
+      </div>
+      <GroupFields params={param.params} binding={binding} place={{ ...place, path: `/${path}`, level: 0, depth: 0 }} />
+    </div>
   );
 }

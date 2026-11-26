@@ -241,3 +241,41 @@ export function Collapsible(props: {
     </div>
   );
 }
+
+/**
+ * A group past two levels of nesting (EC-251): not a fold in place but a row that opens it as a page of the form (the
+ * form's pages, `ParamsFormModel.openPage`): its title and a chevron after it, what differs on the value column.
+ */
+export function PageLink(props: {
+  title: string;
+  /** Opens the page. */
+  onOpen(): void;
+  /** A value after the title (what differs, the preset the values match). */
+  meta?: ReadonlyState<string>;
+  /** A control at the row's end (Presets). */
+  action?: Child;
+}) {
+  const metaText = document.createTextNode('');
+  const { meta } = props;
+  if (meta) watch([meta], () => setText(metaText, meta.value));
+  return (
+    <div class={classes.fold}>
+      <div class={classes.row}>
+        <span class={classes.label}>
+          <button type="button" class={classes.foldHeader} aria-haspopup="true" onClick={props.onOpen}>
+            <span class={classes.labelText} data-tip-overflow="">
+              {props.title}
+            </span>
+            <Icon name="chevron-right" class={classes.chevron} />
+          </button>
+        </span>
+        {meta || props.action ? (
+          <div class={classes.control}>
+            {meta ? <span class={classes.meta}>{metaText}</span> : null}
+            {props.action}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

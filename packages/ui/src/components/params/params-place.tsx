@@ -22,6 +22,8 @@ export interface Place {
   path: string;
   /** The nesting depth: labels indent by this many `--msui-form-indent`. */
   level: number;
+  /** The groups folded around the rows (not Advanced, a category or a choice's params): past two they open as pages. */
+  depth: number;
   /** The search's rows by path (undefined while there is no search): what a row, a section and a fold read. */
   search?: ReadonlyState<ParamsSearch | undefined>;
   /** The form's words. */
@@ -50,6 +52,12 @@ export const at = (place: Place, path: string, deeper = false): Place => ({
   ...place,
   path,
   level: deeper ? place.level + 1 : place.level,
+});
+
+/** The place of the rows inside a group's fold (or flat: its own level). */
+export const inGroup = (place: Place, deeper: boolean): Place => ({
+  ...at(place, place.path, deeper),
+  depth: deeper ? place.depth + 1 : place.depth,
 });
 
 /** A block of rows one level deeper: its labels step in, the label column shrinks as much (styles §5). */

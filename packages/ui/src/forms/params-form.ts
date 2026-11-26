@@ -37,6 +37,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
   readonly #disabled = new State<Readonly<Record<string, string>>>({});
   readonly #disabledBy = new Map<string, ReadonlyState<DisabledBy | undefined>>();
+  readonly #pages = new State<readonly string[]>([]);
   #changes?: ReadonlyState<Changes>;
   readonly #changed = new Map<string, ReadonlyState<boolean>>();
   readonly #changedCount = new Map<string, ReadonlyState<number>>();
@@ -134,17 +135,50 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     return count;
   }
 
-  /** Puts the value at a path back to its default (a group's: all of it), as an edit (`onChange`). */
-  useDefault(path: string): void {
+  /** The param at a path of the form (a row's `group/name`), undefined when it leads nowhere. */
+  param(path: string): PD.Any | undefined {
+    return paramAt(this.params, parsePath(path));
+  }
+
+  /** The value at a path, told when it changes (by identity). */
+  valueOf(path: string): ReadonlyState<unknown> {
+    const steps = parsePath(path);
+    return derive(this.#values, (v) => valueAt(v, steps));
+  }
+
+  /** Sets the value at a path (a group's: all of it), as an edit (`onChange`, with the top-level field). */
+  setAt(path: string, value: unknown): void {
     const steps = parsePath(path);
     if (!steps.length) return;
     const current = this.#values.value;
     const param = paramAt(this.params, steps);
-    const value = valueAt(this.#defaults, steps);
     if (!param || PD.isParamEqual(param, valueAt(current, steps), value)) return;
     const next = withValueAt(current, steps, value);
     this.#values.set(next);
     this.options.onChange?.(next, steps[0].name as keyof P & string);
+  }
+
+  /** Puts the value at a path back to its default (a group's: all of it), as an edit (`onChange`). */
+  useDefault(path: string): void {
+    this.setAt(path, valueAt(this.#defaults, parsePath(path)));
+  }
+
+  /**
+   * The groups open as pages, outermost first (EC-251): past two levels of nesting a group is not folded in place but
+   * opens as a page of the form with a way back. Empty while the form shows its own rows.
+   */
+  get pages(): ReadonlyState<readonly string[]> {
+    return this.#pages.asReadonly;
+  }
+
+  /** Opens the group at a path as a page (on top of the open ones). */
+  openPage(path: string): void {
+    if (this.#pages.value.at(-1) !== path) this.#pages.set([...this.#pages.value, path]);
+  }
+
+  /** Back one page (to the form's rows from the first). */
+  back(): void {
+    if (this.#pages.value.length) this.#pages.set(this.#pages.value.slice(0, -1));
   }
 
   /**

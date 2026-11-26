@@ -39,6 +39,8 @@ export const classes = {
   'number': 'msui-params-params-form-number',
   'numberWithUnit': 'msui-params-params-form-numberWithUnit',
   'numeric': 'msui-params-params-form-numeric',
+  'page': 'msui-params-params-form-page',
+  'pageTitle': 'msui-params-params-form-pageTitle',
   'presets': 'msui-params-params-form-presets',
   'range': 'msui-params-params-form-range',
   'row': 'msui-params-params-form-row',
@@ -596,6 +598,23 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
 .msui-params-params-form-field[data-disabled] .msui-params-params-form-control {
   opacity: .5;
+}
+
+.msui-params-params-form-page {
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+}
+
+.msui-params-params-form-page > * {
+  grid-column: 1 / -1;
+}
+
+.msui-params-params-form-pageTitle {
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text);
+  font-weight: var(--msui-weight-strong);
 }
 }
 `);

@@ -636,3 +636,21 @@
 .field[data-disabled] .control {
   opacity: 0.5;
 }
+
+/* A group opened as a page: its way back, its title, then its rows from the first level. */
+.page {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.page > * {
+  grid-column: 1 / -1;
+}
+
+.pageTitle {
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text);
+  font-weight: var(--msui-weight-strong);
+}

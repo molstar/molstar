@@ -162,3 +162,27 @@ export const Disabled = render(() => {
     </div>
   );
 });
+
+/**
+ * Paging past two levels (EC-251): One and Two fold in place (a step of indent each), Three is a row with a chevron that
+ * opens it as a page of the form: a way back, its title, its rows from the first level. Press Three, then Back.
+ */
+export const Paging = render(() => {
+  const form = new ParamsFormModel({
+    top: PD.Numeric(1, { min: 0, max: 2, step: 0.1 }, { label: 'Top' }),
+    one: PD.Group(
+      {
+        a: PD.Numeric(2, { min: 0, max: 4, step: 1 }),
+        two: PD.Group(
+          {
+            b: PD.Boolean(true),
+            three: PD.Group({ c: PD.Numeric(4, { min: 0, max: 8, step: 1 }), d: PD.Text('deep') }, { label: 'Three' }),
+          },
+          { label: 'Two', isExpanded: true },
+        ),
+      },
+      { label: 'One', isExpanded: true },
+    ),
+  });
+  return <Demo form={form} />;
+});
