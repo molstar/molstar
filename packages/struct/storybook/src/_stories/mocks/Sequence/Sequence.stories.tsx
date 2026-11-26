@@ -29,7 +29,8 @@ function story(options: SequenceMockOptions, notes: readonly string[], extra?: (
     const m = new SequenceMock(options);
     onCleanup(() => m.dispose());
     return (
-      <MockFrame plugin={m.plugin} height="760px" notes={notes}>
+      // a desktop layout (the band over the canvas, the Scene panel beside it): drawn for 720 px at least
+      <MockFrame plugin={m.plugin} height="760px" minWidth="720px" notes={notes}>
         <SequenceStage
           mock={m}
           controls={() => (
