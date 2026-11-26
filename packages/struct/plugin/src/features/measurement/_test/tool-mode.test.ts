@@ -90,7 +90,7 @@ const clickAtom = async (modifiers = {}) => {
 describe('tool mode', () => {
   it('a click picks while the tool is on, at the measure level; the selection and the focus stay', async () => {
     await p.run('selection.set-mode', { mode: 'select' });
-    const r = await p.run('tool.set', { tool: 'measure' });
+    const r = await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
     expect(r.message).toBe('Measure: Click two atoms for a distance · Escape to end');
     expect(p.models.tool.value).toMatchObject({ id: 'measure', granularity: 'measure', hint: expect.any(String) });
     expect(p.models.measureTool.value).toMatchObject({ kind: 'distance', picks: [] });

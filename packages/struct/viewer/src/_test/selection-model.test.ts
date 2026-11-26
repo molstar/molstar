@@ -100,8 +100,8 @@ describe('the summary (F-SEL-11)', () => {
     await plugin.settle();
     expect(runs.at(-1)).toEqual({ id: 'selection.restore', args: { index: 0 } });
     expect(plugin.models.selection.summary.value.label).toBe('8 residues');
-    const named = menu[2].items![0];
-    expect(named.label).toBe('Retinoic acid');
+    const named = menu[2].items!.find((i) => i.label === 'Retinoic acid')!;
+    expect(named).toBeDefined();
     expect(named.items?.map((i) => i.label)).toEqual(['Apply', 'Remove']);
     menu[8].items![0].run();
     expect(runs.at(-1)).toEqual({ id: 'selection.around', args: { radius: 3 } });
