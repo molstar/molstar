@@ -2624,9 +2624,10 @@ default; the options are for who wants less (below):
 | unknown hosts of a file         | `ask` (with a list)                                 | `refuse` (with a list)                        | `refuse`                                               | `refuse`                               |
 | one read                        | 1 GB, 600 s                                         | 512 MB, 300 s                                 | 1 GB, 600 s                                            | 1 GB, 600 s                            |
 
-The app says `app` (`apps/struct-viewer`'s spec); a library in a page is `embedded`, the config's default. Tests read
-through the fixture adapter, which never reaches the network: `fixture:` locations read (a location with no host is not
-judged as one), a public host only when a test names it, redirects refused. Why any public host in the browser, for
+The app says `app` (`apps/struct-viewer`'s spec); the config's default is `embedded` in a page and `node` outside one
+(no `document`), and an embedding given no list or page outside a page keeps none for `url`, `file` and `link`. Tests
+read through the fixture adapter, which never reaches the network: `fixture:` locations read (a location with no host is
+not judged as one), a public host only when a test names it, redirects refused. Why any public host in the browser, for
 every origin: reading public data without credentials is what a viewer is for, and a file naming a public host can do no
 more than the person could; the harm is reaching what only the opener can, so the private network stays refused for what
 a file, a URL parameter or a link names (a page's reads into the person's own network). Why Node lists hosts: a server

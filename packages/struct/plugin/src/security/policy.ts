@@ -115,11 +115,11 @@ export function appSecurityDefaults(): HostSecurityDefaults {
 
 /**
  * The hosts `url`, `file` and `link` origins read when an embedding wants a list: `hosts`, else the page's own host
- * (`page`); neither, any (undefined).
+ * (`page`); neither, any (undefined) in a page, none outside one (Node: request forgery).
  */
 function embeddingList(options: { hosts?: readonly string[]; page?: string }): readonly string[] | undefined {
   if (options.hosts) return options.hosts;
-  if (!options.page) return undefined;
+  if (!options.page) return typeof document !== 'undefined' ? undefined : [];
   try {
     return [new URL(options.page).host];
   } catch {

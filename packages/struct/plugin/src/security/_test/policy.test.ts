@@ -6,7 +6,7 @@
 
 import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { Task } from '@molstar/core/task';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { policyAssetManager, policyReader } from '../assets.js';
 import { readOriginOf } from '../codes.js';
 import {
@@ -134,9 +134,13 @@ describe('F-SEC-1: the app defaults', () => {
 describe('F-SEC-1: the embedded and Node defaults', () => {
   it('the browser defaults, app and embedded, read any public host for every origin; the private network from person and host only', () => {
     const origins = ['person', 'host', 'url', 'file', 'link'] as const;
+    // in a page (a `document`): outside one, an embedding with no list keeps none (Node)
+    vi.stubGlobal('document', {});
+    const embeddedInPage = embeddedSecurityDefaults();
+    vi.unstubAllGlobals();
     for (const [name, d] of [
       ['app', appSecurityDefaults()],
-      ['embedded', embeddedSecurityDefaults()],
+      ['embedded', embeddedInPage],
     ] as const) {
       for (const o of origins) {
         expect(
@@ -154,6 +158,13 @@ describe('F-SEC-1: the embedded and Node defaults', () => {
     // Node stays strict: nothing over the network unless listed
     for (const o of origins)
       expect(judgeRead('https://www.ebi.ac.uk/x.cif', o, nodeSecurityDefaults()).allowed).toBe(false);
+  });
+
+  it('outside a page, an embedding given no list or page keeps none for url, file and link (request forgery)', () => {
+    const d = embeddedSecurityDefaults();
+    for (const o of ['url', 'file', 'link'] as const)
+      expect(judgeRead('https://www.ebi.ac.uk/x.cif', o, d).allowed, o).toBe(false);
+    expect(judgeRead('https://www.ebi.ac.uk/x.cif', 'person', d).allowed).toBe(true);
   });
 
   it('an embedding that wants a list: url, file and link origins read it (or the page host) only; nothing asked', () => {
