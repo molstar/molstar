@@ -1014,7 +1014,7 @@ export const ToolsCodes = {
   'struct.clipping.cannot-keep': {
     class: 'failed',
     message: 'Only a cut among the first six keeps atoms whole',
-    when: '`clipping.keep-whole` of a cut past the engine\'s six clipping groups',
+    when: "`clipping.keep-whole` of a cut past the engine's six clipping groups",
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 

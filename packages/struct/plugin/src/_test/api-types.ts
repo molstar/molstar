@@ -393,4 +393,10 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.api.clipping.keepWhole({ ref: 'clip-a' });
   const cuts = await plugin.api.clipping.list();
   if (cuts.ok) void cuts.value?.[0].representations;
+  // @ts-expect-error: `move.start` names its node
+  await plugin.api.move.start();
+  const handles = plugin.models.move.active.value;
+  if (handles) void handles.transform.length;
+  // @ts-expect-error: the model is read-only: no `set` on its state
+  plugin.models.move.active.set(undefined);
 }

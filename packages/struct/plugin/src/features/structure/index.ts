@@ -172,6 +172,8 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     title: 'Transform structure',
     category: 'Structure',
     effect: 'commit',
+    // a drag with a `gesture` is one step (F-MOVE-1)
+    coalesce: 'structure.transform',
     params: () => ({ structure: PD.Text(''), matrix: PD.Mat4(Mat4.identity()) }),
     async run(args) {
       const node = structure(args.structure);
