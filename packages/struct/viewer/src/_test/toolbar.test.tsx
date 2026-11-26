@@ -10,10 +10,11 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { StructViewer, ToolbarPart } from '../index.js';
+import { type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
 import { defaultPlugin, mountViewer } from './fixture.js';
 
-// The canvas toolbar (viewer › Stage › The toolbar): the picking level's menu with its All instances group.
+// The canvas toolbar (viewer › Stage › The toolbar): minimal (the author, 2026-11-26): Interact | Select with the
+// level beside it, Reset camera, then More; the picking level's menu with its All instances group.
 let plugin: StructPlugin;
 let viewer: StructViewer;
 let close: () => Promise<void>;
@@ -43,5 +44,49 @@ describe('the picking level', () => {
     await plugin.settle();
     expect(plugin.models.selection.granularity.value).toBe('chain-instances');
     expect(instances[2].pressed!.value).toBe(true);
+  });
+});
+
+describe('the pill, minimal', () => {
+  const groups = () =>
+    toolbarGroups(
+      viewer,
+      viewer.spec.places.filter((p): p is ToolbarPart => p.place === 'canvas-toolbar'),
+    );
+
+  it('is Interact | Select, Reset camera, then More: Spin, Measure, Expand, Canvas settings, Export', () => {
+    const g = groups();
+    expect(g.map((x) => [x.id, x.items.map((i) => i.id)])).toEqual([
+      ['mode', ['core.toolbar.interact', 'core.toolbar.mode']],
+      ['camera', ['core.toolbar.camera']],
+      ['more', ['core.toolbar.more']],
+    ]);
+    const more = g.at(-1)!.items[0].menu as readonly ToolbarMenuRow[];
+    expect(more.map((r) => r.label)).toEqual([
+      'Spin',
+      'Measure (M)',
+      'Expand the viewport',
+      'Canvas settings',
+      'Export image',
+    ]);
+    // toggles keep their check; a button with a menu is a submenu of its rows
+    expect(more[0].pressed).toBeDefined();
+    expect(more[2].items?.map((r) => r.label)).toEqual(['Expand viewport', 'Fullscreen']);
+  });
+
+  it('Interact and Select are a switch: each sets its mode, one pressed at a time; the level badge beside Select', async () => {
+    const [interact, select] = groups()[0].items;
+    select.run!(document.body);
+    await plugin.settle();
+    expect(plugin.models.selection.mode.value).toBe('select');
+    expect([interact.pressed!.value, select.pressed!.value]).toEqual([false, true]);
+    // pressed again: stays (a switch, not a toggle)
+    select.run!(document.body);
+    await plugin.settle();
+    expect(plugin.models.selection.mode.value).toBe('select');
+    interact.run!(document.body);
+    await plugin.settle();
+    expect([interact.pressed!.value, select.pressed!.value]).toEqual([true, false]);
+    expect(select.badge).toBeDefined();
   });
 });

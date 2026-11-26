@@ -87,7 +87,23 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
     if (p.group === 'more' || p.where === 'more') {
       const shown = visibleOf(v, p);
       if (shown === false) continue;
-      more.push({ id: p.id, label: p.label, icon: p.icon, run: () => p.run?.(v, v.root) });
+      // a toggle keeps its check (Spin, Measure), a button with a menu its rows as a submenu its rows (its own action among them)
+      const run = () => p.run?.(v, v.root);
+      const menu = p.menu?.(v);
+      const rows =
+        menu === undefined
+          ? undefined
+          : Array.isArray(menu)
+            ? menu
+            : (menu as ReadonlyState<readonly ToolbarMenuRow[]>).value;
+      more.push({
+        id: p.id,
+        label: p.label,
+        icon: p.icon,
+        group: p.group,
+        ...(p.pressed ? { pressed: p.pressed(v) } : {}),
+        ...(rows?.length ? { items: rows } : { run }),
+      });
       continue;
     }
     let g = groups.get(p.group);

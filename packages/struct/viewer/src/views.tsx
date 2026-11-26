@@ -147,13 +147,25 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'sliders-horizontal',
       view: CanvasCardView,
     },
-    // the toolbar's pill: spin · mode · camera, expand · canvas settings · more (viewer › Stage)
+    // the toolbar's pill, minimal (the author, 2026-11-26): Interact | Select (the level beside it) · Reset camera ·
+    // More: Spin, Measure, Expand, Canvas settings, Export, and the rest (viewer › Stage)
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.interact',
+      label: 'Interact',
+      icon: 'rotate-3d',
+      group: 'mode',
+      command: 'selection.set-mode',
+      pressed: (v) => derive(v.plugin.models.selection.mode, (m) => m === 'interact'),
+      run: (v) => void v.run('selection.set-mode', { mode: 'interact' }),
+    },
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.spin',
       label: 'Spin',
-      icon: 'rotate-3d',
+      icon: 'orbit',
       group: 'spin',
+      where: 'more',
       command: 'camera.spin',
       pressed: (v) =>
         derive(v.plugin.models.settings.device, (d) => (d.animate as { name?: string } | undefined)?.name === 'spin'),
@@ -167,10 +179,7 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'mode',
       command: 'selection.set-mode',
       pressed: (v) => derive(v.plugin.models.selection.mode, (m) => m === 'select'),
-      run: (v) =>
-        void v.run('selection.set-mode', {
-          mode: v.plugin.models.selection.mode.value === 'select' ? 'interact' : 'select',
-        }),
+      run: (v) => void v.run('selection.set-mode', { mode: 'select' }),
       menu: levelMenu,
       badge: (v) =>
         derive(v.plugin.models.selection.granularity, (g) => Levels.find(([l]) => l === g)?.[2] ?? undefined),
@@ -181,6 +190,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Measure (M)',
       icon: 'ruler',
       group: 'mode',
+      where: 'more',
       command: 'measurement.start',
       // the measure tool (plugin › Tools › Tool mode): pressed while on, a press ends it
       pressed: (v) => derive(v.plugin.models.tool, (t) => t?.id === 'measure'),
@@ -210,6 +220,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Expand the viewport',
       icon: 'maximize-2',
       group: 'camera',
+      where: 'more',
       command: 'view.expand',
       pressed: (v) => v.shell.expanded,
       run: (v) => void v.run('view.expand'),
@@ -230,6 +241,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Canvas settings',
       icon: 'sliders-horizontal',
       group: 'look',
+      where: 'more',
       command: 'view.open',
       run: (v) => void v.run('view.open', { view: 'core.card.canvas' }),
     },

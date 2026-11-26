@@ -122,10 +122,12 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
 
 - **Toolbar** (F-CANVAS-1, F-CANVAS-2; the author's direction, 2026-11-24: "the more compact toolbar was nice"): one
   compact floating pill at the canvas's bottom right, icon buttons only (32 px, 16 px icons, tooltips), its groups told
-  apart by hairlines: [Spin] [Interact / Select, the picking level as a small badge on the icon's corner (a hexagon for
-  Residue)] | [Camera: Reset, menu: Reset, Orient, Align axes] [Expand, menu: Expand viewport, Fullscreen] |
-  [Illumination and look, Canvas settings] | [More: Export, Measure, XR (where present), features' and extensions'
-  items: Animation, Story, Sequence style]. A button with a menu has a small corner triangle: a press runs it, a
+  apart by hairlines, minimal (the author, 2026-11-26: "the 'canvas settings', and spin i would probably hide behind
+  the ... menu; maybe measure too? to keep it minimal? maybe we just need the interact / select mode, reset camera and
+  then rest under the 'more' menu?"): [Interact | Select, a switch, the picking level as a small badge on Select's
+  corner (a hexagon for Residue)] | [Camera: Reset, menu: Reset, Orient, Align axes] | [More: Spin, Measure, Expand
+  (Expand viewport, Fullscreen), Canvas settings, Export, XR (where present), features' and extensions' items:
+  Animation, Story, Sequence style]. A button with a menu has a small corner triangle: a press runs it, a
   press-and-hold or the triangle opens the menu. The picking level's menu (from the Interact / Select button): Atom,
   Residue, Chain, Entity, Model, Operator, Structure, each with its icon, the current one in the picked state (the
   accent), then the muted heading "All instances" with Atom, Residue, Chain. The pill floats over the canvas, so it is

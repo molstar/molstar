@@ -526,9 +526,10 @@ describe('the fix round: keys, focus, menus once', () => {
     await open();
     await plugin.api.tool.set({ tool: 'measure' });
     await settle();
-    const ruler = button(m!.el, 'Measure (M)');
-    ruler.focus();
-    expect(keydown(ruler, 'Escape').defaultPrevented).toBe(true);
+    // Measure is under More (the minimal pill): a pill button of the toolbar holds the focus
+    const reset = button(m!.el, 'Reset the camera');
+    reset.focus();
+    expect(keydown(reset, 'Escape').defaultPrevented).toBe(true);
     await settle();
     expect(plugin.models.tool.value).toBeUndefined();
   });
