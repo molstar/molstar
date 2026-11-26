@@ -24,7 +24,7 @@
 - [x] **HOVER** (`634f63eca`) (`briefs/hover.md`, strong) hover channels, marks, `plugin.events` complete, label lines
 - [x] **DATA** (`599c9ef03`) (`briefs/data.md`, strong) the format registry, structures, trajectories, MolViewSpec
 - [x] **CANVAS** (`8afff9a82`) (`briefs/canvas.md`, strong) look vs device, the camera, one image path, the export model, tiling
-- [ ] **SEQ** (`briefs/seq.md`, strong) the lazy sequence feature, SeqViewSpec, Seq\*'s headless subpath exports, the link
+- [x] **SEQ** (`ec4c55cfb`) (`briefs/seq.md`, strong) the lazy sequence feature, SeqViewSpec, Seq\*'s headless subpath exports, the link
 - [ ] **VOLPART** (`briefs/volpart.md`, strong) volumes, levels, streaming; particles as one area
 - [x] **CMD** (`0e5245a2d`) (`briefs/cmd.md`, strong) the command menu's model, keys and bindings, tasks, `runTask`, busy
 - [ ] **TOOLS** (`briefs/tools.md`, fast) shapes, unit cell, clipping, move, superposition, transforms, the state tree

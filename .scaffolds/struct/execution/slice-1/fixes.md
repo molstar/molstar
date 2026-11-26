@@ -2,6 +2,10 @@
 
 ## Open
 
+- **Tests that depend on order outside Struct\*'s plugin** (SEQ's shuffled run, seed 1795650943023, 2026-11-26):
+  `packages/struct/storybook` `real-plugin.test.ts` (its tests share one plugin: a run count depends on order;
+  reproduces in its folder); `seq/viewer` `header-race.test.ts` and `sequences` `tiles/server.test.ts` (pass alone).
+  Kind: bug (isolation). Done when: green under that seed and three more.
 - **Seq\* tests fail by order** (SEQ and its review, 2026-11-26, `packages/seq`). Shuffle seed 1795648876950 fails
   `names.test.ts` "delayed source" and `structure-link-stories.test.ts` "Color by this track", with Seq\*'s files alone;
   another shuffled run fails 3 tests in `packages/seq/core/src/structure/_test/colors.test.ts`. Red at SEQ's base (B5).
