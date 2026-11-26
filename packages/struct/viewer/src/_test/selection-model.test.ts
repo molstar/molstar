@@ -299,6 +299,9 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
 
   it('F-MEAS-1 Measure: each kind says what it takes, greyed with why; a click adds it (one step), listed with its value', async () => {
     const m = model.measure;
+    // none left by another test (a shuffled order)
+    await m.refresh();
+    for (const x of m.added.value) await m.remove(x.ref);
     const hints = () => m.kinds.value.map((k) => [k.kind, k.hint, k.disabled]);
     expect(hints()).toEqual([
       ['distance', 'needs 2 points', 'needs 2 points, 0 picked'],
@@ -337,6 +340,9 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
 
   it('a measurement’s "…": Options, Hide, Focus, Remove; each option edited is one `measurement.set-options { ref }`', async () => {
     const m = model.measure;
+    // none left by another test (a shuffled order)
+    await m.refresh();
+    for (const x of m.added.value) await m.remove(x.ref);
     await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
     await m.add('distance');
@@ -405,6 +411,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
 
   it('an angle’s and a label’s options are their kind’s', async () => {
     const m = model.measure;
+    await m.refresh();
     for (const x of m.added.value) await m.remove(x.ref);
     await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
