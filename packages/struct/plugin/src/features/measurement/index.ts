@@ -27,6 +27,7 @@ import {
   MeasureNeeds,
   MeasureToolModel,
   measureToolCommands,
+  MeasureToolMode,
   ToolKeys,
 } from './tool.js';
 
@@ -381,6 +382,7 @@ export const Measurement: StructFeature = {
   },
   commands: (ctx) => [...measurementCommands(ctx), ...measureToolCommands(ctx, Tools.get(ctx.config)!)],
   behaviors: [ToolKeys],
+  tools: [MeasureToolMode],
   init(ctx) {
     const tool = Tools.get(ctx.config)!;
     // a pick of a structure gone is dropped: the tool waits for another (a target removed mid-pick)

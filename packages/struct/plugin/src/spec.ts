@@ -33,6 +33,7 @@ import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import type { PointerHooks } from './events/input.js';
 import type { LabelProvider } from './models/hover-labels.js';
+import type { StructTool } from './features/core/tool.js';
 import type { ExtensionsPort, StructEngineContext } from './extensions/types.js';
 import type { StubSession } from './extensions/session.js';
 import type { StructPreset } from './features/look/presets.js';
@@ -135,6 +136,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly input: PointerHooks;
   /** Every composed part's label lines, in the composed order (plugin › Interaction › Labels). */
   readonly labels: readonly LabelProvider[];
+  /** Every composed part's tools, in the composed order (plugin › Tools › Tool mode). */
+  readonly tools: readonly StructTool<any>[];
   /** Its generated commands (plugin › Commands › Generated): made on demand, their ids accepted before (EC-10). */
   readonly generated: GeneratedRegistry;
   /** The extension host (plugin › Extensions): a lazy owner's load (a file, a session kind), the sessions' parts. */
@@ -184,6 +187,8 @@ export interface StructFeature {
   readonly behaviors?: readonly StructBehavior<any>[];
   /** Hover label lines it adds to the one registry (plugin › Interaction › Labels). */
   readonly labels?: readonly LabelProvider[];
+  /** Tools it adds: modes that claim the canvas's clicks, turned on by `tool.set` (plugin › Tools › Tool mode). */
+  readonly tools?: readonly StructTool<any>[];
   /** Wiring, never a reaction (a reaction is a behavior); awaited before creation resolves; returns its disposal. */
   init?(ctx: StructFeatureContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
   /** What it brings to the session (plugin › Session): the transformers it builds through, its kinds, v5 translators. */

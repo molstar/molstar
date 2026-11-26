@@ -113,24 +113,25 @@ section names its own models as they land.
 
 `core` is always first and never removed (a spec without it, or `overrides.core: null`, fails
 `struct.compose.core-missing`): the plugin makes the context, the commands, the history and the log, and its commands
-are `history.undo`, `history.redo`, `history.go`. `DefaultStructPluginSpec()` and `MinimalStructPluginSpec()` list the
-built-ins as they land (each area adds its feature at its merge); each its own module, `spec-default.ts` and
-`spec-minimal.ts`, beside `spec.ts` (the types and helpers, no feature); the root exports the minimal one and its
-features, `@molstar/struct-plugin/default` the default one and every feature (plugin › The plugin › Names). Why: a
-bundle of the minimal spec never reaches the optional features and the code their lazy chunks share. `security` (the
-read policy's seam over the assets port, the link guard, `models.hostsPrompt`) and `settings` (`models.settings`, the
-stores, `settings.*` and `storage.*`) follow `core` in both specs: the read policy and the preferences are always there.
-A built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
-run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
-context lists the composed built-ins (`composed`): the settings areas are their `settings` params, and every composed
-part's label lines (`labels`), and the pointer input's one hover registration (`input.registerHover`). `hover` (plugin ›
-Interaction) is in the default spec only: the minimal one has no hover. The settings area of a feature is its id, or its
-`settingsArea` (the canvas feature's are `device`); two features giving one area fail creation,
-`struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export` (the export's rendering and
-encoders load with the first image). `volume` and `particles` are the default spec's only (their engine parts load from
-chunks of their own: plugin › Volumes, plugin › Particles). `audio` (plugin › Models › Audio) is the default spec's
-only, its player a chunk of its own. `snapshots` (the story, its playback and links, plugin › Session › Snapshots) is
-the default spec's only: a minimal host shows no story. Why: the bundle bound (12 kB gzipped).
+are `history.undo`, `history.redo`, `history.go` and the tools' `tool.set`, `tool.clear`, `tool.pick` (plugin › Tools ›
+Tool mode). `DefaultStructPluginSpec()` and `MinimalStructPluginSpec()` list the built-ins as they land (each area adds
+its feature at its merge); each its own module, `spec-default.ts` and `spec-minimal.ts`, beside `spec.ts` (the types and
+helpers, no feature); the root exports the minimal one and its features, `@molstar/struct-plugin/default` the default
+one and every feature (plugin › The plugin › Names). Why: a bundle of the minimal spec never reaches the optional
+features and the code their lazy chunks share. `security` (the read policy's seam over the assets port, the link guard,
+`models.hostsPrompt`) and `settings` (`models.settings`, the stores, `settings.*` and `storage.*`) follow `core` in both
+specs: the read policy and the preferences are always there. A built-in's `assets(ctx)` gives a read seam, made before
+the engine (`StructAssetsContext`: the config, and the log and run scope bound once the runner exists); the seams
+compose in the spec's order over the host's `readSeam`. A built-in's context lists the composed built-ins (`composed`):
+the settings areas are their `settings` params, and every composed part's label lines (`labels`) and tools (`tools`),
+and the pointer input's one hover registration (`input.registerHover`). `hover` (plugin › Interaction) is in the default
+spec only: the minimal one has no hover. The settings area of a feature is its id, or its `settingsArea` (the canvas
+feature's are `device`); two features giving one area fail creation, `struct.compose.duplicate-settings-area`. Both
+specs list `camera`, `canvas` and `export` (the export's rendering and encoders load with the first image). `volume` and
+`particles` are the default spec's only (their engine parts load from chunks of their own: plugin › Volumes, plugin ›
+Particles). `audio` (plugin › Models › Audio) is the default spec's only, its player a chunk of its own. `snapshots`
+(the story, its playback and links, plugin › Session › Snapshots) is the default spec's only: a minimal host shows no
+story. Why: the bundle bound (12 kB gzipped).
 
 ### Parts
 
@@ -265,6 +266,7 @@ behaving differently.
 | `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                 | `structure.compute-properties` (a commit)                                                                                                                                                  | `properties`: none                                       | off |
 | `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own)                               | `camera.frame` (everything)                                                                                                                                                                | `when`: `first-load` (into an empty scene), `every-load` | on  |
 | `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                                                                                                           | `table` (matrix)                                         | on  |
+| `core.behavior.tool`                        | gesture `canvas.click`, key `canvas`, while a tool is on                                                                                              | `tool.pick` with the click's target; Escape: `tool.clear` (plugin › Tools › Tool mode)                                                                                                     | none                                                     | on  |
 | `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                     | the keymap's command for the key in the nearest scope (plugin › Keys)                                                                                                                      | `table`: none (the commands' own keys)                   | on  |
 | `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
 | `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                       | `snapshot.follow-link`: its `snapshotKey`'s step, else its link commands (each run as `link`)                                                                                              | none                                                     | on  |
@@ -822,6 +824,8 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
 | `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | points that are not single atoms, or too few added to the selection (F-MEAS-1)                                                 |
 | `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
+| `struct.tool.unknown`                    | invalid   | No tool "{tool}"                                                        | `tool.set` of a tool no composed part declares                                                                                 |
+| `struct.tool.failed`                     | failed    | {message}                                                               | a tool's own command (its start, pick or end) failed with no code of its own                                                   |
 | `struct.move.not-movable`                | invalid   | "{label}" cannot be moved: there is no "{command}"                      | `move.start` of a node whose kind's transform command is not composed (volume, particles)                                      |
 | `struct.shape.not-movable`               | invalid   | "{label}" cannot be moved: it has no provider of its own                | `shape.transform` or `shape.reset-transform` of a shape with no provider (a unit cell)                                         |
 | `struct.shape.no-param`                  | invalid   | "{label}" has no param "{param}"                                        | `shape.update` of a param the representation does not have                                                                     |
@@ -1407,9 +1411,8 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
   once it is made, and a failed add fails the pick with its code, the tool keeping the picks before it. A pick of a
   structure gone is dropped (the tool waits for another). Escape on the canvas scope ends it while it measures
   (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's ladder). Picks are commands: nothing runs
-  per pointer move. The canvas's clicks do not reach it yet: the pointer bindings take every canvas click (`focus.set`,
-  `selection.set`) and no tool claims them (`tool.set`, TODO). Why commands: a view's own pick (`scene.pick`), a host
-  and a test pick the same way.
+  per pointer move. On the canvas it is the `measure` tool (plugin › Tools › Tool mode): its clicks are its picks. Why
+  commands: a view's own pick (`scene.pick`), a host and a test pick the same way.
 
 ## Tools
 
@@ -1420,6 +1423,31 @@ features need: `shape.transform` and `shape.reset-transform` (F-MOVE-1 moves a s
 and `particles.transform` only), `clipping.keep-whole { target? }` (the atoms kept: the selection by default),
 `superposition.*` take `targets` (what each structure contributes) and answer a `SuperposeResult`, `state.*` accept a
 selector where a ref goes.
+
+### Tool mode
+
+A **tool** claims the canvas's clicks while it is on (`src/features/core/tool.ts`, the core's: `plugin.models.tool`,
+`ActiveTool`: id, title, hint, level, args). A part declares its tools (`StructFeature.tools`, `StructTool`: id, title,
+`hint(args)`, `granularity`, and the commands it runs: `start(args)`, `pick(target, args)`, `end(args)`); a lazy
+extension's are not applied at run time (said, as its labels). Why the core's: one tool at a time whoever declares it,
+and the pointer bindings, which are the core's, yield to it.
+
+- `tool.set { tool, args? }` turns one on: the one on ends first (its `end`), then its `start`; a tool no part declares
+  is `struct.tool.unknown` (`data.tools`: those composed). `tool.clear` ends it (nothing on: `changed: false`).
+  `tool.pick { target }` runs its `pick` (no tool on: `blocked`). All `view`, unrecorded, no step; `set` and `pick`
+  declare `queues` (a pick may make what the tool makes: a measurement, its own step). A tool's command runs as the
+  tool's run does (origin, signal: inside a group, the group's); its failure is the run's, with its code, else
+  `struct.tool.failed`.
+- **The canvas is the tool's** while it is on (`core.behavior.tool`): a canvas click on something runs `tool.pick` with
+  its target, whatever the modifiers, and never a double click's (the pointer input counts each click alone); the
+  pointer bindings yield every canvas gesture (plugin › Events › Bindings), so a tool's clicks never change the
+  selection or the focus (EC-345); a click on nothing does nothing. The target is made at the tool's level
+  (`config.interaction.granularity.<granularity>`; the selection's when it names none). Escape on the canvas runs
+  `tool.clear` (the first rung of the viewer's ladder); other surfaces keep their bindings.
+- **The measure tool** (`measure`, the measurement feature's): `tool.set { tool: 'measure', args: { kind } }` (distance
+  by default) starts the kind (`measurement.start`); a pick is `measurement.pick`, or after a measurement was made a
+  `measurement.start { kind, from }` of the next; picks at `config.interaction.granularity.measure` (element); its end
+  cancels the picks made (`measurement.cancel`). Its hint: "Click two atoms for a distance · Escape to end".
 
 ### Shapes
 
@@ -1618,6 +1646,8 @@ none). The default is the interaction matrix:
 | `pae.click`                 | `selection.set`    |
 | `pae.drag`                  | `highlight.mark`   |
 
+- **A tool on takes the canvas** (plugin › Tools › Tool mode): the table yields every canvas gesture to it, the other
+  surfaces keep theirs.
 - **A binding to a command the composition lacks runs nothing** (kept as `null`: a less specific key never takes the
   gesture). A default one is skipped silently (the minimal spec's); a host's or a person's is said in one info issue,
   again when the set changes (`struct.binding.missing-command`, EC-390).
@@ -1642,10 +1672,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   attach (`followCanvas`; XR keeps the engine's 20). Why: one value and one rule for what a click is, wherever the press
   was.
 - **A double click**: a second click on the same target (by pick at the select level, else by value) within
-  `config.events.doubleClickMs` (300), or a surface's `count: 2`. `config.events.doubleClick`: `immediate` (each click
-  runs at once, then the double's binding; the event's `command` the first of them) or `wait` (a click waits on the
-  clock port's frames and runs only if no second follows; the second runs the double's only). A waiting click is a
-  settle source: `settle()` waits for it, stepping a manual clock. A surface's own second (`count: 2`) starts no third.
+  `config.events.doubleClickMs` (300), or a surface's `count: 2`; never on the canvas while a tool is on (each click its
+  pick). `config.events.doubleClick`: `immediate` (each click runs at once, then the double's binding; the event's
+  `command` the first of them) or `wait` (a click waits on the clock port's frames and runs only if no second follows;
+  the second runs the double's only). A waiting click is a settle source: `settle()` waits for it, stepping a manual
+  clock. A surface's own second (`count: 2`) starts no third.
 - **A drag** the canvas did not claim: the bindings' `drag`, then `drag` (`phase`).
 - **A key** (`mod+z` form, its scope): the nearest key behavior takes it (plugin › Behaviors); else `key`.
 - **Hover** goes to the one registered hover sink: the hover feature's, when composed (plugin › Interaction).

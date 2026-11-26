@@ -20,6 +20,7 @@ import { codedError } from '../../reporting/errors.js';
 import { bundleTarget } from '../../selection/pick.js';
 import type { Ref, Target, TargetInput } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
+import type { StructTool } from '../core/tool.js';
 import { isEmptyResolution, notFound } from '../selection/index.js';
 
 /** What `measurement.add` and the tool measure. */
@@ -209,4 +210,27 @@ export const ToolKeys: StructBehavior<BehaviorParams<'measurement.behavior.tool-
     });
     return { update() {}, unregister() {} };
   },
+};
+
+const Atoms = ['', 'an atom', 'two atoms', 'three atoms', 'four atoms'];
+
+/**
+ * The measure tool as a tool (`tool.set { tool: 'measure', args: { kind } }`, plugin › Tools › Tool mode): turned on,
+ * it starts the kind (distance by default); each canvas click at `config.interaction.granularity.measure` is a pick,
+ * the first after a measurement is made starting the next of the same kind; it ends by cancelling the picks made.
+ */
+export const MeasureToolMode: StructTool<{ kind?: MeasureKind }> = {
+  id: 'measure',
+  title: 'Measure',
+  granularity: 'measure',
+  hint: ({ kind = 'distance' }) =>
+    byAtoms(kind)
+      ? `Click ${Atoms[MeasureNeeds[kind]]} for a ${kind} · Escape to end`
+      : `Click what to measure for a ${kind} · Escape to end`,
+  start: ({ kind = 'distance' }) => ({ command: 'measurement.start', args: { kind } }),
+  pick: (target, { kind = 'distance' }, models) =>
+    models.measureTool.value
+      ? { command: 'measurement.pick', args: { target } }
+      : { command: 'measurement.start', args: { kind, from: target } },
+  end: (_args, models) => (models.measureTool.value ? { command: 'measurement.cancel' } : undefined),
 };

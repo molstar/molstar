@@ -135,6 +135,14 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.measurement.pick({});
   await plugin.api.measurement.cancel();
   void plugin.models.measureTool.value?.picks.length;
+  // Tools (plugin › Tools › Tool mode): the one on claims the canvas's clicks.
+  await plugin.api.tool.set({ tool: 'measure', args: { kind: 'angle' } });
+  // @ts-expect-error: `tool.set` needs the tool
+  await plugin.api.tool.set({ args: {} });
+  // @ts-expect-error: `tool.pick` needs its target
+  await plugin.api.tool.pick({});
+  await plugin.api.tool.clear();
+  void plugin.models.tool.value?.hint;
   await plugin.api.representation.hide({ target: 'selection' });
   // @ts-expect-error: `representation.show` needs its target
   await plugin.api.representation.show({});
