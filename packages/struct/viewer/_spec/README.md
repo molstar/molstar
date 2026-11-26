@@ -137,6 +137,13 @@ the view draws it.
 - **Home at start** (F-HOME-2): the viewer opens it when nothing is loaded and the layout is not embedded (Composition).
   The first well's first field takes the focus then, so opening an entry is two steps.
 - **The footer** "Search every command ⌘K" runs the `core.rail.commands` rail item; none composed, no footer.
+- **Look**: every well shows its action's title whole (`Expandable` `fixedTitle`), the description after it muted and
+  ending in an ellipsis when room is short; Clear is a row state (visible whenever it exists, not on hover); the heading
+  is the glass wordmark (`RailTabPart.heading`); Open files' title carries the readable formats as its tooltip. A well
+  the person folded or opened stays so when a well is made again; a well's id includes its action's occurrence.
+- **Load a copy** also when other ids committed: beside Undo, loading only the skipped ids.
+- **The annotation offer** (F-LOAD-12) is not drawn: it waits for slice-3's annotation extensions behind
+  `config.annotations.offer`; no line until then.
 - **Narrow**: the shell's sheet; Home keeps its parts.
 
 ## Ports

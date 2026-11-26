@@ -13,6 +13,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import type { IconName } from '@molstar/ui/components/icon/icon';
+import { GlassWordmark } from '@molstar/ui/components/logo/glass-wordmark';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import { domView } from '@molstar/ui/dom';
 import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
@@ -66,6 +67,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Home',
       icon: 'molstar',
       dock: 'head',
+      heading: () => <GlassWordmark />,
       view: HomeView,
     },
     {

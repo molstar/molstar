@@ -12,7 +12,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
-import type { ViewRenderer } from '@molstar/ui/dom';
+import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { PlaybackOptions } from './playback.js';
@@ -46,6 +46,8 @@ export interface RailTabPart extends PartBase {
   /** A conditional tab (EC-209): shown while this holds. */
   readonly when?: (viewer: StructViewer) => ReadonlyState<boolean>;
   readonly fill?: boolean;
+  /** Its header when it differs from its label: a view (Home's wordmark). */
+  readonly heading?: () => Child;
 }
 
 /** A short task in the panel's place (F-SHELL-6). */

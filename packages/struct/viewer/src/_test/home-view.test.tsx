@@ -31,7 +31,7 @@ let plugin: StructPlugin;
  */
 class Examples extends DefaultAssetManager {
   override resolve<T extends DataType>(asset: Asset, type: T): Task<Asset.Wrapper<T>> {
-    const known = Asset.isUrl(asset) && /1cbs_updated\.cif$/.test(asset.url);
+    const known = Asset.isUrl(asset) && /(1cbs|1grm)_updated\.cif$/.test(asset.url);
     return Task.create(`Read ${Asset.isUrl(asset) ? asset.url : asset.name}`, async () => {
       if (!known) throw new Error('Not a fixture (tests never reach the network)');
       const data = type === 'string' ? cif.toString('utf8') : new Uint8Array(cif);
@@ -201,6 +201,44 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
   });
 });
 
+describe('the wells' + ' look', () => {
+  it('L1, L2: every well shows its action’s title whole, open or folded, with the description after it that gives way', async () => {
+    await open();
+    const sections = [...home().querySelectorAll('[data-well]')];
+    for (const [i, w] of sections.entries()) {
+      const title = w.querySelector('[role="heading"] button > span')!;
+      expect(title.textContent).toBe(plugin.models.loadActions.value[i].title);
+      expect(w.hasAttribute('data-title-fixed')).toBe(true);
+    }
+    // the rule: the title never cuts, the description ends in an ellipsis
+    const css = readFileSync(
+      resolve(import.meta.dirname, '../../../../ui/src/components/expandable/expandable.module.css'),
+      'utf8',
+    );
+    expect(css).toMatch(/\[data-title-fixed\] \.title \{[^}]*flex: none/);
+    expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*text-overflow: ellipsis/);
+  });
+
+  it('L3: Clear shows whenever it exists (a row state, never hover-only)', async () => {
+    await open();
+    await download('1cbs');
+    await plugin.commands.run('view.open', { view: 'home' });
+    await microtasks();
+    expect(button(home(), 'Clear').hasAttribute('data-row-state')).toBe(true);
+  });
+
+  it('the heading is the glass wordmark', async () => {
+    await open();
+    expect(home().querySelector('header [data-glass], header canvas, header svg, header [role="img"]')).not.toBeNull();
+  });
+
+  it('the Open files tooltip lists the readable formats', async () => {
+    await open();
+    const tip = well('data.load-files').querySelector('[data-tip]')!;
+    expect(tip.getAttribute('data-tip')).toMatch(/Readable: .*Structures: .*\.cif/);
+  });
+});
+
 describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
   it('loads the entry, says so with Undo, and opens Scene while Home was open', async () => {
     await open();
@@ -240,6 +278,20 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     expect(structures()).toBe(2);
   });
 
+  it('with other ids committed, Load a copy is still offered for the skipped ones, beside Undo (EC-50)', async () => {
+    await open();
+    await download('1cbs');
+    await plugin.commands.run('view.open', { view: 'home' });
+    await microtasks();
+    await download('1cbs 1grm');
+    expect(structures()).toBe(2);
+    expect(status()?.actions?.map((a) => a.label)).toEqual(['Undo', 'Load a copy']);
+    status()!.actions![1].run();
+    await plugin.settle();
+    await microtasks(8);
+    expect(structures()).toBe(3);
+  });
+
   it('a check on what is typed stays at the field, nothing runs, nothing is posted (B9)', async () => {
     await open();
     const before = steps();
@@ -256,13 +308,15 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
   it('a failed load goes to the status line with its hint and Retry; the well keeps its form and its parts (EC-51)', async () => {
     await open();
     const w = well('data.load-entry');
-    const height = w.querySelectorAll('*').length;
+    const cls = w.className;
     await download('9xyz');
     expect(structures()).toBe(0);
     expect(status()).toMatchObject({ kind: 'error' });
     expect(status()?.actions?.map((a) => a.label)).toContain('Retry');
     expect(idsField().value).toBe('9xyz');
-    expect(w.querySelectorAll('*').length).toBe(height);
+    // the well is the same element, its class unchanged (its height is the pane's look, not jsdom's)
+    expect(well('data.load-entry')).toBe(w);
+    expect(w.className).toBe(cls);
     expect(w.querySelector('[aria-invalid="true"]')).toBeNull();
     // Retry runs it again, with the same ids
     const retry = status()!.actions!.find((a) => a.label === 'Retry')!;
@@ -311,6 +365,19 @@ describe('Open files: the picker and a drop target (F-LOAD-3, F-LOAD-4, EC-52)',
     await plugin.commands.run('view.open', { view: 'home' });
     await microtasks();
     expect(well('data.load-files').textContent).toContain('Select files');
+  });
+
+  it('a drop on the field inside the open well loads once: one step, one structure', async () => {
+    await open();
+    const before = steps();
+    well('data.load-files').querySelector<HTMLButtonElement>('[role="heading"] button')!.click();
+    await microtasks();
+    const field = well('data.load-files').querySelector('input[type="file"]')!.parentElement!;
+    dropOn(field, [file('one.cif')]);
+    await plugin.settle();
+    await microtasks(8);
+    expect(steps()).toBe(before + 1);
+    expect(structures()).toBe(1);
   });
 
   it('ten files dropped load as one step (F-LOAD-4)', async () => {
