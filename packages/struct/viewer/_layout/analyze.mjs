@@ -390,11 +390,10 @@ export function analyzeLayout(options) {
     if (forms.length < 2) continue;
     const at = new Map();
     for (const form of forms) {
-      for (const control of form.querySelectorAll(
-        '.msui-params-params-form-row > .msui-params-params-form-control',
-      )) {
+      for (const control of form.querySelectorAll('.msui-params-params-form-row > .msui-params-params-form-control')) {
         const label = control.parentElement.querySelector(':scope > .msui-params-params-form-label');
-        if (control.closest(Form) !== form || !label || control.querySelector('textarea') || !visible(control)) continue;
+        if (control.closest(Form) !== form || !label || control.querySelector('textarea') || !visible(control))
+          continue;
         // a narrow form's labels over its values: its own layout
         if (label.getBoundingClientRect().top + 4 < control.getBoundingClientRect().top) break;
         const x = Math.round(start(control.getBoundingClientRect()));
