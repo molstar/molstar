@@ -14,6 +14,7 @@ import { type SeqViewer, structureFacts } from '@molstar/seqx-viewer/headless';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
+import { checkConformance } from '../../../commands/conformance.js';
 import { testStructPlugin } from '../../../testing.js';
 import { Focus } from '../../focus/index.js';
 import { Hover } from '../../hover/index.js';
@@ -142,11 +143,54 @@ describe('the band: style, legend, follow (the view)', () => {
     expect(steps(q)).toBe(before);
   });
 
+  it("follow: a link may not, a host's is held for the run; only a person's is kept", async () => {
+    const { q } = await make();
+    const kept = () =>
+      (q.models.settings.get('behaviors') as Record<string, unknown> | undefined)?.['sequence.behavior.follow'];
+    // a link may not flip it at all
+    expect(await q.commands.run('sequence.follow', { on: false }, { origin: 'link' })).toMatchObject({ ok: false });
+    expect(q.behaviors.enabled('sequence.behavior.follow')).toBe(true);
+    // a host's is held for the run, never the person's kept layer
+    const r = await q.commands.run('sequence.follow', { on: false }, { origin: 'host' });
+    expect(r.ok, r.message).toBe(true);
+    expect(q.behaviors.enabled('sequence.behavior.follow')).toBe(false);
+    expect(kept()).toBeUndefined();
+    await ok(q.commands.run('sequence.follow', { on: false }));
+    expect(kept()).toMatchObject({ enabled: false });
+  });
+
   it('follow switches the follow behavior', async () => {
     const { q } = await make();
     await ok(q.commands.run('sequence.follow', { on: false }));
     expect(q.behaviors.enabled('sequence.behavior.follow')).toBe(false);
     await ok(q.commands.run('sequence.follow', { on: true }));
     expect(q.behaviors.enabled('sequence.behavior.follow')).toBe(true);
+  });
+});
+
+describe('the band conformance', () => {
+  it('every band command conforms: params, results, effect, undo (the level a plain record)', async () => {
+    const { q, ref } = await make();
+    const own = (id: string) =>
+      /^sequence\.(set-chains|add-track|remove-track|set-colors|set-style|set-legend|follow)$/.test(id);
+    const cases: Record<string, object> = {
+      'sequence.set-chains': { structure: ref, chains: ['A', 'B'] },
+      'sequence.add-track': { structure: ref, track: 'ruler' },
+      'sequence.remove-track': { structure: ref, track: 'letters' },
+      'sequence.set-colors': { structure: ref, theme: 'hydrophobicity' },
+      'sequence.set-style': { style: 'text' },
+      'sequence.set-legend': { visible: false },
+      'sequence.follow': { on: false },
+    };
+    const skip = Object.fromEntries(
+      q.commands.commands.value.filter((c) => !own(c.id)).map((c) => [c.id, 'not the band’s']),
+    );
+    expect(await checkConformance(q, { cases, skip })).toEqual([]);
+    expect(
+      q.commands.commands.value
+        .map((c) => c.id)
+        .filter(own)
+        .sort(),
+    ).toEqual(Object.keys(cases).sort());
   });
 });

@@ -128,11 +128,11 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
   const trackCheck = (args: Record<string, unknown>) =>
     trackNames.includes(args.track as string) ? undefined : `No track '${args.track}' (${trackNames.join(', ')})`;
 
-  const addTrack: StructCommand<{ structure?: Ref; track: string; params?: object }> = {
+  const addTrack: StructCommand<{ structure?: Ref; track: string }> = {
     ...base,
     id: 'sequence.add-track',
     title: 'Add track',
-    params: () => ({ ...structureParam, track: PD.Text('ruler'), params: optional(PD.Value<object>({})) }),
+    params: () => ({ ...structureParam, track: PD.Text('ruler') }),
     check: trackCheck,
     async run(args) {
       const ref = structureOf(args.structure);
@@ -208,10 +208,20 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     ...view,
     id: 'sequence.follow',
     title: 'Sequence follows',
+    // a behavior's switch is no link's to flip (`behavior.set-enabled` is never safe)
+    safe: false,
     params: () => ({ on: PD.Boolean(true) }),
-    async run(args) {
-      // the behavior's switch, a kept preference (plugin › Behaviors)
-      const r = await ctx.commands.run('behavior.set-enabled', { id: 'sequence.behavior.follow', on: args.on });
+    async run(args, _c, signal, options) {
+      // the behavior's switch as this run asks it: a person's kept, a link's or a host's held for the run
+      const r = await ctx.commands.run(
+        'behavior.set-enabled',
+        { id: 'sequence.behavior.follow', on: args.on },
+        {
+          signal: options.signal ?? signal,
+          ...(options.origin ? { origin: options.origin } : {}),
+          ...(options.scope ? { scope: options.scope } : {}),
+        },
+      );
       if (!r.ok) throw codedError(r.detail?.code ?? 'struct.behavior.unknown', r.message);
       return { changed: r.result.changed !== false, message: args.on ? 'The sequence follows' : 'The sequence stays' };
     },

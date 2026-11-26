@@ -80,8 +80,8 @@ declare module '../../commands/table.js' {
     'sequence.follow': Cmd<{ on: boolean }>;
     'sequence.set-legend': Cmd<{ visible: boolean }>;
     'sequence.set-style': Cmd<{ style: SequenceStyle }>;
-    /** A built-in track (`ruler`, `letters`) added at the band's end; `params` its layer's. */
-    'sequence.add-track': Cmd<{ structure?: Ref; track: string; params?: object }>;
+    /** A built-in track (`ruler`, `letters`) added at the band's end. */
+    'sequence.add-track': Cmd<{ structure?: Ref; track: string }>;
     'sequence.remove-track': Cmd<{ structure?: Ref; track: string }>;
     /** The letters' color scheme (Seq*'s, by name; `default`: the alphabet's own). */
     'sequence.set-colors': Cmd<{ structure?: Ref; theme: string; params?: object }>;
@@ -364,8 +364,9 @@ export const Sequence: StructFeature = {
       ctx.checkpoint.add({
         id: 'sequence-bands',
         revision: () => model.bandsRevision,
-        checkpoint: () => model.bands.value,
-        restore: (saved) => model.setBands(saved as ReadonlyMap<Ref, SequenceBand>),
+        // a plain record: the level's value is compared and saved as JSON
+        checkpoint: () => Object.fromEntries(model.bands.value),
+        restore: (saved) => model.setBands(new Map(Object.entries(saved as Record<Ref, SequenceBand>))),
       }),
       // Seq*'s spec beside the engine's tree in every checkpoint (plugin › Sequence, History)
       ctx.checkpoint.add({
