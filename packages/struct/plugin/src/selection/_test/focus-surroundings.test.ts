@@ -12,6 +12,7 @@ import { sessionCodecs } from '../../session/io.js';
 import { sessionFeatures, sessionTestPlugin, treeOf } from '../../session/_test/fixture.js';
 import type { StructFeature } from '../../spec.js';
 import { DefaultStructPluginSpec } from '../../spec-default.js';
+import { surroundingsChunk } from '../../features/focus/surroundings.js';
 
 // The focus's surroundings (plugin › Focus › Surroundings): `focus.behavior.surroundings` on draws the focused part
 // and what is around it with the engine's focus representation, off nothing; its params and the focus's options reach
@@ -181,5 +182,48 @@ describe('the focus surroundings', () => {
     await p.run('focus.keep');
     await p.settle();
     expect(p.models.scene.children(one.structure, 'components').value.some((c) => c.label === 'Focus')).toBe(true);
+  });
+});
+
+describe('the focus surroundings, failing and going', () => {
+  afterEach(() => surroundingsChunk(undefined));
+
+  it('a failed draw is said and does not stop the drawing: a later focus draws', async () => {
+    surroundingsChunk(() => Promise.reject(new Error('chunk gone')));
+    await p.run('focus.set', { target: 'ligand' });
+    await p.settle();
+    expect(p.plugin.issues.value.at(-1)).toMatchObject({ code: 'struct.focus.surroundings-failed' });
+    surroundingsChunk(undefined);
+    await p.run('focus.set', { target: 'A:5' });
+    await p.settle();
+    expect(tags()).toContain('structure-focus-surr-repr');
+  });
+
+  it('disposed while its chunk loads: nothing made, the disposal awaits it, nothing after the engine goes', async () => {
+    const q = await sessionTestPlugin({
+      features: sessionFeatures(DefaultStructPluginSpec().features as StructFeature[]),
+    });
+    await load1cbs(q.engine);
+    await q.settle();
+    let release!: () => void;
+    const made: unknown[] = [];
+    surroundingsChunk(async () => {
+      await new Promise<void>((r) => (release = r));
+      const m = await import('../../features/focus/surroundings-engine.js');
+      return {
+        ...m,
+        SurroundingsDrawing: class extends m.SurroundingsDrawing {
+          constructor(...a: ConstructorParameters<typeof m.SurroundingsDrawing>) {
+            super(...a);
+            made.push(this);
+          }
+        },
+      };
+    });
+    await q.plugin.commands.run('focus.set', { target: 'ligand' });
+    const gone = q.dispose();
+    release();
+    await gone;
+    expect(made).toEqual([]);
   });
 });

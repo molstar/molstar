@@ -732,6 +732,11 @@ export const SelectionCodes = {
     message: 'No named selection "{name}"',
     when: '`selection.apply-named` or `.remove-named` of a name not saved',
   },
+  'struct.focus.surroundings-failed': {
+    class: 'issue',
+    message: 'The focus surroundings could not be drawn: {message}',
+    when: 'a draw of `focus.behavior.surroundings` failed (its chunk, the engine): the next change draws again',
+  },
   'struct.focus.none': {
     class: 'invalid',
     message: 'Nothing is focused',

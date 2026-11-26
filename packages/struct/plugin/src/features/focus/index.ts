@@ -338,9 +338,11 @@ export const Focus: StructFeature = {
       }),
       focusFollowsStructures(ctx.engineData, focusStillThere(ctx)),
       currentFollowsSelection(ctx.models.scene, { focused: focus.structure }),
-      followSurroundings(ctx),
     ];
-    return () => {
+    const surroundings = followSurroundings(ctx);
+    // the drawing undone first, awaited: the engine is still there (plugin › Lifecycle)
+    return async () => {
+      await surroundings();
       for (const off of offs.reverse()) off();
     };
   },

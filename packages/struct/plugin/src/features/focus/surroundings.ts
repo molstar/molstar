@@ -13,7 +13,15 @@
 import { listen } from '@molstar/core/reactive';
 import type { StructBehavior } from '../../behaviors/types.js';
 import type { StructFeatureContext } from '../../spec.js';
+import { codeMessage } from '../../reporting/codes.js';
 import type { SurroundingsDrawing } from './surroundings-engine.js';
+
+/** The drawing's chunk; a test swaps it (`surroundingsChunk`). */
+let load = () => import('./surroundings-engine.js');
+/** For tests: the chunk loader, the default back with `undefined`. */
+export function surroundingsChunk(loader: (() => Promise<typeof import('./surroundings-engine.js')>) | undefined) {
+  load = loader ?? (() => import('./surroundings-engine.js'));
+}
 
 export const SurroundingsBehaviorId = 'focus.behavior.surroundings';
 
@@ -42,7 +50,7 @@ export const FocusSurroundings: StructBehavior<Record<string, unknown>> = {
  * behind the last and counted by settle. Off: nothing drawn, the chunk loaded only once on. Its checkpoint level draws
  * again what a restore took away.
  */
-export function followSurroundings(ctx: StructFeatureContext): () => void {
+export function followSurroundings(ctx: StructFeatureContext): () => Promise<void> {
   const { engine, models } = ctx;
   let drawing: SurroundingsDrawing | undefined;
   let queue: Promise<void> = Promise.resolve();
@@ -59,22 +67,28 @@ export function followSurroundings(ctx: StructFeatureContext): () => void {
     const key = params ? JSON.stringify([params, o?.surroundings, o?.showInteractions]) : 'off';
     if (key === last) return;
     last = key;
-    const work = (queue = queue.then(async () => {
-      if (disposed) return;
-      const params = wanted();
-      if (!params) {
-        await drawing?.off();
-        return;
-      }
-      drawing ??= new (await import('./surroundings-engine.js')).SurroundingsDrawing(engine);
-      if (disposed) return;
-      await drawing.set(params, models.focus.current.value?.options);
-    }));
-    void engine.pendingWork.track(
-      'focus',
-      'focus surroundings',
-      work.catch(() => {}),
-    );
+    // a failure is said and ends that draw only: the queue goes on (the next change draws again)
+    queue = queue
+      .then(async () => {
+        if (disposed) return;
+        const params = wanted();
+        if (!params) {
+          await drawing?.off();
+          return;
+        }
+        const m = await load();
+        // disposed while the chunk loaded: nothing made
+        if (disposed) return;
+        drawing ??= new m.SurroundingsDrawing(engine);
+        await drawing.set(params, models.focus.current.value?.options);
+      })
+      .catch((e: unknown) => {
+        last = undefined;
+        const code = 'struct.focus.surroundings-failed';
+        const message = e instanceof Error ? e.message : String(e);
+        ctx.report({ code, severity: 'warning', message: codeMessage(code, { message }), source: 'focus' });
+      });
+    void engine.pendingWork.track('focus', 'focus surroundings', queue);
   };
   const offs = [
     listen(models.behaviors, sync),
@@ -87,11 +101,17 @@ export function followSurroundings(ctx: StructFeatureContext): () => void {
     }),
   ];
   sync();
-  return () => {
+  // awaited by the plugin's disposal before the engine goes: the queue drained, the drawing undone
+  return async () => {
     disposed = true;
     for (const off of offs) off();
+    await queue;
     const d = drawing;
     drawing = undefined;
-    void queue.then(() => d?.dispose());
+    try {
+      await d?.dispose();
+    } catch {
+      // the engine is going with it
+    }
   };
 }
