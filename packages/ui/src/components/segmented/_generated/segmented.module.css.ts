@@ -56,6 +56,7 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
   align-items: center;
   gap: var(--msui-icon-gap);
   min-width: max-content;
+  max-width: 50%;
   height: var(--msui-segmented-height);
   padding: 0 var(--msui-control-inset);
   border-radius: max(0px, calc(var(--msui-segmented-radius) - var(--msui-segmented-pad)));

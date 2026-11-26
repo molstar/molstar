@@ -15,6 +15,7 @@ export const classes = {
   'reason': 'msui-action-footer-reason',
   'reset': 'msui-action-footer-reset',
   'secondary': 'msui-action-footer-secondary',
+  'secondaryLabel': 'msui-action-footer-secondaryLabel',
   'spin': 'msui-action-footer-spin',
 } as const;
 
@@ -113,7 +114,7 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
   }
 }
 
-.msui-action-footer-secondary > span {
+.msui-action-footer-secondaryLabel {
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;

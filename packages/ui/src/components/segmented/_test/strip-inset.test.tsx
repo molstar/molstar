@@ -16,6 +16,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { ViewStack } from '../../../shell/view-frame.js';
+import { ActionFooter } from '../../action-footer/action-footer.js';
 import { Swatches } from '../../swatches/swatches.js';
 import { Segmented } from '../segmented.js';
 
@@ -67,6 +68,8 @@ describe('a section’s body is one inset', () => {
     const segment = rule(css, '.msui-segmented-segment {');
     expect(segment).toMatch(/flex: 1(?: 1)? 0/);
     expect(segment).toContain('min-width: max-content');
+    // a wrapped last row of one segment does not stretch across the strip
+    expect(segment).toContain('max-width: 50%');
   });
 
   it('the footer’s lesser action gives way (an ellipsis), so the footer ends on the inset', () => {
@@ -74,5 +77,15 @@ describe('a section’s body is one inset', () => {
     const secondary = rule(css, '.msui-action-footer-secondary {');
     expect(secondary).toMatch(/flex: 0 (?:1 )?auto/);
     expect(secondary).toContain('min-width: 0');
+    // the label's ellipsis is on the component's own label class, whatever element the label renders as
+    const label = rule(css, '.msui-action-footer-secondaryLabel {');
+    expect(label).toContain('text-overflow: ellipsis');
+    expect(label).toContain('overflow: hidden');
+    const box = document.createElement('div');
+    document.body.append(box);
+    render(() => <ActionFooter label="Add" secondary={{ label: 'Measure on the canvas', onClick() {} }} />, box);
+    flush();
+    const button = box.querySelector<HTMLElement>('.msui-action-footer-secondary')!;
+    expect(button.querySelector('.msui-action-footer-secondaryLabel')?.textContent).toBe('Measure on the canvas');
   });
 });
