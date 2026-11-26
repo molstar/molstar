@@ -2,7 +2,8 @@
 
 **Model**: strong. **Owner**: HOVER's agent, resumed (the bridge, picking, the hover label are yours). **Base**:
 `struct-viewer` (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows the head commit your launch
-names, or a later one; stop otherwise). Branch `struct/interact`. Beside you: the lane named at launch.
+names, or a later one; stop otherwise). Branch `struct/interact`. Beside you: EXPORT (the export view, the rail's Export item); CLIPPING in review (its `ToolChip` and the measure
+tool's kinds on the toolbar: merge `struct-viewer` when it lands, and keep your toolbar's More menu holding its Measure).
 
 **Why**: the author's batch, 2026-11-26, the app on 1TQN ([fixes.md](../fixes.md) Open, the batch's INTERACT lines):
 "clicking on empty part of the canvas complains about empty selection" ("'selection' selects nothing in the
