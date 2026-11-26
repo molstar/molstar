@@ -49,7 +49,7 @@ export interface MarkdownProps {
 
 /**
  * A small, safe markdown renderer for descriptions (no HTML is parsed; everything becomes DOM nodes): headings,
- * paragraphs, lists, tables, fenced code, rules, **bold**, *italic*, `code`, images and [links](href). Character
+ * paragraphs, lists, tables, fenced code, rules, **bold**, *italic*, `code`, images, [links](href) and [[button links]](href). Character
  * references (`&nbsp;`, `&#x2B05;`, `&amp;`) are the characters they name, as in CommonMark, except in code. A link the
  * host claims goes to it; `#key` and other non-web links go to `onLink`; web links open in a new tab. Images load from
  * `data:` and the page's origin only, unless the host resolves them or opts in (`remoteImages`).
@@ -187,7 +187,9 @@ function table(root: HTMLElement, lines: readonly string[], start: number, ctx: 
   return i;
 }
 
-const InlinePattern = /\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)/g;
+// `[[label]](href)` (a button-styled link, MolViewSpec's form) is tried before `[label](href)`.
+const InlinePattern =
+  /\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|!\[([^\]]*)\]\(([^)\s]+)\)|\[\[([^\]]+)\]\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)/g;
 
 function inline(parent: Node, text: string, ctx: InlineContext) {
   let last = 0;
@@ -200,14 +202,16 @@ function inline(parent: Node, text: string, ctx: InlineContext) {
     else if (m[2] !== undefined) parent.appendChild(nested('em', m[2], ctx));
     else if (m[3] !== undefined) parent.appendChild(element('code', m[3]));
     else if (m[5] !== undefined) parent.appendChild(image(m[5], decodeHtmlEntities(m[4]), ctx));
-    else parent.appendChild(link(m[7], m[6], ctx));
+    else if (m[7] !== undefined) parent.appendChild(link(m[7], m[6], ctx, true));
+    else parent.appendChild(link(m[9], m[8], ctx));
     last = m.index + m[0].length;
   }
   if (last < text.length) parent.appendChild(document.createTextNode(decodeHtmlEntities(text.slice(last))));
 }
 
-function link(href: string, text: string, ctx: InlineContext): HTMLAnchorElement {
+function link(href: string, text: string, ctx: InlineContext, button = false): HTMLAnchorElement {
   const a = document.createElement('a');
+  if (button) a.className = classes.button;
   inline(a, text, ctx);
   const own = ctx.host?.link?.(href);
   if (own) {

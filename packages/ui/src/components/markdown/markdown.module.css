@@ -120,6 +120,26 @@
   }
 }
 
+/* `[[label]](href)`: a link drawn as a button (the control's surface and shape, the text's color). */
+.markdown a.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--msui-space-2);
+  border-radius: var(--msui-radius-md);
+  background: var(--msui-control);
+  color: var(--msui-text);
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--msui-control-hover);
+    text-decoration: none;
+  }
+
+  &:active {
+    background: var(--msui-control-active);
+  }
+}
+
 /* The media a host shows above the text (an audio player). */
 .media {
   display: grid;

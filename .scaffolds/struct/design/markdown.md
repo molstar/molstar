@@ -35,7 +35,8 @@ typesetting.
 
 - **Command links** are `!` followed by `key=value` pairs joined by `&`, URI-decoded (`[the site](!focus-refs=lig)`,
   `[next](!next-snapshot=1)`); the first parser that accepts the text gives the arguments (the engine's parsers, by
-  priority: the default and any an engine extension registers). An image whose `src` parses the same way is an **inline
+  priority: the default and any an engine extension registers). **`[[label]](!…)`** (MolViewSpec's button form) is the
+  same link drawn as a button; the link table does not tell the two apart. An image whose `src` parses the same way is an **inline
   renderer** (`![](!color-swatch=#e66)`).
 - **`#key`** applies the snapshot with that key; a `#key` to no snapshot is inert and muted, "No snapshot `key`" in its
   tooltip. **`https:` links** open in a new tab (security.md, Links).
