@@ -73,6 +73,20 @@ describe('button links', () => {
   });
 });
 
+describe('link destinations', () => {
+  it('hold balanced parentheses (a MolScript query left unencoded), nested; unbalanced ends at the first )', () => {
+    const href = '!query=(sel.atom.atom-groups%20%3Aresidue-test%20(%3D%20atom.label_entity_id%201))&lang=mol-script';
+    const links: string[] = [];
+    const el = Markdown({ source: `Compare [whale](${href}) and [b](#k) (aside).`, onLink: (h) => links.push(h) });
+    expect(el.textContent).toBe('Compare whale and b (aside).');
+    const [whale, b] = [...el.querySelectorAll('a')];
+    whale.click();
+    b.click();
+    expect(links).toEqual([href, '#k']);
+    expect(Markdown({ source: '[x](a(b)' }).textContent).toBe('[x](a(b)');
+  });
+});
+
 describe('emphasis', () => {
   it('holds links and code: a command link in bold goes to the host', () => {
     const calls: string[] = [];
