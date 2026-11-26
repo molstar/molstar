@@ -136,7 +136,7 @@ only (the view measured 42 kB minified).
   area; a group the plugin does not show opens the menu at the top), the parts' prefixes, the commands' own forms
   (`viewerSpec.menu.forms`, by command id).
 - **Open where it lives** (F-CMD-6, ⌥↵): `viewerSpec.menu.places` by command id (`{ view, section?, title }`; default
-  `export.image` → the export card), given to the menu as `openIn`; it runs `view.open`. Why the spec's: a Struct\*
+  `export.image` → the Export tab), given to the menu as `openIn`; it runs `view.open`. Why the spec's: a Struct\*
   command's definition holds no view (plugin › Commands).
 - **Its rules are ui's and the plugin's**: Recent, groups, search, the sentence with the target's completions (a
   `TargetInput` param reads as the `target` format, plugin › Commands), the own form or the Options fold, Run, prefixes,
@@ -457,7 +457,7 @@ selection, Focus, Show surroundings (`focus.set` without framing), Color… (a s
 Measure from here (the atom under the pointer, picked again at `element`: the next pick of the measurement running, its
 kind kept; else the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the
 clipboard where there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when
-empty), Hide legends or Show legends (`view.legends`), Screenshot (the export card). Each row runs its command.
+empty), Hide legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row runs its command.
 
 ## Looks
 
@@ -508,6 +508,31 @@ device): an edit runs `canvas.set` with its section's patch (a press a gesture: 
 undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5's `SimpleSettingsParams` from its
 source): its look items are the engine's own params, the device's v5's groups; the trackball's spin is the device's (and
 the toolbar's Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
+
+## Export
+
+`views/export/`: the Export tab (`core.tab.export`, the rail's Export after Snapshots, the panels' width), opened by
+`view.export { section? }` (mod+E; the toolbar's export button, the canvas menu's Screenshot, `export.image`'s place in
+the menu). Why a tab, not a card of its own width: the author's (Prism's Export tab), a crop at the panel's width is
+enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`), tested in Node.
+
+- **Sections** (expandable wells, open as the person left them this session): Image & animation (open first), Camera,
+  Session & state, Upload to the state server, Geometry, Models; extensions' `export` sections after.
+- **Image** (`ExportImageModel`): the Image | Animation strip only with `video.export` composed; the preview (the same
+  `export.image` path at 320 px on its long side, again 300 ms after the camera or the plan changed); the crop
+  (`CropBox` fractions, clamped; a drag starts or moves it, arrows nudge, Delete clears; Auto-crop is `crop: 'auto'`);
+  the options as one form (`ImageParams`: Resolution with its Custom and Print rows by `hideIf`, a unit's change
+  converting the numbers; Format and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`;
+  Name, the file's); the footer (ui's `ActionFooter`: the output line as its info, Copy as its second action, Download
+  greyed with `export.image`'s refusal or its dry run's). Copy renders PNG to the clipboard port, else "Download
+  instead". What an action did goes to the status line.
+- **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera); Copy MVS camera, Save viewport (`camera.snapshot` as
+  JSON), Load viewport (ui's file field; `camera.set`).
+- **Session & state**: Name, Include (`session.save`'s levels), Save session (`form: 'archive'`) and Save state
+  (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**: says it is the geo-export extension's
+  (no command here). **Models**: `export.models` (mmCIF or BinaryCIF, the structures or the selection).
+- **Ports** (`ExportPorts`): `save(file)` (the page's download), `copyImage`, `copyText` (the clipboard where it takes
+  them); a test passes its own.
 
 ## Ports
 
