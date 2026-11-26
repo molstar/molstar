@@ -88,4 +88,49 @@ describe('a disabled form or field, with its reason', () => {
     container.querySelector<HTMLButtonElement>('[aria-label="Use default for Name"]')!.click();
     expect(form.values.value.name).toBe('B');
   });
+
+  it('disables the changed mark of a disabled row and describes it by the reason', async () => {
+    const form = new ParamsFormModel(params);
+    form.set('name', 'B');
+    const container = mount(form, true);
+    form.disable('name', 'Locked.');
+    await flush();
+    const mark = container.querySelector<HTMLButtonElement>('[aria-label="Use default for Name"]')!;
+    expect(mark.disabled).toBe(true);
+    expect(reasonOf(container, mark)).toBe('Locked.');
+    form.disable('name', undefined);
+    await flush();
+    expect(mark.disabled).toBe(false);
+    expect(mark.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('disables controls drawn after the row was disabled (a mapped case’s params, a mark that appears)', async () => {
+    const mapped = {
+      shape: PD.MappedStatic(
+        'a',
+        {
+          a: PD.Group({ x: PD.Numeric(1, {}, { label: 'X' }) }),
+          b: PD.Group({ y: PD.Numeric(2, {}, { label: 'Y' }) }),
+        },
+        { label: 'Shape' },
+      ),
+      size: PD.Numeric(1, {}, { label: 'Size' }),
+    };
+    const form = new ParamsFormModel(mapped);
+    form.fold('/shape#params').set(true);
+    const container = mount(form, true);
+    form.disable('shape', 'Shape is fixed.');
+    form.disable('size', 'Size is fixed.');
+    await flush();
+    form.set('shape', { name: 'b', params: { y: 5 } });
+    form.set('size', 3);
+    await flush();
+    await flush();
+    const y = controls(container, 'Y')[0];
+    expect(y.disabled).toBe(true);
+    expect(reasonOf(container, y)).toBe('Shape is fixed.');
+    // The size's mark appeared after it was disabled.
+    const mark = container.querySelector<HTMLButtonElement>('[aria-label="Use default for Size"]')!;
+    expect(mark.disabled).toBe(true);
+  });
 });

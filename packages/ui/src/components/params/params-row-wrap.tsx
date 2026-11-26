@@ -33,6 +33,21 @@ export function withDisabled(el: HTMLElement, place: Place, controls = true): HT
   let line: HTMLElement | undefined;
   let text: Text | undefined;
   let described: string | undefined;
+  let observer: MutationObserver | undefined;
+  onCleanup(() => observer?.disconnect());
+  // The row's controls (and its changed mark) as the reason says now: disabled, described by the line that says why.
+  const apply = () => {
+    const d = by.value;
+    const next = d && disabledId(formId, d.path);
+    for (const c of el.querySelectorAll<HTMLButtonElement>(
+      `.${classes.control} :is(button, input, textarea, select), .${classes.changedMark}`,
+    )) {
+      c.disabled = !!d;
+      describeBy(c, described, false);
+      describeBy(c, next, true);
+    }
+    described = next;
+  };
   watch([by], () => {
     const d = by.value;
     const own = d && d.path === path ? d : undefined;
@@ -51,15 +66,15 @@ export function withDisabled(el: HTMLElement, place: Place, controls = true): HT
     }
     setAttr(el, 'data-disabled', !!d);
     if (!controls) return;
-    const next = d && disabledId(formId, d.path);
-    for (const c of el.querySelectorAll<HTMLButtonElement>(
-      `.${classes.control} :is(button, input, textarea, select)`,
-    )) {
-      c.disabled = !!d;
-      describeBy(c, described, false);
-      describeBy(c, next, true);
+    apply();
+    // While disabled, controls drawn later (a choice's params, a changed mark, an item's form) are disabled as they come.
+    if (d && !observer && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(apply);
+      observer.observe(el, { childList: true, subtree: true });
+    } else if (!d && observer) {
+      observer.disconnect();
+      observer = undefined;
     }
-    described = next;
   });
   return el;
 }
