@@ -215,7 +215,12 @@ export interface LazyStructExtension {
   readonly id: string;
   readonly title: string;
   readonly stub: {
-    readonly commands?: readonly Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'>[];
+    /**
+     * Its commands as listed before it loads: `params` (their shape: the menu opens their form, args are checked) and
+     * `effect` (then the first run is the loaded command's own, in its lane: one outcome) besides the listing's fields.
+     */
+    readonly commands?: readonly (Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'> &
+      Partial<Pick<StructCommand, 'params' | 'effect'>>)[];
     /** Registered when it loads; overrides are checked against these. */
     readonly behaviors?: readonly Pick<StructBehavior, 'id' | 'label'>[];
     /** The formats its reader owns: listed `lazy` until it loads (EC-54, EC-57). */
@@ -226,8 +231,6 @@ export interface LazyStructExtension {
     readonly session?: StubSession;
   };
   load(): Promise<StructExtension>;
-  /** Off: a chunk is loaded when used. */
-  readonly preload?: boolean;
 }
 
 export interface StructPluginSpec {

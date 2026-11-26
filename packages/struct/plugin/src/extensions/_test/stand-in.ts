@@ -164,7 +164,14 @@ export function standStub(load: () => Promise<StructExtension>, id = 'stand', re
     title: 'Stand-in',
     stub: {
       commands: [
-        { id: `${id}.set`, title: 'Set the stand-in', category: 'Stand-in' },
+        // its params' shape and its effect declared: a menu pick opens its form, its first run is the loaded one's
+        {
+          id: `${id}.set`,
+          title: 'Set the stand-in',
+          category: 'Stand-in',
+          params: () => ({ value: PD.Numeric(0) }),
+          effect: 'view',
+        },
         { id: `${id}.info`, title: 'About the stand-in', category: 'Stand-in' },
       ],
       behaviors: [{ id: `${id}.behavior.echo`, label: 'Echo' }],

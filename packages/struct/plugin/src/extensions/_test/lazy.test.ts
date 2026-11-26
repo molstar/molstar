@@ -230,10 +230,69 @@ describe('lazy extensions', () => {
       'models',
       'init',
       'register',
-      '-register',
       '-init',
+      '-register',
       '-hook',
       '-registrar',
     ]);
+  });
+
+  it('a stub’s declared params: its form opens before it loads, and wrong args are refused without loading it', async () => {
+    let loads = 0;
+    plugin = await testStructPlugin({
+      extensions: [
+        standStub(async () => {
+          loads++;
+          return standIn(standLog());
+        }),
+      ],
+    });
+    expect(plugin.commands.open('stand.set').kind).toBe('form');
+    const r = await plugin.commands.run('stand.set', { value: 'four' } as never);
+    expect(r).toMatchObject({ ok: false, code: 'invalid', field: 'value' });
+    expect(loads).toBe(0);
+  });
+
+  it('a menu or key run of a stub command with its effect declared is one run: one outcome, the loaded command’s', async () => {
+    const ext = standIn(standLog());
+    const stub = standStub(async () => ext);
+    const declared = {
+      ...stub,
+      stub: {
+        ...stub.stub,
+        commands: stub.stub.commands!.map((c) => (c.id === 'stand.info' ? { ...c, effect: 'output' as const } : c)),
+      },
+    };
+    plugin = await testStructPlugin({ extensions: [declared] });
+    const seen: string[] = [];
+    const sub = plugin.commands.outcomes.subscribe((o) => seen.push(`${o.command.id}:${o.kind}`));
+    const opened = plugin.commands.open('stand.info');
+    expect(opened.kind).toBe('ran');
+    if (opened.kind === 'ran') expect(await opened.result).toMatchObject({ data: { value: 0 } });
+    sub.unsubscribe();
+    expect(seen).toEqual(['stand.info:done']);
+  });
+
+  it('a cancel while a stub command’s part loads reaches it: nothing runs once it lands', async () => {
+    const g = gate();
+    plugin = await testStructPlugin({ extensions: [standStub(g.load)] });
+    const ext = standIn(standLog());
+    const seen: string[] = [];
+    const sub = plugin.commands.outcomes.subscribe((o) => seen.push(`${o.command.id}:${o.kind}`));
+    const run = plugin.commands.run('stand.set', { value: 5 });
+    await until(() => g.calls.length > 0);
+    // the menu's path: the stub's own run, cancelled by the manager
+    const opened = plugin.commands.open('stand.set', undefined, { value: 6 });
+    expect(opened.kind).toBe('form');
+    if (opened.kind !== 'form') return;
+    const confirming = opened.invocation.confirm();
+    await until(() => plugin!.commands.runs.value.some((r) => r.command.id === 'stand.set'));
+    expect(plugin.commands.cancel()).toBe(true);
+    g.calls[0].resolve(ext);
+    await confirming;
+    await run;
+    sub.unsubscribe();
+    expect(ext.value.value).toBe(5);
+    expect(seen).toContain('stand.set:cancelled');
   });
 });

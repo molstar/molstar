@@ -61,6 +61,13 @@ export function stubProblem(stub: LazyStructExtension, ext: StructExtension): st
 /** Its commands against the stub's: one it did not declare, or one declared it does not bring. */
 export function commandProblem(stub: LazyStructExtension, commands: readonly StructCommand[]): string | undefined {
   const ids = commands.map((c) => c.id);
+  const declared = new Map((stub.stub.commands ?? []).map((c) => [c.id, c]));
+  const other = commands.filter((c) => {
+    const d = declared.get(c.id);
+    return d?.effect !== undefined && d.effect !== c.effect;
+  });
+  if (other.length)
+    return `its commands' effects are not its stub's: ${other.map((c) => `${c.id} (${c.effect})`).join(', ')}`;
   const missing = (stub.stub.commands ?? []).map((c) => c.id).filter((id) => !ids.includes(id));
   return (
     undeclared(
@@ -80,28 +87,37 @@ export interface StubCommand {
   readonly loaded: boolean;
 }
 
+type Load = () => Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+
+/** A failed load as the run's error: its code and message. */
+export function loadFailed(r: { code: string; message: string }): Error {
+  return Object.assign(new Error(r.message), { code: r.code });
+}
+
 /**
- * A stub command as the manager's definition: listed and keyed from the stub; its run (beside the lane: what it runs
- * is not known yet) loads the extension, then replays the call through the manager with the caller's own signal, so a
- * group's run joins the group and a host's run is the host's. Once loaded, every field is the loaded definition's.
+ * A stub command that declares no `effect`: run beside the lane (what it runs is not known yet), it loads the
+ * extension, then replays the call through the manager with the caller's own signal (a group's run joins the group, a
+ * host's is the host's). A cancel while it loads (its own signal) ends it before the replay. Listed and keyed from the
+ * stub, its declared `params` checked and shown as a loaded one's.
  */
-export function stubCommand(
+export function replayDefinition(
   command: NonNullable<LazyStructExtension['stub']['commands']>[number],
-  load: () => Promise<{ ok: true } | { ok: false; code: string; message: string }>,
+  load: Load,
   replay: (id: string, args: object, options: object) => Promise<{ ok: boolean; message?: string; result?: object }>,
-): StubCommand {
-  let loaded: Def | undefined;
-  const stub: Def = {
+): Def {
+  return {
     id: command.id,
     title: command.title,
     category: command.category,
     ...(command.group !== undefined ? { group: command.group } : {}),
     ...(command.shortcut !== undefined ? { shortcut: command.shortcut } : {}),
     ...(command.scope !== undefined ? { scope: command.scope } : {}),
+    ...(command.params ? { params: command.params as Def['params'] } : {}),
     effect: 'view',
-    async run(args, _ctx, _signal, options) {
+    async run(args, _ctx, signal, options) {
       const r = await load();
-      if (!r.ok) throw Object.assign(new Error(r.message), { code: r.code });
+      if (!r.ok) throw loadFailed(r);
+      if (signal.aborted) throw new Error('cancelled');
       const {
         signal: _,
         callerSignal,
@@ -117,6 +133,11 @@ export function stubCommand(
       return outcome.result ?? {};
     },
   };
+}
+
+/** The proxy over a stub's definition: every field the stub's until `bind`, the loaded definition's after. */
+export function stubCommand(stub: Def): StubCommand {
+  let loaded: Def | undefined;
   const definition = new Proxy(stub, {
     get: (target, key) => Reflect.get(loaded ?? target, key),
     has: (target, key) => Reflect.has(loaded ?? target, key),
@@ -128,7 +149,7 @@ export function stubCommand(
     },
   });
   return {
-    id: command.id,
+    id: stub.id,
     definition,
     bind(def) {
       loaded = def;
