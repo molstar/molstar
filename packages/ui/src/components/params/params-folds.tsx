@@ -250,6 +250,8 @@ export function Collapsible(props: {
  */
 export function PageLink(props: {
   title: string;
+  /** The group's path in the form: the way back finds this row by it. */
+  path: string;
   /** Opens the page. */
   onOpen(): void;
   /** A value after the title (what differs, the preset the values match). */
@@ -264,7 +266,13 @@ export function PageLink(props: {
     <div class={classes.fold}>
       <div class={classes.row}>
         <span class={classes.label}>
-          <button type="button" class={classes.foldHeader} aria-haspopup="true" onClick={props.onOpen}>
+          <button
+            type="button"
+            class={classes.foldHeader}
+            aria-haspopup="true"
+            data-page-path={props.path}
+            onClick={props.onOpen}
+          >
             <span class={classes.labelText} data-tip-overflow="">
               {props.title}
             </span>

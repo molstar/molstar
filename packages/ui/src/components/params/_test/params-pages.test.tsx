@@ -104,4 +104,53 @@ describe('paging past two levels (EC-251)', () => {
     expect(labels(container).length).toBeGreaterThan(0);
     expect(button(container, 'Back')).toBeUndefined();
   });
+
+  it('moves the focus to Back on opening a page, and back to the row that opened it on Back', async () => {
+    const form = new ParamsFormModel(params);
+    const container = mount(form);
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const three = button(container, 'Three')!;
+    three.focus();
+    three.click();
+    await tick();
+    const back = button(container, 'Back')!;
+    expect(document.activeElement).toBe(back);
+    // The chevron is decoration.
+    expect(back.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    back.click();
+    await tick();
+    expect(form.pages.value).toEqual([]);
+    expect(document.activeElement).toBe(button(container, 'Three'));
+    expect(document.activeElement?.getAttribute('data-page-path')).toBe('one/two/three');
+  });
+
+  it('names "N changed" beside the preset on a paged group’s link, and on a fold’s head', async () => {
+    const material = PD.Group(
+      { metal: PD.Numeric(0, {}, { label: 'Metal' }), rough: PD.Numeric(1, {}, { label: 'Rough' }) },
+      {
+        label: 'Material',
+        presets: [
+          [{ metal: 0, rough: 1 }, 'Matte'],
+          [{ metal: 1, rough: 0.6 }, 'Metallic'],
+        ],
+      },
+    );
+    const form = new ParamsFormModel({
+      outer: PD.Group({ inner: PD.Group({ material }, { isExpanded: true }) }, { isExpanded: true }),
+      material,
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(() => <ParamsForm form={form} changes />, container);
+    form.set('material', { metal: 1, rough: 0.6 });
+    form.set('outer', { inner: { material: { metal: 1, rough: 0.6 } } });
+    await new Promise((r) => setTimeout(r, 0));
+    const metaOf = (title: string) => button(container, title)!.closest('[class*=row]')!.textContent;
+    // The fold at the top level: the preset it matches and what differs from the defaults.
+    expect(metaOf('Material')).toContain('Metallic · 2 changed');
+    // The same group three deep: a page link, its head the same.
+    expect(
+      container.querySelector('[data-page-path="outer/inner/material"]')!.closest('[class*=row]')!.textContent,
+    ).toContain('Metallic · 2 changed');
+  });
 });

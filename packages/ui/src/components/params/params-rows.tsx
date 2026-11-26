@@ -398,6 +398,9 @@ function GroupControl(props: {
   const changed = place.options.changes
     ? derive(place.form.changedCount(place.path.slice(1)), (n) => (n ? place.labels.changed(n) : ''))
     : undefined;
+  // The preset its values match (named on the head), and what differs from the defaults beside it.
+  const presetName =
+    presets && current ? derive(current, (i) => (i === undefined ? place.labels.custom : presets[i][1])) : undefined;
   // Past two groups of nesting a group opens as a page of the form with a way back, not a fold in place (EC-251): the page
   // is `FormPage`, its rows the group's whole.
   if (place.depth >= 2) {
@@ -405,8 +408,9 @@ function GroupControl(props: {
     return (
       <PageLink
         title={props.label}
+        path={path}
         onOpen={() => place.form.openPage(path)}
-        meta={current ? derive(current, (i) => (i === undefined ? place.labels.custom : presets![i][1])) : changed}
+        meta={headMeta(presetName, changed)}
         action={
           presets && current ? (
             <PresetsButton
@@ -450,7 +454,7 @@ function GroupControl(props: {
       state={folded}
       force={props.force}
       level={place.level}
-      meta={derive(current, (i) => (i === undefined ? place.labels.custom : presets[i][1]))}
+      meta={headMeta(presetName, changed)}
       action={
         <PresetsButton
           label={props.label}
@@ -467,6 +471,15 @@ function GroupControl(props: {
       {() => fields(param.params, true)}
     </Collapsible>
   );
+}
+
+/** A fold's or page link's meta: the preset's name and "N changed" after it (EC-251: the head says what differs). */
+function headMeta(
+  preset: ReadonlyState<string> | undefined,
+  changed: ReadonlyState<string> | undefined,
+): ReadonlyState<string> | undefined {
+  if (!preset || !changed) return preset ?? changed;
+  return derive([preset, changed], (p, c) => (c ? `${p} · ${c}` : p));
 }
 
 /** Mol*'s on/off pattern (occlusion, shadows, outline): a mapped param whose choices are exactly 'on' and 'off'. */
@@ -728,7 +741,17 @@ export function FormPage(props: { path: string; place: Place }) {
     <div class={classes.page}>
       <div class={classes.row}>
         <span class={classes.label}>
-          <button type="button" class={classes.foldHeader} onClick={() => form.back()}>
+          <button
+            type="button"
+            class={classes.foldHeader}
+            ref={(el: HTMLElement) => queueMicrotask(() => el.focus())}
+            onClick={(e) => {
+              // The way back lands on the row that opened this page (found by its path once the rows are drawn again).
+              const root = e.currentTarget.closest(`.${classes.form}`);
+              form.back();
+              queueMicrotask(() => root?.querySelector<HTMLElement>(`[data-page-path="${path}"]`)?.focus());
+            }}
+          >
             <Icon name="chevron-left" class={classes.chevron} />
             <span class={classes.labelText} data-tip-overflow="">
               {parent ? place.labels.backTo(titleOf(pages[pages.length - 2], parent)) : place.labels.back}
