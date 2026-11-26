@@ -68,6 +68,15 @@ function entriesOf(file: Record<string, unknown>): { entries: V5Entry[]; current
   return { entries: [{ timestamp: 0, snapshot: file as unknown as PluginState.Snapshot }] };
 }
 
+/** The transformer ids a v5 file's cells use, every entry's: what its lazy owners are found by (EC-140). */
+export function v5TransformerIds(file: unknown): Set<string> {
+  const ids = new Set<string>();
+  if (!isV5(file)) return ids;
+  for (const e of entriesOf(file as Record<string, unknown>).entries)
+    for (const t of e.snapshot?.data?.tree.transforms ?? []) ids.add((t as StateTransform.Serialized).transformer);
+  return ids;
+}
+
 const ReadsData = ['ms-plugin.download', 'ms-plugin.read-file'];
 
 const CameraFields = ['mode', 'fov', 'position', 'up', 'target', 'radius'] as const;

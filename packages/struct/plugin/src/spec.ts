@@ -31,6 +31,8 @@ import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import type { PointerHooks } from './events/input.js';
 import type { LabelProvider } from './models/hover-labels.js';
+import type { ExtensionsPort, StructEngineContext } from './extensions/types.js';
+import type { StubSession } from './extensions/session.js';
 import { Camera } from './features/camera/index.js';
 import { Canvas } from './features/canvas/index.js';
 import { Export } from './features/export/index.js';
@@ -150,6 +152,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly labels: readonly LabelProvider[];
   /** Its generated commands (plugin › Commands › Generated): made on demand, their ids accepted before (EC-10). */
   readonly generated: GeneratedRegistry;
+  /** The extension host (plugin › Extensions): a lazy owner's load (a file, a session kind), the sessions' parts. */
+  readonly extensions: ExtensionsPort;
 }
 
 /**
@@ -221,6 +225,11 @@ export interface StructExtension extends StructFeature {
   models?(ctx: StructExtensionContext): Readonly<Record<string, object>>;
   commands?(ctx: StructExtensionContext): readonly StructCommand[];
   init?(ctx: StructExtensionContext): undefined | FeatureDisposal | Promise<undefined | FeatureDisposal>;
+  /**
+   * The imperative rest of its engine part (plugin › Extensions › Engine hook): run once, at creation or when it loads
+   * or mounts; what goes through the registrar, and the function it returns, are undone when it goes.
+   */
+  engineHook?(ctx: StructEngineContext): undefined | void | (() => void) | Promise<undefined | void | (() => void)>;
 }
 
 /** Declared before the code loads: enough to compose, list and bind keys (the extension host loads it). */
@@ -235,6 +244,8 @@ export interface LazyStructExtension {
     readonly formats?: readonly StructFormat[];
     /** The prefixes of its generated commands: keys and overrides naming them pass before it loads (EC-10). */
     readonly generated?: readonly GeneratedPrefix[];
+    /** Its session kinds and the v5 transformer ids it translates: a session naming one loads it first (EC-140). */
+    readonly session?: StubSession;
   };
   load(): Promise<StructExtension>;
   /** Off: a chunk is loaded when used. */

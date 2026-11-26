@@ -49,12 +49,16 @@ import type { ImageRequest, ImageResult } from './features/export/plan.js';
 import { StructTargetReader } from './selection/reader.js';
 import type { TargetReader } from './selection/types.js';
 import { codedError, isCodedError } from './reporting/errors.js';
+import type { ExtensionHost, ExtensionHostPorts } from './extensions/host.js';
+import { SessionContributions } from './extensions/session.js';
+import type { ExtensionInfo, StructExtensions } from './extensions/types.js';
 import { type StructIssue, StructLog } from './reporting/log.js';
 import {
   type FeatureDisposal,
   isLazy,
   type LazyStructExtension,
   type StructAssetsContext,
+  type StructExtension,
   type StructExtensionContext,
   type StructFeature,
   type StructFeatureContext,
@@ -120,6 +124,8 @@ export interface StructPlugin {
    * `Task`, or a label and an async function (plugin › Reporting › Tasks).
    */
   readonly runTask: RunTask;
+  /** The extensions (plugin › Extensions): listed with their state, a lazy one loaded, one mounted at run time. */
+  readonly extensions: StructExtensions;
   /** Stops what is in flight, then disposes creation backwards, awaiting each feature's disposal. */
   dispose(): Promise<void>;
 }
@@ -271,6 +277,8 @@ export async function createStructPlugin(
     undo.push(() => runner.dispose());
     scopeLate = () => runner.scope();
     const ext: Record<string, Readonly<Record<string, object>>> = {};
+    // the extensions' session kinds and translators (plugin › Session › Extensions): what the session part reads
+    const sessionParts = new SessionContributions();
     // What is running (plugin › Reporting › Tasks): the runner's runs and groups, the engine's tasks, a host's own.
     const tasks = new StructTasks({
       commands: () => commands,
@@ -307,6 +315,19 @@ export async function createStructPlugin(
     const group = manager.group.bind(manager);
     manager.group = (label, fn, hooks, options = {}) =>
       group(label, fn, hooks, { ...options, scope: options.scope ?? { origin: options.origin ?? 'person' } });
+    // A stub command's run loads its extension first, then runs (plugin › Extensions › Lazy): one outcome, the loaded
+    // command's. The stub's own definition replays the same way for what runs it from inside (keys, the menu, a group).
+    const run = manager.run.bind(manager);
+    const runFirst: typeof run = async (id, args, o) => {
+      const owner = extHost?.stubOwner(id);
+      if (owner !== undefined) {
+        const r = await extHost!.load(owner);
+        if (!r.ok)
+          return { ok: false, code: 'failed', message: r.message, detail: { message: r.message, code: r.code } };
+      }
+      return run(id, args, o);
+    };
+    manager.run = runFirst;
     const commands = manager as unknown as StructCommandManager;
     // Generated commands (plugin › Commands › Generated): an owner's override applied as each is made; their groups
     // join the parts' in the menu's groups.
@@ -454,6 +475,11 @@ export async function createStructPlugin(
       },
       // each part's own, in `contextOf`
       generated: { register: (source) => generated.register(source, 'host'), accepts: (id) => generated.accepts(id) },
+      extensions: {
+        load: (owner) =>
+          extHost?.load(owner) ?? Promise.resolve({ ok: false, code: 'not-found', message: `No extension "${owner}"` }),
+        session: sessionParts,
+      },
     };
     // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition); each
     // part registers its own behaviors through its own.
@@ -473,6 +499,44 @@ export async function createStructPlugin(
       }
       return c;
     };
+
+    // The extension host's ports (plugin › Extensions): made at its first use.
+    const extensionList = new State<readonly ExtensionInfo[]>([]);
+    let extHost: ExtensionHost | undefined;
+    const hostOf = async () => {
+      if (extHost) return extHost;
+      const { ExtensionHost } = await import('./extensions/host.js');
+      const ports: ExtensionHostPorts = {
+        engine: host.engine,
+        models: models as unknown as StructModels,
+        ext,
+        commands,
+        list: extensionList,
+        run: (id, args, o) => run(id, args, o),
+        define: (command, owner) => {
+          const o = composition.commandOverrides.get(command.id);
+          if (o?.part === owner && o.patch === null) return undefined;
+          const def = o?.part === owner ? ({ ...command, ...o.patch } as StructCommand) : command;
+          return toDefinition(def, runner, (id) => composedIds.has(id) || !!extHost?.has(id));
+        },
+        context: (part) =>
+          composition.extensions.has(part.id)
+            ? contextOf(part)
+            : { ...extensionContext, behaviors: behaviorsOf(part.id) },
+        behaviors: registry,
+        overrides: (spec.overrides ?? {}) as ExtensionHostPorts['overrides'],
+        menu: menuHost,
+        session: sessionParts,
+        config,
+        report: (issue) => log.report(issue),
+        task: (label, work) => runTask(label, () => work()),
+        composed: new Set(composition.parts.map((p) => p.id)),
+      };
+      extHost = new ExtensionHost(ports);
+      undo.push(() => extHost?.dispose());
+      return extHost;
+    };
+    const runTask = runTaskOf(tasks);
 
     // The models, then the commands, then each feature's wiring (plugin › Lifecycle).
     for (const part of eager) {
@@ -559,6 +623,13 @@ export async function createStructPlugin(
         }
     // Kept past `dispose`: a run of a disposed plugin is refused with `struct.plugin.disposed` (the runner's).
     manager.register(definitions);
+
+    // The extension host (plugin › Extensions), loaded only for a composition with extensions or at the first mount:
+    // the lazy parts' stubs, the eager extensions' engine hooks and session parts.
+    const lazyParts = composition.parts.filter(isLazy);
+    const eagerExtensions = eager.filter((p) => composition.extensions.has(p.id));
+    if (lazyParts.length || eagerExtensions.some((p) => (p as StructExtension).engineHook || p.session))
+      await (await hostOf()).compose(lazyParts, eagerExtensions);
 
     for (const part of eager) {
       let dispose: undefined | FeatureDisposal;
@@ -656,7 +727,13 @@ export async function createStructPlugin(
       commands,
       api: createApi((id, args, o) => manager.run(id, args, o)),
       behaviors: behaviorsApi(registry, (id, args, o) => manager.run(id, args, o)),
-      runTask: runTaskOf(tasks),
+      runTask,
+      extensions: {
+        list: extensionList.asReadonly,
+        load: (id) =>
+          extHost?.load(id) ?? Promise.resolve({ ok: false, code: 'not-found', message: `No extension "${id}"` }),
+        mount: async (extension) => (await hostOf()).mount(extension),
+      },
       models: models as unknown as StructModels,
       targets,
       issues: log.issues,

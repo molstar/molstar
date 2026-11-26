@@ -27,8 +27,8 @@ import { applySession, writeSession } from './document.js';
 import type { SessionPart } from './index.js';
 import { buildSessionLanguage, checkSession, type SessionLanguage, SessionVersion } from './language.js';
 import { SessionReader } from './read.js';
-import type { SavedFile, SessionOpenReport, SessionSaveArgs } from './types.js';
-import { isV5, translateV5 } from './v5.js';
+import type { SavedFile, SessionOpenReport, SessionSaveArgs, V5Translator } from './types.js';
+import { isV5, translateV5, v5TransformerIds } from './v5.js';
 import { SessionWriter } from './write.js';
 
 export { sessionCodecs, translateV5 };
@@ -51,16 +51,17 @@ export function plainUrls(root: Node): string[] {
   return out;
 }
 
-const Languages = new WeakMap<SessionPart, SessionLanguage>();
+const Languages = new WeakMap<SessionPart, { lang: SessionLanguage; revision: number }>();
 
-/** The composition's language, built at its first use. */
+/** The composition's language, built at its first use, again after an extension came or went. */
 export function languageOf(part: SessionPart): SessionLanguage {
-  let lang = Languages.get(part);
-  if (!lang) {
-    lang = buildSessionLanguage(part.transformers, part.kinds, part.context);
-    Languages.set(part, lang);
+  const revision = part.languageRevision();
+  let built = Languages.get(part);
+  if (!built || built.revision !== revision) {
+    built = { lang: buildSessionLanguage(part.transformers, part.kinds, part.context), revision };
+    Languages.set(part, built);
   }
-  return lang;
+  return built.lang;
 }
 
 const decoder = new TextDecoder();
@@ -82,22 +83,32 @@ export async function readSession(
     transformers?: ReadonlySet<string>;
     commands?: ReadonlySet<string>;
     runtime?: Parameters<typeof readArchive>[0];
+    /**
+     * A v5 file's transformer ids, before it is translated (plugin › Session › Extensions): their lazy owners load
+     * first; answers what the translation reads then (the transformers, the translators).
+     */
+    v5?: (
+      ids: ReadonlySet<string>,
+    ) => Promise<{ transformers?: ReadonlySet<string>; translators?: readonly V5Translator[] }>;
   } = {},
 ): Promise<ReadSession> {
   const bounds = config.security.bounds;
   const raw = checkRawSize(bytes, bounds);
   if (raw) return { refused: refusal(raw) };
   const runtime = options.runtime ?? SyncRuntimeContext;
-  const fromV5 = (file: unknown, files?: ReadonlyMap<string, Uint8Array>): ReadSession => {
+  const fromV5 = async (file: unknown, files?: ReadonlyMap<string, Uint8Array>): Promise<ReadSession> => {
+    const now = options.v5 ? await options.v5(v5TransformerIds(file)) : {};
+    const transformers = now.transformers ?? options.transformers;
     const t = translateV5(file, {
       ...(files ? { files } : {}),
-      ...(options.transformers ? { transformers: options.transformers } : {}),
+      ...(transformers ? { transformers } : {}),
+      ...(now.translators?.length ? { translators: now.translators } : {}),
       ...(options.commands ? { commands: options.commands } : {}),
       config: config.session,
     });
     return { root: t.session, held: new Map(t.held), issues: [...t.issues] };
   };
-  const fromText = (text: string, files?: ReadonlyMap<string, Uint8Array>): ReadSession => {
+  const fromText = async (text: string, files?: ReadonlyMap<string, Uint8Array>): Promise<ReadSession> => {
     const big = checkJsonText(text, bounds, { maxBytes: Math.max(bounds.sessionBytes, bounds.v5JsonBytes) });
     if (big) return { refused: refusal(big) };
     let value: unknown;
@@ -213,13 +224,24 @@ export async function openSession(
     commands?: ReadonlySet<string>;
   } = {},
 ): Promise<SessionOpenReport> {
-  const lang = languageOf(part);
+  const transformerIds = () => new Set([...languageOf(part).transformers.values()].map((t) => t.id));
   const read = await readSession(bytes, config, {
-    transformers: new Set([...lang.transformers.values()].map((t) => t.id)),
     ...(options.commands ? { commands: options.commands } : {}),
+    // the lazy owners of its transformers load first (EC-140), then it is translated with their translators
+    v5: async (ids) => {
+      await part.ensure(ids, true);
+      return { transformers: transformerIds(), translators: part.translators };
+    },
   });
   if ('refused' in read) throw read.refused;
   const { root, held } = read;
+  // the lazy owners of its kinds load first (EC-140); a kind no one owns is a placeholder
+  const kinds = new Set<string>();
+  visitTree(root, (n) => {
+    kinds.add(n.kind);
+  });
+  await part.ensure(kinds);
+  const lang = languageOf(part);
   const bounds = config.security.bounds;
   const deep = checkTree(root, bounds, { children: 'children' });
   if (deep) throw refusal(deep);

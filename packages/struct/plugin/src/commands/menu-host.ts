@@ -75,6 +75,15 @@ export class MenuHost {
     for (const p of parts) this.onPart?.(p);
   }
 
+  /** A part gone (an unmounted extension, a failed activation): its formats, prefixes and groups with it. */
+  remove(id: string): void {
+    const at = this.#parts.findIndex((p) => p.id === id);
+    if (at < 0) return;
+    this.#parts.splice(at, 1);
+    this.version++;
+    this.groupsChanged();
+  }
+
   /** Every group: the parts', then the generated sources'. */
   groups(): CommandGroup[] {
     return [...this.#parts.flatMap((p) => p.groups ?? []), ...this.#extraGroups()];
