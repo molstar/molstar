@@ -315,24 +315,31 @@ export class StructSelectionModel {
   }
 
   /**
-   * Each selected structure's part as a style layer's target (plugin › Themes › Layers), of `structures` (none: every
-   * one), none empty: an expression, its address's when it reads back (`expressionOf`: the layer's compiler), else its
-   * atoms' (the engine's loci → expression).
+   * A layer's target read from the live selection (plugin › Themes › Layers), else undefined (another target): each
+   * selected structure of the target's (none named, or `current`: every one) holds its own part, as an expression, its
+   * address's when it reads back (`expressionOf`: the layer's compiler), else its atoms' (the engine's loci →
+   * expression); nothing selected there is `struct.selection.empty`.
    */
-  layerTargets(
-    structures: readonly Ref[] | undefined,
+  layerTarget(
+    read: Target,
     expressionOf: (part: Target) => ScriptExpression,
-  ): ReadonlyMap<Ref, Target> {
-    const out = new Map<Ref, Target>();
+  ): { structures: Ref[]; target: Target; per: ReadonlyMap<Ref, Target> } | undefined {
+    const a = read.select;
+    if (!('selection' in a || ('live' in a && a.live === 'selection'))) return undefined;
+    const only = read.structures === 'current' ? undefined : read.structures;
+    const per = new Map<Ref, Target>();
     for (const ref of this.structures.value) {
-      const part = structures && !structures.includes(ref) ? undefined : this.partTarget(ref);
+      const part = only && !only.includes(ref) ? undefined : this.partTarget(ref);
       if (!part) continue;
-      const loci = this.lociOf(ref)!;
       const expression =
-        'bundle' in part.select ? (StructureElement.Loci.toExpression(loci) as ScriptExpression) : expressionOf(part);
-      out.set(ref, { select: { expression } });
+        'bundle' in part.select
+          ? (StructureElement.Loci.toExpression(this.lociOf(ref)!) as ScriptExpression)
+          : expressionOf(part);
+      per.set(ref, { select: { expression } });
     }
-    return out;
+    if (per.size === 0) throw codedError('struct.selection.empty', 'Select something first');
+    const structures = [...per.keys()];
+    return { structures, target: per.get(structures[0])!, per };
   }
 
   /** Atoms as a short address (at most `maxRanges` ranges), else undefined: a layer's `where`. */

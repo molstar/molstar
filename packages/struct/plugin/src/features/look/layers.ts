@@ -321,11 +321,10 @@ export function layerReresolution(ctx: StructFeatureContext): (signal: AbortSign
  * plugin): each structure's part as a layer's target, and atoms as a short address.
  */
 export interface SelectionParts {
-  readonly structures: ReadonlyState<readonly Ref[]>;
-  layerTargets(
-    structures: readonly Ref[] | undefined,
+  layerTarget(
+    read: Target,
     expressionOf: (part: Target) => ScriptExpression,
-  ): ReadonlyMap<Ref, Target>;
+  ): { structures: readonly Ref[]; target: Target; per: ReadonlyMap<Ref, Target> } | undefined;
   addressOf(loci: StructureElement.Loci, maxRanges: number): string | undefined;
 }
 
@@ -341,17 +340,10 @@ function layerTarget(
 ): { structures: readonly Ref[]; target: Target; scope?: Ref; per?: ReadonlyMap<Ref, Target> } {
   const scene = ctx.models.scene;
   const read = ctx.targets.readInput(input);
-  const a = read.select;
-  const selection = (ctx.models as { selection?: SelectionParts }).selection;
-  if (selection && ('selection' in a || ('live' in a && a.live === 'selection'))) {
-    const only = read.structures === 'current' ? undefined : read.structures;
-    const per = selection.layerTargets(only, (t) =>
-      toExpression(compileTarget(ctx.engine, t.select, (x) => ctx.targets.compile(x))),
-    );
-    if (per.size === 0) throw codedError('struct.selection.empty', 'Select something first');
-    const structures = [...per.keys()];
-    return { structures, target: per.get(structures[0])!, per, ...(scope ? { scope } : {}) };
-  }
+  const live = (ctx.models as { selection?: SelectionParts }).selection?.layerTarget(read, (t) =>
+    toExpression(compileTarget(ctx.engine, t.select, (x) => ctx.targets.compile(x))),
+  );
+  if (live) return { ...live, ...(scope ? { scope } : {}) };
   // the focus's live part read now: a layer keeps what it was, compiled by the target reader
   let target = ctx.targets.snapshot(read);
   if (target !== read && !('bundle' in target.select)) {
@@ -434,8 +426,13 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     let changed = false;
     for (const structure of structures) {
       const layers = [...stored(structure)];
-      const target = per?.get(structure) ?? shared;
-      const layer = { kind: args.kind, target, value, ...(scope ? { scope } : {}), ...(types ? { types } : {}) };
+      const layer = {
+        kind: args.kind,
+        target: targetIn(t, structure),
+        value,
+        ...(scope ? { scope } : {}),
+        ...(types ? { types } : {}),
+      };
       const place = placeOf(engine, layer);
       const same =
         ctx.config.themes.layers.samePlace === 'replace' ? layers.findIndex((l) => placeOf(engine, l) === place) : -1;
