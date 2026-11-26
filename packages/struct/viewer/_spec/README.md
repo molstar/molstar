@@ -467,17 +467,18 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     reloads from the run's result after. The panel's reads run one at a time, the latest winning; its dispose awaits the
     one in flight. Its reads are `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh
     never closes a gesture).
-  - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`; no Apply: its numbers and handles are its
-    actions; Prism's Move the bar, v5's transform reachable): the models that can be moved (`move.list`: the structures,
-    the shapes and volumes loaded on their own, the particle lists; a row each when several, a press shows one), the one
-    shown: the move tool's, else the selection's structure, else the first. Its row: its name and Move it by hand (the
-    move tool on it: `tool.set { tool: 'move', args: { ref } }`, its handles on the canvas, pressed while on; its
-    tooltip how it stops, "· Esc stops"). Its pose as numbers (`move.pose` as `move.list` reads it): Position (Å, where
-    its center is), Turn axis and Turn (°, from as loaded; v5's axis and angle); each change one `move.set`, a press on
-    the form a gesture until its release (a number dragged: one step); the form follows the model after each step (an
-    undo). Reset (`move.reset`: back to as loaded, one step), Done while the handles are on (`tool.clear`). A picked
-    model with the handles on moves them to it. v5's matrix is `move.set { matrix }`'s (the command menu). Why numbers
-    and handles together: the handles place it by eye, the numbers exactly (v5's transform).
+  - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`, a chunk loaded when it first opens; no Apply:
+    its numbers and handles are its actions; Prism's Move the bar, v5's transform reachable): the models that can be
+    moved (`move.list`: the structures, the shapes and volumes loaded on their own, the particle lists; a row each when
+    several, a press shows one), the one shown: the move tool's, else the selection's structure, else the first. Its
+    row: its name and Move it by hand (the move tool on it: `tool.set { tool: 'move', args: { ref } }`, its handles on
+    the canvas, pressed while on; its tooltip how it stops, "· Esc stops"). Its pose as numbers (`move.pose` as
+    `move.list` reads it): Position (Å, where its center is), Turn axis and Turn (°, from as loaded; v5's axis and
+    angle); each change one `move.set`, a press on the form a gesture until its release (a number dragged: one step);
+    the form follows the model after each step (an undo). Reset (`move.reset`: back to as loaded, one step), Done while
+    the handles are on (`tool.clear`). A picked model with the handles on moves them to it. v5's matrix is
+    `move.set { matrix }`'s (the command menu). Why numbers and handles together: the handles place it by eye, the
+    numbers exactly (v5's transform).
   - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), C-alpha trace or all atoms
     (`traceOnly`, chains, TM-align, database); a row per loaded structure (EC-93): the reference first, then those moved
     onto it, then those left out, each with why ("5 residues", "its SIFTS mapping", "nothing selected in it"); five,
