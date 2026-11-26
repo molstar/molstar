@@ -94,6 +94,11 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
   beforeAll(async () => {
     await load1cbs(plugin);
   });
+  // nothing loaded again for the tests that need it (a shuffled order runs them after these)
+  afterAll(async () => {
+    await plugin.commands.run('session.clear', { confirm: true });
+    await plugin.settle();
+  });
 
   it('a search finds commands at any depth; a group opens at its rows (the Select group)', () => {
     viewer.menu.open();
