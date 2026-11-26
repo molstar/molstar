@@ -32,10 +32,16 @@ plugin (their security config).
    recording fetch port: the URL requested, the format parsed from a fixture of that kind (a CCP4/density-server
    fixture for density), the scene it makes (a volume with its default iso, a structure with its preset). Proof:
    tests per action; a list of v5 actions that cannot run headless and why.
-4. **Security that lets a person load**: the Storybook's viewer stories and the app use `appSecurityDefaults` (public
-   hosts, no credentials) unless a story is about embedding; a refused host from a person's own action offers
-   "Allow once" (the hosts prompt) where the policy allows asking, and the message names the setting where it does not.
-   Proof: tests (a refused host's notice has the action; the stories' config), the spec › Security amended.
+4. **Allow by default, options for who cares** (the author, 2026-11-26: "allow things by default, and leave options
+   for people who care about these"): in the browser, the app's and the embedding's defaults both read any public
+   host for every origin (no credentials, the byte and time bounds kept); the private network stays refused for what a
+   file or link names (a page's reads into the person's own network: keep unless the author says otherwise, and say
+   so in the spec); Node's defaults stay strict (a server fetching what a file names is request forgery). The options
+   stay, documented in one place: a host list, `unknownHosts` (refuse, ask, allow), the private network, the bounds;
+   an embedding that wants a list sets it. Also find why the density download, a person's own action, was judged as
+   another origin, and fix its origin. A refused host's notice names the option that would allow it. Proof: tests (the
+   defaults per origin; the density's origin; a refused notice's text), the spec › Security amended, the change for
+   `breaking-v6-changes.md` in your report (the embedding default widened).
 5. **State actions reachable**: v5's other state actions a person used (from `packages/plugin/core/src/state/actions/`
    and the left panel's actions) listed with their command or the lane that owns them (STATE-TREE), none silently
    lost. Proof: the list in your report and `packages/struct/TODO.md`'s items for the orchestrator.
@@ -59,8 +65,7 @@ test run filtered and always with
 `node packages/struct/_measure/sizes.mjs`; `pnpm -C apps/struct-viewer build`; the scaffold's citation check.
 
 **Stop when** the checks are green, or the same check failed twice after a fix, or a step is refused by the permission
-system (report the action and why; don't work around it), or the security change needs the author's word (a default
-that widens what an embedding reads: report it).
+system (report the action and why; don't work around it), or a security choice beyond item 4 needs the author's word.
 
 **Report** (under 600 words): commits; each item with its proof; the defaults and URL mismatches found on the base;
 the actions that can't run headless; the state actions' list; checks with exit codes and counts; the changelog text;

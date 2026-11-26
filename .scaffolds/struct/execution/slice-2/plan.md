@@ -105,3 +105,6 @@ measured by subpath entry (G-6); the viewer's own bound is set by SHELL's first 
   quality pass"): new feature lanes paused after LOOKS and LAYERS; QA-LAYOUT (the layout rules and their Chrome
   check, the shared fixes) and QA-FIDELITY (v5's actions run with their defaults, the stories' security, a refused
   host's Allow once) run as the two lanes; then FOCUS, CLIPPING, SUPERPOSE, MOVE, HIST-LOG, SETTINGS under those gates.
+- 2026-11-26, security (the author: "allow things by default, and leave options for people who care about these"):
+  the browser's defaults (app and embedding) read any public host for every origin; the options stay for hosts that
+  want a list; the private network stays refused for what a file names; Node stays strict (QA-FIDELITY item 4).
