@@ -18,8 +18,14 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 12vh var(--msui-space-4) var(--msui-space-4);
+  /* Narrow (its container under the menu's width): full width, no side gutter (commands §5.1). */
+  padding: 12vh clamp(0px, calc((100% - 560px) / 2), var(--msui-space-4)) var(--msui-space-4);
   background: color-mix(in oklab, var(--msui-bg), transparent 70%);
+
+  /* Anchored: the menu is placed under its button (`placeUnder`). */
+  &[data-placement="anchored"] {
+    padding: 0;
+  }
 }
 
 .menu {

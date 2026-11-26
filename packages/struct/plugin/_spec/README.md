@@ -16,6 +16,7 @@ for how. Every section a design names has its heading here; a section its area h
   `@molstar/struct-plugin/default` (`src/default.ts`: the default spec and every built-in feature),
   `@molstar/struct-plugin/loci` (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`),
   `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`),
+  `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command menu's model, plugin › Commands › Menu),
   `@molstar/struct-plugin/engine/canvas-host` (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never
   resolves the native modules). A host imports these entries only; the other `./*` subpaths are the package's own
   modules, no contract. Why: the root is what a minimal host bundles, so what only the default spec, a converter or a

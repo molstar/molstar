@@ -42,6 +42,8 @@ import {
 import { bindStage, StructStage, toolbarGroups } from './stage.js';
 import { statusBridge } from './status.js';
 import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot, viewerStylesElement } from './theme.js';
+import { CommandMenuModel } from './views/menu/menu-model.js';
+import { CommandMenuLayer } from './views/menu/menu-view.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -66,6 +68,8 @@ export interface StructViewer {
   readonly root: HTMLElement;
   /** The attached view, when a canvas host was given. */
   readonly view: StructView | undefined;
+  /** The command menu (viewer › Command menu): `open` at a group (a family's button) or on one command. */
+  readonly menu: CommandMenuModel;
   /** Runs a command by id as the person would (a part's button). */
   run(id: string, args?: object): Promise<StructResult>;
   dispose(): Promise<void>;
@@ -135,6 +139,13 @@ export async function createStructViewer(
       ...(options.timers ? { timers: options.timers } : {}),
     });
     undo.push(() => keeper.dispose());
+    // The command menu's model: the plugin's menu model (formats, groups from `groupMin`), held while the viewer lives.
+    const menu = new CommandMenuModel(
+      plugin,
+      spec.menu,
+      (v, section) => void run('view.open', { view: v, ...(section ? { section } : {}) }),
+    );
+    undo.push(() => menu.dispose());
     const viewer: StructViewer = {
       plugin,
       spec,
@@ -143,6 +154,7 @@ export async function createStructViewer(
       status: bridge.status,
       theme,
       root,
+      menu,
       get view() {
         return view;
       },
@@ -251,6 +263,14 @@ export async function createStructViewer(
           await setTheme(plugin, t);
           return t;
         },
+        menu(request) {
+          if (!request) {
+            menu.toggle();
+            return undefined;
+          }
+          const r = menu.open(request as Parameters<CommandMenuModel['open']>[0]);
+          return r.ok ? undefined : r.reason;
+        },
       }),
     );
     undo.push(removeExtension);
@@ -272,10 +292,18 @@ export async function createStructViewer(
         canvasRef={(el) => (canvasEl = el)}
         storyOpen={storyOpen}
         row={Row}
+        overlays={<CommandMenuLayer model={menu} />}
       />
     );
     const themeSub = theme.subscribe((t) => root.setAttribute('data-msui-theme', t));
     undo.push(() => themeSub.unsubscribe());
+    // A focused viewer's keys (EC-240): the plugin's key input runs the command on a key (mod+K the menu); none while
+    // the menu is open, its own keys are its.
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.defaultPrevented && !menu.opened.value) plugin.commands.handleKey(e);
+    };
+    root.addEventListener('keydown', onKey);
+    undo.push(() => root.removeEventListener('keydown', onKey));
     element.append(root);
     undo.push(() => root.remove());
     // the styles are adopted where the root is connected, when it is (never a <style> in the host's tree)

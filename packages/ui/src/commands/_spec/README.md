@@ -368,8 +368,9 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
 ### 5.1 The shell and the list
 
 - **A modal dialog over its positioned container** (a scrim fills it; what is behind stays visible for previews). Tab
-  stays inside; closing gives the focus back to what opened it. A `done` outcome closes it. Open, it holds `want()`
-  (§4.2). Why a container, not the viewport: a host places it over the part of the app it commands.
+  stays inside; closing gives the focus back to what opened it. The `done` outcome of its sentence's run closes it (not
+  another command's: a key's, a host's, the run that opened it). Open, it holds `want()` (§4.2). Why a container, not
+  the viewport: a host places it over the part of the app it commands.
 - **Placement**: `centred` (the default) wherever it was opened from; `anchored` under `anchor` (its button), kept
   inside the container and locked to `group` (⌫ does not go up past it). Why centred by default: a menu anchored to its
   button ends up too small. Which groups exist is the host's (a host shows a group only past a minimum of commands).

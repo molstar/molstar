@@ -47,11 +47,15 @@ export function CommandMenu(props: CommandMenuProps) {
   onCleanup(manager.want());
   // The words the assistant proposed the open sentence from, until it closes.
   const proposed = state<string | undefined>(undefined);
+  // The sentence it showed last: its run's `done` closes the menu; another command's (a key, a host, the run that
+  // opened the menu) does not (commands §5.1).
+  let sentence: unknown;
   effect(manager.active, (a) => {
     if (!a) proposed.set(undefined);
+    else sentence = a.command;
   });
   effect(manager.outcomes, (o) => {
-    if (o.kind === 'done') props.onClose();
+    if (o.kind === 'done' && o.command === sentence) props.onClose();
   });
   onCleanup(() => manager.close());
   const restore = rememberFocus();

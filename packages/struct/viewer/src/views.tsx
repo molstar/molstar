@@ -12,6 +12,7 @@
 // toolbar's buttons are the shell's and the stage's own, each a command.
 
 import { derive } from '@molstar/core/reactive';
+import { formatChord } from '@molstar/ui/commands/keys';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { GlassWordmark } from '@molstar/ui/components/logo/glass-wordmark';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
@@ -200,6 +201,16 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'more',
       command: 'view.open',
       run: (v) => void v.run('view.open', { view: 'core.card.export' }),
+    },
+    // the rail's corner: the command menu (viewer › Command menu), mod+K
+    {
+      place: 'rail-item',
+      id: 'core.rail.commands',
+      label: 'Search commands',
+      icon: 'search',
+      corner: true,
+      caption: formatChord({ key: 'k', mod: true }),
+      run: (v) => v.menu.toggle(),
     },
   ];
 }

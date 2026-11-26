@@ -43,13 +43,17 @@ export const classes = {
 defineStyles('components/command-menu/command-menu.module.css', `@layer msui.components {
 .msui-command-menu-scrim {
   z-index: var(--msui-z-dialog);
-  padding: 12vh var(--msui-space-4) var(--msui-space-4);
+  padding: 12vh clamp(0px, calc((100% - 560px) / 2), var(--msui-space-4)) var(--msui-space-4);
   background: color-mix(in oklab, var(--msui-bg), transparent 70%);
   justify-content: center;
   align-items: flex-start;
   display: flex;
   position: absolute;
   inset: 0;
+
+  &[data-placement="anchored"] {
+    padding: 0;
+  }
 }
 
 .msui-command-menu-menu {
