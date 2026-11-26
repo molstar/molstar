@@ -17,6 +17,7 @@ export const classes = {
   'ink': 'msui-stage-ink',
   'lead': 'msui-stage-lead',
   'overlays': 'msui-stage-overlays',
+  'row': 'msui-stage-row',
   'slot': 'msui-stage-slot',
   'stage': 'msui-stage-stage',
   'status': 'msui-stage-status',
@@ -144,6 +145,21 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   min-width: 0;
   display: flex;
   position: relative;
+}
+
+.msui-stage-row {
+  justify-content: flex-end;
+  align-items: end;
+  gap: var(--msui-space-2);
+  margin-right: var(--msui-space-2);
+  pointer-events: none;
+  flex-wrap: wrap-reverse;
+  min-width: 0;
+  display: flex;
+
+  & > * {
+    pointer-events: auto;
+  }
 }
 
 .msui-stage-tools {

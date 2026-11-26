@@ -132,6 +132,7 @@ export class StageModel {
     (a, b) => a.width === b.width && a.height === b.height,
   );
   readonly #mark = new State<StageMarkPhase>('gone');
+  readonly #row = new State<readonly string[]>([]);
   /** Whether the canvas shows: false while the mark is up, and before anything was drawn. */
   readonly #shown: State<boolean>;
 
@@ -164,6 +165,11 @@ export class StageModel {
   readonly mark: ReadonlyState<StageMarkPhase>;
   /** The canvas is faded out: empty, under the mark (or never drawn yet). */
   readonly quiet: ReadonlyState<boolean>;
+  /**
+   * The bottom row's slots that show (stage §2: a selection bar, a trajectory's chip), in the order they came: the
+   * newest last, nearest the toolbar. One slot each, side by side; what comes never moves what is there.
+   */
+  readonly row: ReadonlyState<readonly string[]>;
 
   /** How long the mark fades out (ms, `StageMarkFadeOutMs` by default): the view's transition takes it. */
   readonly markFadeOutMs: number;
@@ -211,7 +217,16 @@ export class StageModel {
     this.compact = derive(this.#size, (s) => s.width > 0 && s.width < compactWidth);
     this.mark = this.#mark;
     this.quiet = derive(this.#shown, (s) => !s);
+    this.row = this.#row;
     this.#decide();
+  }
+
+  /** Shows or hides a bottom-row slot (stage §2): shown again, it comes last (the newest nearest the toolbar). */
+  showInRow(id: string, shown: boolean): void {
+    const row = this.#row.value;
+    const at = row.indexOf(id);
+    if (shown === at >= 0) return;
+    this.#row.set(shown ? [...row, id] : row.filter((x) => x !== id));
   }
 
   /** The canvas's background, a CSS color: the chrome follows it (`ink`). */

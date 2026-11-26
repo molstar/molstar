@@ -42,6 +42,18 @@ interface Layer {
   active: boolean;
 }
 
+/**
+ * A focused view that uses Escape itself (a box being drawn, a field mid-edit) claims it: while the focus is in an
+ * element marked `data-msui-escape="own"`, no layer takes Escape; the view's own handler does, and the next Escape (the
+ * mark gone) closes the layer. Why: the innermost thing is the view's, not the card it sits in.
+ */
+export const EscapeClaim = 'data-msui-escape';
+
+function claimedEscape(e: KeyboardEvent): boolean {
+  const t = eventTarget(e);
+  return t instanceof Element && !!t.closest(`[${EscapeClaim}="own"]`);
+}
+
 /** The open layers, in the order they opened: the last is the innermost. */
 const layers: Layer[] = [];
 /** Keys already taken by a layer: every layer listens, one acts. */
@@ -142,6 +154,7 @@ export function dismissable(options: DismissOptions): void {
 
   const onKey = (e: KeyboardEvent) => {
     if ((e.key !== 'Escape' && e.key !== 'Tab') || e.defaultPrevented || taken.has(e)) return;
+    if (e.key === 'Escape' && claimedEscape(e)) return;
     if (ownerOf(e) !== self) return;
     taken.add(e);
     const el = options.layer();

@@ -140,6 +140,23 @@
   min-width: 0;
 }
 
+/* The bottom row's slots (`row`), before the toolbar: one each, side by side, the newest nearest it; wrapped above it on
+   a narrow stage, never over it. */
+.row {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  align-items: end;
+  gap: var(--msui-space-2);
+  margin-right: var(--msui-space-2);
+  min-width: 0;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
 /* The corner's toolbar. Hidden by the app (`toolbarShown` false: a stage that is not the active one): faded out and
    out of the pointer's way, still in the tab order; the focus in it shows it (whether or not the app does: a keyboard
    user never works in an invisible toolbar). */

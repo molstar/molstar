@@ -44,6 +44,14 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
 - **Layers**: the app's canvas box (`data-msui-stage-canvas`, `data-quiet` while quiet), then one chrome layer in the
   canvas's ink: the band (`top`), the empty mark, `lead` (top left, below the band), the hover label, the bottom bar
   (`status` | `chips` | `corner`), `overlays`. The stage's background is the canvas's color.
+- **The bottom row's slots** (`row`, `StageModel.row`, `showInRow(id, shown)`): what the person works on that shares the
+  bottom row (a selection bar, a trajectory's chip), one slot each, side by side before the corner's toolbar, in the
+  order they came (the newest nearest the toolbar; shown again, last). Why: what comes never moves what is there, and
+  the newest is nearest the tools that act on it.
+- **The bottom row's slots** (`row`, `StageModel.row`, `showInRow(id, shown)`): what the person works on that shares the
+  bottom row (a selection bar, a trajectory's chip), one slot each, side by side before the corner's toolbar, in the
+  order they came (the newest nearest the toolbar; shown again, last). Why: what comes never moves what is there, and
+  the newest is nearest the tools that act on it.
 - **Ink** (`inkForColor`): the chrome's theme is the canvas's, by its color's WCAG luminance at 0.179 (where black and
   white text contrast equally): `dark` chrome on a dark canvas. Why: the UI theme says nothing about what the app draws;
   a light toolbar on a black scene is lost. The app's color is kept as given (`--msui-stage-color`); the model parses

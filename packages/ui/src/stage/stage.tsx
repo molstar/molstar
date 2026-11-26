@@ -14,6 +14,7 @@ import {
   type MaybeReactive,
   observeResize,
   on,
+  For,
   Show,
   setAttr,
   setStyle,
@@ -37,6 +38,11 @@ export interface StageProps {
   status?: Child;
   /** The bottom centre (what the person works on: chips). */
   chips?: Child;
+  /**
+   * The bottom row's slots by id (stage §2): each shows while `StageModel.row` lists it, side by side before the
+   * corner's toolbar, in the row's order (the newest nearest the toolbar). Made when it shows, disposed when it goes.
+   */
+  row?: Readonly<Record<string, () => Child>>;
   /** The bottom right (a `StageToolbar`). */
   corner?: Child;
   /**
@@ -140,6 +146,13 @@ export function Stage(props: StageProps) {
         <Show when={derive(model.hoverAt, (p) => p === 'corner')}>
           {() => <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} />}
         </Show>
+        {props.row === undefined ? null : (
+          <div class={classes.row} data-msui-stage-row="">
+            <For each={model.row} by={(id) => id}>
+              {(id) => props.row?.[id]?.() ?? null}
+            </For>
+          </div>
+        )}
         {props.corner === undefined ? null : <div class={classes.tools}>{props.corner}</div>}
       </div>
     </div>

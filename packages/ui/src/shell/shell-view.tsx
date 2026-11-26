@@ -1835,7 +1835,18 @@ function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElem
           const target = derive(shell.views, () => shell.backTarget(open)?.ref);
           const back = open.back && { target, go: () => shell.back() };
           el = (
-            <div class={classes.card} data-card={open.ref} data-tip-edge="" data-msui-region="">
+            <div
+              class={classes.card}
+              data-card={open.ref}
+              data-tip-edge=""
+              data-msui-region=""
+              // its own width (shell §3.6): at least the column's, at most half the shell (a size container)
+              style={
+                open.def.cardWidth
+                  ? `width: clamp(var(--msui-shell-card, 340px), ${open.def.cardWidth}px, 50cqw);`
+                  : undefined
+              }
+            >
               <KeptFrame
                 shell={shell}
                 bodies={props.bodies}

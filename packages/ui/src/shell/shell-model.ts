@@ -196,6 +196,11 @@ export interface ShellViewDef {
   readonly remember?: boolean;
   /** A card that stays on a press outside it (Escape or its ✕ close it). */
   readonly persistent?: boolean;
+  /**
+   * A card's own width (px, shell §3.6): at least the right column's, at most half the shell (an export's preview).
+   * Default the column's.
+   */
+  readonly cardWidth?: number;
   /** Its content takes the body's whole height and scrolls its own parts (the body does not scroll). */
   readonly fill?: boolean;
   /**
