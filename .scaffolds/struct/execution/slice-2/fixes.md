@@ -102,6 +102,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   camera.clipNear, which we will need to support as well"). The canvas card's v5-parity test caught it
   (`clipping.near` has no row). Owner: EXPORT's agent, one commit cherry-picked onto `struct-viewer`.
 
+- **The command menu won't close without its focus** (the author, 2026-11-26: Esc doesn't work once focus left it;
+  only refocusing or the opening button closes it). Kind: bug (a shared overlay rule). Owner: INTERACT (item 9): Esc
+  and a press outside close the topmost overlay; one Escape order for the viewer.
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):
