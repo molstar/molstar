@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { builtinModules } from 'node:module';
 // AST inspection only; builds and declaration checks use the native TypeScript 7 CLI.
 import ts from '@typescript/typescript6';
-import { expandExports, exportTargets, sourceOutputs, tsxBehindTsWildcard, tsxExportMessage } from './exports.mjs';
+import { expandExports, exportTargets, exportFiles, tsxBehindTsWildcard, tsxExportMessage } from './exports.mjs';
 import { importsFrom } from './imports.mjs';
 import { checkImportGraph, isOtherWorkspace } from './import-graph.mjs';
 import { checkMigrationRecords } from './migration-records.mjs';
@@ -120,13 +120,12 @@ for (const pkg of publicPackages) {
       // `lib/` unbuilt (a fresh worktree) reads the sources the build would make it from, as `--source-only` does for
       // every package; a built `lib/` is read as it is, so a pattern whose outputs are missing still fails
       const fromSource = sourceOnly || !fs.existsSync(path.join(dir, 'lib'));
-      const files = listFiles(path.join(dir, 'src'))
-        .concat(fromSource ? [] : listFiles(path.join(dir, 'lib')))
-        .map((file) => path.relative(dir, file).split(path.sep).join('/'));
-      // a `tsc` build leaves the Sass outputs to a later step: a style output missing from a built `lib/` is read from
-      // its source too (any other output missing still fails)
-      const outputs = sourceOutputs(files).filter((file) => fromSource || /\.(css|scss)$/.test(file));
-      files.push(...outputs.filter((file) => !files.includes(file)));
+      const relative = (list) => list.map((file) => path.relative(dir, file).split(path.sep).join('/'));
+      const files = exportFiles(
+        relative(listFiles(path.join(dir, 'src'))),
+        fromSource ? undefined : relative(listFiles(path.join(dir, 'lib'))),
+        sourceOnly,
+      );
       // A .tsx under a `./*` export to `.ts` sources: said with the entry to add, not as a target that does not resolve.
       const sources = files.filter((file) => file.startsWith('src/')).map((file) => file.slice('src/'.length));
       const tsx = tsxBehindTsWildcard(manifest.exports ?? {}, sources);

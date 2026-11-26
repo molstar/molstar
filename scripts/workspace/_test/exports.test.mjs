@@ -9,6 +9,7 @@ import {
   compactExports,
   expandExports,
   resolveExport,
+  exportFiles,
   sourceOutputs,
   tsxBehindTsWildcard,
   tsxExportMessage,
@@ -129,6 +130,19 @@ test('an unbuilt lib is read from its sources: a css pattern expands over the sc
     () => expandExports(exports, ['src/index.ts', ...sourceOutputs(['src/index.ts'])]),
     /no matching files/,
   );
+});
+
+test('the export files: unbuilt reads sources; built misses a non-style output (fails) or a Sass output (passes)', () => {
+  const src = ['src/a.ts', 'src/skin/light.scss'];
+  const exports = { '.': { import: './lib/a.js' }, './*.css': './lib/*.css' };
+  const keys = (files) => Object.keys(expandExports(exports, files));
+  assert.deepEqual(keys(exportFiles(src, undefined)), ['.', './skin/light.css']);
+  // built, the Sass output missing: read from its source
+  assert.ok(exportFiles(src, ['lib/a.js', 'lib/a.d.ts']).includes('lib/skin/light.css'));
+  // built, a script output missing: not made up
+  const built = exportFiles(src, ['lib/skin/light.css']);
+  assert.ok(!built.includes('lib/a.js'));
+  assert.ok(exportFiles(src, ['lib/a.js'], true).includes('lib/a.d.ts'));
 });
 
 test('a .tsx under a ./* export to .ts sources is found, with the entry it needs; explicit, private and paired ones are not', () => {
