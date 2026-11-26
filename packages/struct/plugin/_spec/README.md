@@ -1629,11 +1629,22 @@ record. Why: one record for a move by hand, by v5's transform, by a file or a se
   with a `gesture`: one step); the same place again is `changed: false`. Numbers that are not a pose (not three finite
   numbers, a zero axis, an angle not finite, a matrix not 16 numbers or beside a pose) are refused before anything runs
   (`invalid`, its `field`, `struct.move.bad-pose`).
-- **The handles**: `plugin.models.move.active` is the node they are on (`MoveTarget`: its `kind` and the commands that
-  write its matrix); `move.start { ref }` and `move.end` set it (`view`, `needs: ['page']`: headless they are
-  `blocked`), and a node that is removed clears it. A drag runs the kind's own command (`structure.transform`,
-  `shape.transform`) with a `gesture`: each declares `coalesce`, so the drag is one step and its undo one step back
-  (F-MOVE-1).
+- **The handles** (`handles.ts`, on the gizmo library as the clip handles are): Blender's move and rotate gizmo
+  (`transformHandles`, no scale: the center moves in the screen's plane, an arrow slides along its axis, a square in its
+  plane, a ring turns about its axis, the grey circle rolls, the area inside turns freely) at a fixed size on screen (90
+  CSS px an arrow: a large model's are not off screen, a small one's not too small to grab), in the model's frame (its
+  center as placed, turned as now). A drag's preview moves the model's own representations as drawn (their transient
+  `previewTransform`: on the GPU, nothing rebuilt; not another kind's under it, a volume streamed for a structure), its
+  release one `move.set { ref, matrix }` (one step), the canvas's frames held until the state has it (rebuilt still
+  carrying the preview it would show moved twice). What the drag is on changing in the state (an undo, another edit)
+  cancels it. `plugin.models.move.active` is the node they are on (`MoveTarget`: its `kind` and the commands that write
+  its matrix), `dragging` while a handle is dragged; `move.start { ref }` (what `move.pose` would refuse is refused) and
+  `move.end` set it (`view`, `needs: ['page']`: headless they are `blocked`); a node removed clears it and ends the move
+  tool.
+- **The move tool** (`move`, plugin › Tools › Tool mode): `tool.set { tool: 'move', args: { ref } }` starts
+  (`move.start`) and shows the handles while it is on; its canvas clicks are its own and do nothing, so a click on a
+  handle never focuses nor selects; Escape cancels a drag first (`move.cancel-drag`), then ends it; Done or another tool
+  ends it (`move.end`). Its hint: "Drag an arrow or a ring to move or turn the model".
 
 ### Clipping
 

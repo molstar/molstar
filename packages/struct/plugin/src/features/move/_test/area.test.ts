@@ -21,6 +21,7 @@ import {
 import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
 import { Shape } from '../../shape/index.js';
+import { Tools } from '../../tools/index.js';
 import { Volume } from '../../volume/index.js';
 import { ccp4Map } from '../../volume/_test/fixtures.js';
 import { streamedFor } from '../area.js';
@@ -29,7 +30,7 @@ import { Move, type MoveInfo, type MovePlacement } from '../index.js';
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Move] });
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Tools, Move] });
 });
 afterAll(async () => {
   await p.dispose();
@@ -146,7 +147,7 @@ describe('move.nudge and move.reset', () => {
 
 describe('volumes', () => {
   it('a volume loaded on its own: placed, reset (the identity through volume.transform)', async () => {
-    const q = (await testStructPlugin({ features: [Volume, Shape, Move] })) as StructPluginInternals;
+    const q = (await testStructPlugin({ features: [Volume, Shape, Tools, Move] })) as StructPluginInternals;
     const r = await q.api.data.loadVolume({ file: ccp4Map('blob.ccp4') });
     await q.settle();
     const ref = (r.value as { made: { kind: string; ref: string }[] }).made.find((m) => m.kind === 'volume')!.ref;

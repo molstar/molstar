@@ -4,21 +4,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `move` feature (plugin › Tools › Move): which node the move handles are on (`plugin.models.move`), headless: the
-// handles are the viewer's (`move.*` need the page). The transform itself is the node kind's own command
-// (`structure.transform`, `shape.transform`, `volume.transform`, `particles.transform`), which a drag runs with a
-// `gesture`: one step, the handles' release or `move.end` closing it.
+// The `move` feature (plugin › Tools › Move): the move area's commands (`area.ts`), which node the move handles are on
+// (`plugin.models.move`, `move.start`, `move.end`: the move tool's), the handles on a canvas (`handles.ts`; a release one
+// `move.set`). The transform itself is the node kind's own command (`structure.transform`, `shape.transform`,
+// `volume.transform`, `particles.transform`).
 
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
-import { nodeOf, Unchanged } from '../../models/scene-edit.js';
-import type { Ref, SceneNodeKind } from '../../models/scene-types.js';
-import { codedError } from '../../reporting/errors.js';
+import { Unchanged } from '../../models/scene-edit.js';
+import type { Ref } from '../../models/scene-types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { matrixNow, MoveCommands, type MoveKind, moveAreaCommands } from './area.js';
+import { centerOf, matrixNow, MoveCommands, type MoveKind, moveAreaCommands, placementOfIn } from './area.js';
+import { MoveHandles, MoveTool } from './handles.js';
 
 export {
   MoveCommands,
@@ -29,6 +29,7 @@ export {
   type MoveSetArgs,
 } from './area.js';
 export type { MovePose } from './pose.js';
+export { applyToPlacement, MoveBinding, MoveTool } from './handles.js';
 
 export interface MoveTarget {
   readonly ref: Ref;
@@ -48,6 +49,13 @@ export class MoveModel {
   constructor(matrix: (target: MoveTarget) => Mat4 | undefined) {
     this.#matrix = matrix;
   }
+
+  /** A handle is being dragged (Escape cancels the drag first, the tool stays on). */
+  readonly dragging = new State(false);
+  /** @internal: the handles' cancel (set by the feature's init). */
+  cancelDrag: () => void = () => {};
+  /** @internal: a release (one `move.set`; false: not taken), set by the feature's init. */
+  commit: (ref: string, matrix: Mat4) => Promise<boolean> = async () => false;
 
   /** @internal */
   set(target: MoveTarget | undefined) {
@@ -72,6 +80,8 @@ declare module '../../commands/table.js' {
   interface StructCommandTable {
     'move.start': Cmd<{ ref: Ref }>;
     'move.end': Cmd<Record<never, never>>;
+    /** The drag in progress undone (the move tool's Escape while dragging). */
+    'move.cancel-drag': Cmd<Record<never, never>>;
   }
 }
 
@@ -86,22 +96,8 @@ export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
     needs: ['page'],
     params: () => ({ ref: PD.Text('') }),
     async run(args) {
-      const kinds = Object.keys(MoveCommands) as SceneNodeKind[];
-      const node = nodeOf(ctx.models.scene, args.ref, kinds, 'structure, shape, volume or particle list');
-      const kind = node.kind as MoveKind;
-      // the kind's own transform command must be composed (the volume and particles features bring theirs)
-      const wanted = MoveCommands[kind].transform;
-      if (!ctx.commands.commands.value.some((c) => c.id === wanted)) {
-        throw codedError(
-          'struct.move.not-movable',
-          `'${node.label}' cannot be moved: there is no '${wanted}'`,
-          undefined,
-          undefined,
-          {
-            command: wanted,
-          },
-        );
-      }
+      // what can be moved (its command composed, not a streamed volume, a shape drawn): else refused, said why
+      const { node, kind } = placementOfIn(ctx, args.ref);
       if (model().active.value?.ref === args.ref) return Unchanged(`The handles are already on '${node.label}'`);
       model().set({ ref: args.ref, kind, ...MoveCommands[kind] });
       return { changed: true, message: `Moving '${node.label}'` };
@@ -121,20 +117,63 @@ export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  return [start, end];
+  const cancelDrag: StructCommand = {
+    id: 'move.cancel-drag',
+    title: 'Cancel the drag',
+    category: 'Move',
+    effect: 'view',
+    record: false,
+    async run() {
+      if (!model().dragging.value) return Unchanged('No handle is being dragged');
+      model().cancelDrag();
+      return { changed: true, message: 'The drag cancelled' };
+    },
+  };
+
+  return [start, end, cancelDrag];
 }
 
 export const Move: StructFeature = {
   id: 'move',
   title: 'Move by hand',
-  depends: ['scene', 'structure', 'shape'],
+  depends: ['scene', 'structure', 'shape', 'tools'],
+  tools: [MoveTool],
   models: (ctx) => ({ move: new MoveModel((t) => matrixNow(ctx.engine, t.kind, t.ref)) }),
   commands: (ctx) => [...moveCommands(ctx), ...moveAreaCommands(ctx)],
   init(ctx) {
-    // the handles leave a node that is gone (an undo, a removal): wiring, the model's own state
-    return ctx.engineData.listen((change) => {
-      const active = ctx.models.move.active.value;
-      if (active && change.removed.includes(active.ref)) ctx.models.move.set(undefined);
-    });
+    const model = ctx.models.move;
+    const { engine } = ctx;
+    const item = () => {
+      const t = model.active.value;
+      if (!t) return undefined;
+      const matrix = matrixNow(engine, t.kind, t.ref);
+      const center = centerOf(engine, t.kind, t.ref, matrix);
+      const label = ctx.models.scene.get(t.ref)?.label ?? t.ref;
+      return center ? { key: t.ref, value: { matrix, center }, label, kind: t.kind } : undefined;
+    };
+    // a release is one `move.set` (one step); an unchanged one is not taken (the controller puts it back)
+    model.commit = async (ref, matrix) => {
+      const r = await ctx.commands.run('move.set', { ref, matrix: Array.from(matrix) });
+      return r.ok && r.result.changed !== false;
+    };
+    const handles = new MoveHandles(engine, item, model.commit, (on) => model.dragging.set(on));
+    model.cancelDrag = () => handles.cancel();
+    const show = () => handles.update();
+    const subs = [
+      model.active.subscribe(show),
+      ctx.views.subscribe(show),
+      ctx.engineData.subscribe((change) => {
+        // the handles leave a node that is gone (an undo, a removal), and the move tool with them
+        const active = model.active.value;
+        if (active && change.removed.includes(active.ref)) {
+          model.set(undefined);
+          if (ctx.models.tool?.value?.id === 'move') void ctx.commands.run('tool.clear', {});
+        } else handles.changed();
+      }),
+    ];
+    return () => {
+      for (const sub of subs) sub.unsubscribe();
+      handles.hide();
+    };
   },
 };

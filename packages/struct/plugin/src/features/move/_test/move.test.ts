@@ -18,6 +18,7 @@ import {
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
 import { Shape } from '../../shape/index.js';
+import { Tools } from '../../tools/index.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
 import { Volume } from '../../volume/index.js';
@@ -31,8 +32,8 @@ let p: SceneTestPlugin;
 let headless: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, page, Move] });
-  headless = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Move] });
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Tools, page, Move] });
+  headless = await sceneTestPlugin({ features: [...sceneFeatures(), Shape, Tools, Move] });
 });
 afterAll(async () => {
   await p.dispose();
@@ -122,7 +123,7 @@ describe('move (F-MOVE-1)', () => {
 
 describe('move.start of a volume (F-MOVE-1)', () => {
   const compose = async (volume: typeof Volume) =>
-    (await testStructPlugin({ features: [volume, Shape, page, Move] })) as StructPluginInternals;
+    (await testStructPlugin({ features: [volume, Shape, Tools, page, Move] })) as StructPluginInternals;
   const load = async (q: StructPluginInternals) => {
     const r = await q.api.data.loadVolume({ file: ccp4Map('blob.ccp4') });
     await q.settle();

@@ -203,39 +203,43 @@ function poseProblem(args: Record<string, unknown>): { message: string; code: st
   return undefined;
 }
 
-export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
+/** The node, its kind and placement; refused when it cannot be moved (said why). */
+export function placementOfIn(
+  ctx: StructFeatureContext,
+  ref: Ref,
+): { node: SceneNode; kind: MoveKind; placement: Placement } {
   const { engine } = ctx;
   const has = (id: string) => ctx.commands.commands.value.some((c) => c.id === id);
+  const node = nodeOf(ctx.models.scene, ref, Kinds, 'structure, shape, volume or particle list');
+  const kind = node.kind as MoveKind;
+  const notMovable = (reason: string, values: object = {}) =>
+    codedError('struct.move.not-movable', `'${node.label}' cannot be moved: ${reason}`, undefined, undefined, {
+      label: node.label,
+      reason,
+      ...values,
+    });
+  const wanted = MoveCommands[kind].transform;
+  if (!has(wanted)) throw notMovable(`there is no '${wanted}'`, { command: wanted });
+  if (kind === 'volume') {
+    const structure = streamedFor(engine, ref);
+    if (structure) {
+      // streamed density is fetched for the structure in its frame: it moves with it (plugin › Tools › Move)
+      const name = ctx.models.scene.get(structure)?.label ?? structure;
+      throw notMovable(`it is streamed for '${name}': move the structure`, { structure });
+    }
+  }
+  if (kind === 'shape' && !shapeProviderOf(engine, ref)) throw notMovable('it has no provider of its own');
+  if (kind === 'particles' && (engine.state.data.cells.get(ref)?.obj?.data as { pages?: unknown })?.pages) {
+    throw notMovable('its particles are read in tiles as the camera moves');
+  }
+  const matrix = matrixNow(engine, kind, ref);
+  const center = centerOf(engine, kind, ref, matrix);
+  if (!center) throw notMovable('it is not drawn yet');
+  return { node, kind, placement: { matrix, center } };
+}
 
-  /** The node, its kind and placement; refused when it cannot be moved (said why). */
-  const placementOf = (ref: Ref): { node: SceneNode; kind: MoveKind; placement: Placement } => {
-    const node = nodeOf(ctx.models.scene, ref, Kinds, 'structure, shape, volume or particle list');
-    const kind = node.kind as MoveKind;
-    const notMovable = (reason: string, values: object = {}) =>
-      codedError('struct.move.not-movable', `'${node.label}' cannot be moved: ${reason}`, undefined, undefined, {
-        label: node.label,
-        reason,
-        ...values,
-      });
-    const wanted = MoveCommands[kind].transform;
-    if (!has(wanted)) throw notMovable(`there is no '${wanted}'`, { command: wanted });
-    if (kind === 'volume') {
-      const structure = streamedFor(engine, ref);
-      if (structure) {
-        // streamed density is fetched for the structure in its frame: it moves with it (plugin › Tools › Move)
-        const name = ctx.models.scene.get(structure)?.label ?? structure;
-        throw notMovable(`it is streamed for '${name}': move the structure`, { structure });
-      }
-    }
-    if (kind === 'shape' && !shapeProviderOf(engine, ref)) throw notMovable('it has no provider of its own');
-    if (kind === 'particles' && (engine.state.data.cells.get(ref)?.obj?.data as { pages?: unknown })?.pages) {
-      throw notMovable('its particles are read in tiles as the camera moves');
-    }
-    const matrix = matrixNow(engine, kind, ref);
-    const center = centerOf(engine, kind, ref, matrix);
-    if (!center) throw notMovable('it is not drawn yet');
-    return { node, kind, placement: { matrix, center } };
-  };
+export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
+  const placementOf = (ref: Ref) => placementOfIn(ctx, ref);
 
   /** Writes `matrix` through the kind's transform command: one group joined by this run's signal (one step). */
   const write = async (
