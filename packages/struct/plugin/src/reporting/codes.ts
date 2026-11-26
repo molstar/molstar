@@ -752,6 +752,11 @@ export const SelectionCodes = {
     message: '{what} has no option {options}',
     when: "`measurement.set-options` with an option the measurement's kind has not (`MeasureStyleKeys`)",
   },
+  'struct.measurement.bad-value': {
+    class: 'invalid',
+    message: '"{field}" takes {allowed}',
+    when: '`measurement.set-options` with a value its definition refuses (a number out of range, a color that is not one)',
+  },
   'struct.measurement.failed': {
     class: 'failed',
     message: 'The {kind} could not be made: {reason}',

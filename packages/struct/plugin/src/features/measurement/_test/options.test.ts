@@ -142,6 +142,27 @@ describe('measurement.set-options { ref } (v5: each measurement its own options)
     expect(r.message).toBe("A label has no option 'linesSize'");
   });
 
+  const bad: readonly [Record<string, unknown>, string][] = [
+    [{ textSize: 'x' }, 'values.textSize'],
+    [{ linesSize: -1 }, 'values.linesSize'],
+    [{ textColor: 'red' }, 'values.textColor'],
+  ];
+  for (const [values, field] of bad) {
+    it(`a value its definition refuses (${JSON.stringify(values)}): refused before anything runs`, async () => {
+      const ref = await add('distance', ['A:1.CA', 'A:2.CA']);
+      const before = steps();
+      const r = await p.plugin.commands.run('measurement.set-options', { ref, values });
+      expect(r).toMatchObject({ ok: false, code: 'invalid', field });
+      expect(r.detail?.code).toBe('struct.measurement.bad-value');
+      expect(steps()).toBe(before);
+    });
+  }
+
+  it('every measurement’s options are checked too', async () => {
+    const r = await p.plugin.commands.run('measurement.set-options', { values: { textColor: 'red' } });
+    expect(r).toMatchObject({ ok: false, field: 'values.textColor' });
+  });
+
   it('without ref: every measurement’s options, as before', async () => {
     await add('distance', ['A:1.CA', 'A:2.CA']);
     const r = await p.run('measurement.set-options', { values: { distanceUnitLabel: 'nm' } });

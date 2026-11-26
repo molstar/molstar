@@ -874,6 +874,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.focus.surroundings-failed`       | issue     | The focus surroundings could not be drawn: {message}                    | a focus surroundings draw failed                                                                                               |
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
 | `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | too few points, or too few added to the selection (F-MEAS-1)                                                                   |
+| `struct.measurement.bad-value`           | invalid   | "{field}" takes {allowed}                                               | `measurement.set-options` with a value its definition refuses (a number out of range, not a color)                             |
 | `struct.measurement.no-option`           | invalid   | {what} has no option {options}                                          | `measurement.set-options` with an option the measurement's kind has not (`MeasureStyleKeys`)                                   |
 | `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
 | `struct.tool.unknown`                    | invalid   | No tool "{tool}"                                                        | `tool.set` of a tool no part declares                                                                                          |
@@ -1513,8 +1514,10 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
   Size). Why one read: a view lists, names and edits from it without the engine.
 - `.set-options { values }`: every measurement's (the manager's `distanceUnitLabel`, `textColor`, as v5's options);
   `{ ref, values }`: that measurement's own, merged into its params, one engine update. An option the kind has not is
-  refused before anything runs (`invalid`, `field: 'values'`, `struct.measurement.no-option`). It coalesces: a gesture's
-  runs (a slider's drag) are one step.
+  refused before anything runs (`invalid`, `field: 'values'`, `struct.measurement.no-option`), and so is a value its
+  definition (the engine's, or the manager's two) refuses: a number out of its range, text where a number goes, a color
+  that is not one (`field: 'values.<name>'`, `struct.measurement.bad-value`). It coalesces: a gesture's runs (a slider's
+  drag) are one step.
 - An update the engine fails (a label with no font in Node) is `struct.measurement.failed`, never reported as made.
 - `measurement.add { kind, targets? }`: one entry for the six `add-*` (a view's one form): the targets in order (a point
   each, or the one target), else the selection's as each `add-*` reads it; a count that is not the kind's is refused

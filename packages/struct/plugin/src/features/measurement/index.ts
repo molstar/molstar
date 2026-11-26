@@ -11,7 +11,9 @@
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import { StructureMeasurementParams } from '@molstar/plugin/state/manager/structure/measurement';
 import { MultiStructureSelectionFromBundle } from '@molstar/plugin/state/transforms/structure/selection';
+import { checkArgs } from '@molstar/ui/commands/validate';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
@@ -321,10 +323,17 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
     return Changed(`Set the options of '${node.label}'`);
   };
   /** The options a call may set: with `ref` its kind's (`MeasureStyleKeys`), else the manager's two. */
-  const optionKeys = (ref: Ref | undefined): { what: string; keys: readonly string[] } => {
-    if (!ref) return { what: 'Every measurement', keys: ['distanceUnitLabel', 'textColor'] };
-    const kind = kindOf(engine.state.data.cells.get(ref)?.transform.transformer.id ?? '');
-    return { what: `A ${kind ?? 'measurement'}`, keys: kind ? MeasureStyleKeys[kind] : [] };
+  /** The options a call may set and their definitions: with `ref` its kind's (the engine's), else the manager's two. */
+  const optionParams = (ref: Ref | undefined): { what: string; params: PD.Params } => {
+    if (!ref) return { what: 'Every measurement', params: StructureMeasurementParams };
+    const cell = engine.state.data.cells.get(ref);
+    const kind = kindOf(cell?.transform.transformer.id ?? '');
+    const definition = (cell?.params?.definition ?? {}) as PD.Params;
+    const keys = kind ? MeasureStyleKeys[kind] : [];
+    return {
+      what: `A ${kind ?? 'measurement'}`,
+      params: Object.fromEntries(keys.filter((k) => definition[k]).map((k) => [k, definition[k]])),
+    };
   };
 
   const setOptions: StructCommand<
@@ -338,14 +347,21 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
     coalesce: 'measurement.set-options',
     params: () => ({ ref: optional(PD.Text('')), values: PD.Value<MeasureStyle & { distanceUnitLabel?: string }>({}) }),
     check(args) {
-      const { what, keys } = optionKeys((args.ref as Ref | undefined) || undefined);
-      const wrong = Object.keys((args.values as object | undefined) ?? {}).filter((k) => !keys.includes(k));
-      if (!wrong.length) return undefined;
-      return {
-        message: `${what} has no option ${wrong.map((k) => `'${k}'`).join(', ')}`,
-        code: 'struct.measurement.no-option',
-        field: 'values',
-      };
+      const { what, params } = optionParams((args.ref as Ref | undefined) || undefined);
+      const values = (args.values as object | undefined) ?? {};
+      const wrong = Object.keys(values).filter((k) => !(k in params));
+      if (wrong.length) {
+        return {
+          message: `${what} has no option ${wrong.map((k) => `'${k}'`).join(', ')}`,
+          code: 'struct.measurement.no-option',
+          field: 'values',
+        };
+      }
+      // each value as its definition takes it (a number in its range, a color, text)
+      const problem = checkArgs(params, values, 'values.');
+      return problem
+        ? { message: problem.message, code: 'struct.measurement.bad-value', field: problem.field }
+        : undefined;
     },
     async run(args) {
       if (args.ref) return setOwn(args.ref, args.values as MeasureStyle);
