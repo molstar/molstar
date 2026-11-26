@@ -6,14 +6,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
+import { onCleanup, Show } from '@molstar/ui/dom';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { FakeStructPlugin } from '../../support/fake-plugin.js';
-import { MockFrame, mock } from '../../support/mock-frame.js';
-import { ShellMock, type ShellMockOptions } from './shell-mock.js';
+import { DesignNotes, mock, ReferenceBanner } from '../../support/mock-frame.js';
+import { createRealPlugin, type RealPlugin } from '../../support/real-plugin.js';
+import { RealRanStrip } from '../../support/real-stage.js';
+import { ShellMock, type ShellMockOptions, type ViewRun, ViewRunsStrip } from './shell-mock.js';
 
 const meta: Meta = { title: 'Viewer/Design/Mocks/Shell', parameters: { layout: 'fullscreen' } };
 export default meta;
 
+/**
+ * The shell over the real plugin (no canvas: the stage is the mock's own placeholder, the canvas is the viewer's): made
+ * when the story renders, something loaded unless the story starts empty, disposed with it.
+ */
 const shellStory = (
   options: ShellMockOptions,
   notes: readonly string[],
@@ -21,11 +28,35 @@ const shellStory = (
 ): StoryObj => ({
   render: () =>
     mock(() => {
-      const plugin = new FakeStructPlugin();
+      const real = new State<RealPlugin | undefined>(undefined);
+      const viewRuns = new State<readonly ViewRun[]>([]);
+      let gone = false;
+      let made: RealPlugin | undefined;
+      onCleanup(() => {
+        gone = true;
+        void made?.dispose();
+      });
+      void (async () => {
+        const r = await createRealPlugin();
+        if (gone) return void r.dispose();
+        made = r;
+        if (!options.empty) await r.loadFixture('1cbs_full.bcif');
+        if (!gone) real.set(r);
+      })();
       return (
-        <MockFrame plugin={plugin} notes={notes} width={size.width} height={size.height ?? '720px'}>
-          <ShellMock plugin={plugin} options={options} />
-        </MockFrame>
+        <div style="display: grid; align-content: start;">
+          <ReferenceBanner />
+          <div
+            style={`width: ${size.width ?? '100%'}; height: ${size.height ?? '720px'}; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);`}
+          >
+            <Show when={real} fallback={() => <span style="padding: var(--msui-space-3);">Creating the plugin…</span>}>
+              {(r) => <ShellMock real={r} options={options} viewRuns={viewRuns} />}
+            </Show>
+          </div>
+          <Show when={real}>{(r) => <RealRanStrip real={r} />}</Show>
+          <ViewRunsStrip runs={viewRuns} />
+          <DesignNotes notes={notes} />
+        </div>
       );
     }),
 });
@@ -34,7 +65,8 @@ const shellStory = (
 export const Desktop = shellStory({ open: 'scene' }, [
   'check: the rail is the right group strip: head Home (the star), then Scene, Selection, Snapshots; foot History, Settings, Help; the theme item under them; the command menu in the corner under Hide.',
   'check: the toolbar (bottom right) folds nothing at this width; a press on the open rail button folds the panel to the rail.',
-  'check: the eye in Scene runs scene.set-visibility; every action shows in the commands strip.',
+  "check: the Scene rows are the real plugin's (1CBS loaded from the fixture set, its facts counted by the plugin); the eye runs scene.set-visibility, shown in the commands strip. The shell's own commands (view.*) are in the strip under it: the plugin has none.",
+  "gap: the stage is still the mock's own placeholder (the canvas is the viewer's, slice 2); Open and Save run the plugin's session.open and session.save, which need the host's file read and write, so they report a failure here.",
   'gap: the drafted selection bar and trajectory bar are over the stage (other mocks); the shell has no slot for several chrome items sharing the bottom row except the stage corner and chips.',
   'gap: the stage placeholder (StagePlaceholder, hover lines) is not a public export of @molstar/ui; this mock draws its own discs, so no hover label is exercised here.',
   "question: rail clicks (select) are the shell model's own, not plugin commands; views.md says every action is a command. Is `view.open` the command only for non-rail callers (menu, key, extension), and rail presses exempt as view state?",
@@ -43,7 +75,7 @@ export const Desktop = shellStory({ open: 'scene' }, [
 /** Nothing loaded: the glass mark on the stage, no toolbar, Home open; Load 1CBS runs a command. */
 export const Empty = shellStory({ empty: true, open: 'home' }, [
   'check: the stage shows only the glass mark after its wait (700 ms) and nothing on the toolbar (chrome appears with what it acts on).',
-  'check: Home is open (viewerSpec.home.atStart) and "Load 1CBS" runs data.load-example; a file dropped on the shell does the same.',
+  'check: Home is open (viewerSpec.home.atStart) and "Load 1CBS" runs the plugin\'s data.load-url on the fixture; a file dropped on the shell does the same (the mock\'s stand-in for the file read).',
   'check: the rail keeps History, Settings, Help and the command menu with nothing loaded; Scene, Selection and Snapshots are still listed.',
   'question: with nothing loaded should Scene, Selection and Snapshots hide from the rail (the shell has `visible` flags) or stay and show their own empty state? Mock keeps them (a stable rail), views.md is silent.',
 ]);

@@ -8,17 +8,17 @@
 
 // The docked shell of the Struct* viewer as a mock: the rail (Home, Scene, Selection, Snapshots; History, Settings,
 // Help), the command menu in the corner, the stage with its toolbar and the glass mark, the stage pane beside the
-// canvas, a card in the panel's place, the stage pane in the panel's place or floating over the canvas. Views are crude stand-ins that read the fake plugin's models; every action runs a
-// command through `plugin.commands.run`.
+// canvas, a card in the panel's place, the stage pane in the panel's place or floating over the canvas. Views are crude stand-ins that read the real plugin's models (`plugin.models`); a plugin action runs a command through
+// `surface.commands.run`, the shell's own (`view.*`) through the mock's own list.
 
-import { derive, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
 import { Keys } from '@molstar/ui/components/command-menu/footer';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import type { ToolbarGroup } from '@molstar/ui/components/toolbar/toolbar';
-import { type Child, domView, For, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, domView, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { findView } from '@molstar/ui/shell/layout';
@@ -32,7 +32,8 @@ import { StageModel } from '@molstar/ui/stage/stage-model';
 import { StageToolbar } from '@molstar/ui/stage/toolbar';
 import { StatusChips, StatusLine } from '@molstar/ui/status/status-line';
 import { StatusModel } from '@molstar/ui/status/status-model';
-import { FakeStructPlugin, type SceneNode } from '../../support/fake-plugin.js';
+import type { SceneFacts, SceneNode } from '@molstar/struct-plugin/models/scene-types';
+import type { RealPlugin } from '../../support/real-plugin.js';
 
 /** The viewer's drafted defaults (views.md, Configuration; extensions.md, stage pane). */
 export const viewerSpec = {
@@ -88,18 +89,6 @@ function CanvasPlaceholder() {
   );
 }
 
-function flatten(nodes: readonly SceneNode[]): { node: SceneNode; level: number }[] {
-  const out: { node: SceneNode; level: number }[] = [];
-  const walk = (parent: string | undefined, level: number) => {
-    for (const n of nodes.filter((x) => x.parent === parent)) {
-      out.push({ node: n, level });
-      if (!n.lazy) walk(n.id, level + 1);
-    }
-  };
-  walk(undefined, 0);
-  return out;
-}
-
 /** A fake PAE matrix: two domains with a confident diagonal, drawn as SVG cells (crude on purpose). */
 function PlotPlaceholder(props: { kind: 'pae' | 'rama' }) {
   const n = 36;
@@ -140,9 +129,91 @@ function FullRow(props: { children: Child }) {
   );
 }
 
-export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStructPlugin }) {
+/** One command the shell ran itself: the rail, the panels and the stage pane are the shell's, not the plugin's. */
+export interface ViewRun {
+  readonly seq: number;
+  readonly id: string;
+  readonly args: unknown;
+}
+
+/** The commands the shell ran itself, newest last (the plugin's own are in the plugin's strip). */
+export function ViewRunsStrip(props: { runs: ReadonlyState<readonly ViewRun[]> }) {
+  return (
+    <div
+      data-mock="view-runs"
+      style="display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted);"
+    >
+      <strong style="color: var(--msui-text);">View commands run (the shell's own, not the plugin's)</strong>
+      <For each={props.runs} by={(r) => r.seq} fallback={() => <span>None yet.</span>}>
+        {(r) => (
+          <code>
+            {r.id} {JSON.stringify(r.args)}
+          </code>
+        )}
+      </For>
+    </div>
+  );
+}
+
+/** The scene's rows under `nodes`, each with its children below it (`plugin.models.scene`: a state per list). */
+function SceneRows(props: { real: RealPlugin; nodes: ReadonlyState<readonly SceneNode[]>; level: number }) {
+  const { plugin, surface } = props.real;
+  const scene = plugin.models.scene;
+  return (
+    <For each={props.nodes} by={(n) => n}>
+      {(n) => (
+        <>
+          <ViewRow
+            role="treeitem"
+            tabIndex={0}
+            level={props.level}
+            icon={n.kind === 'structure' ? 'box' : n.kind === 'representation' ? 'shapes' : 'layers'}
+            label={n.label}
+            description={n.kind === 'structure' ? derive(scene.facts(n.id), factsText) : undefined}
+            trailing={
+              <Button
+                variant="ghost"
+                size="xs"
+                icon={<Icon name={n.visible ? 'eye' : 'eye-off'} />}
+                title={n.visible ? `Hide ${n.label}` : `Show ${n.label}`}
+                rowState={!n.visible}
+                onClick={() => void surface.commands.run('scene.set-visibility', { node: n.id, visible: !n.visible })}
+              />
+            }
+          />
+          <SceneRows real={props.real} nodes={scene.children(n.id)} level={props.level + 1} />
+        </>
+      )}
+    </For>
+  );
+}
+
+const factsText = (f: SceneFacts | 'pending') =>
+  f === 'pending' ? '' : `${f.atoms.toLocaleString('en-US')} atoms · ${f.chains.length} chains`;
+
+export function ShellMock(props: {
+  options?: ShellMockOptions;
+  real: RealPlugin;
+  viewRuns?: State<readonly ViewRun[]>;
+}) {
   const o = props.options ?? {};
-  const plugin = props.plugin ?? new FakeStructPlugin();
+  const { plugin, surface } = props.real;
+  const viewRuns = props.viewRuns ?? new State<readonly ViewRun[]>([]);
+  // What the plugin has none of: the shell's own commands (`view.*`), kept beside the plugin's runs.
+  const local = new Map<string, (a: any) => void>();
+  let viewSeq = 0;
+  const run = (id: string, args: object = {}) => {
+    const own = local.get(id);
+    if (own) {
+      own(args);
+      viewRuns.set([...viewRuns.value.slice(-19), { seq: ++viewSeq, id, args }]);
+      return;
+    }
+    // A run that failed is said on the stage, as the viewer does (a failure is the status line's, never silent).
+    void surface.commands.run(id, args).then((r) => {
+      if (!r.ok) status.post(r.message, 'error');
+    });
+  };
   const shell = new ShellModel({ mode: o.mode ?? 'auto', compactWidth: viewerSpec.layout.compactBelowPx });
   const stage = new StageModel({ empty: o.empty ?? false });
   const status = new StatusModel();
@@ -154,68 +225,30 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
   const plotCount = o.plots ?? 1;
   let root: HTMLElement | undefined;
 
-  // Stand-in commands, named as commands.md names them (view.open, view.expand, view.fullscreen).
-  plugin.register('view.open', (a: { view: string }) => {
-    shell.show(a.view);
-    return { ok: true, changed: true };
-  });
-  plugin.register('view.expand', () => {
-    shell.toggleExpanded();
-    return { ok: true, changed: true };
-  });
-  plugin.register('view.fullscreen', () => {
-    shell.requestFullscreen();
-    return { ok: true, changed: true };
-  });
-  plugin.register('camera.reset', () => {
-    status.post('Camera reset', 'info');
-    return { ok: true, changed: true };
-  });
-  plugin.register('data.load-example', () => {
-    stage.setEmpty(false);
-    return { ok: true, changed: true };
-  });
-  // Stand-ins: the file dialogs are the host's (session.md, Opening; the file actions).
-  plugin.register('session.open', () => ({ ok: true, changed: false }));
-  plugin.register('session.save', () => ({ ok: true, changed: false }));
-  plugin.register('session.clear', () => {
-    stage.setEmpty(true);
-    return { ok: true, changed: true };
-  });
-  plugin.register('view.close-pane', (a: { view: string }) => {
-    shell.close(a.view);
-    return { ok: true, changed: true };
-  });
+  // The shell's own commands, named as commands.md names them (view.open, view.expand, view.fullscreen).
+  local.set('view.open', (a: { view: string }) => shell.show(a.view));
+  local.set('view.expand', () => shell.toggleExpanded());
+  local.set('view.fullscreen', () => shell.requestFullscreen());
+  local.set('view.close-pane', (a: { view: string }) => shell.close(a.view));
   // gap: the drafts name Pop out and Dock as title-bar actions but no command; the mock names them like the shell's
   // own (`float`, `dock`), and keeps the floating box per pane (the shell remembers the window's last rectangle).
-  plugin.register('view.pop-out', (a: { view: string }) => {
+  local.set('view.pop-out', (a: { view: string }) => {
     shell.close(a.view);
     const f = viewerSpec.stagePane.floating;
     const area = root?.querySelector('[data-msui-stage-canvas]')?.getBoundingClientRect();
     const x = Math.max(0, (area?.width ?? 900) - f.width - f.inset);
     shell.show(a.view, { target: { kind: 'float', rect: { x, y: f.inset, width: f.width, height: f.height } } });
-    return { ok: true, changed: true };
   });
-  plugin.register('view.dock', (a: { view: string }) => {
+  local.set('view.dock', (a: { view: string }) => {
     shell.close(a.view);
     shell.show(a.view);
-    return { ok: true, changed: true };
   });
+  // The stage is empty while the scene has no structure, and shows the canvas once one is loaded (or cleared again).
+  const loadExample = () => void props.real.loadFixture('1cbs_full.bcif');
+  watch([plugin.models.scene.roots], () => stage.setEmpty(plugin.models.scene.roots.value.length === 0));
 
   const paneOpen = derive([shell.layout, shell.card], (l, c) => !!findView(l, 'plots') || c?.ref === 'plots');
-  const toggle = () => plugin.commands.run(paneOpen.value ? 'view.close-pane' : 'view.open', { view: 'plots' });
-
-  const tree = derive(plugin.models.scene, (n) => flatten(n));
-  const eye = (n: SceneNode) => (
-    <Button
-      variant="ghost"
-      size="xs"
-      icon={<Icon name={n.visible ? 'eye' : 'eye-off'} />}
-      title={n.visible ? `Hide ${n.label}` : `Show ${n.label}`}
-      rowState={!n.visible}
-      onClick={() => plugin.commands.run('scene.set-visibility', { node: n.id, visible: !n.visible })}
-    />
-  );
+  const toggle = () => run(paneOpen.value ? 'view.close-pane' : 'view.open', { view: 'plots' });
 
   const views: ShellViewDef[] = [
     {
@@ -232,7 +265,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
           <ViewHeading>Start</ViewHeading>
           <ViewEmpty
             action={
-              <Button variant="primary" onClick={() => plugin.commands.run('data.load-example')}>
+              <Button variant="primary" onClick={() => loadExample()}>
                 Load 1CBS
               </Button>
             }
@@ -245,22 +278,18 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
             <Button
               icon={<Icon name="folder-open" />}
               title="Open a session or files"
-              onClick={() => plugin.commands.run('session.open')}
+              onClick={() => run('session.open')}
             >
               Open…
             </Button>
-            <Button
-              icon={<Icon name="save" />}
-              title="Save the session as a file"
-              onClick={() => plugin.commands.run('session.save')}
-            >
+            <Button icon={<Icon name="save" />} title="Save the session as a file" onClick={() => run('session.save')}>
               Save
             </Button>
             <Button
               variant="ghost"
               icon={<Icon name="trash-2" />}
               title="Remove everything loaded (Undo brings it back)"
-              onClick={() => plugin.commands.run('session.clear')}
+              onClick={() => run('session.clear')}
             >
               Clear
             </Button>
@@ -277,19 +306,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
       render: domView(() => (
         <ViewStack>
           <div class="msui-list" role="tree" aria-label="Scene">
-            <For each={tree} by={(r) => r.node.id}>
-              {(r) => (
-                <ViewRow
-                  role="treeitem"
-                  tabIndex={0}
-                  level={r.level}
-                  icon={r.node.kind === 'structure' ? 'box' : r.node.kind === 'representation' ? 'shapes' : 'layers'}
-                  label={r.node.label}
-                  description={r.node.facts}
-                  trailing={eye(r.node)}
-                />
-              )}
-            </For>
+            <SceneRows real={props.real} nodes={plugin.models.scene.roots} level={0} />
           </div>
         </ViewStack>
       )),
@@ -303,7 +320,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
       render: domView(() => (
         <ViewStack>
           <ViewHeading>Selection</ViewHeading>
-          <ViewEmpty>{derive(plugin.models.selection, (s) => s.label)}</ViewEmpty>
+          <ViewEmpty>{derive(plugin.models.selection.summary, (s) => s.label)}</ViewEmpty>
         </ViewStack>
       )),
     },
@@ -316,9 +333,13 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
       render: domView(() => (
         <ViewStack>
           <div class="msui-list">
-            {['1 · Overview', '2 · Binding site', '3 · Surface of the pocket'].map((t) => (
-              <ViewRow icon="image" label={t} description="Camera, representations" />
-            ))}
+            <For
+              each={plugin.models.snapshots.steps}
+              by={(st) => st.key}
+              fallback={() => <ViewEmpty>No snapshots. Add the current scene as one.</ViewEmpty>}
+            >
+              {(st, i) => <ViewRow icon="image" label={st.title || `#${st.key}`} description={`#${st.key}`} />}
+            </For>
           </div>
         </ViewStack>
       )),
@@ -333,8 +354,8 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
         <ViewStack>
           <ViewHeading>Commands run</ViewHeading>
           <div class="msui-list">
-            <For each={plugin.models.runs} by={(r) => r.at + r.id} fallback={() => <ViewEmpty>Nothing yet.</ViewEmpty>}>
-              {(r) => <ViewRow icon="terminal" label={r.id} description={r.result.ok ? 'ok' : r.result.class} />}
+            <For each={surface.runs} by={(r) => r.seq} fallback={() => <ViewEmpty>Nothing yet.</ViewEmpty>}>
+              {(r) => <ViewRow icon="terminal" label={r.id} description={r.summary} />}
             </For>
           </div>
         </ViewStack>
@@ -425,9 +446,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
             size="sm"
             icon={<Icon name={ctx.placement === 'window' ? 'panel-right' : 'app-window'} />}
             title={ctx.placement === 'window' ? 'Dock in the panel’s place' : 'Pop out over the canvas'}
-            onClick={() =>
-              plugin.commands.run(ctx.placement === 'window' ? 'view.dock' : 'view.pop-out', { view: 'plots' })
-            }
+            onClick={() => run(ctx.placement === 'window' ? 'view.dock' : 'view.pop-out', { view: 'plots' })}
           />
           <Show when={ctx.placement !== 'window'}>
             {() => (
@@ -436,7 +455,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
                 size="sm"
                 icon={<Icon name="chevron-left" />}
                 title="Back to the panel"
-                onClick={() => plugin.commands.run('view.open', { view: 'scene' })}
+                onClick={() => run('view.open', { view: 'scene' })}
               />
             )}
           </Show>
@@ -497,7 +516,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
       title: 'Commands',
       caption: '⌘K',
       corner: true,
-      run: () => plugin.commands.run('view.open', { view: 'commands' }),
+      run: () => run('view.open', { view: 'commands' }),
     },
   ]);
 
@@ -510,7 +529,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
     let raf = 0;
     const place = () => {
       const w = root?.querySelector('[data-msui-stage-canvas]')?.getBoundingClientRect().width ?? 0;
-      if (w > 0 || ++frames > 120) plugin.commands.run('view.pop-out', { view: 'plots' });
+      if (w > 0 || ++frames > 120) run('view.pop-out', { view: 'plots' });
       else raf = requestAnimationFrame(place);
     };
     raf = requestAnimationFrame(place);
@@ -526,18 +545,18 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
           id: 'reset',
           icon: 'refresh-cw',
           title: 'Reset the camera',
-          run: () => plugin.commands.run('camera.reset'),
+          run: () => run('camera.reset'),
           menu: [
-            { id: 'reset', label: 'Reset', run: () => plugin.commands.run('camera.reset') },
+            { id: 'reset', label: 'Reset', run: () => run('camera.reset') },
             { id: 'orient', label: 'Orient' },
           ],
         },
-        { id: 'expand', icon: 'maximize-2', title: 'Expand', run: () => plugin.commands.run('view.expand') },
+        { id: 'expand', icon: 'maximize-2', title: 'Expand', run: () => run('view.expand') },
         {
           id: 'fullscreen',
           icon: 'fullscreen',
           title: 'Fullscreen',
-          run: () => plugin.commands.run('view.fullscreen'),
+          run: () => run('view.fullscreen'),
         },
       ],
     },
@@ -556,7 +575,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
           id: 'export',
           icon: 'download',
           title: 'Export image',
-          run: () => plugin.commands.run('view.open', { view: 'export' }),
+          run: () => run('view.open', { view: 'export' }),
         },
       ],
     },
@@ -589,7 +608,7 @@ export function ShellMock(props: { options?: ShellMockOptions; plugin?: FakeStru
       <ShellView
         shell={shell}
         main={(m) => mainArea(m as never)}
-        onDropFiles={() => plugin.commands.run('data.load-example')}
+        onDropFiles={() => loadExample()}
         railToggle={o.railToggle}
       />
     </div>
