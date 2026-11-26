@@ -174,7 +174,9 @@ active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message,
   preview; a failure stays open with the error; `cancel()` aborts the signal, and a run that settles aborted reports
   `cancelled` (one that lands anyway is `done`: its effect is there). A failure's error is its message, and the thrown
   error's `hint` and `field` when it has them (a coded error's): the field, one of the sentence's, becomes the active
-  one, so the caret is where the problem is (`runError`).
+  one, so the caret is where the problem is (`runError`). The last check reads each field's text as typed (with its
+  control), not the value a format rewrote it into; a host's run checks the value it gives, so a format's value must
+  read back as itself (its output is text it accepts).
 - `args()` = the params' defaults, the sentence's values, the options set (`argsFor`). Optional fields left empty are
   absent.
 - **The assistant** (`CommandAssistant`, with `assist` on the command): words a field cannot read set `canAssist`; Tab

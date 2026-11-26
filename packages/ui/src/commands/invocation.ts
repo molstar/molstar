@@ -20,6 +20,8 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
   readonly #abort = new AbortController();
   /** The run's signal: aborted by an explicit cancel, or a close. */
   #run: AbortController | undefined;
+  /** By field: the text a format read and the value it gave (the last check reads the text again). */
+  readonly #typed = new Map<string, { text: string; value: string }>();
 
   constructor(init: InvocationInit<Ctx>) {
     super(init);
@@ -104,7 +106,12 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
     const format = this.formatOf(f);
     if (!format) return this.set(f.id, text);
     const r = checkFormat(format, text, this.init.context.value);
-    if (r.ok) return this.set(f.id, r.value);
+    if (r.ok) {
+      const set = this.set(f.id, r.value);
+      // what was typed, for the last check: a format may rewrite it into a value it does not read back
+      if (set) this.#typed.set(f.id, { text, value: r.value });
+      return set;
+    }
     this.patch({ error: formatError(f.id, r), canAssist: !!r.unreadable && this.#assistable() });
     return false;
   }
@@ -285,7 +292,9 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       const v = values[f.id];
       const format = this.formatOf(f);
       if (format && typeof v === 'string') {
-        const r = checkFormat(format, v, ctx);
+        // the text that gave the value, with the control as picked (commands §3.5), else the value as set
+        const typed = this.#typed.get(f.id);
+        const r = checkFormat(format, typed && typed.value === v ? typed.text : v, ctx);
         if (!r.ok) return formatError(f.id, r);
       }
     }

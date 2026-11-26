@@ -236,3 +236,74 @@ describe('a free value with a format (commands §2)', () => {
     manager.retire();
   });
 });
+
+describe('the last check (commands §3.5)', () => {
+  /** Rewrites `chain X` to `#X` with its language; `#X` alone does not read (an output that is not re-read). */
+  const rewriting: CommandFormat<Ctx> = {
+    control: () => ({
+      label: 'Language',
+      options: [
+        ['pymol', 'PyMOL'],
+        ['vmd', 'VMD'],
+      ],
+      default: 'pymol',
+    }),
+    check: (text, _ctx, language) => {
+      if (text.startsWith('#')) return { ok: false, message: 'Not a target.' };
+      return { ok: true, value: `#${language ?? 'pymol'}/${text}` };
+    },
+    complete: () => [],
+  };
+  /** A format whose output reads back as itself: `a 12` → `A:12`. */
+  const canonical: CommandFormat<Ctx> = {
+    check: (text) => {
+      const m = /^([a-z])[ :](\d+)$/i.exec(text.trim());
+      return m ? { ok: true, value: `${m[1]!.toUpperCase()}:${m[2]}` } : { ok: false, message: 'No.' };
+    },
+    complete: () => [],
+  };
+  const make = (format: CommandFormat<Ctx>) => {
+    const manager = new CommandManager<Ctx>({
+      context: new State<Ctx>({ chains: ['A'] }).asReadonly,
+      formats: { get: () => format },
+    });
+    manager.register([
+      {
+        id: 'look.pick',
+        title: 'Pick',
+        category: 'Look',
+        params: () => ({ target: PD.Text('') }),
+        fields: { target: { format: 'f' } },
+        run: (args) => ({ data: args.target }),
+      },
+    ]);
+    return manager;
+  };
+
+  it('reads the text as typed with the control picked, not the value a format rewrote it into', async () => {
+    const manager = make(rewriting);
+    const r = manager.open('look.pick');
+    if (r.kind !== 'form') throw new Error(r.kind);
+    r.invocation.type('chain B');
+    r.invocation.setControl('vmd');
+    let got: unknown;
+    manager.outcomes.subscribe((o) => {
+      if (o.kind === 'done') got = o.result.data;
+    });
+    await r.invocation.enter();
+    expect(r.invocation.state.value.error).toBeUndefined();
+    expect(got).toBe('#vmd/chain B');
+  });
+
+  it("a host's run with a format's own output passes the check", async () => {
+    const manager = make(canonical);
+    const r = manager.open('look.pick');
+    if (r.kind !== 'form') throw new Error(r.kind);
+    r.invocation.type('a 12');
+    r.invocation.accept();
+    const value = r.invocation.state.value.values.target as string;
+    expect(value).toBe('A:12');
+    manager.close();
+    expect(await manager.run('look.pick', { target: value })).toMatchObject({ ok: true, value: 'A:12' });
+  });
+});
