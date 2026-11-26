@@ -18,6 +18,7 @@
 - [x] **SCENE** (`61aa8fbfb`)
 - [x] **MENU** (`a9cadefd8`)
 - [ ] **SELECTION**
+- [ ] **HOVER** (`briefs/hover.md`, strong; the author's look, 2026-11-26) the hover drawn on the canvas; the label's place configurable (v5's bottom right)
 - [ ] **LOOKS**
 - [ ] **HIST-LOG**
 - [ ] **SETTINGS**
