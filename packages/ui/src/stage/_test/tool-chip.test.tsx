@@ -31,8 +31,14 @@ describe('ToolChip', () => {
     expect(chip()).toBeNull();
     tool.set({ title: 'Measure', hint: 'Click two atoms for a distance' });
     flush();
-    expect(chip()!.getAttribute('role')).toBe('status');
-    expect(chip()!.getAttribute('aria-live')).toBe('polite');
+    // its words alone are the live region: never the strip's radios nor Done
+    expect(chip()!.hasAttribute('aria-live')).toBe(false);
+    const live = [...chip()!.querySelectorAll('[aria-live]')];
+    expect(live).toHaveLength(1);
+    expect(live[0].getAttribute('role')).toBe('status');
+    expect(live[0].getAttribute('aria-live')).toBe('polite');
+    expect(live[0].querySelector('button, [role=radio]')).toBeNull();
+    expect(live[0].textContent).toContain('Click two atoms for a distance');
     expect(chip()!.querySelector('strong')!.textContent).toBe('Measure');
     expect(chip()!.textContent).toContain('Click two atoms for a distance');
     expect(chip()!.querySelector('kbd')!.textContent).toBe('Esc');

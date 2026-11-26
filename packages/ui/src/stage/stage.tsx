@@ -296,7 +296,7 @@ export function ToolChip(props: ToolChipProps) {
     <Show when={props.tool}>
       {(tool) => {
         return (
-          <div class={classes.hint} role="status" aria-live="polite" data-stage-hint="" data-tool-chip="">
+          <div class={classes.hint} data-stage-hint="" data-tool-chip="">
             {tool.modes ? (
               <Segmented
                 options={tool.modes.options}
@@ -305,7 +305,8 @@ export function ToolChip(props: ToolChipProps) {
                 aria-label={`${tool.title} mode`}
               />
             ) : null}
-            <span class={classes.hintText}>
+            {/* only its words are the live region: the strip and Done are controls, never read out on a change */}
+            <span class={classes.hintText} role="status" aria-live="polite">
               <strong class={classes.hintTitle}>{tool.title}</strong> {tool.hint}
               {tool.status ? (
                 <Show when={tool.status}>{(s) => <span class={classes.hintStatus}> · {s}</span>}</Show>
