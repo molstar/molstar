@@ -491,6 +491,7 @@ interface StructCommandTable {
   'view.reset-layout': Cmd<NoArgs>;
   'view.show-tabs': Cmd<{ on?: boolean }>;
   'view.next-theme': Cmd<NoArgs>;
+  'view.legends': Cmd<{ show?: boolean }>;   // the legends over the canvas: shown, hidden, toggled; kept in layout
 
   // export (output)
   'export.image': Cmd<ImageRequest, ImageResult>;

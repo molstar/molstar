@@ -20,6 +20,8 @@ export type BarState = { readonly kind: 'bar'; readonly label: string } | { read
 export interface SelectionBarHost {
   readonly plugin: StructPlugin;
   run(id: string, args?: object): Promise<StructResult>;
+  /** Whether the legends show over the canvas (viewer › Looks): the canvas menu's Hide or Show legends. */
+  readonly legends?: ReadonlyState<boolean>;
   /** How long Restore stays after a clear (ms; `viewerSpec.restoreMs`). */
   readonly restoreMs?: number;
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
@@ -201,7 +203,10 @@ export class SelectionBarModel {
     return rows.filter((r): r is ContextMenuItem => !!r);
   }
 
-  /** The canvas menu (right-click on empty canvas): Reset camera, Back, Select all, Clear selection, Screenshot. */
+  /**
+   * The canvas menu (right-click on empty canvas): Reset camera, Back, Select all, Clear selection, Hide (or Show)
+   * legends, Screenshot.
+   */
   canvasMenu(): ContextMenuItem[] {
     const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
     const empty = this.#host.plugin.models.selection.summary.value.count.atoms === 0;
@@ -226,6 +231,14 @@ export class SelectionBarModel {
         ...(empty ? { disabled: 'Nothing is selected' } : {}),
         run: run('selection.clear'),
       },
+      has('view.legends') &&
+        this.#host.legends !== undefined && {
+          id: 'legends',
+          label: this.#host.legends.value ? 'Hide legends' : 'Show legends',
+          icon: 'swatch-book',
+          separated: true,
+          run: run('view.legends', { show: !this.#host.legends.value }),
+        },
       has('view.open') && {
         id: 'screenshot',
         label: 'Screenshot',

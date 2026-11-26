@@ -18,6 +18,7 @@ import { type Child, longPress, Show } from '@molstar/ui/dom';
 import { StageHint } from '@molstar/ui/stage/stage';
 import type { ScenePick, StructResult } from '@molstar/struct-plugin';
 import type { StructViewer } from '../../viewer.js';
+import { legendsShown } from '../looks/stage-looks.js';
 import { SelectionBarModel } from './selection-bar.js';
 
 /** A context menu's rows as a toolbar menu's (the bar's summary menu). */
@@ -139,6 +140,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
   const model = new SelectionBarModel({
     plugin,
     run: viewer.run,
+    legends: legendsShown(plugin, viewer.spec.legends),
     ...(viewer.spec.restoreMs !== undefined ? { restoreMs: viewer.spec.restoreMs } : {}),
   });
   const subs = [model.state.subscribe((s) => stage.showInRow('selection', s !== undefined))];

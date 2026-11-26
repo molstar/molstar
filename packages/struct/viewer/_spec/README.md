@@ -66,7 +66,8 @@ plugin's to add.
   panel's place, compact below `layout.compactBelowPx` (720) of the viewer's own width, embedded by `layout.mode` only.
   A tab's `dock` is its part of the rail; its order the `tabs` list's.
 - **Moving between views is a command** (`view.open`, `view.show-section`, `view.back`, `view.close`, `view.pop-out`,
-  `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.next-theme`; effect
+  `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.next-theme`,
+  `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over `viewerSpec.legends.show`); effect
   `view`, never a step). They are the page's: the viewer mounts them on its plugin as the `viewer` extension and removes
   them with itself, so a headless plugin has none. A view is named by its part id or its last segment (`scene`); an
   unknown one fails `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them.
@@ -397,7 +398,7 @@ selection, Focus, Show surroundings (`focus.set` without framing), Color… (a s
 Measure from here (the atom under the pointer, picked again at `element`: the next pick of the measurement running, its
 kind kept; else the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the
 clipboard where there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when
-empty), Screenshot (the export card). Each row runs its command.
+empty), Hide legends or Show legends (`view.legends`), Screenshot (the export card). Each row runs its command.
 
 ## Looks
 
@@ -422,8 +423,11 @@ empty), Screenshot (the export card). Each row runs its command.
   representations are colored by (`lookMenu.legends`; uniform none), in the stage's top-right column, under the hover
   label's `top-right` place (stacked, never overlapping; a floating stage pane opens in another corner while they show,
   `layout.ts` `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
-  each table at most 12 items then "… n more", a gradient a ramp; `viewerSpec.legends.show: false` hides them. Nothing
-  there takes the pointer.
+  each table at most 12 items then "… n more", a gradient a ramp; `viewerSpec.legends.show` is the default and the
+  person's `view.legends` (the command menu's View group, the canvas menu's Hide legends) is kept over it in the
+  settings' `layout.legends`. A legend folds to its title (the ui Legend's own: its title a button), the fold kept per
+  theme while the corner lives, so a theme applied again stays folded. The list is compared by value: the engine's data
+  changing without the colors draws nothing again. Nothing there takes the pointer.
 
 ### Canvas settings
 

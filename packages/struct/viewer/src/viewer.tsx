@@ -45,7 +45,7 @@ import { bindStage, StructStage, toolbarGroups } from './stage.js';
 import { statusBridge } from './status.js';
 import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot, viewerStylesElement } from './theme.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
-import { StageLooks, topRightOccupied } from './views/looks/stage-looks.js';
+import { legendsShown, setLegendsShown, StageLooks, topRightOccupied } from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
 
@@ -254,6 +254,7 @@ export async function createStructViewer(
       ]),
     );
 
+    const legendsOn = legendsShown(plugin, spec.legends);
     // The `view.*` commands, the page's: mounted on the plugin while the viewer lives.
     const ids = () => [...shell.views.value.keys()];
     const removeExtension = await plugin.extensions.mount(
@@ -266,6 +267,11 @@ export async function createStructViewer(
         popOut: (id) => keeper.popOut(id),
         dock: (id) => keeper.dock(id),
         resetLayout: () => keeper.reset(),
+        async legends(show) {
+          const next = show ?? !legendsOn.value;
+          await setLegendsShown(plugin, next);
+          return legendsOn.value;
+        },
         async nextTheme() {
           const t = nextTheme(theme.value);
           await setTheme(plugin, t);

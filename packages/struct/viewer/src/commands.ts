@@ -30,6 +30,8 @@ declare module '@molstar/struct-plugin' {
     'view.reset-layout': { args: NoArgs; result: void };
     'view.show-tabs': { args: { on?: boolean }; result: void };
     'view.next-theme': { args: NoArgs; result: { theme: UiTheme } };
+    /** The legends over the canvas: shown, hidden, or toggled (no `show`); kept in the settings' layout. */
+    'view.legends': { args: { show?: boolean }; result: { show: boolean } };
     /** The command menu (viewer › Command menu): at a group, on one command, or as it was; open, it closes. */
     'view.open-commands': { args: { group?: string; command?: string; values?: object }; result: void };
   }
@@ -51,6 +53,8 @@ export interface ViewCommandHost {
   /** The default layout, the panes' kept places forgotten. */
   resetLayout(): void;
   nextTheme(): Promise<UiTheme>;
+  /** Shows or hides the legends (toggles without `show`); whether they show now. */
+  legends(show?: boolean): Promise<boolean>;
   /** The command menu: opened (at a group, on one command) or closed; why not, when it cannot open. */
   menu(request: { group?: string; command?: string; values?: object } | undefined): string | undefined;
 }
@@ -211,6 +215,18 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
         const reason = host.menu(open ? args : undefined);
         if (reason) throw codedError('struct.viewer.menu-blocked', reason);
         return {};
+      },
+    }),
+    cmd<{ show?: boolean }>({
+      id: 'view.legends',
+      title: 'Show or hide legends',
+      category: Category,
+      effect: 'view',
+      icon: 'swatch-book',
+      alias: ['legends', 'legend', 'hide legends', 'show legends'],
+      async run(args) {
+        const show = await host.legends(args.show);
+        return { data: { show }, message: show ? 'Legends shown' : 'Legends hidden' };
       },
     }),
     {

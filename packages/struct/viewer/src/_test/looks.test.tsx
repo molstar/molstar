@@ -21,7 +21,8 @@ import { CanvasCardLayout, CanvasCardModel, DeviceGroups } from '../views/looks/
 import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { legendView, paletteTile, readPalette, ThemeTilesModel } from '../views/looks/looks-model.js';
 import { freeCorner } from '../layout.js';
-import { cornerLegends, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
+import { cornerLegends, legendsShown, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { menuValues } from '@molstar/struct-plugin/commands/menu-values';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -272,7 +273,8 @@ describe('legends over the canvas (viewer › Looks)', () => {
     const legends = cornerLegends(plugin)!;
     expect(legends.value.map((l) => l.title)).toContain('Element Symbol');
     expect(cornerLegends(plugin, { max: 1 })!.value.length).toBe(1);
-    expect(cornerLegends(plugin, { show: false })).toBeUndefined();
+    // the spec's `show: false` is a default: none while the person has not shown them
+    expect(cornerLegends(plugin, { show: false })!.value).toEqual([]);
     const host = document.createElement('div');
     const dispose = render(() => <StageLooks plugin={plugin} />, host);
     flush();
@@ -292,6 +294,80 @@ describe('legends over the canvas (viewer › Looks)', () => {
     expect(topRightOccupied(plugin, { show: false }, true)()).toBe(true);
     expect(freeCorner(['top-right', 'top-left', 'bottom-left', 'bottom-right'])).toBe('top-right');
     await plugin.commands.run('history.undo');
+  });
+
+  it('view.legends hides, shows and toggles the corner; the choice is kept in the layout settings', async () => {
+    await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    await plugin.settle();
+    const host = document.createElement('div');
+    const dispose = render(() => <StageLooks plugin={plugin} />, host);
+    flush();
+    const count = () => host.querySelectorAll('[data-struct-legend]').length;
+    expect(count()).toBeGreaterThan(0);
+    const r = await plugin.commands.run('view.legends', { show: false });
+    flush();
+    expect(r.ok && r.result.data).toEqual({ show: false });
+    expect(count()).toBe(0);
+    expect(plugin.models.settings.group('layout').value).toMatchObject({ legends: false });
+    await plugin.commands.run('view.legends', {});
+    flush();
+    expect(count()).toBeGreaterThan(0);
+    // the spec's show is the default only: the person's choice is over it
+    expect(legendsShown(plugin, { show: false }).value).toBe(true);
+    dispose();
+    await plugin.commands.run('history.undo');
+  });
+
+  it("a legend folds to its title (the ui Legend's own), and stays folded when its theme is applied again", async () => {
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    await plugin.settle();
+    const host = document.createElement('div');
+    const dispose = render(() => <StageLooks plugin={plugin} />, host);
+    flush();
+    const title = () => host.querySelector<HTMLButtonElement>('[data-struct-legend] button')!;
+    const items = () => host.querySelectorAll('[data-struct-legend] [role=group] > div').length;
+    expect(items()).toBeGreaterThan(0);
+    expect(title().getAttribute('aria-expanded')).toBe('true');
+    title().click();
+    flush();
+    expect(title().getAttribute('aria-expanded')).toBe('false');
+    expect(items()).toBe(0);
+    // applied again with other params: a new legend (another id), the same theme's fold
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'chain-id' });
+    await plugin.commands.run('representation.color-by', {
+      target: 'all',
+      theme: 'element-symbol',
+      params: { carbonColor: { name: 'element-symbol', params: {} } },
+    });
+    await plugin.settle();
+    flush();
+    expect(title().getAttribute('aria-expanded')).toBe('false');
+    expect(items()).toBe(0);
+    title().click();
+    flush();
+    expect(items()).toBeGreaterThan(0);
+    dispose();
+  });
+
+  it("the canvas menu's Hide legends runs view.legends; then it says Show legends", async () => {
+    const bar = new SelectionBarModel({
+      plugin,
+      run: (id, args) => plugin.commands.run(id as never, (args ?? {}) as never),
+      legends: legendsShown(plugin),
+    });
+    const entry = () => bar.canvasMenu().find((i) => i.id === 'legends')!;
+    const run = vi.spyOn(plugin.commands, 'run');
+    expect(entry().label).toBe('Hide legends');
+    entry().run?.();
+    await plugin.settle();
+    expect(run).toHaveBeenCalledWith('view.legends', { show: false });
+    expect(legendsShown(plugin).value).toBe(false);
+    expect(entry().label).toBe('Show legends');
+    entry().run?.();
+    await plugin.settle();
+    expect(legendsShown(plugin).value).toBe(true);
+    run.mockRestore();
+    bar.dispose();
   });
 
   it("a gradient's legend is a ramp, a table's items (at most 12, then how many more)", () => {

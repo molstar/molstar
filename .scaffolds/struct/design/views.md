@@ -143,7 +143,7 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
   instead of selecting, the measurement made as the points complete; Escape or the button ends it. An extension's tool
   uses the same place (extensions.md, "Tool mode").
 - **Menus on the canvas** (A5): right-click (a long press on touch) on an atom: the atom menu (ux-principles.md); on
-  empty canvas: the canvas menu (Reset camera, Back, Select all, Clear selection, Screenshot).
+  empty canvas: the canvas menu (Reset camera, Back, Select all, Clear selection, Hide (or Show) legends, Screenshot).
 - **Status column** (F-SHELL-11, F-LOG-2): the one place for results and failures (visual-language.md, B9): the latest
   message (fades after 4 s with its countdown, held while hovered; errors stay until dismissed; a click opens the Log at
   its problems), with its actions as buttons (Undo, Retry, Show: the Log), each running task past
