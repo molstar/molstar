@@ -98,6 +98,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **A right drag pans and opens the canvas menu** (the author, 2026-11-26). Kind: bug. Owner: INTERACT (item 8): the
   menu only on a right click within the click slop.
 
+- **origin/master merged (`dcc3dba7c`): `cameraClipping.near` to support** (the author, 2026-11-26: "it adds
+  camera.clipNear, which we will need to support as well"). The canvas card's v5-parity test caught it
+  (`clipping.near` has no row). Owner: EXPORT's agent, one commit cherry-picked onto `struct-viewer`.
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):
