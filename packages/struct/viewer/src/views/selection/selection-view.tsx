@@ -324,21 +324,15 @@ function Sections(props: { model: SelectionPanelModel }) {
             <Show when={model.measureWhy}>{(why) => <ViewRow plain label={why} />}</Show>
             <PickedParts model={model} />
             <div class="msui-block">
-              {/* the next step while a measurement cannot be added yet: the canvas takes the picks */}
-              <Show when={derive(model.measureWhy, (w) => (w ? w : undefined))}>
-                {() => (
-                  <Button variant="primary" icon={<Icon name="ruler" />} onClick={() => void model.measureOnCanvas()}>
-                    Measure on the canvas
-                  </Button>
-                )}
-              </Show>
-              <Show when={derive(model.measureWhy, (w) => (w ? undefined : true))}>
-                {() => (
-                  <Button icon={<Icon name="ruler" />} onClick={() => void model.measureOnCanvas()}>
-                    Measure on the canvas
-                  </Button>
-                )}
-              </Show>
+              {/* the next step while a measurement cannot be added yet: the canvas takes the picks; one button, so the
+                  focus stays when that changes */}
+              <Button
+                variant={derive(model.measureWhy, (w) => (w ? 'primary' : 'default'))}
+                icon={<Icon name="ruler" />}
+                onClick={() => void model.measureOnCanvas()}
+              >
+                Measure on the canvas
+              </Button>
             </div>
             <ParamsForm form={model.measureOptions} />
             <div class="msui-list" data-measurements="">

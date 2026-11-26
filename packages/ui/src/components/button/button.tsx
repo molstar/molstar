@@ -6,14 +6,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
+import { derive, isState } from '@molstar/core/reactive';
 import type { Child } from '../../dom/index.js';
 import type { MaybeReactive } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { classes } from './_generated/button.module.css.js';
 
 export interface ButtonProps {
-  variant?: 'default' | 'primary' | 'ghost' | 'danger';
+  /** A state switches it in place (the button stays, so the focus does). */
+  variant?: MaybeReactive<'default' | 'primary' | 'ghost' | 'danger'>;
   /**
    * `md` (default): a row's height (24px), a 16px icon; `sm`: a control's height (20px), a 12px icon, for a form row;
    * `xs`: 20px with small text, a 12px icon and a tighter padding, next to captions and counts.
@@ -52,7 +53,11 @@ export interface ButtonProps {
 }
 
 export function Button(props: ButtonProps) {
-  const variant = props.variant ?? 'default';
+  // a state of the variant is classes that switch; a plain one is written once
+  const live = isState(props.variant);
+  const variant = live
+    ? 'default'
+    : ((props.variant as 'default' | 'primary' | 'ghost' | 'danger' | undefined) ?? 'default');
   const iconOnly = props.icon !== undefined && props.children === undefined;
   const className = [
     classes.button,
@@ -68,6 +73,16 @@ export function Button(props: ButtonProps) {
     <button
       type="button"
       class={className}
+      classList={
+        live
+          ? Object.fromEntries(
+              (['primary', 'ghost', 'danger'] as const).map((v) => [
+                classes[v],
+                derive(props.variant as never, (x: string) => x === v),
+              ]),
+            )
+          : undefined
+      }
       data-tip={props.title}
       data-icon-only={iconOnly ? '' : undefined}
       aria-label={props['aria-label'] ?? (iconOnly ? props.title : undefined)}

@@ -269,6 +269,22 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(button(rows()[0], 'Move up').hasAttribute('disabled')).toBe(true);
   });
 
+  it('Measure on the canvas is one button: its variant follows the reason, the focus stays when it flips', async () => {
+    await plugin.api.selection.set({ target: 'A:10', granularity: 'residue' });
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
+    await settle();
+    const canvas = button(section('measure'), 'Measure on the canvas');
+    canvas.focus();
+    expect(canvas.className).toMatch(/primary/);
+    await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
+    await settle();
+    // two picked: a distance can be added, the button is the default one, the very same element, still focused
+    expect(button(section('measure'), 'Measure on the canvas')).toBe(canvas);
+    expect(canvas.className).not.toMatch(/primary/);
+    expect(document.activeElement).toBe(canvas);
+  });
+
   it('the summary menu (…): its rows; Save as… opens the name row', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
     await open();
