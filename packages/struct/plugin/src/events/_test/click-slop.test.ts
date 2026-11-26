@@ -13,6 +13,24 @@ import { testStructPlugin } from '../../testing.js';
 // canvas's input `config.interaction.clickSlopPx`; XR keeps the engine's.
 
 describe('config.interaction.clickSlopPx reaches the canvas', () => {
+  it('a jittery touch path of 12 px ending 3 px away is a drag, forwarded as on the canvas (the defaults)', async () => {
+    const p = await testStructPlugin();
+    try {
+      const outcome = p.input.gesture({
+        surface: 'scene',
+        gesture: 'click',
+        target: { structures: [] },
+        down: [100, 100],
+        page: [103, 100],
+        path: 12,
+        pointer: 'touch',
+      });
+      expect(outcome.click).toBe(false);
+    } finally {
+      await p.dispose();
+    }
+  });
+
   it('the defaults: 4 px, 10 on touch; XR the engine’s', async () => {
     const p = await testStructPlugin();
     try {
@@ -39,6 +57,19 @@ describe('config.interaction.clickSlopPx reaches the canvas', () => {
         pointer: 'mouse',
       });
       expect(forwarded.click).toBe(true);
+      // a touch measured as the canvas measures it: its path, at most the slop (12 px)
+      const touch = (path: number) =>
+        p.input.gesture({
+          surface: 'scene',
+          gesture: 'click',
+          target: { structures: [] },
+          down: [100, 100],
+          page: [103, 100],
+          path,
+          pointer: 'touch',
+        }).click;
+      expect(touch(12)).toBe(true);
+      expect(touch(12.5)).toBe(false);
     } finally {
       await p.dispose();
     }

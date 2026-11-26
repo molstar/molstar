@@ -1595,10 +1595,12 @@ the engine's interaction behaviors, their replayed values skipped), and a surfac
 makes the engine's atoms on request; a pointer event's `label` is made when read.
 
 - **A click**: the bindings first (the command started), then `click` with `command` (the first a behavior started) and
-  `count`. A surface that forwards where a press went `down`: a release `config.interaction.clickSlopPx` (4 px; 10 on
-  touch) or more from it is no click. The canvas never forwards `down`: its clicks are the engine's input observer's,
-  whose click slop the bridge sets from `clickSlopPx` on attach (`followCanvas`; XR keeps the engine's 20), so the
-  canvas and a surface agree. Why: one value for what a click is, wherever the press was.
+  `count`. A surface that forwards where a press went `down` is judged by the engine's rule (`isClickMove`, core's
+  `util/input/click-slop`) with `config.interaction.clickSlopPx` (4 px; 10 on touch): a mouse or pen moved under it, a
+  touch at most it, a touch measured by its `path` when given (else the straight line). The canvas never forwards
+  `down`: its clicks are the engine's input observer's, the same rule, whose slop the bridge sets from `clickSlopPx` on
+  attach (`followCanvas`; XR keeps the engine's 20). Why: one value and one rule for what a click is, wherever the press
+  was.
 - **A double click**: a second click on the same target (by pick at the select level, else by value) within
   `config.events.doubleClickMs` (300), or a surface's `count: 2`. `config.events.doubleClick`: `immediate` (each click
   runs at once, then the double's binding; the event's `command` the first of them) or `wait` (a click waits on the

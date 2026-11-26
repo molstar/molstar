@@ -6,7 +6,7 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { DefaultClickSlop, InputObserver } from '../input-observer.js';
+import { DefaultClickSlop, InputObserver, isClickMove } from '../input-observer.js';
 
 function setup() {
   const host = document.createElement('div');
@@ -92,6 +92,53 @@ describe('input-observer click slop', () => {
     expect(observer.clickSlop).toEqual({ pointer: 4, touch: 4, xr: 20 });
     expect(InputObserver.create().clickSlop).toEqual(DefaultClickSlop);
     observer.dispose();
+  });
+
+  /** A single touch along `path` (page coordinates), released at its end: the clicks it reported. */
+  function touchAlong(observer: InputObserver, element: Element, path: readonly (readonly [number, number])[]) {
+    const clicks: number[] = [];
+    observer.click.subscribe((c) => clicks.push(c.x));
+    const touchEvent = (type: string, at?: readonly [number, number]) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      const touches = at ? [{ clientX: at[0], clientY: at[1], pageX: at[0], pageY: at[1], target: element }] : [];
+      Object.defineProperty(e, 'touches', { value: touches });
+      element.dispatchEvent(e);
+    };
+    touchEvent('touchstart', path[0]);
+    for (const at of path.slice(1)) touchEvent('touchmove', at);
+    touchEvent('touchend');
+    return clicks;
+  }
+
+  it('a touch: a path of exactly the slop (4 px) is a click (Mol* 5.x); a jittery 12 px path ending 3 px away a drag', () => {
+    const e = element();
+    const observer = InputObserver.fromElement(e);
+    expect(
+      touchAlong(observer, e, [
+        [10, 10],
+        [12, 10],
+        [14, 10],
+      ]),
+    ).toEqual([14]);
+    // the path's length counts, not where it ended: 3 px away, 12 px moved
+    expect(
+      touchAlong(observer, e, [
+        [10, 10],
+        [14, 10],
+        [10, 10],
+        [14, 10],
+        [13, 10],
+      ]),
+    ).toEqual([]);
+    observer.dispose();
+  });
+
+  it('isClickMove: under the slop for a pointer and XR, at most it for a touch', () => {
+    expect(isClickMove('pointer', 4, DefaultClickSlop)).toBe(false);
+    expect(isClickMove('pointer', 3.9, DefaultClickSlop)).toBe(true);
+    expect(isClickMove('touch', 4, DefaultClickSlop)).toBe(true);
+    expect(isClickMove('touch', 4.1, DefaultClickSlop)).toBe(false);
+    expect(isClickMove('xr', 20, DefaultClickSlop)).toBe(false);
   });
 
   it('a 5 px move is a click at slop 6 and a drag at 4', () => {

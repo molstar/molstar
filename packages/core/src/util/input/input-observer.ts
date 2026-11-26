@@ -15,6 +15,9 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { EPSILON } from '@molstar/core/math/linear-algebra/3d/common';
 import { BitFlags } from '../bit-flags.js';
 import { noop } from '../index.js';
+import { type ClickSlop, DefaultClickSlop, isClickMove } from './click-slop.js';
+
+export { type ClickSlop, type ClickMoveKind, DefaultClickSlop, isClickMove } from './click-slop.js';
 
 export function getButtons(event: MouseEvent | Touch) {
   if (typeof event === 'object') {
@@ -69,22 +72,10 @@ export const DefaultInputObserverProps = {
   mask: (x: number, y: number) => true,
 
   pixelScale: 1,
-  /** A press that moved this far (px) before its release was a drag, not a click; see `ClickSlop` */
+  /** How far a press may move and still be a click (`ClickSlop`, `isClickMove`); `DefaultClickSlop` for what is not given */
   clickSlop: undefined as Partial<ClickSlop> | undefined,
 };
 export type InputObserverProps = Partial<typeof DefaultInputObserverProps>;
-
-/**
- * How far (px) a press may move before its release and still be a click (a release this far or more from the press is a
- * drag): a mouse or pen, a single touch (the path it moved), a tracked XR pointer (on its screen projection)
- */
-export interface ClickSlop {
-  readonly pointer: number;
-  readonly touch: number;
-  readonly xr: number;
-}
-/** Mol* 5.x's values (a touch's 4 px was "at most 4"; now "under 4") */
-export const DefaultClickSlop: ClickSlop = { pointer: 4, touch: 4, xr: 20 };
 
 export type ModifiersKeys = {
   shift: boolean;
@@ -719,7 +710,7 @@ namespace InputObserver {
 
       if (prevPressed && !pressed) {
         Vec2.set(state.end, x, y);
-        if (Vec2.distance(state.end, state.down) < clickSlop.xr) {
+        if (isClickMove('xr', Vec2.distance(state.end, state.down), clickSlop)) {
           click.next({
             x,
             y,
@@ -1004,7 +995,7 @@ namespace InputObserver {
     function onTouchEnd(ev: TouchEvent) {
       endDrag();
 
-      if (lastSingleTouch && singleTouchDistance < clickSlop.touch) {
+      if (lastSingleTouch && isClickMove('touch', singleTouchDistance, clickSlop)) {
         const t = lastSingleTouch;
         if (!mask(t.clientX, t.clientY)) return;
 
@@ -1113,7 +1104,7 @@ namespace InputObserver {
       if (!mask(ev.clientX, ev.clientY)) return;
 
       eventOffset(pointerEnd, ev);
-      if (!hasMoved && Vec2.distance(pointerEnd, pointerDown) < clickSlop.pointer) {
+      if (!hasMoved && isClickMove('pointer', Vec2.distance(pointerEnd, pointerDown), clickSlop)) {
         const { pageX, pageY } = getPagePosition(ev);
         const [x, y] = pointerEnd;
 
@@ -1167,7 +1158,7 @@ namespace InputObserver {
       const isStart = dragging === DraggingState.Started;
       if (isStart && !mask(ev.clientX, ev.clientY)) return;
 
-      if (Vec2.distance(pointerEnd, pointerDown) >= clickSlop.pointer) {
+      if (!isClickMove('pointer', Vec2.distance(pointerEnd, pointerDown), clickSlop)) {
         hasMoved = true;
       }
 
