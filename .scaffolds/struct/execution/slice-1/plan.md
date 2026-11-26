@@ -320,3 +320,4 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
 - 2026-11-25, the behaviors sheet answered (the author: "As recommended", [behaviors-sheet.md](behaviors-sheet.md)):
   B-1..B-8 as recommended; into composition.md's Tensions by BEHAVIORS' fix round.
 - 2026-11-25, the author: the MolViewSpec example stories (`examples/mvs-stories`) also as Struct\* Storybook entries on the real plugin: ADAPTER's item 4; ADAPTER moves up to run once DATA's `data.load-mvs` merges (its other items need nothing later).
+- 2026-11-26, GATE 2 decided as recommended overnight ([gate-2.md](gate-2.md); the author's "run the loop to the finalize step"): stage B's amendments accepted (G2-1); engine and ui asks to slice-2 (G2-2, G2-3).

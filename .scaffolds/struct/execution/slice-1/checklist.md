@@ -30,7 +30,7 @@
 - [x] **TOOLS** (`6b167a7ad`) (`briefs/tools.md`, fast) shapes, unit cell, clipping, move, superposition, transforms, the state tree
 - [x] **EXTHOST** (`5c0c0ed8d`) (`briefs/exthost.md`, strong) lazy stubs, the engine hook, extension session kinds, the places' models
 - [x] **ADAPTER** (`20b8feffa`) (`briefs/adapter.md`, fast) the real plugin in the Storybook with a fixture set; the MolViewSpec stories on it (after DATA's `data.load-mvs`)
-- [ ] GATE 2
+- [x] GATE 2 (decided as recommended overnight, `gate-2.md`; the author's to reverse)
 - [ ] **FIX** (`briefs/fix.md`, fast) `fixes.md`'s open items after stage B
 
 <!-- Stage C: the mocks on the real plugin (wave 7) -->
