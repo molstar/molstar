@@ -18,7 +18,8 @@
 - [x] **SCENE** (`61aa8fbfb`)
 - [x] **MENU** (`a9cadefd8`)
 - [x] **SELECTION** (`29a4d7813`)
-- [ ] **HOVER** (`briefs/hover.md`, strong; the author's look, 2026-11-26) the hover drawn on the canvas; the label's place configurable (v5's bottom right)
+- [x] **HOVER** (`briefs/hover.md`, strong; the author's look, 2026-11-26) the hover drawn on the canvas; the label's place configurable (v5's bottom right)
+- [ ] **LAYERS** (`briefs/layers.md`, fast; the author's look, 2026-11-26) an applied layer's row as one ui pattern: its swatch drawn, its value editable, reorder and remove
 - [ ] **LOOKS**
 - [ ] **HIST-LOG**
 - [ ] **SETTINGS**

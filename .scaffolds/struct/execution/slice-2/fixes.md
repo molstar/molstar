@@ -4,6 +4,17 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **An applied layer's row reads as bare text** (the author, 2026-11-26, screenshot of Selection › Color: "1CBS A:7
+  #edc948", no swatch drawn, no way to change it: "the UI for the 'currently selected item' should look well, allow to
+  change the color etc."). Kind: look and missing feature. Owner: LAYERS. Done when: an applied layer's row is one
+  `@molstar/ui` pattern (its color as ui's swatch opening the picker, its value editable through
+  `representation.update-layer`, remove and reorder visible), used by the Selection panel and Styles' layers; tests;
+  looked at in the pane.
+
+## Fixed
+
+HOVER (`e96b83180`):
+
 - **The hover isn't drawn on the canvas** (the author, 2026-11-26, screenshot: the label card "LYS 86 · Chain A …" shows,
   the residue isn't lit). The design draws it (interaction.md › Highlight channels: the `hover` channel through the
   engine's one highlight mark; the plugin's hover feature schedules it). Kind: bug. Owner: HOVER. Done when: the hovered
@@ -17,7 +28,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   design's top right kept as a choice; the bottom right the default (the author: "bottom right the default, cursor
   optional"); views.md's Over the canvas line amended; tests.
 
-## Fixed
 
 FIDELITY (`1c417d861`):
 

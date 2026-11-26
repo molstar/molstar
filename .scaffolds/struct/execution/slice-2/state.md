@@ -12,8 +12,8 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 2 lanes at once, a review the short third (loop.md). Resumed after a pause.
 
-1. SELECTION merged (`29a4d7813`); LOOKS and HOVER both in their fix rounds (HOVER's review: marks across detach,
-   selection marks back in the selection's reaction, recreate, the label remapped, bonds, the spec's refusal). Then HIST-LOG and SETTINGS (the author's look: v5's load actions and structure controls in full, the
+1. HOVER merged; LOOKS in its fix round; LAYERS running (the author's look: an applied layer's row bare text, its
+   color not changeable). Then HIST-LOG and SETTINGS (the author's look: v5's load actions and structure controls in full, the
    panel header as one pattern). SCENE merged (`61aa8fbfb`).
 2. Then SELECTION (with G1-1's `tool.set`) and LOOKS; HIST-LOG and SETTINGS; HELP and SNAPSHOTS (with G1-7's
    `models.session.summary`); EXPORT and SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
