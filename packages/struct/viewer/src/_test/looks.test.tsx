@@ -18,6 +18,7 @@ import { CanvasCardLayout, CanvasCardModel } from '../views/looks/canvas-card-mo
 import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { legendView, paletteTile, readPalette, ThemeTilesModel } from '../views/looks/looks-model.js';
 import { cornerLegends, StageLooks } from '../views/looks/stage-looks.js';
+import { menuValues } from '@molstar/struct-plugin/commands/menu-values';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The looks (viewer › Looks): the canvas settings card against v5's canvas params, the theme picker's painted tiles
@@ -211,13 +212,17 @@ describe('legends over the canvas (viewer › Looks)', () => {
   });
 });
 
-describe('Preset and Styles act on the menu’s scope', () => {
-  it('opened at a group with a target, the rows act on it; closed, on the current structures', () => {
+describe('Preset and Styles act on the menu’s target', () => {
+  it("opened at a group with a target, the menu's values give it to the rows; closed, none; no plugin model holds it", () => {
     const structure = plugin.models.scene.current.value[0];
     viewer.menu.open({ group: 'preset', values: { target: `@${structure}` } });
-    expect(plugin.models.lookMenu.scope.value).toBe(`@${structure}`);
+    expect(menuValues(plugin.commands)).toEqual({ target: `@${structure}` });
+    const row = plugin.commands.get('structure.apply-preset.polymer-cartoon')!;
+    expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({ target: `@${structure}` });
     viewer.menu.close();
-    expect(plugin.models.lookMenu.scope.value).toBeUndefined();
+    expect(menuValues(plugin.commands)).toBeUndefined();
+    expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({});
+    expect('scope' in plugin.models.lookMenu).toBe(false);
   });
 
   it("a resting preset row's chip says what is previewed; gone when the highlight moves", async () => {

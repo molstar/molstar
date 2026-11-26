@@ -44,10 +44,12 @@ export function StageLooks(props: { plugin: StructPlugin; spec?: StructViewerLeg
   const looks = (props.plugin.models as unknown as LookMenuModels).lookMenu;
   if (!looks) return null;
   const legends = cornerLegends(props.plugin, props.spec);
-  const preview = derive(looks.preview, (p) => p?.title);
+  const preview = derive(looks.preview, (p) =>
+    p ? (p.skipped ? `${p.title}: ${p.skipped}` : `Preview: ${p.title}`) : undefined,
+  );
   return (
     <div data-struct-looks="">
-      <Show when={preview}>{(title) => <div data-struct-preview-chip="">Preview: {title}</div>}</Show>
+      <Show when={preview}>{(text) => <div data-struct-preview-chip="">{text}</div>}</Show>
       {legends ? (
         <For each={legends} by={(l) => l.id}>
           {(l) => (

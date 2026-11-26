@@ -15,7 +15,10 @@ import {
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
 import { Look } from '../index.js';
-import { LookMenu } from '../menu.js';
+import { setMenuValues } from '../../../commands/menu-values.js';
+import { LookMenu, presetPreviewOf } from '../menu.js';
+import type { PreviewCanvas } from '../preview.js';
+import { previewPort } from '../preview-port.js';
 import { PresetLooks, thumbnailOf } from '../thumbnails.js';
 
 // The look's menu (plugin › Presets › Menu): the Preset group's rows with pictures, their hover preview, the mode as
@@ -50,7 +53,7 @@ beforeEach(async () => {
   one = await load1cbs(p.engine);
 });
 afterEach(async () => {
-  p.models.lookMenu.setScope(undefined);
+  setMenuValues(p.plugin.commands, undefined);
   await clearScene(p.engine);
 });
 
@@ -133,7 +136,7 @@ describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
     const before = tree();
     await p.run('component.add', { target: 'water', label: 'Mine' });
     const steps = p.models.history.steps.value.length;
-    p.models.lookMenu.setScope(`@${one.structure}`);
+    setMenuValues(p.plugin.commands, { target: `@${one.structure}` });
     const r = await p.run('structure.apply-preset.polymer-cartoon');
     expect(r.message).toBe('Preset: Polymer cartoon');
     expect(p.models.history.steps.value.length).toBe(steps + 1);
@@ -241,5 +244,181 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
     await p.run('representation.color-by', { target: 'all', theme: 'chain-id' });
     expect(legends().map((l) => l.theme)).toEqual(['chain-id']);
     expect(legends()[0].label).toBe('Chain Id');
+  });
+});
+
+/** A stand-in canvas: what the overlay adds and takes away. */
+function standIn() {
+  const shown = new Set<unknown>();
+  const canvas: PreviewCanvas & { shown: Set<unknown>; draws: number } = {
+    shown,
+    draws: 0,
+    add: (r) => void shown.add(r),
+    remove: (r) => void shown.delete(r),
+    requestDraw() {
+      canvas.draws++;
+    },
+  };
+  return canvas;
+}
+
+describe('the preview overlay (plugin › Presets › Menu)', () => {
+  const preview = () => presetPreviewOf(p.plugin.config)!;
+  const reprsOf = (component: string) =>
+    p.models.scene
+      .children(component)
+      .value.map((r) => (p.engine.state.data.cells.get(r.id)?.obj?.data as { repr: any }).repr);
+  let canvas: ReturnType<typeof standIn>;
+  let ports: ReturnType<typeof preview>['ports'];
+  beforeEach(() => {
+    canvas = standIn();
+    ports = preview().ports;
+    preview().ports = { ...ports, canvas: () => canvas };
+  });
+  afterEach(() => {
+    commands().browse(undefined);
+    preview().ports = ports;
+  });
+  const drawn = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+  };
+
+  it('drawn on the canvas, the replaced hidden; reverted on menu close, on a run, on a second preview, on dispose', async () => {
+    const hidden = p.models.scene.children(one.structure, 'components').value[0].id;
+    await rest('structure.apply-preset.polymer-and-ligand');
+    await drawn();
+    expect(canvas.shown.size).toBeGreaterThan(0);
+    expect(reprsOf(hidden).every((r) => !r.state.visible)).toBe(true);
+    // the menu closes: the browse ends
+    commands().browse(undefined);
+    expect(canvas.shown.size).toBe(0);
+    expect(reprsOf(hidden).every((r) => r.state.visible)).toBe(true);
+    // a second preview takes the first away
+    await rest('structure.apply-preset.polymer-and-ligand');
+    await drawn();
+    const first = [...canvas.shown];
+    await rest('structure.apply-preset.polymer-cartoon');
+    await drawn();
+    expect(first.some((r) => canvas.shown.has(r))).toBe(false);
+    // a run
+    await p.run('structure.apply-preset.polymer-cartoon');
+    expect(canvas.shown.size).toBe(0);
+    expect(p.models.lookMenu.preview.value).toBeUndefined();
+    await p.run('history.undo');
+    // dispose
+    preview().show({ preset: 'polymer-cartoon' });
+    await drawn();
+    preview().dispose();
+    expect(canvas.shown.size).toBe(0);
+  });
+
+  it('a hidden representation is shown again as it was, not forced on', async () => {
+    const comp = p.models.scene.children(one.structure, 'components').value[0].id;
+    const [r] = reprsOf(comp);
+    r.setState({ visible: false });
+    preview().show({ preset: 'polymer-cartoon', mode: 'replace' });
+    await drawn();
+    preview().hide();
+    expect(r.state.visible).toBe(false);
+    r.setState({ visible: true });
+  });
+
+  it('a throwing createOrUpdate disposes what it made; nothing is drawn', async () => {
+    const destroyed: unknown[] = [];
+    let n = 0;
+    preview().ports = {
+      ...preview().ports,
+      make: async (type, part, params, c) => {
+        if (++n === 2) throw new Error('no geometry');
+        const r = await ports.make(type, part, params, c);
+        const destroy = r.destroy.bind(r);
+        r.destroy = () => {
+          destroyed.push(r);
+          destroy();
+        };
+        return r;
+      },
+    };
+    preview().show({ preset: 'polymer-and-ligand' });
+    await drawn();
+    expect(destroyed.length).toBe(1);
+    expect(canvas.shown.size).toBe(0);
+    preview().hide();
+  });
+
+  it('the mode changed while a row rests: the preview is drawn again in it', async () => {
+    await p.run('component.add', { target: 'water', label: 'Mine' });
+    await rest('structure.apply-preset.polymer-cartoon');
+    expect(p.models.lookMenu.preview.value?.mode).toBe('keep-mine');
+    const before = p.models.lookMenu.preview.value!.hides.length;
+    commands().setShared('preset', 'replace');
+    try {
+      expect(p.models.lookMenu.preview.value?.mode).toBe('replace');
+      expect(p.models.lookMenu.preview.value!.hides.length).toBe(before + 1);
+      // the browse's clear still takes the redrawn one away
+      commands().browse(undefined);
+      expect(p.models.lookMenu.preview.value).toBeUndefined();
+    } finally {
+      commands().setShared('preset', 'keep-mine');
+    }
+  });
+
+  it('over its budget (the dry run and the draw, the clock port), skipped with the reason, never drawn late', async () => {
+    let t = 0;
+    const budget = p.plugin.config.presets.previewBudgetMs;
+    preview().ports = {
+      ...preview().ports,
+      now: () => t,
+      make: async (...a) => {
+        t += budget;
+        return ports.make(...a);
+      },
+    };
+    preview().show({ preset: 'polymer-and-ligand' });
+    await drawn();
+    expect(canvas.shown.size).toBe(0);
+    const reason = p.models.lookMenu.preview.value?.skipped;
+    expect(reason).toBe(`No preview: over ${budget} ms`);
+    // the row says why, and the next rest skips at once
+    expect((await rest('structure.apply-preset.polymer-and-ligand')).count).toBe(reason);
+    expect(p.models.lookMenu.preview.value?.skipped).toBe(reason);
+  });
+
+  it('the preview port shows a { show } value until the next one or the clear', () => {
+    const port = previewPort();
+    const off: string[] = [];
+    port.set({ show: () => () => off.push('a') });
+    port.set({ show: () => () => off.push('b') });
+    expect(off).toEqual(['a']);
+    port.clear();
+    expect(off).toEqual(['a', 'b']);
+  });
+});
+
+describe('count under config.preview.maxAtoms', () => {
+  it('a structure past the bound is not built per hover: no count, no preview', async () => {
+    const small = await sceneTestPlugin({
+      features: [...sceneFeatures().filter((f) => f.id !== 'look'), Look, LookMenu],
+      config: { preview: { maxAtoms: 100 } },
+    });
+    try {
+      await load1cbs(small.engine);
+      const resolve = vi.spyOn(small.models.presets, 'resolve');
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        small.plugin.commands.children('preset');
+        small.plugin.commands.browse('structure.apply-preset.polymer-cartoon');
+        await vi.advanceTimersByTimeAsync(200);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(small.plugin.commands.browsing.value?.count).toBeUndefined();
+      expect(small.models.lookMenu.preview.value).toBeUndefined();
+      expect(resolve).not.toHaveBeenCalled();
+      small.plugin.commands.browse(undefined);
+    } finally {
+      await small.dispose();
+    }
   });
 });

@@ -9,13 +9,14 @@
 // and the saved ones), each with its painted thumbnail and description, greyed with its reason where it does not apply;
 // a pure one previews on its row's rest (a transient overlay, `PresetPreviewModel`) and counts what it makes; the mode
 // (keep mine, replace all, add) is the group's shared argument. Styles: color by, color, palette, layers, the quick
-// styles (`structure.apply-style.<id>`) and wiggle. The rows act on the menu's scope (the family's target the viewer
-// sets when it opens the menu), else the current structures.
+// styles (`structure.apply-style.<id>`) and wiggle. The rows act on the menu's target (its values: the family's, which
+// the viewer gives when it opens the menu), else the current structures.
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import type { GeneratedCommands, GeneratedPrefix } from '../../commands/menu-generated.js';
+import { menuValues } from '../../commands/menu-values.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
@@ -31,11 +32,8 @@ export type { ThemeLegend } from './legends.js';
 export type { PresetPreview } from './preview.js';
 export { QuickStyles, type QuickStyleId, type WiggleMode } from './styles.js';
 
-/** `plugin.models.lookMenu`: the scope the rows act on and the preset previewed now. */
+/** `plugin.models.lookMenu`: the preset previewed now, the legends of the themes in use. */
 export interface StructLookMenuModel {
-  /** The family's target (the picked structure); none: the current structures. */
-  readonly scope: ReadonlyState<TargetInput | undefined>;
-  setScope(target: TargetInput | undefined): void;
   /** The preset whose row rests now, previewed (a transient overlay, never a commit). */
   readonly preview: ReadonlyState<PresetPreview | undefined>;
   /** The legends of the themes the visible representations are colored by (plugin › Themes › Legends). */
@@ -44,7 +42,7 @@ export interface StructLookMenuModel {
 
 declare module '../../commands/types.js' {
   interface StructModels {
-    /** The look's menu: its scope and the preset previewed (plugin › Presets › Menu). */
+    /** The look's menu: the preset previewed and the legends (plugin › Presets › Menu). */
     readonly lookMenu: StructLookMenuModel;
   }
 }
@@ -80,14 +78,12 @@ function pictureOf(info: PresetInfo, saved: (id: string) => PaintedLook | undefi
 }
 
 /** The rows' source: made again when the catalog or the saved presets change. */
-function lookRows(
-  ctx: StructFeatureContext,
-  menu: { scope: State<TargetInput | undefined> },
-  preview: PresetPreviewModel,
-) {
+function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
   const presets = ctx.models.presets;
   let made: readonly PresetInfo[] | undefined;
-  const structures = () => structuresFor(ctx, menu.scope.value);
+  // the menu's target (the family's, the viewer's), else the current structures
+  const scope = () => menuValues(ctx.commands)?.target as TargetInput | undefined;
+  const structures = (target = scope()) => structuresFor(ctx, target);
   // a preset without a picture of its own (a saved look, a host's) paints its result on the first structure in scope
   const resultLook = (id: string): PaintedLook | undefined => {
     let nodes: readonly Node[] | undefined;
@@ -112,9 +108,9 @@ function lookRows(
   };
   const row = (info: PresetInfo): StructCommand => {
     const pure = !info.wrapped;
-    const args = (a: { mode?: string }) => ({
+    const args = (a: { mode?: string; target?: TargetInput }) => ({
       preset: info.id,
-      ...(menu.scope.value !== undefined ? { target: menu.scope.value } : {}),
+      ...(a.target !== undefined ? { target: a.target } : {}),
       ...(a.mode ? { mode: a.mode as PresetApplyMode } : {}),
     });
     const thumbnail = pictureOf(info, resultLook);
@@ -129,6 +125,11 @@ function lookRows(
       effect: 'view',
       queues: true,
       needs: ['loaded-structure'],
+      // the menu's values: its target
+      defaults: () => {
+        const target = scope();
+        return (target !== undefined ? { target } : {}) as Readonly<Record<string, never>>;
+      },
       // greyed with its reason where it does not apply (EC-253)
       when: () => {
         let refs: readonly Ref[];
@@ -145,21 +146,28 @@ function lookRows(
       },
       ...(pure && ctx.config.presets.preview
         ? {
-            preview: (a: { mode?: unknown }) => ({ show: () => preview.show(args(a as { mode?: string })) }),
-            count: (a: { mode?: unknown }) => {
+            preview: (a: object) => ({ show: () => preview.show(args(a)) }),
+            // what it makes, under `config.preview.maxAtoms` only (no dry run of a huge structure per hover); a
+            // preview over its budget before says so
+            count: (a: { target?: TargetInput }) => {
               let n = 0;
-              for (const s of structures()) {
-                const { result } = presets.resolve(s, info.id);
+              let any = false;
+              for (const s of structures(a.target)) {
                 const data = ctx.models.scene.structureData(s);
-                if (result && data) n += shownComponents(ctx, data, result.nodes).length;
+                if (!data || data.elementCount > ctx.config.preview.maxAtoms) continue;
+                const slow = preview.slow(info.id, s);
+                if (slow) return slow;
+                const { result } = presets.resolve(s, info.id);
+                if (result) n += shownComponents(ctx, data, result.nodes).length;
+                any = true;
               }
-              return `${n} component${n === 1 ? '' : 's'}`;
+              return any ? `${n} component${n === 1 ? '' : 's'}` : undefined;
             },
           }
         : {}),
       async run(a, _c, signal) {
         preview.hide();
-        const r = await ctx.commands.run('structure.apply-preset', args(a as { mode?: string }), { signal });
+        const r = await ctx.commands.run('structure.apply-preset', args(a), { signal });
         failed(r);
         return { message: r.message ?? `Applied ${info.title}`, changed: true };
       },
@@ -199,12 +207,9 @@ export const LookMenu: StructFeature = {
   groups: LookGroups,
   generated: LookGenerated,
   models(ctx) {
-    const scope = new State<TargetInput | undefined>(undefined);
     const preview = new PresetPreviewModel(ctx, ctx.models.presets);
-    Previews.set(ctx.config, { scope, preview });
+    Previews.set(ctx.config, { preview });
     const lookMenu: StructLookMenuModel = {
-      scope: scope.asReadonly,
-      setScope: (t) => scope.set(t),
       preview: preview.shown,
       legends: themeLegends(ctx),
     };
@@ -213,8 +218,15 @@ export const LookMenu: StructFeature = {
   commands: (ctx) => styleCommands(ctx),
   init(ctx) {
     const parts = Previews.get(ctx.config)!;
-    const lazy = ctx.generated.register(lookRows(ctx, parts, parts.preview));
-    const offs = [ctx.models.presets.saved.listen(() => lazy.stale())];
+    const lazy = ctx.generated.register(lookRows(ctx, parts.preview));
+    const offs = [
+      ctx.models.presets.saved.listen(() => lazy.stale()),
+      // the mode changed while a row rests: its preview drawn again in it
+      ctx.commands.shared.listen(() => {
+        const mode = ctx.commands.sharedValue('preset');
+        if (mode) parts.preview.remode(mode as PresetApplyMode);
+      }),
+    ];
     return () => {
       for (const off of offs) off();
       lazy.dispose();
@@ -225,4 +237,9 @@ export const LookMenu: StructFeature = {
 };
 
 /** Each plugin's menu parts, by its composed config. */
-const Previews = new WeakMap<object, { scope: State<TargetInput | undefined>; preview: PresetPreviewModel }>();
+const Previews = new WeakMap<object, { preview: PresetPreviewModel }>();
+
+/** @internal A plugin's preset preview (its overlay's ports a test replaces), by its composed config. */
+export function presetPreviewOf(config: object): PresetPreviewModel | undefined {
+  return Previews.get(config)?.preview;
+}

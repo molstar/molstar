@@ -2375,15 +2375,23 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   it does not apply (EC-253). A run is `structure.apply-preset` (a `view` that queues it: one step, "Preset: <title>").
 - **The mode** (keep mine, replace all, add) is the Preset group's shared argument, `keep-mine` by default; it is shown
   always (a group's shared argument is static), not only while the structure has the person's components.
-- **The scope**: `models.lookMenu.scope` (`setScope`), the family's target the viewer sets when it opens the menu at a
-  group (the picked structure); none, the current structures. Why: a row without params runs at once and previews on its
-  rest, so it cannot take a target in a sentence.
+- **The target**: the menu's values (`StructMenu.setValues`, `commands/menu-values.ts`): the viewer opens a family's
+  group with its target (the picked structure) and gives it to the menu's model; the rows read it as their `defaults`;
+  none, the current structures. Why the menu's: the scope is navigation, the app's; no view writes a plugin model, and a
+  row without params runs at once and previews on its rest, so it takes no sentence.
 - **The preview** (`preview.ts`, pure presets only, `config.presets.preview`): on a row's rest the result is built (a
-  dry run), its empty components dropped, counted ("3 components"), and shown as a transient overlay: the result's
-  representations made beside the state tree and added to the canvas, the components the mode replaces hidden; taken
-  away on leave, never a commit, no step. `models.lookMenu.preview` says what is previewed (headless: the overlay only
-  with a canvas), with the dry run's time: within `config.themes.preview.budgetMs` on 1CBS (a heavy bound). Past
-  `config.preview.maxAtoms` a structure has no preview.
+  dry run), its empty components dropped, and shown as a transient overlay: the result's representations made beside the
+  state tree, all built before any is added to the canvas, the components the mode replaces hidden (each restored to its
+  own visibility after); taken away when the highlight moves, the menu closes, a run starts, another preview comes, or
+  the plugin goes; never a commit, no step. A representation that fails to build is disposed with what was made. Its
+  ports (the canvas, how a representation is made, the time: the clock port's) are the engine's, a test's stand-in. The
+  dry run and the draw together within `config.presets.previewBudgetMs` (200 ms): past it the preview is skipped with
+  its reason ("No preview: over 200 ms"), never drawn late, and the row's count says so next time (by preset, structure
+  and version). Why not `config.themes.preview.budgetMs`: that is a strip's slice per frame (4 ms), and a
+  representation's build cannot be sliced. A change of the group's mode while a row rests draws its preview again in the
+  new mode (one session: the browse's clear still takes it away). The count ("3 components") and the preview skip a
+  structure past `config.preview.maxAtoms`: no dry run of a huge structure per hover. `models.lookMenu.preview` says
+  what is previewed, or why not. The manager's preview port is `features/look/preview-port.ts`.
 
 ### Styles
 

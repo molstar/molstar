@@ -141,8 +141,9 @@ only (the view measured 42 kB minified).
   (`representation.color-by`) and the palette (`representation.set-palette`) as painted tiles (Looks); each draws its
   field's choices and writes through the invocation. What they replace of v5's controls stays whole: the type's and the
   theme's every param are the commands' `params` groups, in the Options fold (EC-2).
-- **The look's scope**: opened at a group with `values.target`, the menu sets `plugin.models.lookMenu`'s scope (the
-  Preset and Styles rows run without a sentence, so they read it), and clears it when it closes.
+- **The family's target is the viewer's**: opened at a group with `values`, the menu model keeps them and gives them to
+  the plugin's menu model (`StructMenu.setValues`): the Preset and Styles rows run without a sentence and read the
+  target from them; closed, none. No view writes a plugin model (navigation is the app's).
 - **Opened while open**: the menu goes first, then opens where asked (the view closes the invocation it showed).
 - **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
   is prevented (mod+S, mod+O, mod+K never reach the browser); a ⌘/Ctrl chord a text field acts on itself (undo, redo,

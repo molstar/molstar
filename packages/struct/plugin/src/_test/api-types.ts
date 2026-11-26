@@ -103,7 +103,7 @@ export async function probes(plugin: StructPlugin) {
   const themes = await plugin.api.look.loadThemes();
   if (themes.ok) void themes.value?.themes.toFixed(0);
   void plugin.models.lookMenu.preview.value?.components[0].types;
-  // @ts-expect-error: the scope is set through `setScope`
+  // @ts-expect-error: the plugin holds no menu scope: the menu's values carry the target
   plugin.models.lookMenu.scope.set('@s');
   // @ts-expect-error: `look.set` takes values by the look's names
   await plugin.api.look.set({ values: { visualQuality: 'high' } });

@@ -13,7 +13,6 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { CommandManager } from '@molstar/ui/commands/manager';
-import { checkArgs } from '@molstar/ui/commands/validate';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
 import { BehaviorRegistry, paramsProblem } from './behaviors/registry.js';
@@ -52,6 +51,8 @@ import { StructTargetReader } from './selection/reader.js';
 import type { TargetReader } from './selection/types.js';
 import { codedError, isCodedError } from './reporting/errors.js';
 import type { ExtensionHost, ExtensionHostPorts } from './extensions/host.js';
+import { runLoadingStubs } from './extensions/stub-run.js';
+import { previewPort } from './features/look/preview-port.js';
 import type { ExtensionInfo, StructExtensions } from './extensions/types.js';
 import { type StructIssue, StructLog } from './reporting/log.js';
 import {
@@ -311,23 +312,13 @@ export async function createStructPlugin(
       scene: () => models.scene as StructSceneModel | undefined,
     });
     const context = new State<StructCommandContext>({ models: models as unknown as StructModels, targets });
-    // A browsed row's preview (plugin › Commands › Menu): a `{ show }` value, shown until the next or the clear
-    let unshow: (() => void) | undefined;
     const manager = new CommandManager<StructCommandContext>({
       context,
       // the command menu's formats port (plugin › Commands › Menu): `target`, then the parts'
       formats: { get: (name) => menuHost.formats.get(name) },
       groupHooks: runner.groupHooks,
-      preview: {
-        set: (p) => {
-          unshow?.();
-          unshow = (p as { show?(): () => void } | undefined)?.show?.();
-        },
-        clear: () => {
-          unshow?.();
-          unshow = undefined;
-        },
-      },
+      // a browsed row's preview (plugin › Commands › Menu)
+      preview: previewPort(),
     });
     // `context` and `views` are plain states: nothing to stop once what feeds them is (a core `State` has no dispose).
     undo.push(() => manager.retire());
@@ -339,20 +330,7 @@ export async function createStructPlugin(
     // A stub command's run loads its extension first, then runs (plugin › Extensions › Lazy): one outcome, the loaded
     // command's. The stub's own definition replays the same way for what runs it from inside (keys, the menu, a group).
     const run = manager.run.bind(manager);
-    const runFirst: typeof run = async (id, args, o) => {
-      const owner = extHost?.stubOwner(id);
-      if (owner !== undefined) {
-        // its declared params checked before anything loads, as a loaded command's are
-        const params = manager.get(id)?.params?.(context.value, args as never);
-        const problem = params && checkArgs(params, args ?? {});
-        if (problem) return { ok: false, code: 'invalid', ...problem };
-        const r = await extHost!.load(owner);
-        if (!r.ok)
-          return { ok: false, code: 'failed', message: r.message, detail: { message: r.message, code: r.code } };
-      }
-      return run(id, args, o);
-    };
-    manager.run = runFirst;
+    manager.run = runLoadingStubs(manager, context, () => extHost);
     const commands = manager as unknown as StructCommandManager;
     // Generated commands (plugin › Commands › Generated): an owner's override applied as each is made; their groups
     // join the parts' in the menu's groups.
