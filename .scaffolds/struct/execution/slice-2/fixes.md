@@ -6,10 +6,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 
 
-- **Clipping is two choices** (the author, 2026-11-26, at Selection › Clipping, "Clip to it" / "Keep it whole":
-  "clipping was also a lot more sophisticated in Prism"). Kind: missing feature (Prism's clipping; v5's clip objects).
-  Owner: CLIPPING. Done when: Prism's cuts (shapes, editor, settings, ghost, keep whole), 3D handles and drawings in
-  Struct*, through the clipping feature's commands; tests; looked at in the pane.
 
 
 - **Superpose reads one selection** (the author, 2026-11-26: "the superposition will require multiple selections
@@ -23,12 +19,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 
 
-- **An active tool shows nothing** (the orchestrator, 2026-11-26, checking the author's "Measure on the canvas"
-  report on a fresh Storybook: `tool.set` ran, nothing on the stage says the canvas now measures, nor how to stop).
-  The author's loader error itself was the orchestrator's: the LAYERS worktree's Storybook was stopped and the
-  worktree removed under the open tab. Kind: missing design (interaction.md › a tool). Owner: CLIPPING (its handles
-  are the second tool). Done when: one stage chip for the active tool (its name, what to click, the picks so far,
-  Esc / Done), shared by measure, clip and move; tests; looked at in the pane.
 - **A single-file viewer** (the author, 2026-11-26: "will we be able to create a static bundle too? so some people
   could open just a single js file"). The build has it (`config.single`, Prism's `app.md` §2); Struct*'s app doesn't
   set it. Kind: missing feature. Owner: SINGLE (after the quality pass). Done when: `struct-viewer.js`, every lazy part
@@ -104,6 +94,19 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   and a press outside close the topmost overlay; one Escape order for the viewer.
 
 ## Fixed
+
+CLIPPING (`41c44122e`):
+
+- **Clipping is two choices** (the author, 2026-11-26, at Selection › Clipping, "Clip to it" / "Keep it whole":
+  "clipping was also a lot more sophisticated in Prism"). Kind: missing feature (Prism's clipping; v5's clip objects).
+  Owner: CLIPPING. Done when: Prism's cuts (shapes, editor, settings, ghost, keep whole), 3D handles and drawings in
+  Struct*, through the clipping feature's commands; tests; looked at in the pane.
+- **An active tool shows nothing** (the orchestrator, 2026-11-26, checking the author's "Measure on the canvas"
+  report on a fresh Storybook: `tool.set` ran, nothing on the stage says the canvas now measures, nor how to stop).
+  The author's loader error itself was the orchestrator's: the LAYERS worktree's Storybook was stopped and the
+  worktree removed under the open tab. Kind: missing design (interaction.md › a tool). Owner: CLIPPING (its handles
+  are the second tool). Done when: one stage chip for the active tool (its name, what to click, the picks so far,
+  Esc / Done), shared by measure, clip and move; tests; looked at in the pane.
 
 clipNear (cherry-picked from EXPORT, `0b52f8c05`):
 
