@@ -28,6 +28,7 @@ import {
 } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
+import { lazyCommands } from '../../commands/lazy.js';
 import { optional } from '../../models/scene-edit.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import type { Ref } from '../../models/scene-types.js';
@@ -41,6 +42,10 @@ declare module '../../commands/table.js' {
     'representation.update': Cmd<{ ref: Ref; path: string; value: unknown }>;
     'representation.remove': Cmd<{ ref: Ref }>;
     'representation.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
+    /** The selection bar's Hide: the target made invisible as a transparency layer (its structures' looks). */
+    'representation.hide': Cmd<{ target: TargetInput }>;
+    /** Takes back what hid the target: its hide layers, else a `clear` where a wider hide covers it. */
+    'representation.show': Cmd<{ target: TargetInput }>;
   }
 }
 
@@ -201,8 +206,25 @@ export function representationFeature(options: RepresentationOptions = {}): Stru
     title: 'Representations',
     depends: ['scene', 'component'],
     engine: { registry: options.types ?? [Cartoon, BallAndStick, Spacefill] },
-    commands: representationCommands,
+    commands: (ctx) => [...representationCommands(ctx), ...hideStubs(ctx)],
   };
+}
+
+/** `representation.hide` and `.show`: their stubs here, their code a chunk (`hide.ts`, plugin › Commands › Lazy). */
+function hideStubs(ctx: StructFeatureContext): StructCommand[] {
+  const stub = (id: string, title: string) => ({
+    id,
+    title,
+    category: 'Representation',
+    effect: 'commit' as const,
+    needs: ['look'],
+    params: () => ({ target: PD.Value<TargetInput>('selection') }),
+  });
+  return lazyCommands(
+    [stub('representation.hide', 'Hide'), stub('representation.show', 'Show')],
+    () => import('./hide.js'),
+    (m) => m.hideRuns(ctx),
+  );
 }
 
 export const Representation: BuiltInFeature<RepresentationOptions> = featureWithOptions<RepresentationOptions>(

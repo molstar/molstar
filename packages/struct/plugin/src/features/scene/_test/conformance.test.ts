@@ -29,6 +29,8 @@ describe('the scene conformance', () => {
     const cases: Record<string, object> = {
       'scene.set-visibility': { node: one.cartoon, visible: false },
       'scene.describe': { hidden: true },
+      // a read; with no view attached it is blocked (the pick itself: `pick.test.ts`)
+      'scene.pick': { point: [0, 0] },
       'structure.set-assembly': { structure: one.structure, assembly: 'model' },
       'structure.set-model': { structure: nmr.structure, model: 1 },
       'structure.set-symmetry': { structure: one.structure, symmetry: 'symmetry-mates', params: { radius: 2 } },
@@ -50,6 +52,10 @@ describe('the scene conformance', () => {
       'representation.update': { ref: one.cartoon, path: 'type.params.alpha', value: 0.5 },
       'representation.remove': { ref: one.cartoon },
       'representation.set-visibility': { ref: one.cartoon, visible: false },
+      'representation.hide': { target: 'ligand' },
+      'representation.show': { target: 'ligand' },
+      // the camera's named views (headless: the pending camera)
+      'camera.save-view': { name: 'Front' },
     };
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => c.id.startsWith('history.')).map((c) => [c.id, "the core's"]),

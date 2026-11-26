@@ -37,6 +37,8 @@ import type {
   SessionSaveArgs,
 } from './types.js';
 import { SessionLevels } from './types.js';
+import type { Node } from '@molstar/core/repr/tree';
+import type { CheckpointLevel } from '../commands/checkpoint.js';
 
 /** What saving and opening run: loaded at the first save or open (the language, codecs, patches, the archive). */
 const io = () => import('./io.js');
@@ -239,7 +241,9 @@ function isEmpty(engine: PluginContext, part: SessionPart) {
   return (
     state.tree.children.get(StateTransform.RootRef).size === 0 &&
     part.placeholders.value.length === 0 &&
-    engine.managers.snapshot.state.entries.size === 0
+    engine.managers.snapshot.state.entries.size === 0 &&
+    part.passthrough.value.length === 0 &&
+    part.levels().every((l) => !l.session || l.session.items(l.checkpoint()).length === 0)
   );
 }
 
@@ -250,6 +254,9 @@ export async function clearSession(engine: PluginContext, part: SessionPart) {
   await b.commit();
   engine.managers.snapshot.clear();
   part.setPlaceholders([]);
+  // the levels a session keeps (the named views, the bands), and what it kept of an absent feature's
+  for (const l of part.levels()) if (l.session) await l.restore(l.session.value([]));
+  part.setPassthrough([]);
 }
 
 /** One plugin's session part: its language, its placeholders (a checkpoint level: an undone open takes them back). */
@@ -271,6 +278,12 @@ export interface SessionPart {
   readonly lastOpen: State<SessionOpenReport | undefined>;
   setPlaceholders(list: readonly Placeholder[]): void;
   readonly revision: () => number;
+  /** The checkpoint levels: those with a `session` are written and read in a saved session (plugin › Session, Levels). */
+  levels(): readonly CheckpointLevel[];
+  /** An opened session's levels whose feature is absent, kept as they were and saved back unchanged (EC-141). */
+  readonly passthrough: ReadonlyState<readonly Node[]>;
+  setPassthrough(nodes: readonly Node[]): void;
+  readonly passthroughRevision: () => number;
 }
 
 function sessionPart(ctx: StructFeatureContext): SessionPart {
@@ -285,6 +298,8 @@ function sessionPart(ctx: StructFeatureContext): SessionPart {
   const ext = () => ctx.extensions.session;
   const placeholders = new State<readonly Placeholder[]>([]);
   let revision = 0;
+  const passthrough = new State<readonly Node[]>([]);
+  let passthroughRevision = 0;
   return {
     get transformers() {
       return [...transformers, ...(ext()?.transformers() ?? [])];
@@ -308,6 +323,14 @@ function sessionPart(ctx: StructFeatureContext): SessionPart {
       revision++;
     },
     revision: () => revision,
+    levels: () => ctx.checkpoint.list(),
+    passthrough: passthrough.asReadonly,
+    setPassthrough(nodes) {
+      if (nodes.length === 0 && passthrough.value.length === 0) return;
+      passthrough.set(nodes);
+      passthroughRevision++;
+    },
+    passthroughRevision: () => passthroughRevision,
   };
 }
 
@@ -374,7 +397,14 @@ export const Session: StructFeature = {
       checkpoint: () => part.placeholders.value,
       restore: (saved) => part.setPlaceholders(saved as readonly Placeholder[]),
     });
+    const offPassthrough = ctx.checkpoint.add({
+      id: 'session-passthrough',
+      revision: part.passthroughRevision,
+      checkpoint: () => part.passthrough.value,
+      restore: (saved) => part.setPassthrough(saved as readonly Node[]),
+    });
     return () => {
+      offPassthrough();
       off();
       Parts.delete(ctx.config);
     };

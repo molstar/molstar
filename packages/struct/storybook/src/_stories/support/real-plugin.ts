@@ -446,7 +446,7 @@ export const FakePluginGaps: readonly Gap[] = [
   },
   {
     member: 'commands: scene.pick',
-    gap: "not a command (the default UI's picked row is its view state); the fake registers it.",
+    gap: "the real one picks what is under a point or a ray (`{ point | ray, granularity? }` → a target and its label); the fake's `{ node }` is the default UI's picked row, its view state.",
   },
   {
     member: "commands: the fake's arguments",

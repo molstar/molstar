@@ -126,8 +126,8 @@ describe("the fake plugin's gaps", () => {
     ];
     for (const id of ids) expect(fake.commands.has(id), `the fake has ${id}`).toBe(true);
     const missing = ids.filter((id) => !real.surface.commands.has(id));
-    // `scene.pick` is the default UI's view state, not a command; the other nine exist with other arguments (the gap list).
-    expect(missing).toEqual(['scene.pick']);
+    // all ten exist, with other arguments (the gap list): the fake's `scene.pick { node }` is the picked row
+    expect(missing).toEqual([]);
   });
 
   it("names every member of the fake plugin's surface: the real plugin's differs or lacks it", () => {

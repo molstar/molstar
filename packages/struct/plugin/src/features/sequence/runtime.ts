@@ -312,7 +312,7 @@ export class SequenceRuntime {
     const name = this.#ctx.models.scene.get(ref)?.label ?? ref;
     this.#unlink();
     this.#setDocument(NoDocument);
-    await this.#quietly(() => this.viewer.load(describeStructure(structure, name)));
+    await this.#quietly(() => this.viewer.load(describeStructure(structure, name, this.#state.bands.value.get(ref))));
     this.#state.source.set('structure');
     this.#state.structure.set(ref);
     this.#state.unlinked.set([]);
