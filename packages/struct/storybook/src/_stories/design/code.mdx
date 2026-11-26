@@ -14,40 +14,21 @@ import reporting from './code/examples/reporting.ts?raw';
 import extensions from './code/examples/extensions.ts?raw';
 import customPanel from './code/examples/views-custom-panel.ts?raw';
 
-import apiPlugin from './code/api/plugin.ts?raw';
-import apiSpec from './code/api/spec.ts?raw';
-import apiConfig from './code/api/config.ts?raw';
-import apiCommands from './code/api/commands.ts?raw';
-import apiModels from './code/api/models.ts?raw';
-import apiEvents from './code/api/events.ts?raw';
-import apiTarget from './code/api/target.ts?raw';
-import apiScene from './code/api/scene.ts?raw';
-import apiInteraction from './code/api/interaction.ts?raw';
-import apiThemes from './code/api/themes.ts?raw';
-import apiPresets from './code/api/presets.ts?raw';
-import apiSession from './code/api/session.ts?raw';
-import apiFormats from './code/api/formats.ts?raw';
-import apiCanvas from './code/api/canvas.ts?raw';
-import apiReporting from './code/api/reporting.ts?raw';
-import apiSecurity from './code/api/security.ts?raw';
-import apiPersistence from './code/api/persistence.ts?raw';
-import apiMarkdown from './code/api/markdown.ts?raw';
 import apiExtensions from './code/api/extensions.ts?raw';
 import apiViewer from './code/api/viewer.ts?raw';
-import apiEngine from './code/api/engine.ts?raw';
+import apiLoci from './code/api/loci.ts?raw';
 
 <Meta title="Viewer/Design/Code" />
 
 # Code
 
-> **Provisional, for review.** The public API of `@molstar/struct-plugin` and `@molstar/struct-viewer`, written once as
-> TypeScript declarations, and every code example of the designs compiled against it. Nothing here runs and no package
-> imports it; it is type-checked with the storybook package, so two designs that disagree (a command's args, a model's
-> shape, an event's payload, a `Target`) fail the check now, not in the first slice.
+> **Provisional, for review.** Every code example of the designs, compiled against `@molstar/struct-plugin` itself and,
+> for what the package does not have yet, a few declarations. Nothing here runs; it is type-checked with the storybook
+> package, so an example the package contradicts fails the check.
 
-The declarations are in `src/_stories/design/code/api/`, one file per area; the examples in `code/examples/`, one per
-design. An example imports `../api/index.js` where a host would import `@molstar/struct-plugin` or
-`@molstar/struct-viewer`; what a host brings itself (its elements, its own views) is declared at the top of the file.
+The examples are in `code/examples/`, one per design; they import `@molstar/struct-plugin`. The declarations in
+`src/_stories/design/code/api/` are only the viewer and what the package lacks; what a host brings itself (its elements,
+its own views) is declared at the top of each example.
 
 ## Examples
 
@@ -137,135 +118,10 @@ A host's panel against the public surface only, with one default part, the theme
 
 <Source code={customPanel} language="ts" />
 
-## The API
+## What the package does not have yet
 
-One file per area; each names the designs it follows.
-
-<details>
-<summary>`plugin.ts`: the object, its ports, views, settle; the testing entry</summary>
-
-<Source code={apiPlugin} language="ts" />
-
-</details>
-
-<details>
-<summary>`spec.ts`: the plugin spec, features and extensions, lazy stubs, the built-in features</summary>
-
-<Source code={apiSpec} language="ts" />
-
-</details>
-
-<details>
-<summary>`config.ts`: every `config.<area>.<item>`, with its default</summary>
-
-<Source code={apiConfig} language="ts" />
-
-</details>
-
-<details>
-<summary>`commands.ts`: `StructCommand`, `run`, the command table, `plugin.api`</summary>
-
-<Source code={apiCommands} language="ts" />
-
-</details>
-
-<details>
-<summary>`models.ts`: `plugin.models`</summary>
-
-<Source code={apiModels} language="ts" />
-
-</details>
-
-<details>
-<summary>`events.ts`: `plugin.events` and their payloads</summary>
-
-<Source code={apiEvents} language="ts" />
-
-</details>
-
-<details>
-<summary>`target.ts`: `Target`, the reader, the selection and focus</summary>
-
-<Source code={apiTarget} language="ts" />
-
-</details>
-
-<details>
-<summary>`scene.ts`: the scene model, kinds, components, properties</summary>
-
-<Source code={apiScene} language="ts" />
-
-</details>
-
-<details>
-<summary>`interaction.ts`: hover, highlight channels, label lines</summary>
-
-<Source code={apiInteraction} language="ts" />
-
-</details>
-
-<details>
-<summary>`themes.ts`: themes, previews, the palette, style layers, looks</summary>
-
-<Source code={apiThemes} language="ts" />
-
-</details>
-
-<details>
-<summary>`presets.ts`: presets, the registry, saved presets</summary>
-
-<Source code={apiPresets} language="ts" />
-
-</details>
-
-<details>
-<summary>`session.ts`: save, open, snapshots, the v5 translator</summary>
-
-<Source code={apiSession} language="ts" />
-
-</details>
-
-<details>
-<summary>`formats.ts`: loads, formats, load actions, the session summary</summary>
-
-<Source code={apiFormats} language="ts" />
-
-</details>
-
-<details>
-<summary>`canvas.ts`: the look and the device, the camera, the image path, the export model</summary>
-
-<Source code={apiCanvas} language="ts" />
-
-</details>
-
-<details>
-<summary>`reporting.ts`: results, codes, tasks, the log</summary>
-
-<Source code={apiReporting} language="ts" />
-
-</details>
-
-<details>
-<summary>`security.ts`: origins and the read policy</summary>
-
-<Source code={apiSecurity} language="ts" />
-
-</details>
-
-<details>
-<summary>`persistence.ts`: the storage port</summary>
-
-<Source code={apiPersistence} language="ts" />
-
-</details>
-
-<details>
-<summary>`markdown.ts`: links, the link table, audio</summary>
-
-<Source code={apiMarkdown} language="ts" />
-
-</details>
+The plugin's own API is `@molstar/struct-plugin`'s. These declarations are the rest: the viewer
+(`@molstar/struct-viewer`, slice-2) and the few names the package lacks, so the examples compile against both.
 
 <details>
 <summary>`extensions.ts`: the viewer part, the places, the editor registry</summary>
@@ -282,8 +138,8 @@ One file per area; each names the designs it follows.
 </details>
 
 <details>
-<summary>`engine.ts`: the engine's types, opaque</summary>
+<summary>`loci.ts`: the `loci` entry, the stock formats and presets as values</summary>
 
-<Source code={apiEngine} language="ts" />
+<Source code={apiLoci} language="ts" />
 
 </details>
