@@ -23,7 +23,8 @@ import type { StatusModel } from '@molstar/ui/status/status-model';
 import type { CanvasHost, StructPlugin, StructResult, StructView } from '@molstar/struct-plugin';
 import { viewerExtension } from './commands.js';
 import { LayoutKeeper } from './layout.js';
-import { partIdOf, resolvePlaces } from './places.js';
+import { StagePanes } from './panes.js';
+import { partIdsOf, resolvePlaces } from './places.js';
 import {
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
@@ -145,7 +146,17 @@ export async function createStructViewer(
     };
 
     // The parts as the shell's views: the rail's tabs (by their order), the cards, the panes (cards that pop out).
-    const paneIds = new Set(places.panes.map((p) => p.id));
+    const panes = new StagePanes({
+      shell,
+      keeper,
+      parts: places.panes,
+      fallback: spec.stagePane?.open ?? 'panel',
+      box: spec.stagePane?.floating ?? DefaultStagePaneBox,
+      run: (id, args) => void run(id, args),
+      context: (ctx) => Object.assign(Object.create(ctx) as ShellViewContext, { plugin, viewer }),
+    });
+    const paneSync = derive([shell.card, shell.layout], () => undefined).subscribe(() => panes.sync());
+    undo.push(() => paneSync.unsubscribe());
     const defs: ShellViewDef[] = [
       ...places.tabs.map(
         (t, i): ShellViewDef => ({
@@ -171,19 +182,7 @@ export async function createStructViewer(
           render: wrap(c.view, viewer),
         }),
       ),
-      ...places.panes.map((p): ShellViewDef => {
-        const box = spec.stagePane?.floating ?? DefaultStagePaneBox;
-        return {
-          id: p.id,
-          title: p.label,
-          icon: p.icon,
-          home: 'card',
-          persistent: true,
-          size: { width: box.width, height: box.height },
-          minSize: { width: 280, height: 240 },
-          render: wrap(p.view, viewer),
-        };
-      }),
+      ...panes.defs(),
     ];
     undo.push(shell.registerViews(defs));
     undo.push(
@@ -198,9 +197,19 @@ export async function createStructViewer(
         })),
       ),
     );
-    // The theme on the rail's foot (F-THEME-1): a choice, kept once changed.
+    // The parts' rail items (the corner's command menu, MENU's), and the theme on the rail's foot (F-THEME-1): a
+    // choice, kept once changed.
     undo.push(
       shell.registerRailItems([
+        ...places.items.map((i) => ({
+          id: i.id,
+          icon: i.icon,
+          title: i.label,
+          ...(i.corner ? { corner: true } : {}),
+          ...(i.caption ? { caption: i.caption } : {}),
+          ...(i.run ? { run: (anchor: Element) => i.run!(viewer, anchor) } : {}),
+          ...(i.menu ? { menu: () => i.menu!(viewer) } : {}),
+        })),
         {
           id: 'core.rail.theme',
           icon: 'sun-moon',
@@ -221,10 +230,13 @@ export async function createStructViewer(
     const removeExtension = await plugin.extensions.mount(
       viewerExtension({
         shell,
-        resolve: (name) => partIdOf(name, ids()),
-        isPane: (id) => paneIds.has(id),
+        resolve: (name) => partIdsOf(name, ids()),
+        open: (id, section) => (panes.isPane(id) ? panes.show(id) : shell.show(id, section ? { section } : {})),
+        close: (id) => (panes.isPane(id) ? panes.close(id) : shell.close(id)),
+        isPane: (id) => panes.isPane(id),
         popOut: (id) => keeper.popOut(id),
         dock: (id) => keeper.dock(id),
+        resetLayout: () => keeper.reset(),
         async nextTheme() {
           const t = nextTheme(theme.value);
           await setTheme(plugin, t);

@@ -244,6 +244,118 @@ describe('the stage and its chrome', () => {
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.not-a-pane' } });
   });
 
+  it('F-SHELL-17: a pane reopens where the person left it; Reset layout forgets it; stagePane.open floats a new one', async () => {
+    const d = DefaultStructViewerSpec();
+    const pane = (id: string, label: string) =>
+      ({ place: 'stage-pane', id, label, icon: 'layout-grid', view: domView(() => null) }) as const;
+    const m = await mountViewer(
+      plugin,
+      { ...d, places: [...d.places, pane('ext.pane.pae', 'PAE')] },
+      { timers: manualTimers() },
+    );
+    close = m.close;
+    const shell = m.viewer.shell;
+    shell.setArea(1000, 700);
+    const floating = () => shell.layout.value.windows.some((w) => w.group.views.includes('ext.pane.pae'));
+    await run('view.open', { view: 'pae' });
+    await run('view.pop-out', { pane: 'pae' });
+    await run('view.close', { pane: 'pae' });
+    expect(floating()).toBe(false);
+    await run('view.open', { view: 'pae' });
+    await microtasks();
+    expect(floating()).toBe(true);
+    expect(shell.card.value).toBeUndefined();
+    await run('view.reset-layout');
+    await run('view.open', { view: 'pae' });
+    await microtasks();
+    expect(floating()).toBe(false);
+    expect(shell.card.value?.ref).toBe('ext.pane.pae');
+    await m.close();
+    const f = await mountViewer(
+      plugin,
+      { ...d, places: [...d.places, pane('ext.pane.pae', 'PAE')], stagePane: { open: 'floating' } },
+      { timers: manualTimers() },
+    );
+    close = f.close;
+    f.viewer.shell.setArea(1000, 700);
+    await run('view.open', { view: 'pae' });
+    expect(f.viewer.shell.layout.value.windows.some((w) => w.group.views.includes('ext.pane.pae'))).toBe(true);
+  });
+
+  it("F-SHELL-17: the title bar's Pop out and Back to the panel, Dock when floating; one pane its title only, tabs from two", async () => {
+    const d = DefaultStructViewerSpec();
+    const pane = (id: string, label: string) =>
+      ({ place: 'stage-pane', id, label, icon: 'layout-grid', view: domView(() => null) }) as const;
+    const m = await mountViewer(
+      plugin,
+      { ...d, places: [...d.places, pane('ext.pane.pae', 'PAE'), pane('ext.pane.rama', 'Ramachandran')] },
+      { timers: manualTimers() },
+    );
+    close = m.close;
+    const shell = m.viewer.shell;
+    shell.setArea(1000, 700);
+    const card = () => m.el.querySelector<HTMLElement>('[data-card]');
+    const button = (root: Element | null, name: string) =>
+      root?.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`) ?? null;
+    await run('view.open', { view: 'pae' });
+    await microtasks();
+    expect(button(card(), 'Pop out over the canvas')).toBeTruthy();
+    expect(card()?.querySelector('[data-struct-pane-tabs]')).toBeNull();
+    await run('view.open', { view: 'rama' });
+    await microtasks();
+    const tabs = card()?.querySelector('[data-struct-pane-tabs]');
+    expect([...(tabs?.querySelectorAll('button') ?? [])].map((b) => b.textContent?.trim())).toEqual([
+      'PAE',
+      'Ramachandran',
+    ]);
+    button(card(), 'Back to the panel')!.click();
+    await plugin.settle();
+    await microtasks();
+    expect(shell.card.value).toBeUndefined();
+    await run('view.open', { view: 'pae' });
+    button(card(), 'Pop out over the canvas')!.click();
+    await plugin.settle();
+    await microtasks();
+    const win = m.el.querySelector('[data-window]');
+    expect(button(win, "Dock in the panel's place")).toBeTruthy();
+  });
+
+  it("the rail's corner slot takes a part's item (MENU's command menu), as the rail's last button", async () => {
+    const d = DefaultStructViewerSpec();
+    const m = await mountViewer(plugin, {
+      ...d,
+      places: [
+        ...d.places,
+        {
+          place: 'rail-item',
+          id: 'core.rail.commands',
+          label: 'Commands',
+          icon: 'command',
+          corner: true,
+          caption: '⌘K',
+        },
+      ],
+    });
+    close = m.close;
+    const labels = [...m.el.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
+    expect(labels.at(-1)).toBe('Commands');
+  });
+
+  it('a name two views end in is refused naming both', async () => {
+    const d = DefaultStructViewerSpec();
+    const m = await mountViewer(plugin, {
+      ...d,
+      places: [
+        ...d.places,
+        { place: 'rail-tab', id: 'ext.tab.scene', label: 'Other', icon: 'layers', view: domView(() => null) },
+      ],
+    });
+    close = m.close;
+    const r = await plugin.commands.run('view.open', { view: 'scene' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.ambiguous-view' } });
+    expect((await run('view.open', { view: 'core.tab.scene' })).ok).toBe(true);
+  });
+
   it('the hover path: the same hover again writes nothing on the stage (nothing new allocated)', () => {
     const current = new State<{ label: string; lines: { text: string }[] } | undefined>(undefined, () => false);
     const fake = {

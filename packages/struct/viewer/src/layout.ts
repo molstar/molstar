@@ -96,6 +96,20 @@ export class LayoutKeeper {
     else this.#shell.show(id);
   }
 
+  /** Reset layout: every pane's kept place forgotten (each opens at the spec's place again), the shell's default. */
+  reset(): void {
+    this.#panes.clear();
+    this.#shell.resetLayout();
+    this.#changed();
+  }
+
+  /** Whether a pane shows now: as the card, or in a window. */
+  shows(id: string): boolean {
+    return (
+      this.#shell.card.value?.ref === id || this.#shell.layout.value.windows.some((w) => w.group.views.includes(id))
+    );
+  }
+
   #changed(): void {
     if (this.#restoring || this.#options.ephemeral) return;
     // a floating pane's box follows the person's moves

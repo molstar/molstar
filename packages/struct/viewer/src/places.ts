@@ -13,6 +13,7 @@ import type {
   CardPart,
   PlaceContribution,
   PlaceOrder,
+  RailItemPart,
   RailTabPart,
   SectionPart,
   StagePanePart,
@@ -25,6 +26,7 @@ export interface ResolvedPlaces {
   readonly cards: readonly CardPart[];
   readonly panes: readonly StagePanePart[];
   readonly toolbar: readonly ToolbarPart[];
+  readonly items: readonly RailItemPart[];
   readonly sections: readonly SectionPart[];
 }
 
@@ -80,25 +82,27 @@ export function resolvePlaces(spec: StructViewerSpec): ResolvedPlaces {
     cards: ordered(of('card'), spec.cards, removed, 'cards'),
     toolbar: ordered(of('canvas-toolbar'), spec.toolbar, removed, 'toolbar'),
     panes: of('stage-pane'),
+    items: of('rail-item'),
     sections: places.filter(
       (p): p is SectionPart =>
-        p.place !== 'rail-tab' && p.place !== 'card' && p.place !== 'canvas-toolbar' && p.place !== 'stage-pane',
+        p.place !== 'rail-tab' &&
+        p.place !== 'card' &&
+        p.place !== 'canvas-toolbar' &&
+        p.place !== 'stage-pane' &&
+        p.place !== 'rail-item',
     ),
   };
 }
 
 /**
- * A view id as a caller names it: the part's id, or its last segment (`scene` for `core.tab.scene`) when one part has
- * it; undefined when none does.
+ * The views a caller's name may mean: the part's id, else every part whose last segment it is (`scene` for
+ * `core.tab.scene`); one is the view, none or several an error the caller says.
  */
-export function partIdOf(name: string, ids: Iterable<string>): string | undefined {
-  let found: string | undefined;
+export function partIdsOf(name: string, ids: Iterable<string>): string[] {
+  const found: string[] = [];
   for (const id of ids) {
-    if (id === name) return id;
-    if (id.slice(id.lastIndexOf('.') + 1) === name) {
-      if (found) return undefined;
-      found = id;
-    }
+    if (id === name) return [id];
+    if (id.slice(id.lastIndexOf('.') + 1) === name) found.push(id);
   }
   return found;
 }

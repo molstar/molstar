@@ -33,15 +33,21 @@ declare module '@molstar/struct-plugin' {
   }
 }
 
-/** What the commands act on: the shell, and the viewer's own (panes, the theme). */
+/** What the commands act on: the shell, and the viewer's own (panes, the kept layout, the theme). */
 export interface ViewCommandHost {
   readonly shell: ShellModel;
-  /** A view id as the caller named it (a part id or its last segment): undefined, none. */
-  resolve(name: string): string | undefined;
+  /** The views a name may mean (a part id, or its last segment). */
+  resolve(name: string): readonly string[];
+  /** Opens a view: a pane where the person left it, any other by the shell. */
+  open(id: string, section?: string): void;
+  /** Closes a view (a pane leaves the open list). */
+  close(id: string): void;
   /** Whether a view is a stage pane (pop out, dock). */
   isPane(id: string): boolean;
   popOut(id: string): void;
   dock(id: string): void;
+  /** The default layout, the panes' kept places forgotten. */
+  resetLayout(): void;
   nextTheme(): Promise<UiTheme>;
 }
 
@@ -54,7 +60,21 @@ function unknownView(name: string): never {
 function viewCommands(host: ViewCommandHost): StructCommand[] {
   const { shell } = host;
   const t = shell.labels;
-  const view = (name: string) => host.resolve(name) ?? unknownView(name);
+  const view = (name: string) => {
+    const ids = host.resolve(name);
+    if (ids.length === 1) return ids[0];
+    if (ids.length === 0) return unknownView(name);
+    throw codedError(
+      'struct.viewer.ambiguous-view',
+      `'${name}' names several views: ${ids.join(', ')}.`,
+      undefined,
+      undefined,
+      {
+        view: name,
+        ids,
+      },
+    );
+  };
   const pane = (name: string) => {
     const id = view(name);
     if (!host.isPane(id))
@@ -72,8 +92,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       safe: true,
       async run(args) {
-        const id = view(args.view);
-        shell.show(id, args.section ? { section: args.section } : {});
+        host.open(view(args.view), args.section);
         return {};
       },
     }),
@@ -106,7 +125,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       category: Category,
       effect: 'view',
       async run(args) {
-        shell.close(view(args.pane));
+        host.close(view(args.pane));
         return {};
       },
     }),
@@ -161,7 +180,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       icon: 'list-restart',
       async run() {
-        shell.resetLayout();
+        host.resetLayout();
         return { message: t.layoutResetMessage };
       },
     },

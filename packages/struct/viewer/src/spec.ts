@@ -9,6 +9,7 @@
 // fresh value (`DefaultStructViewerSpec`).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { ViewRenderer } from '@molstar/ui/dom';
@@ -78,6 +79,19 @@ export interface ToolbarPart extends PartBase {
   readonly command?: string;
 }
 
+/**
+ * A rail item that is no view (F-SHELL-4): `corner`, the rail's last button in the shell's bottom-right corner (the
+ * command menu's, which MENU brings as `core.rail.commands`); else under the foot (the theme's place).
+ */
+export interface RailItemPart extends PartBase {
+  readonly place: 'rail-item';
+  readonly corner?: boolean;
+  /** A short text under the icon (a key: `⌘K`). */
+  readonly caption?: string;
+  run?(viewer: StructViewer, anchor: Element): void;
+  menu?(viewer: StructViewer): readonly ContextMenuItem[];
+}
+
 /** The places whose parts are sections of a view (F-SHELL-16): the slot is the place's name. */
 export type SectionPlace =
   | 'home-import'
@@ -97,7 +111,7 @@ export interface SectionPart {
 }
 
 /** One contribution to the one list of places. */
-export type PlaceContribution = RailTabPart | CardPart | StagePanePart | ToolbarPart | SectionPart;
+export type PlaceContribution = RailTabPart | CardPart | StagePanePart | ToolbarPart | RailItemPart | SectionPart;
 
 /** Ids of a place's entries in order; `'...'` every entry not named, in the places' order (at most one). */
 export type PlaceOrder = readonly string[];

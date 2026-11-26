@@ -9,7 +9,8 @@
 
 export { viewerExtension, type ViewCommandHost } from './commands.js';
 export { LayoutKeeper, type PanePlace } from './layout.js';
-export { partIdOf, type ResolvedPlaces, resolvePlaces } from './places.js';
+export { StagePanes, type StagePanesOptions } from './panes.js';
+export { partIdsOf, type ResolvedPlaces, resolvePlaces } from './places.js';
 export {
   followReducedMotion,
   type PlaybackOptions,
@@ -27,6 +28,7 @@ export {
   DefaultViewerLayout,
   type PlaceContribution,
   type PlaceOrder,
+  type RailItemPart,
   type RailTabPart,
   type SectionPart,
   type SectionPlace,
