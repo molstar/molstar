@@ -24,7 +24,22 @@ export const SelectionGenerated: readonly GeneratedPrefix[] = [
 ];
 
 export const SelectionGroups: readonly CommandGroup[] = [
-  { id: 'select', title: 'Select' },
+  // the mode, set once for the group: whichever of its commands runs takes it (`@molstar/ui` commands §2.3)
+  {
+    id: 'select',
+    title: 'Select',
+    shared: {
+      name: 'op',
+      title: 'Mode',
+      options: [
+        ['set', 'Replace'],
+        ['add', 'Add'],
+        ['remove', 'Subtract'],
+        ['intersect', 'Intersect'],
+      ],
+      default: 'set',
+    },
+  },
   { id: 'select.by-chain', title: 'By chain', parent: 'select' },
   { id: 'select.by-entity', title: 'By entity', parent: 'select' },
 ];
@@ -71,8 +86,9 @@ export function selectionGenerated(ctx: StructFeatureContext): GeneratedCommands
     group,
     effect: 'view',
     safe: true,
-    async run(_args, _ctx, signal) {
-      const r = await ctx.commands.run('selection.set', { target }, { signal });
+    async run(args, _ctx, signal) {
+      const op = (args as { op?: 'set' | 'add' | 'remove' | 'intersect' }).op;
+      const r = await ctx.commands.run('selection.set', { target, ...(op ? { op } : {}) }, { signal });
       if (r.ok) return r.result;
       // its failure as its own: the specific code where `selection.set` gave one
       throw r.detail?.code

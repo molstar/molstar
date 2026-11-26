@@ -533,10 +533,14 @@ The command menu's model, DOM-free; `@molstar/ui`'s `CommandMenu` draws it (`src
   the main entry, so a host that draws no menu carries none of it). The first one installs the formats port
   (`menuFormats`: `target` built in, read by the target reader: live words, named selections, the composed keywords by
   fuzzy match, two addresses to fill on an empty field; a text the reader refuses, a broken query with its position, is
-  `invalid` on its field for `run` and the sentence alike; then each part's `menu.formats`) and the shown groups
-  (`MenuGroups`, a lazy contribution after every part's own: a group only while it holds `groupMin` commands at any
-  depth, 3, the viewer's `menu.groupMin`, 0 all; made again on the next read after the commands change; a smaller
-  group's commands browse as ungrouped ones; a group with a shared argument always stays). Each menu holds its
+  `invalid` on its field for `run` and the sentence alike; a query's language is its second control, shown only while
+  the text reads as a query (EC-5), its value the qualified text; a keyword, address or query that selects nothing is
+  `notFound` (`not-found` for a host, a warning in the sentence) naming where it looked; a query's completion is
+  explained (its language, what it selects, where); a target in two structures or more lists one row per structure,
+  `@<ref>: <target>`, named as the scene's rows name them ("1CBS", "1CBS (2)"); then each part's `menu.formats`) and the
+  shown groups (`MenuGroups`, a lazy contribution after every part's own: a group only while it holds `groupMin`
+  commands at any depth, 3, the viewer's `menu.groupMin`, 0 all; made again on the next read after the commands change;
+  a smaller group's commands browse as ungrouped ones; a group with a shared argument always stays). Each menu holds its
   `groupMin` until `dispose`, the latest still held applying. Its prefixes: the parts' `menu.prefixes(ctx)` then the
   host's, a char once (a later one `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out), read
   again when a lazy part loads; a command's own form by id, opaque (the viewer's view), found only while its command is
@@ -561,7 +565,9 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
 - **The selection's**: `selection.set.chain.<auth id>` and `selection.set.entity.<id>` for the current structures, in
   Select › By chain, By entity; each runs `selection.set` with an expression of its chain or entity (an id a text would
   misread, `AA` or `1`, selects what it names), `view` and `safe` as `selection.set`; made again when the ids or the
-  entities' descriptions change. They enter the conformance suite as any command.
+  entities' descriptions change. They enter the conformance suite as any command. The Select group carries the mode as
+  its shared argument (`op`: Replace, Add, Subtract, Intersect; `@molstar/ui` commands §2.3): `selection.set` sits in
+  it, and a generated command passes the mode it is given to `selection.set`.
 
 ### Links
 
@@ -656,9 +662,12 @@ is an address form: `all`, `selection` (the live selection, read at run time), `
 
 - **The target reader** (`plugin.targets`, `src/selection/reader.ts`) is the core's: every composition has it. Text is
   read in order: `selection`, `focus`, `all`; `@<node>`; a keyword (any case and number, `Ligands`) or an address; a
-  named selection's name; `(`… MolScript; else a query in the default language. Why that order: words people type first,
-  a query last, so a keyword never needs quoting. A name that also reads as a keyword or an address is
-  `struct.target.ambiguous` with both readings (`data.readings`), never silently shadowed.
+  named selection's name; `(`… MolScript; else a query in the default language. Two qualified forms come first:
+  `<language>: <query>` (a composed language, `vmd: resname REA`) and `@<structure>: <target>` (the target in that
+  structure only, `structures: [ref]`); `print` writes both, so what it prints reads back (the menu's language control,
+  a completion row per structure). Why that order: words people type first, a query last, so a keyword never needs
+  quoting. A name that also reads as a keyword or an address is `struct.target.ambiguous` with both readings
+  (`data.readings`), never silently shadowed.
 - **An address is never a query's word**: a chain before a space or an atom is capitals and digits (`B 50`, `A.CA`), a
   chain alone one capital (`A`); the query languages' words (`resi`, `resid`, `id`, `index`, `b`, `q`, `name`, …) and
   names like `HOH`, `REA`, `CA`, `1CBS` read as queries.
@@ -1239,16 +1248,16 @@ Every command is desired state (EC-9: the same call twice is `changed: false`) a
 catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.structure.*`, `struct.representation.*` and
 `struct.view.*` rows).
 
-| Feature          | Commands                                                                                                                                                     | Effect        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| `data`           | (the formats' engine entries; loads are the loading area's)                                                                                                  |               |
-| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`                                                              | commit / read |
-| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties` | commit        |
-| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                      | commit / read |
-| `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                             | commit        |
-| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                          | view / read   |
-| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                       | commit / view |
-| `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output        |
+| Feature          | Commands                                                                                                                                                                                                                                                   | Effect        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `data`           | (the formats' engine entries; loads are the loading area's)                                                                                                                                                                                                |               |
+| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`                                                                                                                                                            | commit / read |
+| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties`                                                                                               | commit        |
+| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                                                                                                                    | commit / read |
+| `representation` | `representation.set` (its `params` the type's own, a group made again for another type: v5's every param), `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`; `color-by` (its `params` the theme's own, likewise) | commit        |
+| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                                                                                                                        | view / read   |
+| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                                                                                                                     | commit / view |
+| `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                                                                                                               | output        |
 
 - Camera moves need a view (`when`); `camera.set`, `camera.snapshot` and `camera.frame` work on the pending camera
   headless (plugin › Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone:

@@ -55,6 +55,15 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
   const { engine } = ctx;
   const scene = () => ctx.models.scene;
 
+  /** A representation type's params over the first current structure (v5's form); none without one. */
+  const typeParams = (type: string) => {
+    const registry = engine.representation.structure.registry;
+    const ref = scene().current.value[0];
+    const data = ref ? scene().structureData(ref) : undefined;
+    if (!data || !registry.has(type)) return undefined;
+    return PD.Group(registry.get(type).getParams(engine.representation.structure.themes, data));
+  };
+
   const set: StructCommand<{ target: TargetInput; type: string; params?: object }> = {
     id: 'representation.set',
     needs: ['loaded-structure'],
@@ -62,11 +71,13 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     category: 'Representation',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({
+    // the type's own params as a group (v5's, every one; in the menu's Options fold), made again for another type
+    params: (_c, values) => ({
       target: PD.Value<TargetInput>(''),
       type: PD.Text('cartoon'),
-      params: optional(PD.Value<object>({})),
+      params: optional(typeParams(typeof values?.type === 'string' ? values.type : 'cartoon') ?? PD.Value<object>({})),
     }),
+    reshapes: ['type'],
     async run(args) {
       if (!engine.representation.structure.registry.has(args.type)) {
         throw codedError('struct.representation.unknown-type', `No representation type '${args.type}'`);

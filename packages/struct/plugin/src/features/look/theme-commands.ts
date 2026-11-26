@@ -41,6 +41,15 @@ export function themeCommands(
   const { engine } = ctx;
   const cells = () => engine.state.data.cells;
 
+  /** A color theme's params over the first current structure (v5's form); none without one or for an unknown theme. */
+  const themeParams = (theme: string) => {
+    const registry = engine.representation.structure.themes.colorThemeRegistry;
+    const ref = ctx.models.scene.current.value[0];
+    const structure = ref ? ctx.models.scene.structureData(ref) : undefined;
+    if (!structure || !registry.has(theme)) return undefined;
+    return PD.Group(registry.get(theme).getParams({ structure }));
+  };
+
   /** Colors the target's representations by `theme` where it applies; the count of structures it skipped. */
   const colorBy = async (target: TargetInput, theme: string, params?: object) => {
     const provider = await themes.ensure(theme);
@@ -99,11 +108,15 @@ export function themeCommands(
     title: 'Color by',
     category: 'Representation',
     effect: 'commit',
-    params: () => ({
+    // the theme's own params as a group (v5's, every one; in the menu's Options fold), made again for another theme
+    params: (_c, values) => ({
       target: PD.Value<TargetInput>(''),
       theme: PD.Text('chain-id'),
-      params: optional(PD.Value<object>({})),
+      params: optional(
+        themeParams(typeof values?.theme === 'string' ? values.theme : 'chain-id') ?? PD.Value<object>({}),
+      ),
     }),
+    reshapes: ['theme'],
     run: (args) => colorBy(args.target, args.theme, args.params),
   };
 

@@ -164,6 +164,8 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     needs: ['loaded-structure'],
     title: 'Select',
     category: 'Selection',
+    // in the Select group: its shared mode is this `op` (commands › Menu)
+    group: 'select',
     effect: 'view',
     safe: true,
     params: () => ({
