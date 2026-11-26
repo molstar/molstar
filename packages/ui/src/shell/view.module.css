@@ -367,18 +367,19 @@
 
 /* A row's actions show on its hover or keyboard focus (styles §8.5): idle, a list reads as its things. They keep their
    place (opacity only), so nothing moves when they show. A control that says a state of the row (an eye showing it is
-   hidden) carries `data-row-state` and always shows, as does one whose menu is open; without hover (touch) all show. */
+   hidden) carries `data-row-state` and always shows, as does one whose menu is open, and the picked row's; the hover
+   reveal is a fine pointer's only: without hover or with a coarse pointer (touch) all show. */
 .rowTrailing :is(button, [role="button"]):not([data-row-state]) {
   opacity: 0;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
 
-  .row:is(:hover, :focus-within) &,
+  .row:is(:hover, :focus-within, [aria-selected="true"]) &,
   &[aria-expanded="true"],
   &:focus-visible {
     opacity: 1;
   }
 
-  @media (hover: none) {
+  @media (hover: none), (pointer: coarse) {
     opacity: 1;
   }
 }
