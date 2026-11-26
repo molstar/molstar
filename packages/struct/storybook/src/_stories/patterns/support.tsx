@@ -104,7 +104,7 @@ export const rowMenu = (): ContextMenuItem[] => [
 ];
 
 const column =
-  'display: grid; gap: var(--msui-space-2); align-content: start; padding: var(--msui-space-4); background: var(--msui-bg); color: var(--msui-text);';
+  'display: grid; gap: var(--msui-space-2); align-content: start; min-width: 0; padding: var(--msui-space-4); background: var(--msui-bg); color: var(--msui-text);';
 const heading =
   'margin: 0; font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); font-weight: var(--msui-weight-strong); color: var(--msui-text-muted);';
 const stage = 'display: flex; flex-wrap: wrap; gap: var(--msui-space-4); align-items: start;';
@@ -127,8 +127,9 @@ export function Place(props: { label: string; children: Child }) {
  */
 export function Page(props: { rules: readonly string[]; children: () => Child }) {
   return (
-    <div style="display: grid; align-content: start;">
-      <div style="display: flex; flex-wrap: wrap;">
+    // a pattern page draws docked panels at their sizes: a frame the layout check measures at its width
+    <div data-layout-frame="" style="display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;">
+      <div style="display: flex; flex-wrap: wrap; min-width: 0;">
         {(['light', 'dark'] as const).map((theme) => (
           <section data-msui-theme={theme} data-pattern-theme={theme} style={column} aria-label={`In ${theme}`}>
             <h2 style={heading}>{theme === 'light' ? 'Light' : 'Dark'}</h2>

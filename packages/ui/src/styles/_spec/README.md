@@ -47,6 +47,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - A row is 24px; a form row is a list row; a control is a unit shorter (20px) and centered in its row, so stacked
   controls keep a gap and their text sits where a row's text does; a header is 32px; an icon 16px. Why: a list beside a
   form lines up row by row.
+- **A press target is a line of text at least** (16px both ways: a fold's label, a switch, a legend's title, a dot); a
+  control's box is 20px. Why: a smaller target is missed, more so by a finger.
 
 ### 4.1 Icon sizing
 
@@ -140,8 +142,24 @@ Things that belong together visually share a column; each column is a token, so 
   without a slider").
 - **Reordering** (`components/reorder`, `reorderRows`): the list it drives gets `.msui-reorder`, and the foundations
   draw its marks: the row moved at half opacity, a 2px accent line on the text column where it would land; the handle is
-  the caller's (a grip in the icon slot, marked `data-grip`, or the row's picture). Why: every reorderable list looks
-  the same, and no view styles the gesture's marks again.
+  the caller's (a grip, marked `data-grip`, or the row's picture). A grip is `ReorderGrip` (`reorder-grip.ts`): a button
+  in the row's trailing actions, its ArrowUp and ArrowDown moving the row a place (its `aria-keyshortcuts`), the focus
+  kept on the moved row's grip and where it went said ("2 of 3") by the lists' one polite live region, made with the
+  first grip. A list that can be reordered is dragged: arrows are the keyboard's path, never buttons as the only
+  control. Why: every reorderable list looks and moves the same, and no view styles the gesture's marks again.
+- **Forms of one section share columns** (`FormGroup`, params-form): several `ParamsForm`s in one section are subgrids
+  of one pair of columns, so one label column fits them all and the values start on one column; a section of the group
+  with its own rows (`FormGroupSection`, named) keeps its forms on those columns. Why: a card's look groups each with
+  its own label column put their values on different columns.
+- **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
+  widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
+  `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);
+  a strip that does not fit wraps to lines on the same columns, the last one left on them, never stretched or one choice
+  centred alone. 7 or more choices, or a name longer than two words, is a `Select`. Why: a flex row that wrapped left
+  "Plane" alone in the middle of a second line, and shares by content made segments of every width (the author: "a
+  wrapped strip looks broken"). `Segmented` is one line (`grid-auto-flow: column`) and wraps (`data-wrap`, the grid
+  above) only when its measured line is past its width: a strip whose width is its content's (in a flex row, a corner)
+  has no width for `auto-fit` to fill, and collapsed to one choice a line.
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
   own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one
@@ -264,16 +282,16 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   `ViewError`, `ViewHeading`) pads `--msui-inner` inside the body's padding; any other block (a strip under its caption,
   a caption, a plot, a preview), in a body or a section's well, takes `.msui-block`, which pads the same; a strip
   (`Segmented`, `Swatches`: `data-strip` on its root) that is a direct child of a `ViewStack` or a section's body gets
-  it from the container, so a section's strips, forms and footer share one left edge. A strip that does not fit wraps to
-  a second row (`Segmented`), never overflows. A view never pads its own content again. **A slot that takes another's
-  content** (a section's body, a popover, the command menu's own form) pads as the view does, never zero, so a form or a
-  row lands on the column and a `.msui-block` with it; a block that pads nothing (a bare strip) is the one mistake left,
-  and it shows as a block left of the column. Why: the container owns the column; a slot that leaves it to its content
-  puts the content on its edge. A field at either end of a `ViewToolbar` (a search) is the exception: it pads its own
-  text, so its box sits at the block edge, in line with the sections' wells, and its text still lands on the column; so
-  does a labelled button at its start (its icon on the column, over the rows' icons). It is the toolbar's direct child,
-  never wrapped (the toolbar stretches it): a wrapper hides it from the rule and puts its box on the column, its text a
-  step right of it.
+  it from the container, so a section's strips, forms and footer share one left edge. A strip that does not fit wraps as
+  an even grid (§5, strips that wrap), never overflows. A view never pads its own content again. **A slot that takes
+  another's content** (a section's body, a popover, the command menu's own form) pads as the view does, never zero, so a
+  form or a row lands on the column and a `.msui-block` with it; a block that pads nothing (a bare strip) is the one
+  mistake left, and it shows as a block left of the column. Why: the container owns the column; a slot that leaves it to
+  its content puts the content on its edge. A field at either end of a `ViewToolbar` (a search) is the exception: it
+  pads its own text, so its box sits at the block edge, in line with the sections' wells, and its text still lands on
+  the column; so does a labelled button at its start (its icon on the column, over the rows' icons). It is the toolbar's
+  direct child, never wrapped (the toolbar stretches it): a wrapper hides it from the rule and puts its box on the
+  column, its text a step right of it.
 - **Trailing controls end on one column**, a unit inside the text column's mirror (18 from the right edge): where a
   field's chevron ends (the view's padding, the form's `--msui-inner`, the unit a field keeps after its chevron: 6 + 8 +
   4). The header pads its end by the same 14 and a sm icon button's 12 icon sits 4 inside it; an `Expandable`'s chevron:

@@ -536,7 +536,7 @@ describe('Scene', () => {
     await settle();
     expect(plugin.models.focus.current.value?.options.surroundings).toBe(9);
     // the surroundings' drawing: on with its params; off said, Turn on through the generic behavior command
-    const surroundings = () => inspector().querySelector<HTMLElement>('[data-focus-surroundings]')!;
+    const surroundings = () => inspector().querySelector<HTMLElement>('section[aria-label="Surroundings"]')!;
     // the switch is the section's first row, on or off
     const first = () => surroundings().querySelector<HTMLElement>('[role="listitem"], .msui-row')!;
     expect(first().textContent).toContain('drawn');

@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- The layout check's fixture (columns, fail): a form 300 px wide with its labels over its values, as a subgrid laid out alone stacks them (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 300px; margin: 16px; background: #eee; }
+button { height: 24px; font: inherit; }
+.msui-params-params-form-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+</style></head><body>
+<div class="panel"><section><div><button class="msui-expandable-header" style="display: flex; width: 100%; padding: 0 8px; border: 0; background: none"><span class="msui-expandable-title">Lighting</span></button></div><div class="msui-expandable-body"><div class="msui-params-params-form-form" style="padding: 0 8px"><div class="msui-params-params-form-row"><span class="msui-params-params-form-label">Ambient</span><span class="msui-params-params-form-control">value</span></div><div class="msui-params-params-form-row"><span class="msui-params-params-form-label">Exposure</span><span class="msui-params-params-form-control">value</span></div></div></div></section></div>
+</body></html>

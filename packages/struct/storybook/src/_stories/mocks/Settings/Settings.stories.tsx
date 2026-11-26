@@ -53,7 +53,8 @@ function story(options: StoryOptions, notes: readonly string[]) {
       />
     );
     return (
-      <MockFrame plugin={m.plugin} height="780px" notes={notes}>
+      // narrow: the two docked views side by side need their 480 px, whatever the page's width
+      <MockFrame plugin={m.plugin} height="780px" width={options.narrow ? '560px' : undefined} notes={notes}>
         {options.narrow ? (
           <>
             <Stage mock={m} controls={false} />

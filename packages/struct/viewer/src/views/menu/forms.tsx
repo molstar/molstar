@@ -7,7 +7,7 @@
  */
 
 // The commands' own forms the viewer brings (viewer › Command menu › Own forms): Show as with its type strip; Color by
-// and the palette as painted tiles (`views/looks/`). Each draws its field's choices (the sentence lists none for it
+// and the palette as painted tiles, a style layer with the layers applied (`views/looks/`). Each draws its field's choices (the sentence lists none for it
 // while it is active) and writes through the invocation, so the run, the preview and `check` see it; every other param
 // of the type or the theme (v5's, all of them) stays in the Options fold.
 
@@ -15,7 +15,7 @@ import { derive } from '@molstar/core/reactive';
 import type { CommandFormView, CommandViewProps } from '@molstar/ui/components/command-menu/types';
 import { type ChoiceColumns, Choices } from '@molstar/ui/components/choices/choices';
 import type { IconName } from '@molstar/ui/components/icon/icon';
-import { ColorByForm, PaletteForm } from '../looks/forms.js';
+import { AddLayerForm, ColorByForm, PaletteForm } from '../looks/forms.js';
 
 /** The strip's columns: two when narrow, four from 360 px (the menu's narrow width). */
 export const FormColumns: ChoiceColumns = [
@@ -58,5 +58,6 @@ export function DefaultMenuForms(): Record<string, CommandFormView> {
     'representation.set': ShowAsForm,
     'representation.color-by': ColorByForm,
     'representation.set-palette': PaletteForm,
+    'representation.add-layer': AddLayerForm,
   };
 }

@@ -4,6 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain script beside the package (its own CLI), no types
 import { lintFiles, lintSource } from '../../_lint/visual-language.mjs';
@@ -52,5 +54,20 @@ describe('the visual-language lint', () => {
     expect(rules('// visual-language-ignore: a data color\n<span style="background: #5fae8b">')).toEqual([]);
     // a .ts file's angle brackets are generics, not JSX
     expect(rules('const m = new Map<button, x>();', 'x.ts')).toEqual([]);
+  });
+});
+
+describe('the layout rules agree between the specs', () => {
+  const read = (rel: string) =>
+    fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8').replace(/\s+/g, ' ');
+  const viewer = read('../../_spec/README.md');
+  const styles = read('../../../../ui/src/styles/_spec/README.md');
+
+  it('one switch to a Select, in the same words (viewer › Layout L3, styles §5)', () => {
+    const rule = '7 or more choices, or a name longer than two words, is a `Select`';
+    expect(viewer).toContain(rule);
+    expect(styles).toContain(rule);
+    // no other count or phrasing left
+    for (const text of [viewer, styles]) expect(text).not.toMatch(/past seven|two-word names|names past two words/);
   });
 });

@@ -22,6 +22,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `ports.ts`         | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                   |
 | `theme.ts`         | the UI theme, the viewer's CSS (Themes)                                                                                            |
 | `_lint/`           | the visual language's lint-able subset (Visual language › Lint)                                                                    |
+| `_layout/`         | the layout check in Chrome over the stories, its fixtures (Visual language › Layout)                                               |
 
 ## Names
 
@@ -376,8 +377,9 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
   each component of its structures, one group, one step), Expand to (residue, chain, entity, structure), Around (3, 5, 8
   Å). Why in a menu: the body stays the actions. v5's Set/Add/Remove/Intersect by query and its residue-list helper are
   the command menu's Select group (its shared mode, a query or an address list in the target field).
-- **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Select on the canvas**
-  (`selection.set-mode`), Select "Click atoms or residues, or type a target (⌘K)." with the menu.
+- **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Switch to Select**
+  (`selection.set-mode`; named for what happens next, Visual language › Words), Select "Click atoms or residues, or type
+  a target (⌘K)." with the menu.
 - **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
   own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
   composed: "… is not part of this viewer"):
@@ -401,15 +403,17 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
     shown as the type).
   - **Measure and label**: the parts picked (the selection's additions, in the order added, F-SEL-12) as rows, each its
-    words (structure and address), up, down (`selection.move-addition { index, to }`) and Remove
-    (`selection.remove-addition`: out of the picks only, the selection unchanged), the last ones the kind picked
-    measures (its count, as the engine takes them) marked "measured"; the kinds (Distance, Angle, Dihedral, Label,
-    Orientation, Plane), always selectable, the one picked saying why it cannot be added yet in a line ("An angle needs
-    3, 1 picked", EC-90: not greyed, since the canvas tool takes any kind with none picked); the kind follows the count;
-    a part is a point at its center (a residue pick measures as v5 does: `measurement.add` takes any part). **Measure on
-    the canvas** (`tool.set`, at the kind) is a button in the body, primary while Add is greyed (the next step); Add
-    `measurement.add { kind }`; the options (distance unit, text color: each change one `measurement.set-options`); the
-    measurements made (the scene's) with Remove.
+    words (structure and address), its grip (drag, or the arrows on it: `selection.move-addition { index, to }`; Visual
+    language › Reordering) and Remove (`selection.remove-addition`: out of the picks only, the selection unchanged), the
+    last ones the kind picked measures (its count, as the engine takes them) marked "measured"; the kinds (Distance,
+    Angle, Dihedral, Label, Orientation, Plane), always selectable, the one picked saying why it cannot be added yet in
+    a line ("An angle needs 3, 1 picked", EC-90: not greyed, since the canvas tool takes any kind with none picked); the
+    kind follows the count; a part is a point at its center (a residue pick measures as v5 does: `measurement.add` takes
+    any part). The measure tool's button (`tool.set`, at the kind) is in the body, named for what happens next ("Pick 2
+    atoms or parts" with nothing picked, "Pick 1 more atom" while the kind needs more, "part" once a pick is more than
+    one atom, else "Pick atoms or parts to measure"; its tooltip: the clicks on the structure pick atoms, Esc stops),
+    primary while Add is greyed (the next step); Add `measurement.add { kind }`; the options (distance unit, text color:
+    each change one `measurement.set-options`); the measurements made (the scene's) with Remove.
   - **Clipping**: Clip to it (`clipping.add` of the selection) or Keep it whole in the newest cut
     (`clipping.keep-whole`; none: "Add a cut first"); the cuts (`clipping.list`) with Remove.
   - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), C-alpha trace or all atoms
@@ -465,7 +469,9 @@ empty), Hide legends or Show legends (`view.legends`), Screenshot (the export ca
   and description in ui's row, the mode as the group's toggle in the menu's head; a pure row's rest previews it on the
   canvas, and the stage's corner says "Preview: <title>" while it shows. Styles: Color by, Color, the palette, a style
   layer, Wiggle (v5's Dynamics, Uncertainty, Clear), the quick styles' rows (Default, Illustrative, Stylized). Save look
-  as preset is `preset.save-current`'s sentence.
+  as preset is `preset.save-current`'s sentence. A style layer (`representation.add-layer`) lists the layers the current
+  structures already have under its sentence, as ui's layer list (`views/looks/layer-list.ts`, `StructLayerList`: the
+  Selection panel's model too; edited in place, dragged, removed, cleared through the four layer commands).
 - **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
   first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
   last; each tile painted from `themes.preview` (16 colors of its strip as a gradient; a placeholder until painted, or
@@ -545,6 +551,55 @@ left out; comments not read): no `<input>`, `<select>`, `<textarea>`, `<button>`
 `margin*`, `font*`, `color`, in any form (a string or a template over lines, `style={{ … }}`, `el.style.*`, `cssText`,
 `setProperty`); no `--msui-accent`; no hex, `rgb()` or `hsl()` in an inline style. A line opts out with
 `// visual-language-ignore: <why>` on the line before (a data color). Run by a quick test and by `pnpm lint`.
+
+### Words
+
+A button names what happens next, in the person's words, never where it happens ("Pick 2 atoms or parts", "Pick 1 more
+atom", "Switch to Select"; never "Measure on the canvas"); a tool that takes the next clicks says in its tooltip how it
+stops. Why: the place is not the action (the author: "i don't know what 'measure on the canvas' is supposed to mean").
+
+### Reordering
+
+A list that can be reordered is dragged: `@molstar/ui`'s `reorderRows` on the list and a `ReorderGrip` on each row
+(`components/reorder`), its arrows the keyboard's path, never arrow buttons as the only control (the layers, Measure's
+picks). Why: one gesture for every ordered list (the author: "should obviously get drag and drop reorder").
+
+### Layout
+
+Measured in Chrome, not in jsdom (which lays nothing out): `node packages/struct/viewer/_layout/check.mjs` builds the
+Storybook (or takes `--storybook <dir>`), serves it on 127.0.0.1 (any other origin refused, compared exactly; no service
+worker, no WebSocket), opens every `struct-viewer-*` story (not the `*-do-dont` pages, which draw breaks on purpose) at
+1280 and 390 px, light and dark, and right to left at 1280 light, and measures it (`analyze.mjs`): as it opens, with
+each fold opened in turn (every one: no cap, a page bounded by its time), with each kind of menu or popover its triggers
+open (`aria-haspopup`, one trigger of a kind), and with its hover-only parts' hover forced; `aria-hidden` and `inert`
+content is drawn, so measured. A story over the real plugin is laid out when its own settle resolves
+(`__molstarStorySettle`: the plugin's settle and the frames after, again while a round ran a command), a mock when its
+DOM is still; the fonts are awaited again after a fold, a popover or a resize. It exits 1 naming the story, width,
+theme, direction, rule and element, or when no story matches. A story's harness (`data-mock` banner, notes, controls;
+the commands-run strip) is not measured. Only a frame marked `data-layout-frame` (a desktop mock, an embedded host, a
+phone held sideways: its px width inline) widens the page, and such pages are listed at the end; a declared width alone
+never hides an overflow. The browser, the server and a Storybook it built go when it ends, however it ends (a throw,
+SIGINT, SIGTERM). Its fixtures (`fixtures/<rule>.fail[.<case>].html` caught, `<rule>.pass[.<case>].html` clean) run
+first. The rules:
+
+- **L1 one inset** (`inset`): a section's parts start on its header's text column; a block ending on the trailing column
+  (a footer's actions) may start past it, never before.
+- **L2 shared columns** (`columns`): a section's labelled rows on one value column (a form's subgrid, or several forms
+  in a `FormGroup`), and so are the forms of one stack outside a fold (an inspector's: the focus's options and its
+  surroundings, a structure's source); a narrow form, its labels over its values, is its own.
+- **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
+  wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
+  or a name longer than two words, is a `Select`.
+- **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`): a control's own label never cut;
+  variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; no text past its box.
+- **L5 nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest surface or
+  clipping box; no panel, card, menu or overlay scrolls sideways (a table or code in text, a sequence (`data-scroll-x`)
+  may).
+- **L6 no overlap** of siblings in a row (`overlap`).
+- **L7 targets** (`small-target`): a press target at least a line of text (16 px) either way.
+
+Why: the author's looks at the Selection panel ("broken UI on all (paddings, overflows, ...)"); every lane's jsdom tests
+had passed.
 
 ## The app
 

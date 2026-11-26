@@ -34,7 +34,7 @@ export function mock(content: () => Child): HTMLElement {
 }
 
 const strip =
-  'display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted);';
+  'display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted); min-width: 0; overflow-wrap: anywhere;';
 
 /** The commands a mock ran, newest last: id, args and the result's class. */
 export function RanStrip(props: { plugin: FakeStructPlugin }) {
@@ -89,6 +89,8 @@ export function ReferenceBanner() {
 export function MockFrame(props: {
   plugin?: FakeStructPlugin;
   width?: string;
+  /** The least width the mock's layout is drawn for (a desktop page): a page narrower scrolls, its frame stays. */
+  minWidth?: string;
   height?: string;
   notes?: readonly string[];
   children: Child;
@@ -97,7 +99,9 @@ export function MockFrame(props: {
     <div style="display: grid; align-content: start;">
       <ReferenceBanner />
       <div
-        style={`width: ${props.width ?? '100%'}; height: ${props.height ?? '640px'}; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);`}
+        // a frame of a given size is the layout check's to measure at that size (viewer › Visual language › Layout)
+        data-layout-frame={/px$/.test(props.minWidth ?? props.width ?? '') ? '' : undefined}
+        style={`width: ${props.width ?? '100%'};${props.minWidth ? ` min-width: ${props.minWidth};` : ''} height: ${props.height ?? '640px'}; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);`}
       >
         {props.children}
       </div>

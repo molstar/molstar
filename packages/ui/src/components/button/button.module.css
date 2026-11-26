@@ -96,6 +96,8 @@
 }
 
 .iconOnly {
+  /* Square, and never squeezed by a crowded row (a toolbar, a playback bar): its target stays (styles §4). */
+  flex: none;
   width: max(var(--msui-button-height), var(--msui-touch-target, 0px));
   padding: 0;
 }

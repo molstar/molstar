@@ -27,6 +27,7 @@ export const classes = {
   'foldHeader': 'msui-params-params-form-foldHeader',
   'form': 'msui-params-params-form-form',
   'formNote': 'msui-params-params-form-formNote',
+  'group': 'msui-params-params-form-group',
   'input': 'msui-params-params-form-input',
   'item': 'msui-params-params-form-item',
   'itemAction': 'msui-params-params-form-itemAction',
@@ -41,6 +42,7 @@ export const classes = {
   'numeric': 'msui-params-params-form-numeric',
   'page': 'msui-params-params-form-page',
   'pageTitle': 'msui-params-params-form-pageTitle',
+  'part': 'msui-params-params-form-part',
   'presets': 'msui-params-params-form-presets',
   'range': 'msui-params-params-form-range',
   'row': 'msui-params-params-form-row',
@@ -61,6 +63,35 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   display: grid;
   container-type: inline-size;
+}
+
+.msui-params-params-form-group {
+  column-gap: var(--msui-space-3);
+  row-gap: var(--msui-space-1);
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  min-width: 0;
+  display: grid;
+  container-type: inline-size;
+
+  & > * {
+    grid-column: 1 / -1;
+  }
+
+  & > .msui-params-params-form-form, & > .msui-params-params-form-part > .msui-params-params-form-form {
+    grid-template-columns: subgrid;
+    container-type: normal;
+  }
+
+  & > .msui-params-params-form-part {
+    grid-template-columns: subgrid;
+    row-gap: var(--msui-space-1);
+    min-width: 0;
+    display: grid;
+
+    & > * {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 .msui-params-params-form-field, .msui-params-params-form-fields, .msui-params-params-form-fold, .msui-params-params-form-item, .msui-params-params-form-row {

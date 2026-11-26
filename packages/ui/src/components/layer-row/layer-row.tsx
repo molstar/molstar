@@ -18,6 +18,7 @@ import { frameInput, setValue } from '../params/number-input.js';
 import { classes as formClasses } from '../params/_generated/params-form.module.css.js';
 import { Popover } from '../popover/popover.js';
 import { reorderRows } from '../reorder/drag-to-reorder.js';
+import { ReorderGrip } from '../reorder/reorder-grip.js';
 import { ColorTile } from '../swatches/swatches.js';
 import { ViewRow } from '../../shell/view-frame.js';
 import { classes } from './_generated/layer-row.module.css.js';
@@ -137,15 +138,6 @@ export function LayerRow(props: { model: LayerListModel; layer: string }) {
       <Icon name={(KindIcons[item.value.kind] ?? 'paintbrush') as IconName} />
     ),
   );
-  const moveKey = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault();
-    const grip = e.currentTarget as HTMLElement;
-    const list = grip.closest<HTMLElement>('[data-layers]');
-    if (!model.moveBy(ref, e.key === 'ArrowUp' ? -1 : 1)) return;
-    // the row is moved in the list: the focus goes back to its grip
-    queueMicrotask(() => list?.querySelector<HTMLElement>(`[data-id="${CSS.escape(ref)}"] [data-grip]`)?.focus());
-  };
   return (
     <ViewRow
       data-id={ref}
@@ -176,16 +168,10 @@ export function LayerRow(props: { model: LayerListModel; layer: string }) {
               />
             )}
           </Show>
-          <button
-            type="button"
-            class={classes.grip}
-            data-grip=""
-            data-tip="Drag to reorder, or press the up and down arrows"
-            aria-label={derive(item, (i) => `Move ${i.where}`)}
-            onKeyDown={moveKey}
-          >
-            <Icon name="grip-vertical" />
-          </button>
+          <ReorderGrip
+            label={derive(item, (i) => `Move ${i.where}`)}
+            onStep={(delta) => model.moveBy(ref, delta) && ref}
+          />
           <Button variant="ghost" size="xs" icon={<Icon name="x" />} title="Remove" onClick={() => model.remove(ref)} />
           <Show when={open}>
             {(anchor) =>

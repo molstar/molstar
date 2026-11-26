@@ -74,9 +74,6 @@ export const ViewerCss = `@layer msui.components {
     color: var(--msui-text);
     box-shadow: var(--msui-shadow-float);
   }
-  [${ViewerRoot}] [data-canvas-form-title] {
-    color: var(--msui-text-muted);
-  }
 }`;
 
 let defined = false;

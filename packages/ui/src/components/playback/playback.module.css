@@ -228,7 +228,8 @@
   margin-inline-start: var(--msui-space-1);
 }
 
-/* Few steps: a dot each, the current one filled; a hit area a control tall around each small dot. */
+/* Few steps: a dot each, the current one filled; a hit area a control tall and an icon wide around each small dot
+   (a press target a line of text at least, styles §4). */
 .dots {
   display: flex;
   align-items: center;
@@ -238,7 +239,7 @@
 .dot {
   display: grid;
   place-items: center;
-  width: var(--msui-space-3);
+  width: var(--msui-icon);
   height: var(--msui-control-height);
   padding: 0;
   border: 0;

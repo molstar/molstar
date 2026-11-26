@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- The layout check's fixture (strip-uneven, pass): ui's real Segmented CSS where the strip's width is its container's to give (a flex row, an absolutely placed corner, a grid cell aligned to its start): one line of even segments, never one segment a line (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/ui-css/styles/foundations.css">
+<link rel="stylesheet" href="/ui-css/components/segmented/_generated/segmented.module.css.ts">
+<style>
+body { margin: 0; font: 13px/20px sans-serif; }
+button { font: inherit; border: 0; }
+</style></head><body>
+<div id="row" style="display: flex; gap: 8px; width: 360px; margin: 16px"><span>Mode</span>
+<div class="msui-segmented-segmented" data-size="md" data-strip=""><div class="msui-segmented-well" role="radiogroup" aria-label="Mode"><button class="msui-segmented-segment" role="radio" aria-checked="true"><span class="msui-segmented-content">Cartoon</span></button><button class="msui-segmented-segment" role="radio"><span class="msui-segmented-content">Ball</span></button><button class="msui-segmented-segment" role="radio"><span class="msui-segmented-content">Surface</span></button></div></div></div>
+<div style="position: relative; width: 360px; height: 60px; margin: 16px"><div style="position: absolute; top: 0; left: 0">
+<div class="msui-segmented-segmented" data-size="md" data-strip=""><div class="msui-segmented-well" role="radiogroup" aria-label="Corner"><button class="msui-segmented-segment" role="radio" aria-checked="true"><span class="msui-segmented-content">Cartoon</span></button><button class="msui-segmented-segment" role="radio"><span class="msui-segmented-content">Ball</span></button><button class="msui-segmented-segment" role="radio"><span class="msui-segmented-content">Surface</span></button></div></div></div></div>
+<div style="display: grid; justify-items: start; width: 360px; margin: 16px">
+<div class="msui-segmented-segmented" data-size="md" data-strip=""><div class="msui-segmented-well" role="radiogroup" aria-label="Cell"><button class="msui-segmented-segment" role="radio" aria-checked="true"><span class="msui-segmented-content">Cartoon</span></button><button class="msui-segmented-segment" role="radio"><span class="msui-segmented-content">Ball</span></button><button class="msui-segmented-segment" role="radio"><span class="msui-segmented-content">Surface</span></button></div></div></div>
+</body></html>

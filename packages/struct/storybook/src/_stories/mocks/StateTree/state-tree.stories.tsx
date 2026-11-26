@@ -34,7 +34,8 @@ function story(
     if (options.networkUp) ctx.networkUp.set(true);
     onCleanup(() => ctx.dispose());
     return (
-      <MockFrame plugin={ctx.plugin} height="720px" notes={[...notes, ...common]}>
+      // the state tree is a desktop page (the tree beside the cell's form): drawn for 720 px at least
+      <MockFrame plugin={ctx.plugin} height="720px" minWidth="720px" notes={[...notes, ...common]}>
         <div style="flex: 1; min-width: 0; display: grid; grid-template-rows: 1fr auto; background: var(--msui-surface-sunken);">
           <div style="display: flex; min-height: 0;">
             <StateTreePage ctx={ctx} />
@@ -76,7 +77,10 @@ function realStory(options: { pick?: string }, notes: readonly string[]) {
     return (
       <div style="display: grid; align-content: start;">
         <ReferenceBanner />
-        <div style="height: 720px; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);">
+        <div
+          data-layout-frame=""
+          style="min-width: 720px; height: 720px; display: flex; overflow: hidden; border-bottom: 1px solid var(--msui-line);"
+        >
           <Show when={made} fallback={() => <span style="padding: var(--msui-space-3);">Loading 1CBS…</span>}>
             {({ ctx: c }) => (
               <div style="flex: 1; min-width: 0; display: grid; grid-template-rows: 1fr auto; background: var(--msui-surface-sunken);">

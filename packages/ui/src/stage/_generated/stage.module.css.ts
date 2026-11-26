@@ -106,6 +106,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   justify-items: start;
   gap: var(--msui-space-2);
   max-width: calc(100% - 2 * var(--msui-stage-edge));
+  grid-template-columns: minmax(0, auto);
   display: grid;
   position: absolute;
 }

@@ -60,16 +60,72 @@ describe('a section’s body is one inset', () => {
     }
   });
 
-  it('a strip that does not fit wraps to a second row (never overflows); a segment is never narrower than its text', () => {
+  it('a strip is one line of even segments; where it does not fit (`data-wrap`) an even grid (styles §5)', () => {
     const css = generated('components/segmented/_generated/segmented.module.css.ts');
-    const well = rule(css, '.msui-segmented-well {');
-    expect(well).toContain('display: flex');
-    expect(well).toContain('flex-wrap: wrap');
+    const well = rule(css, '.msui-segmented-well {').replace(/\s+/g, ' ');
+    expect(well).toContain('display: grid');
+    // one line by default: a strip whose width is its content's (a row's item, a corner) is that line
+    expect(well).toContain('grid-auto-flow: column');
+    expect(well).toContain('grid-auto-columns: minmax(var(--msui-segmented-column), 1fr)');
+    // wrapped: as many columns as fit, each at least the measured widest content, never past the strip
+    const wrapped = css
+      .slice(css.indexOf('&[data-wrap]'), css.indexOf('}', css.indexOf('&[data-wrap]')))
+      .replace(/\s+/g, ' ');
+    expect(wrapped).toContain('repeat(auto-fit, minmax(min(var(--msui-segmented-column), 100%), 1fr))');
     const segment = rule(css, '.msui-segmented-segment {');
-    expect(segment).toMatch(/flex: 1(?: 1)? 0/);
-    expect(segment).toContain('min-width: max-content');
-    // a wrapped last row of one segment does not stretch across the strip
-    expect(segment).toContain('max-width: 50%');
+    expect(segment).not.toMatch(/flex: 1/);
+    expect(segment).not.toContain('max-width: 50%');
+  });
+
+  it('the widest segment’s content is measured into the well (`evenColumns`, as `Choices`)', () => {
+    const box = document.createElement('div');
+    document.body.append(box);
+    const observed: Element[] = [];
+    const callbacks: ResizeObserverCallback[] = [];
+    const Was = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(fn: ResizeObserverCallback) {
+        callbacks.push(fn);
+      }
+      observe(el: Element) {
+        observed.push(el);
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      render(
+        () => (
+          <Segmented
+            options={[
+              { value: 'a', label: 'A' },
+              { value: 'b', label: 'Molecular surface' },
+            ]}
+            value="a"
+          />
+        ),
+        box,
+      );
+      flush();
+      const well = box.querySelector<HTMLElement>('[role="radiogroup"]')!;
+      expect(observed).toContain(well);
+      const contents = [...well.querySelectorAll<HTMLElement>('[role="radio"] > span')];
+      expect(contents).toHaveLength(2);
+      contents[0].getBoundingClientRect = () => ({ width: 10 }) as DOMRect;
+      contents[1].getBoundingClientRect = () => ({ width: 120.4 }) as DOMRect;
+      for (const fn of callbacks) fn([], {} as ResizeObserver);
+      // the widest content, rounded up, plus the padding jsdom reads as none
+      expect(well.style.getPropertyValue('--msui-segmented-min')).toBe('121px');
+      // the line (2 × 121) past the well's width wraps it; room again unwraps it
+      Object.defineProperty(well, 'clientWidth', { configurable: true, value: 200 });
+      for (const fn of callbacks) fn([], {} as ResizeObserver);
+      expect(well.hasAttribute('data-wrap')).toBe(true);
+      Object.defineProperty(well, 'clientWidth', { configurable: true, value: 260 });
+      for (const fn of callbacks) fn([], {} as ResizeObserver);
+      expect(well.hasAttribute('data-wrap')).toBe(false);
+    } finally {
+      globalThis.ResizeObserver = Was;
+    }
   });
 
   it('the footer’s lesser action gives way (an ellipsis), so the footer ends on the inset', () => {

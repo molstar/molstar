@@ -18,7 +18,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type FixtureName, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { viewerHostStyle } from './Viewer.stories.js';
+import { hostFrame, viewerHostStyle } from './Viewer.stories.js';
 
 const meta: Meta = { title: 'Viewer/Looks', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -44,7 +44,9 @@ function looksStory(options: LooksOptions, notes: readonly string[]): StoryObj {
           void viewer?.dispose().then(() => made?.dispose());
           if (!viewer) void made?.dispose();
         });
-        const host = (<div data-real="looks" style={viewerHostStyle(options)} />) as HTMLElement;
+        const host = (
+          <div data-real="looks" data-layout-frame={hostFrame(options)} style={viewerHostStyle(options)} />
+        ) as HTMLElement;
         queueMicrotask(async () => {
           const r = await createRealPlugin();
           if (gone) return void r.dispose();
@@ -88,6 +90,22 @@ export const Styles = looksStory({ then: (v) => void v.menu.open({ group: 'style
   "check: Wiggle's sentence: Dynamics (v5's: the look's wiggle), Uncertainty (the B-factors as 8 wiggle layers), Clear.",
   ...common,
 ]);
+
+/** Styles' Add style layer with layers applied: its sentence and the layers already there, as ui's layer list. */
+export const StyleLayers = looksStory(
+  {
+    then: async (v) => {
+      await v.run('representation.add-layer', { target: 'polymer', kind: 'transparency', value: 0.5 });
+      await v.run('representation.add-layer', { target: 'ligand', kind: 'transparency', value: 0.3 });
+      void v.menu.open({ command: 'representation.add-layer' });
+    },
+  },
+  [
+    "check: under Add style layer's sentence, the layers applied (transparency on the polymer, on the ligand), each a row of ui's layer list: its grip (drag, or the grip's arrows), the value edited in place, Remove; Clear all under them.",
+    'check: a move says where the layer went ("2 of 2") to a screen reader; each edit, move or removal is one step in the ran strip.',
+    ...common,
+  ],
+);
 
 /** Color by: the theme picker as painted tiles. */
 export const ColorBy = looksStory(

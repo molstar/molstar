@@ -17,7 +17,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { viewerHostStyle } from './Viewer.stories.js';
+import { hostFrame, viewerHostStyle } from './Viewer.stories.js';
 
 const meta: Meta = { title: 'Viewer/Selection', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -45,7 +45,9 @@ function selectionStory(options: SelectionOptions, notes: readonly string[]): St
           void viewer?.dispose().then(() => made?.dispose());
           if (!viewer) void made?.dispose();
         });
-        const host = (<div data-real="selection" style={viewerHostStyle(options)} />) as HTMLElement;
+        const host = (
+          <div data-real="selection" data-layout-frame={hostFrame(options)} style={viewerHostStyle(options)} />
+        ) as HTMLElement;
         queueMicrotask(async () => {
           const r = await createRealPlugin();
           if (gone) return void r.dispose();
@@ -88,7 +90,7 @@ export const Selected = selectionStory({ select: 'A:10-17' }, [
 
 /** Nothing selected, Interact mode: the hint offers Select on the canvas. */
 export const EmptyInteract = selectionStory({ mode: 'interact' }, [
-  'check: "Nothing selected. Clicks on the canvas focus now. …" with Select on the canvas, which switches the mode and the hint; every section greyed with "Select something first".',
+  'check: "Nothing selected. Clicks on the canvas focus now. …" with Switch to Select, which switches the mode and the hint; every section greyed with "Select something first".',
   ...gestures,
 ]);
 
@@ -108,7 +110,8 @@ export const Measure = selectionStory(
     },
   },
   [
-    'check: "2 picked, in the order added" with a row per picked part (up, down, Remove); Distance chosen, Add makes it and it is listed with Remove; pick Angle: "An angle needs 3, 2 picked" shows and Measure on the canvas turns primary; it turns the tool on.',
+    'check: "2 picked, in the order added" with a row per picked part (its grip: drag it, or the arrows on it, to reorder; Remove); Distance chosen, Add makes it and it is listed with Remove; pick Angle: "An angle needs 3, 2 picked" shows and "Pick 1 more atom" turns primary (its tooltip: Esc stops); it turns the tool on.',
+    'check: the kinds strip wraps as an even grid at a narrow panel: one width, the last line on the columns, never "Plane" alone and centred.',
     ...gestures,
   ],
 );

@@ -22,6 +22,41 @@
   line-height: var(--msui-leading-sm);
 }
 
+/* Forms of one section on one pair of columns (`FormGroup`): the form's own columns, sized by every form's labels; each
+   form a subgrid of them (its padding the inset as before), anything else across both. The group is the forms' size
+   container (their labels' `cqi`, the narrow form's queries): a form that is one stays out of its parent's grid, so its
+   own containment is dropped here, or its subgrid would be laid out alone and stack every label over its value. */
+.group {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  column-gap: var(--msui-space-3);
+  row-gap: var(--msui-space-1);
+  min-width: 0;
+
+  & > * {
+    grid-column: 1 / -1;
+  }
+
+  & > .form,
+  & > .part > .form {
+    container-type: normal;
+    grid-template-columns: subgrid;
+  }
+
+  /* A part of the group (`FormGroupSection`: a named section, its own rows and forms): on the group's columns too. */
+  & > .part {
+    display: grid;
+    grid-template-columns: subgrid;
+    row-gap: var(--msui-space-1);
+    min-width: 0;
+
+    & > * {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
 /* The blocks between the form and its rows (a field with what opens under it, a nested level, a fold, an object list's
    item), and the rows: subgrids of the form's two columns, spanning both. */
 .field,

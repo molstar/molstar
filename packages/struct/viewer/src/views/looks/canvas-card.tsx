@@ -13,9 +13,9 @@
 
 import { For, onCleanup, domView } from '@molstar/ui/dom';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewHeading, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { StructViewContext } from '../../spec.js';
 import { type CanvasCardForm, CanvasCardModel, type CanvasCardSection } from './canvas-card-model.js';
 
@@ -33,25 +33,30 @@ function Forms(props: { model: CanvasCardModel; section: CanvasCardSection }) {
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);
   };
+  // a section's forms on one pair of columns (viewer › Visual language › Layout, L2), each titled by ui's heading on the
+  // text column (L1) where the section has several
   const one = (f: CanvasCardForm, titled: boolean) => (
-    <div data-canvas-form={f.id} style="display: grid; gap: var(--msui-space-1);">
-      {titled ? <div data-canvas-form-title="">{f.title}</div> : null}
+    <>
+      {titled ? <ViewHeading>{f.title}</ViewHeading> : null}
       <ParamsForm form={f.form} />
-    </div>
+    </>
   );
   return (
     <div
-      style="display: grid; gap: var(--msui-space-3);"
       onPointerDown={begin}
       onFocusIn={() => model.setEditing(true)}
       onFocusOut={(e: FocusEvent) => {
         if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) model.setEditing(false);
       }}
     >
-      {props.section.device ? (
-        <div data-canvas-device-note="">This device: neither undone nor saved in a session.</div>
-      ) : null}
-      {props.section.forms.map((f) => one(f, props.section.forms.length > 1))}
+      <FormGroup>
+        {props.section.device ? (
+          <div class="msui-block" data-canvas-device-note="">
+            This device: neither undone nor saved in a session.
+          </div>
+        ) : null}
+        {props.section.forms.map((f) => one(f, props.section.forms.length > 1))}
+      </FormGroup>
     </div>
   );
 }

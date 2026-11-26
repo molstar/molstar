@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Asset } from '@molstar/core/util/assets';
 import type { ReadOrigin } from '@molstar/struct-plugin/security/codes';
 import { appSecurityDefaults, judgeRead } from '@molstar/struct-plugin/security/policy';
@@ -19,6 +19,7 @@ import {
   followLink,
   storyPolicyDefaults,
   storySecurity,
+  storySettle,
   type RealPlugin,
 } from '../src/_stories/support/real-plugin.js';
 
@@ -47,6 +48,23 @@ describe('the real plugin of the stories', () => {
     const runs = real.surface.runs.value.slice(start).filter((r) => r.id === 'data.load-url');
     expect(runs.map((r) => (r.args as { url: string }).url)).toEqual(FixtureNames.map(fixtureLocation));
     expect(runs.every((r) => r.ok && r.origin === 'host')).toBe(true);
+  });
+
+  it("the story's settle (the layout check's wait) waits for a load it did not start, then reports quiet", async () => {
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 0));
+    expect((globalThis as { __molstarStorySettle?: unknown }).__molstarStorySettle).toBe(storySettle);
+    // a plugin of its own: the file's shares its fixtures with the other tests (shuffled)
+    const own = await createRealPlugin({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+    try {
+      const load = own.loadFixture(FixtureNames[0]);
+      expect(await storySettle()).toBe(true);
+      // the load ran to its end within the settle
+      expect(own.surface.runs.value.map((r) => r.id)).toContain('data.load-url');
+      expect(own.plugin.models.scene.roots.value.length).toBe(1);
+      expect(await load).toEqual({ ok: true });
+    } finally {
+      await own.dispose();
+    }
   });
 
   it("reads any public host on the app's policy; the twin's fixture port never reaches the network", async () => {

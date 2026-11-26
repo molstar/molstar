@@ -220,6 +220,10 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   & > [data-strip] {
     padding-inline: var(--msui-inner);
   }
+
+  & > :is(input, textarea) {
+    margin-inline: var(--msui-inner);
+  }
 }
 
 .msui-shell-view-toolbar {
@@ -272,6 +276,16 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   padding-inline: var(--msui-inner);
   color: var(--msui-danger);
   display: flex;
+
+  & > span {
+    overflow-wrap: anywhere;
+    flex: 1;
+    min-width: 0;
+  }
+
+  & > :not(span, svg) {
+    flex: none;
+  }
 }
 
 .msui-shell-view-footer, .msui-shell-view-row {

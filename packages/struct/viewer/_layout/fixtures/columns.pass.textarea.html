@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- The layout check's fixture (columns, pass): a form 320 px wide whose field of several lines (a textarea) goes under its label at the full width, by design, beside rows on the columns (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/ui-css/styles/foundations.css">
+<link rel="stylesheet" href="/ui-css/components/params/_generated/params-form.module.css.ts">
+<style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 320px; margin: 16px; }
+button { height: 24px; font: inherit; }
+input, textarea { width: 100%; box-sizing: border-box; }
+</style></head><body>
+<div class="panel"><section><div><button class="msui-expandable-header" style="display: flex; width: 100%; padding: 0 8px; border: 0; background: none"><span class="msui-expandable-title">Download</span></button></div><div class="msui-expandable-body">
+<div class="msui-params-params-form-form">
+<div class="msui-params-params-form-field"><div class="msui-params-params-form-row" style="grid-template-columns: minmax(0, 1fr)"><span class="msui-params-params-form-label" style="grid-column: 1"><span class="msui-params-params-form-labelText">Data</span></span><span class="msui-params-params-form-control" style="grid-column: 1"><textarea aria-label="Data" rows="3"></textarea></span></div></div>
+<div class="msui-params-params-form-field"><div class="msui-params-params-form-row"><span class="msui-params-params-form-label"><span class="msui-params-params-form-labelText">Format</span></span><span class="msui-params-params-form-control"><input aria-label="Format"></span></div></div>
+</div></div></section></div>
+</body></html>

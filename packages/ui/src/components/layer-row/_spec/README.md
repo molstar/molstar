@@ -30,9 +30,9 @@ a target (a color, a transparency, a glow, a material) as rows that edit in plac
   value; the row follows the item by `ref` in place (the list keys by `ref`, never by item: an item that changed value
   would be made again, closing its picker and dropping the focus).
 - **Remove is always visible**, a ghost icon button (`Remove`), never hover-only: it is the row's one common action.
-- **Reorder**: the row carries `data-id`; the grip (`data-grip`, a button) is the handle of `reorderRows` (drag, the
-  marks and the pointer capture are `reorder/`'s) and its ArrowUp / ArrowDown move the row one place, the focus kept on
-  the grip. The grip shows on hover and focus (styles §8.5).
+- **Reorder**: the row carries `data-id`; the grip (`ReorderGrip`, `data-grip`: styles §5, reordering) is the handle of
+  `reorderRows` (drag, the marks and the pointer capture are `reorder/`'s) and its ArrowUp / ArrowDown move the row one
+  place, the focus kept on the grip. The grip shows on hover and focus (styles §8.5).
 - **Clear all** under more than one layer.
 
 ## 3. Gestures
