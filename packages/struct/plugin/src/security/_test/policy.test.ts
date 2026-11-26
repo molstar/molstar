@@ -129,6 +129,14 @@ describe('F-SEC-1: the app defaults', () => {
     expect(isPrivateNetwork(new URL('https://[2001:db8::1]/'))).toBe(false);
     expect(isPrivateNetwork(new URL('https://www.ebi.ac.uk/'))).toBe(false);
   });
+
+  it('private names, by name only (never resolved): a single label, .internal, .home.arpa, .lan', () => {
+    for (const host of ['intranet', 'printer.', 'db.internal', 'nas.home.arpa', 'router.lan', 'x.y.LAN'])
+      expect(isPrivateNetwork(new URL(`https://${host}/`)), host).toBe(true);
+    for (const host of ['www.ebi.ac.uk', 'lan.example.org', 'internal.example.org', 'home.arpa.example.org'])
+      expect(isPrivateNetwork(new URL(`https://${host}/`)), host).toBe(false);
+    expect(judgeRead('https://intranet/x.cif', 'file', appSecurityDefaults()).allowed).toBe(false);
+  });
 });
 
 describe('F-SEC-1: the embedded and Node defaults', () => {

@@ -2579,10 +2579,11 @@ key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` 
   core's result (`checkLocation`'s `url` and `relative`), never from the raw string: the parser drops controls and tabs
   (`"\u0001https://…"`, `"ht\ttps://…"`, `"da\nta:…"` are what they read as). Why: a check on other text than the one
   read is no check.
-- **The private network** (localhost, `*.localhost`, `*.local`, a trailing dot dropped, loopback, link-local, RFC 1918,
-  shared, benchmarking, multicast and reserved IPv4, unique-local IPv6, and IPv4 inside IPv6: mapped, NAT64, 6to4) is
-  refused where the origin's policy says, unless the host is listed, and before any prompt: a file's opener is never
-  asked to allow a private address. A relative location is the page's own and is not judged as a host.
+- **The private network** (localhost, a single-label name, `*.localhost`, `*.local`, `*.internal`, `*.home.arpa`,
+  `*.lan`, a trailing dot dropped, loopback, link-local, RFC 1918, shared, benchmarking, multicast and reserved IPv4,
+  unique-local IPv6, and IPv4 inside IPv6: mapped, NAT64, 6to4) is refused where the origin's policy says, unless the
+  host is listed, and before any prompt: a file's opener is never asked to allow a private address. A relative location
+  is the page's own and is not judged as a host.
 - **The manager**: `policyAssetManager(inner, policy, { scope, onRefused })` wraps the `assets` port's manager;
   `resolve` of a URL is judged before the inner manager is asked, and the inner manager is told the grant's credentials,
   redirect rule and `maxBytes` (the stricter of the caller's and the grant's); a read past `timeoutMs` rejects (core's
@@ -2630,8 +2631,10 @@ read through the fixture adapter, which never reaches the network: `fixture:` lo
 not judged as one), a public host only when a test names it, redirects refused. Why any public host in the browser, for
 every origin: reading public data without credentials is what a viewer is for, and a file naming a public host can do no
 more than the person could; the harm is reaching what only the opener can, so the private network stays refused for what
-a file, a URL parameter or a link names (a page's reads into the person's own network). Why Node lists hosts: a server
-fetching what a file names is server-side request forgery.
+a file, a URL parameter or a link names (a page's reads into the person's own network). A host is judged by its name
+only: a DNS name is never resolved, so a public name pointing into the private network is not caught (the browser's own
+private-network rules are the guard there). Why Node lists hosts: a server fetching what a file names is server-side
+request forgery.
 
 ### Options
 

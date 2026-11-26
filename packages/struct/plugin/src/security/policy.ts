@@ -216,17 +216,22 @@ function ipv6Groups(h: string): number[] | undefined {
 const v4Of = (g1: number, g2: number) => [g1 >> 8, g1 & 255, g2 >> 8, g2 & 255];
 
 /**
- * Whether a URL's host is on the private network: localhost and `*.localhost`, `*.local` (a trailing dot dropped),
+ * Whether a URL's host is on the private network, by its name only (a DNS name is never resolved): localhost, a
+ * single-label name, `*.localhost`, `*.local`, `*.internal`, `*.home.arpa`, `*.lan` (a trailing dot dropped),
  * loopback, link-local, RFC 1918, shared, benchmarking, multicast and reserved IPv4, unique-local and link-local IPv6,
  * and IPv4 inside IPv6 (mapped `::ffff:0:0/96`, NAT64 `64:ff9b::/96`, 6to4 `2002::/16`). The URL parser has already
  * turned every IPv4 spelling (`0x7f.1`, `2130706433`) into its dotted form.
  */
+/** The names reserved or used for local networks (RFC 6762, RFC 8375, ICANN's `.internal`, the common `.lan`). */
+const PrivateSuffixes = ['.localhost', '.local', '.internal', '.home.arpa', '.lan'];
+
 export function isPrivateNetwork(url: URL): boolean {
   const h = hostname(url);
-  if (h === '' || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
+  if (h === '' || h === 'localhost' || PrivateSuffixes.some((x) => h.endsWith(x))) return true;
   const v4 = ipv4(h);
   if (v4) return privateIpv4(v4);
-  if (!h.includes(':')) return false;
+  // a single-label name (`intranet`, `printer`) is the local network's: a public name has a dot
+  if (!h.includes(':')) return !h.includes('.');
   const g = ipv6Groups(h);
   if (!g) return true; // not an address this reads: refused rather than guessed
   if (g.slice(0, 7).every((x) => x === 0) && g[7] <= 1) return true; // :: and ::1
