@@ -11,15 +11,16 @@ import type { ManualClock } from '../../../engine/ports.js';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import type { SavedFile } from '../../../session/index.js';
 import { sessionCodecs } from '../../../session/io.js';
-import { sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
+import { sessionFeatures, sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
+import { Keys } from '../../keys/index.js';
 
 // The story (plugin › Session › Snapshots): its list edits are saved, not undone; applying and playing are viewing,
-// on the clock port.
+// on the clock port; the story's keys through the keymap (the keys feature composed).
 let p: SceneTestPlugin;
 let clock: ManualClock;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
-  p = await sessionTestPlugin();
+  p = await sessionTestPlugin({ features: [...sessionFeatures(), Keys] });
   clock = p.plugin.host.clock as ManualClock;
 });
 afterAll(() => p.dispose());
@@ -260,6 +261,56 @@ describe('the story', () => {
     expect(p.models.snapshots.transitionFrameMs.value).toBe(50);
   });
 
+  it('the story keys: Space plays or pauses, `,` `.` a frame, ← → a step, on the canvas; a key with nothing to do goes on', async () => {
+    const none = { shift: false, alt: false, control: false, meta: false };
+    const press = async (key: string, scope = 'canvas') => {
+      const command = p.plugin.input.keyInput(key, none, scope);
+      await p.settle();
+      return command;
+    };
+    const s = p.models.snapshots;
+    await p.run('snapshot.add', { title: 'plain' });
+    // one step without an animation: Space has nothing to play and goes on as a key event
+    expect(await press(' ')).toBeUndefined();
+    await withTransition('t');
+    await p.run('snapshot.apply', { key: 't' });
+    expect(await press(' ')).toBe('snapshot.toggle-play');
+    expect(s.playing.value).toBe(true);
+    expect(await press(' ')).toBe('snapshot.toggle-play');
+    expect(s.playing.value).toBe(false);
+    expect(await press('.')).toBe('snapshot.frame-forward');
+    expect(s.transitionTime.value).toBe(50);
+    expect(await press('.')).toBe('snapshot.frame-forward');
+    expect(s.transitionTime.value).toBe(100);
+    expect(await press(',')).toBe('snapshot.frame-back');
+    expect(s.transitionTime.value).toBe(50);
+    expect(await press('arrowleft')).toBe('snapshot.previous');
+    expect(s.current.value).toBe('plain');
+    // the animation's keys: a step without one refuses them; in a panel the keys are the panel's
+    expect(p.plugin.commands.describe('snapshot.frame-forward')?.available).toBe(false);
+    expect(await press(' ', 'panel:scene')).toBeUndefined();
+    // a one-step story with an animation: Space plays the animation
+    await p.run('snapshot.remove', { key: 'plain' });
+    await p.run('snapshot.seek', { key: 't', time: 0 });
+    expect(await press(' ')).toBe('snapshot.toggle-play');
+    expect([s.playing.value, s.transitionPlaying.value]).toEqual([false, true]);
+    await p.run('snapshot.stop');
+  });
+
+  it("the story keys are the keymap's: listed with their command, remapped by the keys behavior's table", async () => {
+    const binding = (id: string) => p.models.keys.keymap.value.bindings.find((b) => b.command === id);
+    expect(binding('snapshot.toggle-play')).toMatchObject({ keys: [' '], scope: 'canvas', layer: 'command' });
+    expect(binding('snapshot.previous')).toMatchObject({ keys: ['arrowleft'], scope: 'canvas' });
+    await p.plugin.behaviors.update('core.behavior.keys', { table: { 'snapshot.toggle-play': 'k' } });
+    try {
+      expect(binding('snapshot.toggle-play')).toMatchObject({ keys: ['k'], layer: 'table' });
+    } finally {
+      // `undefined` removes the entry: the command's own key again, for the tests after this one
+      await p.plugin.behaviors.update('core.behavior.keys', { table: { 'snapshot.toggle-play': undefined } });
+    }
+    expect(binding('snapshot.toggle-play')).toMatchObject({ keys: [' '], layer: 'command' });
+  });
+
   it('clear asks first; a command needing a step is blocked without one', async () => {
     await expect(p.run('snapshot.next')).rejects.toMatchObject({ code: 'struct.snapshot.none' });
     await p.run('snapshot.add', { title: 'a' });
@@ -333,6 +384,7 @@ describe('the story', () => {
     );
     // playback runs on: its own test steps the clock
     skip['snapshot.play'] = 'plays on the clock';
+    skip['snapshot.toggle-play'] = 'plays on the clock';
     const findings = await checkConformance(p.plugin, { cases, skip });
     await p.run('snapshot.stop');
     expect(findings).toEqual([]);

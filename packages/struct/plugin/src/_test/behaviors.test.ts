@@ -7,6 +7,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
+import { mergeParams } from '../behaviors/registry.js';
 import type { CommandRunEvent, HistoryEvent, StructBehavior } from '../behaviors/types.js';
 import type { StructModels } from '../commands/types.js';
 import type { StructPlugin, StructPluginInternals } from '../plugin.js';
@@ -485,6 +486,15 @@ describe('gestures and keys', () => {
     expect(issues(p, 'struct.behavior.shadowed').map((i) => i.message)).toEqual([
       '"probe.behavior.global" does not get f: "probe.behavior.canvas" takes it first',
     ]);
+  });
+});
+
+describe('params by entry', () => {
+  it('a table merges by entry: null kept (none), undefined removes the entry (the layer below shows)', () => {
+    const layer = mergeParams({ table: { a: 'x', b: 'y' } }, { table: { a: null, b: undefined, c: 'z' } });
+    expect(layer).toEqual({ table: { a: null, c: 'z' } });
+    expect(Object.hasOwn((layer as { table: object }).table, 'b')).toBe(false);
+    expect(mergeParams({}, { table: { a: undefined } })).toEqual({ table: {} });
   });
 });
 

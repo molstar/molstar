@@ -177,8 +177,11 @@ export interface StructBehaviorTable {}
 /** The gesture bindings: `<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id, `null` to do nothing. */
 export type Bindings = Readonly<Record<string, string | null>>;
 
-/** The keys over the commands' `shortcut`s: a command id → a key, a list of keys, `null` for none. */
-export type KeyTable = Readonly<Record<string, string | readonly string[] | null>>;
+/**
+ * The keys over the commands' `shortcut`s: a command id → a key, a list of keys, `null` for none; in an update,
+ * `undefined` removes the entry from that layer (the layer below shows again).
+ */
+export type KeyTable = Readonly<Record<string, string | readonly string[] | null | undefined>>;
 
 export type BehaviorId = keyof StructBehaviorTable & string;
 export type BehaviorParams<K extends BehaviorId> = StructBehaviorTable[K];

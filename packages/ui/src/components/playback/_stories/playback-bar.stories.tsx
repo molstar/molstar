@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, story } from '../../../_stories/support.js';
 import { type Child, onCleanup } from '../../../dom/index.js';
@@ -21,8 +21,9 @@ import { ReferenceStory, type StoryOptions, type StoryStep } from '../bar-model.
 import { PlaybackBar, type PlaybackBarLayout } from '../playback.js';
 import { Stepper } from '../stepper-model.js';
 
-// The playback bar over the reference story (playback §4): its layouts (full, compact), its states, frames, and in the
-// stage's bottom row beside the toolbar, desktop and phone. The models tick while playing, and stop when the story goes.
+// The playback bar over the reference story (playback §4): folded (the steps and the animation's control) and unfolded,
+// its layouts (full, compact), its states, frames, a card's step row, and in the stage's top-left corner, desktop and
+// phone. The models tick while playing, and stop when the story goes.
 
 const meta: Meta = { title: 'Components/Playback bar' };
 export default meta;
@@ -58,14 +59,85 @@ function bar(s: ReferenceStory, layout: PlaybackBarLayout = 'full') {
   return <PlaybackBar sequence={s.sequence} clip={s.clip} layout={layout} label="Story" />;
 }
 
+/** Folded (the default): the step controls and the animation's control; a press unfolds the scrubber. */
+export const Folded: StoryObj = {
+  render: () =>
+    story(() => {
+      const expanded = new State(false);
+      return (
+        <Backdrop>
+          <Note>
+            The steps and, on a step with an animation, its control (the film): a press shows the scrubber, the time and
+            the animation's button (a replay glyph, never the story's ▶); pressed again it folds. While the animation
+            plays folded, a hairline under the film is its progress. Step 1 and 5 have none: nothing of it shows, and
+            the step buttons stay put (the bar grows to the right). The two bars under the heading share one state, as a
+            viewer keeps it.
+          </Note>
+          {(() => {
+            const s = owned({ index: 1 });
+            return <PlaybackBar sequence={s.sequence} clip={s.clip} foldable label="Story" />;
+          })()}
+          <Heading>Unfolded (the same state, kept by the host)</Heading>
+          {(() => {
+            const s = owned({ index: 3 });
+            return <PlaybackBar sequence={s.sequence} clip={s.clip} foldable expanded={expanded} label="Story" />;
+          })()}
+          {(() => {
+            const s = owned({ index: 2 });
+            return <PlaybackBar sequence={s.sequence} clip={s.clip} foldable expanded={expanded} label="Story" />;
+          })()}
+          <Heading>One step with an animation: nothing to fold beside, the part shows</Heading>
+          {(() => {
+            const s = owned({ steps: [{ title: 'Opening', clip: 4, autoplay: false }] });
+            return <PlaybackBar sequence={s.sequence} clip={s.clip} foldable label="Story" />;
+          })()}
+        </Backdrop>
+      );
+    }),
+};
+
+/** A step with no animation: the steps only (nothing of the animation's), or, kept (`keepClip`), the part disabled. */
+export const NoAnimation: StoryObj = {
+  render: () =>
+    story(() => {
+      const s = owned({ index: 0 });
+      const kept = owned({ index: 0, keepClip: true });
+      return (
+        <Backdrop>
+          <Note>Step 1 of a story whose other steps have animations. Next shows step 2's control.</Note>
+          <PlaybackBar sequence={s.sequence} clip={s.clip} foldable label="Story" />
+          <Heading>Kept: the part disabled with why (a host's option)</Heading>
+          <PlaybackBar sequence={kept.sequence} clip={kept.clip} label="Story" />
+        </Backdrop>
+      );
+    }),
+};
+
+/** In a card's step row (`variant="inline"`): no surface of its own, the row's width. */
+export const InCard: StoryObj = {
+  render: () =>
+    story(() => {
+      const s = owned({ index: 1 });
+      return (
+        <Backdrop>
+          <div style="width: 340px; display: grid; gap: var(--msui-space-2); padding: var(--msui-space-3); background: var(--msui-surface); border: 1px solid var(--msui-line); border-radius: var(--msui-radius-lg);">
+            <strong>The pocket opens</strong>
+            <PlaybackBar sequence={s.sequence} clip={s.clip} foldable variant="inline" label="Story" />
+            <span style="color: var(--msui-text-muted);">The step's description follows the bar.</span>
+          </div>
+        </Backdrop>
+      );
+    }),
+};
+
 /** Full: previous, play, next and where it is; then the step's animation: loop, scrubber, time, play / replay. */
 export const Full: StoryObj = {
   render: () =>
     story(() => (
       <Backdrop>
         <Note>
-          Step 1 has no animation: the animation part stays, disabled with why, so the step buttons never move. Steps 2
-          and 4 play on show (4 loops); step 3 waits for its play.
+          Unfolded, every part. Steps 1 and 5 have no animation: nothing of it shows. Steps 2 and 4 play on show (4
+          loops); step 3 waits for its play.
         </Note>
         {bar(owned({}))}
         <Heading>One step with an animation: only its part</Heading>
@@ -109,7 +181,7 @@ export const States: StoryObj = {
           {bar(ended)}
           <Heading>Looping: the mark (the story's loop, read only)</Heading>
           {bar(looping)}
-          <Heading>No animation in this step</Heading>
+          <Heading>No animation in this step: the steps only</Heading>
           {bar(none)}
           <Heading>The loop as a toggle (a model that offers one)</Heading>
           <PlaybackBar sequence={toggle.sequence} clip={toggle.clip} label="Story" />
@@ -159,20 +231,20 @@ function StageWithBar(props: { width?: string; height?: string }) {
         model={stage}
         canvas={<DemoCanvas stage={stage} />}
         status={<StatusLine status={status} />}
-        chips={<PlaybackBar sequence={s.sequence} clip={s.clip} layout={layout} label="Story" />}
+        lead={<PlaybackBar sequence={s.sequence} clip={s.clip} layout={layout} foldable label="Story" />}
         corner={<StageToolbar groups={demoGroups()} stage={stage} />}
       />
     </StageBox>
   );
 }
 
-/** In the stage's bottom row: between the status and the toolbar, a pill as the toolbar is; compact on a small stage. */
+/** In the stage's top-left corner (`lead`), folded: clear of the status, the toolbar and the hover label. */
 export const InStage: StoryObj = {
   parameters: { layout: 'fullscreen' },
   render: () => story(() => <StageWithBar />),
 };
 
-/** A phone (390 × 700): the compact bar on the row with the folded toolbar, the status above. */
+/** A phone (390 × 700): the same corner; unfolded, the compact layout, never wider than the stage. */
 export const InStagePhone: StoryObj = {
   parameters: { layout: 'fullscreen' },
   render: () => story(() => <StageWithBar width="390px" height="700px" />),

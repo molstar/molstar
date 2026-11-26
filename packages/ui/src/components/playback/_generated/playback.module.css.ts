@@ -10,6 +10,8 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'bar': 'msui-playback-bar',
+  'barClip': 'msui-playback-barClip',
+  'barFold': 'msui-playback-barFold',
   'barGroup': 'msui-playback-barGroup',
   'barMark': 'msui-playback-barMark',
   'barPosition': 'msui-playback-barPosition',
@@ -417,12 +419,22 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
   &:not(:has([data-grow])) {
     width: fit-content;
+    container-type: normal;
+  }
+
+  &[data-variant="inline"] {
+    width: 100%;
+    box-shadow: none;
+    background: none;
+    border-radius: 0;
+    padding: 0;
+    animation: none;
   }
 
   & button {
     color: var(--msui-text-muted);
 
-    &:hover:not(:disabled), &[aria-pressed="true"] {
+    &:hover:not(:disabled), &[aria-pressed="true"], &[aria-expanded="true"] {
       color: var(--msui-text);
     }
   }
@@ -452,6 +464,32 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
   & .msui-playback-scrubber {
     min-width: var(--msui-playback-scrubber-min, 64px);
+  }
+}
+
+.msui-playback-barClip {
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  display: flex;
+}
+
+.msui-playback-barFold {
+  flex: none;
+  display: inline-flex;
+  position: relative;
+
+  &[data-playing]:after {
+    inset-inline: 4px;
+    background: linear-gradient(to right,
+      var(--msui-text-muted) var(--msui-progress, 0%),
+      var(--msui-line) var(--msui-progress, 0%));
+    content: "";
+    pointer-events: none;
+    border-radius: 1px;
+    height: 2px;
+    position: absolute;
+    bottom: 1px;
   }
 }
 
