@@ -65,15 +65,22 @@ export function structureRef(engine: PluginContext, structure: Structure): Ref |
 }
 
 /**
+ * The pick's atoms on its scene structure (plugin › Interaction › Granularity): remapped from a component's
+ * substructure, the same loci when it is the scene's or outside the scene. Its level is applied after, as the engine
+ * normalizes.
+ */
+export function onScene(engine: PluginContext, loci: StructureElement.Loci): StructureElement.Loci {
+  const root = sceneStructure(engine, loci.structure)?.obj?.data as Structure | undefined;
+  return root === undefined || root === loci.structure ? loci : StructureElement.Loci.remap(loci, root);
+}
+
+/**
  * The pick's atoms as a target at `g`, or none (a pick outside the scene's structures): remapped onto the scene
  * structure first (a component's atoms are the structure's), its level applied after, as the engine normalizes.
  */
 export function pickTarget(engine: PluginContext, loci: StructureElement.Loci, g: Granularity): Target | undefined {
-  const cell = sceneStructure(engine, loci.structure);
-  if (!cell) return undefined;
-  const root = cell.obj!.data as Structure;
-  const onRoot = loci.structure === root ? loci : StructureElement.Loci.remap(loci, root);
-  return bundleTarget(cell.transform.ref, applyGranularity(onRoot, g));
+  const ref = structureRef(engine, loci.structure);
+  return ref === undefined ? undefined : bundleTarget(ref, applyGranularity(onScene(engine, loci), g));
 }
 
 /**

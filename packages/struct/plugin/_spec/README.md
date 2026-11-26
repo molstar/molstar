@@ -1610,7 +1610,8 @@ Secondary structure is a residue until the engine has the level. A coarse level 
 - **A pick is of the scene's structure**: the canvas picks what a representation draws, a component's substructure (or
   the structure under its conformation transform); its target names the topmost structure cell (the engine's
   substructure-parent map) and its atoms are remapped onto that structure before the level is applied, as the engine
-  normalizes. Why: a target of the component's own structure resolves to nothing in the scene (the click's `not-found`).
+  normalizes (`onScene`); the hover's atoms and its label's too, so a structure or model level counts the whole
+  structure. Why: a target of the component's own structure resolves to nothing in the scene (the click's `not-found`).
 
 ### Labels
 

@@ -18,6 +18,7 @@ import type { HoverEvent, InteractionSurface } from '../events/types.js';
 import {
   applyGranularity,
   NoPick,
+  onScene,
   type PickKey,
   pickTarget,
   samePick,
@@ -75,7 +76,7 @@ function targetOf(s: Source): Target | undefined {
 }
 
 function lociOf(s: Source, target: Target | undefined): StructureElement.Loci | undefined {
-  if (s.pick) return applyGranularity(s.pick, s.level);
+  if (s.pick) return applyGranularity(onScene(s.options.engine, s.pick), s.level);
   if (!target) return undefined;
   try {
     for (const l of s.options.targets.resolveLoci(target).loci.values())
@@ -93,7 +94,7 @@ function linesOf(s: Source, target: Target | undefined, surface: InteractionSurf
   let resolved: ResolvedTarget;
   let loci: StructureElement.Loci | undefined;
   if (s.pick) {
-    loci = applyGranularity(s.pick, s.level);
+    loci = applyGranularity(onScene(o.engine, s.pick), s.level);
     const ref = structureRef(o.engine, loci.structure);
     if (ref === undefined) return [];
     const count: Counts = countsOf(loci);
@@ -215,7 +216,7 @@ class HoverEventObject implements HoverEvent, Source {
   }
 
   loci(): StructureElement.Loci | undefined {
-    return this.pick ? applyGranularity(this.pick, this.level) : lociOf(this, this.target);
+    return lociOf(this, this.target);
   }
 }
 
@@ -259,7 +260,7 @@ export class HoverModel implements StructHoverModel {
     const s = this.#last;
     if (!s?.hovered) return undefined;
     // a pick's atoms at its level, never through its target (a bundle made a move)
-    return s.pick ? applyGranularity(s.pick, s.level) : lociOf(s, s.target);
+    return lociOf(s, s.target);
   }
 
   /**
