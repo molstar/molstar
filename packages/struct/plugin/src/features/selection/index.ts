@@ -26,7 +26,6 @@ import { SelectionGenerated, selectionGenerated } from '../../commands/menu-sele
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
 import type { Granularity, Ref, Target, TargetInput } from '../../selection/types.js';
-import { hideCommands } from '../representation/hide.js';
 
 declare module '../../commands/types.js' {
   interface StructModels {
@@ -460,8 +459,7 @@ export const Selection: StructFeature = {
     });
     return { selection };
   },
-  // the selection bar's Hide and Show are the representation area's, composed with the bar (the default spec only)
-  commands: (ctx) => [...selectionCommands(ctx), ...hideCommands(ctx)],
+  commands: selectionCommands,
   generated: SelectionGenerated,
   init(ctx) {
     const selection = ctx.models.selection;

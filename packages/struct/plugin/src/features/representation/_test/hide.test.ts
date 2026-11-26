@@ -105,4 +105,22 @@ describe('representation.hide and representation.show', () => {
     expect(layers(one.structure)).toEqual([]);
     expect(layers(two.structure)).toEqual([]);
   });
+  it("a person's transparency layer is no hide: it survives hide then show, at the target's place or elsewhere", async () => {
+    await p.run('representation.add-layer', { target: 'ligand', kind: 'transparency', value: 0.5 });
+    await p.run('representation.add-layer', { target: 'polymer', kind: 'transparency', value: 0.5 });
+    const mine = layers();
+    expect((await p.run('representation.hide', { target: 'ligand' })).changed).toBe(true);
+    expect(layers().map((l) => l.value)).toEqual([0.5, 0.5, 1]);
+    await p.run('representation.show', { target: 'ligand' });
+    expect(layers()).toEqual(mine);
+  });
+
+  it('show where no hide covers the target: nothing hides it, no step', async () => {
+    await p.run('representation.hide', { target: 'A:1-10' });
+    const before = steps();
+    const r = await p.run('representation.show', { target: 'ligand' });
+    expect(r).toMatchObject({ changed: false, message: 'Nothing hides it' });
+    expect(steps()).toBe(before);
+    expect(layers().map((l) => l.value)).toEqual([1]);
+  });
 });
