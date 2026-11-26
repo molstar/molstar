@@ -425,9 +425,11 @@
     gap: var(--msui-space-1);
   }
 
-  /* Steps only (no scrubber), or the clip folded: as wide as its buttons. */
+  /* Steps only (no scrubber), or the clip folded: as wide as its buttons. Not a size container then: inline-size
+     containment would size it as if empty (and its narrow steps would hide the position). */
   &:not(:has([data-grow])) {
     width: fit-content;
+    container-type: normal;
   }
 
   /* A row in a surface (a card's step row): no surface of its own, the row's width; it does not enter. */
@@ -445,7 +447,8 @@
     color: var(--msui-text-muted);
 
     &:hover:not(:disabled),
-    &[aria-pressed="true"] {
+    &[aria-pressed="true"],
+    &[aria-expanded="true"] {
       color: var(--msui-text);
     }
   }

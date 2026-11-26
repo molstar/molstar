@@ -419,6 +419,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
   &:not(:has([data-grow])) {
     width: fit-content;
+    container-type: normal;
   }
 
   &[data-variant="inline"] {
@@ -433,7 +434,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   & button {
     color: var(--msui-text-muted);
 
-    &:hover:not(:disabled), &[aria-pressed="true"] {
+    &:hover:not(:disabled), &[aria-pressed="true"], &[aria-expanded="true"] {
       color: var(--msui-text);
     }
   }
