@@ -8,7 +8,9 @@
 // lazy contribution (`@molstar/ui` commands §4.2) that keeps a group only while it holds at least `min` commands at any
 // depth; a smaller group's commands are browsed where an ungrouped command is. Made again when the commands change
 // (a generated command made, a part's commands gone), on the next read, never per change. A group with a shared
-// argument always stays: its argument needs it.
+// argument always stays: its argument needs it. A make that would show the groups it shows already publishes nothing,
+// and a change of the commands stales it only when the shown groups move: its own publish is a change of the commands,
+// so either would make it again in a microtask, for ever, while the lists are wanted.
 
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import type { StructCommandManager } from './table.js';
@@ -22,11 +24,22 @@ export class MenuGroups {
   #min = DefaultGroupMin;
   readonly #lazy;
   readonly #unlisten: () => void;
+  /** The groups the last make registered; none before the first. */
+  #made: readonly CommandGroup[] | undefined;
 
   constructor(manager: StructCommandManager) {
     this.#manager = manager;
-    this.#lazy = manager.registerLazy({ make: () => ({ commands: [], groups: this.shown() }) });
-    this.#unlisten = manager.commands.listen(() => this.#lazy.stale());
+    this.#lazy = manager.registerLazy({
+      make: () => {
+        const groups = this.shown();
+        if (this.#made && same(groups, this.#made)) return undefined;
+        this.#made = groups;
+        return { commands: [], groups };
+      },
+    });
+    this.#unlisten = manager.commands.listen(() => {
+      if (!this.#made || !same(this.shown(), this.#made)) this.#lazy.stale();
+    });
   }
 
   /** The composed groups (every part's, in order); an id twice throws, as the manager's `registerGroups` does. */
@@ -73,4 +86,9 @@ export class MenuGroups {
     this.#unlisten();
     this.#lazy.dispose();
   }
+}
+
+/** The same groups, in the same order. */
+function same(a: readonly CommandGroup[], b: readonly CommandGroup[]): boolean {
+  return a.length === b.length && a.every((g, i) => g === b[i]);
 }

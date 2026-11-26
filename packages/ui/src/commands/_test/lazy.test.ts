@@ -104,4 +104,22 @@ describe('lazy commands', () => {
     expect(manager.get('a')).toBeUndefined();
     kept.dispose();
   });
+
+  it("one make's swaps are one change: a contribution made later reads the commands made before it", () => {
+    const manager = new CommandManager<object>({ context: new State({}).asReadonly, formats });
+    manager.registerLazy({ make: () => ({ commands: [cmd('a'), cmd('b')], groups: [] }) });
+    const seen: number[] = [];
+    manager.registerLazy({
+      make: () => {
+        seen.push(manager.commands.value.length);
+        return { commands: [cmd('c')], groups: [] };
+      },
+    });
+    let changes = 0;
+    const stop = manager.commands.listen(() => changes++);
+    const release = manager.want();
+    expect([changes, seen]).toEqual([1, [2]]);
+    release();
+    stop();
+  });
 });

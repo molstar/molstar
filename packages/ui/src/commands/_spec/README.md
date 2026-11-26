@@ -196,9 +196,10 @@ it.
 `query`, `children`, `groupPath`, a `get` of an id they may hold (one they made, or one not registered) or a key the
 app's or the person's layer binds makes them, or a microtask while a view holds `want()`, so a render never registers.
 `registered(id)` looks a command up without making anything: what a derived value or a render reads (`CommandButton`
-holds `want()` while shown and derives with `registered`). A make's swap is one change (`batch`). `make` returning
-`undefined` keeps what was made; one that throws is logged, and the next change tries again. An unbound key makes
-nothing (`handleKey` runs at every keystroke).
+holds `want()` while shown and derives with `registered`). One make's swaps, every stale contribution's, are one change
+(`batch`): one made later reads the commands of one made before it, so a make derived from the lists (a menu's groups)
+settles in that change. `make` returning `undefined` keeps what was made; one that throws is logged, and the next change
+tries again. An unbound key makes nothing (`handleKey` runs at every keystroke).
 
 ### 4.3 Query
 

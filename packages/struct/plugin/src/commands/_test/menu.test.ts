@@ -231,3 +231,27 @@ describe('groups, prefixes and forms', () => {
     menu.dispose();
   });
 });
+
+describe('the menu over the default spec', () => {
+  it('settles: one publish of the lists after `want()`, none after (no microtask loop)', async () => {
+    const { DefaultStructPluginSpec } = await import('../../spec-default.js');
+    const plugin = await testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
+    const menu = createStructMenu(plugin, {});
+    let publishes = 0;
+    const stop = plugin.commands.commands.listen(() => publishes++);
+    const release = plugin.commands.want();
+    try {
+      // what a loop would do in microtasks: bounded here, so a loop fails instead of hanging
+      for (let i = 0; i < 50; i++) await Promise.resolve();
+      expect(publishes).toBeLessThanOrEqual(1);
+      const settled = publishes;
+      for (let i = 0; i < 50; i++) await Promise.resolve();
+      expect(publishes).toBe(settled);
+    } finally {
+      release();
+      stop();
+      menu.dispose();
+      await plugin.dispose();
+    }
+  });
+});
