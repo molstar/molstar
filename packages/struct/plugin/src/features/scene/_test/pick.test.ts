@@ -18,7 +18,7 @@ import type { ScenePick } from '../pick.js';
 
 let p: PointerTestPlugin;
 /** What the stood-in pick pass finds next, and where it was asked. */
-let under: { loci: unknown; visible: boolean } | undefined;
+let under: { loci: unknown; visible: boolean; transparency?: object } | undefined;
 const asked: (Vec2 | Ray3D)[] = [];
 beforeAll(async () => {
   p = await pointerTestPlugin();
@@ -31,7 +31,10 @@ beforeAll(async () => {
           under ? { id: { objectId: 1, instanceId: 0, groupId: 0 }, position: Vec3.create(1, 2, 3) } : undefined,
       };
     },
-    getLoci: () => ({ loci: under!.loci, repr: { state: { visible: under!.visible } } }),
+    getLoci: () => ({
+      loci: under!.loci,
+      repr: { state: { visible: under!.visible, transparency: under!.transparency } },
+    }),
   });
   await p.plugin.attachCanvas(standIn.host);
   await p.settle();
@@ -91,5 +94,20 @@ describe('scene.pick', () => {
     const other = await pick({ point: [0, 0], view: 'side' });
     expect(other).toMatchObject({ ok: false });
     expect(other.ok || other.detail?.code).toBe('struct.view.not-found');
+  });
+  it('a target hidden by a transparency layer (a hide): nothing; a later clear over it shows it again', async () => {
+    const atom = atomLoci(p.structure, 0);
+    const hide = { loci: atom, value: 1 };
+    under = { loci: atom, visible: true, transparency: { kind: 'element-loci', layers: [hide] } };
+    expect((await pick({ point: [10, 20] })).value).toBeNull();
+    under = {
+      loci: atom,
+      visible: true,
+      transparency: { kind: 'element-loci', layers: [hide, { loci: atom, value: 0 }] },
+    };
+    expect((await pick({ point: [10, 20] })).value).not.toBeNull();
+    // half transparent is still there
+    under = { loci: atom, visible: true, transparency: { kind: 'element-loci', layers: [{ loci: atom, value: 0.5 }] } };
+    expect((await pick({ point: [10, 20] })).value).not.toBeNull();
   });
 });

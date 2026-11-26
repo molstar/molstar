@@ -12,6 +12,8 @@ import type { PluginContext } from '@molstar/plugin/context';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
+import { lazyCommands } from '../../commands/lazy.js';
+import type { ScenePick, ScenePickArgs } from './pick.js';
 import { InternalTagPrefix, StructSceneModel } from '../../models/scene.js';
 import { Changed, cellOf, nodeOf, optional, setCellVisible, Unchanged } from '../../models/scene-edit.js';
 import { StructPropertiesModel } from '../../models/scene-properties.js';
@@ -33,6 +35,8 @@ declare module '../../commands/table.js' {
     /** Any scene node by ref (the rows' eye), or `<structure>/components` (the Components group's eye). */
     'scene.set-visibility': Cmd<{ node: Ref; visible: boolean }>;
     'scene.describe': Cmd<{ hidden?: boolean }, string>;
+    /** What is under a point or along a ray, as a target and its label; `null` for nothing (or what is hidden). */
+    'scene.pick': Cmd<ScenePickArgs, ScenePick | null>;
   }
 }
 
@@ -194,7 +198,7 @@ export const Scene: StructFeature = {
     const properties = new StructPropertiesModel(ctx.engine, scene);
     return { scene, properties };
   },
-  commands: sceneCommands,
+  commands: (ctx) => [...sceneCommands(ctx), ...pickStub(ctx)],
   behaviors: [PropertiesOnLoad],
   init(ctx) {
     const { scene, properties } = ctx.models;
@@ -211,3 +215,35 @@ export const Scene: StructFeature = {
     };
   },
 };
+
+/** `scene.pick`: its stub here (the cheap checks), its code a chunk (`pick.ts`, plugin › Commands › Lazy). */
+function pickStub(ctx: StructFeatureContext): StructCommand[] {
+  const { engine } = ctx;
+  return lazyCommands(
+    [
+      {
+        id: 'scene.pick',
+        title: 'Pick',
+        category: 'Scene',
+        effect: 'read',
+        safe: true,
+        view: true,
+        record: false,
+        when: () => (engine.canvas3d ? true : { message: 'No view is attached', code: 'struct.view.none' }),
+        params: () => ({
+          view: optional(PD.Text('main')),
+          point: optional(PD.Value<readonly [number, number]>([0, 0])),
+          ray: optional(PD.Value<object>({})),
+          granularity: optional(PD.Text('residue')),
+        }),
+        check: (a) =>
+          (a.point === undefined) !== (a.ray === undefined)
+            ? undefined
+            : a.point === undefined
+              ? 'A point or a ray'
+              : 'A point or a ray, not both',
+      },
+    ],
+    async () => (await import('./pick.js')).pickCommands(ctx),
+  );
+}

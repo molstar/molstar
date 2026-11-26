@@ -6,14 +6,14 @@
 
 // `scene.pick` (plugin › Interaction, Pick): what is under a point of a view, or along a ray, as a target at a level
 // and its label: a view's own pick (the measure tool's, a plot's, a host's), headless through the attached canvas
-// (its pick pass, every backend: `asyncIdentify`). A read: nothing changes. Composed by the hover feature (the labels'
-// owner; the default spec only).
+// (its pick pass, every backend: `asyncIdentify`). A read: nothing changes. The scene feature's lazy chunk (its stub
+// in `index.ts`); the label is the hover's registry's when composed.
 
 import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Transparency } from '@molstar/graphics/theme/transparency';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { HoverModel } from '../../models/hover.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
@@ -40,14 +40,7 @@ export interface ScenePick {
   readonly position: V3;
 }
 
-declare module '../../commands/table.js' {
-  interface StructCommandTable {
-    /** What is under a point or along a ray, as a target and its label; `null` for nothing (or what is hidden). */
-    'scene.pick': Cmd<ScenePickArgs, ScenePick | null>;
-  }
-}
-
-const Levels: readonly Granularity[] = [
+export const PickLevels: readonly Granularity[] = [
   'element',
   'residue',
   'secondary-structure',
@@ -75,7 +68,7 @@ export function pickCommands(ctx: StructFeatureContext): StructCommand[] {
       view: optional(PD.Text(config.views.defaultId)),
       point: optional(PD.Value<readonly [number, number]>([0, 0])),
       ray: optional(PD.Value<{ origin: V3; direction: V3 }>({ origin: [0, 0, 0], direction: [0, 0, -1] })),
-      granularity: optional(PD.Select<Granularity>('residue', PD.arrayToOptions([...Levels]))),
+      granularity: optional(PD.Select<Granularity>('residue', PD.arrayToOptions([...PickLevels]))),
     }),
     check(args) {
       const given = (['point', 'ray'] as const).filter((k) => args[k] !== undefined);
@@ -96,13 +89,24 @@ export function pickCommands(ctx: StructFeatureContext): StructCommand[] {
       // a pick buffer older than a hide: what is not drawn is not there
       if (repr && !repr.state.visible) return nothing;
       if (!StructureElement.Loci.is(loci) || StructureElement.Loci.isEmpty(loci)) return nothing;
+      // hidden by a transparency (`representation.hide`): the last layer over it says
+      if (repr && transparencyAt(repr.state.transparency, loci) >= 1) return nothing;
       const target = pickTarget(engine, loci, args.granularity ?? config.interaction.granularity.hover);
       if (!target) return nothing;
-      const hover = ctx.models.hover as HoverModel;
-      const label = hover.labelOf(target, 'canvas');
+      const hover = (ctx.models as unknown as { hover?: HoverModel }).hover;
+      const label = hover?.labelOf(target, 'canvas') ?? '';
       const p = hit.position;
       return { changed: false, message: label || 'Picked', data: { target, label, position: [p[0], p[1], p[2]] } };
     },
   };
   return [pick];
+}
+
+/** The transparency the representation's layers give the picked atoms: the last layer over them wins. */
+function transparencyAt(t: Transparency | undefined, loci: StructureElement.Loci): number {
+  let value = 0;
+  for (const layer of t?.layers ?? [])
+    if (StructureElement.Loci.is(layer.loci) && StructureElement.Loci.areIntersecting(layer.loci, loci))
+      value = layer.value;
+  return value;
 }

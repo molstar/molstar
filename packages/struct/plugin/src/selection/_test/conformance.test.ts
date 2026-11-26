@@ -33,7 +33,7 @@ afterAll(async () => {
 describe('the selection conformance', () => {
   it('every selection, focus and measurement command conforms: params, when, results, effect, undo', async () => {
     const own = (id: string) =>
-      /^(selection|focus|measurement)\.|^representation\.(hide|show)$|^camera\.save-view$/.test(id);
+      /^(selection|focus|measurement)\./.test(id);
     const cases: Record<string, object> = {
       'selection.set': { target: 'ligand' },
       'selection.add': { target: 'A:1.CA', granularity: 'element' },
@@ -77,11 +77,6 @@ describe('the selection conformance', () => {
       'measurement.start': { kind: 'angle', from: 'A:7.CA' },
       'measurement.pick': { target: 'A:8.CA' },
       'measurement.cancel': {},
-      // the selection bar's Hide and Show (composed with the selection)
-      'representation.hide': { target: 'ligand' },
-      'representation.show': { target: 'ligand' },
-      // the named views (composed with the focus; headless: the pending camera)
-      'camera.save-view': { name: 'Front' },
     };
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => !own(c.id)).map((c) => [c.id, "the scene's"]),

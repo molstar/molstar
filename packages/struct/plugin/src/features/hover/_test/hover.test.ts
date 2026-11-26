@@ -314,7 +314,7 @@ describe('highlight channels and marks', () => {
   });
 
   it('every hover and highlight command conforms: params, results, transient (never a step)', async () => {
-    const own = (id: string) => /^(hover|highlight)\.|^scene\.pick$/.test(id);
+    const own = (id: string) => /^(hover|highlight)\./.test(id);
     const target = 'A:5';
     const cases: Record<string, object> = {
       'hover.set': { target, surface: 'sequence' },
@@ -323,8 +323,6 @@ describe('highlight channels and marks', () => {
       'highlight.clear': {},
       'highlight.mark': { owner: 'pae', target },
       'highlight.unmark': { owner: 'pae' },
-      // a read, blocked with no view attached (the pick itself: `scene/_test/pick.test.ts`)
-      'scene.pick': { point: [0, 0] },
     };
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => !own(c.id)).map((c) => [c.id, 'not the hover feature’s']),
