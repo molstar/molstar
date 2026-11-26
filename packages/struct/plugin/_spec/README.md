@@ -1298,12 +1298,14 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
 - **Tool** (`tool.ts`, `plugin.models.measureTool`: kind, needs, picks): `measurement.start { kind, from? }` (a first
   pick: "Measure from here"; a new start ends the one in progress), `measurement.pick { target }` (exact atoms of one
   structure; one atom for the geometric kinds, else `struct.measurement.needs-atoms` and the picks kept),
-  `measurement.cancel`; all `view`, unrecorded, no step. The last pick runs `measurement.add` (its own commit run and
-  step; an undo removes it). A pick of a structure gone is dropped (the tool waits for another). Escape on the canvas
-  scope ends it while it measures (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's ladder).
-  Picks are commands: nothing runs per pointer move. The canvas's clicks do not reach it yet: the pointer bindings take
-  every canvas click (`focus.set`, `selection.set`) and no tool claims them (`tool.set`, TODO). Why commands: a view's
-  own pick (`scene.pick`), a host and a test pick the same way.
+  `measurement.cancel`; all `view`, unrecorded, no step. The last pick runs `measurement.add` as the pick runs (a group
+  joined by its signal: inside a group, that group's step; its origin), its own step (an undo removes it); the picks go
+  once it is made, and a failed add fails the pick with its code, the tool keeping the picks before it. A pick of a
+  structure gone is dropped (the tool waits for another). Escape on the canvas scope ends it while it measures
+  (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's ladder). Picks are commands: nothing runs
+  per pointer move. The canvas's clicks do not reach it yet: the pointer bindings take every canvas click (`focus.set`,
+  `selection.set`) and no tool claims them (`tool.set`, TODO). Why commands: a view's own pick (`scene.pick`), a host
+  and a test pick the same way.
 
 ## Tools
 
