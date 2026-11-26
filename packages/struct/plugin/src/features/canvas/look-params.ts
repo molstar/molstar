@@ -87,6 +87,7 @@ export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
     camera: { projection: camera.mode, fov: camera.fov },
     clipping: {
       radius: clipping.radius,
+      near: clipping.near,
       far: clipping.far,
       minNear: clipping.minNear,
       radiusFactor: C.sceneRadiusFactor,
@@ -126,8 +127,8 @@ export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): 
     case 'camera':
       return { projection: look.camera.projection, fov: look.camera.fov };
     case 'clipping': {
-      const { radius, far, minNear, radiusFactor, ghost } = look.clipping;
-      return { radius, far, minNear, radiusFactor, ghost: mapped(ghost) };
+      const { radius, near, far, minNear, radiusFactor, ghost } = look.clipping;
+      return { radius, near, far, minNear, radiusFactor, ghost: mapped(ghost) };
     }
   }
 }
