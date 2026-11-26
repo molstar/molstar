@@ -57,4 +57,29 @@ describe('ToolChip', () => {
     expect(chip()!.querySelector('strong')!.textContent).toBe('Clip');
     expect(chip()!.textContent).not.toContain('picked');
   });
+
+  it('its modes as a strip: the one on pressed, another chosen told', () => {
+    const tool = new State<StageTool | undefined>({
+      title: 'Measure',
+      hint: 'Click three atoms for an angle',
+      modes: {
+        options: [
+          { value: 'distance', label: 'Distance' },
+          { value: 'angle', label: 'Angle' },
+        ],
+        value: 'angle',
+      },
+    });
+    const onMode = vi.fn();
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(() => <ToolChip tool={tool} onDone={() => {}} onMode={onMode} />, container);
+    flush();
+    const strip = container.querySelector('[aria-label="Measure mode"]')!;
+    const radios = [...strip.querySelectorAll<HTMLElement>('[role=radio]')];
+    expect(radios.map((r) => r.textContent)).toEqual(['Distance', 'Angle']);
+    expect(radios[1].getAttribute('aria-checked')).toBe('true');
+    radios[0].click();
+    expect(onMode).toHaveBeenCalledWith('distance');
+  });
 });

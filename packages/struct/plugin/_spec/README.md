@@ -1500,14 +1500,15 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
   before anything resolves (`invalid`, `field: 'targets'`, `struct.measurement.needs-atoms`).
 - **Tool** (`tool.ts`, `plugin.models.measureTool`: kind, needs, picks): `measurement.start { kind, from? }` (a first
   pick: "Measure from here"; a new start ends the one in progress), `measurement.pick { target }` (exact atoms of one
-  structure; one atom for the geometric kinds, else `struct.measurement.needs-atoms` and the picks kept),
-  `measurement.cancel`; all `view`, unrecorded, no step. The last pick runs `measurement.add` as the pick runs (a group
-  joined by its signal: inside a group, that group's step; its origin), its own step (an undo removes it); the picks go
-  once it is made, and a failed add fails the pick with its code, the tool keeping the picks before it. A pick of a
-  structure gone is dropped (the tool waits for another). Escape on the canvas scope ends it while it measures
-  (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's ladder). Picks are commands: nothing runs
-  per pointer move. On the canvas it is the `measure` tool (plugin › Tools › Tool mode): its clicks are its picks. Why
-  commands: a view's own pick (`scene.pick`), a host and a test pick the same way.
+  structure, any part: a point at its centroid, as `measurement.add` and v5 measure; a pick that cannot count yet is the
+  tool's status, "1 of 2 picked", never an error), `measurement.cancel`; all `view`, unrecorded, no step. The last pick
+  runs `measurement.add` as the pick runs (a group joined by its signal: inside a group, that group's step; its origin),
+  its own step (an undo removes it); the picks go once it is made, and a failed add fails the pick with its code, the
+  tool keeping the picks before it. A pick of a structure gone is dropped (the tool waits for another). Escape on the
+  canvas scope ends it while it measures (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's
+  ladder). Picks are commands: nothing runs per pointer move. On the canvas it is the `measure` tool (plugin › Tools ›
+  Tool mode): its clicks are its picks. Why commands: a view's own pick (`scene.pick`), a host and a test pick the same
+  way.
 
 ## Tools
 
@@ -1523,12 +1524,13 @@ selector where a ref goes.
 
 A **tool** claims the canvas's clicks while it is on (`src/features/tools/`, the `tools` feature's:
 `plugin.models.tool`, `ActiveTool`: id, title, hint, level, args). A part declares its tools (`StructFeature.tools`,
-`StructTool`: id, title, `hint(args)`, `status(args)` (what it has so far, live: the active tool's chip), `granularity`,
-and the commands it runs: `start(args)`, `pick(target, args)`, `end(args)`); a lazy extension's are not applied at run
-time (said, as its labels). Why one feature: one tool at a time whoever declares it. Why the default spec's, not the
-core's: the minimal plugin declares no tool, so it carries none of this (the minimal bundle's bound); the pointer input,
-the bindings and the dispose read `models.tool` as optional, and `measurement` depends on `tools`. The `tool.*` runs are
-a lazy chunk (`tool-runs.ts`, plugin › Commands › Lazy).
+`StructTool`: id, title, `hint(args)`, `status(args)` (what it has so far, live: the active tool's chip), `modes` (an
+arg's values, chosen on the chip: `tool.set` again with that arg), `granularity`, and the commands it runs:
+`start(args)`, `pick(target, args)`, `end(args)`); a lazy extension's are not applied at run time (said, as its labels).
+Why one feature: one tool at a time whoever declares it. Why the default spec's, not the core's: the minimal plugin
+declares no tool, so it carries none of this (the minimal bundle's bound); the pointer input, the bindings and the
+dispose read `models.tool` as optional, and `measurement` depends on `tools`. The `tool.*` runs are a lazy chunk
+(`tool-runs.ts`, plugin › Commands › Lazy).
 
 - `tool.set { tool?, args? }` turns one on: none named, the last one on (else the first declared), its args the tool's
   last (the M key; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends first
@@ -1545,8 +1547,10 @@ a lazy chunk (`tool-runs.ts`, plugin › Commands › Lazy).
   `tool.clear` (the first rung of the viewer's ladder); other surfaces keep their bindings.
 - **The measure tool** (`measure`, the measurement feature's): `tool.set { tool: 'measure', args: { kind } }` (distance
   by default) starts the kind (`measurement.start`); a pick is `measurement.pick`, or after a measurement was made a
-  `measurement.start { kind, from }` of the next; picks at `config.interaction.granularity.measure` (element); its end
-  cancels the picks made (`measurement.cancel`); a `measurement.cancel` from elsewhere turns the tool off too.
+  `measurement.start { kind, from }` of the next; picks at `config.interaction.granularity.measure` (element); its modes
+  are its kinds (distance, angle, dihedral, label: the chip's strip and the toolbar's menu, another kind starting
+  again), its picks counting to the kind's need; its end cancels the picks made (`measurement.cancel`); a
+  `measurement.cancel` from elsewhere turns the tool off too.
 - **Origins**: the `tool.*` commands are not `safe`: a link never runs one (a refused run); a person, a host or a script
   (an agent) does. **Disposal**: a tool on ends first (its `end` runs), before the runner stops. Its hint: "Click two
   atoms for a distance"; its `status` the picks so far ("1 of 2 picked").

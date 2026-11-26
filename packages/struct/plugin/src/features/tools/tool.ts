@@ -39,6 +39,8 @@ export interface StructTool<A extends object = Record<string, unknown>> {
   readonly title: string;
   /** The line over the canvas while it is on (Escape ends it). */
   hint(args: A, models: StructModels): string;
+  /** Its modes, chosen on the active tool's chip: the arg they set and each value's name (the measure tool's kinds). */
+  readonly modes?: ToolModes;
   /** What it has so far ("1 of 2 picked"), told live on the active tool's chip; none: nothing to tell. */
   status?(args: A, models: StructModels): ReadonlyState<string | undefined>;
   /** The level its picks are made at; the selection's when omitted. */
@@ -51,6 +53,12 @@ export interface StructTool<A extends object = Record<string, unknown>> {
   end?(args: A, models: StructModels): ToolRun | undefined;
 }
 
+/** A tool's modes: the arg a mode is, and each value with its name. */
+export interface ToolModes {
+  readonly arg: string;
+  readonly options: readonly (readonly [value: string, label: string])[];
+}
+
 /** The tool on: its id, title, level and args. */
 export interface ActiveTool {
   readonly id: string;
@@ -59,6 +67,8 @@ export interface ActiveTool {
   readonly hint: string;
   readonly granularity?: ToolLevel;
   readonly args: Readonly<Record<string, unknown>>;
+  /** Its modes (the tool's), the one on its `args[modes.arg]`. */
+  readonly modes?: ToolModes;
   /** What it has so far, live (the tool's `status`). */
   readonly status?: ReadonlyState<string | undefined>;
 }

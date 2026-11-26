@@ -160,7 +160,9 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
       : undefined;
   return {
     row: { selection: () => <SelectionBar model={model} /> },
-    overlay: () => <ToolChip tool={model.tool} onDone={() => void model.endTool()} />,
+    overlay: () => (
+      <ToolChip tool={model.tool} onDone={() => void model.endTool()} onMode={(v) => void model.toolMode(v)} />
+    ),
     escape(e) {
       if (e.key !== 'Escape' || e.defaultPrevented || !plugin.models.tool.value) return false;
       void viewer.run('tool.clear');

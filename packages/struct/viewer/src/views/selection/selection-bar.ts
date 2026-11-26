@@ -74,7 +74,21 @@ export class SelectionBarModel {
     );
     this.focused = derive(plugin.models.focus.current, (f) => f !== undefined);
     this.tool = derive(plugin.models.tool, (t) =>
-      t ? { title: t.title, hint: t.hint, ...(t.status ? { status: t.status } : {}) } : undefined,
+      t
+        ? {
+            title: t.title,
+            hint: t.hint,
+            ...(t.status ? { status: t.status } : {}),
+            ...(t.modes
+              ? {
+                  modes: {
+                    options: t.modes.options.map(([value, label]) => ({ value, label })),
+                    value: String(t.args[t.modes.arg] ?? t.modes.options[0][0]),
+                  },
+                }
+              : {}),
+          }
+        : undefined,
     );
   }
 
@@ -91,6 +105,12 @@ export class SelectionBarModel {
   clear = () => this.#run('selection.clear');
   restore = () => this.#run('selection.previous');
   endTool = () => this.#run('tool.clear');
+  /** Another mode of the tool on (its kind): the tool again in that mode. */
+  toolMode = (value: string) => {
+    const t = this.#host.plugin.models.tool.value;
+    if (t?.modes) return this.#run('tool.set', { tool: t.id, args: { ...t.args, [t.modes.arg]: value } });
+    return undefined;
+  };
 
   /** The summary's menu on the bar: Focus, then rows that open their section in Selection, then More in Selection. */
   menu(): ContextMenuItem[] {

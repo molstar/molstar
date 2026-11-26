@@ -461,10 +461,29 @@ describe('the measure tool on the stage (F-MEAS-4)', () => {
     await plugin.api.tool.pick({ target: 'A:1.CA' });
     await settle();
     expect(hint.textContent).toContain('1 of 2 picked');
-    button(hint, 'Done').click();
+    // its kinds on the chip: Angle turns the tool on again at that kind, the picks counting to three
+    const angle = [...hint.querySelectorAll<HTMLElement>('[role=radio]')].find((r) => r.textContent === 'Angle')!;
+    angle.click();
+    await settle();
+    expect(plugin.models.tool.value?.args).toMatchObject({ kind: 'angle' });
+    const chip = m!.el.querySelector('[data-stage-hint]') as HTMLElement;
+    expect(chip.textContent).toContain('Click three atoms for an angle');
+    button(chip, 'Done').click();
+    await settle();
+    // the toolbar's Measure menu: its kinds, each the tool on at it
+    const place = m!.viewer.spec.places.find((p) => p.id === 'core.toolbar.measure') as unknown as {
+      menu(v: unknown): { id: string; run(): void }[];
+    };
+    const items = place.menu(m!.viewer);
+    expect(items.map((i) => i.id)).toEqual(['measure:distance', 'measure:angle', 'measure:dihedral', 'measure:label']);
+    items[2].run();
+    await settle();
+    expect(plugin.models.tool.value?.args).toMatchObject({ kind: 'dihedral' });
+    await m!.viewer.run('tool.clear');
     await settle();
     expect(plugin.models.tool.value).toBeUndefined();
     expect(m!.el.querySelector('[data-stage-hint]')).toBeNull();
+    await plugin.api.measurement.cancel().catch(() => undefined);
   });
 });
 

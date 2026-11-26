@@ -117,11 +117,11 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
 ### 3.3 The active tool's chip
 
 `ToolChip` (`stage.tsx`), in a stage's `overlays`, one for every tool (measure, clip, move): while a tool is on, its
-name, what to click ("Click two atoms for a distance") and what it has so far ("1 of 2 picked", live), the Escape key
-named as a key cap and Done (the tool's end, what it made kept), as a raised pill at the top centre below the band, in
-the canvas's ink, its text whole (it wraps, never cut); a polite live region. Why over the canvas: the chip is about the
-clicks there, and the bottom row's slots are what the person works on. Why one chip: a tool's state is one pattern, so
-every tool says it the same way.
+modes as a strip when it has them (the measure tool's kinds; `onMode`), its name, what to click ("Click two atoms for a
+distance") and what it has so far ("1 of 2 picked", live), the Escape key named as a key cap and Done (the tool's end,
+what it made kept), as a raised pill at the top centre below the band, in the canvas's ink, its text whole (it wraps,
+never cut); a polite live region. Why over the canvas: the chip is about the clicks there, and the bottom row's slots
+are what the person works on. Why one chip: a tool's state is one pattern, so every tool says it the same way.
 
 ### 3.2 The toolbar
 

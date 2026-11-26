@@ -455,11 +455,13 @@ for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it).
 Over the canvas (F-MEAS-4; `@molstar/ui`'s `ToolChip` in the stage's overlays, stage §3.3): while a tool is on
 (`models.tool`, plugin › Tools › Tool mode), the active tool's chip, the same for measure, clip and move: its name, what
 to click ("Click two atoms for a distance"), what it has so far (the tool's `status`: "1 of 2 picked" while measuring),
-Esc, and Done (`tool.clear`). The pill's Measure, and M (the viewer's key after the keymap's, never in a text field),
-turn the measure tool on at its last kind (`tool.set { tool: 'measure' }`), pressed while on; a press on the button ends
-it. The canvas's clicks are the tool's (the plugin's: the bindings yield). **Escape** ends a tool wherever the focus is
-in the viewer: a rung of the ladder after the inner layers (a menu, a card, the shell's Expand: each prevents the key it
-took), before the keymap (EC-345).
+Esc, and Done (`tool.clear`); a tool with modes shows them as a strip first (the measure tool's kinds: Distance, Angle,
+Dihedral, Label), another chosen being `tool.set` at it. The toolbar's Measure has a menu of the kinds (the tool on at
+one). The pill's Measure, and M (the viewer's key after the keymap's, never in a text field), turn the measure tool on
+at its last kind (`tool.set { tool: 'measure' }`), pressed while on; a press on the button ends it. The canvas's clicks
+are the tool's (the plugin's: the bindings yield). **Escape** ends a tool wherever the focus is in the viewer: a rung of
+the ladder after the inner layers (a menu, a card, the shell's Expand: each prevents the key it took), before the keymap
+(EC-345).
 
 ### Menus
 

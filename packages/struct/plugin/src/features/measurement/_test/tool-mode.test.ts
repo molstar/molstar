@@ -150,6 +150,30 @@ describe('tool mode', () => {
     expect(p.models.measureTool.value).toBeUndefined();
   });
 
+  it('every kind on the canvas (its modes on the chip): picks count to its need, then it is made', async () => {
+    for (const [kind, needs] of [
+      ['angle', 3],
+      ['dihedral', 4],
+      ['label', 1],
+    ] as const) {
+      await p.run('tool.set', { tool: 'measure', args: { kind } });
+      const t = p.models.tool.value!;
+      expect(t.modes?.arg).toBe('kind');
+      expect(t.modes?.options.map(([v]) => v)).toEqual(['distance', 'angle', 'dihedral', 'label']);
+      expect(t.args.kind).toBe(kind);
+      for (let i = 1; i < needs; i++) {
+        await clickAtom();
+        expect(p.models.tool.value?.status?.value).toBe(`${i} of ${needs} picked`);
+      }
+      await clickAtom();
+      expect(await kinds()).toContain(kind);
+      // Esc ends the tool
+      await p.run('tool.clear');
+      expect(p.models.tool.value).toBeUndefined();
+    }
+    expect(await kinds()).toEqual(['angle', 'dihedral', 'label']);
+  });
+
   it('a pick is a command: a host picks as the canvas does; none on: blocked', async () => {
     const blocked = await p.plugin.commands.run('tool.pick', { target: 'A:1.CA' });
     expect(blocked).toMatchObject({ ok: false, code: 'blocked' });
@@ -158,10 +182,13 @@ describe('tool mode', () => {
     await p.run('tool.pick', { target: 'A:2.CA' });
     await p.settle();
     expect(await kinds()).toEqual(['distance']);
-    // a residue where an atom goes: the measurement's code, the tool kept
-    await expect(p.run('tool.pick', { target: 'A:3' })).rejects.toMatchObject({
-      code: 'struct.measurement.needs-atoms',
-    });
+    // a residue where an atom goes counts (between centroids, as v5): the chip says it, never an error
+    const first = await p.plugin.commands.run('tool.pick', { target: 'A:3' });
+    expect(first.ok).toBe(true);
+    expect(p.models.tool.value?.status?.value).toBe('1 of 2 picked');
+    await p.run('tool.pick', { target: 'A:4' });
+    await p.settle();
+    expect(await kinds()).toEqual(['distance', 'distance']);
     expect(p.models.tool.value?.id).toBe('measure');
   });
 

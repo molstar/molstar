@@ -51,6 +51,7 @@ export function toolRuns(model: ToolModel, commands: StructCommandManager): Comm
       ...(t.granularity ? { granularity: t.granularity } : {}),
       args,
       ...(status ? { status } : {}),
+      ...(t.modes ? { modes: t.modes } : {}),
     });
     await runOf(t.start?.(args, ctx.models), signal, options);
     const ended = was && was.id !== t.id ? ` (${was.title} ended)` : '';

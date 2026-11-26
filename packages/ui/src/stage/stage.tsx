@@ -20,6 +20,7 @@ import {
   setStyle,
 } from '../dom/index.js';
 import { Button } from '../components/button/button.js';
+import { Segmented } from '../components/segmented/segmented.js';
 import { onThemeChange } from '../components/logo/theme-change.js';
 import { classes } from './_generated/stage.module.css.js';
 import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
@@ -269,6 +270,11 @@ export interface StageTool {
   readonly hint: string;
   /** What it has so far ("1 of 2 picked"), live; none: nothing to tell. */
   readonly status?: ReadonlyState<string | undefined>;
+  /** Its modes (the measure tool's kinds), the one on `value`: chosen on the chip (`onMode`). */
+  readonly modes?: {
+    readonly options: readonly { readonly value: string; readonly label: string }[];
+    readonly value: string;
+  };
 }
 
 export interface ToolChipProps {
@@ -276,11 +282,13 @@ export interface ToolChipProps {
   readonly tool: ReadonlyState<StageTool | undefined>;
   /** Done: the tool ends, what it made kept (its `tool.clear`); Escape on the canvas does the same. */
   onDone(): void;
+  /** Another of its modes chosen (the tool again in that mode). */
+  onMode?(value: string): void;
 }
 
 /**
  * The active tool's chip over the canvas (stage §3.3), for a stage's `overlays`, one for every tool (measure, clip,
- * move): a raised pill at the top centre, its name, what to click and what it has so far (the text whole: it wraps),
+ * move): a raised pill at the top centre, its modes (a strip: the measure tool's kinds), its name, what to click and what it has so far (the text whole: it wraps),
  * the Escape key named, and Done; a polite live region, so a reader hears it change. Only while a tool is on.
  */
 export function ToolChip(props: ToolChipProps) {
@@ -289,6 +297,14 @@ export function ToolChip(props: ToolChipProps) {
       {(tool) => {
         return (
           <div class={classes.hint} role="status" aria-live="polite" data-stage-hint="" data-tool-chip="">
+            {tool.modes ? (
+              <Segmented
+                options={tool.modes.options}
+                value={tool.modes.value}
+                onChange={(v) => props.onMode?.(v)}
+                aria-label={`${tool.title} mode`}
+              />
+            ) : null}
             <span class={classes.hintText}>
               <strong class={classes.hintTitle}>{tool.title}</strong> {tool.hint}
               {tool.status ? (
