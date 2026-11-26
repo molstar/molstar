@@ -1798,7 +1798,8 @@ name). Why: the UI, a host and a link load by one path, with one undo step and o
   (every mmCIF entry one trajectory, one blob read), `visuals` (`false`: no preset, no reader visuals). Not carried: the
   root structure's bond-provider param (a model's providers; set after the load). A value a form would not offer (a list
   of ids, a preset with params, an unknown source) widens its param, so the command's own check refuses it with its own
-  code.
+  code. `testing`'s `v5LoadActionParams` gives v5's actions' params over a plugin's engine, for tests that compare field
+  by field.
 - **PDB and GRO** are every loading composition's (the minimal's too): `data-loads`' `init` registers them with the
   engine from a chunk of their own (`load/formats.ts`).
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD

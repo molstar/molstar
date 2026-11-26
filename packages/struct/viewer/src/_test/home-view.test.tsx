@@ -46,7 +46,19 @@ beforeAll(async () => {
       features: DefaultStructPluginSpec().features,
       config: {
         data: {
-          entries: { pdb: { label: 'PDB', url: 'fixture:{id_lower}_updated.cif', format: 'mmcif', binary: false } },
+          // PDBe's servers as configured, its default variant read from the fixtures
+          entries: {
+            pdb: {
+              servers: {
+                pdbe: {
+                  choice: {
+                    default: 'updated',
+                    files: { updated: { url: 'fixture:{id_lower}_updated.cif', binary: false } },
+                  },
+                },
+              },
+            },
+          },
         },
         security: { host: 'test' },
       },
@@ -295,6 +307,8 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
   it('a check on what is typed stays at the field, nothing runs, nothing is posted (B9)', async () => {
     await open();
     const before = steps();
+    // the field holds v5's example id: emptied first
+    await type(idsField(), '');
     button(well('data.load-entry'), 'Download').click();
     await microtasks();
     expect(idsField().getAttribute('aria-invalid')).toBe('true');

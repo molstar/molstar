@@ -224,7 +224,16 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
           format: optional(PD.Text('auto')),
           binary: optional(PD.Value<boolean | 'auto'>('auto')),
           isoLevel: optional(isoParam()),
-          mode: optional(PD.Select<'auto' | 'whole'>('auto', PD.arrayToOptions(['auto', 'whole'] as const))),
+          mode: optional(
+            PD.Select<'auto' | 'whole'>(
+              'auto',
+              [
+                ['auto', 'Refuse a map past the size limit'],
+                ['whole', 'Read it whole'],
+              ],
+              { label: 'Large maps' },
+            ),
+          ),
           entry: optional(PD.Numeric(0, { min: 0, step: 1 })),
           label: optional(PD.Text('')),
           copy: optional(PD.Boolean(false)),

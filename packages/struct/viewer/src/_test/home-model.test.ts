@@ -15,13 +15,26 @@ import { BuiltInWells } from '../views/home/home-forms.js';
 // Home's model (viewer › Home), headless: no DOM, a real plugin over fixtures. F-HOME-1 (the session line, Clear),
 // F-LOAD-9 (the wells from the registry), F-LOAD-1 and EC-50 (a copy), EC-51 (a failure keeps the form), F-HOME-3.
 
+// PDBe's servers as configured, its default variant read from the fixtures
 const Entries = {
   data: {
     entries: {
-      pdb: { label: 'PDB', url: 'fixture:{id_lower}_updated.cif', format: 'mmcif', binary: false },
+      pdb: {
+        servers: {
+          pdbe: {
+            choice: {
+              default: 'updated',
+              files: { updated: { url: 'fixture:{id_lower}_updated.cif', binary: false } },
+            },
+          },
+        },
+      },
     },
   },
 };
+const IdPath = 'source:pdb/provider/id';
+const idOf = (m: HomeModel) =>
+  (m.wells.value[0].form!.values.value.source as { params: { provider: { id: string } } }).params.provider.id;
 
 let plugin: StructPlugin;
 const own = {
@@ -67,7 +80,7 @@ const home = () => {
 };
 const ids = (m: HomeModel, text: string) => {
   const well = m.wells.value[0];
-  well.form!.setAt('ids', text);
+  well.form!.setAt(IdPath, text);
   return well;
 };
 
@@ -133,11 +146,15 @@ describe('the wells (F-LOAD-9)', () => {
   it('a form is the well’s params: groups of their own (never a sub-fold), the sources the plugin reads', () => {
     const m = home();
     const entry = m.wells.value[0].form!;
-    expect(Object.keys(entry.params)).toEqual(['source', 'ids', 'provider', 'options']);
-    expect(entry.params.provider.type).toBe('group');
-    expect(entry.params.options.type).toBe('group');
-    const source = entry.params.source as PD.Select<string>;
-    expect(source.options.map((o) => o[0])).toEqual(Object.keys(plugin.config.data.entries));
+    // v5's shape: the source mapped to its group, the id the provider's pivot, the server mapped to its variant
+    expect(Object.keys(entry.params)).toEqual(['source']);
+    const source = entry.params.source as PD.Mapped<any>;
+    expect(source.select.options.map((o) => o[0])).toEqual(Object.keys(plugin.config.data.entries));
+    const pdb = source.map('pdb') as PD.Group<any>;
+    expect(Object.keys(pdb.params)).toEqual(['provider', 'options']);
+    expect(pdb.params.provider).toMatchObject({ type: 'group', pivot: 'id' });
+    expect(pdb.params.options.type).toBe('group');
+    expect(pdb.params.options.isExpanded).toBeFalsy();
     // an extension’s well takes its command’s own params
     expect(Object.keys(m.wells.value.at(-1)!.form!.params)).toEqual(['record']);
   });
@@ -149,7 +166,7 @@ describe('the wells (F-LOAD-9)', () => {
     // the registry says the same again: the same wells, the same forms
     plugin.models.loadActions.value;
     expect(m.wells.value).toBe(before);
-    expect(m.wells.value[0].form!.values.value.ids).toBe('1cbs');
+    expect(idOf(m)).toBe('1cbs');
   });
 });
 
@@ -188,22 +205,24 @@ describe('a load from a well (F-LOAD-1)', () => {
     const m = home();
     const well = m.wells.value[0];
     const steps = plugin.models.history.steps.value.length;
+    // the field holds v5's example id: emptied first
+    well.form!.setAt(IdPath, '');
     expect(await well.run()).toBeUndefined();
-    expect(well.form!.errors.value.ids).toMatch(/Enter an entry id/);
+    expect(well.form!.errors.value[IdPath]).toMatch(/Enter an entry id/);
     expect(well.busy.value).toBe(false);
     expect(plugin.models.history.steps.value).toHaveLength(steps);
-    well.form!.setAt('ids', '1c');
+    well.form!.setAt(IdPath, '1c');
     expect(well.form!.errors.value).toEqual({});
   });
 
   it('a failed load keeps the form’s values and the well’s params (EC-51), nothing half-built', async () => {
     const m = home();
     const well = ids(m, '9xyz');
-    well.form!.setAt('options/assembly', '2');
+    well.form!.setAt('source:pdb/options/assembly', '2');
     const r = await well.run();
     expect(r?.ok).toBe(false);
-    expect(well.form!.values.value.ids).toBe('9xyz');
-    expect((well.form!.values.value.options as { assembly: string }).assembly).toBe('2');
+    expect(idOf(m)).toBe('9xyz');
+    expect(well.form!.valueOf('source:pdb/options/assembly').value).toBe('2');
     expect(well.form!.errors.value).toEqual({});
     expect(plugin.models.scene.roots.value).toHaveLength(0);
     expect(m.busy.value).toBe(false);
@@ -212,12 +231,23 @@ describe('a load from a well (F-LOAD-1)', () => {
   it('the arguments are the form’s: the source, the ids, the provider, the assembly and a preset only when chosen', () => {
     const m = home();
     const spec = BuiltInWells['data.load-entry'];
-    const values = m.wells.value[0].form!.values.value as Record<string, any>;
-    expect(spec.args({ ...values, ids: ' 1cbs ', options: { ...values.options, assembly: '1' } }, plugin)).toEqual({
+    const form = m.wells.value[0].form!;
+    form.setAt(IdPath, ' 1cbs ');
+    form.setAt('source:pdb/options/assembly', '1');
+    // the server's choice is the form's (its default here: the fixtures'), the options only when changed
+    expect(spec.args(form.values.value as Record<string, any>, plugin)).toEqual({
       ids: '1cbs',
       source: 'pdb',
       provider: 'pdbe',
+      variant: 'updated',
       assembly: '1',
+    });
+    form.setAt('source:pdb/options/representation', 'cartoon');
+    form.setAt('source:pdb/provider/server', { name: 'rcsb', params: { encoding: 'cif' } });
+    expect(spec.args(form.values.value as Record<string, any>, plugin)).toMatchObject({
+      provider: 'rcsb',
+      encoding: 'cif',
+      preset: 'cartoon',
     });
   });
 });
