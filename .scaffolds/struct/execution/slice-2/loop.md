@@ -23,6 +23,11 @@ what differs or must not be missed is here. Read this file and `state.md` before
   `pnpm -C .claude/worktrees/<lane> install --prefer-offline --frozen-lockfile`; dependencies the brief names are added
   by the orchestrator first (lanes' manifest edits are refused).
 - **A conflicting merge is aborted**; the lane merges `struct-viewer` in and resolves.
+- **Lanes never run `git stash`**: the stash list is shared across worktrees (one lane popped the author's).
+- **`check:workspace` at every merge**, reading past the unbuilt-`lib/` lines: its import-graph rule caught a catalog
+  import the reviews missed.
+- **Fixes fit the architecture** (the author): through features, behaviors, ports, the look's registry, the link
+  table; a missing mechanism is the author's question.
 - **The scaffold's checks at every merge** (Checks, the last block): design citations in code and specs were missed
   until they ran each time.
 - **One agent in the browser pane at a time**; a hidden pane is read by text, and `settle` there may wait for frames

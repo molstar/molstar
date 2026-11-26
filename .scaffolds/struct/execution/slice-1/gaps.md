@@ -56,3 +56,7 @@ its recommendation. The author answers "as recommended, except …".
   registrar has no `mvsExtension`. **Recommended**: slice-2's first lane: the root's public surface (names a host
   writes, NAMES-style), the stock values and `loci`, then the examples import the root only; the shapes amended in the
   designs as built.
+- **G-12 The minimal bound is full** (FINALIZE, 2026-11-26): +140.0 kB of +140.0 after the MolViewSpec parity, the playback
+  bar and audio (+2.7 kB since MEASURE: snapshots stubs and events, the click-link gesture, the media port's stub).
+  **Recommended**: slice-2's PUBLIC or CMDS trims first (the snapshots and audio stubs lazy, the codes' text by chunk),
+  then the bound raised with its cause; no slice-2 lane lands while it fails.

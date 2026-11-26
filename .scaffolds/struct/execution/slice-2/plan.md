@@ -76,7 +76,7 @@ measured by subpath entry (G-6); the viewer's own bound is set by SHELL's first 
 
 - Views need commands slice-1 did not build (G-10): CMDS takes the shared ones first, so view lanes don't each grow
   the plugin.
-- The minimal bundle has 2.8 kB of room: CMDS's commands live in default-spec features or lazy chunks.
+- The minimal bundle has no room (+140.0 of +140, G-12): trim first; CMDS's commands live in default-spec features or lazy chunks.
 - The fake plugin stays until the last view merges: the Storybook keeps both paths for a slice.
 
 ## Questions for Gate 0

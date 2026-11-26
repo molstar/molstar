@@ -162,7 +162,7 @@ biggest gap (G-10, G-11) only when stage C compiled and played the mocks against
 
 ## Decided by the author
 
-Decided by the author, 2026-11-26: "ok with the foldback, but in general be concise especially with the _method rules."
+Decided by the author, 2026-11-26: merged: "ok with the foldback, but in general be concise especially with the _method rules."
 
 Applied, one line each: B1 in the hot-loop pattern and the loop's Gates (allocation tiers); B3, B4 in `_method/loop.md`
 step 4; B5, B7 in step 5 (merge); B6 in `_method/brief.md` (Checks) and the instance's Adaptations (the excluded
