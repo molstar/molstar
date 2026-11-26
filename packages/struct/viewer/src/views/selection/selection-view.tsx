@@ -16,6 +16,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
+import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
@@ -204,50 +205,11 @@ function ColorSection(props: { model: SelectionPanelModel }) {
             }
           </Show>
           <Show when={model.layerOn}>{(form) => <ParamsForm form={form} />}</Show>
-          <div class="msui-list" data-layers="">
-            <For each={model.layers} by={(l) => l.ref}>
-              {(l) => (
-                <ViewRow
-                  icon={l.kind === 'color' && typeof l.value === 'number' ? <Swatch color={l.value} /> : 'paintbrush'}
-                  label={l.where}
-                  description={layerWords(l.kind, l.value)}
-                  trailing={
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      icon={<Icon name="x" />}
-                      title="Remove"
-                      onClick={() => void model.removeLayer(l.ref)}
-                    />
-                  }
-                />
-              )}
-            </For>
-            <Show when={derive(model.layers, (l) => l.length > 1)}>
-              {() => (
-                <Button variant="ghost" size="xs" onClick={() => void model.clearLayers()}>
-                  Clear all
-                </Button>
-              )}
-            </Show>
-          </div>
+          <LayerList model={model.layerList} />
         </>
       )}
     </Section>
   );
-}
-
-/** A layer's color: a data color (visual-language › Lint: a data color is the one inline color). */
-function Swatch(props: { color: number }) {
-  // visual-language-ignore: a layer's own color, data
-  return <span data-swatch="" style={{ background: hex(props.color) }} />;
-}
-
-function layerWords(kind: string, value: unknown): string {
-  if (value === 'clear') return `${kind} reset`;
-  if (kind === 'color' && typeof value === 'number') return hex(value);
-  if (typeof value === 'number') return `${kind} ${Math.round(value * 100)} %`;
-  return kind === 'substance' ? 'material' : kind;
 }
 
 /** The panel's sections in order: each its form and Apply. */

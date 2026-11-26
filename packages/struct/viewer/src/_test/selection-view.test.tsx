@@ -15,7 +15,7 @@ import type { StructPlugin, Target } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
-import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
 beforeAll(async () => {
@@ -131,6 +131,91 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     // the custom color stays picked: a press on its tile opens the picker again
     expect(custom.getAttribute('aria-checked')).toBe('true');
+    await plugin.api.representation.clearLayers({});
+  });
+
+  it('an applied layer is a row: its target as the label, its color drawn as a swatch that opens a picker', async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await open();
+    button(section('color'), 'Apply').click();
+    await settle();
+    const row = section('color').querySelector<HTMLElement>('[data-layers] [data-id]')!;
+    expect(row.textContent).toContain('1CBS');
+    // the swatch is a drawn tile (a button), not a bare `data-swatch` span
+    expect(row.querySelector('[data-swatch]')).toBeNull();
+    const tile = row.querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!;
+    expect(tile.getAttribute('style')).toMatch(/--msui-tile-paint: #[0-9a-f]{6}/);
+    expect(row.querySelector('button[aria-label=Remove]')).not.toBeNull();
+    await plugin.api.representation.clearLayers({});
+  });
+
+  it('a pick in the row’s picker runs `representation.update-layer` with the color: one undo step, the row follows', async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await open();
+    button(section('color'), 'Apply').click();
+    await settle();
+    const rowOf = () => section('color').querySelector<HTMLElement>('[data-layers] [data-id]')!;
+    const steps = plugin.models.history.steps.value.length;
+    rowOf().querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!.click();
+    await settle();
+    document.querySelector<HTMLElement>('[role=dialog] [aria-label="229, 72, 77"]')!.click();
+    await settle();
+    const update = ran.filter((r) => r.id === 'representation.update-layer');
+    expect(update.map((r) => r.args)).toEqual([expect.objectContaining({ value: 0xe5484d })]);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect(rowOf().textContent).toContain('#e5484d');
+    expect(rowOf().querySelector('button[aria-haspopup=dialog]')!.getAttribute('style')).toMatch(/#e5484d/);
+    await plugin.api.representation.clearLayers({});
+  });
+
+  it('a transparency layer’s slider: a drag is one undo step (`update-layer` coalesced by the gesture)', async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await plugin.api.representation.addLayer({ target: 'selection', kind: 'transparency', value: 0.4 });
+    await open();
+    await settle();
+    const range = section('color').querySelector<HTMLInputElement>('[data-layers] input[type=range]')!;
+    expect(range.value).toBe('40');
+    const steps = plugin.models.history.steps.value.length;
+    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    for (const v of ['50', '60', '70']) {
+      range.value = v;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+      await settle();
+    }
+    window.dispatchEvent(new Event('pointerup'));
+    expect(
+      ran.filter((r) => r.id === 'representation.update-layer').map((r) => (r.args as { value: number }).value),
+    ).toEqual([0.5, 0.6, 0.7]);
+    // the next command ends the gesture's step: the three updates and the clear are two steps
+    await plugin.api.representation.clearLayers({});
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+  });
+
+  it('reorder runs `representation.move-layer` (the arrows on the grip); remove and Clear all are commands', async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await plugin.api.representation.addLayer({ target: 'selection', kind: 'color', value: 0xe5484d });
+    await plugin.api.selection.set({ target: 'A:20-25' });
+    await plugin.api.representation.addLayer({ target: 'selection', kind: 'transparency', value: 0.4 });
+    await plugin.api.selection.set({ target: 'A:10-25' });
+    await open();
+    await settle();
+    const rows = () => [...section('color').querySelectorAll<HTMLElement>('[data-layers] [data-id]')];
+    const [first, second] = rows().map((r) => r.dataset.id);
+    key(rows()[1].querySelector('[data-grip]')!, 'ArrowUp');
+    await settle();
+    expect(ran.filter((r) => r.id === 'representation.move-layer').map((r) => r.args)).toEqual([
+      { ref: second, to: 0 },
+    ]);
+    expect(rows().map((r) => r.dataset.id)).toEqual([second, first]);
+    rows()[0].querySelector<HTMLButtonElement>('button[aria-label=Remove]')!.click();
+    await settle();
+    expect(ran.filter((r) => r.id === 'representation.remove-layer').map((r) => r.args)).toEqual([{ ref: second }]);
+    expect(rows().length).toBe(1);
     await plugin.api.representation.clearLayers({});
   });
 
