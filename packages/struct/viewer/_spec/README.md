@@ -418,10 +418,12 @@ empty), Screenshot (the export card). Each row runs its command.
 - **The palette** (`representation.set-palette`'s own form): Default, Standard (each theme's own: painted as the chain
   theme's list), Colorblind safe, painted from their colors, and Custom: colors typed as text (`#rrggbb`, `rgb()`, a CSS
   name, by commas or spaces), set as a list.
-- **Legends** (`stage-looks.tsx`, in the stage's overlays): the legends of the themes the visible representations are
-  colored by (`lookMenu.legends`; uniform none), in the stage's top-right corner on the raised surface (the same in both
-  UI themes), at most `viewerSpec.legends.max` (3), each table at most 12 items then "… n more", a gradient a ramp;
-  `viewerSpec.legends.show: false` hides them. Nothing there takes the pointer.
+- **Legends** (`stage-looks.tsx`, in the stage's `topRight` column): the legends of the themes the visible
+  representations are colored by (`lookMenu.legends`; uniform none), in the stage's top-right column, under the hover
+  label's `top-right` place (stacked, never overlapping; a floating stage pane opens in another corner while they show,
+  `layout.ts` `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
+  each table at most 12 items then "… n more", a gradient a ramp; `viewerSpec.legends.show: false` hides them. Nothing
+  there takes the pointer.
 
 ### Canvas settings
 

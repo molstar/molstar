@@ -350,14 +350,14 @@ commands `structure.*`, `component.*`, `representation.*`, `contents.*`, `volume
 ```
 
 **The structure menu** ("…" on a structure row): Preset (the preset registry, the menu's captions the presets' groups,
-each row with a painted thumbnail and its description; a pure preset previews on hover after the preset manager's browse
+each row with a schematic thumbnail (one per preset, presets.md) and its description; a pure preset previews on hover after the preset manager's browse
 delay, a wrapped one (an engine preset, presets.md, A3) shows its thumbnail and description only; one mode for every row,
-`keep-mine` by default, its toggle shown when the structure has the person's components; a preset with params applies
+`keep-mine` by default, its toggle always shown (a group's shared args are static); a preset with params applies
 at its defaults and its form opens in the inspector, with Apply again), the hierarchy presets as rows of their own (All
 models, Unit cell, …: they change what is built, not the look, so they are not in Preset), Assembly, Crystal symmetry,
 Stream density, extensions' offers, Save look as preset (its description lists what it keeps, as written), Reset
-transform, Remove (F-STRUCT-1, F-STRUCT-5). Saved presets are removed and exported in Settings › Storage. **Mock**:
-`Mocks/Presets`.
+transform, Remove (F-STRUCT-1, F-STRUCT-5). Saved presets are removed and exported in Settings › Storage. **Story**:
+`Viewer/Looks`.
 
 **Defaults**: empty: "Nothing loaded. Open Home or drop a file here." with the Home command; a search with no match:
 "Nothing matches 'xyz'." with Clear. Loading lazy contents: a Loading row in place (EC-36). Crowded: first eight

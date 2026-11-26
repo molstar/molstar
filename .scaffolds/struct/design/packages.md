@@ -116,7 +116,7 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | shell: a reactive view title (a snapshot's name, a summary) | `Mocks/Snapshots`, `Selection` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
 | shell: a floating window's corner placement, kept per pane | `Viewer/Viewer` (the mock retired), `StagePane` | slice-2 (SHELL) |
 | stage: bottom-row slots shared by the selection and trajectory bars | `Viewer/Viewer` (the mock retired) | slice-2 (SHELL) |
-| command menu: a row's thumbnail and description | presets, views; `Mocks/Presets` | slice-2 (MENU) |
+| command menu: a row's thumbnail and description | presets, views; `Viewer/Looks` | slice-2 (MENU) |
 | command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Viewer/Command menu` (the mock retired) | slice-2 (MENU) |
 | command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | slice-2 (MENU) |
 | context menu: a title row; per-item picture and description | ux-principles (atom menu); `Viewer/Selection` (the mock retired), `Scene` | built in slice-2 (SELECTION: `title`, `picture`; a description is `disabled`'s reason only) |
