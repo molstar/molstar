@@ -14,6 +14,8 @@ import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { lazyCommands } from '../../commands/lazy.js';
 import type { ScenePick, ScenePickArgs } from './pick.js';
+
+export type { ScenePick, ScenePickArgs } from './pick.js';
 import { InternalTagPrefix, StructSceneModel } from '../../models/scene.js';
 import { Changed, cellOf, nodeOf, optional, setCellVisible, Unchanged } from '../../models/scene-edit.js';
 import { StructPropertiesModel } from '../../models/scene-properties.js';

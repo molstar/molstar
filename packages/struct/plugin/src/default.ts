@@ -46,6 +46,14 @@ export { Session } from './session/index.js';
 // minimal plugin lacks
 export type { AudioModel, AudioPlayState } from './features/audio/index.js';
 export type { FocusOptions, StructFocusModel } from './features/focus/index.js';
-export type { LoadSvsArgs, StructSequenceModel } from './features/sequence/index.js';
+export type { MeasureKind, MeasureTool } from './features/measurement/index.js';
+export {
+  BandTracks,
+  type LoadSvsArgs,
+  type SequenceBand,
+  type SequenceChains,
+  type SequenceStyle,
+  type StructSequenceModel,
+} from './features/sequence/index.js';
 export type { SnapshotEvent, SnapshotStep } from './features/snapshots/index.js';
 export { type LinkContext, type LinkReading, readLink } from './features/snapshots/links.js';
