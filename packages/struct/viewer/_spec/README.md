@@ -290,8 +290,9 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
 - **Following** (EC-42): a change from elsewhere loads into the forms, sharing what is equal (`keepSame`), so only the
   changed rows render (the representative: a representation's full form, over 100 controls open at three levels, renders
   in one frame; an edit typed into a field renders that one row, with at most two writes); while the focus is in the
-  quick section or the full form, or a press is held, the load waits until it ends. A refused edit loads the node's
-  values back.
+  full form, or a press is held, the load waits until it ends. The quick section's edits are whole runs (a tile, a
+  type), so the focus on one holds nothing: the full form shows their result at once, one state (L1, the author's look).
+  A refused edit loads the node's values back.
 - **The form's rows** are `@molstar/ui`'s: past two levels a group opens as a page with a way back (EC-251); a param no
   editor claims shows its value with "Open where it lives" (EC-248), which opens the state tree at the node and path
   (`view.open { view: 'state-tree', context: { node, path } }`), offered only with the state tree's commands.

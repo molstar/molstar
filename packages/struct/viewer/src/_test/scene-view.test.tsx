@@ -150,6 +150,22 @@ describe('Scene', () => {
     expect(header.textContent).not.toContain('Opacity');
   });
 
+  it('L1: a theme from the swatches shows in the full form at once: one state, the focus on the swatch', async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const uniform = inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!;
+    // as a browser presses it: the focus moves to the tile first
+    uniform.focus();
+    uniform.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await click(uniform);
+    await settle();
+    // the full form's Color Theme select: its value's label
+    const label = [...inspector().querySelectorAll<HTMLElement>('span')].find((e) => e.textContent === 'Color Theme')!;
+    const value = label.closest('[data-field]')!.querySelector<HTMLElement>('.msui-select-label');
+    expect(value?.textContent).toBe('Uniform');
+  });
+
   it('the Uniform tile: painted with its color; the first press picks Uniform, the second opens its picker; a pick is one step', async () => {
     await open();
     const repr = nodeOf('representation');

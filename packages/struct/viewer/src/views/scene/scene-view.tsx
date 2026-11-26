@@ -518,15 +518,23 @@ function NodeView(props: {
       }}
     />
   ) : null;
-  // the quick section and the full form hold what comes from elsewhere while the person is in them (EC-42); a press is
-  // a gesture until its release (a slider's drag: one undo step)
-  const edits = (
+  // a press in the quick section or the full form is a gesture until its release (a slider's drag: one undo step)
+  // the full form holds what comes from elsewhere while the focus is in it (EC-42); the quick section's own edits are
+  // whole runs (a tile, a type), so the full form shows their result at once: one state (L1)
+  const fullHeld = full ? (
     <div
       style="display: grid;"
       onFocusIn={() => i.setEditing(true)}
       onFocusOut={(e: FocusEvent) => {
         if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) i.setEditing(false);
       }}
+    >
+      {full}
+    </div>
+  ) : null;
+  const edits = (
+    <div
+      style="display: grid;"
       onPointerDown={() => {
         i.beginGesture();
         const end = () => {
@@ -539,7 +547,7 @@ function NodeView(props: {
       }}
     >
       {quick}
-      {full}
+      {fullHeld}
     </div>
   );
   // the header stays while the inspector's body scrolls (ui's `PinnedHeader`, shell §3.1)
