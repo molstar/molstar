@@ -104,9 +104,10 @@ plugin's to add.
   width. The default pill, minimal (the author, 2026-11-26: "maybe we just need the interact / select mode, reset camera
   and then rest under the 'more' menu"): Interact | Select, a switch (each sets its mode, the one on pressed; Select's
   level as a badge and menu: Atom to Structure, then the heading All instances with Atom, Residue, Chain), Reset camera
-  (Orient), then More: Spin (pressed while it spins), Measure (pressed while on; Selection › Tools), Expand (a submenu:
-  Expand viewport, Fullscreen, greyed with the page's reason), Canvas settings, Export. A More row keeps its toggle's
-  check and its menu as a submenu.
+  (Orient), then More: Spin (pressed while it spins), Measure (a submenu of its kinds: Distance, Angle, Dihedral, Label,
+  each the tool on in that kind; pressed while on; Selection › Tools), Expand (a submenu: Expand viewport, Fullscreen,
+  greyed with the page's reason), Canvas settings, Export. A More row keeps its toggle's check and its menu as a
+  submenu.
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`) and the tool's hint (`tool`, Selection), the
   trajectory chip's to come, the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not used: the stage's
   chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status scope comes with split
