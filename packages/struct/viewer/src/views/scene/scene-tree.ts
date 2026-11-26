@@ -143,6 +143,9 @@ export class SceneTreeModel {
   /** The list each lazy row (an entity, a chain) came from: such rows are no scene model nodes. */
   readonly #lazyLists = new Map<Ref, ReadonlyState<readonly SceneNode[]>>();
   readonly #lazyNodes = new Map<Ref, ReadonlyState<SceneNode | undefined>>();
+  /** The representation types the plugin has (read once from a representation's definition): Add representation. */
+  #types: readonly { value: string; label: string }[] = [];
+  #typesAsked = false;
   #dirty = false;
   #disposed = false;
 
@@ -244,6 +247,7 @@ export class SceneTreeModel {
         row({ type: 'show-all', key: `${key}:all`, level, expandable: false, list: key, count: nodes.length });
     };
     const node = (n: SceneNode, level: number) => {
+      if (n.kind === 'representation') this.#askTypes(n.id);
       const kids = n.kind === 'structure' ? [] : this.#children(n.id);
       const expandable = n.kind === 'structure' || kids.length > 0;
       if (!row({ type: 'node', key: n.id, id: n.id, kind: n.kind, level, expandable })) return;
@@ -412,6 +416,22 @@ export class SceneTreeModel {
     const picked = this.#picked.value;
     const structure = picked ? this.#scene.structureOf(picked) : undefined;
     return structure ? `@${structure}` : undefined;
+  }
+
+  /** The types a component's Add representation offers: a representation's definition read once (`scene.read-node`). */
+  #askTypes(ref: Ref) {
+    if (this.#typesAsked || !this.#has('scene.read-node')) return;
+    this.#typesAsked = true;
+    const commands = this.host.plugin.commands as unknown as {
+      run(id: string, args: object): Promise<StructResult<{ definition: Record<string, unknown> } | null>>;
+    };
+    void commands.run('scene.read-node', { node: ref }).then((r) => {
+      const type = r.ok
+        ? (r.value?.definition.type as { select?: { options: [string, string][] } } | undefined)
+        : undefined;
+      if (type?.select) this.#types = type.select.options.map(([value, label]) => ({ value, label }));
+      else this.#typesAsked = false;
+    });
   }
 
   #has(id: string) {
@@ -608,6 +628,16 @@ export class SceneTreeModel {
             : []),
           ...(has('focus.set') ? [focus] : []),
           ...select,
+          ...(has('selection.set')
+            ? [
+                {
+                  id: 'add-component',
+                  label: 'Add a component of the selection',
+                  icon: 'plus' as const,
+                  run: run('component.add', { target: 'selection', structures: [n.id] }),
+                },
+              ]
+            : []),
           {
             id: 'reset-transform',
             label: 'Reset transform',
@@ -622,10 +652,61 @@ export class SceneTreeModel {
           },
         ];
       }
-      case 'component':
+      case 'component': {
+        const structure = this.#scene.structureOf(n.id);
+        const themes = this.host.plugin.models.themes;
+        const colors = themes
+          ? themes.catalog.value.filter((t) => !structure || themes.appliesNow([structure], t.name) !== 'none')
+          : [];
+        const modify: ContextMenuItem[] = has('selection.set')
+          ? (
+              [
+                ['union', 'Include the selection', 'squares-unite'],
+                ['subtract', 'Subtract the selection', 'squares-subtract'],
+                ['intersect', 'Intersect with the selection', 'squares-intersect'],
+              ] as const
+            ).map(([by, label, icon], i) => ({
+              id: `modify:${by}`,
+              label,
+              icon,
+              separated: i === 0,
+              run: run('component.modify', { ref: n.id, by, target: 'selection' }),
+            }))
+          : [];
         return [
           ...(has('focus.set') ? [focus] : []),
           ...select,
+          ...(this.#types.length
+            ? [
+                {
+                  id: 'add-representation',
+                  label: 'Add representation',
+                  icon: 'plus' as const,
+                  run: () => {},
+                  items: this.#types.map((t) => ({
+                    id: `type:${t.value}`,
+                    label: t.label,
+                    run: run('representation.set', { target: `@${n.id}`, type: t.value }),
+                  })),
+                },
+              ]
+            : []),
+          ...(colors.length && has('representation.color-by')
+            ? [
+                {
+                  id: 'color',
+                  label: 'Set coloring',
+                  icon: 'palette' as const,
+                  run: () => {},
+                  items: colors.map((t) => ({
+                    id: `color:${t.name}`,
+                    label: t.label,
+                    run: run('representation.color-by', { target: `@${n.id}`, theme: t.name }),
+                  })),
+                },
+              ]
+            : []),
+          ...modify,
           { id: 'rename', label: 'Rename', icon: 'pencil', run: () => this.renaming.set(n.id) },
           {
             id: 'remove',
@@ -635,6 +716,7 @@ export class SceneTreeModel {
             run: run('component.remove', { ref: n.id }),
           },
         ];
+      }
       case 'representation':
         return [
           ...select,

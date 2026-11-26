@@ -169,7 +169,17 @@ describe('the scene tree', () => {
     await load1cbs(plugin);
     await tick();
     const comp = m.rows.value.find((r) => r.kind === 'component')!;
-    expect(m.menu(comp).map((i) => i.id)).toEqual(['focus', 'select', 'rename', 'remove']);
+    expect(m.menu(comp).map((i) => i.id)).toEqual([
+      'focus',
+      'select',
+      'add-representation',
+      'color',
+      'modify:union',
+      'modify:subtract',
+      'modify:intersect',
+      'rename',
+      'remove',
+    ]);
     m.menu(comp)
       .find((i) => i.id === 'rename')!
       .run();
@@ -180,7 +190,7 @@ describe('the scene tree', () => {
     expect(m.label(comp).value).toBe('Protein');
     const structure = m.rows.value[0];
     const menu = m.menu(structure);
-    expect(menu.map((i) => i.id)).toEqual(['preset', 'focus', 'select', 'reset-transform', 'remove']);
+    expect(menu.map((i) => i.id)).toEqual(['preset', 'focus', 'select', 'add-component', 'reset-transform', 'remove']);
     expect(menu[0].items!.length).toBeGreaterThan(0);
     menu.at(-1)!.run();
     await tick();
@@ -307,6 +317,30 @@ describe('the scene tree', () => {
     expect(ran.at(-1)).toMatchObject({
       id: 'contents.set-visibility',
       args: { target: `@${entity.id}`, visible: false },
+    });
+  });
+
+  it("v5's component actions stay: Add representation, Set coloring, Modify by selection, Add a component", async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const comp = m.rows.value.find((r) => r.kind === 'component')!;
+    const item = (id: string) => m.menu(comp).find((i) => i.id === id)!;
+    const add = item('add-representation').items!.find((i) => i.id === 'type:spacefill')!;
+    add.run();
+    expect(ran.at(-1)).toEqual({ id: 'representation.set', args: { target: `@${comp.id}`, type: 'spacefill' } });
+    item('color')
+      .items!.find((i) => i.id === 'color:uniform')!
+      .run();
+    expect(ran.at(-1)).toEqual({ id: 'representation.color-by', args: { target: `@${comp.id}`, theme: 'uniform' } });
+    item('modify:subtract').run();
+    expect(ran.at(-1)).toEqual({ id: 'component.modify', args: { ref: comp.id, by: 'subtract', target: 'selection' } });
+    m.menu(m.rows.value[0])
+      .find((i) => i.id === 'add-component')!
+      .run();
+    expect(ran.at(-1)).toEqual({
+      id: 'component.add',
+      args: { target: 'selection', structures: [m.rows.value[0].id] },
     });
   });
 });

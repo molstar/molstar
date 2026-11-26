@@ -179,12 +179,15 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never replaces a
   person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation: its
   component); a row with none, its node's `opens`. F2 renames the picked component.
-- **Menus** (`menu(row)`, the context menu's items; each acts by ref, EC-33): a structure: Preset › (the representation
-  presets, by group: `structure.apply-preset`), Focus, Select (`selection.set` of its atoms), Reset transform, Remove; a
-  component: Focus, Select, Rename (a field over its row, Enter runs `component.rename`), Remove; a representation:
-  Select, Remove; an entity or chain: Focus, Select; a volume, a measurement: Remove. Assembly, Crystal symmetry and the
-  hierarchy presets are the structure lane's; preset preview, keep-mine, thumbnails and Save look as preset the looks
-  lane's.
+- **Menus** (`menu(row)`, the context menu's items; each acts by ref, EC-33; what the earlier viewer offered for these
+  nodes stays reachable): a structure: Preset › (the representation presets, by group: `structure.apply-preset`), Focus,
+  Select (`selection.set` of its atoms), Add a component of the selection (`component.add`), Reset transform, Remove; a
+  component: Focus, Select, Add representation › (the types a representation's definition lists, read once:
+  `representation.set`), Set coloring › (the themes that apply: `representation.color-by`), Include, Subtract, Intersect
+  the selection (`component.modify`), Rename (a field over its row, Enter runs `component.rename`), Remove; a
+  representation: Select, Remove (its params: the inspector's full form); an entity or chain: Focus, Select; a volume, a
+  measurement: Remove. Assembly, Crystal symmetry, the model index and the hierarchy presets are the structure and
+  trajectory lanes'; preset preview, keep-mine, thumbnails and Save look as preset the looks lane's; Undo is History's.
 - **Lazy rows** (an entity, a chain) are no scene model nodes: the tree reads them from their lists (`node(id)`).
 - **Search** (F-SCENE-4) takes the toolbar's place: the matches by label in tree order, flat, over every node and the
   rows a lazy group computed; none: "Nothing matches 'xyz'." with Clear. Escape on an empty field or ✕ closes it.
