@@ -1,0 +1,98 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { MarkerAction } from '@molstar/core/util/marker-action';
+import type { Representation } from '@molstar/graphics/repr/representation';
+import { Loci } from '@molstar/model/model/loci';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { ModifiersKeys } from '@molstar/core/util/input/input-observer';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { ClickEvent } from '../../../events/types.js';
+import type { StructTargetReader } from '../../../selection/reader.js';
+import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
+import { atomLoci, click, hover, Leave, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
+
+// The marks on the canvas (plugin › Engine bridge › What it gives the engine; plugin › Interaction › Granularity): the
+// canvas picks a representation's atoms, a component's substructure; the hover is lit, the selection marked, a click
+// runs its command with a target on the scene's structure.
+let p: PointerTestPlugin;
+let polymer: string;
+/** The polymer component's structure: what the cartoon draws and the canvas picks. */
+let component: Structure;
+const marks: [Representation.Loci, MarkerAction][] = [];
+const clicks: ClickEvent[] = [];
+beforeAll(async () => {
+  p = await pointerTestPlugin();
+  const standIn = standInCanvasHost();
+  (standIn.canvas3d as { mark: unknown }).mark = (l: Representation.Loci, a: MarkerAction) => marks.push([l, a]);
+  await p.plugin.attachCanvas(standIn.host);
+  p.plugin.on('click', (e) => clicks.push(e));
+  const cells = p.engine.state.data.cells;
+  polymer = [...cells.keys()].find((ref) => {
+    const data = cells.get(ref)!.obj?.data;
+    return data !== p.structure && (data as Structure | undefined)?.root === p.structure;
+  })!;
+  component = cells.get(polymer)!.obj!.data as Structure;
+});
+afterAll(() => p.dispose());
+afterEach(async () => {
+  hover(p.engine, Leave);
+  await p.run('selection.clear').catch(() => undefined);
+  await p.run('focus.clear').catch(() => undefined);
+  await p.settle();
+  marks.length = 0;
+  clicks.length = 0;
+});
+
+const last = (action: MarkerAction) => marks.filter(([, a]) => a === action).at(-1)?.[0];
+/** The engine's atoms of a pick at a level: on the scene's structure. */
+const residueOf = (loci: StructureElement.Loci) => Loci.normalize(loci, 'residue') as StructureElement.Loci;
+const same = (a: Loci | undefined, b: StructureElement.Loci) =>
+  !!a && StructureElement.Loci.is(a) && StructureElement.Loci.areEqual(a, b);
+
+describe('the canvas marks', () => {
+  it("a hover of a component's atom lights its residue on the canvas", async () => {
+    expect(component).not.toBe(p.structure);
+    const pick = atomLoci(component, 30);
+    hover(p.engine, { current: { loci: pick }, buttons: 0, button: 0, modifiers: ModifiersKeys.None });
+    await p.settle();
+    expect(same(last(MarkerAction.Highlight)?.loci, residueOf(pick))).toBe(true);
+    expect(p.models.hover.current.value?.target?.structures).toEqual([p.structureRef]);
+    hover(p.engine, Leave);
+    await p.settle();
+    expect(marks.at(-1)?.[1]).toBe(MarkerAction.RemoveHighlight);
+  });
+
+  it('the selection is marked, and on a representation made after it', async () => {
+    await p.run('selection.set', { target: 'A:5-12' });
+    await p.settle();
+    const selected = (p.plugin.targets as StructTargetReader).resolveLoci('A:5-12').loci.get(p.structureRef)!;
+    expect(same(last(MarkerAction.Select)?.loci, selected)).toBe(true);
+    marks.length = 0;
+    const added = await p.engine.builders.structure.representation.addRepresentation(polymer, {
+      type: 'ball-and-stick',
+    });
+    await p.settle();
+    const [loci, action] = marks.at(-1)!;
+    expect(action).toBe(MarkerAction.Select);
+    expect(loci.repr).toBe(added.obj!.data.repr);
+    expect(same(loci.loci, selected)).toBe(true);
+    await p.engine.build().delete(added.ref).commit();
+  });
+
+  it("a click on a component's residue focuses that residue of the structure", async () => {
+    const pick = atomLoci(component, 200);
+    click(p.engine, pick);
+    await p.settle();
+    const e = clicks.at(-1)!;
+    expect(e).toMatchObject({ command: 'focus.set' });
+    expect(e.target?.structures).toEqual([p.structureRef]);
+    const reader = p.plugin.targets as StructTargetReader;
+    expect(same(reader.resolveLoci(e.target!).loci.get(p.structureRef), residueOf(pick))).toBe(true);
+    expect(p.models.focus.current.value).toBeDefined();
+  });
+});

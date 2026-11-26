@@ -13,6 +13,11 @@ import type { KeyInput } from '@molstar/core/util/input/input-observer';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginState } from '@molstar/plugin/state';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
+import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { MarkerAction } from '@molstar/core/util/marker-action';
+import type { Representation } from '@molstar/graphics/repr/representation';
+import { Loci } from '@molstar/model/model/loci';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { skip, type Subscription } from 'rxjs';
 import { type CodedError, codedError, wrapEngineError } from './errors.js';
 
@@ -75,6 +80,12 @@ export interface EngineBridgeOptions {
 export class EngineBridge {
   private readonly subs: Subscription[] = [];
   private canvasSubs: Subscription[] = [];
+  /**
+   * The engine's highlight and select marks drawn on the attached canvas (plugin › Engine bridge › What it gives the
+   * engine): its own canvas behaviors that would (highlight and select on the canvas) are not composed.
+   */
+  private readonly markProvider: InteractivityManager.LociMarkProvider = (loci, action) =>
+    this.engine.canvas3d?.mark(loci, action);
   private readonly listeners = new Set<() => void>();
   private disposed = false;
 
@@ -233,6 +244,17 @@ export class EngineBridge {
         this.notify();
       }),
     );
+    const interactivity = this.engine.managers.interactivity;
+    if (interactivity) {
+      interactivity.lociHighlights.addProvider(this.markProvider);
+      interactivity.lociSelects.addProvider(this.markProvider);
+      // a representation made later shows its structure's selection (the marks are per representation)
+      this.canvasSubs.push(
+        this.engine.state.data.events.object.created.subscribe(({ ref, obj }) => {
+          if (SO.isRepresentation3D(obj)) this.markSelection(ref, obj.data.repr);
+        }),
+      );
+    }
     this.canvasSubs.push(this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next(Backend)));
     this.canvasSubs.push(this.engine.events.canvas3d.settingsUpdated.subscribe(() => this._canvas.next(Settings)));
   }
@@ -253,6 +275,24 @@ export class EngineBridge {
   unfollowCanvas() {
     for (const s of this.canvasSubs) s.unsubscribe();
     this.canvasSubs = [];
+    const interactivity = this.engine.managers.interactivity;
+    interactivity?.lociHighlights.removeProvider(this.markProvider);
+    interactivity?.lociSelects.removeProvider(this.markProvider);
+  }
+
+  /** The selection of the representation's structure marked on it (`ref`: its cell). */
+  private markSelection(ref: string, repr: Representation.Any) {
+    const cells = this.engine.state.data.cells;
+    let cell = cells.get(ref);
+    while (cell && !SO.Molecule.Structure.is(cell.obj)) {
+      const parent = cell.transform.parent;
+      cell = parent === cell.transform.ref ? undefined : cells.get(parent);
+    }
+    if (!cell) return;
+    const loci = this.engine.managers.structure.selection.getLoci(cell.obj!.data as Structure);
+    // an empty selection marks nothing (the canvas would ask every representation)
+    if (Loci.isEmpty(loci)) return;
+    this.engine.canvas3d?.mark({ loci, repr }, MarkerAction.Select);
   }
 
   /**

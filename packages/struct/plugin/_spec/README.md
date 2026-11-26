@@ -333,8 +333,12 @@ process-wide parts are plugin › Lifetime's.
 - **Zero subscriptions after dispose** (`liveSubscriptions`); its streams complete. The canvas's streams are followed
   while a view is attached (`followCanvas`, `unfollowCanvas`).
 - **What it gives the engine**: on each attach, the canvas's click slop from `config.interaction.clickSlopPx` (the
-  engine's input observer's `clickSlop`, plugin › Events › Pointer). Volume streaming's camera is given by its feature
-  (plugin › Volumes › Streaming), not here: it reads a model, no stream.
+  engine's input observer's `clickSlop`, plugin › Events › Pointer), and the canvas as the mark provider of the engine's
+  highlight and select managers (removed on detach), a representation made later marked with its structure's selection.
+  Why: the engine's canvas behaviors that do it (highlight and select loci) also act on the pointer, which is the
+  plugin's (plugin › Events), so they are not composed; without a provider the hover and the selection mark nothing.
+  Volume streaming's camera is given by its feature (plugin › Volumes › Streaming), not here: it reads a model, no
+  stream.
 
 ## Lifetime
 
@@ -1595,6 +1599,11 @@ The level a pick is made a target at, per gesture: `config.interaction.granulari
 model's level when composed, its toolbar's), `focus`, `measure`, `lasso` (residue, residue, residue, element, residue).
 Secondary structure is a residue until the engine has the level. A coarse level the hover compares by its unit or model
 (a move inside it can count as a new target: a label more, never a wrong one).
+
+- **A pick is of the scene's structure**: the canvas picks what a representation draws, a component's substructure (or
+  the structure under its conformation transform); its target names the topmost structure cell (the engine's
+  substructure-parent map) and its atoms are remapped onto that structure before the level is applied, as the engine
+  normalizes. Why: a target of the component's own structure resolves to nothing in the scene (the click's `not-found`).
 
 ### Labels
 

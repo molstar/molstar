@@ -9,6 +9,7 @@
 // reads indices only and makes nothing (plugin › Performance).
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import type { StateObjectCell } from '@molstar/core/state';
 import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
@@ -48,19 +49,31 @@ export function bundleTarget(ref: Ref, loci: StructureElement.Loci): Target {
   };
 }
 
-/** The structure's scene ref (the engine cell holding it), read when a target is made, never on the hover path. */
-export function structureRef(engine: PluginContext, structure: Structure): Ref | undefined {
-  for (const [ref, cell] of engine.state.data.cells) if (cell.obj?.data === structure) return ref;
-  // a pick of a structure the scene derived from another (a representation's own): its root's cell
-  const root = structure.root;
-  if (root !== structure) for (const [ref, cell] of engine.state.data.cells) if (cell.obj?.data === root) return ref;
-  return undefined;
+/**
+ * The scene structure a pick's structure belongs to (plugin › Interaction › Granularity): a representation draws a
+ * component's substructure, or the structure under its conformation transform; the engine keeps each one's topmost
+ * structure cell (its substructure-parent helper, a map read). Read when a target is made, never on the hover path.
+ */
+export function sceneStructure(engine: PluginContext, structure: Structure): StateObjectCell | undefined {
+  const cell = engine.helpers.substructureParent.get(structure, true);
+  return cell?.obj ? cell : undefined;
 }
 
-/** The pick's atoms as a target at `g`, or none (a pick outside the scene's structures). */
+/** The structure's scene ref: the topmost structure cell holding it or its parent. */
+export function structureRef(engine: PluginContext, structure: Structure): Ref | undefined {
+  return sceneStructure(engine, structure)?.transform.ref;
+}
+
+/**
+ * The pick's atoms as a target at `g`, or none (a pick outside the scene's structures): remapped onto the scene
+ * structure first (a component's atoms are the structure's), its level applied after, as the engine normalizes.
+ */
 export function pickTarget(engine: PluginContext, loci: StructureElement.Loci, g: Granularity): Target | undefined {
-  const ref = structureRef(engine, loci.structure);
-  return ref === undefined ? undefined : bundleTarget(ref, applyGranularity(loci, g));
+  const cell = sceneStructure(engine, loci.structure);
+  if (!cell) return undefined;
+  const root = cell.obj!.data as Structure;
+  const onRoot = loci.structure === root ? loci : StructureElement.Loci.remap(loci, root);
+  return bundleTarget(cell.transform.ref, applyGranularity(onRoot, g));
 }
 
 /**
