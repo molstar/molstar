@@ -12,6 +12,7 @@
 
 import { State, derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { lociLabel } from '@molstar/model/model/label';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -38,6 +39,8 @@ export interface FocusOptions {
 
 export interface FocusState {
   readonly target: Target;
+  /** What is focused in words, as v5's focus named it (`REA 200 | A`): never the target's keyword. */
+  readonly label: string;
   readonly options: FocusOptions;
   /** The structure it is in (the current rule's `focused`). */
   readonly structure: Ref;
@@ -49,7 +52,8 @@ export interface FocusState {
 export class StructFocusModel {
   readonly #current = new State<FocusState | undefined>(undefined);
   readonly #history = new State<readonly Target[]>([]);
-  readonly current: ReadonlyState<{ target: Target; options: FocusOptions } | undefined> = this.#current.asReadonly;
+  readonly current: ReadonlyState<{ target: Target; options: FocusOptions; label: string } | undefined> =
+    this.#current.asReadonly;
   /** Recent foci, newest first, bounded by `config.focus.history.limit`. */
   readonly history: ReadonlyState<readonly Target[]> = this.#history.asReadonly;
   readonly structure: ReadonlyState<Ref | undefined> = derive(this.#current, (c) => c?.structure);
@@ -147,7 +151,8 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     // it, unless it turns framing on (plugin › Focus)
     const same = !!now && now.structure === structure && targets.key(now.target) === targets.key(stored);
     const frame = options.frame && (!same || !now!.options.frame);
-    model().set({ target: stored, options, structure, version: loci.structure }, (t) => targets.key(t));
+    const label = lociLabel(loci, { reverse: true, hidePrefix: true, htmlStyling: false });
+    model().set({ target: stored, label, options, structure, version: loci.structure }, (t) => targets.key(t));
     engine.managers.structure.focus.setFromLoci(loci);
     if (frame && engine.canvas3d) engine.managers.camera.focusLoci(loci);
     const more = hits.length > 1 ? ` (the first of ${hits.length} structures)` : '';

@@ -700,34 +700,19 @@ function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost[
   onCleanup(() => model.dispose());
   return (
     <section aria-label="Surroundings" data-focus-surroundings="">
+      {/* the switch first, on or off: always at the top of the section */}
+      <ViewRow
+        icon="focus"
+        label="Surroundings"
+        description={derive(model.on, (on) => (on ? 'drawn' : 'off: not drawn'))}
+        trailing={
+          <Button variant="ghost" size="xs" onClick={() => void model.set(!model.on.value)}>
+            {derive(model.on, (on) => (on ? 'Turn off' : 'Turn on'))}
+          </Button>
+        }
+      />
       <Show when={derive(model.on, (on) => on === true)}>
-        {() => (
-          <ViewStack gap="blocks">
-            <ViewRow
-              plain
-              label="Surroundings drawn"
-              trailing={
-                <Button variant="ghost" size="xs" onClick={() => void model.set(false)}>
-                  Turn off
-                </Button>
-              }
-            />
-            <Show when={model.form}>{(form) => <ParamsForm form={form} />}</Show>
-          </ViewStack>
-        )}
-      </Show>
-      <Show when={derive(model.on, (on) => on === false)}>
-        {() => (
-          <ViewRow
-            plain
-            label="The surroundings are not drawn: their behavior is off."
-            trailing={
-              <Button variant="ghost" size="xs" onClick={() => void model.set(true)}>
-                Turn on
-              </Button>
-            }
-          />
-        )}
+        {() => <Show when={model.form}>{(form) => <ParamsForm form={form} />}</Show>}
       </Show>
     </section>
   );

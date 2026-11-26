@@ -536,19 +536,24 @@ describe('Scene', () => {
     expect(plugin.models.focus.current.value?.options.surroundings).toBe(9);
     // the surroundings' drawing: on with its params; off said, Turn on through the generic behavior command
     const surroundings = () => inspector().querySelector<HTMLElement>('[data-focus-surroundings]')!;
-    expect(surroundings().textContent).toContain('Surroundings drawn');
-    // the person's layer forgotten: the next test starts from the composition's
-    await plugin.commands.run('behavior.reset', { id: 'focus.behavior.surroundings' });
+    // the switch is the section's first row, on or off
+    const first = () => surroundings().querySelector<HTMLElement>('[role="listitem"], .msui-row')!;
+    expect(first().textContent).toContain('drawn');
+    expect(button(first(), 'Turn off')).toBeDefined();
     await settle();
     expect(surroundings().textContent).toContain('Ignore Light');
-    await click(button(surroundings(), 'Turn off'));
-    expect(surroundings().textContent).toContain('their behavior is off');
-    await click(button(surroundings(), 'Turn on'));
+    await click(button(first(), 'Turn off'));
+    expect(first().textContent).toContain('off: not drawn');
+    expect(surroundings().textContent).not.toContain('Ignore Light');
+    await click(button(first(), 'Turn on'));
     expect(ran.filter((x) => x.id === 'behavior.set-enabled').map((x) => (x.args as { on: boolean }).on)).toEqual([
       false,
       true,
     ]);
-    expect(surroundings().textContent).toContain('Surroundings drawn');
+    expect(button(first(), 'Turn off')).toBeDefined();
+    // the person's layer forgotten: the next test starts from the composition's
+    await plugin.commands.run('behavior.reset', { id: 'focus.behavior.surroundings' });
+    await settle();
     await click(button(focusKey('focus:current'), 'Unfocus'));
     expect(plugin.models.focus.current.value).toBeUndefined();
     expect(focusKey('focus:current')).toBeFalsy();

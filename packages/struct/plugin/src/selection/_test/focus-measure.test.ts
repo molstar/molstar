@@ -52,6 +52,8 @@ describe('focus', () => {
     expect((await p.run('focus.set', { target: 'ligand' })).changed).toBe(true);
     expect(focus().current.value?.target).toEqual({ select: { keyword: 'ligand' } });
     expect(focus().current.value?.options).toMatchObject({ surroundings: 5, frame: true });
+    // named as v5's focus named it, not by the keyword
+    expect(focus().current.value?.label).toMatch(/^REA 200/);
     expect((await p.run('focus.set', { target: 'ligand' })).changed).toBe(false);
     expect(p.models.history.steps.value.length).toBe(steps);
     expect(p.engine.managers.structure.focus.current?.loci).toBeDefined();

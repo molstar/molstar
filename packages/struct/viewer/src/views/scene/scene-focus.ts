@@ -185,8 +185,9 @@ export class SceneFocus {
 
   constructor(private readonly host: SceneFocusHost) {
     const focus = host.plugin.models.focus;
+    // the words of the row that focused it, else the focus's own (v5's: `REA 200 | A`), never the target's keyword
     this.current = derive([focus.current, this.#tick], (c) =>
-      c ? { target: c.target, label: focusLabel(host.plugin, c.target, this.#named) } : undefined,
+      c ? { target: c.target, label: this.#named.get(targetKey(host.plugin, c.target)) ?? c.label } : undefined,
     );
     const prune = () => {
       const c = focus.current.value;

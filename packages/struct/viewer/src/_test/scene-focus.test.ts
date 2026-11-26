@@ -262,7 +262,9 @@ describe("Scene's Focus group's words", () => {
     expect(m.isOpen(section(m)!)).toBe(true);
     const first = focusRows(m)[0];
     expect(first.key).toBe(FocusKey);
-    expect(text(m, first)).not.toBe('');
+    // named as v5 named it, never the keyword it was asked by
+    expect(text(m, first)).toMatch(/^REA 200/);
+    expect(text(m, first)).not.toContain('ligand');
   });
 
   it("a retarget: the same atoms focused from elsewhere later show their own words, not the row's", async () => {
