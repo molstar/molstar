@@ -161,6 +161,23 @@ describe('the scene inspector', () => {
     });
   }
 
+  it('a scale changed on purpose carries as a ratio to the old type’s default: cartoon 0.4 (twice) to spacefill 2', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const form = m.current.value!.form!;
+    const type = form.values.value.type as { name: string; params: Record<string, unknown> };
+    expect(type.params.sizeFactor).toBe(0.2);
+    form.setAt('type', { ...type, params: { ...type.params, sizeFactor: 0.4 } });
+    await read();
+    m.current.value!.setType('spacefill');
+    await read();
+    const r = await run('scene.read-node', { node: id });
+    const params = (r as unknown as { value: { params: { type: { name: string; params: { sizeFactor: number } } } } })
+      .value.params.type;
+    expect(params.name).toBe('spacefill');
+    expect(params.params.sizeFactor).toBe(2);
+  });
+
   it('F-REPR-3: opacity in percent, as alpha by its path', async () => {
     const m = make();
     const id = await inspectCartoon();
