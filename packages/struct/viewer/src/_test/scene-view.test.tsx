@@ -136,6 +136,63 @@ describe('Scene', () => {
     expect(text.startsWith(plugin.models.scene.get(repr.parent!)!.label)).toBe(true);
   });
 
+  it("the inspector's header stays while its body scrolls: outside the scrolling element (ui's PinnedHeader)", async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const pinned = inspector().querySelector<HTMLElement>('[data-msui-pinned]')!;
+    const header = pinned.querySelector<HTMLElement>('[data-msui-pinned-header]')!;
+    expect(header.textContent).toContain(plugin.models.scene.get(repr.parent!)!.label);
+    const viewport = pinned.querySelector<HTMLElement>('.msui-scroll-area-viewport')!;
+    expect(viewport.contains(header)).toBe(false);
+    // the body is the scrolling element's: the type strip, the swatches, the form
+    expect(viewport.textContent).toContain('Opacity');
+    expect(header.textContent).not.toContain('Opacity');
+  });
+
+  it('L1: a theme from the swatches shows in the full form at once: one state, the focus on the swatch', async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const uniform = inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!;
+    // as a browser presses it: the focus moves to the tile first
+    uniform.focus();
+    uniform.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await click(uniform);
+    await settle();
+    // the full form's Color Theme select: its value's label
+    const label = [...inspector().querySelectorAll<HTMLElement>('span')].find((e) => e.textContent === 'Color Theme')!;
+    const value = label.closest('[data-field]')!.querySelector<HTMLElement>('.msui-select-label');
+    expect(value?.textContent).toBe('Uniform');
+  });
+
+  it('the Uniform tile: painted with its color; the first press picks Uniform, the second opens its picker; a pick is one step', async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const uniform = () => inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!;
+    const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+    await click(uniform());
+    expect(ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
+      id: 'representation.update',
+      args: { path: 'colorTheme.name', value: 'uniform' },
+    });
+    expect(dialog()).toBeNull();
+    // the theme's own value (204, 204, 204), never an empty tile
+    expect(uniform().getAttribute('style')).toMatch(/#cccccc/);
+    const steps = plugin.models.history.steps.value.length;
+    await click(uniform());
+    expect(uniform().getAttribute('aria-expanded')).toBe('true');
+    expect(dialog()?.getAttribute('aria-label')).toBe('Uniform');
+    await click(dialog()!.querySelector<HTMLButtonElement>('[aria-label="229, 72, 77"]')!);
+    expect(ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
+      id: 'representation.update',
+      args: { path: 'colorTheme.params.value', value: 0xe5484d },
+    });
+    expect(plugin.models.history.steps.value).toHaveLength(steps + 1);
+    expect(uniform().getAttribute('style')).toMatch(/#e5484d/);
+  });
+
   it('F-REPR-1, EC-38: a type from the strip runs representation.update at type.name, in place', async () => {
     await open();
     const repr = nodeOf('representation');

@@ -253,6 +253,15 @@ keeps its state (a canvas is not rebuilt).
   frame reaches through its padding, `--msui-scroll-edge` being the view's padding). The same in every place
   (`placement`: `docked`, `window`, `card`, `page`, `modal`, `sheet`; the view reads it from its context). Why: a view
   looks the same wherever a person puts it.
+- **The panel header is one pattern** (the author's look, 2026-11-26): beside the rail (`data-head="rail"`) a view's
+  header is the rail's padding (`--msui-shell-head-inset`) over a row as tall as a rail item (`--msui-shell-head-row`,
+  the step's button), their sum `--msui-shell-head`; its title, actions and ✕ are centred in that row, so on the rail's
+  first item. The tokens are the shell's (`.shell`, and `.dock` where the steps set the button); no view sets its own.
+  Why: a header 36 high with its content centred sat half the padding above the rail item's centre.
+- **A header stays while its body scrolls**: the frame's header and body are this rule; a panel inside a view (Scene's
+  inspector, a section's details) takes it as `PinnedHeader` (its header a row outside the scrolling element, the body a
+  `ScrollArea` under it), never a sticky row of its own. Why: a header that scrolls away with its body loses what the
+  body is of.
 - **The tree is rebuilt only when its structure changes** (`sameShape`: nodes, order, direction, the rail's group);
   which nodes show and which are folded, which takes the rest, the sizes and the splitters' sides are written in place
   (`applyState`, a size only when it changed; whether a node shows asked once a node). `applyState` runs only when what

@@ -252,6 +252,21 @@ export async function probes(plugin: StructPlugin) {
   await plugin.behaviors.setEnabled('scene.behavior.properties-on-laod', true);
   void plugin.models.behaviors.value[0]?.state;
 
+  // A structure's custom properties (v5's Source panel): a read, its rows typed.
+  const props = await plugin.commands.run('structure.list-properties', { structure: 'ref' });
+  if (props.ok) void props.value?.[0]?.issue?.message;
+  await plugin.commands.run('structure.compute-properties', {
+    structure: 'ref',
+    properties: ['p'],
+    params: { p: { level: 2 } },
+  });
+  const rebuilt = await plugin.commands.run('structure.apply-hierarchy', { structure: 'ref', preset: 'all-models' });
+  if (rebuilt.ok) void rebuilt.value?.structures[0];
+  // @ts-expect-error: `structure.apply-hierarchy` needs its preset
+  await plugin.commands.run('structure.apply-hierarchy', { structure: 'ref' });
+  // @ts-expect-error: `structure.list-properties` needs its structure
+  await plugin.commands.run('structure.list-properties', {});
+
   // Loads (plugin › Loading): typed args, one result shape, exactly one source (EC-244).
   const loaded = await plugin.api.data.loadEntry({ ids: '1cbs', preset: 'auto' });
   if (loaded.ok) void loaded.value?.structures[0];
@@ -259,6 +274,16 @@ export async function probes(plugin: StructPlugin) {
   if (loaded.ok) void loaded.value?.nodes;
   // @ts-expect-error: `data.load-entry` needs its ids
   await plugin.commands.run('data.load-entry', { source: 'pdb' });
+  // v5's params (plugin › Loading › Params): the server's variant or encoding, `asTrajectory`, the structure type
+  await plugin.api.data.loadEntry({ ids: '1tqn', provider: 'pdbe', variant: 'archival', asTrajectory: true });
+  await plugin.api.data.loadEntry({ ids: '8zzc', source: 'pdb-ihm', encoding: 'cif', type: { name: 'model' } });
+  // @ts-expect-error: a structure type is one of v5's
+  await plugin.api.data.loadEntry({ ids: '1tqn', type: { name: 'crystal' } });
+  // @ts-expect-error: `asTrajectory` is a boolean
+  await plugin.api.data.loadEntry({ ids: '1tqn', asTrajectory: 'yes' });
+  await plugin.api.data.loadTrajectory({ model: { url: 'a.bcif', binary: true }, coordinates: { url: 'a.dcd' } });
+  // @ts-expect-error: a file's binary is its own
+  await plugin.api.data.loadTrajectory({ model: { file: new File([], 'a'), binary: true }, coordinates: { url: 'a' } });
   // @ts-expect-error: `data.load-url` takes a URL, not data
   await plugin.api.data.loadUrl({ data: 'data_1CBS' });
   // @ts-expect-error: `data.load-data` needs its format
@@ -396,6 +421,10 @@ export async function eventProbes(plugin: StructPlugin) {
   if (h) h.label = '';
 
   // Volumes: a load's sources and level, the representations' types, streaming's views.
+  await plugin.api.data.loadVolume({ source: 'pdb-xray', id: '1tqn', type: 'fofc' });
+  await plugin.api.data.loadVolume({ source: 'emd-ds', id: 'emd-8004', provider: 'rcsb', detail: 4 });
+  // @ts-expect-error: the detail is a number
+  await plugin.api.data.loadVolume({ source: 'xray', id: '1tqn', detail: 'high' });
   const vol = await plugin.api.data.loadVolume({ source: 'xray', id: '1cbs', isoLevel: { value: 1.5, unit: 'sigma' } });
   if (vol.ok) void vol.value?.made;
   // @ts-expect-error: an iso level is in sigma or absolute

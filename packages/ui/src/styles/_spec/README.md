@@ -188,11 +188,12 @@ Things that belong together visually share a column; each column is a token, so 
   shape (`--msui-radius-md`), 32 × 24 (a header by a row), in a strip padded a unit above and below. Why: a thick box
   around a tile outweighs the colors it marks; a thin concentric ring marks it without covering them.
 - **A color to set is set in place** (`Swatches`' `color`): the `dot` tile (a single color the person sets: Uniform) is
-  painted with that color, and a press on it (picked or not; Enter or Space) picks it and opens `ColorPicker` in a
+  painted with that color; its first press picks it, a press on it picked (Enter or Space too) opens `ColorPicker` in a
   `Popover` from the tile, over the panel's column, as a `ColorTile`'s does; Escape closes it, the focus back on the
-  tile; nothing above it moves. Why: a uniform color picked from the strip then had to be found again in the form to
-  change it (the author: "the "uniform" color should likely get a color picker popup when clicked? so it can be adjusted
-  in place?").
+  tile; nothing above it moves. Every strip with a Uniform choice does so (Scene's quick section; Selection's Color).
+  Why the second press: picking Uniform is a choice of theme as any tile's, its color the next step (the author,
+  2026-11-26). Why: a uniform color picked from the strip then had to be found again in the form to change it (the
+  author: "the "uniform" color should likely get a color picker popup when clicked? so it can be adjusted in place?").
 
 ## 7. Motion
 

@@ -182,6 +182,8 @@ export class SelectionPanelModel {
   // Color, transparency, glow
   readonly layerKind = new State<LayerKind>('color');
   readonly color = new State<number>(LayerColors[4][0]);
+  /** The Custom tile picked (its color the person's, set in the picker). */
+  readonly customColor = new State(false);
   readonly amount = new ParamsFormModel(AmountParams);
   readonly material = new ParamsFormModel(MaterialParams);
   /** The representation types the layer is on (none: every one): every registered type once read (`scene.read-node`). */

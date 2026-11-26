@@ -62,7 +62,9 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   --msui-shell-rail: calc(10 * var(--msui-unit));
   --msui-shell-button: calc(8 * var(--msui-unit));
   --msui-shell-caption: calc(3 * var(--msui-unit));
-  --msui-shell-head: calc(var(--msui-surface-pad) + var(--msui-shell-button));
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
   --msui-shell-splitter: calc(2 * var(--msui-unit));
   --msui-shell-line: color-mix(in oklab, var(--msui-line) 60%, transparent);
   background: var(--msui-bg);
@@ -98,7 +100,9 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-dock {
-  --msui-shell-head: calc(var(--msui-surface-pad) + var(--msui-shell-button));
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
   flex: auto;
   min-width: 0;
   min-height: 0;

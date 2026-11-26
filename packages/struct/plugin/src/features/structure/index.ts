@@ -42,7 +42,8 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
-    'structure.set-assembly': Cmd<{ structure: Ref; assembly: string }>;
+    /** `params`: the type's own beside the id (v5's whole `type`: dynamic bonds, merge by symmetry, bonds). */
+    'structure.set-assembly': Cmd<{ structure: Ref; assembly: string; params?: object }>;
     'structure.set-model': Cmd<{ structure: Ref; model: number }>;
     'structure.set-symmetry': Cmd<{ structure: Ref; symmetry: string; params?: object }>;
     'structure.set-bonds': Cmd<{ structure: Ref; provider: string; params?: object }>;
@@ -50,7 +51,22 @@ declare module '../../commands/table.js' {
     'structure.transform': Cmd<{ structure: Ref; matrix: Mat4 }>;
     'structure.reset-transform': Cmd<{ structure: Ref }>;
     'structure.remove': Cmd<{ structure: Ref }>;
-    'structure.compute-properties': Cmd<{ structure: Ref; properties: readonly string[] }>;
+    /** `params`: a property's own by its id (v5's per-property params); given, it is computed again with them. */
+    'structure.compute-properties': Cmd<{
+      structure: Ref;
+      properties: readonly string[];
+      params?: Readonly<Record<string, object>>;
+    }>;
+    /**
+     * v5's Source panel's hierarchy preset on a loaded structure: its trajectory's models and structures made again by
+     * the preset (an id or alias of the engine's: default, all models, unit cell, supercell, crystal contacts, …).
+     */
+    'structure.apply-hierarchy': Cmd<
+      { structure: Ref; preset: string; params?: object },
+      { structures: readonly Ref[] }
+    >;
+    /** v5's custom properties of a structure (its Source panel's): those that apply, with where each is. */
+    'structure.list-properties': Cmd<{ structure: Ref }, readonly StructurePropertyRow[]>;
   }
 }
 
@@ -58,6 +74,18 @@ declare module '../../commands/table.js' {
 export const StructureBonds: PluginRegistryEntry = {
   structure: { bondProviders: [NoComputedBondsProvider, PerUnitBondProvider] },
 };
+
+/** A custom property that applies to a structure, and its state there (`structure.list-properties`). */
+export interface StructurePropertyRow {
+  readonly id: string;
+  readonly label: string;
+  /** `ready` also when the engine's data has it (computed by a representation, a theme: not through the plugin). */
+  readonly state: 'absent' | 'computing' | 'ready' | 'failed';
+  /** A failure's issue, kept (its code and message). */
+  readonly issue?: { readonly code: string; readonly message: string };
+  /** The provider's own params, their defaults its values now (v5's per-property params). */
+  readonly params: PD.Params;
+}
 
 type RootParams = { type: { name: string; params?: Record<string, unknown> } };
 
@@ -78,19 +106,22 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     return updateCellParams(engine, ref, next);
   };
 
-  const setAssembly: StructCommand<{ structure: Ref; assembly: string }> = {
+  const setAssembly: StructCommand<{ structure: Ref; assembly: string; params?: object }> = {
     id: 'structure.set-assembly',
     needs: ['loaded-structure'],
     title: 'Set assembly',
     category: 'Structure',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ structure: PD.Text(''), assembly: PD.Text('') }),
+    params: () => ({ structure: PD.Text(''), assembly: PD.Text(''), params: optional(PD.Value<object>({})) }),
     async run(args) {
       const node = structure(args.structure);
       const model = modelOf(engine, args.structure);
+      // the type's own params beside the id (v5's Source panel applies the whole `type`): changed ones apply on the same
+      // type too, so only an equal type is unchanged
+      const own = { ...(args.params as Record<string, unknown> | undefined) };
       if (args.assembly === 'model') {
-        if (!(await setType(args.structure, 'model', {}))) return Unchanged(`'${node.label}' already shows the model`);
+        if (!(await setType(args.structure, 'model', own))) return Unchanged(`'${node.label}' already shows the model`);
         return Changed(`'${node.label}': the model`);
       }
       const assemblies = model ? (ModelSymmetry.Provider.get(model)?.assemblies ?? []) : [];
@@ -106,7 +137,8 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
       // an assembly without an id is the first one
       const current = (cellOf(engine, args.structure).transform.params as RootParams).type;
       const shown = current.name === 'assembly' ? (current.params?.id as string) || assemblies[0].id : undefined;
-      if (shown === args.assembly || !(await setType(args.structure, 'assembly', { id: args.assembly }))) {
+      const same = shown === args.assembly && !Object.keys(own).length;
+      if (same || !(await setType(args.structure, 'assembly', { ...own, id: args.assembly }))) {
         return Unchanged(`'${node.label}' already shows assembly ${args.assembly}`);
       }
       return Changed(`'${node.label}': assembly ${args.assembly}`);
@@ -218,26 +250,166 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  const computeProperties: StructCommand<{ structure: Ref; properties: readonly string[] }> = {
+  const computeProperties: StructCommand<{
+    structure: Ref;
+    properties: readonly string[];
+    params?: Readonly<Record<string, object>>;
+  }> = {
     id: 'structure.compute-properties',
     needs: ['loaded-structure'],
     title: 'Compute properties',
     category: 'Structure',
     effect: 'commit',
-    params: () => ({ structure: PD.Text(''), properties: PD.Value<readonly string[]>([]) }),
+    params: () => ({
+      structure: PD.Text(''),
+      properties: PD.Value<readonly string[]>([]),
+      params: optional(PD.Value<Readonly<Record<string, object>>>({})),
+    }),
     async run(args, run, signal) {
       const node = structure(args.structure);
       const properties = ctx.models.properties;
       const before = args.properties.map((p) => properties.status(args.structure, p).value.state);
       const after = await Promise.all(
         args.properties.map((p) =>
-          properties.ensure(args.structure, p, { signal, ...(run.assets ? { assets: run.assets } : {}) }),
+          properties.ensure(args.structure, p, {
+            signal,
+            ...(run.assets ? { assets: run.assets } : {}),
+            ...(args.params?.[p] ? { props: args.params[p] } : {}),
+          }),
         ),
       );
       const failed = after.find((s) => s.state === 'failed');
       if (failed?.state === 'failed') throw codedError(failed.issue.code, failed.issue.message);
-      if (before.every((s) => s === 'ready')) return Unchanged(`'${node.label}' has them already`);
+      if (before.every((s) => s === 'ready') && !args.params) return Unchanged(`'${node.label}' has them already`);
       return Changed(`Computed ${args.properties.length} on '${node.label}'`);
+    },
+  };
+
+  /** The trajectory a structure was built from (its nearest ancestor holding one). */
+  const trajectoryOf = (ref: Ref): Ref | undefined => {
+    const cells = engine.state.data.cells;
+    let t = cells.get(ref)?.transform;
+    while (t && t.parent !== t.ref) {
+      const parent = cells.get(t.parent);
+      if (parent?.obj?.type.name === 'Trajectory') return t.parent;
+      t = parent?.transform;
+    }
+    return undefined;
+  };
+
+  const applyHierarchy: StructCommand<
+    { structure: Ref; preset: string; params?: object },
+    { structures: readonly Ref[] }
+  > = {
+    id: 'structure.apply-hierarchy',
+    needs: ['loaded-structure'],
+    title: 'Apply hierarchy preset',
+    category: 'Structure',
+    effect: 'commit',
+    reshapesScene: true,
+    params: (_c, v) => {
+      const select = engine.builders.structure.hierarchy.getPresetSelect();
+      const known = v.preset === undefined || select.options.some(([o]) => o === v.preset);
+      // an alias (`default`, `all-models`) or an unknown id is the run's to resolve or refuse
+      return {
+        structure: PD.Text(''),
+        preset: known ? { ...select, label: 'Hierarchy preset' } : PD.Text(''),
+        params: optional(PD.Value<object>({})),
+      };
+    },
+    async run(args, _c, signal, options) {
+      const node = structure(args.structure);
+      const hierarchy = engine.builders.structure.hierarchy;
+      if (!hierarchy.has(args.preset)) {
+        const known = hierarchy.providers.map((p) => p.id);
+        throw codedError(
+          'struct.structure.no-hierarchy',
+          `No hierarchy preset '${args.preset}'`,
+          `Presets: ${known.join(', ')}`,
+          undefined,
+          { allowed: known },
+        );
+      }
+      const trajectory = trajectoryOf(args.structure);
+      if (!trajectory)
+        throw codedError('struct.structure.no-hierarchy', `'${node.label}' has no trajectory to rebuild`);
+      const state = engine.state.data;
+      const label = `'${node.label}': ${args.preset}`;
+      // one step: the engine's preset (its models and structures, its own representations none), then the plugin's
+      // representation preset over what it made, as a load's (plugin › Loading)
+      const r = await ctx.commands.group(
+        label,
+        async (scope) => {
+          // v5's `hierarchy.applyPreset`: the trajectory's models (and what hangs from them) removed, the preset applied
+          const remove = engine.build();
+          for (const child of state.tree.children.get(trajectory).toArray()) remove.delete(child);
+          await remove.commit();
+          const before = new Set(state.cells.keys());
+          const own = { ...(args.params as Record<string, unknown> | undefined) };
+          await hierarchy.applyPreset(trajectory, args.preset, {
+            ...own,
+            representationPreset: 'preset-structure-representation-empty',
+          });
+          // the root structures it made (a component's structure hangs from one)
+          const isStructure = (ref: Ref | undefined) => !!ref && state.cells.get(ref)?.obj?.type.name === 'Structure';
+          const structures = [...state.cells.keys()].filter(
+            (ref) => !before.has(ref) && isStructure(ref) && !isStructure(state.cells.get(ref)?.transform.parent),
+          );
+          if (structures.length && ctx.commands.commands.value.some((c) => c.id === 'structure.apply-preset')) {
+            ctx.models.scene.deriveNow(structures);
+            const preset = (own.representationPreset as string | undefined) || ctx.config.presets.defaultRepresentation;
+            const applied = await scope.run('structure.apply-preset', {
+              target: { structures, select: { all: true } },
+              preset,
+              mode: 'replace',
+            });
+            if (!applied.ok) throw codedError(applied.detail?.code ?? 'struct.structure.no-hierarchy', applied.message);
+          }
+          return structures;
+        },
+        undefined,
+        { signal: options?.signal ?? signal },
+      );
+      if (!r.ok)
+        throw codedError(
+          (r as { detail?: { code?: string } }).detail?.code ?? 'struct.structure.no-hierarchy',
+          r.message,
+        );
+      return { ...Changed(label), data: { structures: r.value! } };
+    },
+  };
+
+  const listProperties: StructCommand<{ structure: Ref }, readonly StructurePropertyRow[]> = {
+    id: 'structure.list-properties',
+    needs: ['loaded-structure'],
+    title: 'List custom properties',
+    category: 'Structure',
+    effect: 'read',
+    params: () => ({ structure: PD.Text('') }),
+    async run(args) {
+      structure(args.structure);
+      const data = cellOf(engine, args.structure).obj?.data as Parameters<
+        PluginContext['customStructureProperties']['getParams']
+      >[0];
+      // the engine's providers that apply and are not hidden: v5's Source panel's list (its auto-attach options)
+      const params = engine.customStructureProperties.getParams(data);
+      const options = (params.autoAttach as PD.MultiSelect<string> | undefined)?.options ?? [];
+      const each = (params.properties as PD.Group<PD.Params> | undefined)?.params ?? {};
+      const rows = options.map(([id, label]): StructurePropertyRow => {
+        const status = ctx.models.properties.status(args.structure, id).value;
+        // what the engine's data holds counts: a property a representation computed is computed
+        const onData = !!data && engine.customStructureProperties.get(id)?.get(data).value !== undefined;
+        const state = status.state === 'absent' && onData ? 'ready' : status.state;
+        const own = each[id];
+        return {
+          id,
+          label,
+          state,
+          ...(status.state === 'failed' ? { issue: { code: status.issue.code, message: status.issue.message } } : {}),
+          params: own?.type === 'group' ? own.params : {},
+        };
+      });
+      return { changed: false, data: rows };
     },
   };
 
@@ -321,6 +493,8 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     resetTransform,
     remove,
     computeProperties,
+    listProperties,
+    applyHierarchy,
   ];
 }
 
@@ -390,4 +564,12 @@ export const Structure: StructFeature = {
   depends: ['scene'],
   engine: { registry: [StructureBonds] },
   commands: structureCommands,
+  async init(ctx) {
+    // the engine's hierarchy presets (`structure.apply-hierarchy`), from a chunk of their own
+    const { HierarchyPresetEntries } = await import('./hierarchy-presets.js');
+    const undo = HierarchyPresetEntries.map((entry) => ctx.engine.register(entry));
+    return () => {
+      for (const u of undo) u();
+    };
+  },
 };

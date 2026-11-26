@@ -22,7 +22,10 @@ export interface VolumeConfig {
       isoLevel: IsoLevel;
       /** 512 MB: a larger file is refused whole (`mode: 'whole'` reads it anyway), never loaded whole silently (EC-352). */
       maxBytes: number;
-      /** The maps `data.load-volume` reads by `{ source, id }`: a URL template each (`{id}`, `{ID}`, `{id_lower}`). */
+      /**
+       * The maps `data.load-volume` reads by `{ source, id }`, v5's sources by v5's ids, in its order (plugin › Loading ›
+       * Entries): templates by server and choice (`type`), `{detail}` the density server's detail; then EMDB's files.
+       */
       sources: Readonly<Record<string, EntrySourceConfig>>;
     };
   };
@@ -42,6 +45,12 @@ export interface VolumeConfig {
   };
 }
 
+/** The plugin's earlier ids of v5's density servers, still accepted (`data.load-volume`'s `source`). */
+export const VolumeSourceAliases: Readonly<Record<string, string>> = { xray: 'pdb-xray-ds', 'emd-ds': 'pdb-emd-ds' };
+
+/** A source id as the config names it: an alias resolved. */
+export const volumeSourceId = (id: string) => VolumeSourceAliases[id] ?? id;
+
 export function VolumeConfigDefaults(): VolumeConfig {
   return {
     data: {
@@ -49,14 +58,82 @@ export function VolumeConfigDefaults(): VolumeConfig {
         isoLevel: { value: 1.5, unit: 'sigma' },
         maxBytes: 512_000_000,
         sources: {
-          xray: {
-            label: 'X-ray density (2Fo-Fc and Fo-Fc)',
-            url: { pdbe: 'https://www.ebi.ac.uk/pdbe/densities/x-ray/{id_lower}/cell?detail=3' },
+          // v5's `DownloadDensity` sources, then the EMDB's map files
+          'pdb-xray': {
+            label: 'PDB X-ray maps',
+            id: { label: 'Id', example: '1tqn' },
+            servers: {
+              pdbe: {
+                label: 'PDBe',
+                choice: {
+                  arg: 'type',
+                  label: 'Type',
+                  default: '2fofc',
+                  files: {
+                    '2fofc': {
+                      label: '2Fo-Fc',
+                      url: 'https://www.ebi.ac.uk/pdbe/coordinates/files/{id_lower}.ccp4',
+                      name: 'PDBe X-ray map: {id}',
+                    },
+                    fofc: {
+                      label: 'Fo-Fc',
+                      url: 'https://www.ebi.ac.uk/pdbe/coordinates/files/{id_lower}_diff.ccp4',
+                      name: 'PDBe X-ray map: {id}',
+                    },
+                  },
+                },
+              },
+            },
+            format: 'ccp4',
+            binary: true,
+          },
+          'pdb-emd-ds': {
+            label: 'PDB EMD Density Server',
+            id: { label: 'Id', example: 'emd-8004' },
+            servers: {
+              pdbe: {
+                label: 'PDBe',
+                file: {
+                  url: 'https://www.ebi.ac.uk/pdbe/densities/emd/{id_lower}/cell?detail={detail}',
+                  name: 'PDBe EMD Density Server: {id}',
+                },
+              },
+              rcsb: {
+                label: 'RCSB PDB',
+                file: {
+                  url: 'https://maps.rcsb.org/em/{id_lower}/cell?detail={detail}',
+                  name: 'RCSB PDB EMD Density Server: {id}',
+                },
+              },
+            },
+            format: 'dscif',
+            binary: true,
+          },
+          'pdb-xray-ds': {
+            label: 'PDB X-ray Density Server',
+            id: { label: 'Id', example: '1tqn' },
+            servers: {
+              pdbe: {
+                label: 'PDBe',
+                file: {
+                  url: 'https://www.ebi.ac.uk/pdbe/densities/x-ray/{id_lower}/cell?detail={detail}',
+                  name: 'PDBe X-ray Density Server: {id}',
+                },
+              },
+              rcsb: {
+                label: 'RCSB PDB',
+                file: {
+                  url: 'https://maps.rcsb.org/x-ray/{id_lower}/cell?detail={detail}',
+                  name: 'RCSB PDB X-ray Density Server: {id}',
+                },
+              },
+            },
             format: 'dscif',
             binary: true,
           },
           emdb: {
-            label: 'EMDB',
+            label: 'EMDB map file',
+            id: { label: 'Id', example: '8004' },
             url: {
               pdbe: 'https://ftp.ebi.ac.uk/pub/databases/emdb/structures/EMD-{id}/map/emd_{id}.map.gz',
               rcsb: 'https://files.rcsb.org/pub/emdb/structures/EMD-{id}/map/emd_{id}.map.gz',

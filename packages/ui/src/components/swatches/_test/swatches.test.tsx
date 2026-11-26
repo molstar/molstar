@@ -120,7 +120,7 @@ describe('Swatches: the dot option’s color, set in place', () => {
     expect(tiles[2].getAttribute('style')).toMatch(/#ff0000/);
   });
 
-  it('a press picks the option and opens the picker from the tile; a press on another tile opens nothing', async () => {
+  it('the first press picks the option, the second opens the picker from the tile; another tile opens nothing', async () => {
     const { tiles, value, dialog } = mountColor();
     tiles[0].click();
     flush();
@@ -129,6 +129,11 @@ describe('Swatches: the dot option’s color, set in place', () => {
     flush();
     await settle();
     expect(value.value).toBe('uniform');
+    expect(dialog()).toBeNull();
+    expect(tiles[2].getAttribute('aria-expanded')).toBe('false');
+    tiles[2].click();
+    flush();
+    await settle();
     expect(tiles[2].getAttribute('aria-expanded')).toBe('true');
     expect(dialog()?.getAttribute('aria-label')).toBe('Uniform');
   });

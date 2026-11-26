@@ -163,11 +163,21 @@ the view draws it.
   has no `models.session.summary` yet (its design says it will), so Home reads the scene; the line moves there with it.
 - **The wells** (F-LOAD-9): one per `models.loadActions` entry, in its order, the first open, each titled by its action
   with its description muted. MolViewSpec and SeqViewSpec are formats of the file wells, not wells. A well's form is a
-  `ParamsFormModel` drawn by `ParamsForm`: its first params, then the form's own groups (Provider, Options), never a
-  sub-fold of Home's. The six built-ins' params are `home-forms.ts` (read from the plugin: the sources of
-  `config.data.entries`, the servers its templates name, the representation presets, the registered formats, the density
-  sources); an extension's action takes its command's own params. A well is made again only when the formats it lists
-  change, keeping what was typed. Extensions' own sections go in the `home-import` slot, under the wells.
+  `ParamsFormModel` drawn by `ParamsForm`. The six built-ins' forms are `home-forms.ts`: each its command's own params
+  (plugin › Loading › Params: the one definition, read, never copied) arranged in v5's action's shape, so a person who
+  knew v5's finds every field where it was. Download structure is `DownloadStructure`'s: `source` mapped to each
+  source's group, the id the `provider` group's pivot (its example id the default), the server mapped to its variant or
+  encoding (PDBe's Updated (bcif), …; RCSB's encoding; PDBj), the source's encoding where it has no servers, and
+  `options` folded (v5's `type`, `representation`, `asTrajectory`, then the plugin's label, hierarchy, assembly, models,
+  visuals). Download density is `DownloadDensity`'s (`source` mapped by v5's ids, PDB X-ray maps first; `provider` with
+  the id; the map's type, the detail; Large maps in Options); Download file `DownloadFile`'s (URL, format with Zip and
+  Gzip, Is Binary, visuals, by v5's names; then Options); Load trajectory `LoadTrajectory`'s (`source`: files, its
+  default, or URLs: a model's URL, format and binary, the coordinates' URL and format; each the command's own part
+  params, a format v5's first of its kind with Auto an added option). An option goes into the args only when changed.
+  Why: the author's look (fidelity to v5's actions); a test compares each well with v5's action over the same engine,
+  field by field (`home-fidelity.test.ts`; a model's bond providers are v5's too). An extension's action takes its
+  command's own params. A well is made again only when the formats it lists change, keeping what was typed. Extensions'
+  own sections go in the `home-import` slot, under the wells.
 - **Running** a well: the check on what is typed first (`check`): a failure stays at its field (`form.setError`, one
   line under it, `aria-invalid`), nothing runs and nothing is posted, typing clears it (visual-language B9); then the
   command as the person's (`origin: 'person'`), the well's button busy. A failed or cancelled load is the status line's
@@ -256,11 +266,23 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
   read by `scene.read-node` (plugin › Scene › Read a node), again each time its version moves.
 - **Header**: the node's title (a representation's is its component's, "Polymer"; its type is the caption below, B3),
   its kind muted, Rename (a component), the eye (an entity's or chain's: `contents.set-visibility`). A structure shows
-  its facts as plain rows. Volume and measurement inspectors are the volume and selection lanes'.
+  its facts as plain rows. Volume and measurement inspectors are the volume and selection lanes'. The header (with
+  Rename's field) stays while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never a sticky row of Scene's.
+- **Source** (a structure's, v5's Source panel: `scene-source.ts`): its type, the structure cell's own definition's
+  (`scene.read-node`: the model, its assemblies by id, symmetry mates, symmetry by indices or by assembly), the model of
+  several (1-based, `trajectory.get`), and the custom properties that apply (`structure.list-properties`, its rows the
+  plugin's `StructurePropertyRow`): each its state or its failure's message, its own params as a form, and Compute
+  (Apply once computed) with them. A read overtaken by a newer one is dropped. A type runs `structure.set-assembly` (the
+  model, an assembly: the first when none is given) or `structure.set-symmetry`; a model `structure.set-model`; Compute
+  `structure.compute-properties`, all as the person's; the node read again follows. v5's hierarchy preset is a select of
+  the engine's presets with Apply (`structure.apply-hierarchy`, one step): the structure is made again, so the inspector
+  closes on the old one (EC-37).
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
   ball & stick, spacefill, molecular and gaussian surface) under "Type <current>"; the swatches (the common themes that
-  apply to the structure, `themes.appliesNow`, painted from `themes.preview`; uniform a dot) under "Color <current>";
-  opacity (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A theme runs
+  apply to the structure, `themes.appliesNow`, painted from `themes.preview`; Uniform a dot on its own color,
+  `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its picker, ui's
+  `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color <current>"; opacity
+  (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A theme runs
   `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
   `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
   carries over: the params both types have (opacity, quality, …; EC-249). Its message is a sentence in the person's
@@ -274,8 +296,9 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
 - **Following** (EC-42): a change from elsewhere loads into the forms, sharing what is equal (`keepSame`), so only the
   changed rows render (the representative: a representation's full form, over 100 controls open at three levels, renders
   in one frame; an edit typed into a field renders that one row, with at most two writes); while the focus is in the
-  quick section or the full form, or a press is held, the load waits until it ends. A refused edit loads the node's
-  values back.
+  full form, or a press is held, the load waits until it ends. The quick section's edits are whole runs (a tile, a
+  type), so the focus on one holds nothing: the full form shows their result at once, one state (L1, the author's look).
+  A refused edit loads the node's values back.
 - **The form's rows** are `@molstar/ui`'s: past two levels a group opens as a page with a way back (EC-251); a param no
   editor claims shows its value with "Open where it lives" (EC-248), which opens the state tree at the node and path
   (`view.open { view: 'state-tree', context: { node, path } }`), offered only with the state tree's commands.

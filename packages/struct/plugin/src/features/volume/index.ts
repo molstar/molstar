@@ -14,6 +14,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd, NoArgs } from '../../commands/table.js';
 import type { StructCommand, StructModels } from '../../commands/types.js';
+import { entryServers, hasServerChoice, serverOf } from '../../load/entries.js';
 import { lazyChunk } from '../../load/made.js';
 import type { LoadFile, LoadResult } from '../../load/types.js';
 import { optional } from '../../models/scene-edit.js';
@@ -21,7 +22,7 @@ import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
-import type { IsoLevel } from './config.js';
+import { type IsoLevel, volumeSourceId } from './config.js';
 import { type VolumeInfo, VolumesModel } from './model.js';
 import { StreamingScopes } from './streaming-scopes.js';
 import { securityPartOf } from '../security/index.js';
@@ -43,11 +44,18 @@ export type StreamChannels = Readonly<Record<string, { readonly on: boolean; rea
  * a file or data.
  */
 export interface LoadVolumeArgs {
-  /** `xray` (the entry's 2Fo-Fc and Fo-Fc from the density server) or `emdb`, with `id`. */
-  readonly source?: 'xray' | 'emdb' | (string & {});
+  /**
+   * With `id`, v5's sources: `pdb-xray` (PDBe's map files, the default), `pdb-emd-ds` and `pdb-xray-ds` (the density
+   * servers), or `emdb` (its map files); `emd-ds` and `xray` are accepted for the last two servers.
+   */
+  readonly source?: 'pdb-xray' | 'pdb-emd-ds' | 'pdb-xray-ds' | 'emdb' | 'emd-ds' | 'xray' | (string & {});
   readonly id?: string;
-  /** The provider of `source`'s template; default `config.data.providers.pdb`. */
+  /** The server (`pdbe`, `rcsb`); default `config.data.providers.pdb` where the source has it, else its first. */
   readonly provider?: string;
+  /** `pdb-xray`'s map: `2fofc` (default) or `fofc`. */
+  readonly type?: '2fofc' | 'fofc' | (string & {});
+  /** A density server's detail, 0 to 6; default 3. */
+  readonly detail?: number;
   readonly url?: string;
   readonly file?: LoadFile;
   readonly data?: string | Uint8Array;
@@ -151,6 +159,54 @@ function lazily<A extends object, R>(
   };
 }
 
+/** `data.load-volume`'s entry params by the source and server given (v5's `DownloadDensity`, flat). */
+function densityParams(config: StructFeatureContext['config'], v: Readonly<Record<string, unknown>>) {
+  const sources = config.data.volume.sources;
+  const ids = Object.keys(sources);
+  const given = typeof v.source === 'string' ? volumeSourceId(v.source) : undefined;
+  const sourceId =
+    given && Object.hasOwn(sources, given) ? given : Object.hasOwn(sources, 'pdb-xray') ? 'pdb-xray' : ids[0];
+  const source = sources[sourceId] ?? sources[ids[0]];
+  const servers = entryServers(source);
+  const named = typeof v.provider === 'string' && v.provider ? v.provider : undefined;
+  const server = servers[serverOf(servers, named, config.data.providers.pdb) ?? ''];
+  const options = ids.map((k): [string, string] => [k, sources[k].label]);
+  const known = (given: unknown, list: readonly string[]) => given === undefined || list.includes(given as string);
+  const choice = server?.choice;
+  return {
+    source: optional(
+      // an alias (`xray`) or an unknown source is the check's to resolve or refuse
+      known(v.source, ids)
+        ? PD.Select(Object.hasOwn(sources, 'pdb-xray') ? 'pdb-xray' : ids[0], options, { label: 'Source' })
+        : PD.Text(''),
+    ),
+    id: optional(PD.Text(source?.id?.example ?? '', { label: source?.id?.label ?? 'Id' })),
+    provider: optional(
+      hasServerChoice(servers) && known(named, Object.keys(servers))
+        ? PD.Select(
+            serverOf(servers, undefined, config.data.providers.pdb) ?? '',
+            Object.entries(servers).map(([k, s]): [string, string] => [k, s.label]),
+            { label: 'Server' },
+          )
+        : PD.Text('', { isHidden: !hasServerChoice(servers) }),
+    ),
+    ...(choice
+      ? {
+          [choice.arg]: optional(
+            PD.Select(
+              choice.default,
+              Object.entries(choice.files).map(([k, f]): [string, string] => [k, f.label ?? k]),
+              { label: choice.label },
+            ),
+          ),
+        }
+      : {}),
+    ...(Object.values(servers).some((s) => s.file?.url.includes('{detail}'))
+      ? { detail: optional(PD.Numeric(3, { min: 0, max: 6, step: 1 }, { label: 'Detail' })) }
+      : {}),
+  };
+}
+
 export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
   const { config } = ctx;
   return [
@@ -162,26 +218,36 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
         category: 'Data',
         effect: 'commit',
         reshapesScene: true,
-        params: () => ({
-          source: optional(PD.Text('xray')),
-          id: optional(PD.Text('')),
-          provider: optional(PD.Text('')),
+        // v5's `DownloadDensity`, flat: the source, the id, the server, its choice and the detail (plugin › Loading)
+        params: (_c, v) => ({
+          ...densityParams(config, v),
           url: optional(PD.Text('')),
           file: optional(PD.Value<LoadFile>({ name: '', bytes: new Uint8Array(0) })),
           data: optional(PD.Value<string | Uint8Array>('')),
           format: optional(PD.Text('auto')),
           binary: optional(PD.Value<boolean | 'auto'>('auto')),
           isoLevel: optional(isoParam()),
-          mode: optional(PD.Select<'auto' | 'whole'>('auto', PD.arrayToOptions(['auto', 'whole'] as const))),
+          mode: optional(
+            PD.Select<'auto' | 'whole'>(
+              'auto',
+              [
+                ['auto', 'Refuse a map past the size limit'],
+                ['whole', 'Read it whole'],
+              ],
+              { label: 'Large maps' },
+            ),
+          ),
           entry: optional(PD.Numeric(0, { min: 0, step: 1 })),
           label: optional(PD.Text('')),
           copy: optional(PD.Boolean(false)),
         }),
+        reshapes: ['source', 'provider'],
         check: checks<LoadVolumeArgs>((args) => {
           const problem = loadSourceProblem(args);
           if (problem || args.id === undefined) return problem;
           const sources = config.data.volume.sources;
-          const source = args.source ?? 'xray';
+          // v5's default; the plugin's earlier ids accepted (`VolumeSourceAliases`)
+          const source = volumeSourceId(args.source ?? 'pdb-xray');
           if (!Object.hasOwn(sources, source)) {
             const code = 'struct.data.unknown-source';
             const known = Object.keys(sources);
@@ -191,6 +257,13 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
               field: 'source',
               allowed: known,
             };
+          }
+          const servers = entryServers(sources[source]);
+          if (args.provider && hasServerChoice(servers) && !Object.hasOwn(servers, args.provider)) {
+            const code = 'struct.data.unknown-provider';
+            const known = Object.keys(servers);
+            const message = codeMessage(code, { provider: args.provider, known: known.join(', ') });
+            return { message, code, field: 'provider', allowed: known };
           }
           return undefined;
         }),

@@ -335,6 +335,11 @@ export const SceneCodes = {
     message: '"{label}" has no assembly "{id}"',
     when: '`structure.set-assembly` of an id the model lacks (`data.assemblies`)',
   },
+  'struct.structure.no-hierarchy': {
+    class: 'invalid',
+    message: 'No hierarchy preset "{id}"',
+    when: '`structure.apply-hierarchy` with a preset the engine lacks, or a structure without a trajectory',
+  },
   'struct.structure.no-model': {
     class: 'invalid',
     message: '"{label}" has no model {index}',
@@ -878,6 +883,11 @@ export const DataCodes = {
     class: 'invalid',
     message: 'Not an entry id: "{id}" (letters, digits, _ . - only)',
     when: "`data.load-entry` with an id that would change the template's path, query or host (`field: ids`)",
+  },
+  'struct.data.no-trajectory': {
+    class: 'issue',
+    message: '{source} entries load one by one: as a trajectory reads mmCIF only',
+    when: '`data.load-entry` with `asTrajectory` on a source not of mmCIF files (a warning; each entry loaded alone)',
   },
   'struct.data.origin-refused': {
     class: 'failed',

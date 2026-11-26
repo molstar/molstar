@@ -184,8 +184,14 @@ function ColorSection(props: { model: SelectionPanelModel }) {
               kind === 'color' ? (
                 <Swatches
                   options={[...options, { value: -1, label: 'Custom', colors: [hex(model.color.value)], dot: true }]}
-                  value={derive(model.color, (c) => (LayerColors.some(([v]) => v === c) ? c : -1))}
-                  onChange={(v) => v >= 0 && model.color.set(v)}
+                  // the Custom tile is `@molstar/ui`'s Uniform tile: a first press picks it, a second opens its picker
+                  value={derive([model.color, model.customColor], (c, custom) =>
+                    custom || !LayerColors.some(([v]) => v === c) ? -1 : c,
+                  )}
+                  onChange={(v) => {
+                    model.customColor.set(v < 0);
+                    if (v >= 0) model.color.set(v);
+                  }}
                   color={{ value: model.color, onChange: (c) => model.color.set(c) }}
                   label="Color"
                   valueLabel={derive(model.color, (c) => LayerColors.find(([v]) => v === c)?.[1] ?? hex(c))}
