@@ -30,6 +30,7 @@ export const classes = {
   'rowEnd': 'msui-command-menu-rowEnd',
   'rowMeta': 'msui-command-menu-rowMeta',
   'rowSlot': 'msui-command-menu-rowSlot',
+  'rowThumb': 'msui-command-menu-rowThumb',
   'rowTitle': 'msui-command-menu-rowTitle',
   'scrim': 'msui-command-menu-scrim',
   'shared': 'msui-command-menu-shared',
@@ -193,6 +194,13 @@ defineStyles('components/command-menu/command-menu.module.css', `@layer msui.com
   &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
   }
+}
+
+.msui-command-menu-rowThumb {
+  width: var(--msui-icon-slot);
+  height: var(--msui-icon-slot);
+  border-radius: var(--msui-radius-sm);
+  object-fit: cover;
 }
 
 .msui-command-menu-rowSlot {

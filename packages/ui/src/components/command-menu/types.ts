@@ -10,7 +10,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { CommandInvocation } from '../../commands/invocation.js';
 import type { CommandManager } from '../../commands/manager.js';
 import type { FieldChoices } from '../../commands/sentence.js';
-import type { CommandMenuPrefix } from '../../commands/types.js';
+import type { CommandDefinition, CommandMenuPrefix } from '../../commands/types.js';
 import type { Child } from '../../dom/index.js';
 
 export interface CommandMenuProps {
@@ -23,6 +23,18 @@ export interface CommandMenuProps {
   prefixes?: readonly CommandMenuPrefix[];
   /** Opens inside this group. */
   group?: string;
+  /**
+   * Where it opens (commands §5.1): `centred` (default) over its container, wherever it was opened from; `anchored`
+   * under `anchor` (its button), locked to `group` (no going up past it).
+   */
+  placement?: 'centred' | 'anchored';
+  /** The element an anchored menu opens under. */
+  anchor?: Element;
+  /**
+   * Where a command lives, for "Open in …" (⌥↵): the host's, over the command's own `view` (a host whose definitions do
+   * not carry one: commands §5.3).
+   */
+  openIn?(command: CommandDefinition<any>): { title: string; open(): void } | undefined;
   /** The assistant: typed words get an Ask row. */
   assistant?: CommandMenuAssistant;
   /** Opens the app's help (a `HelpView`): the first row of `?`, then the menu closes. */

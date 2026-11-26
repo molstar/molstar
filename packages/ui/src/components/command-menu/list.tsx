@@ -174,9 +174,11 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
     if (r.kind === 'blocked') message.set(r.reason);
     else if (r.kind === 'ran') props.onClose();
   };
+  // Anchored to a group's button, the menu stays in that group (commands §5.1).
+  const floor = props.placement === 'anchored' ? props.group : undefined;
   const up = () => {
     const path = manager.groupPath(group.value);
-    if (!path.length) return false;
+    if (!path.length || (floor !== undefined && group.value === floor)) return false;
     enter(path[path.length - 2]?.id);
     return true;
   };

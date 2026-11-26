@@ -12,7 +12,7 @@ import type { InvocationError, InvocationInit } from './invocation-state.js';
 import { checkFormat } from './format.js';
 import { errorMessage, InvocationModel } from './invocation-model.js';
 import { isNumeric, isReadable, nextEmpty, readNumber } from './sentence.js';
-import type { CommandFormat, CommandResult } from './types.js';
+import type { CommandFormat, CommandResult, FormatCheck } from './types.js';
 import { refusalOf } from './validate.js';
 
 export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
@@ -105,10 +105,7 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
     if (!format) return this.set(f.id, text);
     const r = checkFormat(format, text, this.init.context.value);
     if (r.ok) return this.set(f.id, r.value);
-    this.patch({
-      error: { field: f.id, message: r.message, ...(r.hint ? { hint: r.hint } : {}) },
-      canAssist: !!r.unreadable && this.#assistable(),
-    });
+    this.patch({ error: formatError(f.id, r), canAssist: !!r.unreadable && this.#assistable() });
     return false;
   }
 
@@ -192,9 +189,14 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       this.init.onSettled?.({ kind: 'cancelled', command: this.command });
       return undefined;
     }
-    const text = errorMessage(failure);
-    this.patch({ status: 'editing', error: { message: text } });
-    this.init.onSettled?.({ kind: 'failed', command: this.command, message: text, open: true });
+    // A failure that names a field and a hint (a coded error's) keeps them: the caret goes to that field (EC-8).
+    const error = runError(failure, this.fieldOf.bind(this));
+    this.patch({
+      status: 'editing',
+      error,
+      ...(error.field ? { field: error.field, text: '', pick: -1 } : {}),
+    });
+    this.init.onSettled?.({ kind: 'failed', command: this.command, message: error.message, open: true });
     return undefined;
   }
 
@@ -284,7 +286,7 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       const format = this.formatOf(f);
       if (format && typeof v === 'string') {
         const r = checkFormat(format, v, ctx);
-        if (!r.ok) return { field: f.id, message: r.message, ...(r.hint ? { hint: r.hint } : {}) };
+        if (!r.ok) return formatError(f.id, r);
       }
     }
     try {
@@ -294,6 +296,27 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       return { message: errorMessage(e) };
     }
   }
+}
+
+/** A format's refusal as the field's error: `not-found` when it read but named nothing (commands §2.2). */
+function formatError(field: string, r: Extract<FormatCheck, { ok: false }>): InvocationError {
+  return {
+    field,
+    message: r.message,
+    ...(r.hint ? { hint: r.hint } : {}),
+    ...(r.notFound ? { kind: 'not-found' as const } : {}),
+  };
+}
+
+/** A failed run's error (commands §3.5): its message, and its `hint` and `field` (a sentence field) when it has them. */
+export function runError(e: unknown, fieldOf: (id: string) => unknown): InvocationError {
+  const x = e as { hint?: unknown; field?: unknown } | undefined;
+  const field = typeof x?.field === 'string' && fieldOf(x.field) ? x.field : undefined;
+  return {
+    message: errorMessage(e),
+    ...(typeof x?.hint === 'string' ? { hint: x.hint } : {}),
+    ...(field ? { field } : {}),
+  };
 }
 
 function checkWith<Ctx>(format: CommandFormat<Ctx> | undefined, text: string, ctx: Ctx) {

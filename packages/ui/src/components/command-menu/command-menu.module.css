@@ -180,6 +180,14 @@
   }
 }
 
+/* A row's picture (a painted preset) in the icon's slot: rows stay one height (styles §4). */
+.rowThumb {
+  width: var(--msui-icon-slot);
+  height: var(--msui-icon-slot);
+  border-radius: var(--msui-radius-sm);
+  object-fit: cover;
+}
+
 .rowSlot {
   display: inline-flex;
   align-items: center;

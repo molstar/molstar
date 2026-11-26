@@ -23,6 +23,17 @@ export type {
   CommandViewProps,
 } from './types.js';
 
+/** An anchored menu's place: under the anchor, its left edge on the anchor's, kept inside the scrim. */
+function placeUnder(scrim: HTMLElement, menu: HTMLElement | undefined, anchor: Element) {
+  if (!menu) return;
+  const box = scrim.getBoundingClientRect();
+  const at = anchor.getBoundingClientRect();
+  const left = Math.max(0, Math.min(at.left - box.left, box.width - menu.offsetWidth));
+  menu.style.position = 'absolute';
+  menu.style.left = `${left}px`;
+  menu.style.top = `${Math.max(0, at.bottom - box.top)}px`;
+}
+
 /**
  * The command menu (commands §5): a modal dialog over its positioned container (a scrim fills it; the content behind
  * stays visible for previews). Empty, it browses (Recent, groups, categories); typed, it searches; a command with
@@ -46,9 +57,15 @@ export function CommandMenu(props: CommandMenuProps) {
   const restore = rememberFocus();
   let menu: HTMLElement | undefined;
   onCleanup(() => restore(menu));
+  const anchored = props.placement === 'anchored' && props.anchor ? props.anchor : undefined;
   return (
     <div
       class={classes.scrim}
+      data-placement={anchored ? 'anchored' : undefined}
+      ref={(scrim: HTMLElement) => {
+        // Anchored: under its button, inside the container (commands §5.1).
+        if (anchored) queueMicrotask(() => placeUnder(scrim, menu, anchored));
+      }}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) props.onClose();
       }}
@@ -78,6 +95,7 @@ export function CommandMenu(props: CommandMenuProps) {
               proposed={proposed.asReadonly}
               onClose={props.onClose}
               {...(props.direct ? { direct: true } : {})}
+              {...(props.openIn ? { openIn: props.openIn } : {})}
               {...(props.forms?.[invocation.command.id] ? { form: props.forms[invocation.command.id] } : {})}
               {...(props.fieldViews ? { fieldViews: props.fieldViews } : {})}
             />

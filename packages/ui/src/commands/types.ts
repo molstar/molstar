@@ -102,7 +102,8 @@ export interface CommandGroupHooks {
 }
 
 /**
- * How a `run` call ended (commands §4.6), never thrown. `invalid`: the args do not fit the params (`field`, `allowed`
+ * How a `run` call ended (commands §4.6), never thrown. `not-found`: no such command, or a field's format read the text
+ * but it names nothing (`field`); `invalid`: the args do not fit the params (`field`, `allowed`
  * name what does), a format or `check` refused them, or the command has no dry run; `blocked`: its `when`, or the lane
  * (a `history` run while it is busy); `aborted`: the signal, before the effect landed. The shape is the one a host's
  * typed results share (`ok`, `value`, `code`, `message`, `hint`, `field`), so a host layer passes it through.
@@ -166,6 +167,10 @@ export interface CommandDefinition<Ctx> {
   category: string;
   /** Shown before the title in the command menu and on buttons that run it. */
   icon?: IconName;
+  /** A picture for its row in place of the icon (a URL: a painted preset); commands §5.1. */
+  thumbnail?: string;
+  /** What it does, in a sentence: its row's meta while it has nothing else to say, and its tooltip (commands §5.1). */
+  description?: string;
   /**
    * The group it sits in, by id (`select.expression`), for browsing: the menu opens groups like folders and shows a
    * command's path in search results. Top level without one; a search finds it either way.
@@ -276,13 +281,20 @@ export interface CommandPreset {
   values: CommandValues;
   /** Other words it is found by (a source's id). */
   keywords?: readonly string[];
+  /** Its row's picture and description, over the command's (commands §5.1). */
+  thumbnail?: string;
+  description?: string;
 }
 
 // --- Ports ------------------------------------------------------------------------------------
 
+/**
+ * What a format reads typed text as. A refusal is `invalid` (the text is not the format's: `unreadable` words an
+ * assistant may read) or, with `notFound`, `not-found`: it reads, but names nothing there is (commands §2.2).
+ */
 export type FormatCheck =
   | { ok: true; value: string }
-  | { ok: false; message: string; hint?: string; unreadable?: boolean };
+  | { ok: false; message: string; hint?: string; unreadable?: boolean; notFound?: boolean };
 
 export interface FormatCompletion {
   value: string;
@@ -293,14 +305,30 @@ export interface FormatCompletion {
    * until the text is taken as it is.
    */
   fill?: boolean;
+  /** What it means, at more length than `detail` (a query read back): shown under the choices while it is highlighted. */
+  explanation?: string;
+}
+
+/**
+ * A format's second control (commands §2.2): a few named values beside the field while it applies to the text (a query's
+ * language while the text reads as a query). Its value is the invocation's, per field, passed to the format's calls.
+ */
+export interface FormatControl {
+  label: string;
+  options: readonly (readonly [value: string, label: string])[];
+  /** The value until the person picks another. */
+  default: string;
 }
 
 /** A named input type ("selection"): checks typed text into a value and completes it (commands §2.2). */
 export interface CommandFormat<Ctx> {
   /** What can be typed, in a few words (shown while the field is active). */
-  hint?(ctx: Ctx): string | undefined;
-  check(value: string, ctx: Ctx): FormatCheck;
-  complete(text: string, ctx: Ctx): FormatCompletion[];
+  hint?(ctx: Ctx, control?: string): string | undefined;
+  /** `control`: its second control's value for the field, when it has one (else its default is the format's to use). */
+  check(value: string, ctx: Ctx, control?: string): FormatCheck;
+  complete(text: string, ctx: Ctx, control?: string): FormatCompletion[];
+  /** Its second control for this text, if one applies (commands §2.2). */
+  control?(text: string, ctx: Ctx): FormatControl | undefined;
 }
 
 export interface CommandFormats<Ctx> {

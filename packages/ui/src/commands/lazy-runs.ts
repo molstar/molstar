@@ -29,13 +29,17 @@ export interface LazyRunsOptions {
 }
 
 const Messages: Readonly<Record<LazyRunFailure, (id: string, cause: unknown) => string>> = {
-  'load-failed': (id, cause) => `The code of "${id}" could not be loaded: ${cause instanceof Error ? cause.message : String(cause)}`,
+  'load-failed': (id, cause) =>
+    `The code of "${id}" could not be loaded: ${cause instanceof Error ? cause.message : String(cause)}`,
   'missing-run': (id) => `The loaded code has no run for "${id}".`,
   disposed: (id) => `"${id}" was removed while its code loaded.`,
 };
 
 function defaultError(failure: LazyRunFailure, info: { readonly id: string; readonly cause?: unknown }): Error {
-  const e = new Error(Messages[failure](info.id, info.cause), info.cause === undefined ? undefined : { cause: info.cause });
+  const e = new Error(
+    Messages[failure](info.id, info.cause),
+    info.cause === undefined ? undefined : { cause: info.cause },
+  );
   return Object.assign(e, { code: `commands.lazy.${failure}` });
 }
 

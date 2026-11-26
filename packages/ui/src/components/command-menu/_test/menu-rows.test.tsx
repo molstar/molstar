@@ -1,0 +1,137 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { CommandFormat } from '../../../commands/types.js';
+import { flush } from '../../../dom/index.js';
+import { manager, mount } from './fixture.js';
+
+// The menu's rows (commands §5.1, §5.3): the second control, the explanation, a not-found line, a row's thumbnail and
+// description, the anchored placement locked to its group, "Open in …" from the host.
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+const target: CommandFormat<object> = {
+  control: (text) =>
+    text.includes(' ')
+      ? {
+          label: 'Language',
+          options: [
+            ['pymol', 'PyMOL'],
+            ['vmd', 'VMD'],
+          ],
+          default: 'pymol',
+        }
+      : undefined,
+  check: (text) =>
+    text === 'Z' ? { ok: false, message: 'No chain Z.', notFound: true } : { ok: true, value: text.trim() },
+  complete: (text, _ctx, language) =>
+    text.includes(' ')
+      ? [{ value: text, label: text, explanation: `Read as ${language ?? 'pymol'}: residues named REA.` }]
+      : [],
+};
+
+function sentence() {
+  const m = manager(
+    [
+      {
+        id: 'look.show',
+        title: 'Show',
+        category: 'Look',
+        params: () => ({ target: PD.Text('') }),
+        fields: { target: { format: 'target' } },
+        run: () => ({}),
+      },
+    ],
+    { formats: { get: () => target } },
+  );
+  m.open('look.show');
+  const t = mount({ manager: m, openIn: () => ({ title: 'Scene › Components', open: () => {} }) });
+  flush();
+  return { m, t };
+}
+
+describe('the sentence’s rows', () => {
+  it("a format's second control shows while it applies, and picking a value reads the text by it", () => {
+    const { m, t } = sentence();
+    expect(t.container.querySelector('[role=radiogroup]')).toBeNull();
+    t.type('resn REA');
+    const group = t.container.querySelector('[role=radiogroup]')!;
+    expect(group.textContent).toContain('PyMOL');
+    const vmd = [...group.querySelectorAll<HTMLElement>('[role=radio]')].find((b) => b.textContent === 'VMD')!;
+    vmd.click();
+    flush();
+    expect(m.active.value?.control.value?.value).toBe('vmd');
+  });
+
+  it("the highlighted choice's explanation is drawn under the list, whole", () => {
+    const { t } = sentence();
+    t.type('resn REA');
+    t.key('ArrowDown');
+    expect(t.container.textContent).toContain('Read as pymol: residues named REA.');
+  });
+
+  it('a text that reads but names nothing is a warning line, not an error', () => {
+    const { t } = sentence();
+    t.type('Z');
+    t.key('Enter');
+    const line = t.container.querySelector('[role=alert]')!;
+    expect(line.textContent).toContain('No chain Z.');
+    expect(line.getAttribute('data-tone')).toBe('warning');
+  });
+
+  it("the host's place for a command is offered as Open in … (⌥↵)", () => {
+    const { t } = sentence();
+    expect(t.container.textContent).toContain('Scene › Components');
+    expect(t.container.textContent).toContain('open Scene › Components');
+  });
+});
+
+describe('the list’s rows', () => {
+  it("a row's thumbnail replaces its icon; its description is its meta and tooltip; a preset's wins", () => {
+    const m = manager([
+      {
+        id: 'preset.apply',
+        title: 'Apply preset',
+        category: 'Preset',
+        icon: 'layers',
+        thumbnail: 'data:image/png;base64,AAAA',
+        description: 'Cartoon by chain, ligands as sticks',
+        presets: () => [{ id: 'surface', title: 'Surface', values: {}, description: 'A molecular surface' }],
+        run: () => ({}),
+      },
+    ]);
+    const t = mount({ manager: m });
+    const row = t.options().find((r) => r.textContent?.includes('Apply preset'))!;
+    expect(row.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(row.querySelector('svg')).toBeNull();
+    expect(row.textContent).toContain('Cartoon by chain, ligands as sticks');
+    expect(row.getAttribute('data-tip')).toBe('Cartoon by chain, ligands as sticks');
+    t.type('apply preset surface');
+    const preset = t.options().find((r) => r.textContent?.includes('Surface'))!;
+    expect(preset.textContent).toContain('A molecular surface');
+  });
+
+  it('anchored under its button, the menu stays in its group: ⌫ on the empty input does not go up', () => {
+    const m = manager([{ id: 'a.one', title: 'One', category: 'A', group: 'g', run: () => ({}) }]);
+    m.registerGroups([{ id: 'g', title: 'Group' }]);
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    const t = mount({ manager: m, group: 'g', placement: 'anchored', anchor });
+    expect(t.container.querySelector('[data-placement=anchored]')).not.toBeNull();
+    t.key('Backspace');
+    expect(t.input().getAttribute('placeholder')).toBe('Search in Group');
+    const free = mount({ manager: m, group: 'g' });
+    free.key('Backspace');
+    expect(free.input().getAttribute('placeholder')).toBe('Search commands, or type ? for help');
+  });
+});
