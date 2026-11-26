@@ -39,3 +39,10 @@ its recommendation. The author answers "as recommended, except …".
   dispose still runs against removed cells, its reads unbound so refused).
 - **G-9 No `agent` origin in the plugin** (SEQ). An agent's Seq\* edit runs as `person`; a `StructOrigin` member
   `agent` (security.md's rules for it) is a public-API change. **Recommended**: slice-2, with the assistant's lane.
+- **G-10 Most mocks show more than slice-1's plugin has** (MOCKS2, 2026-11-26). Of MOCKS2's nine, Shell swapped whole,
+  StateTree and Volume in part; Selection, Sequence, Settings, Snapshots, StagePane and the command language stay on the
+  fake plugin, each with its drift note: they run commands slice-1 does not build (measurements, `representation.show`,
+  `sequence.add-track` and its family, `audio.*`, `pae.*`, `stage-pane.*`, `script.*`, `canvas.set-backend`) or show
+  invented settings areas. So `support/fake-plugin.ts` stays (MOCKS2's item 3 not done) and GATE 3 plays the swapped
+  mocks on the real plugin, the rest on the fake. **Recommended**: accept; each missing command a slice-2 row or the
+  mock retired with slice-2's viewer (the mocks are slice-2's to retire).

@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `6b167a7ad`
+Branch: `struct-viewer`   Head: `754425e3b`
 
 ## Where it stands
 
@@ -15,7 +15,9 @@ recommended (listed in `gaps.md`), GATE 3 deferred, FINALIZE prepared for the au
 plan), not closed.
 
 Running (started 2026-11-25):
-- Nothing running: stage B's lanes merged; GATE 2's measurements, alone.
+- GATE 2 decided as recommended (`gate-2.md`).
+- FIX-B (`struct/fix-b`, strong, `.claude/worktrees/fix-b`): `fixes.md`'s open items, the MolViewSpec step first.
+- MOCKS1, MOCKS2 (`struct/mocks1`, `struct/mocks2`, fast): the mocks on the real plugin; MOCKS2 deletes the fake plugin after MOCKS1 merges.
 
 Lanes' own worktrees come without `node_modules`: the orchestrator makes the worktree and installs before a lane starts.
 
@@ -24,7 +26,7 @@ Test runs: only the touched folders, particle and Prism tests excluded (the auth
 
 ## Next
 
-1. CANVAS's merge; wave 5 (SEQ, VOLPART after CANVAS: both touch the engine's side) and wave 6 (TOOLS, EXTHOST), three at once; GATE 2 as recommended; FIX; MOCKS1, MOCKS2, EXAMPLES; NOVICE; MEASURE; FINALIZE prepared.
+1. FIX-B, MOCKS1, MOCKS2 merged; EXAMPLES; NOVICE; MEASURE; GATE 3 deferred; FINALIZE prepared (foldback, record draft, slice-2's plan).
 
 ## Followups
 
