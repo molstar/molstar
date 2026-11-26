@@ -101,7 +101,7 @@ function validateExport(pkg, key, target, fromSource) {
   }
   const dir = path.join(root, pkg.path);
   const output = path.resolve(dir, target);
-  if (!resolveFile(output) && !(fromSource && sourceCounterpart(pkg, target)))
+  if (!resolveFile(output) && !((fromSource || /\.(css|scss)$/.test(target)) && sourceCounterpart(pkg, target)))
     errors.push(`${pkg.name}: export ${key} target does not resolve: ${target}`);
 }
 for (const pkg of publicPackages) {
@@ -123,7 +123,10 @@ for (const pkg of publicPackages) {
       const files = listFiles(path.join(dir, 'src'))
         .concat(fromSource ? [] : listFiles(path.join(dir, 'lib')))
         .map((file) => path.relative(dir, file).split(path.sep).join('/'));
-      if (fromSource) files.push(...sourceOutputs(files));
+      // a `tsc` build leaves the Sass outputs to a later step: a style output missing from a built `lib/` is read from
+      // its source too (any other output missing still fails)
+      const outputs = sourceOutputs(files).filter((file) => fromSource || /\.(css|scss)$/.test(file));
+      files.push(...outputs.filter((file) => !files.includes(file)));
       // A .tsx under a `./*` export to `.ts` sources: said with the entry to add, not as a target that does not resolve.
       const sources = files.filter((file) => file.startsWith('src/')).map((file) => file.slice('src/'.length));
       const tsx = tsxBehindTsWildcard(manifest.exports ?? {}, sources);
