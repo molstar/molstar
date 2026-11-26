@@ -27,6 +27,7 @@ function observers(e: PluginContext) {
     e.state.data.events.cell.stateUpdated,
     e.state.data.events.cell.removed,
     e.state.data.events.object.updated,
+    e.state.data.events.object.created,
     e.events.log,
     e.events.task.progress,
     e.events.task.finished,
@@ -94,10 +95,11 @@ describe('the engine bridge', () => {
     bridge.canvas.subscribe({ complete: () => completed++ });
     bridge.transitions.subscribe({ complete: () => completed++ });
     bridge.snapshotApplied.subscribe({ complete: () => completed++ });
+    bridge.representations.subscribe({ complete: () => completed++ });
     bridge.dispose();
     expect(bridge.liveSubscriptions).toBe(0);
     expect(observers(engine)).toBe(before);
-    expect(completed).toBe(5);
+    expect(completed).toBe(6);
   });
 
   it("follows the engine's tasks and log", async () => {

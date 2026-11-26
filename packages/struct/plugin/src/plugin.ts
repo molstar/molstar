@@ -469,6 +469,7 @@ export async function createStructPlugin(
       engineData: host.bridge.data,
       views: host.views.views,
       canvasEvents: host.bridge.canvas,
+      engineRepresentations: host.bridge.representations,
       engineTransitions: host.bridge.transitions,
       engineSnapshotApplied: host.bridge.snapshotApplied,
       settle: {

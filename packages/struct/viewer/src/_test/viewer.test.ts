@@ -11,7 +11,13 @@ import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { createStructViewer, DefaultStructViewerSpec, resolvePlaces, type StructViewerSpec } from '../index.js';
+import {
+  createStructViewer,
+  DefaultStructViewerSpec,
+  hoverPlacement,
+  resolvePlaces,
+  type StructViewerSpec,
+} from '../index.js';
 
 // `createStructViewer` over a real plugin (viewer › Composition): the spec's parts registered with the shell, the
 // `view.*` commands mounted on the plugin, the page in the host's element; disposal takes all of it back; a spec naming
@@ -58,6 +64,35 @@ describe('createStructViewer', () => {
     expect(plugin.commands.get('view.open')).toBeUndefined();
     expect(plugin.extensions.list.value.some((e) => e.id === 'viewer')).toBe(false);
     el.remove();
+  });
+
+  it('places the hover label by the spec: the bottom right by default, the top right or beside the pointer', async () => {
+    expect(DefaultStructViewerSpec().hoverLabel).toBe('bottom-right');
+    expect(['bottom-right', 'top-right', 'cursor', 'auto', undefined].map((p) => hoverPlacement(p as never))).toEqual([
+      'corner',
+      'top-right',
+      'cursor',
+      'auto',
+      'corner',
+    ]);
+    for (const [place, at] of [
+      [undefined, 'corner'],
+      ['top-right', 'top-right'],
+      ['cursor', 'cursor'],
+    ] as const) {
+      const el = host();
+      const spec = { ...DefaultStructViewerSpec(), ...(place ? { hoverLabel: place } : {}) };
+      if (!place) delete (spec as { hoverLabel?: unknown }).hoverLabel;
+      const viewer = await createStructViewer(plugin, el, spec);
+      try {
+        // a small stage keeps a chosen place (`auto` alone moves it there)
+        viewer.stage.setSize(400, 300);
+        expect(viewer.stage.hoverAt.value).toBe(at);
+      } finally {
+        await viewer.dispose();
+        el.remove();
+      }
+    }
   });
 
   it('a part id nobody contributes fails creation naming it, and leaves nothing (EC-221)', async () => {

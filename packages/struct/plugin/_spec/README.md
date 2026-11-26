@@ -312,6 +312,10 @@ process-wide parts are plugin › Lifetime's.
   `struct.compose.engine-conflict`. Each behavior is kept with the parts that list it. A provider conflict is the
   engine's to find at `init()`: `struct.engine.init-failed`, its message as detail. Why: ignored engine parts cost
   startup, and a behavior nobody listed is one nobody tests.
+- **Refused behaviors**: a part listing the engine's highlight-loci or select-loci behavior fails
+  `struct.compose.engine-refused`, naming the hover scheduler or the selection's reaction. Why: they act on every
+  pointer move and click and draw the marks themselves, beside the plugin's one highlight (plugin › Interaction ›
+  Channels) and its selection (plugin › Selection); the canvas is their mark provider through the bridge instead.
 - **The static built-ins are always on**: the engine's `init()` makes the state, representation, camera and misc
   behaviors and the interactivity and label managers in every composition; a spec cannot remove them.
 - **Lazy parts** (`lazyEnginePart`, `src/extensions/lazy-part.ts`, a module of its own: it goes with the chunk that uses
@@ -335,8 +339,14 @@ process-wide parts are plugin › Lifetime's.
 - **Zero subscriptions after dispose** (`liveSubscriptions`); its streams complete. The canvas's streams are followed
   while a view is attached (`followCanvas`, `unfollowCanvas`).
 - **What it gives the engine**: on each attach, the canvas's click slop from `config.interaction.clickSlopPx` (the
-  engine's input observer's `clickSlop`, plugin › Events › Pointer). Volume streaming's camera is given by its feature
-  (plugin › Volumes › Streaming), not here: it reads a model, no stream.
+  engine's input observer's `clickSlop`, plugin › Events › Pointer), and the canvas as the mark provider of the engine's
+  highlight and select managers (removed on detach). It reads no selection and marks nothing itself: it says which
+  representations the engine made, recreated or rebuilt in place (`representations`, a ref each: a new object has no
+  marks, a rebuilt geometry may lose them; v5's select behavior marked them again) and the selection's reaction marks
+  them. Why: the engine's canvas behaviors that do it (highlight and select loci) also act on the pointer, which is the
+  plugin's (plugin › Events), so they are not composed; without a provider the hover and the selection mark nothing.
+  Volume streaming's camera is given by its feature (plugin › Volumes › Streaming), not here: it reads a model, no
+  stream.
 
 ## Lifetime
 
@@ -798,6 +808,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.compose.duplicate-command`       | error     | The command "{id}" is registered by "{a}" and "{b}"                     | creation: a command id twice, naming both owners (EC-12)                                                                       |
 | `struct.compose.feature-failed`          | error     | "{id}" could not be created: {message}                                  | creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)                                       |
 | `struct.compose.engine-conflict`         | error     | Parts '{a}' and '{b}' set the engine's {what} differently               | creation: two parts list one behavior or config item with other values                                                         |
+| `struct.compose.engine-refused`          | error     | Part '{part}' lists the engine's {what}: {why}                          | creation: a part lists an engine behavior the plugin does itself (the canvas highlight and select)                             |
 | `struct.engine.init-failed`              | error     | The engine could not be created                                         | creation: the engine’s `init()` threw (its message as detail)                                                                  |
 | `struct.engine.error`                    | issue     | The engine reported an error                                            | an engine error log line (its message as detail)                                                                               |
 | `struct.engine.cell-failed`              | issue     | A step of the data failed                                               | an engine cell that failed (its error as detail)                                                                               |
@@ -1087,7 +1098,6 @@ whole).
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`                 | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                                                                                                                 |
 | `config.views.max`, `defaultId`                                          | 1; `'main'`                                                                                                                                                                  |
-| `config.engine.behaviors`                                                | `'features'`                                                                                                                                                                 |
 | `config.history.limit`                                                   | 10 steps keep their checkpoint                                                                                                                                               |
 | `config.history.maxCheckpointBytes`                                      | 200 MB, estimated retained heap                                                                                                                                              |
 | `config.history.applyBudgetMs`                                           | 500                                                                                                                                                                          |
@@ -1366,8 +1376,11 @@ selections are the saved form.
   property, a representation); else (an assembly or a symmetry switch: new units) it re-resolves from the address the
   atoms printed as before the switch, and drops them past the range limit.
 - **Reactions** (`src/selection/reactions.ts`, each one named trigger and effect): the selection follows its structures;
-  its atoms are written to the engine's selection manager and marks once per frame, only the structures that changed (a
-  settle source while pending); the scene's current structures follow the selection's and the focus's.
+  its atoms are written to the engine's selection manager and marks once per frame, only the structures that changed and
+  those with a representation the engine made, recreated or rebuilt since (the bridge's `representations`), always from
+  the plugin's selection, never the engine's; on a view attached (again) every select mark is cleared and every
+  structure's written (what changed while detached reached no canvas; a settle source while pending); the scene's
+  current structures follow the selection's and the focus's.
 
 ### Channels
 
@@ -1559,7 +1572,9 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
   surface's (none once it leaves). A hover is one object per surface, its `target`, `lines` and `label` made when read
   and kept until the next change; the state is told on each change with the same object. A canvas move is compared with
   the current one at the hover level by indices (structure, unit or model, residue or atom index), so a move within the
-  residue changes nothing. A pick's target is exact atoms (`bundle`, `structureHash`) of its structure's scene ref.
+  residue changes nothing. A bond is keyed by its first bond's two atoms and, once it changed, taken as its atoms (v5's
+  conversion; a click's too); a shape or a volume under the pointer is no hover yet. A pick's target is exact atoms
+  (`bundle`, `structureHash`) of its structure's scene ref.
 - **Order**: the state first, then `current`, then the `hover` channel, then the event (plugin › Events).
 - **One set of lines a hover**: the event and the state share the slot's lines while it holds that hover, so a provider
   runs once a hover, however many read it (the budget counts hovers, not reads).
@@ -1592,11 +1607,13 @@ pick (the measure tool's, a plot's) and a host's ask the same pass the pointer d
 2D surfaces light rows from both, each channel's color `config.interaction.channels.<name>.color` (unset: the theme's),
 a mark's tones `config.interaction.marks.tones`. **In 3D one highlight** (the engine has one mark): the channel of the
 highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40, measurement 35, search
-30, marks 10) draws it, every owner's marks together, written to the engine's highlight manager once a microtask
-(however many changes came; a settle source while pending) and only when what wins changed: its kind, name and version,
-or the scene (an engine update redraws, an undo and a redo too). The comparison reads numbers and names; a hover's pick
-goes to the engine as it gave it, with the hover level as the highlight's granularity (the engine makes the level's
-atoms). Selection is not a channel (plugin › Selection).
+30, marks 10) draws it, every owner's marks together, written to the engine's highlight manager (drawn on the attached
+canvas through the bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight on the
+canvas is cleared and what wins written, as a hover cleared while detached reached no canvas) once a microtask (however
+many changes came; a settle source while pending) and only when what wins changed: its kind, name and version, or the
+scene (an engine update redraws, an undo and a redo too). The comparison reads numbers and names; a hover's pick goes to
+the engine as it gave it, with the hover level as the highlight's granularity (the engine makes the level's atoms).
+Selection is not a channel (plugin › Selection).
 
 ### Granularity
 
@@ -1604,6 +1621,12 @@ The level a pick is made a target at, per gesture: `config.interaction.granulari
 model's level when composed, its toolbar's), `focus`, `measure`, `lasso` (residue, residue, residue, element, residue).
 Secondary structure is a residue until the engine has the level. A coarse level the hover compares by its unit or model
 (a move inside it can count as a new target: a label more, never a wrong one).
+
+- **A pick is of the scene's structure**: the canvas picks what a representation draws, a component's substructure (or
+  the structure under its conformation transform); its target names the topmost structure cell (the engine's
+  substructure-parent map) and its atoms are remapped onto that structure before the level is applied, as the engine
+  normalizes (`onScene`); the hover's atoms and its label's too, so a structure or model level counts the whole
+  structure. Why: a target of the component's own structure resolves to nothing in the scene (the click's `not-found`).
 
 ### Labels
 

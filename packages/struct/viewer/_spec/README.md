@@ -92,6 +92,11 @@ plugin's to add.
   the chrome over it in the canvas's ink. `bindStage`: empty while the scene has no root, busy while a task runs, the
   background (the shown one over the look's), the hover's lines; the same hover again writes nothing (the hover path
   allocates nothing new).
+- **Hover label** (F-FOCUS-6; `viewerSpec.hoverLabel`): the stage's label of the hover's lines, placed by the spec:
+  `bottom-right` (default: v5's place, above the toolbar's pill, never covering it), `top-right` (below the band),
+  `cursor` (beside the pointer, never under it, kept inside the stage), `auto` (the bottom right, beside the pointer on
+  a small stage). `hoverPlacement` maps it to the stage's (`@molstar/ui`'s `corner` is the bottom right). Why: the
+  author's choice, the bottom right by default, the pointer optional.
 - **The toolbar** (`canvas-toolbar` parts): blocks by `group` in the parts' order, `more` (or `where: 'more'`) under one
   More button; shown once something is loaded; folded to one button below `layout.cornerRowBelowPx` (560) of the stage's
   width. The default pill: Spin (`camera.spin`, pressed while it spins), Select (its level as a badge and menu), Measure

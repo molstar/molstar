@@ -39,14 +39,14 @@ export interface HoverLabelModel {
 }
 
 /**
- * Where the hover label shows: the stage's bottom right corner, above the toolbar; beside the pointer; or `auto` (the
- * default): the corner on a roomy stage, beside the pointer on a narrow or short one (a small pane, a window), where a
- * corner label would sit on the canvas's middle or be squeezed.
+ * Where the hover label shows: `corner`, the stage's bottom right, above the toolbar; `top-right`, below the band;
+ * beside the pointer (`cursor`); or `auto` (the default): the corner on a roomy stage, beside the pointer on a narrow or
+ * short one (a small pane, a window), where a corner label would sit on the canvas's middle or be squeezed.
  */
-export type HoverPlacement = 'auto' | 'corner' | 'cursor';
+export type HoverPlacement = 'auto' | 'corner' | 'top-right' | 'cursor';
 
 /** Where the label is now (`auto` decided by the stage's size). */
-export type HoverAt = 'corner' | 'cursor';
+export type HoverAt = 'corner' | 'top-right' | 'cursor';
 
 /**
  * The empty mark's phase: `gone`, `in` (the stage has been empty and idle a while: the wordmark is up), `out` (fading

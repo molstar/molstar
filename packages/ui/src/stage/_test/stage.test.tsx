@@ -357,6 +357,13 @@ describe('Stage', () => {
     flush();
     expect(root.querySelector(`.${classes.corner} [data-placement]`)).toBeNull();
     expect(root.querySelector('[data-placement="cursor"]')).not.toBeNull();
+    // the top right: in the chrome layer (below the band), never in the bottom bar's corner
+    stage.setHoverPlacement('top-right');
+    flush();
+    expect(root.querySelector('[data-placement="cursor"]')).toBeNull();
+    const top = root.querySelector<HTMLElement>('[data-placement="top-right"]')!;
+    expect(top.parentElement!.classList.contains(classes.ink)).toBe(true);
+    expect(root.querySelector(`.${classes.corner} [data-placement]`)).toBeNull();
   });
 });
 

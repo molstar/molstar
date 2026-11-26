@@ -97,10 +97,12 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   (`shortHeight`) one: a small pane or a window, where a corner label would cover the middle of the canvas or be
   squeezed. The corner while the size is unknown (headless). **Corner**: the stage's bottom right, above the corner's
   toolbar (`--msui-hover-label-*` on the corner), its own width (the cell is as narrow as a folded toolbar); it does not
-  move. **Cursor**: beside the pointer, flipped near the edges: one read (the layer's box, the label's size) and one
-  write (two offsets as custom properties, from cached `px` strings) a frame, on `frames`; the layer and its box are
-  cached, read again after the stage resizes (`observeResize`), anything scrolls (a capture listener on the document) or
-  the pointer comes in; 0 B a move and its frame (`_test/hover-label.quick.ts`).
+  move. **Top right** (`top-right`): in the chrome layer, below the band (`--msui-stage-top-inset`) and the edge, its
+  own width; it does not move. **Cursor**: beside the pointer (`besidePointer`: right of and below it, on its other side
+  on an axis that would cross the stage's edge, then kept inside the stage; never under it while it fits), one read (the
+  layer's box, the label's size) and one write (two offsets as custom properties, from cached `px` strings) a frame, on
+  `frames`; the layer and its box are cached, read again after the stage resizes (`observeResize`), anything scrolls (a
+  capture listener on the document) or the pointer comes in; 0 B a move and its frame (`_test/hover-label.quick.ts`).
 - It appears at once; an emptied label stays one frame (a fast move from one item to the next swaps its text in place,
   no blink), then fades out with its last text; a held button (a drag, a rotation) hides it at once; out of the
   accessibility tree while hidden. It shows only over the canvas and `data-msui-hover-source` (the band). Its listeners

@@ -14,6 +14,8 @@ import { load1cbs, MinimalParts } from './fixture.js';
 
 const FocusLoci = PluginSpec.Behavior(PluginBehaviors.Representation.FocusLoci);
 const HighlightLoci = PluginSpec.Behavior(PluginBehaviors.Representation.HighlightLoci);
+const SelectLoci = PluginSpec.Behavior(PluginBehaviors.Representation.SelectLoci);
+const LabelProvider = PluginSpec.Behavior(PluginBehaviors.Representation.DefaultLociLabelProvider);
 
 describe('the engine spec', () => {
   it('concatenates the parts registry entries in order, an entry two parts list once', () => {
@@ -24,14 +26,30 @@ describe('the engine spec', () => {
   it('lists each dynamic behavior with the parts that list it, and only those', () => {
     const { spec, behaviors } = composeEngineSpec([
       { id: 'focus', engine: { behaviors: [FocusLoci] } },
-      { id: 'hover', engine: { behaviors: [HighlightLoci, FocusLoci] } },
+      { id: 'labels', engine: { behaviors: [LabelProvider, FocusLoci] } },
       { id: 'data' },
     ]);
-    expect(spec.behaviors).toEqual([FocusLoci, HighlightLoci]);
+    expect(spec.behaviors).toEqual([FocusLoci, LabelProvider]);
     expect(behaviors).toEqual([
-      { id: FocusLoci.transformer.id, by: ['focus', 'hover'] },
-      { id: HighlightLoci.transformer.id, by: ['hover'] },
+      { id: FocusLoci.transformer.id, by: ['focus', 'labels'] },
+      { id: LabelProvider.transformer.id, by: ['labels'] },
     ]);
+  });
+
+  it("refuses a part listing the engine's highlight or select behavior, naming what does it instead", () => {
+    for (const [behavior, names] of [
+      [HighlightLoci, "hover feature's scheduler"],
+      [SelectLoci, "selection's reaction"],
+    ] as const) {
+      let error: unknown;
+      try {
+        composeEngineSpec([...MinimalParts, { id: 'host-part', engine: { behaviors: [behavior] } }]);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toMatchObject({ code: 'struct.compose.engine-refused', data: { part: 'host-part' } });
+      expect((error as Error).message).toContain(names);
+    }
   });
 
   it('fails struct.compose.engine-conflict when two parts set a behavior or a config item differently', () => {
