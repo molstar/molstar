@@ -14,6 +14,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                             |
 | `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)  |
 | `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                               |
+| `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                      |
 | `shell-view.tsx`                      | `ShellView`: the trees (the shell's, the main area's region), rail, windows, layers, F6 (§2.1, §3)   |
 | `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                   |
 
@@ -131,6 +132,8 @@ pure function on it ending in `normalize`, so the model only ever holds a valid 
   fits every window (`#fitWindows`): at least its views' `minSize`, then clamped (`clampRect`): no larger than the main
   area and inside it (the area wins over `minSize`). Before the main area is measured (headless), windows are placed in
   `UnmeasuredArea` (1200 × 800). Why: a window's header stays reachable however the shell shrinks.
+  `cornerRect(area, size, corner, inset)` places one at a corner of the main area, `inset` px in (a plot floated at the
+  stage's top right), clamped the same; the app keeps a person's box per pane if it wants it (§5).
 - **Persistence**: the app stores the layout; the shell never touches storage. `save()` hands the value out (views with
   `remember: false` taken out, so they open at their home and default size each session); `restore(value)` takes one
   back: validated field by field (`validateLayout`: another version, or any field of a wrong shape or missing, is
@@ -340,8 +343,10 @@ keeps its state (a canvas is not rebuilt).
 
 - **Card** (`home: 'card'`): one at a time, in the right column's place (its width, the rail beside it; with no column,
   340 px at the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a
-  `persistent` one), opening a page, or showing a docked view. The groups it covers are inert and paused while it is
-  open. Opened from the keyboard, its first control gets the focus; else the card itself (§4).
+  `persistent` one), opening a page, or showing a docked view. Its own width (`cardWidth`, px; `card-width.ts`): at
+  least the column's, at most half the shell's measured width (`ShellModel.width`), computed in the model (no container
+  query); none, the column's. The groups it covers are inert and paused while it is open. Opened from the keyboard, its
+  first control gets the focus; else the card itself (§4).
 - **Back in a card** (`OpenLayer.back`, `backTarget`, `back()`, the `view.back` command): a card opened while another is
   open remembers it, its anchor dropped (it may leave the page); a card already in the chain cuts the chain there (it
   never grows past the cards a person went through; shown again, a card keeps the one it came from). Its title bar shows
@@ -431,7 +436,9 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
   shells on a page, or refs `a#b` and `a_b`, never share one.
 - **Escape** goes through `dismissable` (`components/popover/dismiss.ts`): one layer per press, the innermost (last
   opened) first: a menu or list, then a window's keyboard adjust, the window (only from inside it), the card, the page,
-  the modal.
+  the modal. A focused view that uses Escape itself (a box being drawn, a field mid-edit) claims it by marking its
+  element `data-msui-escape="own"` while it does: no layer takes it then, the next Escape (the mark gone) closes the
+  layer. Why: the innermost thing is the view's, not the card it is in.
 - **Back** in a card: no key of the shell's; the host binds `view.back` (§3.6).
 - **Menus from the keyboard**: a rail button's menu by Shift+F10 or the menu key; a view's layout menu by its ⋯ button
   (`aria-haspopup="menu"`).

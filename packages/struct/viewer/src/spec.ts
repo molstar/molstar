@@ -1,0 +1,178 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The viewer spec (viewer › Composition): one list of places, three lists of ids (`tabs`, `cards`, `toolbar`) that say
+// which entries of their place show and in what order, overrides by part id. Plain data a host edits; the default is a
+// fresh value (`DefaultStructViewerSpec`).
+
+import type { ReadonlyState } from '@molstar/core/reactive';
+import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { IconName } from '@molstar/ui/components/icon/icon';
+import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { ViewRenderer } from '@molstar/ui/dom';
+import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import type { PlaybackOptions } from './playback.js';
+import type { StructViewer } from './viewer.js';
+import { DefaultParts } from './views.js';
+
+/** The UI's themes (F-THEME-1): `@molstar/ui`'s tokens, `auto` the system's light or dark. */
+export type UiTheme = 'light' | 'dark' | 'blue' | 'contrast' | 'auto';
+export const UiThemes: readonly UiTheme[] = ['auto', 'light', 'dark', 'blue', 'contrast'];
+
+/** What a view of the viewer gets: the shell's context, the plugin, the viewer. */
+export interface StructViewContext extends ShellViewContext {
+  readonly plugin: StructPlugin;
+  readonly viewer: StructViewer;
+}
+
+interface PartBase {
+  /** `<owner>.<kind>.<name>` (`core.tab.scene`): an override and the order lists reach it. */
+  readonly id: string;
+  readonly label: string;
+  readonly icon: IconName;
+}
+
+/** A panel on the rail (F-SHELL-4): `dock` its part of the rail (default `strip`). */
+export interface RailTabPart extends PartBase {
+  readonly place: 'rail-tab';
+  readonly view: ViewRenderer<StructViewContext>;
+  readonly dock?: 'head' | 'strip' | 'foot';
+  /** In the compact tab bar (default true for `head` and `strip`). */
+  readonly compactBar?: boolean;
+  /** A conditional tab (EC-209): shown while this holds. */
+  readonly when?: (viewer: StructViewer) => ReadonlyState<boolean>;
+  readonly fill?: boolean;
+}
+
+/** A short task in the panel's place (F-SHELL-6). */
+export interface CardPart extends PartBase {
+  readonly place: 'card';
+  readonly view: ViewRenderer<StructViewContext>;
+  /** Stays on a press outside (the Story card). */
+  readonly persistent?: boolean;
+  /** Its own width (px): at least the panel's, at most half the viewer (`viewerSpec.export.cardWidthPx`). */
+  readonly widthPx?: number;
+}
+
+/** A plot beside the structure (F-SHELL-17): in the panel's place, or floating over the canvas. */
+export interface StagePanePart extends PartBase {
+  readonly place: 'stage-pane';
+  readonly view: ViewRenderer<StructViewContext>;
+}
+
+/** A button of the canvas toolbar (F-CANVAS-1): its `group` a block of the pill, `where: 'more'` under More. */
+export interface ToolbarPart extends PartBase {
+  readonly place: 'canvas-toolbar';
+  readonly group: string;
+  readonly where?: 'pill' | 'more';
+  run?(viewer: StructViewer, anchor: HTMLElement): void;
+  menu?(viewer: StructViewer): readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
+  pressed?(viewer: StructViewer): ReadonlyState<boolean>;
+  /** Shown while this holds (default: while its command is composed, `command`). */
+  visible?(viewer: StructViewer): boolean | ReadonlyState<boolean>;
+  badge?(viewer: StructViewer): ReadonlyState<IconName | undefined>;
+  /** The command it runs: absent from the plugin, the button is not shown. */
+  readonly command?: string;
+}
+
+/**
+ * A rail item that is no view (F-SHELL-4): `corner`, the rail's last button in the shell's bottom-right corner (the
+ * command menu's, which MENU brings as `core.rail.commands`); else under the foot (the theme's place).
+ */
+export interface RailItemPart extends PartBase {
+  readonly place: 'rail-item';
+  readonly corner?: boolean;
+  /** A short text under the icon (a key: `⌘K`). */
+  readonly caption?: string;
+  run?(viewer: StructViewer, anchor: Element): void;
+  menu?(viewer: StructViewer): readonly ContextMenuItem[];
+}
+
+/** The places whose parts are sections of a view (F-SHELL-16): the slot is the place's name. */
+export type SectionPlace =
+  | 'home-import'
+  | 'selection-section'
+  | 'settings-section'
+  | 'export-section'
+  | 'canvas-section'
+  | 'inspector-section';
+
+export interface SectionPart {
+  readonly place: SectionPlace;
+  readonly id: string;
+  readonly label: string;
+  readonly view: ViewRenderer<StructViewContext>;
+  readonly order?: number;
+  readonly open?: boolean;
+}
+
+/** One contribution to the one list of places. */
+export type PlaceContribution = RailTabPart | CardPart | StagePanePart | ToolbarPart | RailItemPart | SectionPart;
+
+/** Ids of a place's entries in order; `'...'` every entry not named, in the places' order (at most one). */
+export type PlaceOrder = readonly string[];
+
+export interface StructViewerLayoutSpec {
+  /** `auto`: desktop, or compact below `compactBelowPx`; `embedded` the host's choice only (F-SHELL-10). */
+  readonly mode?: 'auto' | 'desktop' | 'compact' | 'embedded';
+  /** The rail tab open at start when nothing is loaded (`viewerSpec.home.atStart`); none: Home. */
+  readonly start?: string;
+  /** 720: the viewer's own width under which it is compact (F-SHELL-9). */
+  readonly compactBelowPx?: number;
+  /** 560: the stage's width under which the corner takes its own row and the toolbar folds. */
+  readonly cornerRowBelowPx?: number;
+}
+
+export interface StructViewerSpec {
+  readonly layout?: StructViewerLayoutSpec;
+  /** The UI's theme until the person picks one (kept in the `layout` store); default `auto`. */
+  readonly theme?: UiTheme;
+  /** The glass empty mark (the only splash); default on. */
+  readonly splash?: boolean;
+  /** The one list of contributions: the built-ins' parts and extensions'. */
+  readonly places: readonly PlaceContribution[];
+  readonly tabs?: PlaceOrder;
+  readonly cards?: PlaceOrder;
+  readonly toolbar?: PlaceOrder;
+  /** By part id: `null` removes it, an object patches its fields. */
+  readonly overrides?: Readonly<Record<string, null | object>>;
+  readonly playback?: PlaybackOptions;
+  /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
+  readonly stagePane?: {
+    readonly open?: 'panel' | 'floating';
+    readonly floating?: { readonly width: number; readonly height: number; readonly inset: number };
+  };
+}
+
+/** The stage pane's floating box by default: a square plot at the stage's top right, 12 px in (views.md). */
+export const DefaultStagePaneBox = { width: 420, height: 480, inset: 12 } as const;
+
+export const DefaultViewerLayout = { compactBelowPx: 720, cornerRowBelowPx: 560 } as const;
+
+/** The default viewer (views.md, Configuration): every built-in part, the rail, cards and pill in their order. */
+export function DefaultStructViewerSpec(): StructViewerSpec {
+  return {
+    layout: { mode: 'auto', ...DefaultViewerLayout },
+    theme: 'auto',
+    splash: true,
+    places: DefaultParts(),
+    tabs: [
+      'core.tab.home',
+      'core.tab.scene',
+      'core.tab.selection',
+      'core.tab.snapshots',
+      '...',
+      'core.tab.history',
+      'core.tab.settings',
+      'core.tab.help',
+    ],
+    cards: ['core.card.export', 'core.card.canvas', '...'],
+    toolbar: ['...'],
+    playback: { place: 'auto' },
+    stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
+  };
+}

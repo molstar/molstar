@@ -12,6 +12,7 @@ import { type ContextMenuItem, openContextMenu, openMenuBeside } from '../compon
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { installTooltips } from '../components/tooltip/tooltip.js';
 import { dismissable } from '../components/popover/dismiss.js';
+import { bindCardWidth, columnWidth } from './card-width.js';
 import {
   activity,
   type Child,
@@ -41,7 +42,6 @@ import {
 import { classes } from './_generated/shell.module.css.js';
 import {
   TopGroup,
-  DefaultColumnSize,
   DefaultGroupSize,
   DefaultWindowSize,
   findGroup,
@@ -58,7 +58,6 @@ import {
   nodeOf,
   type Rect,
   railGroup,
-  rightColumn,
   type ShellLayout,
   type SplitNode,
   stacked,
@@ -556,18 +555,13 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
   });
   dock.append(tree, cardSlot);
   // The card: over the right column (the rail beside it), or at the main area's right edge.
-  const cardWidth = derive(shell.layout, (l) => {
-    const col = rightColumn(l);
-    return col && l.rail && (col.kind === 'group' || col.kind === 'split')
-      ? (col.size ?? DefaultColumnSize)
-      : DefaultColumnSize;
-  });
+  const cardWidth = columnWidth(shell);
   watch([cardWidth], () => dock.style.setProperty('--msui-shell-card', `${cardWidth.value}px`));
   dock.style.position = 'relative';
   return (
     <>
       {dock}
-      <CardHost shell={shell} bodies={bodies} into={cardSlot} />
+      <CardHost shell={shell} bodies={bodies} into={cardSlot} column={cardWidth} />
       <Show
         when={derive(
           [shell.layout, shell.absent, shell.views, shell.expanded],
@@ -1811,7 +1805,7 @@ function MaximizedHost(props: { shell: ShellModel; bodies: ViewBodies }) {
  * The card (shell §3.6): one at a time, in the right column's place (over its groups, the rail beside it), full height; it
  * closes on its ✕, Escape, or a press outside it, the main area included (not a persistent card).
  */
-function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElement }) {
+function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElement; column: ReadonlyState<number> }) {
   const { shell } = props;
   const card = shell.card;
   props.into.append(
@@ -1846,6 +1840,7 @@ function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElem
               />
             </div>
           ) as HTMLElement;
+          bindCardWidth(el, shell, open.def, props.column);
           // Into the card when it was opened from the keyboard (its first control); else the card itself.
           const byKeyboard = focusedByKeyboard(open.anchor);
           queueMicrotask(() => {

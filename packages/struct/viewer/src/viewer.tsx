@@ -1,0 +1,334 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `createStructViewer` (viewer › Composition; composition.md, Creation and disposal, step 6): the shell over a plugin
+// already made. It resolves the spec's places, registers the tabs, cards and panes with `@molstar/ui`'s shell, mounts
+// the `view.*` commands on the plugin, binds the stage and the status to the plugin's models, keeps the layout and the
+// theme in the `layout` store, renders into `element`, and attaches the canvas when a host gives one. Disposal runs it
+// backwards; a creation that fails half way disposes what it made before it rejects (EC-241).
+
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
+import '@molstar/ui/styles/base';
+import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
+import { ShellView } from '@molstar/ui/shell/shell-view';
+import { StageModel } from '@molstar/ui/stage/stage-model';
+import type { StatusModel } from '@molstar/ui/status/status-model';
+import {
+  type CanvasHost,
+  codedError,
+  type StructPlugin,
+  type StructResult,
+  type StructView,
+} from '@molstar/struct-plugin';
+import { viewerExtension } from './commands.js';
+import { LayoutKeeper } from './layout.js';
+import { StagePanes } from './panes.js';
+import { partIdsOf, resolvePlaces } from './places.js';
+import {
+  DefaultStagePaneBox,
+  DefaultStructViewerSpec,
+  DefaultViewerLayout,
+  type StructViewContext,
+  type StructViewerSpec,
+  type UiTheme,
+  UiThemes,
+} from './spec.js';
+import { bindStage, StructStage, toolbarGroups } from './stage.js';
+import { statusBridge } from './status.js';
+import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot, viewerStylesElement } from './theme.js';
+
+/** What a host gives `createStructViewer` beside the spec. */
+export interface StructViewerOptions {
+  /**
+   * The canvas host for the stage's element (the page's `domCanvasHost`): attached once the stage is in the page,
+   * unless the plugin has a view already. None: no canvas (a test, a host that attaches its own).
+   */
+  readonly canvasHost?: (element: HTMLElement) => CanvasHost;
+  /** The timers the status's fade, the tasks' wait and the layout's write run on (a test's fake ones). */
+  readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+}
+
+/** The viewer a host gets: its parts' models, and its disposal. */
+export interface StructViewer {
+  readonly plugin: StructPlugin;
+  readonly spec: StructViewerSpec;
+  readonly shell: ShellModel;
+  readonly stage: StageModel;
+  readonly status: StatusModel;
+  readonly theme: ReadonlyState<UiTheme>;
+  /** The viewer's root element (inside the host's element). */
+  readonly root: HTMLElement;
+  /** The attached view, when a canvas host was given. */
+  readonly view: StructView | undefined;
+  /** Runs a command by id as the person would (a part's button). */
+  run(id: string, args?: object): Promise<StructResult>;
+  dispose(): Promise<void>;
+}
+
+/** The shell's view of a part's renderer: the shell's context with the plugin and the viewer. */
+function wrap(r: ViewRenderer<StructViewContext>, viewer: StructViewer): ViewRenderer<ShellViewContext> {
+  return {
+    mount: (host, ctx, scope) =>
+      r.mount(host, Object.assign(Object.create(ctx) as ShellViewContext, { plugin: viewer.plugin, viewer }), scope),
+  };
+}
+
+/** The shell's own options from the layout spec. */
+function shellMode(spec: StructViewerSpec) {
+  const mode = spec.layout?.mode ?? 'auto';
+  return { mode, compactWidth: spec.layout?.compactBelowPx ?? DefaultViewerLayout.compactBelowPx } as const;
+}
+
+/**
+ * Mounts the default UI into `element` over `plugin` (views.md, Intent). `spec` defaults to `DefaultStructViewerSpec()`;
+ * a part id nobody contributes fails before anything is made (EC-221).
+ */
+export async function createStructViewer(
+  plugin: StructPlugin,
+  element: HTMLElement,
+  spec: StructViewerSpec = DefaultStructViewerSpec(),
+  options: StructViewerOptions = {},
+): Promise<StructViewer> {
+  const places = resolvePlaces(spec);
+  // one viewer a plugin: its `view.*` commands and its layout store are the viewer's
+  if (plugin.extensions.list.value.some((e) => e.id === 'viewer'))
+    throw codedError('struct.viewer.plugin-taken', 'The plugin has a viewer already: dispose it first.');
+  const undo: (() => void | Promise<void>)[] = [];
+  const disposeAll = async () => {
+    for (const u of undo.reverse()) await u();
+    undo.length = 0;
+  };
+  try {
+    defineViewerStyles();
+    const { mode, compactWidth } = shellMode(spec);
+    const embedded = mode === 'embedded';
+    const shell = new ShellModel({ mode, compactWidth });
+    const stage = new StageModel({
+      empty: plugin.models.scene.roots.value.length === 0,
+      mark: spec.splash !== false,
+      compactWidth: spec.layout?.cornerRowBelowPx ?? DefaultViewerLayout.cornerRowBelowPx,
+    });
+    undo.push(() => stage.dispose());
+    const run = (id: string, args: object = {}) =>
+      (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
+    const bridge = statusBridge(plugin, {
+      showLog: () => void run('view.open', { view: 'core.tab.history' }),
+      ...(options.timers ? { timers: options.timers } : {}),
+    });
+    undo.push(() => bridge.dispose());
+    const theme = themeState(plugin, spec.theme ?? 'auto');
+    const root = document.createElement('div');
+    root.setAttribute(ViewerRoot, '');
+    root.classList.add('msui-root');
+    let view: StructView | undefined;
+    // The kept layout (not embedded), and the panes' places; restored before the views register (they land where the
+    // person left them).
+    const keeper = new LayoutKeeper(plugin, shell, {
+      ephemeral: embedded,
+      floating: spec.stagePane?.floating ?? DefaultStagePaneBox,
+      ...(options.timers ? { timers: options.timers } : {}),
+    });
+    undo.push(() => keeper.dispose());
+    const viewer: StructViewer = {
+      plugin,
+      spec,
+      shell,
+      stage,
+      status: bridge.status,
+      theme,
+      root,
+      get view() {
+        return view;
+      },
+      run,
+      dispose: async () => {
+        await keeper.flush();
+        await disposeAll();
+      },
+    };
+
+    // The parts as the shell's views: the rail's tabs (by their order), the cards, the panes (cards that pop out).
+    const panes = new StagePanes({
+      shell,
+      keeper,
+      parts: places.panes,
+      fallback: spec.stagePane?.open ?? 'panel',
+      box: spec.stagePane?.floating ?? DefaultStagePaneBox,
+      run: (id, args) => void run(id, args),
+      context: (ctx) => Object.assign(Object.create(ctx) as ShellViewContext, { plugin, viewer }),
+    });
+    const paneSync = derive([shell.card, shell.layout], () => undefined).subscribe(() => panes.sync());
+    undo.push(() => paneSync.unsubscribe());
+    const defs: ShellViewDef[] = [
+      ...places.tabs.map(
+        (t, i): ShellViewDef => ({
+          id: t.id,
+          title: t.label,
+          icon: t.icon,
+          order: i,
+          place: t.dock ?? 'strip',
+          compactBar: t.compactBar ?? t.dock !== 'foot',
+          ...(t.when ? { visible: t.when(viewer) } : {}),
+          ...(t.fill ? { fill: true } : {}),
+          render: wrap(t.view, viewer),
+        }),
+      ),
+      ...places.cards.map(
+        (c): ShellViewDef => ({
+          id: c.id,
+          title: c.label,
+          icon: c.icon,
+          home: 'card',
+          ...(c.persistent ? { persistent: true } : {}),
+          ...(c.widthPx ? { cardWidth: c.widthPx } : {}),
+          render: wrap(c.view, viewer),
+        }),
+      ),
+      ...panes.defs(),
+    ];
+    undo.push(shell.registerViews(defs));
+    undo.push(
+      shell.registerSections(
+        places.sections.map((s) => ({
+          id: s.id,
+          slot: s.place,
+          title: s.label,
+          ...(s.order !== undefined ? { order: s.order } : {}),
+          ...(s.open !== undefined ? { open: s.open } : {}),
+          render: wrap(s.view, viewer),
+        })),
+      ),
+    );
+    // The parts' rail items (the corner's command menu, MENU's), and the theme on the rail's foot (F-THEME-1): a
+    // choice, kept once changed.
+    undo.push(
+      shell.registerRailItems([
+        ...places.items.map((i) => ({
+          id: i.id,
+          icon: i.icon,
+          title: i.label,
+          ...(i.corner ? { corner: true } : {}),
+          ...(i.caption ? { caption: i.caption } : {}),
+          ...(i.run ? { run: (anchor: Element) => i.run!(viewer, anchor) } : {}),
+          ...(i.menu ? { menu: () => i.menu!(viewer) } : {}),
+        })),
+        {
+          id: 'core.rail.theme',
+          icon: 'sun-moon',
+          title: 'Theme',
+          menu: () =>
+            UiThemes.map((t) => ({
+              id: t,
+              label: ThemeLabels[t],
+              checked: theme.value === t,
+              run: () => void setTheme(plugin, t),
+            })),
+        },
+      ]),
+    );
+
+    // The `view.*` commands, the page's: mounted on the plugin while the viewer lives.
+    const ids = () => [...shell.views.value.keys()];
+    const removeExtension = await plugin.extensions.mount(
+      viewerExtension({
+        shell,
+        resolve: (name) => partIdsOf(name, ids()),
+        open: (id, section) => (panes.isPane(id) ? panes.show(id) : shell.show(id, section ? { section } : {})),
+        close: (id) => (panes.isPane(id) ? panes.close(id) : shell.close(id)),
+        isPane: (id) => panes.isPane(id),
+        popOut: (id) => keeper.popOut(id),
+        dock: (id) => keeper.dock(id),
+        resetLayout: () => keeper.reset(),
+        async nextTheme() {
+          const t = nextTheme(theme.value);
+          await setTheme(plugin, t);
+          return t;
+        },
+      }),
+    );
+    undo.push(removeExtension);
+    undo.push(bindStage(plugin, stage));
+
+    // The page.
+    const storyOpen = derive(shell.card, (c) => c?.ref === 'core.card.story');
+    const toolbar = toolbarGroups(viewer, places.toolbar);
+    let canvasEl: HTMLElement | undefined;
+    const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
+      <StructStage
+        viewer={viewer}
+        stage={stage}
+        toolbar={toolbar}
+        top={m.top}
+        pane={m.pane}
+        splash={spec.splash !== false}
+        openLog={() => void run('view.open', { view: 'core.tab.history' })}
+        canvasRef={(el) => (canvasEl = el)}
+        storyOpen={storyOpen}
+        row={Row}
+      />
+    );
+    const themeSub = theme.subscribe((t) => root.setAttribute('data-msui-theme', t));
+    undo.push(() => themeSub.unsubscribe());
+    element.append(root);
+    undo.push(() => root.remove());
+    // the styles are adopted where the root is connected, when it is (never a <style> in the host's tree)
+    root.append(viewerStylesElement());
+    const unrender = render(
+      () => (
+        <ShellView
+          shell={shell}
+          main={main}
+          busy={bridge.busy}
+          onDropFiles={(files) => void dropFiles(plugin, files)}
+        />
+      ),
+      root,
+    );
+    undo.push(unrender);
+
+    // Home at start (`viewerSpec.home.atStart`): nothing loaded, nothing open, not embedded.
+    const start = spec.layout?.start ?? 'core.tab.home';
+    if (!embedded && plugin.models.scene.roots.value.length === 0 && shell.view(start)) shell.show(start);
+
+    // The canvas, before the first load (plugin-context.md, Lifetime).
+    if (options.canvasHost && canvasEl && plugin.views.value.length === 0) {
+      view = await plugin.attachCanvas(options.canvasHost(canvasEl));
+      const attached = view;
+      undo.push(() => plugin.detachCanvas(attached));
+    }
+    return viewer;
+  } catch (e) {
+    await disposeAll();
+    throw e;
+  }
+}
+
+/** No built-in slot in the bottom row yet: the selection bar and the trajectory's chip bring theirs. */
+const Row: Readonly<Record<string, () => Child>> = {};
+
+const ThemeLabels: Readonly<Record<UiTheme, string>> = {
+  auto: 'Auto (system)',
+  light: 'Light',
+  dark: 'Dark',
+  blue: 'Blue',
+  contrast: 'High contrast',
+};
+
+/** Files dropped on the viewer: the one files dispatcher (F-LOAD-4), as the person's. */
+async function dropFiles(plugin: StructPlugin, files: File[]) {
+  const read = await Promise.all(
+    files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
+  );
+  await (plugin.commands as unknown as UntypedRun).run('data.load-files', { files: read }, { origin: 'person' });
+}
+
+/** `plugin.commands.run` by an id held as text. */
+interface UntypedRun {
+  run(id: string, args: object, options: { origin: 'person' }): Promise<StructResult>;
+}

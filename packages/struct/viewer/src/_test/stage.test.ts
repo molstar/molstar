@@ -1,0 +1,398 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { State, Subject } from '@molstar/core/reactive';
+import { domView, flush } from '@molstar/ui/dom';
+import { findView } from '@molstar/ui/shell/layout';
+import { StageModel } from '@molstar/ui/stage/stage-model';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+// The stage and its chrome (viewer › Stage; views.md, Stage chrome): a test per row, F-SHELL-11…17.
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+let close: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await close?.();
+  close = undefined;
+  vi.useRealTimers();
+  await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.commands.run('storage.clear', { confirm: true });
+  await plugin.settle();
+});
+
+/** Timers a test steps: the status's fade, the tasks' wait, the layout's write. */
+function manualTimers() {
+  let seq = 0;
+  const due = new Map<number, () => void>();
+  return {
+    setTimeout: (fn: () => void) => {
+      due.set(++seq, fn);
+      return seq;
+    },
+    clearTimeout: (id: unknown) => void due.delete(id as number),
+    runAll() {
+      const fns = [...due.values()];
+      due.clear();
+      for (const f of fns) f();
+    },
+  };
+}
+
+const run = (id: string, args: object = {}) =>
+  (plugin.commands as unknown as { run(id: string, a: object): Promise<{ ok: boolean }> }).run(id, args);
+
+describe('the stage and its chrome', () => {
+  it("F-SHELL-11: the status column: a result with Undo, an undo with Redo, a failure with Retry and Show, a task's Cancel", async () => {
+    const timers = manualTimers();
+    const m = await mountViewer(plugin, undefined, { timers });
+    close = m.close;
+    const status = m.viewer.status;
+    await load1cbs(plugin);
+    expect(status.current.value?.kind).toBe('success');
+    expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Undo']);
+    status.current.value!.actions![0].run();
+    await plugin.settle();
+    await microtasks();
+    expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Redo']);
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    expect(status.current.value?.kind).toBe('error');
+    expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Retry', 'Show']);
+    // a failed navigation shows too (every failure lands here); a successful one says nothing
+    await run('view.open', { view: 'nope' });
+    expect(status.current.value).toMatchObject({ kind: 'error' });
+    expect(status.current.value?.text).toContain('nope');
+    await run('view.open', { view: 'scene' });
+    expect(status.current.value).toMatchObject({ kind: 'error' });
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    // Show opens the Log (History's tab until the Log lands)
+    status.current.value!.actions![1].run();
+    await microtasks();
+    expect(findView(m.viewer.shell.layout.value, 'core.tab.history')?.group.active).toBe('core.tab.history');
+    // a task past the wait, with Cancel aborting its signal
+    let aborted = false;
+    const work = plugin.runTask('Long work', ({ signal }) => {
+      // its work starts once its chunk is loaded: aborted before, it ends at once
+      const end = (resolve: () => void) => {
+        aborted = true;
+        resolve();
+      };
+      return new Promise<void>((resolve) =>
+        signal.aborted ? end(resolve) : signal.addEventListener('abort', () => end(resolve)),
+      );
+    });
+    await microtasks();
+    expect(status.tasks.value).toHaveLength(0);
+    timers.runAll();
+    expect(status.tasks.value.map((t) => t.label)).toEqual(['Long work']);
+    expect(status.tasks.value[0].abort).toBeDefined();
+    status.tasks.value[0].abort?.();
+    const outcome = await work.then(
+      () => 'done',
+      () => 'aborted',
+    );
+    // aborted before its work started, or its work saw the signal
+    expect(aborted || outcome === 'aborted').toBe(true);
+    await microtasks();
+    expect(plugin.models.tasks.list.value).toHaveLength(0);
+    expect(status.tasks.value).toHaveLength(0);
+  });
+
+  it('F-SHELL-12: what holds the app (an export) shows on the busy overlay with its progress and Cancel', () => {
+    const queue = new State<{
+      running?: { label: string; done: number; of: number; unit: 'tiles' };
+      waiting: string[];
+    }>({
+      waiting: [],
+    });
+    const cancel = vi.fn(() => true);
+    const tasks = new State([{ id: 'run:1', label: 'Export image', cancellable: true, started: 0 }]);
+    const fake = {
+      events: { command: new Subject() },
+      commands: { get: () => undefined, run: vi.fn() },
+      config: { reporting: { tasks: { showAfterMs: 500 } } },
+      models: { tasks: { list: tasks, cancel }, export: { queue } },
+    } as unknown as StructPlugin;
+    const b = statusBridge(fake, { timers: manualTimers() });
+    expect(b.busy.value).toBeUndefined();
+    queue.set({ running: { label: 'Rendering tiles', done: 2, of: 8, unit: 'tiles' }, waiting: [] });
+    expect(b.busy.value).toMatchObject({ label: 'Rendering tiles', progress: 0.25 });
+    b.busy.value?.cancel?.();
+    expect(cancel).toHaveBeenCalledWith('run:1');
+    // the task list changes under a running export: Cancel follows it
+    tasks.set([]);
+    expect(b.busy.value?.cancel).toBeUndefined();
+    tasks.set([{ id: 'run:2', label: 'Export image', cancellable: true, started: 0 }]);
+    b.busy.value?.cancel?.();
+    expect(cancel).toHaveBeenLastCalledWith('run:2');
+    b.dispose();
+  });
+
+  it('F-SHELL-13: the glass mark after the stage is empty and idle a while; none while loading; gone when loaded', async () => {
+    vi.useFakeTimers();
+    const m = await mountViewer(plugin);
+    close = m.close;
+    const stage = m.viewer.stage;
+    expect(stage.empty.value).toBe(true);
+    expect(stage.mark.value).toBe('gone');
+    // the layout's write (a run: busy a moment) restarts the wait; idle 700 ms after it, the mark
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(stage.mark.value).toBe('in');
+    vi.useRealTimers();
+    await load1cbs(plugin);
+    expect(stage.empty.value).toBe(false);
+    expect(stage.mark.value).not.toBe('in');
+  });
+
+  it("F-SHELL-14: the chrome's ink follows the canvas's background, apart from the UI's theme", async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    await run('settings.set', { area: 'layout', values: { theme: 'light' } });
+    await run('canvas.set', { look: { background: { color: 0x000000 } } });
+    flush();
+    expect(m.viewer.theme.value).toBe('light');
+    expect(m.viewer.stage.ink.value.theme).toBe('dark');
+    await run('canvas.set', { look: { background: { color: 0xffffff } } });
+    expect(m.viewer.stage.ink.value.theme).toBe('light');
+    await run('settings.set', { area: 'layout', values: { theme: 'auto' } });
+  });
+
+  it('F-SHELL-15: ctrl+wheel and pinch zoom the canvas only over it; over a panel the page zooms', async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    await run('view.open', { view: 'scene' });
+    flush();
+    const wheel = (el: Element) => {
+      const e = new WheelEvent('wheel', { ctrlKey: true, deltaY: 10, bubbles: true, cancelable: true });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(wheel(m.el.querySelector('[data-struct-canvas]')!)).toBe(true);
+    expect(wheel(m.el.querySelector('[data-msui-view="core.tab.scene"]')!)).toBe(false);
+  });
+
+  it('F-SHELL-16: extensions add sections to a place and tabs shown only while they apply, never rail buttons of their own', async () => {
+    const shown = new State(false);
+    const d = DefaultStructViewerSpec();
+    const spec: StructViewerSpec = {
+      ...d,
+      places: [
+        ...d.places,
+        { place: 'selection-section', id: 'ext.section.membrane', label: 'Membrane', view: domView(() => null) },
+        {
+          place: 'rail-tab',
+          id: 'ext.tab.console',
+          label: 'Console',
+          icon: 'terminal',
+          when: () => shown,
+          view: domView(() => null),
+        },
+      ],
+    };
+    const m = await mountViewer(plugin, spec);
+    close = m.close;
+    expect(m.viewer.shell.sections('selection-section').value.map((s) => s.id)).toEqual(['ext.section.membrane']);
+    const labels = () => [...m.el.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
+    expect(labels()).not.toContain('Console');
+    shown.set(true);
+    flush();
+    // a conditional tab joins the work, before the foot ('...' in the default order)
+    expect(labels().indexOf('Console')).toBe(labels().indexOf('Snapshots') + 1);
+  });
+
+  it("F-SHELL-17: a stage pane in the panel's place, popped out at the stage's top right, its box kept, docked back", async () => {
+    const timers = manualTimers();
+    const d = DefaultStructViewerSpec();
+    const spec: StructViewerSpec = {
+      ...d,
+      places: [
+        ...d.places,
+        {
+          place: 'stage-pane',
+          id: 'ext.pane.pae',
+          label: 'Predicted aligned error',
+          icon: 'layout-grid',
+          view: domView(() => null),
+        },
+      ],
+    };
+    const m = await mountViewer(plugin, spec, { timers });
+    close = m.close;
+    const shell = m.viewer.shell;
+    shell.setArea(1000, 700);
+    await run('view.open', { view: 'pae' });
+    await microtasks();
+    expect(shell.card.value?.ref).toBe('ext.pane.pae');
+    expect((await run('view.pop-out', { pane: 'pae' })).ok).toBe(true);
+    const win = () => shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.pae'));
+    expect(win()?.rect).toEqual({ x: 568, y: 12, width: 420, height: 480 });
+    expect(shell.card.value).toBeUndefined();
+    // the person moves it: the box is kept for the pane
+    shell.setWindowRect(win()!.group.id, { x: 100, y: 40, width: 400, height: 400 });
+    timers.runAll();
+    await plugin.settle();
+    const kept = () =>
+      (plugin.models.settings.group('layout').value as { panes?: Record<string, { floating: boolean }> }).panes;
+    expect(kept()?.['ext.pane.pae']).toMatchObject({ floating: true, rect: { x: 100, y: 40 } });
+    expect((await run('view.dock', { pane: 'pae' })).ok).toBe(true);
+    await microtasks();
+    expect(shell.card.value?.ref).toBe('ext.pane.pae');
+    await run('view.pop-out', { pane: 'pae' });
+    expect(win()?.rect).toMatchObject({ x: 100, y: 40 });
+    const r = await plugin.commands.run('view.pop-out', { pane: 'scene' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.not-a-pane' } });
+  });
+
+  it('F-SHELL-17: a pane reopens where the person left it; Reset layout forgets it; stagePane.open floats a new one', async () => {
+    const d = DefaultStructViewerSpec();
+    const pane = (id: string, label: string) =>
+      ({ place: 'stage-pane', id, label, icon: 'layout-grid', view: domView(() => null) }) as const;
+    const m = await mountViewer(
+      plugin,
+      { ...d, places: [...d.places, pane('ext.pane.pae', 'PAE')] },
+      { timers: manualTimers() },
+    );
+    close = m.close;
+    const shell = m.viewer.shell;
+    shell.setArea(1000, 700);
+    const floating = () => shell.layout.value.windows.some((w) => w.group.views.includes('ext.pane.pae'));
+    await run('view.open', { view: 'pae' });
+    await run('view.pop-out', { pane: 'pae' });
+    await run('view.close', { pane: 'pae' });
+    expect(floating()).toBe(false);
+    await run('view.open', { view: 'pae' });
+    await microtasks();
+    expect(floating()).toBe(true);
+    expect(shell.card.value).toBeUndefined();
+    await run('view.reset-layout');
+    await run('view.open', { view: 'pae' });
+    await microtasks();
+    expect(floating()).toBe(false);
+    expect(shell.card.value?.ref).toBe('ext.pane.pae');
+    await m.close();
+    const f = await mountViewer(
+      plugin,
+      { ...d, places: [...d.places, pane('ext.pane.pae', 'PAE')], stagePane: { open: 'floating' } },
+      { timers: manualTimers() },
+    );
+    close = f.close;
+    f.viewer.shell.setArea(1000, 700);
+    await run('view.open', { view: 'pae' });
+    expect(f.viewer.shell.layout.value.windows.some((w) => w.group.views.includes('ext.pane.pae'))).toBe(true);
+  });
+
+  it("F-SHELL-17: the title bar's Pop out and Back to the panel, Dock when floating; one pane its title only, tabs from two", async () => {
+    const d = DefaultStructViewerSpec();
+    const pane = (id: string, label: string) =>
+      ({ place: 'stage-pane', id, label, icon: 'layout-grid', view: domView(() => null) }) as const;
+    const m = await mountViewer(
+      plugin,
+      { ...d, places: [...d.places, pane('ext.pane.pae', 'PAE'), pane('ext.pane.rama', 'Ramachandran')] },
+      { timers: manualTimers() },
+    );
+    close = m.close;
+    const shell = m.viewer.shell;
+    shell.setArea(1000, 700);
+    const card = () => m.el.querySelector<HTMLElement>('[data-card]');
+    const button = (root: Element | null, name: string) =>
+      root?.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`) ?? null;
+    await run('view.open', { view: 'pae' });
+    await microtasks();
+    expect(button(card(), 'Pop out over the canvas')).toBeTruthy();
+    expect(card()?.querySelector('[data-struct-pane-tabs]')).toBeNull();
+    await run('view.open', { view: 'rama' });
+    await microtasks();
+    const tabs = card()?.querySelector('[data-struct-pane-tabs]');
+    expect([...(tabs?.querySelectorAll('button') ?? [])].map((b) => b.textContent?.trim())).toEqual([
+      'PAE',
+      'Ramachandran',
+    ]);
+    button(card(), 'Back to the panel')!.click();
+    await plugin.settle();
+    await microtasks();
+    expect(shell.card.value).toBeUndefined();
+    await run('view.open', { view: 'pae' });
+    button(card(), 'Pop out over the canvas')!.click();
+    await plugin.settle();
+    await microtasks();
+    const win = m.el.querySelector('[data-window]');
+    expect(button(win, "Dock in the panel's place")).toBeTruthy();
+  });
+
+  it("the rail's corner slot takes a part's item (MENU's command menu), as the rail's last button", async () => {
+    const d = DefaultStructViewerSpec();
+    const m = await mountViewer(plugin, {
+      ...d,
+      places: [
+        ...d.places,
+        {
+          place: 'rail-item',
+          id: 'core.rail.commands',
+          label: 'Commands',
+          icon: 'command',
+          corner: true,
+          caption: '⌘K',
+        },
+      ],
+    });
+    close = m.close;
+    const labels = [...m.el.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
+    expect(labels.at(-1)).toBe('Commands');
+  });
+
+  it('a name two views end in is refused naming both', async () => {
+    const d = DefaultStructViewerSpec();
+    const m = await mountViewer(plugin, {
+      ...d,
+      places: [
+        ...d.places,
+        { place: 'rail-tab', id: 'ext.tab.scene', label: 'Other', icon: 'layers', view: domView(() => null) },
+      ],
+    });
+    close = m.close;
+    const r = await plugin.commands.run('view.open', { view: 'scene' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.ambiguous-view' } });
+    expect((await run('view.open', { view: 'core.tab.scene' })).ok).toBe(true);
+  });
+
+  it('the hover path: the same hover again writes nothing on the stage (nothing new allocated)', () => {
+    const current = new State<{ label: string; lines: { text: string }[] } | undefined>(undefined, () => false);
+    const fake = {
+      models: {
+        scene: { roots: new State([]) },
+        tasks: { busy: new State(false) },
+        canvas: {
+          look: () => new State({ background: { color: 0xffffff } }),
+          shownBackground: () => new State(undefined),
+        },
+        hover: { current },
+      },
+    } as unknown as StructPlugin;
+    const stage = new StageModel();
+    const set = vi.spyOn(stage, 'setHover');
+    const stop = bindStage(fake, stage);
+    const h = { label: 'ALA 12', lines: [{ text: 'ALA 12' }] };
+    current.set(h);
+    current.set(h);
+    current.set({ ...h });
+    expect(set).toHaveBeenCalledTimes(1);
+    current.set(undefined);
+    expect(set).toHaveBeenCalledTimes(2);
+    stop();
+    stage.dispose();
+  });
+});

@@ -1,0 +1,149 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The kept layout (viewer › Layout; persistence.md): the shell's layout and each stage pane's place (docked or
+// floating, and its floating box) in the plugin's `layout` store, written by `settings.set` a moment after the person
+// stops changing it (`viewerSpec.settings.debounceMs`), read back when the viewer is made. Never in a session or a
+// snapshot; an embedded viewer keeps nothing (F-SHELL-10).
+
+import { type Rect, cornerRect } from '@molstar/ui/shell/layout';
+import type { ShellModel } from '@molstar/ui/shell/shell-model';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStagePaneBox } from './spec.js';
+
+/** A stage pane's kept place. */
+export interface PanePlace {
+  readonly floating: boolean;
+  readonly rect?: Rect;
+}
+
+/** What the viewer keeps in the `layout` store (beside `theme` and `playback`). */
+interface Kept {
+  readonly shell?: unknown;
+  readonly panes?: Readonly<Record<string, PanePlace>>;
+}
+
+export const LayoutDebounceMs = 150;
+
+export interface LayoutKeeperOptions {
+  /** Keep nothing (embedded). */
+  readonly ephemeral?: boolean;
+  readonly floating?: { readonly width: number; readonly height: number; readonly inset: number };
+  readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+}
+
+/** Reads the kept layout into the shell, writes the shell's and the panes' back; pops panes out and docks them. */
+export class LayoutKeeper {
+  readonly #plugin: StructPlugin;
+  readonly #shell: ShellModel;
+  readonly #options: LayoutKeeperOptions;
+  readonly #panes = new Map<string, PanePlace>();
+  readonly #stop: () => void;
+  #timer: unknown;
+  #restoring = false;
+
+  constructor(plugin: StructPlugin, shell: ShellModel, options: LayoutKeeperOptions = {}) {
+    this.#plugin = plugin;
+    this.#shell = shell;
+    this.#options = options;
+    const kept = this.#kept();
+    for (const [id, p] of Object.entries(kept.panes ?? {})) this.#panes.set(id, p);
+    if (!options.ephemeral && kept.shell !== undefined) {
+      this.#restoring = true;
+      shell.restore(kept.shell);
+      this.#restoring = false;
+    }
+    const sub = shell.layout.subscribe(() => this.#changed());
+    this.#stop = () => sub.unsubscribe();
+  }
+
+  #kept(): Kept {
+    return this.#plugin.models.settings.group('layout').value as Kept;
+  }
+
+  /** A pane's kept place, if any. */
+  pane(id: string): PanePlace | undefined {
+    return this.#panes.get(id);
+  }
+
+  /** The pane floated over the canvas: at its kept box, else at the stage's top right (`stagePane.floating`). */
+  popOut(id: string): void {
+    const box = this.#options.floating ?? DefaultStagePaneBox;
+    const rect =
+      this.#panes.get(id)?.rect ??
+      cornerRect(this.#shell.area.value, { width: box.width, height: box.height }, 'top-right', box.inset);
+    this.#shell.close(id);
+    this.#shell.show(id, { target: { kind: 'float', rect } });
+    this.#panes.set(id, { floating: true, rect });
+    this.#changed();
+  }
+
+  /** The pane back in the panel's place (a card), its floating box kept for the next Pop out. */
+  dock(id: string): void {
+    this.#shell.close(id);
+    this.#shell.show(id);
+    this.#panes.set(id, { floating: false, ...(this.#panes.get(id)?.rect ? { rect: this.#panes.get(id)!.rect } : {}) });
+    this.#changed();
+  }
+
+  /** Opens a pane where the person left it. */
+  open(id: string, fallback: 'panel' | 'floating' = 'panel'): void {
+    const floating = this.#panes.get(id)?.floating ?? fallback === 'floating';
+    if (floating) this.popOut(id);
+    else this.#shell.show(id);
+  }
+
+  /** Reset layout: every pane's kept place forgotten (each opens at the spec's place again), the shell's default. */
+  reset(): void {
+    this.#panes.clear();
+    this.#shell.resetLayout();
+    this.#changed();
+  }
+
+  /** Whether a pane shows now: as the card, or in a window. */
+  shows(id: string): boolean {
+    return (
+      this.#shell.card.value?.ref === id || this.#shell.layout.value.windows.some((w) => w.group.views.includes(id))
+    );
+  }
+
+  #changed(): void {
+    if (this.#restoring || this.#options.ephemeral) return;
+    // a floating pane's box follows the person's moves
+    for (const w of this.#shell.layout.value.windows) {
+      for (const ref of w.group.views)
+        if (this.#panes.get(ref)?.floating) this.#panes.set(ref, { floating: true, rect: w.rect });
+    }
+    const timers = this.#options.timers ?? globalTimers;
+    if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
+    this.#timer = timers.setTimeout(() => {
+      this.#timer = undefined;
+      void this.flush();
+    }, LayoutDebounceMs);
+  }
+
+  /** Writes what is pending now (a test, or before disposal). */
+  async flush(): Promise<void> {
+    if (this.#options.ephemeral) return;
+    const timers = this.#options.timers ?? globalTimers;
+    if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
+    this.#timer = undefined;
+    const values: Kept = { shell: this.#shell.save(), panes: Object.fromEntries(this.#panes) };
+    await this.#plugin.commands.run('settings.set', { area: 'layout', values }, { origin: 'person' });
+  }
+
+  dispose(): void {
+    this.#stop();
+    const timers = this.#options.timers ?? globalTimers;
+    if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
+    this.#timer = undefined;
+  }
+}
+
+const globalTimers = {
+  setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+  clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
+};

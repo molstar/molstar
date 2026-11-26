@@ -1,0 +1,96 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The UI's theme (F-THEME-1) and the viewer's styles (F-THEME-2; viewer › Themes). The theme is `@molstar/ui`'s tokens
+// on the viewer's root (`data-msui-theme`), the spec's until the person picks one, then kept in the plugin's `layout`
+// store (`settings.set`, never in a session). The canvas is not themed: the chrome over it follows the canvas's own
+// color (F-SHELL-14). The viewer's own styles are in `@molstar/ui`'s cascade layers and scoped to its root, so a host's
+// unlayered styles win and another Mol* UI on the page is untouched.
+
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { defineElements } from '@molstar/ui/dom';
+import { UiElement } from '@molstar/ui/elements/ui-element';
+import { defineStyles } from '@molstar/ui/styles/registry';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { type UiTheme, UiThemes } from './spec.js';
+
+/** The theme after `theme` in the rail's cycle (`view.next-theme`). */
+export function nextTheme(theme: UiTheme): UiTheme {
+  return UiThemes[(UiThemes.indexOf(theme) + 1) % UiThemes.length];
+}
+
+const isTheme = (v: unknown): v is UiTheme => typeof v === 'string' && (UiThemes as readonly string[]).includes(v);
+
+/** The theme shown: the person's kept one (`layout.theme`), else the spec's. */
+export function themeState(plugin: StructPlugin, fallback: UiTheme = 'auto'): ReadonlyState<UiTheme> {
+  const layout = plugin.models.settings.group('layout');
+  return derive(layout, (v) => (isTheme(v.theme) ? v.theme : fallback));
+}
+
+/** Keeps the person's theme (a command, so a host's picker does the same). */
+export async function setTheme(plugin: StructPlugin, theme: UiTheme): Promise<void> {
+  await plugin.commands.run('settings.set', { area: 'layout', values: { theme } }, { origin: 'person' });
+}
+
+/** The root's attribute: the viewer's styles reach no element outside it. */
+export const ViewerRoot = 'data-struct-viewer';
+
+/**
+ * The viewer's own CSS: layered (`msui.components`, under every unlayered host rule) and scoped to its root. Layout
+ * only: the components and tokens draw everything else (visual-language.md).
+ */
+export const ViewerCss = `@layer msui.components {
+  [${ViewerRoot}] {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--msui-bg);
+    color: var(--msui-text);
+    font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
+  }
+  [${ViewerRoot}] [data-struct-canvas] {
+    position: absolute;
+    inset: 0;
+  }
+}`;
+
+let defined = false;
+
+/** Registers the viewer's styles once (adopted with `@molstar/ui`'s by every root that takes them). */
+export function defineViewerStyles(): void {
+  if (defined) return;
+  defined = true;
+  defineStyles('struct-viewer', ViewerCss);
+}
+
+/**
+ * Adopts the UI's styles (the viewer's with them) into the document or shadow root it is connected in, and gives them
+ * up when it leaves: a viewer made on a detached element adopts nothing until it is placed. The styles go to the
+ * root's adopted sheets (or the document's head, a shadow root's first child), never into the host's element.
+ */
+class ViewerStyles extends UiElement<never> {
+  static readonly tag = 'struct-viewer-styles';
+  protected render(): null {
+    return null;
+  }
+}
+
+let elementDefined = false;
+
+/** The element that holds the viewer's styles' adoption while it is connected (hidden, empty). */
+export function viewerStylesElement(): HTMLElement {
+  if (!elementDefined && typeof customElements !== 'undefined') {
+    if (!customElements.get(ViewerStyles.tag)) defineElements([ViewerStyles]);
+    elementDefined = true;
+  }
+  const el = document.createElement(ViewerStyles.tag);
+  el.hidden = true;
+  return el;
+}

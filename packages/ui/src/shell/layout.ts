@@ -981,6 +981,34 @@ export function clampRect(rect: Rect, area: { width: number; height: number }): 
   return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
 }
 
+/** A corner of the main area (`cornerRect`). */
+export type AreaCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+/**
+ * A window's rectangle at a corner of the main area, `inset` px in (shell §2, window geometry): what an app asks for
+ * a pane it floats beside its content (a plot at the stage's top right), clamped as every window is. Before the area is
+ * measured, 1200 × 800 (as `UnmeasuredArea`). Why here: the rectangle is relative to the main area, which only the shell measures.
+ */
+export function cornerRect(
+  area: { width: number; height: number },
+  size: { width: number; height: number },
+  corner: AreaCorner,
+  inset = 0,
+): Rect {
+  const a = area.width > 0 ? area : { width: 1200, height: 800 };
+  const right = corner.endsWith('right');
+  const bottom = corner.startsWith('bottom');
+  return clampRect(
+    {
+      x: right ? a.width - size.width - inset : inset,
+      y: bottom ? a.height - size.height - inset : inset,
+      width: size.width,
+      height: size.height,
+    },
+    a,
+  );
+}
+
 /** Px a new window is offset from the one before it (the cascade). */
 export const CascadeStep = 24;
 /** Px a window keeps from the area's edge when it is placed. */

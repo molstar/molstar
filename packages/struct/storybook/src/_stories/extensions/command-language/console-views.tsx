@@ -8,7 +8,7 @@
 
 // The Command language mock's views: the Console (a rail tab: extensions.md, Conditional rail tab), its transcript, its
 // composer with the live line and the completion card, and the viewer around it: the real shell with its rail (as
-// `mocks/Shell/`), the stage with its status line (B9's toasts), the command menu with the extension's prefixes (Palette
+// the built viewer's), the stage with its status line (B9's toasts), the command menu with the extension's prefixes (Palette
 // prefix) and the drop overlay naming the scripts (Load option). Built from `@molstar/ui` only; the few inline styles
 // are a region's layout (the transcript's place, the mock's controls).
 
@@ -31,7 +31,7 @@ import { GlassEmptyMark } from '@molstar/ui/stage/glass-empty-mark';
 import { Stage } from '@molstar/ui/stage/stage';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import { StatusChips, StatusLine } from '@molstar/ui/status/status-line';
-import { viewerSpec } from '../../mocks/Shell/shell-mock.js';
+import { DefaultViewerLayout } from '@molstar/struct-viewer';
 import {
   BindingSiteScript,
   type CompletionKind,
@@ -533,7 +533,7 @@ export interface ConsoleShellOptions {
 export function ConsoleShell(props: { mock: ConsoleMock; options?: ConsoleShellOptions }) {
   const { mock } = props;
   const o = props.options ?? {};
-  const shell = new ShellModel({ mode: 'auto', compactWidth: viewerSpec.layout.compactBelowPx, size: o.size });
+  const shell = new ShellModel({ mode: 'auto', compactWidth: DefaultViewerLayout.compactBelowPx, size: o.size });
   const stage = new StageModel({ empty: false });
   onCleanup(() => stage.dispose());
   const menu = new State<string | undefined>(o.menu);

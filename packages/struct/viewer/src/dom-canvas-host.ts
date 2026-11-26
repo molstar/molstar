@@ -1,0 +1,88 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The canvas on a page (viewer › Ports; plugin-context.md, Lifetime): a canvas filling its container, the graphics
+// context made on the first of the default backends, resized with the container and with the device pixel ratio. What
+// `plugin.attachCanvas` takes in a browser; the viewer's stage gives it its canvas element (`StructViewerOptions`).
+
+import { State } from '@molstar/core/reactive';
+import { DefaultAssetManager } from '@molstar/core/util/assets';
+import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
+import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
+import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
+import type { CanvasHost } from '@molstar/struct-plugin';
+
+/** A canvas host on a DOM element: the canvas fills `container`. */
+export function domCanvasHost(container: HTMLElement): CanvasHost {
+  const size = new State<readonly [number, number]>([container.clientWidth, container.clientHeight]);
+  return {
+    kind: 'dom',
+    size: size.asReadonly,
+    async create() {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%; display: block;';
+      container.append(canvas);
+      let canvas3d: Canvas3D | undefined;
+      const resize = () => {
+        if (!canvas3d) return;
+        resizeCanvas(canvas, container, context.pixelScale);
+        context.syncPixelScale();
+        size.set([container.clientWidth, container.clientHeight]);
+        canvas3d.requestResize();
+      };
+      let context: Canvas3DContext;
+      try {
+        // The context's own manager reads only the graphics layer's internal files (its shaders and lookup data), never
+        // a location a person or a file names: those go through the plugin's assets port and its read policy.
+        context = await Canvas3DContext.create(
+          canvas,
+          new DefaultAssetManager(),
+          getDefaultGraphicsBackends(),
+          { handleResize: resize },
+          {},
+        );
+      } catch (e) {
+        canvas.remove();
+        throw e;
+      }
+      try {
+        canvas3d = Canvas3D.create(context);
+      } catch (e) {
+        // made half way: what was made goes with it (the context, the canvas)
+        context.dispose();
+        canvas.remove();
+        throw e;
+      }
+      const observer = new ResizeObserver(resize);
+      observer.observe(container);
+      // A change of the device pixel ratio (a window moved to another screen, the page zoomed) resizes nothing in the
+      // container: a media query on the current ratio fires once when it changes, then is made again for the new one.
+      let ratio: MediaQueryList | undefined;
+      const onRatio = () => {
+        ratio?.removeEventListener('change', onRatio);
+        resize();
+        listenRatio();
+      };
+      const listenRatio = () => {
+        ratio = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+        ratio.addEventListener('change', onRatio);
+      };
+      listenRatio();
+      resize();
+      return {
+        canvas3d,
+        context,
+        dispose() {
+          observer.disconnect();
+          ratio?.removeEventListener('change', onRatio);
+          canvas3d?.dispose();
+          context.dispose();
+          canvas.remove();
+        },
+      };
+    },
+  };
+}
