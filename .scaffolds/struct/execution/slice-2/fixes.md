@@ -52,6 +52,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   set it. Kind: missing feature. Owner: SINGLE (after the quality pass). Done when: `struct-viewer.js`, every lazy part
   inlined, built with the app, checked in Chrome by a smoke page opening it from a file with no other script request.
 
+- **"Measure on the canvas" says where, not what** (the author, 2026-11-26: "i don't know what 'measure on the canvas'
+  is supposed to mean"). Kind: words. Owner: QA-LAYOUT (added). Done when: the button names the action ("Pick atoms
+  in 3D…"), Words' rule (a button names what happens next), the viewer's labels swept.
+
 ## Fixed
 
 LAYERS (`55e374283`):

@@ -67,6 +67,14 @@ what differs or must not be missed is here. Read this file and `state.md` before
   table is a map, not the proof.
 - **The orchestrator's look walks the core tasks** in the app with live data (load, color, select, measure,
   superpose, density, export), not only the lane's stories and gestures.
+- **Lanes reuse their owner's context** (the author, 2026-11-26: "we are not reusing subagent context effectively
+  enough and rebuilding it too much. we should be able to reuse agent for related functionality"): related work goes
+  to the agent that built the area, resumed by `SendMessage` with a new brief, a new worktree and branch, and
+  `git reset --hard struct-viewer` first; a fresh agent only for an area nobody built or a context grown too large to
+  steer. The owners: Scene, Focus: SCENE; the Selection panel, `tool.set`, clipping, move, the tool chip: SELECTION;
+  Measure's picks, superposition: LAYERS; looks, legends, the canvas card, settings: LOOKS; the shell, the app, the
+  single file: SHELL; commands, history, the log: CMDS; Home, the load actions: FIDELITY (QA-FIDELITY's area now);
+  hover: HOVER. Reviews stay fresh (a read not anchored on the lane's).
 - **A view lane deletes its mock at merge** (`packages/struct/storybook`), and any fake-plugin path it leaves unused;
   the fake plugin goes with the last (G-10).
 - **A command a view needs**: CMDS's if two views need it, otherwise the view lane's, designed where its design is,
