@@ -6,12 +6,13 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandFormat, CommandMenuPrefix } from '@molstar/ui/commands/types';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructPluginInternals } from '../../plugin.js';
 import type { StructFeature } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
 import { createStructMenu, type StructMenu } from '../menu.js';
 import { TargetFormat } from '../menu-formats.js';
+import { MenuGroups } from '../menu-groups.js';
 import type { StructCommand, StructCommandContext } from '../types.js';
 
 // The command menu's model (plugin › Commands › Menu): the formats port, the groups from `groupMin`, the prefixes and
@@ -251,6 +252,31 @@ describe('the menu over the default spec', () => {
       release();
       stop();
       menu.dispose();
+      await plugin.dispose();
+    }
+  });
+
+  it('a registration that throws is tried again at the next make: the groups are made only once registered', async () => {
+    const plugin = await testStructPlugin();
+    const groups = new MenuGroups(plugin.commands);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const mine = { id: 'retry-test', title: 'Retry' };
+      // the id taken by another registration: the make's registration throws (logged by the registry)
+      const taken = plugin.commands.registerGroups([{ id: 'retry-test', title: 'Taken' }]);
+      groups.setMin(0);
+      groups.set([mine]);
+      plugin.commands.children(undefined);
+      expect(errors).toHaveBeenCalled();
+      expect(plugin.commands.groups.value).not.toContain(mine);
+      taken();
+      // a change that keeps the same shown groups: made again, since they never were registered
+      groups.set([mine]);
+      plugin.commands.children(undefined);
+      expect(plugin.commands.groups.value).toContain(mine);
+    } finally {
+      errors.mockRestore();
+      groups.dispose();
       await plugin.dispose();
     }
   });

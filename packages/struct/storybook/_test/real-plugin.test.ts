@@ -95,6 +95,7 @@ describe("a step's links", () => {
       expect(snaps.current.value).toBe('a');
       expect(await followLink(real.plugin, '!next-snapshot=1')).toEqual({ kind: 'command', ran: ['snapshot.next'] });
       expect(snaps.current.value).toBe('b');
+      expect(real.surface.runs.value.at(-1)).toMatchObject({ id: 'snapshot.next', origin: 'link' });
       expect(await followLink(real.plugin, '#a')).toEqual({ kind: 'step', ran: ['snapshot.apply'] });
       expect(snaps.current.value).toBe('a');
       const start = real.surface.runs.value.length;

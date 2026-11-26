@@ -24,22 +24,36 @@ export class MenuGroups {
   #min = DefaultGroupMin;
   readonly #lazy;
   readonly #unlisten: () => void;
-  /** The groups the last make registered; none before the first. */
+  /** The groups registered by the last make that succeeded; none before the first. */
   #made: readonly CommandGroup[] | undefined;
+  /** The groups the last make gave, until they are seen registered (a registration that threw never is). */
+  #pending: readonly CommandGroup[] | undefined;
 
   constructor(manager: StructCommandManager) {
     this.#manager = manager;
     this.#lazy = manager.registerLazy({
       make: () => {
+        this.#confirm();
         const groups = this.shown();
         if (this.#made && same(groups, this.#made)) return undefined;
-        this.#made = groups;
+        this.#pending = groups;
         return { commands: [], groups };
       },
     });
     this.#unlisten = manager.commands.listen(() => {
+      this.#confirm();
       if (!this.#made || !same(this.shown(), this.#made)) this.#lazy.stale();
     });
+  }
+
+  /** The pending groups made the registered ones once the manager holds every one of them. */
+  #confirm(): void {
+    const pending = this.#pending;
+    if (!pending) return;
+    const registered = new Set(this.#manager.groups.value);
+    if (!pending.every((g) => registered.has(g))) return;
+    this.#made = pending;
+    this.#pending = undefined;
   }
 
   /** The composed groups (every part's, in order); an id twice throws, as the manager's `registerGroups` does. */

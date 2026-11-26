@@ -133,10 +133,15 @@ export function StepsPanel(props: { real: RealPlugin }) {
   const index = derive([snaps.steps, snaps.current], (steps, key) => steps.findIndex((s) => s.key === key));
   const step = derive([snaps.steps, index], (steps, i) => steps[i]);
   const press = (id: 'snapshot.previous' | 'snapshot.next') => () => void surface.commands.run(id, {});
+  // what a link did not do, on the panel's status line: blocked, or a command that rejected (never unhandled)
+  const linkStatus = new State('');
   const onLink = (href: string) => {
-    void followLink(plugin, href).then((r) => {
-      if (r.kind === 'blocked') console.warn(`The link ${href} is blocked: ${r.reason}`);
-    });
+    linkStatus.set('');
+    followLink(plugin, href)
+      .then((r) => {
+        if (r.kind === 'blocked') linkStatus.set(`The link ${href} is blocked: ${r.reason}`);
+      })
+      .catch((e: unknown) => linkStatus.set(`The link ${href} failed: ${e instanceof Error ? e.message : String(e)}`));
   };
   return (
     <div style="display: flex; flex-direction: column; min-height: 0; flex: 1;">
@@ -165,6 +170,17 @@ export function StepsPanel(props: { real: RealPlugin }) {
           {derive([snaps.steps, index], (steps, i) => (steps.length ? `${i + 1} / ${steps.length}` : 'No steps'))}
         </span>
       </div>
+      <Show when={derive(linkStatus, (t) => t !== '')}>
+        {() => (
+          <div
+            role="status"
+            data-real="link-status"
+            style="padding: var(--msui-space-2) var(--msui-space-3); border-bottom: 1px solid var(--msui-line); color: var(--msui-text-muted); font-size: var(--msui-text-xs);"
+          >
+            {linkStatus}
+          </div>
+        )}
+      </Show>
       <div data-real="step" style="flex: 1; min-height: 0; overflow: auto; padding: var(--msui-space-3);">
         <Show when={step} fallback={() => <span style="color: var(--msui-text-muted);">No step is shown.</span>}>
           {(s) => (
