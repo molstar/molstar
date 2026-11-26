@@ -165,7 +165,7 @@ export class MeasureSectionModel {
   /** The Points header's toggle: the measure tool on at its last kind, or off (the toolbar's More › Measure). */
   toggleTool = () => (this.toolOn.value ? this.#run('tool.clear') : this.#run('tool.set', { tool: 'measure' }));
 
-  /** A measurement's "…": Options (its form under the row), Show or Hide, Focus, Remove. */
+  /** A measurement's "…": Options (its form under the row), Show or Hide, Focus, Select its points (v5's), Remove. */
   menu(m: MeasurementInfo): ContextMenuItem[] {
     const open = this.editing.value?.ref === m.ref;
     return [
@@ -188,6 +188,14 @@ export class MeasureSectionModel {
         icon: 'focus',
         ...(m.points.length ? {} : { disabled: 'It has no points' }),
         run: () => void this.focus(m),
+      },
+      {
+        id: 'select',
+        label: 'Select its points',
+        icon: 'mouse-pointer-click',
+        ...(m.points.length ? {} : { disabled: 'It has no points' }),
+        // its exact atoms, not widened to the picking level
+        run: () => void this.#run('selection.set', { target: pointsTarget(m), granularity: 'element' }),
       },
       { id: 'remove', label: 'Remove', icon: 'trash-2', separated: true, run: () => void this.remove(m.ref) },
     ];
@@ -215,12 +223,7 @@ export class MeasureSectionModel {
 
   /** The camera on its points (`camera.frame` of their atoms). */
   focus(m: MeasurementInfo): Promise<StructResult> {
-    const structures = [...new Set(m.points.map((p) => p.structure))];
-    const target: Target = {
-      structures,
-      select: { combine: 'union', of: m.points.map((p) => p.target.select) },
-    };
-    return this.#run('camera.frame', { target });
+    return this.#run('camera.frame', { target: pointsTarget(m) });
   }
 
   async remove(ref: Ref): Promise<StructResult> {
@@ -243,6 +246,14 @@ export class MeasureSectionModel {
     for (const off of this.#off.splice(0)) off();
     await this.#refresh.idle();
   }
+}
+
+/** A measurement's points' atoms as one target (Focus, Select its points). */
+function pointsTarget(m: MeasurementInfo): Target {
+  return {
+    structures: [...new Set(m.points.map((p) => p.structure))],
+    select: { combine: 'union', of: m.points.map((p) => p.target.select) },
+  };
 }
 
 interface Untyped {

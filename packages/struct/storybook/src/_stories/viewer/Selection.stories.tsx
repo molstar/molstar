@@ -114,7 +114,7 @@ export const Measure = selectionStory(
   [
     'check: Points: three rows numbered 1–3, each the residue’s name with its numbers and chain, "1CBS" beside it; the grip (drag, or the arrows on it) and Remove; the header’s pointer toggle "Pick points on the canvas · Esc stops" turns the measure tool on (pressed while on), the toolbar’s More › Measure the same tool.',
     'check: Measure: a row per kind saying what it takes ("points 2–3", "points 1–3", "needs 4 points", "of the selection"); Dihedral greyed with why; a click on Distance adds it at once (one undo step).',
-    'check: Added: "Angle 1xx.xx°" with its three points; its eye hides it; its "…": Options (Label, Text color, Text size, Color, Line width, under the row: type a label, pick a color; a slider’s drag is one undo step), Hide, Focus, Remove. "Options for every measurement" folds the distance unit and text color.',
+    'check: Added: "Angle 1xx.xx°" with its three points; its eye hides it; its "…": Options (Label, Text color, Text size, Color, Line width, under the row: type a label, pick a color; a slider’s drag is one undo step), Hide, Focus, Select its points, Remove. "Options for every measurement" folds the distance unit and text color.',
     ...gestures,
   ],
 );

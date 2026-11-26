@@ -341,7 +341,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
     await m.add('distance');
     const [d] = m.added.value;
-    expect(m.menu(d).map((i) => i.label)).toEqual(['Options', 'Hide', 'Focus', 'Remove']);
+    expect(m.menu(d).map((i) => i.label)).toEqual(['Options', 'Hide', 'Focus', 'Select its points', 'Remove']);
     m.menu(d)[0].run();
     const form = m.editing.value!.form;
     expect(m.editing.value?.ref).toBe(d.ref);
@@ -390,8 +390,13 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.settle();
     expect(runs.at(-1)?.id).toBe('camera.frame');
     expect(runs.at(-1)?.args).toMatchObject({ target: { select: { combine: 'union' } } });
-    // Remove: gone, its options closed
+    // Select its points (v5's): the selection set to its atoms
     m.menu(m.added.value[0])[3].run();
+    await plugin.settle();
+    expect(runs.at(-1)?.id).toBe('selection.set');
+    expect(plugin.models.selection.summary.value.count.atoms).toBe(2);
+    // Remove: gone, its options closed
+    m.menu(m.added.value[0])[4].run();
     await plugin.settle();
     await m.refresh();
     expect(m.added.value).toHaveLength(0);
@@ -400,6 +405,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
 
   it('an angle’s and a label’s options are their kind’s', async () => {
     const m = model.measure;
+    for (const x of m.added.value) await m.remove(x.ref);
     await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:3.CA', granularity: 'element' });

@@ -443,9 +443,9 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     while hidden); its "…": Options (the measurement's own, v5's per-measurement params, under the row: Label (text),
     Unit, Text color, Text size, Line color or Color, Line width, an orientation's and a plane's Size; each change one
     `measurement.set-options { ref, values }`, a press on the form a gesture until its release: a slider's drag one
-    step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Remove
-    (`measurement.remove`). "Options for every measurement" folds v5's two (distance unit, text color: each change one
-    `measurement.set-options`).
+    step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its points (v5's:
+    `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's two (distance
+    unit, text color: each change one `measurement.set-options`).
   - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`): its action is + Add (a plane
     through what the selection is drawn as, or with nothing selected through everything drawn: `clipping.add`), Through
     (the types the selection is drawn as, each in or out; none in: "Pick a type to cut") and Keep the selection whole

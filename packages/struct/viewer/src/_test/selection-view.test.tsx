@@ -373,7 +373,13 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(more.getAttribute('aria-haspopup')).toBe('menu');
     more.click();
     flush();
-    expect(menuRows().map((r) => r.textContent?.trim())).toEqual(['Options', 'Hide', 'Focus', 'Remove']);
+    expect(menuRows().map((r) => r.textContent?.trim())).toEqual([
+      'Options',
+      'Hide',
+      'Focus',
+      'Select its points',
+      'Remove',
+    ]);
     menuRows()[0].click();
     await settle();
     // its own options, the angle's: under its row

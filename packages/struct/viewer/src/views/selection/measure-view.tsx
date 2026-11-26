@@ -8,7 +8,7 @@
 
 // Measure and label's body (viewer › Selection › Panel, Measure and label): the points (numbered, named, dragged by
 // their grips) with the measure tool's toggle in their header; the kinds, each a row saying what it takes, a click
-// adds it; the measurements made, each its value and points, its "…" (Options, Show or Hide, Focus, Remove); the
+// adds it; the measurements made, each its value and points, its "…" (Options, Show or Hide, Focus, Select its points, Remove); the
 // options for every measurement in a fold. All state is `MeasureSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
