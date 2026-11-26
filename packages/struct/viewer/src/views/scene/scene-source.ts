@@ -88,14 +88,16 @@ export class StructureSource {
   /** v5's type: the model or an assembly (`structure.set-assembly`), else a kind of symmetry (`set-symmetry`). */
   #setType(type: Mapped) {
     const structure = this.#ref;
-    if (type.name === 'model') void this.host.run('structure.set-assembly', { structure, assembly: 'model' });
+    // the whole type, as v5's Source panel applies it: its params (dynamic bonds, merge by symmetry, bonds) with it
+    const { id: given, ...params } = (type.params ?? {}) as Record<string, unknown>;
+    if (type.name === 'model') void this.host.run('structure.set-assembly', { structure, assembly: 'model', params });
     else if (type.name === 'assembly') {
       const def = this.type?.params.type as PD.Mapped<PD.NamedParams>;
       const asm = def.map('assembly');
       const idParam = asm.type === 'group' ? (asm.params.id as PD.Any | undefined) : undefined;
       const first = idParam?.type === 'select' ? (idParam.options[0]?.[0] as string | undefined) : undefined;
-      const id = (type.params?.id as string | undefined) || first;
-      if (id) void this.host.run('structure.set-assembly', { structure, assembly: id });
+      const id = (given as string | undefined) || first;
+      if (id) void this.host.run('structure.set-assembly', { structure, assembly: id, params });
     } else void this.host.run('structure.set-symmetry', { structure, symmetry: type.name, params: type.params ?? {} });
   }
 

@@ -42,7 +42,8 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
-    'structure.set-assembly': Cmd<{ structure: Ref; assembly: string }>;
+    /** `params`: the type's own beside the id (v5's whole `type`: dynamic bonds, merge by symmetry, bonds). */
+    'structure.set-assembly': Cmd<{ structure: Ref; assembly: string; params?: object }>;
     'structure.set-model': Cmd<{ structure: Ref; model: number }>;
     'structure.set-symmetry': Cmd<{ structure: Ref; symmetry: string; params?: object }>;
     'structure.set-bonds': Cmd<{ structure: Ref; provider: string; params?: object }>;
@@ -87,19 +88,22 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     return updateCellParams(engine, ref, next);
   };
 
-  const setAssembly: StructCommand<{ structure: Ref; assembly: string }> = {
+  const setAssembly: StructCommand<{ structure: Ref; assembly: string; params?: object }> = {
     id: 'structure.set-assembly',
     needs: ['loaded-structure'],
     title: 'Set assembly',
     category: 'Structure',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ structure: PD.Text(''), assembly: PD.Text('') }),
+    params: () => ({ structure: PD.Text(''), assembly: PD.Text(''), params: optional(PD.Value<object>({})) }),
     async run(args) {
       const node = structure(args.structure);
       const model = modelOf(engine, args.structure);
+      // the type's own params beside the id (v5's Source panel applies the whole `type`): changed ones apply on the same
+      // type too, so only an equal type is unchanged
+      const own = { ...(args.params as Record<string, unknown> | undefined) };
       if (args.assembly === 'model') {
-        if (!(await setType(args.structure, 'model', {}))) return Unchanged(`'${node.label}' already shows the model`);
+        if (!(await setType(args.structure, 'model', own))) return Unchanged(`'${node.label}' already shows the model`);
         return Changed(`'${node.label}': the model`);
       }
       const assemblies = model ? (ModelSymmetry.Provider.get(model)?.assemblies ?? []) : [];
@@ -115,7 +119,8 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
       // an assembly without an id is the first one
       const current = (cellOf(engine, args.structure).transform.params as RootParams).type;
       const shown = current.name === 'assembly' ? (current.params?.id as string) || assemblies[0].id : undefined;
-      if (shown === args.assembly || !(await setType(args.structure, 'assembly', { id: args.assembly }))) {
+      const same = shown === args.assembly && !Object.keys(own).length;
+      if (same || !(await setType(args.structure, 'assembly', { ...own, id: args.assembly }))) {
         return Unchanged(`'${node.label}' already shows assembly ${args.assembly}`);
       }
       return Changed(`'${node.label}': assembly ${args.assembly}`);

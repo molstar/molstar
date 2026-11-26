@@ -64,12 +64,14 @@ async function read() {
 }
 
 const structureId = () => plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
-const typeOf = (ref: string) =>
+type Engine = { host: { engine: { state: { data: { cells: Map<string, any> } } } } };
+const typeParams = (ref: string) =>
   (
-    (
-      plugin as unknown as { host: { engine: { state: { data: { cells: Map<string, any> } } } } }
-    ).host.engine.state.data.cells.get(ref)?.transform.params as { type: { name: string } }
-  ).type.name;
+    (plugin as unknown as Engine).host.engine.state.data.cells.get(ref)?.transform.params as {
+      type: { name: string; params: Record<string, unknown> };
+    }
+  ).type;
+const typeOf = (ref: string) => typeParams(ref).name;
 
 async function inspectStructure() {
   const m = make();
@@ -114,6 +116,27 @@ describe("a structure's source (v5's Source panel)", () => {
     await read();
     expect(lastSet()).toMatchObject({ id: 'structure.set-assembly', args: { assembly: '1' } });
     expect(typeOf(structureId())).toBe('assembly');
+  });
+
+  it("the type's own params go with it, as v5's whole `type`: on the model, and changed on the same assembly", async () => {
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    source.type!.set('type', { name: 'model', params: { dynamicBonds: true } } as never);
+    await read();
+    expect(lastSet()).toMatchObject({
+      id: 'structure.set-assembly',
+      args: { assembly: 'model', params: { dynamicBonds: true } },
+    });
+    expect(typeParams(structureId())).toMatchObject({ name: 'model', params: { dynamicBonds: true } });
+    source.type!.set('type', { name: 'assembly', params: { id: '1' } } as never);
+    await read();
+    const steps = plugin.models.history.steps.value.length;
+    // the same assembly, a param changed: applied, not "unchanged"
+    source.type!.set('type', { name: 'assembly', params: { id: '1', mergeBySymmetry: true } } as never);
+    await read();
+    expect(lastSet()).toMatchObject({ args: { assembly: '1', params: { mergeBySymmetry: true } } });
+    expect(typeParams(structureId()).params).toMatchObject({ id: '1', mergeBySymmetry: true });
+    expect(plugin.models.history.steps.value).toHaveLength(steps + 1);
   });
 
   it('symmetry mates with their radius: structure.set-symmetry', async () => {

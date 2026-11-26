@@ -1250,7 +1250,9 @@ the selection's structures (`connectCurrent`).
 
 - **A switch updates the structure cell's params in place** (`structure.set-assembly`, `.set-symmetry`; `.set-model` the
   model cell's index): the structure's id stays, the engine derives what hangs from it again: components re-resolve from
-  their targets, representations and their params stay. An assembly without an id is the first one.
+  their targets, representations and their params stay. An assembly without an id is the first one. `set-assembly` and
+  `set-symmetry` take the type's own params beside it (v5's whole `type`: dynamic bonds, merge by symmetry, bonds), so a
+  changed param on the same type applies; only an equal type is unchanged.
 - A transform is the structure's conformation decorator, inserted the first time, its matrix written after; reset writes
   the identity. A removal takes the structure's plumbing up to the first ancestor holding anything else.
 
