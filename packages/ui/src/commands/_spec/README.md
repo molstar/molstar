@@ -55,8 +55,9 @@ why), `params?(ctx, values)`, `fields?`, `action?`, `reshapes?`, `presets?`, `de
   origin). Optional in the type so a command written for three arguments, and a direct call, stay valid.
 
 - **Arguments are PD params.** `formFields` (`forms/flat-fields.ts`) reads the sentence's: text, string selects,
-  booleans, numbers. Every other param that is not hidden is an option (§3.4). `CommandValues` are the sentence's flat
-  values; `CommandArgs` what a run gets (§3.5).
+  booleans, numbers, and a free value (`PD.Value`) whose field hint names a format, read as its text (a target: text or
+  a host's object, which no field holds). Every other param that is not hidden is an option (§3.4). `CommandValues` are
+  the sentence's flat values; `CommandArgs` what a run gets (§3.5).
 - **Results** (`CommandResult`: `message`, `detail`, `ops`, `undoable`, `changed`, `data`) reach the host through
   `outcomes` (`done`, `failed`, `cancelled`, `blocked` for a refused key): events, never replayed.
 

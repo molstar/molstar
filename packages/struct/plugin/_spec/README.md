@@ -427,6 +427,11 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
 - **The adapter** (`toDefinition`) makes each one ui's definition: `needs` folded into `when` (a need not composed:
   `blocked`, `struct.command.needs-missing`, `data.needs`; `page` is never composed headless), `run` through the runner;
   `definitionOf` finds the Struct\* definition again.
+- **A `target` param that is a free value** (a `TargetInput`) reads as the `target` format in the menu's sentence
+  (`fields.target`, read when first wanted), unless the command declares its own `target` field; such a command is
+  `blocked` while the scene has no root, "Nothing is loaded." (`struct.command.nothing-loaded`, EC-6), before its own
+  `when`. Why in the adapter: every area's target commands get the sentence and the greyed row at once, from the one
+  convention they already follow.
 
 ### Effects
 
@@ -772,6 +777,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.plugin.clock-paused`             | issue     | The clock draws no frames: settle does not wait for one                 | `settle` with a frame asked for on a paused clock: told once per pause                                                         |
 | `struct.command.effect`                  | issue     | "{id}" is a {effect} command but changed the document                   | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes                                |
 | `struct.command.needs-missing`           | blocked   | "{id}" needs {needs}                                                    | a need of the command is not composed (`data`: the needs)                                                                      |
+| `struct.command.nothing-loaded`          | blocked   | Nothing is loaded.                                                      | a command with a target field while the scene has no root (EC-6)                                                               |
 | `struct.history.nothing-to-undo`         | blocked   | Nothing to undo                                                         | `history.undo` with no step                                                                                                    |
 | `struct.history.nothing-to-redo`         | blocked   | Nothing to redo                                                         | `history.redo` with nothing undone                                                                                             |
 | `struct.history.not-in-history`          | not-found | That step is not in the history                                         | `history.go` to an unknown step                                                                                                |

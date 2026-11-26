@@ -21,6 +21,37 @@ export function definitionOf(def: CommandDefinition<StructCommandContext>): Stru
 }
 
 /** `def` as ui's definition; `composed(id)` says whether a feature or an extension is composed. */
+/**
+ * A param named `target` that is a free value (a `TargetInput`) reads as the `target` format unless the command says
+ * otherwise (plugin › Commands, The adapter): the sentence's field, completed and checked by the target reader.
+ */
+function targetFields(def: Omit<StructCommand, 'run'>): CommandDefinition<StructCommandContext>['fields'] {
+  if (def.fields?.target || !def.params) return def.fields;
+  let target: { type: string } | undefined;
+  try {
+    target = def.params(undefined as never, {}).target as { type: string } | undefined;
+  } catch {
+    return def.fields;
+  }
+  return target?.type === 'value' ? { ...def.fields, target: { format: 'target' } } : def.fields;
+}
+
+/**
+ * A command whose `target` the adapter reads (a `TargetInput`) cannot run while nothing is loaded (EC-6); then its own
+ * `when`. One that declares its target field itself says its own `when`.
+ */
+function nothingLoaded(
+  when: StructCommand['when'],
+  targeted: () => boolean,
+): NonNullable<CommandDefinition<StructCommandContext>['when']> {
+  const code = 'struct.command.nothing-loaded';
+  return (ctx) => {
+    const scene = (ctx.models as { scene?: { roots: { value: readonly unknown[] } } }).scene;
+    if (scene && scene.roots.value.length === 0 && targeted()) return { message: codeMessage(code), code };
+    return when ? when(ctx) : true;
+  };
+}
+
 export function toDefinition(
   def: StructCommand,
   runner: CommandRunner,
@@ -42,6 +73,9 @@ export function toDefinition(
   } = def;
   const missing = needs?.filter((n) => !composed(n)) ?? [];
   const code = 'struct.command.needs-missing';
+  // read once, when first wanted (an open, a row): building every command's params at registration costs creation
+  let fields: CommandDefinition<StructCommandContext>['fields'] | null | undefined;
+  const fieldsOf = () => (fields === undefined ? (fields = targetFields(base) ?? null) : fields) ?? undefined;
   const out: CommandDefinition<StructCommandContext> = {
     ...base,
     ...(missing.length
@@ -52,12 +86,15 @@ export function toDefinition(
             data: { needs: missing },
           }),
         }
-      : {}),
+      : base.params
+        ? { when: nothingLoaded(base.when, () => !base.fields?.target && fieldsOf()?.target?.format === 'target') }
+        : {}),
     run: runner.wrap(def),
     ...(dryRun
       ? { dryRun: (args, ctx, signal, options) => dryRun(args, ctx, signal, options as StructRunOptions) }
       : {}),
   };
+  if (base.params) Object.defineProperty(out, 'fields', { get: fieldsOf, enumerable: true });
   Source.set(out, def);
   return out;
 }

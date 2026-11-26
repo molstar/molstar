@@ -56,14 +56,19 @@ export function formFields(params: PD.Params, hints?: Readonly<Record<string, Fi
   for (const id of Object.keys(params)) {
     const param = params[id];
     if (param.isHidden) continue;
-    const field = inlineField(id, param);
-    if (!field) continue;
     const hint = hints?.[id];
+    // A free value with a format reads inline as its text (a target: text or a host's object; commands §2.2).
+    const field = param.type === 'value' && hint?.format ? textField(id, param) : inlineField(id, param);
+    if (!field) continue;
     if (hint?.before) field.before = hint.before;
     if (hint?.format) field.format = hint.format;
     fields.push(field);
   }
   return fields;
+}
+
+function textField(id: string, param: PD.Any): FormFieldView {
+  return { id, label: param.label || camelCaseToWords(id), required: !param.isOptional, kind: 'text' };
 }
 
 function inlineField(id: string, param: PD.Any): FormFieldView | undefined {

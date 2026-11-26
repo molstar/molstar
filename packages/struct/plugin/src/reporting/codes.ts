@@ -169,6 +169,11 @@ export const CommandCodes = {
     message: '"{id}" needs {needs}',
     when: 'a need of the command is not composed (`data`: the needs)',
   },
+  'struct.command.nothing-loaded': {
+    class: 'blocked',
+    message: 'Nothing is loaded.',
+    when: 'a command with a target field while the scene has no root (EC-6)',
+  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** Undo and redo (plugin › History). */
