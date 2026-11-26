@@ -101,6 +101,26 @@ describe('dropTarget', () => {
     expect(t.dropped).toHaveLength(1);
   });
 
+  it('the innermost target takes a drop, an outer one around it does not take it again', () => {
+    const outer = document.createElement('div');
+    const inner = document.createElement('div');
+    outer.append(inner);
+    document.body.append(outer);
+    const seen: string[] = [];
+    const stop = createRoot((dispose) => {
+      dropTarget(outer, { onDrop: () => seen.push('outer') });
+      dropTarget(inner, { onDrop: () => seen.push('inner') });
+      return dispose;
+    });
+    const file = new File(['x'], 'a.cif');
+    inner.dispatchEvent(drag('drop', ['Files'], [file]));
+    expect(seen).toEqual(['inner']);
+    outer.dispatchEvent(drag('drop', ['Files'], [file]));
+    expect(seen).toEqual(['inner', 'outer']);
+    stop();
+    outer.remove();
+  });
+
   it('dragHasFiles reads the types', () => {
     expect(dragHasFiles(drag('dragover'))).toBe(true);
     expect(dragHasFiles(drag('dragover', ['text/uri-list']))).toBe(false);

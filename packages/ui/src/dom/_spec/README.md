@@ -148,8 +148,9 @@ its sections (`dom §2.2`). The code is the truth for how.
   scope's life. Only a drag carrying files counts (`dragHasFiles`, which makes no array: it runs on every drag-over);
   the element carries `data-dragging` while one is over it or what it holds (entered and left counted); the cursor says
   copy; a drop calls `onDrop` once with every file and prevents its default, so the shell's whole-area drop leaves it
-  alone, and does not stop it, so the shell clears its overlay. Why: the files are one gesture, and a well that is a
-  drop target must not leave the overlay on. A drag over allocates nothing (`drop-target.quick.ts`).
+  alone, and does not stop it, so the shell clears its overlay; a drop already taken by a target inside it (default
+  prevented) is left to that one. Why: the files are one gesture, and a well that is a drop target must not leave the
+  overlay on. A drag over allocates nothing (`drop-target.quick.ts`).
 
 ## 7. Elements, views, focus
 

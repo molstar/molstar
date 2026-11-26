@@ -28,7 +28,8 @@ export interface DropTargetOptions {
 /**
  * Makes `el` take dropped files while the current scope lives; returns a function that stops it sooner. While a drag
  * with files is over it (or over what it holds), `el` carries `data-dragging`; the cursor says copy. The drop's default
- * is prevented, so the shell's whole-area drop leaves it alone (it still clears its overlay: the event bubbles on).
+ * is prevented, so the shell's whole-area drop leaves it alone (it still clears its overlay: the event bubbles on), and
+ * so does a target around it: the innermost takes the files.
  */
 export function dropTarget(el: HTMLElement, options: DropTargetOptions): () => void {
   let depth = 0;
@@ -57,6 +58,8 @@ export function dropTarget(el: HTMLElement, options: DropTargetOptions): () => v
       if (!dragHasFiles(e)) return;
       depth = 0;
       set(false);
+      // a target inside this one took it already (its default is prevented): once
+      if (e.defaultPrevented) return;
       e.preventDefault();
       const files = [...(e.dataTransfer?.files ?? [])];
       if (files.length) options.onDrop(files);

@@ -1,0 +1,122 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Home as a rail tab (viewer › Home): the session line while something is loaded, one well per load action of the
+// composition (its form through `ParamsForm`, its one action in the well's footer), the extensions' import sections,
+// and a footer to the command menu. All state is `HomeModel`'s; this only draws it.
+
+import { derive } from '@molstar/core/reactive';
+import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
+import { Button } from '@molstar/ui/components/button/button';
+import { Keys } from '@molstar/ui/components/command-menu/footer';
+import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
+import { Icon } from '@molstar/ui/components/icon/icon';
+import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { domView, dropTarget, For, onCleanup, Show } from '@molstar/ui/dom';
+import { findView } from '@molstar/ui/shell/layout';
+import { SectionList } from '@molstar/ui/shell/section-list';
+import { ViewFooter, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import type { StructViewContext } from '../../spec.js';
+import { type HomeModel, type HomeWell, HomeModel as Model } from './home-model.js';
+
+/** Home's own place in the rail (the spec's `layout.start` names the same part). */
+export const HomeId = 'core.tab.home';
+
+/** One load action as a well: its title with its description muted, its form, its action. Open files takes drops. */
+function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean }) {
+  const { model, well } = props;
+  const form = well.form;
+  const el = (
+    <Expandable
+      title={well.action.title}
+      trailing={<span class="msui-muted">{well.action.description}</span>}
+      open={well.open}
+      footer={
+        well.label ? () => <ActionFooter label={well.label} busy={well.busy} onApply={() => void well.run()} /> : undefined
+      }
+    >
+      {() => <ViewStack>{form ? <ParamsForm form={form} /> : null}</ViewStack>}
+    </Expandable>
+  ) as HTMLElement;
+  // Open files: a drop on the well opens the files (one step for all of them)
+  if (well.files) dropTarget(el, { onDrop: (files) => void model.openFiles(files) });
+  el.setAttribute('data-well', well.action.command);
+  // an empty viewer: the first well's field has the focus, so opening an entry is two steps
+  if (well.open)
+    queueMicrotask(() => {
+      if (props.focus()) el.querySelector<HTMLElement>('input:not([type="file"]), textarea')?.focus({ preventScroll: true });
+    });
+  return el;
+}
+
+/** Whether Home is the view the person is looking at: the active tab of its group, not folded. */
+function shows(ctx: StructViewContext): boolean {
+  const found = findView(ctx.shell.layout.value, ctx.ref);
+  return !!found && found.group.active === ctx.ref && !found.group.collapsed;
+}
+
+/** The default Home (a `rail-tab` part's view). */
+export const HomeView = domView<StructViewContext>(({ ctx }) => {
+  const model = new Model({
+    plugin: ctx.plugin,
+    shows: () => shows(ctx),
+    openScene: () => void ctx.viewer.run('view.open', { view: 'scene' }),
+  });
+  onCleanup(() => model.dispose());
+  const commands = derive(ctx.shell.railItems, (items) => items.find((i) => i.id === 'core.rail.commands'));
+  const empty = () => ctx.plugin.models.scene.roots.value.length === 0 && shows(ctx);
+  return (
+    <>
+      <ViewStack gap="sections">
+        <Show when={model.session}>
+          {(session) => (
+            <div class="msui-list" data-home-session="">
+              <ViewRow
+                icon="box"
+                label={session.text}
+                trailing={
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    title="Remove everything loaded (Undo brings it back)"
+                    onClick={() => void model.clear()}
+                  >
+                    Clear
+                  </Button>
+                }
+              />
+            </div>
+          )}
+        </Show>
+        <ExpandableList>
+          <For each={model.wells} by={(w) => w.id}>
+            {(well) => <Well model={model} well={well} focus={empty} />}
+          </For>
+        </ExpandableList>
+        <SectionList shell={ctx.shell} slot="home-import" ctx={ctx} collapsed />
+      </ViewStack>
+      <Show when={commands}>
+        {(item) => (
+          <ViewFooter>
+            <ViewToolbar label="Commands">
+              <Button
+                variant="ghost"
+                icon={<Icon name="command" />}
+                title="Open the command menu"
+                onClick={(e: MouseEvent) => item.run?.(e.currentTarget as Element)}
+              >
+                Search every command
+              </Button>
+              <Keys keys={{ key: 'k', mod: true }} />
+            </ViewToolbar>
+          </ViewFooter>
+        )}
+      </Show>
+    </>
+  );
+});
