@@ -15,6 +15,14 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   `data.load-entry` has no variant or encoding. Kind: missing design (fidelity). Owner: FIDELITY. Done when: every v5
   load action's params reachable from Home and the plugin's commands, field by field, with tests.
 
+- **The inspector's header scrolls away with its body** (the author, 2026-11-26, screenshots of Scene's inspector:
+  "the header should stay in place. again a 'common' rule"). Kind: look. Owner: FIDELITY. Done when: `@molstar/ui`
+  gives a header-and-scrolling-body pattern (the header pinned, the body scrolling under it) used by panels, sections
+  and the inspector; a test of its structure; looked at in the pane.
+- **A Uniform color's swatch draws empty** (the orchestrator, from the author's same screenshot: Color "Uniform",
+  value 204, 204, 204, the picked swatch dark and empty). Kind: bug. Owner: FIDELITY. Done when: the quick section's
+  swatch for a uniform theme shows its value, with a test.
+
 ## Fixed
 
 FIX stage A (`28f25d29f`):
