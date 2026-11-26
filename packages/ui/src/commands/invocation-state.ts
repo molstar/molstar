@@ -27,6 +27,8 @@ export interface InvocationError {
   field?: string;
   message: string;
   hint?: string;
+  /** `not-found`: the text reads but names nothing there is (a format's `notFound`); else it is invalid or failed. */
+  kind?: 'not-found';
 }
 
 export interface InvocationState {
@@ -43,6 +45,8 @@ export interface InvocationState {
   values: CommandValues;
   /** The options set (form-only and hidden params): what a run gets over their defaults. */
   optionValues: Readonly<Record<string, unknown>>;
+  /** The formats' second controls picked, by field (commands §2.2). */
+  controls: Readonly<Record<string, string>>;
   /** The field being typed into. */
   field?: string;
   /** What is typed into it (not yet a value). */

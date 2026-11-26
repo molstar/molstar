@@ -8,6 +8,7 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 | ---------------------- | ------------------------------------------------------------------------------------------- |
 | `types.ts`             | `CommandDefinition`, groups, presets, results and outcomes, the ports (formats, preview, …) |
 | `registry.ts`          | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
+| `lazy-runs.ts`         | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
 | `query.ts`, `match.ts` | what typed text matches (§4.3), fuzzy scoring                                               |
 | `manager.ts`           | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
 | `run-queue.ts`         | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
@@ -36,9 +37,9 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 
 ## 2. Definition
 
-`CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `group?`, `alias?`, `shortcut?`, `scope?`,
-`when?(ctx): true | string | CommandRefusal` (a reason greys it and says why), `params?(ctx, values)`, `fields?`,
-`action?`, `reshapes?`, `presets?`, `defaults?`, `preview?`, `count?`,
+`CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
+`group?`, `alias?`, `shortcut?`, `scope?`, `when?(ctx): true | string | CommandRefusal` (a reason greys it and says
+why), `params?(ctx, values)`, `fields?`, `action?`, `reshapes?`, `presets?`, `defaults?`, `preview?`, `count?`,
 `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4), `dryRun?(args, ctx, signal, options?)`
 (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
@@ -54,8 +55,9 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
   origin). Optional in the type so a command written for three arguments, and a direct call, stay valid.
 
 - **Arguments are PD params.** `formFields` (`forms/flat-fields.ts`) reads the sentence's: text, string selects,
-  booleans, numbers. Every other param that is not hidden is an option (§3.4). `CommandValues` are the sentence's flat
-  values; `CommandArgs` what a run gets (§3.5).
+  booleans, numbers, and a free value (`PD.Value`) whose field hint names a format, read as its text (a target: text or
+  a host's object, which no field holds). Every other param that is not hidden is an option (§3.4). `CommandValues` are
+  the sentence's flat values; `CommandArgs` what a run gets (§3.5).
 - **Results** (`CommandResult`: `message`, `detail`, `ops`, `undoable`, `changed`, `data`) reach the host through
   `outcomes` (`done`, `failed`, `cancelled`, `blocked` for a refused key): events, never replayed.
 
@@ -72,6 +74,18 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 - **Formats** are looked up through the `CommandFormats` port: `hint(ctx)`, `check(text, ctx)` (`{ ok, value }` or a
   message, `unreadable` for words), `complete(text, ctx)` (a completion with `fill` fills the text for editing). Why a
   port: what a "selection" or a "color" reads as is the app's.
+- **`invalid` or `not-found`**: a refusal with `notFound` read the text but it names nothing there is (a chain the
+  structure lacks); without it the text is not the format's. The sentence shows the first as a warning, the second as an
+  error (§5.3); a host's run is `not-found` or `invalid` on the field (§4.6). Why: "fix what you typed" and "that is not
+  there" are different answers, for a person and a program.
+- **A long explanation**: a completion's `explanation` (a query read back, lines kept) is drawn whole under the choices
+  while it is highlighted; `detail` stays one line.
+- **A second control** (`control(text, ctx)`: `FormatControl`, `label`, `options`, `default`): a few named values beside
+  the field while they apply to its text (a query's language while the text reads as a query). The value picked is the
+  invocation's, per field (`state.controls`; `invocation.control`, `setControl`), and every call into the format gets it
+  as its last argument (`withControl`): the choices, Enter and the run's last check read the field by it. What the run
+  gets is what `check` made of the text with it. Why per field in the invocation: the format is shared by every command
+  and field; the pick belongs to this sentence.
 - **Every call into a format is guarded**: `check` through `checkFormat` (`format.ts`), which reads a throw as text the
   format does not take, its message the error; `complete` and `hint` as nothing. Why: a format is the app's code, and
   every reader (typing, the tail, Enter, the run's last check) must leave the invocation editable; a throw out of the
@@ -158,7 +172,11 @@ active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message,
 - `confirm()`: refused with `blocked` or a missing field (the active field goes there); then `when`, the formats and
   `check(args)` are asked again; then `run(args, ctx, signal)`. Done closes it (through the manager) and clears the
   preview; a failure stays open with the error; `cancel()` aborts the signal, and a run that settles aborted reports
-  `cancelled` (one that lands anyway is `done`: its effect is there).
+  `cancelled` (one that lands anyway is `done`: its effect is there). A failure's error is its message, and the thrown
+  error's `hint` and `field` when it has them (a coded error's): the field, one of the sentence's, becomes the active
+  one, so the caret is where the problem is (`runError`). The last check reads each field's text as typed (with its
+  control), not the value a format rewrote it into; a host's run checks the value it gives, so a format's value must
+  read back as itself (its output is text it accepts).
 - `args()` = the params' defaults, the sentence's values, the options set (`argsFor`). Optional fields left empty are
   absent.
 - **The assistant** (`CommandAssistant`, with `assist` on the command): words a field cannot read set `canAssist`; Tab
@@ -201,6 +219,21 @@ holds `want()` while shown and derives with `registered`). One make's swaps, eve
 settles in that change. `make` returning `undefined` keeps what was made; one that throws is logged, and the next change
 tries again. An unbound key makes nothing (`handleKey` runs at every keystroke).
 
+#### 4.2.1 Lazy runs
+
+`lazyRuns(stubs, load, make, { alive?, error? })` (`lazy-runs.ts`): a command whole but its `run` (the stub: id, title,
+params, `when`, `check`, a host's own fields: the one definition, listed, keyed and checked before anything loads), and
+a chunk that gives the runs by id. Generic over the definition (`CommandDefinition` or a host's own with a `run`).
+
+- **The first run loads** `load()` and keeps it; runs at once share one load; a failed load is not kept, so the next run
+  loads again. `make(chunk)` gives the runs once.
+- **Failures are errors with a code**, so a run's outcome carries it (§4.6): `load-failed` (each waiting run's error
+  naming its own id), `make-failed` (`make` threw; tried again next run), `missing-run` (an id the chunk lacks: never a
+  `TypeError`), `disposed` (`alive()` false when the load settled: nothing is made over a gone owner). The default
+  error's code is `commands.lazy.<failure>`; a host passes `error(failure, { id, cause })` for its own codes.
+- Why in ui: any app's rarely run commands cost the bundle their definitions only, and a stub never disagrees with its
+  code. Not §4.2's lazy commands: those are lists made from data; these are code loaded once.
+
 ### 4.3 Query
 
 `query(text)`: `recent` (empty text), `matches` (fuzzy subsequence over the title, aliases a little lower; equal whole
@@ -240,8 +273,10 @@ by id narrows it.
 - **It checks what the menu checks**, in this order: the args against the params (`checkArgs`: an unknown key, a
   select's value not among its options, a number out of its range or not a number, a boolean or text of another type,
   inside groups too) is `invalid` with `field` and `allowed` (the keys, the options, `"min–max"`; EC-246); then `when`
-  is `blocked`; then each field's format and `check` are `invalid` (a refusal's object as `detail`, §2). A command
-  without params takes its `defaults` and its groups' shared values under the given args, unchecked (it has no schema).
+  is `blocked`; then each field's format and `check` are `invalid` (a refusal's object as `detail`, §2), a format's
+  `notFound` refusal `not-found` on its field (§2.2); a run that throws is `failed` with the error's `code` and `data`
+  as `detail`, and its `hint` and `field` when it has them. A command without params takes its `defaults` and its
+  groups' shared values under the given args, unchecked (it has no schema).
 - **Args are completed** as the menu's are: the params' defaults, the groups' shared values the params name, then the
   given args, merged by the params (`mergeArgs`): a group's object into its default, a value left `undefined` skipped,
   so a default is never lost; a `mapped` value's `name` (else the default's) and its `params` merged over that name's
@@ -328,14 +363,22 @@ Every run (the menu's invocation, a command without params, a key, a host's `run
 
 `components/command-menu` (`CommandMenu`; files: `command-menu.tsx` the shell, `list.tsx` + `rows.tsx` the list,
 `sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `types.ts` the
-props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `prefixes?`, `assistant?`, `help?`, `direct?`,
-`forms?`, `fieldViews?`. `CommandButton` is in `components/button/command-button.tsx` (§7's rules, as a button).
+props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`, `anchor?`, `prefixes?`, `assistant?`,
+`help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`. `CommandButton` is in `components/button/command-button.tsx`
+(§7's rules, as a button).
 
 ### 5.1 The shell and the list
 
 - **A modal dialog over its positioned container** (a scrim fills it; what is behind stays visible for previews). Tab
-  stays inside; closing gives the focus back to what opened it. A `done` outcome closes it. Open, it holds `want()`
-  (§4.2). Why a container, not the viewport: a host places it over the part of the app it commands.
+  stays inside; closing gives the focus back to what opened it. The `done` outcome of its sentence's run closes it (not
+  another command's: a key's, a host's, the run that opened it). Open, it holds `want()` (§4.2). Why a container, not
+  the viewport: a host places it over the part of the app it commands.
+- **Placement**: `centred` (the default) wherever it was opened from, on its container, or with `within` on that
+  element's rect (a stage; `centreOn`, `placeWhenLaid`, `place.ts`: after layout, never from a zero rect, again as the
+  scrim resizes; 560 wide less 16 px gutters, 12 % down; its whole width below `narrowBelow`); `anchored` under `anchor`
+  (its button), kept inside the container and locked to `group` (⌫ does not go up past it). Why centred by default: a
+  menu anchored to its button ends up too small. Which groups exist is the host's (a host shows a group only past a
+  minimum of commands).
 - **One input, a combobox that keeps the focus**: rows are `option`s in a `listbox`, captions `presentation`; the input
   names the highlighted one (`aria-activedescendant`). A polite status says what a search found once typing pauses.
 - **Browsing** (empty): Recent, the top-level groups (Browse), then the ungrouped commands under their categories'
@@ -344,9 +387,11 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `prefixes?`
   **Searching**: a direct alias first, then matching groups, then commands at any depth, the matched letters marked.
 - **Rows** are 24px list rows (styles §4–5): the 12px icon in the slot at the inset (the head's 16px icon above it), the
   title (a UI label, never cut), the meta (a path, a reason, a count: variable, it fades), the key as caps (`kbd` per
-  key in a `kbd`). Picking a blocked row says why above the list. Rows are made again when the context changes, so a
-  row's reason it cannot run follows the app while the menu is open; rows that stay the same keep their objects (and
-  their nodes), and the same rows are the same list.
+  key in a `kbd`). A command's or a preset's `thumbnail` (a painted preset) takes the icon's slot at the slot's size, so
+  rows stay one height; its `description` is the meta when the row has no reason or path, and its tooltip and accessible
+  description (a preset's over its command's). Picking a blocked row says why above the list. Rows are made again when
+  the context changes, so a row's reason it cannot run follows the app while the menu is open; rows that stay the same
+  keep their objects (and their nodes), and the same rows are the same list.
 - **The highlighted row** goes to `manager.browse` (§4.5): its count replaces its meta. A group's shared argument shows
   as toggles under the head.
 - **A screenful at a time**: rows render 24 at first, more as the list scrolls or the highlight passes them; a spacer
@@ -368,8 +413,8 @@ the footer says which.
 ### 5.3 The sentence is the editor
 
 - **The head is the sentence**: the command's icon in the slot, its title on the rows' text column, the fields as tokens
-  a row tall, then ⌥↵ "Open in …" (with a `view`) and the run button (`action`, ↵). Why one row: a field is edited where
-  it reads, not in an input away from it.
+  a row tall, then ⌥↵ "Open in …" (the host's `openIn(command)`, else the command's `view`) and the run button
+  (`action`, ↵). Why one row: a field is edited where it reads, not in an input away from it.
 - **The caret is in the active field's token**: the one input moves into it (keeping the focus), sized to its text by a
   hidden copy. Not active, a token is a button (named `label: value`): its value; required and empty, its name dashed
   and italic, muted; optional and empty, its default, muted. Active, the input's placeholder is what the token reads as
@@ -377,9 +422,11 @@ the footer says which.
 - **Moving**: a click on a token, Tab / Shift+Tab (§3.2's `tab`), ← / → at the text's edge (not past the first or last
   field), ⌫ on an empty input (`back`: clear, then the field before, then the list). Esc: the list (or close, direct).
 - **The list is the active field's choices, always** (`invocation.choices`): the current one checked in the slot and in
-  the accent; ↑↓ move, ↵ or a click takes (and moves on). One line above it: the field's error (an alert, with its
-  hint), else the assistant's state or note, else the format's hint. A slider's range is a row above the list (dragging
-  sets the value and keeps the field). A press in the list keeps the focus in the input.
+  the accent; ↑↓ move, ↵ or a click takes (and moves on). One line above it: the field's error (an alert, with its hint;
+  a `not-found` one in the warning tone), else the assistant's state or note, else the format's hint; under it the
+  format's second control while it applies (a `Segmented`; a press keeps the focus in the input). Under the list, the
+  highlighted choice's `explanation`, wrapped. A slider's range is a row above the list (dragging sets the value and
+  keeps the field). A press in the list keeps the focus in the input.
 - **The Options fold** holds the params the sentence does not (`state.formOnly`), closed by default; its head says how
   many, or what differs from the defaults (`options.changed`). Open, a `ParamsForm` whose edits go to `set` (so the run,
   the preview and `check` see them); made again only when the command reshapes, and told of values set elsewhere.

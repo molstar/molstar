@@ -118,4 +118,6 @@ export interface TargetReader {
   /** The composed keywords and languages. */
   readonly keywords: readonly TargetKeyword[];
   readonly languages: readonly QueryLanguageEntry[];
+  /** The language of query text that names none (`<language>: <query>` names one). */
+  readonly defaultLanguage: QueryLanguage;
 }

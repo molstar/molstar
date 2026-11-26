@@ -200,6 +200,7 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const add: StructCommand<{ target: TargetInput; label?: string; structures?: readonly Ref[] }, { ref: Ref }> = {
     id: 'component.add',
+    needs: ['loaded-structure'],
     title: 'Add component',
     category: 'Component',
     effect: 'commit',
@@ -222,6 +223,7 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const modify: StructCommand<{ ref: Ref; by: 'union' | 'subtract' | 'intersect'; target?: TargetInput }> = {
     id: 'component.modify',
+    needs: ['loaded-structure'],
     title: 'Modify component',
     category: 'Component',
     effect: 'commit',
@@ -259,6 +261,7 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const rename: StructCommand<{ ref: Ref; label: string }> = {
     id: 'component.rename',
+    needs: ['loaded-structure'],
     title: 'Rename component',
     category: 'Component',
     effect: 'commit',
@@ -275,6 +278,7 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const setVisibility: StructCommand<{ ref: Ref; visible: boolean }> = {
     id: 'component.set-visibility',
+    needs: ['loaded-structure'],
     title: 'Set component visibility',
     category: 'Component',
     effect: ctx.config.scene.visibilityUndoable ? 'commit' : 'view',
@@ -290,6 +294,7 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const remove: StructCommand<{ ref: Ref }> = {
     id: 'component.remove',
+    needs: ['loaded-structure'],
     title: 'Remove component',
     category: 'Component',
     effect: 'commit',
@@ -346,6 +351,7 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const contentsSetVisibility: StructCommand<{ structure: Ref; target: TargetInput; visible: boolean }> = {
     id: 'contents.set-visibility',
+    needs: ['loaded-structure'],
     title: 'Set contents visibility',
     category: 'Contents',
     effect: 'commit',

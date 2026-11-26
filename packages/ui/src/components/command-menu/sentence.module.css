@@ -178,6 +178,29 @@
   &[data-tone="error"] {
     color: var(--msui-danger);
   }
+
+  /* Read, but names nothing (`not-found`): a warning, not an error in what was typed. */
+  &[data-tone="warning"] {
+    color: var(--msui-warning);
+  }
+}
+
+/* A format's second control (a query's language), on the text column under the line. */
+.control {
+  flex: none;
+  padding: var(--msui-space-1) var(--msui-inset) 0
+    calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
+}
+
+/* The highlighted choice's explanation: wrapped, as long as it is, under the list. */
+.explanation {
+  flex: none;
+  margin: 0;
+  padding: var(--msui-space-1) var(--msui-inset);
+  padding-inline-start: calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
+  border-top: 1px solid var(--msui-line);
+  color: var(--msui-text-muted);
+  white-space: pre-line;
 }
 
 .lineHint {

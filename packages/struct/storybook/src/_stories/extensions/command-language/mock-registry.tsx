@@ -6,8 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Commands mock's stand-in registry: Struct*-named commands (commands.md, "The commands by area") over the fake
-// plugin. Every definition's `run` goes through `plugin.commands.run(id, args)`; a typed failure is thrown as the
+// The command language story's stand-in registry (kept from the retired Commands mock, the command menu now the
+// viewer's: `Viewer/Command menu`): Struct*-named commands over the fake plugin. Every definition's `run` goes through `plugin.commands.run(id, args)`; a typed failure is thrown as the
 // message the menu keeps open. The own forms (Show as's tiles, Color by's painted themes) are `CommandFormView`s.
 
 import { derive, State } from '@molstar/core/reactive';

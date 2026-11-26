@@ -20,6 +20,39 @@ export function definitionOf(def: CommandDefinition<StructCommandContext>): Stru
   return Source.get(def);
 }
 
+/**
+ * A param named `target` that is a free value (a `TargetInput`) reads as the `target` format unless the command says
+ * otherwise (plugin › Commands, The adapter): the sentence's field, completed and checked by the target reader.
+ */
+function targetFields(def: Omit<StructCommand, 'run'>): CommandDefinition<StructCommandContext>['fields'] {
+  if (def.fields?.target || !def.params) return def.fields;
+  let target: { type: string } | undefined;
+  try {
+    target = def.params(undefined as never, {}).target as { type: string } | undefined;
+  } catch {
+    return def.fields;
+  }
+  return target?.type === 'value' ? { ...def.fields, target: { format: 'target' } } : def.fields;
+}
+
+/** The need of a command that acts on a loaded structure (plugin › Commands, The adapter): read at run time. */
+export const LoadedStructure = 'loaded-structure';
+
+/**
+ * A command that needs a loaded structure (`needs: ['loaded-structure']`) cannot run while none is (EC-6): "Nothing is
+ * loaded.", or "No structure is loaded." beside a volume; then its own `when`.
+ */
+function structureLoaded(when: StructCommand['when']): NonNullable<CommandDefinition<StructCommandContext>['when']> {
+  const code = 'struct.command.nothing-loaded';
+  return (ctx) => {
+    const scene = (ctx.models as { scene?: { roots: { value: readonly { kind: string }[] } } }).scene;
+    const roots = scene?.roots.value;
+    if (roots && !roots.some((n) => n.kind === 'structure'))
+      return { message: roots.length ? 'No structure is loaded.' : codeMessage(code), code };
+    return when ? when(ctx) : true;
+  };
+}
+
 /** `def` as ui's definition; `composed(id)` says whether a feature or an extension is composed. */
 export function toDefinition(
   def: StructCommand,
@@ -40,8 +73,11 @@ export function toDefinition(
     replacesData: _replacesData,
     ...base
   } = def;
-  const missing = needs?.filter((n) => !composed(n)) ?? [];
+  const missing = needs?.filter((n) => n !== LoadedStructure && !composed(n)) ?? [];
   const code = 'struct.command.needs-missing';
+  // read once, when first wanted (an open, a row): building every command's params at registration costs creation
+  let fields: CommandDefinition<StructCommandContext>['fields'] | null | undefined;
+  const fieldsOf = () => (fields === undefined ? (fields = targetFields(base) ?? null) : fields) ?? undefined;
   const out: CommandDefinition<StructCommandContext> = {
     ...base,
     ...(missing.length
@@ -52,12 +88,15 @@ export function toDefinition(
             data: { needs: missing },
           }),
         }
-      : {}),
+      : needs?.includes(LoadedStructure)
+        ? { when: structureLoaded(base.when) }
+        : {}),
     run: runner.wrap(def),
     ...(dryRun
       ? { dryRun: (args, ctx, signal, options) => dryRun(args, ctx, signal, options as StructRunOptions) }
       : {}),
   };
+  if (base.params) Object.defineProperty(out, 'fields', { get: fieldsOf, enumerable: true });
   Source.set(out, def);
   return out;
 }

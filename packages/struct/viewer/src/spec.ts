@@ -16,6 +16,8 @@ import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { PlaybackOptions } from './playback.js';
+import { DefaultMenuForms } from './views/menu/forms.js';
+import type { StructViewerMenuSpec } from './views/menu/menu-model.js';
 import type { StructViewer } from './viewer.js';
 import { DefaultParts } from './views.js';
 
@@ -143,6 +145,8 @@ export interface StructViewerSpec {
   /** By part id: `null` removes it, an object patches its fields. */
   readonly overrides?: Readonly<Record<string, null | object>>;
   readonly playback?: PlaybackOptions;
+  /** The command menu (viewer › Command menu): the group minimum, the placement, where commands live, own forms. */
+  readonly menu?: StructViewerMenuSpec;
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
   readonly stagePane?: {
     readonly open?: 'panel' | 'floating';
@@ -175,6 +179,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     cards: ['core.card.export', 'core.card.canvas', '...'],
     toolbar: ['...'],
     playback: { place: 'auto' },
+    menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
   };
 }

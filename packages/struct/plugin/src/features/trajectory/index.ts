@@ -205,6 +205,7 @@ export function trajectoryCommands(ctx: StructFeatureContext, playback: Trajecto
   const setFrame: StructCommand<{ structure?: Ref; frame: number }> = {
     ...view,
     id: 'trajectory.set-frame',
+    needs: ['loaded-structure'],
     title: 'Set frame',
     // it rebuilds the frame's data: one transaction, the redo list dropped (plugin › Commands › Effects)
     replacesData: true,
@@ -229,6 +230,7 @@ export function trajectoryCommands(ctx: StructFeatureContext, playback: Trajecto
   const play: StructCommand<{ structure?: Ref }> = {
     ...view,
     id: 'trajectory.play',
+    needs: ['loaded-structure'],
     title: 'Play frames',
     params: () => ({ structure: optional(PD.Text('')) }),
     async run(args) {
@@ -258,6 +260,7 @@ export function trajectoryCommands(ctx: StructFeatureContext, playback: Trajecto
   const setOptions: StructCommand<{ mode?: PlaybackMode; secondsPerPass?: number }> = {
     ...view,
     id: 'trajectory.set-options',
+    needs: ['loaded-structure'],
     title: 'Playback options',
     params: () => ({
       mode: optional(PD.Select<PlaybackMode>('loop', PD.arrayToOptions(['loop', 'palindrome', 'once'] as const))),
@@ -288,6 +291,7 @@ export function trajectoryCommands(ctx: StructFeatureContext, playback: Trajecto
 
   const setPeriodic: StructCommand<{ structure: Ref; on: boolean; periodic?: Periodic }> = {
     id: 'trajectory.set-periodic',
+    needs: ['loaded-structure'],
     title: 'Periodic box',
     category: 'Trajectory',
     effect: 'commit',

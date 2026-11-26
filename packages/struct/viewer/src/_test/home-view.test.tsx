@@ -177,16 +177,16 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
   });
 
   it('the footer opens the command menu (its rail item), and is not there without one', async () => {
-    await open();
+    const spec = DefaultStructViewerSpec();
+    await open({ ...spec, overrides: { 'core.rail.commands': null } });
     expect(button(home(), 'Search every command')).toBeUndefined();
-    let opened = 0;
-    m.viewer.shell.registerRailItems([
-      { id: 'core.rail.commands', icon: 'command', title: 'Commands', run: () => void opened++ },
-    ]);
-    await microtasks();
+    await m.close();
+    await open();
     button(home(), 'Search every command').click();
-    expect(opened).toBe(1);
+    await microtasks();
+    expect(m.viewer.menu.opened.value).toBeTruthy();
     expect(home().textContent).toMatch(/[⌘K]|Ctrl/);
+    m.viewer.menu.close();
   });
 
   it('narrow: the shell is a sheet and Home keeps its wells, the first open', async () => {

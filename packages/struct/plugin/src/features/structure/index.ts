@@ -80,6 +80,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const setAssembly: StructCommand<{ structure: Ref; assembly: string }> = {
     id: 'structure.set-assembly',
+    needs: ['loaded-structure'],
     title: 'Set assembly',
     category: 'Structure',
     effect: 'commit',
@@ -114,6 +115,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const setModel: StructCommand<{ structure: Ref; model: number }> = {
     id: 'structure.set-model',
+    needs: ['loaded-structure'],
     title: 'Set model',
     category: 'Structure',
     effect: 'commit',
@@ -142,6 +144,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const setSymmetry: StructCommand<{ structure: Ref; symmetry: string; params?: object }> = {
     id: 'structure.set-symmetry',
+    needs: ['loaded-structure'],
     title: 'Set symmetry',
     category: 'Structure',
     effect: 'commit',
@@ -169,6 +172,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const transform: StructCommand<{ structure: Ref; matrix: Mat4 }> = {
     id: 'structure.transform',
+    needs: ['loaded-structure'],
     title: 'Transform structure',
     category: 'Structure',
     effect: 'commit',
@@ -185,6 +189,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const resetTransform: StructCommand<{ structure: Ref }> = {
     id: 'structure.reset-transform',
+    needs: ['loaded-structure'],
     title: 'Reset transform',
     category: 'Structure',
     effect: 'commit',
@@ -200,6 +205,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const remove: StructCommand<{ structure: Ref }> = {
     id: 'structure.remove',
+    needs: ['loaded-structure'],
     title: 'Remove structure',
     category: 'Structure',
     effect: 'commit',
@@ -214,6 +220,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const computeProperties: StructCommand<{ structure: Ref; properties: readonly string[] }> = {
     id: 'structure.compute-properties',
+    needs: ['loaded-structure'],
     title: 'Compute properties',
     category: 'Structure',
     effect: 'commit',
@@ -236,6 +243,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const setBonds: StructCommand<{ structure: Ref; provider: string; params?: object }> = {
     id: 'structure.set-bonds',
+    needs: ['loaded-structure'],
     title: 'Set bonds',
     category: 'Structure',
     effect: 'commit',
@@ -272,6 +280,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const showUnitCell: StructCommand<{ structure: Ref; visible: boolean }> = {
     id: 'structure.show-unit-cell',
+    needs: ['loaded-structure'],
     title: 'Show unit cell',
     category: 'Structure',
     effect: 'commit',

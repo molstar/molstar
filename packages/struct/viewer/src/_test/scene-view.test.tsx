@@ -14,6 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { render } from '@molstar/ui/dom';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { whereItLives } from '../views/scene/scene-view.js';
 import { crowdedCif, defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -143,7 +144,8 @@ describe('Scene', () => {
       (b) => b.getAttribute('aria-label') === 'Spacefill' || b.title === 'Spacefill',
     )!;
     await click(spacefill);
-    expect(ran.at(-1)).toMatchObject({
+    // the last edit's run (the kept layout's own write, a timer after a shell change, may land after it)
+    expect(ran.filter((x) => x.id !== 'settings.set').at(-1)).toMatchObject({
       id: 'representation.update',
       args: { ref: repr.id, path: 'type', value: { name: 'spacefill' } },
     });
@@ -198,12 +200,19 @@ describe('Scene', () => {
     expect(button(scene(), 'Preset')).toBeDefined();
   });
 
-  it('Preset and Styles open the command menu at their group (view.open with the group)', async () => {
+  it('Preset and Styles open the command menu at their group (view.open-commands)', async () => {
+    // the menu's view is a chunk loaded at the first open
+    await loadCommandMenu();
     await open();
     await click(button(scene(), 'Preset'));
-    expect(ran.find((x) => x.id === 'view.open' && (x.args as { view: string }).view === 'commands')).toMatchObject({
-      args: { view: 'commands', context: { group: 'preset' } },
-    });
+    expect(ran.find((x) => x.id === 'view.open-commands')).toMatchObject({ args: { group: 'preset' } });
+    expect(m!.viewer.menu.opened.value).toMatchObject({ group: 'preset' });
+    const menu = m!.el.querySelector<HTMLElement>('[role="dialog"][aria-label="Commands"]')!;
+    expect(menu.querySelector('input')!.getAttribute('placeholder')).toBe('Search in Preset');
+    m!.viewer.menu.close();
+    await click(button(scene(), 'Styles'));
+    expect(m!.viewer.menu.opened.value).toMatchObject({ group: 'styles' });
+    m!.viewer.menu.close();
   });
 
   it('F-LOOK-1: Component options is the look as a form in a popover; a change runs look.set with its key', async () => {
@@ -310,13 +319,18 @@ describe('Scene', () => {
     expect(ran.filter((x) => x.id === 'focus.set').at(-1)).toMatchObject({ args: { target: `@${comp.id}` } });
   });
 
-  it('Preset acts on the picked structure (the menu opened with its target)', async () => {
+  it('Preset acts on the picked structure: the menu at its group, a sentence opened from it has the target', async () => {
     await open();
     await pick(nodeOf('component').id);
     await click(button(scene(), 'Preset'));
-    expect(ran.find((x) => x.id === 'view.open' && (x.args as { view: string }).view === 'commands')).toMatchObject({
-      args: { context: { group: 'preset', target: `@${nodeOf('structure').id}` } },
+    const target = `@${nodeOf('structure').id}`;
+    expect(ran.find((x) => x.id === 'view.open-commands')).toMatchObject({
+      args: { group: 'preset', values: { target } },
     });
+    expect(m!.viewer.menu.opened.value).toMatchObject({ group: 'preset' });
+    plugin.commands.open('structure.apply-preset');
+    expect(plugin.commands.active.value?.state.value.values.target).toBe(target);
+    m!.viewer.menu.close();
   });
 
   it('Component options follows an undo while open', async () => {

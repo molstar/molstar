@@ -12,8 +12,10 @@ export const classes = {
   'before': 'msui-command-menu-sentence-before',
   'below': 'msui-command-menu-sentence-below',
   'command': 'msui-command-menu-sentence-command',
+  'control': 'msui-command-menu-sentence-control',
   'edit': 'msui-command-menu-sentence-edit',
   'end': 'msui-command-menu-sentence-end',
+  'explanation': 'msui-command-menu-sentence-explanation',
   'field': 'msui-command-menu-sentence-field',
   'fieldView': 'msui-command-menu-sentence-fieldView',
   'form': 'msui-command-menu-sentence-form',
@@ -192,6 +194,26 @@ defineStyles('components/command-menu/sentence.module.css', `@layer msui.compone
   &[data-tone="error"] {
     color: var(--msui-danger);
   }
+
+  &[data-tone="warning"] {
+    color: var(--msui-warning);
+  }
+}
+
+.msui-command-menu-sentence-control {
+  padding: var(--msui-space-1) var(--msui-inset) 0
+    calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
+  flex: none;
+}
+
+.msui-command-menu-sentence-explanation {
+  padding: var(--msui-space-1) var(--msui-inset);
+  border-top: 1px solid var(--msui-line);
+  color: var(--msui-text-muted);
+  white-space: pre-line;
+  flex: none;
+  margin: 0;
+  padding-inline-start: calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
 }
 
 .msui-command-menu-sentence-lineHint {

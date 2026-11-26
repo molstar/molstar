@@ -30,6 +30,7 @@ export const classes = {
   'rowEnd': 'msui-command-menu-rowEnd',
   'rowMeta': 'msui-command-menu-rowMeta',
   'rowSlot': 'msui-command-menu-rowSlot',
+  'rowThumb': 'msui-command-menu-rowThumb',
   'rowTitle': 'msui-command-menu-rowTitle',
   'scrim': 'msui-command-menu-scrim',
   'shared': 'msui-command-menu-shared',
@@ -42,13 +43,17 @@ export const classes = {
 defineStyles('components/command-menu/command-menu.module.css', `@layer msui.components {
 .msui-command-menu-scrim {
   z-index: var(--msui-z-dialog);
-  padding: 12vh var(--msui-space-4) var(--msui-space-4);
+  padding: 12vh clamp(0px, calc((100% - 560px) / 2), var(--msui-space-4)) var(--msui-space-4);
   background: color-mix(in oklab, var(--msui-bg), transparent 70%);
   justify-content: center;
   align-items: flex-start;
   display: flex;
   position: absolute;
   inset: 0;
+
+  &[data-placement="anchored"], &[data-placement="within"] {
+    padding: 0;
+  }
 }
 
 .msui-command-menu-menu {
@@ -193,6 +198,13 @@ defineStyles('components/command-menu/command-menu.module.css', `@layer msui.com
   &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
   }
+}
+
+.msui-command-menu-rowThumb {
+  width: var(--msui-icon-slot);
+  height: var(--msui-icon-slot);
+  border-radius: var(--msui-radius-sm);
+  object-fit: cover;
 }
 
 .msui-command-menu-rowSlot {

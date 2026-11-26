@@ -77,14 +77,21 @@ const titleOf = <Ctx>(c: CommandDefinition<Ctx>) => c.title.replace(/…$/, '');
 type Failure = Extract<RunOutcome, { ok: false }>;
 const aborted: Failure = { ok: false, code: 'aborted', message: 'Aborted.' };
 
-/** A run's throw as a failure: its message, and its `code` and `data` when it carries them. */
+/** A run's throw as a failure: its message, its `code` and `data`, and its `hint` and `field` when it carries them. */
 function failure(e: unknown): Failure {
-  const coded = e as { code?: unknown; data?: unknown } | undefined;
+  const coded = e as { code?: unknown; data?: unknown; hint?: unknown; field?: unknown } | undefined;
   const detail =
     typeof coded?.code === 'string'
       ? { detail: { code: coded.code, ...(coded.data !== undefined ? { data: coded.data } : {}) } }
       : {};
-  return { ok: false, code: 'failed', message: errorMessage(e), ...detail };
+  return {
+    ok: false,
+    code: 'failed',
+    message: errorMessage(e),
+    ...detail,
+    ...(typeof coded?.hint === 'string' ? { hint: coded.hint } : {}),
+    ...(typeof coded?.field === 'string' ? { field: coded.field } : {}),
+  };
 }
 
 export class CommandManager<Ctx> extends ReactiveModel {
@@ -553,7 +560,14 @@ export class CommandManager<Ctx> extends ReactiveModel {
       const v = args[field];
       if (!format || typeof v !== 'string') continue;
       const r = checkFormat(format, v, ctx);
-      if (!r.ok) return { ok: false, code: 'invalid', field, message: r.message, ...(r.hint ? { hint: r.hint } : {}) };
+      if (!r.ok)
+        return {
+          ok: false,
+          code: r.notFound ? 'not-found' : 'invalid',
+          field,
+          message: r.message,
+          ...(r.hint ? { hint: r.hint } : {}),
+        };
     }
     try {
       const problem = refusalOf(command.check?.(args, ctx));

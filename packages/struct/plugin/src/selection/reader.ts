@@ -187,6 +187,13 @@ export class StructTargetReader implements TargetReader {
     const t = text.trim();
     if (!t) throw codedError('struct.target.unreadable', 'Nothing to read: give a target');
     if (options?.language) return this.#query(t, options.language);
+    // `@<structure>: <target>`: the target in that structure only (a completion row per structure, EC-5)
+    const within = /^@([^\s:]+):\s+(\S.*)$/s.exec(t);
+    if (within) return { ...this.read(within[2]!), structures: [within[1]!] };
+    // `<language>: <query>`: a query in a composed language (the menu's language control)
+    const qualified = /^([a-z][a-z-]*):\s+(\S.*)$/is.exec(t);
+    const language = qualified && this.#languageId(qualified[1]!);
+    if (language) return this.#query(qualified![2]!, language);
     const lower = t.toLowerCase();
     if (lower === 'selection') return { select: { selection: true } };
     if (lower === 'focus') return { select: { live: 'focus' } };
@@ -214,6 +221,12 @@ export class StructTargetReader implements TargetReader {
     if (plain) return plain;
     if (t.startsWith('(')) return this.#query(t, 'molscript');
     return this.#query(t, this.defaultLanguage);
+  }
+
+  /** A composed language's id for a name as typed (`PyMOL`, `mol-script`), if one is. */
+  #languageId(name: string): QueryLanguage | undefined {
+    const id = name.toLowerCase() === 'mol-script' ? 'molscript' : name.toLowerCase();
+    return this.#languages.has(id) ? (id as QueryLanguage) : undefined;
   }
 
   /** A target param's value: text read, a `Target` as given. */
@@ -373,6 +386,11 @@ export class StructTargetReader implements TargetReader {
   }
 
   print(target: Target): string | undefined {
+    // in one structure: `@<ref>: <target>`, read back by `read`
+    if (Array.isArray(target.structures) && target.structures.length === 1) {
+      const inner = this.print({ select: target.select });
+      return inner === undefined ? undefined : `@${target.structures[0]}: ${inner}`;
+    }
     const a = target.select;
     if ('all' in a) return 'all';
     if ('selection' in a) return 'selection';
@@ -383,7 +401,8 @@ export class StructTargetReader implements TargetReader {
       return a.numbering === 'label' && !/^label\s*:/i.test(a.address) ? `label:${a.address}` : a.address;
     if ('query' in a) {
       if (a.language === this.defaultLanguage) return a.query;
-      return a.language === 'molscript' && a.query.startsWith('(') ? a.query : undefined;
+      if (a.language === 'molscript' && a.query.startsWith('(')) return a.query;
+      return `${a.language}: ${a.query}`;
     }
     return undefined;
   }
@@ -429,10 +448,12 @@ export class StructTargetReader implements TargetReader {
       const hits = [...loci].filter(([, l]) => !StructureElement.Loci.isEmpty(l)).map(([ref]) => ref);
       if (hits.length > 1) {
         const text = this.print(target);
-        const allowed = hits.map((ref) => `${scene.get(ref)?.label ?? ref}${text ? ` · ${text}` : ''}`);
+        const names = hits.map((ref) => `${scene.get(ref)?.label ?? ref}${text ? ` · ${text}` : ''}`);
+        // what a caller may give instead: the target in one structure, as text the reader reads back
+        const allowed = text ? hits.map((ref) => `@${ref}: ${text}`) : names;
         throw codedError(
           'struct.target.ambiguous',
-          `It selects atoms in ${hits.length} structures: name one (${allowed.join(', ')})`,
+          `It selects atoms in ${hits.length} structures: name one (${names.join(', ')})`,
           undefined,
           undefined,
           { structures: hits, allowed },

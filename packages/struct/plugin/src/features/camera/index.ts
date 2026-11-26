@@ -108,6 +108,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const frame: StructCommand<Move> = {
     id: 'camera.frame',
+    needs: ['loaded-structure'],
     title: 'Frame',
     category: 'Camera',
     effect: 'view',
@@ -138,8 +139,10 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  // Reset needs nothing loaded (it resets the view itself): frame's need left out
+  const { needs: _frameNeeds, ...unframed } = frame;
   const reset: StructCommand<Move> = {
-    ...frame,
+    ...unframed,
     id: 'camera.reset',
     title: 'Reset camera',
     when,

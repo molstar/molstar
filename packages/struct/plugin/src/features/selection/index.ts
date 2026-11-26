@@ -161,8 +161,11 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     Picked
   > = {
     id: 'selection.set',
+    needs: ['loaded-structure'],
     title: 'Select',
     category: 'Selection',
+    // in the Select group: its shared mode is this `op` (commands › Menu)
+    group: 'select',
     effect: 'view',
     safe: true,
     params: () => ({
@@ -184,6 +187,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const all: StructCommand<object, { count: number }> = {
     id: 'selection.all',
+    needs: ['loaded-structure'],
     title: 'Select all',
     category: 'Selection',
     effect: 'view',
@@ -249,6 +253,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const invert: StructCommand<object, { count: number }> = {
     id: 'selection.invert',
+    needs: ['loaded-structure'],
     title: 'Invert selection',
     category: 'Selection',
     effect: 'view',
@@ -268,6 +273,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const around: StructCommand<{ radius?: number; wholeResidues?: boolean }, { count: number }> = {
     id: 'selection.around',
+    needs: ['loaded-structure'],
     title: 'Select around',
     category: 'Selection',
     effect: 'view',
@@ -291,6 +297,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const expand: StructCommand<{ by?: Granularity }, { count: number }> = {
     id: 'selection.expand',
+    needs: ['loaded-structure'],
     title: 'Expand selection',
     category: 'Selection',
     effect: 'view',
@@ -343,6 +350,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const saveNamed: StructCommand<{ name: string; target?: TargetInput }, { name: string }> = {
     id: 'selection.save-named',
+    needs: ['loaded-structure'],
     title: 'Save selection as…',
     category: 'Selection',
     effect: 'commit',
@@ -382,6 +390,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const applyNamed: StructCommand<{ name: string }, { count: number }> = {
     id: 'selection.apply-named',
+    needs: ['loaded-structure'],
     title: 'Select named',
     category: 'Selection',
     effect: 'view',

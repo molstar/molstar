@@ -17,11 +17,11 @@ import { deepActiveElement, focusables, onCleanup, Show, setAttr, uniqueId, watc
 import { Icon } from '../icon/icon.js';
 import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
-import { ChoiceList, FieldLine, RangeRow } from './choices.js';
+import { ChoiceList, Explanation, FieldLine, RangeRow } from './choices.js';
 import { Footer } from './footer.js';
 import { OptionsFold } from './options-fold.js';
 import { SentenceHead, tokenText } from './sentence.js';
-import type { CommandFieldView, CommandFormView, CommandViewProps } from './types.js';
+import type { CommandFieldView, CommandFormView, CommandMenuProps, CommandViewProps } from './types.js';
 
 const NoChoices: readonly FieldChoice[] = [];
 
@@ -34,6 +34,8 @@ export function SentenceMode(props: {
   /** Opened for this command alone: leaving it closes the menu. */
   direct?: boolean;
   form?: CommandFormView;
+  /** Where a command lives (⌥↵), over its own `view`. */
+  openIn?: CommandMenuProps['openIn'];
   fieldViews?: Readonly<Record<string, CommandFieldView>>;
 }) {
   const { manager, invocation } = props;
@@ -83,12 +85,15 @@ export function SentenceMode(props: {
     manager.close();
     if (props.direct) props.onClose();
   };
+  // Where it lives (⌥↵): the host's, else the command's own `view`.
+  const place =
+    props.openIn?.(command) ??
+    (command.view ? { title: command.view.title, open: () => command.view!.open(manager.context.value) } : undefined);
   const goToView = () => {
-    const view = command.view;
-    if (!view) return;
+    if (!place) return;
     manager.close();
     props.onClose();
-    view.open(manager.context.value);
+    place.open();
   };
   const run = () => void invocation.enter();
   const focusField = (id: string) => {
@@ -115,7 +120,7 @@ export function SentenceMode(props: {
         const el = e.currentTarget;
         const s = state.value;
         const i = s.fields.findIndex((f) => f.id === s.field);
-        if (e.key === 'Enter' && e.altKey && command.view) {
+        if (e.key === 'Enter' && e.altKey && place) {
           e.preventDefault();
           goToView();
         } else if (e.key === 'Enter') {
@@ -197,11 +202,12 @@ export function SentenceMode(props: {
         input={input}
         onFocusField={focusField}
         onRun={run}
-        {...(command.view ? { onView: goToView } : {})}
+        {...(place ? { onView: goToView, viewTitle: place.title } : {})}
       />
       <FieldLine invocation={invocation} choices={invocation.choices} />
       <RangeRow invocation={invocation} />
       <ChoiceList invocation={invocation} items={items} id={listId} optionId={optionId} onTaken={() => input.focus()} />
+      <Explanation invocation={invocation} items={items} />
       <Show when={fieldView}>
         {(key) => {
           const [, field, format] = key.split(':') as [string, string, string];
@@ -244,7 +250,7 @@ export function SentenceMode(props: {
           ['↑↓', 'choose'],
           ['tab', 'next field'],
           ['↵', 'run'],
-          ...(command.view ? [['⌥↵', `open ${command.view.title}`] as const] : []),
+          ...(place ? [['⌥↵', `open ${place.title}`] as const] : []),
           ['⌫', 'back'],
           props.direct ? ['esc', 'close'] : ['esc', 'commands'],
         ]}
