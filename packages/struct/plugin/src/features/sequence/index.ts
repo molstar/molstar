@@ -27,6 +27,9 @@ import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { SequenceRuntime } from './runtime.js';
+import { bandCommands, DefaultBand, type SequenceBand, type SequenceChains, type SequenceStyle } from './band.js';
+
+export { BandTracks, DefaultBand, type SequenceBand, type SequenceChains, type SequenceStyle } from './band.js';
 
 /** `data.load-svs`: exactly one source (EC-244). */
 export type LoadSvsArgs =
@@ -48,6 +51,14 @@ export interface StructSequenceModel {
   viewer(): Promise<SeqViewer>;
   /** The viewer once made, without making it. */
   readonly current: SeqViewer | undefined;
+  /** How the band shows each structure (chains, tracks, colors): the document's, by structure. */
+  readonly bands: ReadonlyState<ReadonlyMap<Ref, SequenceBand>>;
+  /** A structure's band, its defaults when none was set. */
+  band(structure: Ref): SequenceBand;
+  /** No band, text or tracks (`sequence.set-style`): the view's, never saved. */
+  readonly style: ReadonlyState<SequenceStyle>;
+  /** Whether the band's legend shows (`sequence.set-legend`): the view's, never saved. */
+  readonly legend: ReadonlyState<boolean>;
 }
 
 declare module '../../commands/types.js' {
@@ -63,6 +74,17 @@ declare module '../../commands/table.js' {
     'sequence.show': Cmd<{ structure: Ref | null }>;
     /** A Seq* edit as one step of the plugin's history (Seq*'s history port runs it; `edit` names the waiting edit). */
     'sequence.edit': Cmd<{ label: string; edit: number }>;
+    /** The Sequence node's chain checklist: the chains shown (`label_asym_id`), each apart or together. */
+    'sequence.set-chains': Cmd<SequenceChains>;
+    /** `sequence.behavior.follow` on or off: the band follows the focus and a load. */
+    'sequence.follow': Cmd<{ on: boolean }>;
+    'sequence.set-legend': Cmd<{ visible: boolean }>;
+    'sequence.set-style': Cmd<{ style: SequenceStyle }>;
+    /** A built-in track (`ruler`, `letters`) added at the band's end; `params` its layer's. */
+    'sequence.add-track': Cmd<{ structure?: Ref; track: string; params?: object }>;
+    'sequence.remove-track': Cmd<{ structure?: Ref; track: string }>;
+    /** The letters' color scheme (Seq*'s, by name; `default`: the alphabet's own). */
+    'sequence.set-colors': Cmd<{ structure?: Ref; theme: string; params?: object }>;
   }
 }
 
@@ -79,6 +101,7 @@ export interface SequenceState {
   readonly source: State<'structure' | 'svs' | undefined>;
   readonly wholeChains: State<boolean>;
   readonly unlinked: State<readonly string[]>;
+  readonly bands: State<ReadonlyMap<Ref, SequenceBand>>;
 }
 
 const ascii = (head: Uint8Array, n: number) => String.fromCharCode(...head.subarray(0, Math.min(n, head.length)));
@@ -170,8 +193,14 @@ class SequenceModel implements StructSequenceModel {
     source: new State<'structure' | 'svs' | undefined>(undefined),
     wholeChains: new State(false),
     unlinked: new State<readonly string[]>([]),
+    bands: new State<ReadonlyMap<Ref, SequenceBand>>(new Map()),
   };
   readonly structure = this.state.structure.asReadonly;
+  readonly bands = this.state.bands.asReadonly;
+  readonly style = new State<SequenceStyle>('tracks');
+  readonly legend = new State(true);
+  /** The `sequence-bands` level's revision: raised by every band change. */
+  bandsRevision = 0;
   readonly source = this.state.source.asReadonly;
   readonly wholeChains = this.state.wholeChains.asReadonly;
   readonly unlinked = this.state.unlinked.asReadonly;
@@ -191,6 +220,21 @@ class SequenceModel implements StructSequenceModel {
 
   get current(): SeqViewer | undefined {
     return this.runtime?.viewer;
+  }
+
+  band(structure: Ref): SequenceBand {
+    return this.state.bands.value.get(structure) ?? DefaultBand;
+  }
+
+  setBands(bands: ReadonlyMap<Ref, SequenceBand>) {
+    this.state.bands.set(bands);
+    this.bandsRevision++;
+  }
+
+  /** The structure the band shows, described again with its band (none shown: nothing to do). */
+  async redescribe(structure: Ref) {
+    if (this.runtime && this.state.source.value === 'structure' && this.state.structure.value === structure)
+      await this.runtime.show(structure);
   }
 
   viewer(): Promise<SeqViewer> {
@@ -301,7 +345,7 @@ function sequenceCommands(ctx: StructFeatureContext): StructCommand[] {
       return r.applyEdit(args.edit, args.label);
     },
   };
-  return [loadSvs, show, edit];
+  return [loadSvs, show, edit, ...bandCommands(ctx, () => modelOf(ctx))];
 }
 
 /** The `sequence` feature (plugin › Sequence): in the default spec, never the minimal one. */
@@ -316,6 +360,13 @@ export const Sequence: StructFeature = {
   init(ctx) {
     const model = modelOf(ctx);
     const offs = [
+      // the bands before the spec: a restore that describes a structure again reads its band restored
+      ctx.checkpoint.add({
+        id: 'sequence-bands',
+        revision: () => model.bandsRevision,
+        checkpoint: () => model.bands.value,
+        restore: (saved) => model.setBands(saved as ReadonlyMap<Ref, SequenceBand>),
+      }),
       // Seq*'s spec beside the engine's tree in every checkpoint (plugin › Sequence, History)
       ctx.checkpoint.add({
         id: 'sequences',

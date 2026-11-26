@@ -17,6 +17,12 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import { Sequence } from '@molstar/model/model/sequence';
 import { createSeqSpec, type Location, location, type StructureFacts } from '@molstar/seqx-viewer/headless';
+import { type BandTrack, BandTracks, DefaultBand, type SequenceBand } from './band.js';
+
+type SpecBuilder = ReturnType<typeof createSeqSpec>;
+type ComplexBuilder = Parameters<NonNullable<Parameters<SpecBuilder['data']['complex']>[2]>>[0];
+type ViewBuilder = Parameters<NonNullable<Parameters<SpecBuilder['views']['view']>[2]>>[0];
+type SectionBuilder = ReturnType<ViewBuilder['section']>;
 
 /** The complex a described structure is, in the spec `describeStructure` makes. */
 export const DescribedComplex = '/data/structure';
@@ -45,9 +51,10 @@ function polymerUnits(structure: Structure): Unit.Atomic[] {
  * sequence lacks an `X`), each polymer chain a unit of the complex `structure` (its chain, its author chain, its
  * operator when the chain has several copies, its observed runs), and a view of the complex with its letters.
  */
-export function describeStructure(structure: Structure, name: string): Node {
+export function describeStructure(structure: Structure, name: string, band: SequenceBand = DefaultBand): Node {
   const b = createSeqSpec({ title: name });
-  const units = polymerUnits(structure);
+  const shown = band.chains === 'all' ? undefined : new Set(band.chains);
+  const units = polymerUnits(structure).filter((u) => !shown || shown.has(chainOf(u)));
   const copies = new Map<string, number>();
   for (const u of units) copies.set(chainOf(u), (copies.get(chainOf(u)) ?? 0) + 1);
   const entities = new Map<number, ReturnType<typeof b.data.sequence>>();
@@ -64,11 +71,12 @@ export function describeStructure(structure: Structure, name: string): Node {
     }
     entities.set(e, b.data.sequence(`e${e}`, { alphabet: alphabetOf(seq), letters: letters.join('') }));
   }
+  const addresses: ReturnType<ComplexBuilder['unit']>[] = [];
   const complex = b.data.complex('structure', { name }, (c) => {
     units.forEach((u, i) => {
       const chain = chainOf(u);
       const observed = observedRuns(u);
-      c.unit(`u${i}`, {
+      addresses[i] = c.unit(`u${i}`, {
         of: entities.get(entityOf(u))!,
         chain,
         auth_chain: authChainOf(u),
@@ -78,10 +86,24 @@ export function describeStructure(structure: Structure, name: string): Node {
       });
     });
   });
-  b.views.view('main', (v) =>
-    v.section('structure', { of: complex }, (s) => s.track('letters').layer('letters', { type: 'letters' })),
-  );
+  // the tracks in the band's order; the letters colored by the band's scheme (its alphabet's default without one)
+  const tracks = (s: SectionBuilder) => {
+    for (const t of band.tracks) {
+      const color = t === 'letters' && band.colors ? { color: schemeForm(band.colors) } : {};
+      s.track(t).layer(t, { type: BandTracks[t as BandTrack] ?? t, ...color } as never);
+    }
+  };
+  b.views.view('main', (v) => {
+    if (!band.apart) v.section('structure', { of: complex }, tracks);
+    // every chain apart: a section each
+    else addresses.forEach((a, i) => v.section(`u${i}`, { of: a }, tracks));
+  });
   return b.build();
+}
+
+/** A Seq* theme form naming a scheme (the language's `scheme` form). */
+function schemeForm(colors: NonNullable<SequenceBand['colors']>): Node {
+  return { kind: 'scheme', params: { ...(colors.params as Record<string, never>), name: colors.theme } };
 }
 
 /** A chain's modeled residues as runs on its sequence's positions (`label_seq_id - 1`), merged where they touch. */

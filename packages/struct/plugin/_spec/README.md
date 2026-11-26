@@ -1821,10 +1821,23 @@ and SeqViewSpec loading work with no UI (a host, a test).
   band). An edit during a lane run (a slow load) joins that run's step (plugin › History, the runner's rule): undone
   with it. An agent's turn or a gesture is the run's `gesture` (`sequence.edit` coalesces): one step; the plugin has no
   `agent` origin, so an agent's edit runs as the person's.
-- **Not built**: the chains' checklist, tracks, colors, legend and style commands (`sequence.set-chains`, `follow`,
-  `set-legend`, `set-style`, `add-track`, `remove-track`, `set-colors`), ensembles (`config.sequence.ensemble`),
-  `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
-  the description, the `sequences` session level's save and open.
+- **Band** (`band.ts`, eager and small; Seq\* loads only when the band shows something): per structure the chains shown
+  (`label_asym_id`), apart (a section a chain) or together, the tracks in order (`ruler`, `letters`: the built-in ones;
+  default `letters`) and the letters' scheme (Seq\*'s, by name; `default` the alphabet's own).
+  `sequence.set-chains { structure?, chains: 'all' | ids, apart? }` (a chain the structure's polymers lack: `invalid`),
+  `sequence.add-track`, `sequence.remove-track` (an unknown track: `invalid`),
+  `sequence.set-colors { structure?, theme, params? }`: each a `commit` (`plugin.models.sequence.bands`, the
+  `sequence-bands` checkpoint level, restored before `sequences` so a description made again reads its band), the
+  structure the band shows described again; `structure` defaults to it (none shown and none named:
+  `struct.scene.not-found`); a band set for a structure not shown waits for it. `sequence.set-style` (`none`, `text`,
+  `tracks`) and `sequence.set-legend { visible }` are the view's (`view`, safe; `plugin.models.sequence.style`,
+  `legend`, never saved): the UI that mounts the viewer draws them. `sequence.follow { on }` is `behavior.set-enabled`
+  of `sequence.behavior.follow`. The scheme's name is not checked (Seq\*'s registry is not in the headless entry): an
+  unknown one is drawn as Seq\* draws it.
+- **Not built**: secondary structure and extensions' tracks (F-SEQ-4), track order and visibility apart from removal,
+  ensembles (`config.sequence.ensemble`), `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under
+  `sequence.*`, ligands and branched units in the description, the `sequences` and `sequence-bands` session levels' save
+  and open.
 
 ## Volumes
 

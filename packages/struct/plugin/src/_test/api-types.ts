@@ -151,6 +151,17 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: `camera.save-view` needs a name
   await plugin.api.camera.saveView({ view: 'main' });
   void plugin.models.savedViews.value[0]?.camera.position;
+  await plugin.api.sequence.setChains({ chains: ['A', 'B'], apart: true });
+  // @ts-expect-error: chains are ids or 'all'
+  await plugin.api.sequence.setChains({ chains: 'polymers' });
+  // @ts-expect-error: no such style
+  await plugin.api.sequence.setStyle({ style: 'hidden' });
+  // @ts-expect-error: `sequence.add-track` needs its track
+  await plugin.api.sequence.addTrack({ structure: 'x' });
+  await plugin.api.sequence.setColors({ theme: 'hydrophobicity' });
+  await plugin.api.sequence.setLegend({ visible: false });
+  await plugin.api.sequence.follow({ on: true });
+  void plugin.models.sequence.band('x').tracks;
   const kept = await plugin.api.focus.keep();
   if (kept.ok) void kept.value?.ref;
   void plugin.models.focus.history.value.length;
