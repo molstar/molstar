@@ -1,8 +1,9 @@
 # Lane MOVE: moving models by hand, at Prism's level
 
-**Model**: strong (handles in 3D over the transform decorators, a section, v5's transform). **Base**: `struct-viewer`
+**Model**: strong (handles in 3D over the transform decorators, a section, v5's transform). **Owner**: SELECTION-2's
+agent, resumed while warm (the Selection panel's sections as merged). **Base**: `struct-viewer`
 (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows the head commit your launch names, or a
-later one; stop otherwise). Branch `struct/move`. Runs after CLIPPING merged: reuse its gizmo binding's pattern (the
+later one; stop otherwise). Branch `struct/move`. CLIPPING merged: reuse its gizmo binding's pattern (`features/clipping/handles.ts`, the clip tool, `tool.escape`) (the
 handles' clicks through `tool.set`, a drag one step), never a second copy.
 
 **Why**: the author, 2026-11-26, after clipping and superposition: "the move section also needs the same treatment".

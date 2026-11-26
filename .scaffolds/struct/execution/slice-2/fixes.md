@@ -51,11 +51,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   make sense. how did that get in?" (slice-1's DATA put the box on the trajectory load, `aae1b3c5c`; HOME kept it,
   `6217cb808`; no one checked it per source against v5). Kind: fidelity and look. Owner: HOME-2 (QA-FIDELITY's agent).
 
-- **The Selection summary's "…" carries too much** (the author, 2026-11-26: "the ... here carries quite a lot of
-  weight...."; it holds Previous selection, History, Named selections, Save as, Select all, Invert, Subtract from every
-  component, Expand to, Around). Kind: design. Owner: SELECTION-2 (SELECTION's agent, after CLIPPING). Done when: the
-  common actions visible on the summary (a short row or chips), the rest grouped where they belong (History and Named
-  as a fold or the summary's own menu), the design amended; tests; looked at in the pane.
 - **No border between Scene's tree and its inspector** (the author, same day). Owner: SCENE-2 (item 4).
 
 - **No hover on volumes, shapes or other loci** (the author, 2026-11-26: "no hover label on volumes. do we have
@@ -69,10 +64,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **A fold kept open animates when its view comes back** (the author, 2026-11-26, Home's Download file). Kind: look
   (a shared pattern). Owner: HOME-2 (item 5): ui's `Expandable` animates on a toggle only.
 
-- **Measure: a click adds, a measurement is editable** (the author, 2026-11-26, beside Prism's section: "when i add
-  measurement, i should be able to edit it (its properties), not just remove it"; "Maybe we could click the type of
-  measurement and it directly adds it? prism had that already, we should iterate on that"). Kind: design and fidelity.
-  Owner: SELECTION-2 (`briefs/selection-2.md`, items 2 and 3).
 
 - **A right drag pans and opens the canvas menu** (the author, 2026-11-26). Kind: bug. Owner: INTERACT (item 8): the
   menu only on a right click within the click slop.
@@ -83,6 +74,21 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   and a press outside close the topmost overlay; one Escape order for the viewer.
 
 ## Fixed
+
+SELECTION-2 (`c970cfeac`):
+
+- **Measure: a click adds, a measurement is editable** (the author, 2026-11-26, beside Prism's section: "when i add
+  measurement, i should be able to edit it (its properties), not just remove it"; "Maybe we could click the type of
+  measurement and it directly adds it? prism had that already, we should iterate on that"). Kind: design and fidelity.
+  Owner: SELECTION-2 (`briefs/selection-2.md`, items 2 and 3).
+
+SELECTION-2 (`c970cfeac`):
+
+- **The Selection summary's "…" carries too much** (the author, 2026-11-26: "the ... here carries quite a lot of
+  weight...."; it holds Previous selection, History, Named selections, Save as, Select all, Invert, Subtract from every
+  component, Expand to, Around). Kind: design. Owner: SELECTION-2 (SELECTION's agent, after CLIPPING). Done when: the
+  common actions visible on the summary (a short row or chips), the rest grouped where they belong (History and Named
+  as a fold or the summary's own menu), the design amended; tests; looked at in the pane.
 
 EXPORT (`fb86c2747`):
 
