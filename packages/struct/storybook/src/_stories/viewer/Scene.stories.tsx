@@ -117,9 +117,9 @@ export const OneStructure = sceneStory({ loaded: ['1cbs_full.bcif'], picked: 're
 /** 1CBS focused on REA: the surroundings drawn (`focus.behavior.surroundings`), the Focus group, its inspector. */
 export const Focused = sceneStory({ loaded: ['1cbs_full.bcif'], focused: 'ligand' }, [
   "check: the canvas: REA as ball and stick, the residues within 5 Å of it as thinner ball and stick, the rest as before (v5's focus look).",
-  'check: the Focus group last, open: the focused row first (its radius as facts, Keep this view and Unfocus on it), then RETINOIC ACID: REA 200 | A and Chain A, each a click that focuses it (Shift adds).',
+  'check: the Focus group last, open: the focused row first, named REA 200 | A, never "ligand" (its radius as facts, Keep this view and Unfocus on it), then RETINOIC ACID: REA 200 | A and Chain A, each a click that focuses it (Shift adds).',
   "check: the focused row is picked: the inspector's pinned header names the focus with Frame again, Keep this view and Unfocus; the form: Surroundings (Å), Show Interactions, Frame; a radius change redraws the surroundings, the camera stays.",
-  "check: below it, Surroundings drawn with Turn off and v5's params (Target, Surroundings, Non-covalent Int., Exclude Target, hydrogens, light, material, clip, interior, animation); Turn off removes the drawing and says so with Turn on.",
+  "check: below it, the Surroundings row first (drawn, Turn off), then v5's params (Target, Surroundings, Non-covalent Int., Exclude Target, hydrogens, light, material, clip, interior, animation); Turn off removes the drawing and says so with Turn on.",
   'check: Show Interactions draws the interactions; Unfocus empties the focused row, the drawing and the inspector; Keep this view adds a "Focus" component under Components.',
 ]);
 

@@ -299,18 +299,18 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
 - **Recent**: the focus history but the current one (`plugin.models.focus.history`), newest first, a click Focus again
   (`focus.again { index }`); one in a structure now gone is not shown.
 - **The focused row** first: named by the row that focused it (kept while that target is focused or recent; a focus of
-  the same target from elsewhere names itself), else the target printed, else its residue count, never a throw; its
-  facts the surroundings' radius. A click picks it (its options in the inspector) and frames the camera on it again
-  (`camera.frame` of the live focus); Keep this view (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its
-  menu with Frame again and, with a view, Unfocus and reset the camera (v5's Reset: `focus.clear`, `camera.reset`).
-  Nothing focused any more unpicks it.
+  the same target from elsewhere names itself), else as v5's focus named it (`REA 200 | A`, the model's `label`), never
+  the keyword it was asked by; its facts the surroundings' radius. A click picks it (its options in the inspector) and
+  frames the camera on it again (`camera.frame` of the live focus); Keep this view (`focus.keep`) and Unfocus
+  (`focus.clear`) trail it and are its menu with Frame again and, with a view, Unfocus and reset the camera (v5's Reset:
+  `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
 - **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header; the focus's options as the one
   form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each change a `focus.set` of the
   same target with the other options kept; the camera stays (plugin › Focus), Frame again frames. Below it the
   surroundings' drawing (`focus.behavior.surroundings`, plugin › Focus › Surroundings) through the generic behavior
-  commands Settings uses: on, Turn off and v5's params as a form over `behavior.params`, each change a
-  `behavior.update`; off, said, with Turn on (`behavior.set-enabled`). Why generic: Settings lists the same toggle by
-  its category, and one path keeps the two in step.
+  commands Settings uses: its switch the first row, on or off (drawn or off, Turn off or Turn on:
+  `behavior.set-enabled`), then, on, v5's params as a form over `behavior.params`, each change a `behavior.update`. Why
+  generic: Settings lists the same toggle by its category, and one path keeps the two in step.
 - The Selection panel's Focus section stays the action on the selection (Focus, Keep this view) and opens Scene for the
   options.
 
