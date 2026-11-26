@@ -71,7 +71,7 @@ describe('ParamsEditors', () => {
     expect(container.querySelectorAll('input').length).toBeGreaterThan(0);
   });
 
-  it('draws the row itself when its editor throws, with one warning', () => {
+  it('draws the row itself when its editor throws, with one warning (EC-250)', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const editors = new ParamsEditors();
     editors.register({ type: 'number' }, () => {

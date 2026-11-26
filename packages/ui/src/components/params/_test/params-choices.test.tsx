@@ -56,4 +56,16 @@ describe("a select's choices with their own `when`", () => {
     expect(listed({}, 'Theme').options).toEqual(['Chain ID', 'PAE', 'pLDDT']);
     expect(listed({ choiceWhen: () => true }, 'Theme').options).toEqual(['Chain ID', 'PAE', 'pLDDT']);
   });
+
+  it('draws no row for a select, a choice or a conditioned param none of whose choices applies', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const form = new ParamsFormModel({ ...params, name: PD.Text('x', {}, { label: 'Name' }) });
+    render(() => <ParamsForm form={form} choiceWhen={() => false} />, container);
+    expect(fieldNamed(container, 'Theme')).toBeNull();
+    expect(fieldNamed(container, 'Shape')).toBeNull();
+    // The rest of the form is drawn.
+    expect(container.querySelector('input')).not.toBeNull();
+    expect(container.textContent).not.toContain('Theme');
+  });
 });

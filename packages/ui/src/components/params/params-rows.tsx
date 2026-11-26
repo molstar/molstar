@@ -186,6 +186,15 @@ function ParamRow(props: {
     const as = { ...param.converted, label: param.converted.label ?? labelOf(name, param) } as PD.Any;
     return <ParamRow name={name} param={as} binding={converted} visible={visible} filter={filter} place={place} />;
   }
+  // A choice none of whose options applies (the host's `choiceWhen`) has nothing to pick: no row.
+  const choices =
+    param.type === 'select'
+      ? param.options
+      : param.type === 'conditioned' || (param.type === 'mapped' && !isOnOff(param))
+        ? param.select.options
+        : undefined;
+  const available = availableAt(place);
+  if (choices && available && !choices.some((o) => available(o))) return null;
   const label = labelOf(name, param);
   // Hidden by its hideIf and the search (its path in the search's one walk): one watch of both (none when neither).
   const search = place.search;
