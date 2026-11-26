@@ -29,6 +29,23 @@ function standIn(text: string) {
   ));
 }
 
+/**
+ * Home's stand-in (HOME builds the real view): what is loaded, never "nothing" while something is, else what to do.
+ */
+const homeStandIn = domView<StructViewContext>(({ ctx }) => {
+  const roots = ctx.plugin.models.scene.roots;
+  const text = derive(roots, (r) =>
+    r.length
+      ? `Loaded: ${r.map((n) => n.label).join(', ')}.`
+      : 'Nothing is loaded. Download an entry, open files, or drop them anywhere.',
+  );
+  return (
+    <ViewStack>
+      <ViewEmpty>{text}</ViewEmpty>
+    </ViewStack>
+  );
+});
+
 /** The picking levels the select button's menu offers (views.md, Stage chrome), each with its icon. */
 const Levels: readonly (readonly [Granularity, string, IconName])[] = [
   ['element', 'Atom', 'pick-atom'],
@@ -64,7 +81,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Home',
       icon: 'molstar',
       dock: 'head',
-      view: standIn('Nothing is loaded. Download an entry, open files, or drop them anywhere.'),
+      view: homeStandIn,
     },
     {
       place: 'rail-tab',
