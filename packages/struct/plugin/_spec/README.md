@@ -210,6 +210,7 @@ behaving differently.
 | `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
 | `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
 | `audio.behavior.stop-on-step`               | event `snapshot` (`applied`) while audio plays or loads                                                                                               | `audio.stop` (transient)                                                                                                                                                                   | none                                                     | off |
+| `measurement.behavior.tool-keys`            | key `canvas`: Escape while the measure tool measures (else the key goes on)                                                                           | `measurement.cancel`                                                                                                                                                                       | none                                                     | on  |
 
 The rest (the background following the UI, annotations) register with their features.
 
@@ -1168,6 +1169,13 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
   `@<structure>/entities/<entity>[/<chain>]`) or any target from every component of the structure, kept on the structure
   cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes back when
   shown. An Entities row's `visible` says whether it is hidden.
+- **Hide and show** (`representation.hide`, `representation.show`, `features/representation/hide.ts`; composed by the
+  `selection` feature, so the minimal spec has neither: the selection bar's): hide adds a transparency layer of 1 over
+  the target (the looks' `representation.add-layer`; live parts read now, a form only the target reader compiles held
+  compiled as an `expression`); show removes the transparency layers at the target's place, and over a part of a wider
+  hide adds a `clear` one. One step each (a group of the layer commands); hidden again or nothing hiding it is
+  `changed: false`; a target that selects nothing is `struct.target.not-found`. Why layers: hide then show restores the
+  same look, and a hide never splits a component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye.

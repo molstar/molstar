@@ -135,6 +135,11 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.measurement.pick({});
   await plugin.api.measurement.cancel();
   void plugin.models.measureTool.value?.picks.length;
+  await plugin.api.representation.hide({ target: 'selection' });
+  // @ts-expect-error: `representation.show` needs its target
+  await plugin.api.representation.show({});
+  // @ts-expect-error: a target is a target, not a number
+  await plugin.api.representation.hide({ target: 3 });
   const kept = await plugin.api.focus.keep();
   if (kept.ok) void kept.value?.ref;
   void plugin.models.focus.history.value.length;
