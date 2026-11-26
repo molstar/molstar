@@ -224,7 +224,8 @@ async function main() {
     if (fixtures.problems.length) process.exitCode = 1;
     if (args.includes('--fixtures-only')) return;
 
-    const dir = path.resolve(value('--storybook') ?? buildStorybook());
+    const given = value('--storybook');
+    const dir = path.resolve(given ?? buildStorybook());
     const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
     const stories = Object.values(index.entries)
       .filter((e) => e.type === 'story' && e.id.startsWith('struct-viewer-'))
@@ -264,6 +265,8 @@ async function main() {
     };
     await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
     server.close();
+    // a Storybook it built is its own to remove
+    if (!given) fs.rmSync(dir, { recursive: true, force: true });
 
     results.sort((a, b) => a.id.localeCompare(b.id) || a.width - b.width || a.theme.localeCompare(b.theme));
     let total = 0;
