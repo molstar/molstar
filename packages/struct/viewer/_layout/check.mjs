@@ -168,6 +168,36 @@ async function settle(page, quiet = QuietMs, max = SettleMaxMs) {
   );
 }
 
+/**
+ * After the story's settle: what the views measure in a frame (a toolbar folding what does not fit, a strip's columns:
+ * resize observers) may change the DOM a frame later, later still on a loaded machine. Waits for two frames in a row
+ * with no change (at most 120 frames), counted in frames, not time.
+ */
+async function stillFrames(page) {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let changed = false;
+        let still = 0;
+        let frames = 0;
+        const observer = new MutationObserver(() => {
+          changed = true;
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+        const tick = () => {
+          frames++;
+          still = changed ? 0 : still + 1;
+          changed = false;
+          if (still >= 2 || frames >= 120) {
+            observer.disconnect();
+            resolve();
+          } else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+}
+
 /** Laid out: the story's own settle where it has one (else a quiet DOM), then its fonts (a fold or a resize may ask for more). */
 async function laidOut(page, quiet = QuietMs, max = SettleMaxMs) {
   const own = await page.evaluate(
@@ -179,6 +209,7 @@ async function laidOut(page, quiet = QuietMs, max = SettleMaxMs) {
   );
   if (own === undefined) await settle(page, quiet, max);
   else if (own === false) await settle(page, OpenMs * 4, max);
+  else await stillFrames(page);
   await page.evaluate(() => document.fonts.ready);
 }
 

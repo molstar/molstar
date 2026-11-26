@@ -372,6 +372,47 @@ export function analyzeLayout(options) {
     }
   }
 
+  // L2 outside a fold: the forms of one stack (a view's, an inspector's: forms one level apart, a form beside a section
+  // holding another) share one value column, as a section's do below
+  const Form = '.msui-params-params-form-form';
+  const stacks = new Set();
+  for (const form of document.querySelectorAll(Form)) {
+    if (form.closest(Skip) || form.closest('.msui-expandable-body') || form.parentElement?.closest(Form)) continue;
+    if (!visible(form)) continue;
+    stacks.add(form.parentElement);
+    stacks.add(form.parentElement?.parentElement);
+  }
+  for (const stack of stacks) {
+    if (!stack || stack === document.body) continue;
+    const forms = [...stack.querySelectorAll(`:scope > ${Form}, :scope > * > ${Form}`)].filter(
+      (f) => visible(f) && !f.closest('.msui-expandable-body'),
+    );
+    if (forms.length < 2) continue;
+    const at = new Map();
+    for (const form of forms) {
+      for (const control of form.querySelectorAll(
+        '.msui-params-params-form-row > .msui-params-params-form-control',
+      )) {
+        const label = control.parentElement.querySelector(':scope > .msui-params-params-form-label');
+        if (control.closest(Form) !== form || !label || control.querySelector('textarea') || !visible(control)) continue;
+        // a narrow form's labels over its values: its own layout
+        if (label.getBoundingClientRect().top + 4 < control.getBoundingClientRect().top) break;
+        const x = Math.round(start(control.getBoundingClientRect()));
+        if (![...at.keys()].some((k) => Math.abs(k - x) <= tol)) at.set(x, control);
+        break;
+      }
+    }
+    if (at.size > 1) {
+      const [first, ...others] = [...at];
+      for (const [x, control] of others)
+        report(
+          'columns',
+          control,
+          `its value column at ${x - first[0]} px from its stack's first form's (${stableSelector(first[1])})`,
+        );
+    }
+  }
+
   // L1: a section's parts start on its header's text column (one inset); L2: its rows on one value column
   for (const body of document.querySelectorAll('.msui-expandable-body')) {
     if (body.closest(Skip) || !visible(body)) continue;
