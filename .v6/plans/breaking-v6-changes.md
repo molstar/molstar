@@ -1594,3 +1594,12 @@ instead of the first only, so a concatenated file now yields all its bytes. A me
 throws, among several as well as alone; trailing zero padding after the last member is skipped. A caller that relied
 on getting the first member's bytes alone, or partial bytes from a damaged file, gets the whole content or an error
 (Mol\*'s plugin fetch, core's assets and data source).
+
+## `@molstar/struct-plugin`'s root without the default spec
+
+`DefaultStructPluginSpec`, `Focus`, `Hover`, `Measurement`, `QueryLanguages`, `Selection`, `Sequence` and the types
+`FocusOptions`, `StructFocusModel`, `AudioModel`, `AudioPlayState`, `LoadSvsArgs`, `StructSequenceModel` are no longer
+exported from `@molstar/struct-plugin`; import them from `@molstar/struct-plugin/default`. `sessionCodecs` and
+`translateV5` are at `/session-io`, `toLoci` at `/loci`. `MinimalStructPluginSpec()` no longer contains `Snapshots`, and
+`spec-default` no longer re-exports any feature or `MinimalStructPluginSpec`. Why: a host that imports the root pays
+only for the minimal spec (Struct\* slice-1, G-6).

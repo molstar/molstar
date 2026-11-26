@@ -4,9 +4,9 @@
 - [x] GATE 0: `plan.md` agreed, its five questions answered (the author's words in the tick's commit); the briefs written
 
 <!-- Stage A: the surface and the shell (waves 1–2) -->
-- [ ] **PUBLIC** (`briefs/public.md`, strong) the root's public surface and its names sheet (G-11); stock formats and presets as values, `loci`; the root-only probe (B9); the origin sweep test (B2); examples on the root only; G-6's answer
+- [x] **PUBLIC** (`51980a6e8`) (`briefs/public.md`, strong) the root's public surface and its names sheet (G-11); stock formats and presets as values, `loci`; the root-only probe (B9); the origin sweep test (B2); examples on the root only; G-6's answer
 - [ ] **CMDS** (`briefs/cmds.md`, strong) the commands two or more views need: measurements, `representation.show`/`hide`, `scene.pick`, `camera.save-view`, the `sequence.*` family; probes and conformance
-- [ ] **FORMS** (`briefs/forms.md`, fast) every params-form row (slicing plan)
+- [x] **FORMS** (`da83c50d4`) (`briefs/forms.md`, fast) every params-form row (slicing plan)
 - [ ] **SHELL** (`briefs/shell.md`, strong) the shell, the stage, `domPorts()`, `domCanvasHost` (replacing the Storybook's), `apps/struct-viewer`
 - [ ] **HOME** (`briefs/home.md`, fast) Home, its load actions and drop
 - [ ] **ENGINE2** (`briefs/engine2.md`, strong) the engine asks Gate 0 agrees (G2-2): click slop, streaming without a canvas, a state retry; each measured

@@ -538,19 +538,23 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
   };
 }
 
-// Loads mmCIF and BinaryCIF, two presets, no extension, no sequence view, no snapshots, no measurements; targets
-// read MolScript only (the default composition adds PyMOL, VMD and Jmol, PyMOL the default: selection.md).
+// Loads mmCIF and BinaryCIF (one format entry), two presets, no extension, no sequence view, no snapshots, no
+// measurements; targets read MolScript only (the default composition adds PyMOL, VMD and Jmol, PyMOL the default:
+// selection.md). The stock values are the root's (`MmcifFormat`, `CartoonRepr`, `BallAndStickRepr`, the presets);
+// formats and representation types are engine registry entries; presets go through `Look`.
 export function MinimalStructPluginSpec(): StructPluginSpec {
   return {
     features: [
       Core,                                                   // the target reader with MolScript
       Session,                                                // save, open, clear: the minimal plugin saves a session
-      Data.with({ formats: [MmcifFormat, BcifFormat], sources: ['url', 'data'] }),
+      Data.with({ formats: [MmcifFormat] }),                 // MmcifFormat reads BinaryCIF too
       Scene,
-      Structure.with({ presets: [CartoonPreset, BallAndStickPreset] }),
+      Structure,
+      Look.with({ presets: [PolymerCartoonPreset, AtomicDetailPreset] }),
       Component,                                              // Representation draws components: it depends on it
-      Representation.with({ types: ['cartoon', 'ball-and-stick'] }),
-      Camera,
+      Representation.with({ types: [CartoonRepr, BallAndStickRepr] }),
+      Canvas,
+      Camera,                                                 // depends on the canvas feature
     ],
   };
 }

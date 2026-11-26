@@ -278,14 +278,9 @@ also when the wrapped engine's snapshot list stops being used.
 The public surface as a host uses it; `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`, and what the host brings is declared at the top.
 
 ```ts
-import {
-  type SessionKind,
-  sessionCodecs,
-  type StructExtension,
-  type StructPlugin,
-  translateV5,
-  type V5Translator,
-} from '../api/index.js';
+import { type SessionKind, type StructExtension, type StructPlugin, type V5Translator } from '@molstar/struct-plugin';
+// the codecs and the v5 translation: an entry of their own, the plugin loads them with the first save or open
+import { sessionCodecs, translateV5 } from '@molstar/struct-plugin/session-io';
 
 declare const text: string;
 declare const composition: { v5Translators: readonly V5Translator[] };

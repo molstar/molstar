@@ -9,6 +9,7 @@ import type { StructMediaPlayer, StructMediaPort, StructMediaSource, StructMedia
 import type { StructPlugin, StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
 import { readLink } from '../../snapshots/links.js';
+import { Snapshots } from '../../snapshots/index.js';
 import { Audio } from '../index.js';
 
 // The audio feature (plugin › Models › Audio): `audio.*` over a fake media port, the policy's reads, headless.
@@ -89,7 +90,7 @@ afterEach(async () => {
 
 async function make(media?: StructMediaPort, config?: Parameters<typeof testStructPlugin>[0]['config']) {
   plugin = await testStructPlugin({
-    features: [Audio],
+    features: [Snapshots, Audio],
     fixtures: [`audio/${Mp3}`, `audio/${Mp3B}`],
     ...(media ? { media } : {}),
     ...(config ? { config } : {}),

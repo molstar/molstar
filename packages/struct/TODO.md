@@ -69,9 +69,9 @@
 - **`models.session.summary`** with Home (FIX-B: the design follows the built `{placeholders, lastOpen}` until then).
 - **`selection.set-granularity`'s other gestures** with the toolbar's level sets (FIX-B: `select` only now).
 - **Markdown link hover (enter, leave)** with the viewer's markdown host (FIX-B: click only now).
-- **One origin sweep test** (slice-1's fold-back B2): every read path and reaction judged with the origin of the run
-  that caused it (loads, a file's locations, archives, behaviors' state triggers, streaming, links, replayed lazy
-  calls); a lane adding one adds its row. Slice-2's PUBLIC lane.
+- **A root-only probe outside the package's program** (PUBLIC's review): `src/_test/api-root.ts` is checked inside the
+  plugin's own project, where `/default`'s augmentations are in scope; a project of its own (`tsconfig.probe.json`,
+  `noEmit`, referenced from the root `tsconfig.json`) would catch a root-only host needing a default-only name.
 - **A loop override while viewing** (`snapshot.set-loop`, the playback bar's loop toggle; the author, 2026-11-26: "maybe
   can add it later").
 - **The playback bar's host pieces live in the Storybook** (SCRUB2): `viewerSpec.playback.*` (`PlaybackOptions`: place,

@@ -20,17 +20,20 @@ import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
 import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
 import {
+  type AssetManagerProvider,
+  type CanvasHost,
   createStructPlugin,
-  DefaultStructPluginSpec,
+  type StructClock,
+  type StructMediaPort,
+  type StructSecurityPolicy,
   type StructPlugin,
   type StructPluginConfigPatch,
   type StructPluginSpec,
   type StructView,
 } from '@molstar/struct-plugin';
-import type { CanvasHost } from '@molstar/struct-plugin/engine/canvas-host';
-import { readLink } from '@molstar/struct-plugin/features/snapshots/index';
-import type { AssetManagerProvider, StructClock, StructMediaPort } from '@molstar/struct-plugin/engine/ports';
-import { type StructSecurityPolicy, testSecurityDefaults } from '@molstar/struct-plugin/security/policy';
+import { DefaultStructPluginSpec, readLink } from '@molstar/struct-plugin/default';
+// the tests' policy: `/testing` reads files (Node), so the story takes it from its module
+import { testSecurityDefaults } from '@molstar/struct-plugin/security/policy';
 
 // --- The fixture set (the repository's files) ---
 

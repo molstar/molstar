@@ -1,0 +1,17 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib",
+    "tsBuildInfoFile": "lib/tsconfig.tsbuildinfo",
+    "jsxImportSource": "@molstar/ui/dom"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/**/_test/**", "src/**/_stories/**"],
+  "references": [
+    { "path": "../../core" },
+    { "path": "../../seq/viewer" },
+    { "path": "../plugin" },
+    { "path": "../../ui" }
+  ]
+}

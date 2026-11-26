@@ -9,13 +9,20 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 ## Next
 
-1. Wave 1's reports: check, review, merge each (PUBLIC first: its root and trim; CMDS then merges `struct-viewer` in).
-2. Wave 2: SHELL, HOME, ENGINE2 (two asks: click slop, streaming over the camera model); briefs to write.
+1. CMDS: its fix round's report, then check, merge (it merges `struct-viewer` in first).
+2. SHELL and ENGINE2's reports. HOME after SHELL (it draws into the viewer SHELL creates); its brief then.
 
 ## In progress
 
 Started 2026-11-26, each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- PUBLIC (strong), CMDS (strong), FORMS (fast).
+- SHELL (strong), ENGINE2 (strong): started 2026-11-26 (wave 2; the viewer and app skeletons at `36354b055`).
+- CMDS (strong): reported (6 commits); the orchestrator's checks green (tsc, storybook tsc, lint, format, 921 struct
+  tests; minimal +140.0, PUBLIC's trim makes room); its review (strong) running. To the author: a tool claiming canvas
+  clicks needs a core mechanism (`tool.set`), so the measure tool takes picks by command only; `scene.pick {node}` in
+  five mocks means the tree's row.
+- PUBLIC: merged (`51980a6e8`); worktree removed. Minimal +128.6 of +140 kB.
+- FORMS: merged (`da83c50d4`); worktree removed. Correction: the base's `tsc -b` red was stale incremental build info
+  (`fixes.md` amended); `check:workspace`'s unbuilt-`lib/` CSS line stays for the first FIX.
 
 ## Carried from slice-1
 

@@ -6,7 +6,8 @@
 
 // The bundle entry with the plugin and its default spec (no canvas, no UI), measured by sizes.mjs over `engine-default.ts`.
 
-import { createStructPlugin, DefaultStructPluginSpec } from '@molstar/struct-plugin';
+import { createStructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 
 export function createPlugin() {
   return createStructPlugin(DefaultStructPluginSpec());

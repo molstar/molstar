@@ -12,6 +12,7 @@ import type { LoadEvent, LoadFilesResult, LoadResult } from '../../../load/types
 import type { StructPluginInternals } from '../../../plugin.js';
 import { judgeRead, testSecurityDefaults } from '../../../security/policy.js';
 import { testStructPlugin } from '../../../testing.js';
+import { Snapshots } from '../../snapshots/index.js';
 import { Mvs } from '../index.js';
 
 const example = (name: string) => readFileSync(new URL(`../../../../../../../data/examples/${name}`, import.meta.url));
@@ -69,7 +70,7 @@ afterEach(async () => {
 
 async function make(config?: StructPluginConfigPatch) {
   p = (await testStructPlugin({
-    features: [Mvs],
+    features: [Snapshots, Mvs],
     fixtures: ['1cbs_full.bcif', '1crn.cif'],
     ...(config ? { config } : {}),
   })) as StructPluginInternals;

@@ -7,13 +7,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
-import type { SnapshotEvent } from '../index.js';
+import { type SnapshotEvent, Snapshots } from '../index.js';
 
 // The `snapshot` occurrence (plugin › Behaviors › Events): a step shown, once whichever path showed it.
 let p: StructPluginInternals;
 const heard: SnapshotEvent[] = [];
 beforeAll(async () => {
-  p = (await testStructPlugin()) as StructPluginInternals;
+  p = (await testStructPlugin({ features: [Snapshots] })) as StructPluginInternals;
   p.events.snapshot.subscribe((e) => heard.push(e));
   for (const title of ['one', 'two']) await p.commands.run('snapshot.add', { title });
 });

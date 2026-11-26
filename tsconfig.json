@@ -265,6 +265,12 @@
       "path": "./packages/struct/plugin"
     },
     {
+      "path": "./packages/struct/viewer"
+    },
+    {
+      "path": "./apps/struct-viewer"
+    },
+    {
       "path": "./packages/seq/examples"
     },
     {

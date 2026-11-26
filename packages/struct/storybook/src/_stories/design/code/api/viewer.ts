@@ -11,17 +11,22 @@
 // the extensions design, the interaction design and the formats design (theirs).
 
 import type { MarkdownHost } from '@molstar/ui/components/markdown/markdown';
-import type { ImageSizePreset } from '@molstar/struct-plugin/features/export/plan';
 import type {
   EditorContribution,
   LazyStructViewerExtension,
   PlaceContribution,
   StructViewerExtension,
 } from './extensions.js';
-import type { CanvasHost, StructPlugin, StructPluginOptions, TargetInput } from '@molstar/struct-plugin';
-import type { StructOrigin } from '@molstar/struct-plugin/commands/types';
-import type { StructStorage } from '@molstar/struct-plugin/persistence/storage';
-import type { Ref } from '@molstar/struct-plugin/models/scene-types';
+import type {
+  CanvasHost,
+  ImageSizePreset,
+  Ref,
+  StructOrigin,
+  StructPlugin,
+  StructPluginOptions,
+  StructStorage,
+  TargetInput,
+} from '@molstar/struct-plugin';
 
 /**
  * Which entries of one place show and in what order, by id: `'...'` (at most one) stands for every entry not named, in

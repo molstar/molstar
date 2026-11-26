@@ -37,6 +37,12 @@
       "private": true
     },
     {
+      "name": "@molstar/struct-viewer-app",
+      "path": "apps/struct-viewer",
+      "kind": "app",
+      "private": true
+    },
+    {
       "name": "@molstar/chem-comp-dict-cli",
       "path": "cli/chem-comp-dict",
       "kind": "cli",
@@ -561,6 +567,12 @@
     {
       "name": "@molstar/struct-plugin",
       "path": "packages/struct/plugin",
+      "kind": "library",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-viewer",
+      "path": "packages/struct/viewer",
       "kind": "library",
       "private": true
     },

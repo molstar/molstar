@@ -9,6 +9,7 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'changedMark': 'msui-params-params-form-changedMark',
   'channels': 'msui-params-params-form-channels',
   'chevron': 'msui-params-params-form-chevron',
   'control': 'msui-params-params-form-control',
@@ -16,6 +17,7 @@ export const classes = {
   'expand': 'msui-params-params-form-expand',
   'field': 'msui-params-params-form-field',
   'fieldError': 'msui-params-params-form-fieldError',
+  'fieldNote': 'msui-params-params-form-fieldNote',
   'fields': 'msui-params-params-form-fields',
   'file': 'msui-params-params-form-file',
   'fileClear': 'msui-params-params-form-fileClear',
@@ -24,6 +26,7 @@ export const classes = {
   'fold': 'msui-params-params-form-fold',
   'foldHeader': 'msui-params-params-form-foldHeader',
   'form': 'msui-params-params-form-form',
+  'formNote': 'msui-params-params-form-formNote',
   'input': 'msui-params-params-form-input',
   'item': 'msui-params-params-form-item',
   'itemAction': 'msui-params-params-form-itemAction',
@@ -36,6 +39,8 @@ export const classes = {
   'number': 'msui-params-params-form-number',
   'numberWithUnit': 'msui-params-params-form-numberWithUnit',
   'numeric': 'msui-params-params-form-numeric',
+  'page': 'msui-params-params-form-page',
+  'pageTitle': 'msui-params-params-form-pageTitle',
   'presets': 'msui-params-params-form-presets',
   'range': 'msui-params-params-form-range',
   'row': 'msui-params-params-form-row',
@@ -44,7 +49,6 @@ export const classes = {
   'switch': 'msui-params-params-form-switch',
   'textarea': 'msui-params-params-form-textarea',
   'unit': 'msui-params-params-form-unit',
-  'unsupported': 'msui-params-params-form-unsupported',
 } as const;
 
 defineStyles('components/params/params-form.module.css', `@layer msui.components {
@@ -319,11 +323,6 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   font-variant-numeric: tabular-nums;
 }
 
-.msui-params-params-form-unsupported {
-  color: var(--msui-text-subtle);
-  padding-inline-start: var(--msui-control-inset);
-}
-
 .msui-params-params-form-foldHeader {
   --msui-icon-size: var(--msui-icon-sm);
   align-items: center;
@@ -540,6 +539,82 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
 .msui-params-params-form-field [aria-invalid="true"] {
   box-shadow: inset 0 0 0 1px var(--msui-danger);
+}
+
+.msui-params-params-form-changedMark {
+  width: var(--msui-space-3);
+  height: var(--msui-space-3);
+  margin: 0 0 0 var(--msui-space-1);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  display: grid;
+
+  &:before {
+    content: "";
+    width: var(--msui-space-1);
+    height: var(--msui-space-1);
+    background: var(--msui-accent);
+    border-radius: 50%;
+  }
+
+  &:hover:before {
+    background: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+  }
+}
+
+.msui-params-params-form-field > .msui-params-params-form-fieldNote {
+  margin-block: 0 var(--msui-space-1);
+  padding-inline: var(--msui-control-inset);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  grid-column: 2;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-params-params-form-formNote {
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  grid-column: 1 / -1;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-params-params-form-field[data-disabled] .msui-params-params-form-control {
+  opacity: .5;
+}
+
+.msui-params-params-form-page {
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+}
+
+.msui-params-params-form-page > * {
+  grid-column: 1 / -1;
+}
+
+.msui-params-params-form-pageTitle {
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text);
+  font-weight: var(--msui-weight-strong);
 }
 }
 `);

@@ -4,9 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `@molstar/struct-plugin`: the headless plugin's public surface (plugin › The plugin). The testing entry is
-// `@molstar/struct-plugin/testing`; the Node renderer's canvas host `@molstar/struct-plugin/engine/canvas-host`
-// (`headlessCanvasHost`), apart so a browser bundle never resolves the native modules.
+// `@molstar/struct-plugin`: the headless plugin's public surface (plugin › The plugin, Names): the types, the minimal
+// spec and its features, `createStructPlugin` and the stock values a host writes. The default spec and the optional
+// features are `@molstar/struct-plugin/default`, apart so a minimal bundle never reaches them; `toLoci` is
+// `@molstar/struct-plugin/loci`; the testing entry `@molstar/struct-plugin/testing`; the Node renderer's canvas host
+// `@molstar/struct-plugin/engine/canvas-host` (`headlessCanvasHost`), apart so a browser bundle never resolves the native
+// modules.
 
 export { defineCommands } from './commands/types.js';
 export type {
@@ -51,13 +54,11 @@ export type {
   StructMediaSource,
   StructMediaState,
 } from './engine/ports.js';
-export type { AudioModel, AudioPlayState } from './features/audio/index.js';
 export type { PendingWork, SettleOptions, SettleResult } from './engine/settle.js';
 export { createStructPlugin, type StructPlugin, type StructPluginOptions, type StructView } from './plugin.js';
 export { StructCodeCatalog } from './reporting/codes.js';
 export { type CodedError, codedError, isCodedError, type StructCode } from './reporting/errors.js';
 export type { LogAction, LogContext, StructIssue, StructLogEntry } from './reporting/log.js';
-export type { FocusOptions, StructFocusModel } from './features/focus/index.js';
 export type {
   CanvasEvent,
   ClickEvent,
@@ -99,15 +100,87 @@ export {
   type StructFeatureContext,
   type StructPluginSpec,
 } from './spec.js';
+export type { BuiltInFeatureId, StructAssetsContext, StructOverrides } from './spec.js';
+
+// the minimal spec and its features (the default ones are `/default`'s)
+export { MinimalStructPluginSpec } from './spec-minimal.js';
+export { Camera } from './features/camera/index.js';
+export { Canvas } from './features/canvas/index.js';
+export { Component } from './features/component/index.js';
+export { Core } from './features/core/index.js';
+export { Data, type DataOptions } from './features/data/index.js';
+export { DataLoads } from './features/data-loads/index.js';
+export { Export } from './features/export/index.js';
+export { Look, type LookOptions } from './features/look/index.js';
+export { Representation, type RepresentationOptions } from './features/representation/index.js';
+export { Scene } from './features/scene/index.js';
+export { Security } from './features/security/index.js';
+export { Settings } from './features/settings/index.js';
+export { Structure } from './features/structure/index.js';
+export { Session } from './session/index.js';
+
+// the stock values: the engine's entries `Data.with` and `Representation.with` take, the pure presets
+export type { PluginRegistryEntry } from '@molstar/plugin/spec';
+export { Mmcif as MmcifFormat } from '@molstar/plugin/state/formats/trajectory/mmcif';
+export { BallAndStick as BallAndStickRepr } from '@molstar/plugin/registry/structure/ball-and-stick';
+export { Cartoon as CartoonRepr } from '@molstar/plugin/registry/structure/cartoon';
+export { Spacefill as SpacefillRepr } from '@molstar/plugin/registry/structure/spacefill';
 export {
-  Core,
-  DefaultStructPluginSpec,
-  Focus,
-  Hover,
-  Measurement,
-  MinimalStructPluginSpec,
-  QueryLanguages,
-  Selection,
-  Sequence,
-} from './spec-default.js';
-export type { LoadSvsArgs, StructSequenceModel } from './features/sequence/index.js';
+  AtomicDetailPreset,
+  type AutoRule,
+  autoPreset,
+  CommonPresetParams,
+  type CommonPresetValues,
+  component,
+  EmptyPreset,
+  PolymerAndLigandPreset,
+  PolymerCartoonPreset,
+  type PresetResult,
+  PurePresets,
+  repr,
+  type StructPreset,
+  type StructureFacts,
+} from './features/look/presets.js';
+
+// the names a host's parts write: behaviors, scene and session kinds, v5 translators, ports, formats
+export type {
+  BehaviorId,
+  BehaviorInfo,
+  BehaviorOverride,
+  BehaviorParams,
+  BehaviorTrigger,
+  Bindings,
+  EventOf,
+  KeyTable,
+  StructBehavior,
+  StructBehaviorContext,
+  StructBehaviors,
+  StructBehaviorTable,
+  StructEventKind,
+  StructEventTable,
+} from './behaviors/types.js';
+export type { CellView, Ref, SceneKind, SceneModel, SceneNode, SceneNodeKind } from './models/scene-types.js';
+export type {
+  SavedFile,
+  SessionKind,
+  SessionLevel,
+  SessionNode,
+  SessionOpenReport,
+  V5Cell,
+  V5Translator,
+  V5TranslatorContext,
+} from './session/types.js';
+export {
+  type AssetManagerProvider,
+  type AssetReadSeam,
+  bytesFileSink,
+  memoryStorage,
+  type StructClock,
+  type StructFile,
+  type StructFileSink,
+  type StructStorage,
+} from './engine/ports.js';
+export type { LoadAction, LoadEvent, LoadResult, StructFormat } from './load/types.js';
+export type { HostSecurityDefaults, StructSecurityPolicy } from './security/policy.js';
+export type { ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './features/export/plan.js';
+export type { LinkCommand } from './features/snapshots/links.js';
