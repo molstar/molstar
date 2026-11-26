@@ -278,6 +278,24 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await model.removeMeasurement(model.measurements.value[0].ref);
   });
 
+  it('a gesture ends when another command runs: two gestures with their own ids are two steps, never merged', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    model.layerKind.set('transparency');
+    await model.applyLayer();
+    await plugin.settle();
+    const [layer] = model.layers.value;
+    const steps = plugin.models.history.steps.value.length;
+    for (const gesture of ['one', 'two']) {
+      await run('representation.update-layer', { ref: layer.ref, value: gesture === 'one' ? 0.2 : 0.7 }, { gesture });
+      await run('representation.update-layer', { ref: layer.ref, value: gesture === 'one' ? 0.3 : 0.8 }, { gesture });
+    }
+    // closed by a command with no gesture
+    await run('selection.clear');
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+    model.layerKind.set('color');
+    await plugin.api.representation.clearLayers({});
+  });
+
   it('F-MEAS-1 Measure: the atoms picked set the kind; Add makes it; listed; Measure on the canvas is the tool', async () => {
     await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });

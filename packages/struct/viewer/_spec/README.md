@@ -339,19 +339,21 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     color, Reset material) the kind's `clear`. Below, the layers of the selection's structures (every current one with
     nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec; `SelectionPanelModel.layerList`): each row's
     value is its picture or control and edits in place: a pick in the swatch's picker or a change of an amount runs
-    `representation.update-layer { ref, value }` (a drag one gesture, one step: `viewer.run`'s `gesture`, the command
-    coalesces), the grip's drag or arrows `representation.move-layer { ref, to }` (the place among the structure's
-    layers), Remove always shown (`representation.remove-layer`), Clear all (`representation.clear-layers` per
-    structure, one group: one step). A layer keeps each structure's own part of the selection and says where it is
-    (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
+    `representation.update-layer { ref, value }` (a drag one gesture, one step: `viewer.run`'s `gesture`, a text unique
+    to the press that ends when another command runs, no `endGesture`; the command coalesces), the grip's drag or arrows
+    `representation.move-layer { ref, to }` (the place among the structure's layers), Remove always shown
+    (`representation.remove-layer`), Clear all (`representation.clear-layers` per structure, one group: one step). A
+    layer keeps each structure's own part of the selection and says where it is (plugin › Themes › Layers). The wiggle
+    layer (v5's) is the looks lane's.
   - **Show as**: the common types (Scene's strip), Add (beside the others) or Replace (`replace: true`: the others go);
     `representation.set { target: 'selection', type }`.
   - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
     `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
     shown as the type).
   - **Measure and label**: the parts picked (the selection's additions, in the order added, F-SEL-12) as rows, each its
-    words (structure and address), up, down (`selection.move-addition { index, to }`) and Remove (`selection.remove-addition`: out of the picks only, the selection unchanged), the last ones the
-    kind picked measures (its count, as the engine takes them) marked "measured"; the kinds (Distance, Angle, Dihedral, Label,
+    words (structure and address), up, down (`selection.move-addition { index, to }`) and Remove
+    (`selection.remove-addition`: out of the picks only, the selection unchanged), the last ones the kind picked
+    measures (its count, as the engine takes them) marked "measured"; the kinds (Distance, Angle, Dihedral, Label,
     Orientation, Plane), always selectable, the one picked saying why it cannot be added yet in a line ("An angle needs
     3, 1 picked", EC-90: not greyed, since the canvas tool takes any kind with none picked); the kind follows the count;
     a part is a point at its center (a residue pick measures as v5 does: `measurement.add` takes any part). **Measure on

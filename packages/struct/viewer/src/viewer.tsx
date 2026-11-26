@@ -75,7 +75,8 @@ export interface StructViewer {
   readonly menu: CommandMenuModel;
   /**
    * Runs a command by id as the person would (a part's button). `gesture`: the runs of one drag with it are one undo
-   * step (a command that coalesces).
+   * step (a command that coalesces). A gesture's id is unique to it (a new text per press); it ends when a command
+   * with another id, or none, runs (the runner closes the step then): there is no `endGesture`.
    */
   run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
   dispose(): Promise<void>;
