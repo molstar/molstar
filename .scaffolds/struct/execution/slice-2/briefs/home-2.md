@@ -36,6 +36,12 @@ panel) and `Expandable`'s trailing description; QA-LAYOUT's check (`packages/str
    title left, the description right and muted, ellipsis with its title, never under the chevron); applied in ui's
    `Expandable` for every well; the rule in visual-language and ui's styles spec. Proof: jsdom tests; the check.
 
+5. **A fold restored open doesn't animate** (the author, 2026-11-26: "the 'download file' panel, when i keep it open
+   change leave and go back to the home tab, it animates on open.... looks weird"): in ui's `Expandable` (and every
+   fold), the open animation plays only on a person's toggle, never when a view mounts or restores a kept open state;
+   the rule in ui's styles spec (motion). Proof: a jsdom test (no transition on mount open, one on a toggle), every
+   fold using it.
+
 **How**: v5 and Prism as the bar, run not tabled; headless first; commands for every action; the layout rules; nothing
 new in the minimal spec; code and specs cite spec sections, never `.scaffolds` design files.
 
