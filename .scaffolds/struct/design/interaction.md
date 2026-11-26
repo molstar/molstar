@@ -54,7 +54,8 @@ scene row / band / summary / command ──► Target ────────�
 - **A tool** (`tool.set`, G1-1, SELECTION, 2026-11-26) claims the canvas's clicks while it is on: the bindings yield the
   canvas to it (`core.behavior.tool`), each click on something is its pick (`tool.pick`, at its level, any modifier,
   never a double click), so its clicks never change the selection (EC-345); Escape on the canvas, `tool.clear` or
-  another tool end it, and the bindings act again.
+  another tool end it, and the bindings act again. While one is on, one chip over the canvas says so, the same for
+  every tool (measure, clip, move): its name, what to click, what it has so far, Esc and Done (CLIPPING, 2026-11-26).
 - **A plot in a stage pane** (a PAE matrix, a contact map) is a surface like the band: its crosshair is `hover.set`
   with the pair's target, so it lights every surface; a box dragged on it is `highlight.mark` owned by the plot (two
   tones: the aligned and the scored range); a click on a cell selects the pair (`selection.set`, an act with Restore

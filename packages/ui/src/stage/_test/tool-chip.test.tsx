@@ -1,0 +1,60 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { State } from '@molstar/core/reactive';
+import { describe, expect, it, vi } from 'vitest';
+import { flush, render } from '../../dom/index.js';
+import { type StageTool, ToolChip } from '../stage.js';
+
+// The active tool's chip (stage §3.3): one for every tool, its name, what to click, the picks so far, Esc and Done.
+
+function mount(tool: State<StageTool | undefined>) {
+  const onDone = vi.fn();
+  const container = document.createElement('div');
+  document.body.append(container);
+  render(() => <ToolChip tool={tool} onDone={onDone} />, container);
+  flush();
+  const chip = () => container.querySelector<HTMLElement>('[data-tool-chip]');
+  return { container, chip, onDone };
+}
+
+describe('ToolChip', () => {
+  it('shows only while a tool is on: its name, what to click, Esc, Done; a polite live region', () => {
+    const tool = new State<StageTool | undefined>(undefined);
+    const { chip, onDone } = mount(tool);
+    expect(chip()).toBeNull();
+    tool.set({ title: 'Measure', hint: 'Click two atoms for a distance' });
+    flush();
+    expect(chip()!.getAttribute('role')).toBe('status');
+    expect(chip()!.getAttribute('aria-live')).toBe('polite');
+    expect(chip()!.querySelector('strong')!.textContent).toBe('Measure');
+    expect(chip()!.textContent).toContain('Click two atoms for a distance');
+    expect(chip()!.querySelector('kbd')!.textContent).toBe('Esc');
+    const done = [...chip()!.querySelectorAll('button')].find((b) => b.textContent === 'Done')!;
+    done.click();
+    expect(onDone).toHaveBeenCalledTimes(1);
+    tool.set(undefined);
+    flush();
+    expect(chip()).toBeNull();
+  });
+
+  it('tells the picks so far as they change, and another tool in place', () => {
+    const status = new State<string | undefined>(undefined);
+    const tool = new State<StageTool | undefined>({ title: 'Measure', hint: 'Click two atoms', status });
+    const { chip } = mount(tool);
+    expect(chip()!.textContent).not.toContain('picked');
+    status.set('1 of 2 picked');
+    flush();
+    expect(chip()!.textContent).toContain('· 1 of 2 picked');
+    tool.set({ title: 'Clip', hint: 'Drag a handle to move the cut' });
+    flush();
+    expect(chip()!.querySelector('strong')!.textContent).toBe('Clip');
+    expect(chip()!.textContent).not.toContain('picked');
+  });
+});

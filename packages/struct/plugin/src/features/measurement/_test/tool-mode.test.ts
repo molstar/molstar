@@ -92,12 +92,15 @@ describe('tool mode', () => {
   it('a click picks while the tool is on, at the measure level; the selection and the focus stay', async () => {
     await p.run('selection.set-mode', { mode: 'select' });
     const r = await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
-    expect(r.message).toBe('Measure: Click two atoms for a distance · Escape to end');
+    expect(r.message).toBe('Measure: Click two atoms for a distance');
     expect(p.models.tool.value).toMatchObject({ id: 'measure', granularity: 'measure', hint: expect.any(String) });
     expect(p.models.measureTool.value).toMatchObject({ kind: 'distance', picks: [] });
     const steps = p.models.history.steps.value.length;
+    expect(p.models.tool.value?.status?.value).toBeUndefined();
     await clickAtom();
     expect(p.models.measureTool.value?.picks).toHaveLength(1);
+    // the picks so far, live on the active tool's chip
+    expect(p.models.tool.value?.status?.value).toBe('1 of 2 picked');
     // one atom, not the residue the select level would make
     expect(p.models.measureTool.value?.picks[0]).toMatchObject({ select: { bundle: expect.anything() } });
     // a modifier is a pick too: a tool's clicks never change the selection (EC-345)

@@ -43,7 +43,15 @@ export function toolRuns(model: ToolModel, commands: StructCommandManager): Comm
     model.remember(t.id, args);
     if (was) await runOf(model.get(was.id)?.end?.(was.args, ctx.models), signal, options);
     const hint = t.hint(args, ctx.models);
-    model.state.set({ id: t.id, title: t.title, hint, ...(t.granularity ? { granularity: t.granularity } : {}), args });
+    const status = t.status?.(args, ctx.models);
+    model.state.set({
+      id: t.id,
+      title: t.title,
+      hint,
+      ...(t.granularity ? { granularity: t.granularity } : {}),
+      args,
+      ...(status ? { status } : {}),
+    });
     await runOf(t.start?.(args, ctx.models), signal, options);
     const ended = was && was.id !== t.id ? ` (${was.title} ended)` : '';
     return { changed: true, message: `${t.title}: ${hint}${ended}` };

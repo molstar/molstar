@@ -39,6 +39,8 @@ export interface StructTool<A extends object = Record<string, unknown>> {
   readonly title: string;
   /** The line over the canvas while it is on (Escape ends it). */
   hint(args: A, models: StructModels): string;
+  /** What it has so far ("1 of 2 picked"), told live on the active tool's chip; none: nothing to tell. */
+  status?(args: A, models: StructModels): ReadonlyState<string | undefined>;
   /** The level its picks are made at; the selection's when omitted. */
   readonly granularity?: ToolLevel;
   /** Run when it is turned on. */
@@ -57,6 +59,8 @@ export interface ActiveTool {
   readonly hint: string;
   readonly granularity?: ToolLevel;
   readonly args: Readonly<Record<string, unknown>>;
+  /** What it has so far, live (the tool's `status`). */
+  readonly status?: ReadonlyState<string | undefined>;
 }
 
 declare module '../../commands/types.js' {

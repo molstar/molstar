@@ -7,7 +7,7 @@
  */
 
 // The selection's chrome on the stage (viewer › Selection › Bar, Tools, Menus): the selection bar in the stage's
-// bottom-row slot `selection`, the tool's hint over the canvas (`StageHint` in the stage's overlays), and the canvas's
+// bottom-row slot `selection`, the active tool's chip over the canvas (`ToolChip` in the stage's overlays), and the canvas's
 // right-click or a long press on touch: `scene.pick` under the pointer, then the atom menu (its title the target's
 // label) or the canvas menu. All state is `SelectionBarModel`'s.
 
@@ -15,7 +15,7 @@ import { derive } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Toolbar, type ToolbarGroup, type ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import { type Child, longPress, Show } from '@molstar/ui/dom';
-import { StageHint } from '@molstar/ui/stage/stage';
+import { ToolChip } from '@molstar/ui/stage/stage';
 import type { ScenePick, StructResult } from '@molstar/struct-plugin';
 import type { StructViewer } from '../../viewer.js';
 import { legendsShown } from '../looks/stage-looks.js';
@@ -106,7 +106,7 @@ function SelectionBar(props: { model: SelectionBarModel }) {
 export interface SelectionChrome {
   /** The stage's bottom-row slot `selection` (the bar). */
   readonly row: Readonly<Record<string, () => Child>>;
-  /** Over the canvas: the tool's hint (`StageHint`, the stage's overlays). */
+  /** Over the canvas: the active tool's chip (`ToolChip`, the stage's overlays). */
   overlay(): Child;
   /** The canvas's right-click: the atom menu or the canvas menu (attached once: a new canvas moves it). */
   attach(canvas: HTMLElement): void;
@@ -160,9 +160,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
       : undefined;
   return {
     row: { selection: () => <SelectionBar model={model} /> },
-    overlay: () => (
-      <StageHint text={model.toolHint} onEnd={() => void model.endTool()} endLabel="End the tool (Escape)" />
-    ),
+    overlay: () => <ToolChip tool={model.tool} onDone={() => void model.endTool()} />,
     escape(e) {
       if (e.key !== 'Escape' || e.defaultPrevented || !plugin.models.tool.value) return false;
       void viewer.run('tool.clear');

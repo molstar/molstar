@@ -1523,11 +1523,12 @@ selector where a ref goes.
 
 A **tool** claims the canvas's clicks while it is on (`src/features/tools/`, the `tools` feature's:
 `plugin.models.tool`, `ActiveTool`: id, title, hint, level, args). A part declares its tools (`StructFeature.tools`,
-`StructTool`: id, title, `hint(args)`, `granularity`, and the commands it runs: `start(args)`, `pick(target, args)`,
-`end(args)`); a lazy extension's are not applied at run time (said, as its labels). Why one feature: one tool at a time
-whoever declares it. Why the default spec's, not the core's: the minimal plugin declares no tool, so it carries none of
-this (the minimal bundle's bound); the pointer input, the bindings and the dispose read `models.tool` as optional, and
-`measurement` depends on `tools`. The `tool.*` runs are a lazy chunk (`tool-runs.ts`, plugin › Commands › Lazy).
+`StructTool`: id, title, `hint(args)`, `status(args)` (what it has so far, live: the active tool's chip), `granularity`,
+and the commands it runs: `start(args)`, `pick(target, args)`, `end(args)`); a lazy extension's are not applied at run
+time (said, as its labels). Why one feature: one tool at a time whoever declares it. Why the default spec's, not the
+core's: the minimal plugin declares no tool, so it carries none of this (the minimal bundle's bound); the pointer input,
+the bindings and the dispose read `models.tool` as optional, and `measurement` depends on `tools`. The `tool.*` runs are
+a lazy chunk (`tool-runs.ts`, plugin › Commands › Lazy).
 
 - `tool.set { tool?, args? }` turns one on: none named, the last one on (else the first declared), its args the tool's
   last (the M key; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends first
@@ -1548,7 +1549,7 @@ this (the minimal bundle's bound); the pointer input, the bindings and the dispo
   cancels the picks made (`measurement.cancel`); a `measurement.cancel` from elsewhere turns the tool off too.
 - **Origins**: the `tool.*` commands are not `safe`: a link never runs one (a refused run); a person, a host or a script
   (an agent) does. **Disposal**: a tool on ends first (its `end` runs), before the runner stops. Its hint: "Click two
-  atoms for a distance · Escape to end".
+  atoms for a distance"; its `status` the picks so far ("1 of 2 picked").
 
 ### Shapes
 

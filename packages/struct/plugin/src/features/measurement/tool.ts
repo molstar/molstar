@@ -10,7 +10,7 @@
 // `measurement.add`, one step. The tool is view state, never in the document: no step, no session. Nothing runs per
 // pointer move: picks are commands.
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
@@ -231,9 +231,10 @@ export const MeasureToolMode: StructTool<{ kind?: MeasureKind }> = {
   title: 'Measure',
   granularity: 'measure',
   hint: ({ kind = 'distance' }) =>
-    byAtoms(kind)
-      ? `Click ${Atoms[MeasureNeeds[kind]]} for a ${kind} · Escape to end`
-      : `Click what to measure for a ${kind} · Escape to end`,
+    byAtoms(kind) ? `Click ${Atoms[MeasureNeeds[kind]]} for a ${kind}` : `Click what to measure for a ${kind}`,
+  // the picks so far, on the active tool's chip
+  status: (_args, models) =>
+    derive(models.measureTool, (t) => (t?.picks.length ? `${t.picks.length} of ${t.needs} picked` : undefined)),
   start: ({ kind = 'distance' }) => ({ command: 'measurement.start', args: { kind } }),
   pick: (target, { kind = 'distance' }, models) =>
     models.measureTool.value

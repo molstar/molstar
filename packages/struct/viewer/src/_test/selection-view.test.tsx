@@ -409,18 +409,20 @@ describe('the selection bar (F-SEL-10)', () => {
 });
 
 describe('the measure tool on the stage (F-MEAS-4)', () => {
-  it('the toolbar’s Measure turns the tool on (pressed), its hint shows with the picks; a press on it ends it', async () => {
+  it('the toolbar’s Measure turns the tool on (pressed), its chip shows with the picks; Done ends it', async () => {
     await open();
     await m!.viewer.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
     await settle();
     const hint = m!.el.querySelector('[data-stage-hint]') as HTMLElement;
     // over the canvas (the stage's overlays), not in the bottom row; its text whole
     expect(hint.closest('[data-msui-stage-row]')).toBeNull();
-    expect(hint.textContent).toContain('Click two atoms for a distance · Escape to end');
+    expect(hint.querySelector('strong')?.textContent).toBe('Measure');
+    expect(hint.textContent).toContain('Click two atoms for a distance');
+    expect(hint.querySelector('kbd')?.textContent).toBe('Esc');
     await plugin.api.tool.pick({ target: 'A:1.CA' });
     await settle();
     expect(hint.textContent).toContain('1 of 2 picked');
-    button(hint, 'End the tool (Escape)').click();
+    button(hint, 'Done').click();
     await settle();
     expect(plugin.models.tool.value).toBeUndefined();
     expect(m!.el.querySelector('[data-stage-hint]')).toBeNull();

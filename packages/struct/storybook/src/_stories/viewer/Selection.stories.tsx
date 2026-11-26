@@ -76,7 +76,7 @@ function selectionStory(options: SelectionOptions, notes: readonly string[]): St
 }
 
 const gestures = [
-  'check: Measure a distance: the pill’s ruler (pressed while on) shows "Click two atoms for a distance · Escape to end" in the bottom row; two atom clicks make the distance (one undo step), the selection untouched; Escape or the hint’s ✕ ends it and clicks select or focus again.',
+  'check: Measure a distance: the pill’s ruler (pressed while on) shows the active tool's chip over the canvas ("Measure", "Click two atoms for a distance", Esc, Done); two atom clicks make the distance (one undo step), the selection untouched; Escape or Done ends it and clicks select or focus again.',
   'check: right-click an atom: the atom menu titled by its label (Select, Add to selection, Focus, Show surroundings, Color… with a swatch per color, Show as…, Measure from here, Make a component, Copy address); right-click empty canvas: Reset camera, Back, Select all, Clear selection, Screenshot.',
 ];
 
