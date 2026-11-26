@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush, flushFrame, render } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewer } from '../index.js';
@@ -53,17 +53,49 @@ const type = (text: string) => {
 const corner = () => el.querySelector<HTMLElement>('button[aria-label="Search commands"]')!;
 
 describe('opening (F-CMD-1)', () => {
-  it("the rail's corner item opens it over the stage, centred; again closes it", () => {
+  it("the rail's corner item runs view.open-commands: it opens over the stage, centred; again closes it", async () => {
+    const ran: string[] = [];
+    const sub = plugin.commands.outcomes.subscribe((o) => void ran.push(o.command.id));
     corner().click();
-    flush();
+    await microtasks();
+    expect(ran).toContain('view.open-commands');
     const d = dialog();
     expect(d).toBeTruthy();
     // in the stage's overlays: centred over the stage, not anchored to its button
     expect(d!.closest('[data-msui-stage]')).toBeTruthy();
     expect(d!.parentElement!.hasAttribute('data-placement')).toBe(false);
     corner().click();
-    flush();
+    await microtasks();
     expect(dialog()).toBeNull();
+    sub.unsubscribe();
+  });
+
+  it('a key the plugin takes never reaches the browser (mod+K prevented); mod+K again closes the open menu', async () => {
+    const e = key(viewer.root, 'k', { ctrlKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    await microtasks();
+    expect(dialog()).toBeTruthy();
+    const again = key(input(), 'k', { ctrlKey: true });
+    expect(again.defaultPrevented).toBe(true);
+    expect(dialog()).toBeNull();
+  });
+
+  it("a text field's own chords stay the field's: mod+Z in an input runs nothing on the scene", () => {
+    const field = document.createElement('input');
+    viewer.root.append(field);
+    const handled = vi.spyOn(plugin.commands, 'handleKey');
+    try {
+      const z = key(field, 'z', { ctrlKey: true });
+      expect(z.defaultPrevented).toBe(false);
+      expect(handled).not.toHaveBeenCalled();
+      // not a field chord: given to the plugin
+      key(field, 'k', { ctrlKey: true });
+      expect(handled).toHaveBeenCalledTimes(1);
+    } finally {
+      handled.mockRestore();
+      field.remove();
+      viewer.menu.close();
+    }
   });
 
   it('mod+K on the viewer opens it (view.open-commands); Escape closes it', async () => {
