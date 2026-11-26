@@ -408,4 +408,16 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.api.superposition.byAtoms({ target: ['A:1', 'A:2'] });
   const listed = await plugin.api.superposition.list();
   if (listed.ok) void listed.value?.[0].rmsd;
+  // the state tree (plugin › Tools › State tree)
+  // @ts-expect-error: `state.update` needs its params
+  await plugin.api.state.update({ ref: 'a' });
+  // @ts-expect-error: `force` is a boolean
+  await plugin.api.state.update({ ref: 'a', params: {}, force: 1 });
+  const node = await plugin.api.state.apply({ parent: 'root', transformer: 'ms-plugin.group' });
+  if (node.ok) void node.value?.ref.length;
+  // @ts-expect-error: `state.set-visibility` takes a selector, not a ref list
+  await plugin.api.state.setVisibility({ selector: ['a'], visible: true });
+  void plugin.models.stateTree.select('structure > representation:hidden')[0]?.depth;
+  // @ts-expect-error: the model is read-only: no `nodes` to assign
+  plugin.models.stateTree.nodes = [];
 }

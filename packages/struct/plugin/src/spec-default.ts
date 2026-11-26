@@ -36,6 +36,7 @@ import { Sequence } from './features/sequence/index.js';
 import { Clipping } from './features/clipping/index.js';
 import { Move } from './features/move/index.js';
 import { Shape } from './features/shape/index.js';
+import { StateTree } from './features/state-tree/index.js';
 import { Superposition } from './features/superposition/index.js';
 import type { StructPluginSpec } from './spec.js';
 
@@ -70,6 +71,7 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Shape,
       Clipping,
       Superposition,
+      StateTree,
     ],
     extensions: [],
   };
@@ -80,4 +82,4 @@ export { Core, Focus, Hover, Keys, Measurement, QueryLanguages, Security, Select
 export { DataLoads, Mvs, Trajectory };
 export { Sequence };
 // Move is opt-in (F-MOVE-1): a host adds it beside Shape
-export { Clipping, Move, Shape, Superposition };
+export { Clipping, Move, Shape, StateTree, Superposition };

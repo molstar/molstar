@@ -1031,6 +1031,41 @@ export const ToolsCodes = {
     message: 'The superposition onto "{label}" failed',
     when: "the engine's algorithm found nothing to pair (no convergence, nothing in common, no shared UniProt entry)",
   },
+  'struct.state.bad-selector': {
+    class: 'invalid',
+    message: 'Selector "{selector}": {why} at {at}',
+    when: 'a node selector that does not parse (the position and what is expected)',
+  },
+  'struct.state.not-found': {
+    class: 'invalid',
+    message: 'No node "{ref}"',
+    when: 'a `state.*` command of a ref or selector that names no node',
+  },
+  'struct.state.ambiguous': {
+    class: 'invalid',
+    message: '"{selector}" matches {n} nodes: {list}',
+    when: 'a one-node `state.*` command whose selector matches several (the data lists them)',
+  },
+  'struct.state.failed-cell': {
+    class: 'failed',
+    message: '"{label}" failed ({reason}): retry it with force, or remove it',
+    when: '`state.update` of a failed cell, or an update whose values make the cell fail (it keeps its values)',
+  },
+  'struct.state.no-path': {
+    class: 'invalid',
+    message: '"{label}" has no param "{path}"',
+    when: '`state.update` with a `path` that leads to no param',
+  },
+  'struct.state.no-transformer': {
+    class: 'invalid',
+    message: 'No transformer "{id}" for this node',
+    when: '`state.apply` of a transformer that is not registered or does not apply to the node (the data lists them)',
+  },
+  'struct.state.no-action': {
+    class: 'invalid',
+    message: '"{action}" does not apply to "{label}"',
+    when: '`state.run-action` of an action the node does not offer (the data lists those it does)',
+  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** Every code: the areas' tables (each lane adds its own at its merge). */
