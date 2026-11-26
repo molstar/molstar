@@ -394,7 +394,7 @@ function sequenceMenu(mock: SequenceMock, structure: string): ContextMenuItem[] 
   ];
 }
 
-/** The menu of the other rows: Focus; the rest is `Viewer/Scene`'s and `Mocks/Presets`'. */
+/** The menu of the other rows: Focus; the rest is `Viewer/Scene`'s and `Viewer/Looks`'. */
 function rowMenu(mock: SequenceMock, n: SceneNode): ContextMenuItem[] {
   const elsewhere = 'The Scene mock draws this menu.';
   return [
