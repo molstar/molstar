@@ -9,9 +9,14 @@
 // change its slot is updated in place: its `target`, `lines` and `label` are made when read, and an event object only
 // when someone listens (plugin › Performance: the plugin's part of the hover path allocates nothing).
 
+import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { lociLabel } from '@molstar/model/model/label';
+import { isEmptyLoci, Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { Bond } from '@molstar/model/model/structure/structure/unit/bonds';
+import { Grid } from '@molstar/model/model/volume/grid';
+import type { Volume } from '@molstar/model/model/volume/volume';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
 import type { ModifierKeys } from '../behaviors/types.js';
@@ -42,6 +47,11 @@ export interface HoverState {
   readonly lines: readonly LabelLine[];
   /** The lines as plain text, one a line. */
   readonly label: string;
+  /**
+   * The engine's pick when it is not atoms (a volume, an isosurface, a shape, any other kind): no target, lit on the
+   * canvas as the engine gave it and labelled by the engine's words (plugin › Interaction, Other picks).
+   */
+  readonly engineLoci: Loci | undefined;
 }
 
 /** `plugin.models.hover`. */
@@ -127,6 +137,10 @@ function linesOf(s: Source, target: Target | undefined, surface: InteractionSurf
 class HoverSlot implements HoverState, Source {
   readonly key: PickKey = NoPick();
   pick: StructureElement.Loci | undefined = undefined;
+  engineLoci: Loci | undefined = undefined;
+  /** Where the pointer hit it (the engine's, copied): a volume's value is read there. */
+  readonly position = Vec3();
+  hasPosition = false;
   level: Granularity = 'residue';
   given: Target | undefined = undefined;
   #version = 0;
@@ -163,7 +177,9 @@ class HoverSlot implements HoverState, Source {
 
   get lines(): readonly LabelLine[] {
     if (this.#linesAt !== this.#version) {
-      this.#lines = linesOf(this, this.target, this.surface);
+      this.#lines = this.engineLoci
+        ? otherLines(this.engineLoci, this.hasPosition ? this.position : undefined)
+        : linesOf(this, this.target, this.surface);
       this.#linesAt = this.#version;
     }
     return this.#lines;
@@ -178,8 +194,35 @@ class HoverSlot implements HoverState, Source {
   }
 
   get hovered(): boolean {
-    return this.pick !== undefined || this.given !== undefined;
+    return this.pick !== undefined || this.given !== undefined || this.engineLoci !== undefined;
   }
+}
+
+/** A volume's value at a point, its interpolation made once per volume. */
+const ValueAt = new WeakMap<Volume, (p: Vec3) => number>();
+
+/**
+ * The lines of a pick that is not atoms: the engine's label (any kind of loci, v5's label manager's default), its parts
+ * a line each, the first the title; a volume's value at the point under the pointer beside it.
+ */
+function otherLines(loci: Loci, position: Vec3 | undefined): LabelLine[] {
+  const text = lociLabel(loci, { htmlStyling: false });
+  const lines: LabelLine[] = text
+    .split(' | ')
+    .filter((t) => t)
+    .map((t, i) => (i === 0 ? { text: t } : { text: t, tone: 'muted' as const }));
+  const volume = (loci as { volume?: Volume }).volume;
+  if (volume?.grid && position) {
+    let at = ValueAt.get(volume);
+    if (!at) ValueAt.set(volume, (at = Grid.makeGetTrilinearlyInterpolated(volume.grid, 'none')));
+    const v = at(position);
+    if (Number.isFinite(v)) {
+      const { mean, sigma } = volume.grid.stats;
+      const rel = sigma > 0 ? ` (${((v - mean) / sigma).toFixed(2)} σ)` : '';
+      lines.push({ text: `Value ${v.toPrecision(4)}${rel}`, tone: 'muted' });
+    }
+  }
+  return lines.length ? lines : [{ text: loci.kind }];
 }
 
 /**
@@ -297,6 +340,19 @@ export class HoverModel implements StructHoverModel {
     const l = e.current.loci;
     const level = this.#o.granularity();
     const slot = this.#canvas;
+    // not atoms (a volume, a shape, …): carried as the engine gave it (compared by the engine's equality)
+    if (!Bond.isLoci(l) && !StructureElement.Loci.is(l) && !isEmptyLoci(l)) {
+      if (slot.given === undefined && slot.engineLoci && Loci.areEqual(slot.engineLoci, l)) return;
+      writePickKey(slot.key, undefined, 'element');
+      slot.pick = undefined;
+      slot.given = undefined;
+      slot.engineLoci = l;
+      slot.hasPosition = !!e.position;
+      if (e.position) Vec3.copy(slot.position, e.position);
+      this.#publish(slot);
+      this.#emit(slot, e, undefined, level);
+      return;
+    }
     // a bond keyed by its atoms' indices; its atoms made only when the hover changed (v5's conversion)
     const bond = Bond.isLoci(l);
     if (bond) writeBondKey(this.#probe, l, level);
@@ -306,7 +362,13 @@ export class HoverModel implements StructHoverModel {
         StructureElement.Loci.is(l) && !StructureElement.Loci.isEmpty(l) ? l : undefined,
         level,
       );
-    if (slot.given === undefined && slot.level === level && samePick(this.#probe, slot.key)) return;
+    if (
+      slot.given === undefined &&
+      slot.engineLoci === undefined &&
+      slot.level === level &&
+      samePick(this.#probe, slot.key)
+    )
+      return;
     const pick = bond ? pickAtoms(l) : StructureElement.Loci.is(l) && this.#probe.owner !== undefined ? l : undefined;
     slot.key.structure = this.#probe.structure;
     slot.key.owner = this.#probe.owner;
@@ -315,28 +377,43 @@ export class HoverModel implements StructHoverModel {
     slot.pick = pick;
     slot.level = level;
     slot.given = undefined;
+    slot.engineLoci = undefined;
     this.#publish(slot);
+    this.#emit(slot, e, pick, level);
+  }
+
+  /** The hover event, made only when someone listens. */
+  #emit(
+    slot: HoverSlot,
+    e: InteractivityManager.HoverEvent,
+    pick: StructureElement.Loci | undefined,
+    level: Granularity,
+  ) {
     const r = this.events;
-    if (r?.wants('hover')) {
-      const page = e.page as unknown as readonly [number, number] | undefined;
-      r.emit(
-        'hover',
-        new HoverEventObject(
-          this.#o,
-          slot,
-          slot.version,
-          'canvas',
-          pick,
-          level,
-          undefined,
-          e.modifiers,
-          e.buttons,
-          e.button,
-          slot.viewId,
-          page,
-        ),
-      );
-    }
+    if (!r?.wants('hover')) return;
+    const page = e.page as unknown as readonly [number, number] | undefined;
+    r.emit(
+      'hover',
+      new HoverEventObject(
+        this.#o,
+        slot,
+        slot.version,
+        'canvas',
+        pick,
+        level,
+        undefined,
+        e.modifiers,
+        e.buttons,
+        e.button,
+        slot.viewId,
+        page,
+      ),
+    );
+  }
+
+  /** The current hover's pick when it is not atoms, as the engine gave it, or none. */
+  get engineLoci(): Loci | undefined {
+    return this.#last?.engineLoci;
   }
 
   /** A hover a surface or a host sets (`hover.set`): `undefined` leaves. False when it is the hover already. */
@@ -346,6 +423,7 @@ export class HoverModel implements StructHoverModel {
     if (target && slot.given && JSON.stringify(slot.given) === JSON.stringify(target)) return false;
     writePickKey(slot.key, undefined, 'element');
     slot.pick = undefined;
+    slot.engineLoci = undefined;
     slot.given = target;
     this.#publish(slot);
     const r = this.events;

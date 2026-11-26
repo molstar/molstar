@@ -12,7 +12,7 @@
 
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { EveryLoci } from '@molstar/model/model/loci';
+import { EveryLoci, type Loci } from '@molstar/model/model/loci';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Cmd } from '../../commands/table.js';
@@ -155,6 +155,7 @@ export class MarksWriter implements SettleSource {
   scene = 0;
   /** One wrapper for the engine's call: it copies what it keeps. */
   readonly #repr: { loci: StructureElement.Loci; repr?: undefined } = { loci: undefined as never };
+  readonly #other: { loci: Loci; repr?: undefined } = { loci: undefined as never };
   readonly #listeners = new Set<() => void>();
   readonly #offs: (() => void)[];
   readonly flush = () => this.#flush();
@@ -248,6 +249,13 @@ export class MarksWriter implements SettleSource {
     h.clearHighlights(true);
     if (kind === 1) {
       const hover = this.models.hover;
+      const other = hover.engineLoci;
+      if (other) {
+        // not atoms (a volume, a shape): lit as the engine gave it, its own kind's mark
+        this.#other.loci = other;
+        h.highlight(this.#other, false);
+        return;
+      }
       const pick = hover.pick;
       if (!pick) {
         const loci = hover.loci();

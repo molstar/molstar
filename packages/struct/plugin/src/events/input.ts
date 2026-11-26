@@ -10,7 +10,7 @@
 // two clicks, then the double's binding (`config.events.doubleClick`; `wait` times on the clock port and is a settle
 // source while it waits). Hover goes to the one registered hover sink (the hover feature's) when composed.
 
-import type { Loci } from '@molstar/model/model/loci';
+import { isEmptyLoci, type Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { KeyInput } from '@molstar/core/util/input/input-observer';
 import { isClickMove } from '@molstar/core/util/input/click-slop';
@@ -41,6 +41,11 @@ export interface PointerGesture {
   readonly loci?: StructureElement.Loci;
   /** What the picked visual links to (a label's step): its click is a `click-link`. */
   readonly link?: GestureLink;
+  /**
+   * The canvas picked something that is not atoms (a volume, a shape): a click on it is no click on nothing; its
+   * bindings run nothing (v5's), only its link.
+   */
+  readonly other?: boolean;
   readonly modifiers?: ModifierKeys;
   readonly button?: number;
   readonly buttons?: number;
@@ -382,6 +387,8 @@ export class StructInput implements EngineInputSink, PointerHooks {
       const taken = this.#o.registry.gesture({ ...input, gesture: 'click-link', link: g.link })[0];
       if (taken) return taken;
     }
+    // a pick that is not atoms: no command of a click on something runs without its target, nor one on nothing
+    if (g.other && target === undefined) return undefined;
     return this.#o.registry.gesture(input)[0];
   }
 
@@ -421,8 +428,8 @@ function linkOf(repr: unknown): { link?: GestureLink } {
 }
 
 /** The engine's pick as the gesture's atoms: element atoms only (a shape, a volume, nothing: empty space). */
-function lociOf(loci: Loci): { loci?: StructureElement.Loci } {
-  // a bond's two atoms, as the hover's (v5's conversion)
+function lociOf(loci: Loci): { loci?: StructureElement.Loci; other?: true } {
+  // a bond's two atoms, as the hover's (v5's conversion); anything else picked is `other`, never nothing
   const atoms = pickAtoms(loci);
-  return atoms ? { loci: atoms } : {};
+  return atoms ? { loci: atoms } : isEmptyLoci(loci) ? {} : { other: true };
 }
