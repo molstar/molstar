@@ -307,7 +307,16 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
     expect(new Set(themes).size).toBe(themes.length);
     const element = legends().find((l) => l.theme === 'element-symbol')!;
     expect(element.structures).toEqual([one.structure]);
-    expect(element.legend.items.length).toBeGreaterThan(0);
+    // what is drawn by it, not the periodic table: the ligand's and the waters' elements
+    expect(element.legend.items.map((i) => i.label)).toEqual(['C', 'O']);
+    // the theme's own legend (its params) keeps the full table
+    const full = p.models.themes.catalog.value
+      .find((t) => t.name === 'element-symbol')!
+      .legend({ structures: [one.structure] });
+    expect(full!.items.length).toBeGreaterThan(100);
+    // everything by element: exactly 1CBS's elements, the common ones first
+    await p.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    expect(legends()[0].legend.items.map((i) => i.label)).toEqual(['C', 'N', 'O', 'S']);
     await p.run('representation.color-by', { target: 'all', theme: 'uniform' });
     expect(legends()).toEqual([]);
     await p.run('representation.color-by', { target: 'all', theme: 'chain-id' });

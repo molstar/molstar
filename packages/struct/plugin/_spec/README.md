@@ -2513,7 +2513,10 @@ list), `standard` (each theme's own, the earlier Mol\* one), `colorblind` (Okabe
 `lookMenu.legends` (the `look-menu` feature's, `features/look/legends.ts`): one legend per color theme and params the
 visible representations are colored by (a node and its scene ancestors shown), in the order first met, with the
 structures it is used on; uniform has none. Computed on read, again after the engine's data changed. Why the plugin's:
-the theme's legend needs its provider and the structure: the plugin gives colors, the view draws.
+the theme's legend needs its provider and the structure: the plugin gives colors, the view draws. A table by element
+(`element-symbol`) lists the elements drawn by its representations (their components' atoms, once per structure), the
+common ones first (C, N, O, S, P, H), then the table's order; the theme's own legend keeps the full table. Why: a legend
+over the canvas says what is drawn, not the periodic table.
 
 ### Previews
 
