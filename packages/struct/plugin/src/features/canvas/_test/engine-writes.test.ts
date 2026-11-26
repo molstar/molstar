@@ -1,0 +1,61 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterEach, describe, expect, it } from 'vitest';
+import { Color } from '@molstar/core/util/color';
+import type { StructPluginInternals } from '../../../plugin.js';
+import { testStructPlugin } from '../../../testing.js';
+import { standInCanvasHost } from './stand-in.js';
+
+// The look model follows the engine's own writes of the view's props (plugin › Canvas › Look and device): a snapshot
+// step's canvas becomes the look; a background shown over the look stays drawn over it.
+
+let q: StructPluginInternals | undefined;
+afterEach(async () => {
+  await q?.dispose();
+  q = undefined;
+});
+
+async function attached() {
+  q = (await testStructPlugin()) as StructPluginInternals;
+  const standIn = standInCanvasHost();
+  await q.attachCanvas(standIn.host);
+  await q.settle();
+  return standIn;
+}
+
+/** The engine writing the view's background itself, as a snapshot step's canvas does. */
+const engineBackground = (p: StructPluginInternals, color: number) =>
+  p.host.engine.setCanvas3DProps({
+    renderer: { ...p.host.engine.canvas3d!.props.renderer, backgroundColor: Color(color) },
+  });
+
+describe('the engine writes the view', () => {
+  it("a step's background becomes the look's", async () => {
+    const standIn = await attached();
+    engineBackground(q!, 0xffffff);
+    await q!.settle();
+    expect(q!.models.canvas.look().value.background.color).toBe(0xffffff);
+    expect(standIn.props.renderer.backgroundColor).toBe(0xffffff);
+  });
+
+  it('a shown background stays drawn over a step that writes the look’s own color', async () => {
+    const standIn = await attached();
+    await q!.commands.run('canvas.set-shown-background', { color: 0xffffff });
+    await q!.settle();
+    expect(standIn.props.renderer.backgroundColor).toBe(0xffffff);
+    // the document's black, the look's own already: the look is unchanged, the view shows the shown one again
+    engineBackground(q!, 0x000000);
+    await q!.settle();
+    expect(q!.models.canvas.look().value.background.color).toBe(0x000000);
+    expect(standIn.props.renderer.backgroundColor).toBe(0xffffff);
+    // another color is the look's now; the shown one is still drawn
+    engineBackground(q!, 0x336699);
+    await q!.settle();
+    expect(q!.models.canvas.look().value.background.color).toBe(0x336699);
+    expect(standIn.props.renderer.backgroundColor).toBe(0xffffff);
+  });
+});

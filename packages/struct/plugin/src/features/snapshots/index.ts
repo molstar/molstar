@@ -11,7 +11,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginState } from '@molstar/plugin/state';
 import type { Cmd, NoArgs } from '../../commands/table.js';
-import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
+import type { BehaviorParams, GestureLink, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { SessionLevels, type SessionLevel } from '../../session/types.js';
@@ -52,8 +52,8 @@ declare module '../../commands/table.js' {
     'snapshot.stop': Cmd<NoArgs>;
     'snapshot.seek': Cmd<{ key?: string; time?: number }>;
     'snapshot.play-transition': Cmd<{ key?: string }>;
-    /** A visual's link commands (an engine action's arguments), read through the link table and run as `link`. */
-    'snapshot.follow-link': Cmd<{ commands: Readonly<Record<string, unknown>> }, { ran: readonly LinkCommand[] }>;
+    /** A visual's link: its step, else its commands (an engine action's arguments) through the link table, as `link`. */
+    'snapshot.follow-link': Cmd<GestureLink, { ran: readonly LinkCommand[] }>;
   }
 }
 
@@ -230,17 +230,15 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       return { data: { onLoad: await model.apply(args.key) }, message: `Showing "${args.key}"` };
     },
   };
-  // not `safe`: a link never runs another link's commands; what it runs is checked as the link's
-  const followLink: StructCommand<{ commands: Readonly<Record<string, unknown>> }, { ran: readonly LinkCommand[] }> = {
+  // not `safe`: a link never runs another link's commands; what it runs is checked as the link's. Its body is a chunk
+  // of its own (`follow.ts`): only a document's visuals link
+  const followLink: StructCommand<GestureLink, { ran: readonly LinkCommand[] }> = {
     ...view,
     id: 'snapshot.follow-link',
     title: 'Follow a link',
-    params: () => ({ commands: PD.Value<Readonly<Record<string, unknown>>>({}) }),
-    async run(args) {
-      const ran = await model.runLinks(args.commands, 'struct.snapshot.link-failed', 'a visual');
-      const changed = ran.length > 0;
-      return { changed, data: { ran }, message: changed ? 'Followed the link' : 'The link runs nothing' };
-    },
+    replacesData: true,
+    params: () => ({ snapshotKey: optional(key()), commands: optional(PD.Value<object>({})) }),
+    run: async (args) => (await import('./follow.js')).followLink(model, args),
   };
   const step = (
     id: 'snapshot.next' | 'snapshot.previous',
@@ -333,34 +331,24 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
 const Models = new WeakMap<object, SnapshotsModel>();
 
 /**
- * `snapshots.behavior.click-links` (on; plugin › Events › Bindings): a plain click on a visual that links (the pointer
- * input's `click-link`: a representation whose props carry `snapshotKey` or `markdownCommands`, a MolViewSpec label)
- * shows its step (`snapshot.apply`), else follows its link commands (`snapshot.follow-link`, each run as `link`); not
- * in the Select mode, nor with a modifier. The gesture is its own: the bindings' `click` (focus) never also takes it.
+ * `snapshots.behavior.click-links` (on; plugin › Events › Bindings): a plain click in the Interact mode on a visual that
+ * links (the pointer input's `click-link`: props carrying `snapshotKey` or `markdownCommands`, a MolViewSpec label)
+ * follows it (`snapshot.follow-link`); one it does not take is the plain click it is. Any button, as the bindings take
+ * a click (the engine's primary is 1, a surface's 0).
  */
 export const ClickLinks: StructBehavior<BehaviorParams<'snapshots.behavior.click-links'>> = {
   id: 'snapshots.behavior.click-links',
   label: 'Click a link in the scene',
-  description: "A click on a label that links shows its step or runs its link's commands",
   params: {},
   triggers: [{ gesture: 'canvas.click-link' }],
-  explain: () => [{ trigger: 'canvas.click-link', label: 'Show its step' }],
   register(ctx) {
-    ctx.gesture('canvas.click-link', (g) => {
-      const m = g.modifiers;
-      // any button, as the bindings take a click (the engine's primary is 1, a surface's 0)
-      if (m.shift || m.alt || m.control || m.meta || !g.link) return undefined;
-      const selection = (ctx.models as { selection?: { mode: { value: string } } }).selection;
-      if ((selection?.mode.value ?? 'interact') !== 'interact') return undefined;
-      if (g.link.snapshotKey) {
-        void ctx.run('snapshot.apply', { key: g.link.snapshotKey });
-        return 'snapshot.apply';
-      }
-      if (!g.link.commands) return undefined;
-      void ctx.run('snapshot.follow-link', { commands: g.link.commands });
+    ctx.gesture('canvas.click-link', ({ modifiers: m, link }) => {
+      const mode = (ctx.models as { selection?: { mode: { value: string } } }).selection?.mode.value;
+      if (m.shift || m.alt || m.control || m.meta || !link || (mode && mode !== 'interact')) return undefined;
+      void ctx.run('snapshot.follow-link', link);
       return 'snapshot.follow-link';
     });
-    return { update: () => {}, unregister: () => {} };
+    return { update() {}, unregister() {} };
   },
 };
 

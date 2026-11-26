@@ -200,7 +200,7 @@ behaving differently.
 | `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                                                                                                           | `table` (matrix)                                         | on  |
 | `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                     | the keymap's command for the key in the nearest scope (plugin › Keys)                                                                                                                      | `table`: none (the commands' own keys)                   | on  |
 | `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
-| `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                       | `snapshot.apply` of its `snapshotKey`, else `snapshot.follow-link` of its link commands (each run as `link`)                                                                               | none                                                     | on  |
+| `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                       | `snapshot.follow-link`: its `snapshotKey`'s step, else its link commands (each run as `link`)                                                                                              | none                                                     | on  |
 | `focus.behavior.on-switch`                  | event `command` of a switch (assembly, model, symmetry); `history` undone, redone when the move cleared a focus                                       | `focus.set` of `focus.lost`                                                                                                                                                                | none                                                     | off |
 | `particles.behavior.tiles-follow-camera`    | state `camera` (the default view's, mirrored at most once a frame), gated by state `particles` (a list read by tiles)                                 | `particles.stream-tiles` (transient, unrecorded; one in flight, a move meanwhile one more after it, dropped by `unregister`); with no tiled list a move runs nothing and allocates nothing | none                                                     | on  |
 
@@ -241,10 +241,11 @@ process-wide parts are plugin › Lifetime's.
   startup, and a behavior nobody listed is one nobody tests.
 - **The static built-ins are always on**: the engine's `init()` makes the state, representation, camera and misc
   behaviors and the interactivity and label managers in every composition; a spec cannot remove them.
-- **Lazy parts** (`lazyEnginePart`, `src/extensions/registrar.ts`): a built-in's engine part only some runs need (the
-  `engine` shape: registry entries, behaviors, config) loaded from its chunk and registered through a registrar at the
-  first `ensure` (a failure undoes it, a later call retries), undone at the feature's disposal. Why: the same route as
-  an extension's (plugin › Extensions › Engine hook), so nothing a run registered outlives its feature.
+- **Lazy parts** (`lazyEnginePart`, `src/extensions/lazy-part.ts`, a module of its own: it goes with the chunk that uses
+  it): a built-in's engine part only some runs need (the `engine` shape: registry entries, behaviors, config) loaded
+  from its chunk and registered through a registrar at the first `ensure` (a failure undoes it, a later call retries),
+  undone at the feature's disposal; an undo while it loads wins (what registers after it is undone at once). Why: the
+  same route as an extension's (plugin › Extensions › Engine hook), so nothing a run registered outlives its feature.
 
 ## Engine bridge
 
@@ -765,7 +766,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.session.v5.unknown-behavior`     | issue     | Settings of behaviors this viewer lacks were dropped: {ids}             | v5: behavior cells of transformers this process does not know                                                                  |
 | `struct.session.v5.unknown-link`         | issue     | Links and on-load commands this viewer cannot run stay text: {ids}      | v5: a description link or on-load command whose command is not registered                                                      |
 | `struct.snapshot.on-load-failed`         | issue     | The step "{key}" runs `{id}` on load: {message}                         | a step shown whose on-load command (run as `link`) failed or was refused                                                       |
-| `struct.snapshot.link-failed`            | issue     | A link to "{key}" runs `{id}`: {message}                                | a click on a visual that links (a MolViewSpec label): one of its link commands (run as `link`) failed or was refused           |
+| `struct.snapshot.link-failed`            | issue     | A link to "{key}" runs `{id}`: {message}                                | a visual's link command (run as `link`) failed or was refused                                                                  |
 | `struct.snapshot.apply-failed`           | issue     | The step "{key}" could not be shown: {message}                          | playback: a step failed to show; playback stops                                                                                |
 | `struct.command.scope-widened`           | failed    | A run reading as "{from}" cannot read as "{to}"                         | `runs.narrow` to a scope that reads more than the lane run's, or outside a lane run                                            |
 | `struct.preset.unknown`                  | invalid   | No preset "{id}"                                                        | `structure.apply-preset` of an id the registry lacks                                                                           |
@@ -811,6 +812,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.data.unsupported-file`           | issue     | {name}: {format} files do not open here yet                             | `data.load-files` with a SeqViewSpec, a script, or a format whose command is not composed; the rest load                       |
 | `struct.data.sessions-dropped`           | issue     | Opened {name} only: a session replaces what is loaded                   | `data.load-files` with several sessions: the first opens (EC-56)                                                               |
 | `struct.data.mvs-dropped`                | issue     | Opened {name} only: {count} more MolViewSpec files not opened           | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`                                         |
+| `struct.mvs.names-missing`               | issue     | Drawn with the defaults: this viewer has no {names}                     | a MolViewSpec names a theme the plugin cannot register                                                                         |
 | `struct.mvs.invalid`                     | failed    | Not a MolViewSpec: {message}                                            | `data.load-mvs` of a text or file that does not parse as a MolViewSpec (EC-58)                                                 |
 | `struct.svs.invalid`                     | failed    | Not a SeqViewSpec: {message}                                            | `data.load-svs` of data neither a SeqViewSpec tree nor a readable `.seqx` archive (F-LOAD-8)                                   |
 | `struct.svs.issue`                       | issue     | {code}: {message}                                                       | a loaded SeqViewSpec's own issue, Seq\*'s code in the message: an issue of the load (F-LOAD-8)                                 |
@@ -1410,12 +1412,13 @@ listening.
 `core.behavior.pointer-bindings` (the core's, on): every gesture on every surface reaches it before its event; its
 params are one table, `<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id, `null` for nothing. Gestures:
 `click`, `dblclick`, `click-empty` (a click on nothing), `click-link` (a click on a visual that links: its props'
-`snapshotKey` or `markdownCommands`, a MolViewSpec label; never also a `click`, so focus does not take it), `drag`;
-modifiers `+alt`, `+mod` (Cmd or Ctrl), `+shift`, written in that order (a key is made canonical: `ctrl`, `cmd`, `meta`
-read as `mod`); the mode is the selection's (`models.selection.mode`, `config.interaction.clickMode` at start;
-`interact` without a selection). A gesture's binding is the first of: the surface's with the mode, the surface's, `*`'s
-with the mode, `*`'s. The command runs with the gesture's target (`{ target }`; `highlight.mark` with the surface as
-`owner`; a click on nothing with none). The default is the interaction matrix:
+`snapshotKey` or `markdownCommands`, a MolViewSpec label: tried first, so focus does not also take it; a plain `click`
+when nothing takes it: the Select mode, a modifier, its behavior off), `drag`; modifiers `+alt`, `+mod` (Cmd or Ctrl),
+`+shift`, written in that order (a key is made canonical: `ctrl`, `cmd`, `meta` read as `mod`); the mode is the
+selection's (`models.selection.mode`, `config.interaction.clickMode` at start; `interact` without a selection). A
+gesture's binding is the first of: the surface's with the mode, the surface's, `*`'s with the mode, `*`'s. The command
+runs with the gesture's target (`{ target }`; `highlight.mark` with the surface as `owner`; a click on nothing with
+none). The default is the interaction matrix:
 
 | Key                         | Command            |
 | --------------------------- | ------------------ |
@@ -1475,9 +1478,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   field of view in degrees; stereo is the device's: the viewer's hardware), clipping (radius, far, minimum near, the
   scene's radius factor, the clip ghost).
 - **The model follows the engine's own writes** of the view's props (`settingsUpdated`, the bridge's `settings` canvas
-  event: a snapshot step's canvas, the MolViewSpec runtime's reset): their look items become the model's look (the shown
-  background stays the model's), so the model stays the one owner of what is drawn again, saved and undone. Why: a write
-  the model missed is undone by its next draw (a MolViewSpec's white background drawn black).
+  event: a snapshot step's canvas, the MolViewSpec runtime's reset): their look items become the model's look (a
+  background equal to the shown one is the model's own draw; another is the engine's, taken, and the shown one drawn
+  over it again), so the model stays the one owner of what is drawn again, saved and undone. Why: a write the model
+  missed is undone by its next draw (a MolViewSpec's white background drawn black).
 - **`canvas.set { view, look }`** is a commit (one undo step; a slider's gesture one step, `coalesce`), a patch by
   section and item, colors as numbers or `#rrggbb`; an unknown section or item is refused (`struct.canvas.unknown-item`,
   the allowed names in `data`); "already so" changes nothing. The look is a checkpoint level (`canvas`): undo restores
@@ -1666,9 +1670,10 @@ at the feature's disposal. Why: the minimal composition carries none of it.
 - **MVSX**: its entries are read as `arcp://<archive>/<path>`. The archive's id is added to the security part's
   `archives` when the plugin opens it; the policy grants `arcp:` for those ids only, any other is `location-refused`.
   Why: an `arcp:` URL is the archive's own reads, never another's or a guess.
-- **Names the runtime leaves to the app**: the color themes a document's representations name
-  (`molstar_color_theme_name`, `names.ts`) are registered through the look before the load (plugin › Themes › On
-  demand). Why: a name the engine lacks is drawn by the registry's default (a secondary-structure cartoon in chain
+- **Names the runtime leaves to the app**: the color themes a document's color nodes name (`molstar_color_theme_name`,
+  `names.ts`; under a `volume_representation`, a volume's) are registered through the look before the load (plugin ›
+  Themes › On demand); one it cannot register is the load's issue (`struct.mvs.names-missing`) and drawn with the
+  default. Why: a name the engine lacks is drawn by the registry's default (a secondary-structure cartoon in chain
   colors).
 - **A step's canvas is the runtime's** (its reset to the engine's defaults, then the document's `canvas` node), shown
   through the look model (plugin › Canvas › Look and device): the picture is the document's, as in Mol\* and Prism.
@@ -1922,8 +1927,8 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   and `safe`; `apply`, `next`, `previous` and `seek` declare `replacesData` (plugin › Commands › Effects). A step's
   on-load commands are read through the link table, judged against the registered commands, run as `link` (a failure
   `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs.
-  `snapshot.follow-link` (`{ commands }`, view, not `safe`) runs a visual's link commands the same way (a failure
-  `struct.snapshot.link-failed`).
+  `snapshot.follow-link` (`{ snapshotKey?, commands? }`, view, `replacesData`, not `safe`; its body a chunk of its own)
+  follows a visual's link: its step, else its commands the same way (a failure `struct.snapshot.link-failed`).
 - **Playback and transitions step on the clock port** (`StructFeatureContext.clock`), never the host's timers: a step
   shows for its duration (else the list's delay), the list wraps as the engine's does; a transition shows the frame its
   time falls in. The step being shown is a settle source; one that fails stops playback
@@ -2041,12 +2046,13 @@ use (`lazy.ts`), listed before by name, label and category (applying, previewing
 
 ### On demand
 
-`ensureLookNames(config, { representations, colorThemes })` (`features/look/index.ts`): the names a document uses,
-registered through the look's registry before a loader builds what names them (`LookRegistry.names`): a lazy
-representation or theme, else one of the engine's other color themes over a structure (`engine-themes.ts`, a chunk
-loaded by the first such name; not listed in the catalog), each once, taken out at disposal; an unknown name is left to
-the engine (its default, with its warning). Why: one path for every loader (MolViewSpec's names, a session's), never a
-loader's own registrations.
+`ensureLookNames(config, { representations, colorThemes, sizeThemes, volumeColorThemes })` (`features/look/index.ts`):
+the names a document uses, registered through the look's registry before a loader builds what names them
+(`LookRegistry.names`, resolved in `names.ts`, a chunk of its own): a lazy representation or theme, else one of the
+engine's other color themes over a structure, size themes or color themes over a volume (`engine-themes.ts`; not listed
+in the catalog), each once, taken out at disposal. Each name on its own: an unknown one, or one whose chunk failed, is
+returned missing and left to the engine's default, the others still register. Why: one path for every loader
+(MolViewSpec's names, a session's), never a loader's own registrations.
 
 ### Look
 

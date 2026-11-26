@@ -62,6 +62,9 @@ export const LazyThemes: Readonly<Record<string, LazyTheme>> = {
 export interface LookNames {
   readonly representations?: readonly string[];
   readonly colorThemes?: readonly string[];
+  readonly sizeThemes?: readonly string[];
+  /** Color themes of volume representations (the volume scope's registry). */
+  readonly volumeColorThemes?: readonly string[];
 }
 
 /** One plugin's registrations made on demand: each key loaded and registered once, all taken out at disposal. */
@@ -102,25 +105,11 @@ export class LookRegistry {
   }
 
   /**
-   * The names a document uses (plugin › Themes › On demand), each registered if it can be: a lazy representation or
-   * theme, else one of the engine's other color themes (`engine-themes.ts`, loaded with the first such name). An
-   * unknown name is left to the engine (its registry's default, with its warning). Returns the names still missing.
+   * The names a document uses (plugin › Themes › On demand), each registered if it can be (`names.ts`, a chunk of its
+   * own); a name unknown, or whose chunk failed, is left to the engine's default. Returns the names still missing.
    */
   async names(names: LookNames): Promise<string[]> {
-    const colors = this.engine.representation.structure.themes.colorThemeRegistry;
-    const missing: string[] = [];
-    await Promise.all([
-      ...(names.representations ?? []).map(async (type) => {
-        if (!(await this.representation(type))) missing.push(type);
-      }),
-      ...(names.colorThemes ?? []).map(async (name) => {
-        if (await this.theme(name)) return;
-        const load = (await import('./engine-themes.js')).EngineColorThemes[name];
-        if (load) await this.ensure(`theme:${name}`, load);
-        if (!colors.has(name)) missing.push(name);
-      }),
-    ]);
-    return missing;
+    return (await import('./names.js')).resolveNames(this, this.engine, names);
   }
 
   dispose() {

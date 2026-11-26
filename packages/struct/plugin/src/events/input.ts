@@ -345,15 +345,19 @@ export class StructInput implements EngineInputSink, PointerHooks {
   #run(g: PointerGesture, target: Target | undefined, gesture: GestureInput['gesture'], count: 1 | 2) {
     const input: GestureInput = {
       surface: g.surface,
-      // a click on a visual that links is its own gesture: a binding of `click` (focus) never also takes it
-      gesture: gesture === 'click' && g.link ? 'click-link' : gesture,
+      gesture,
       ...(target ? { target } : {}),
-      ...(gesture === 'click' && g.link ? { link: g.link } : {}),
       ...(g.viewId ? { viewId: g.viewId } : {}),
       modifiers: g.modifiers ?? NoModifiers,
       button: g.button ?? 0,
       count,
     };
+    // a click on a visual that links is a `click-link` first; one nothing takes (Select mode, a modifier, its behavior
+    // off) is the plain click it is (plugin › Events › Bindings)
+    if (gesture === 'click' && g.link) {
+      const taken = this.#o.registry.gesture({ ...input, gesture: 'click-link', link: g.link })[0];
+      if (taken) return taken;
+    }
     return this.#o.registry.gesture(input)[0];
   }
 
@@ -377,7 +381,6 @@ export class StructInput implements EngineInputSink, PointerHooks {
   }
 }
 
-/** The engine's pick as the gesture's atoms: element atoms only (a shape, a volume, nothing: empty space). */
 /** What a picked representation links to (its props' `snapshotKey`, `markdownCommands`), none when nothing. */
 function linkOf(repr: unknown): { link?: GestureLink } {
   const props = (repr as { props?: { snapshotKey?: unknown; markdownCommands?: unknown } } | undefined)?.props;
@@ -393,6 +396,7 @@ function linkOf(repr: unknown): { link?: GestureLink } {
   };
 }
 
+/** The engine's pick as the gesture's atoms: element atoms only (a shape, a volume, nothing: empty space). */
 function lociOf(loci: unknown): { loci?: StructureElement.Loci } {
   return StructureElement.Loci.is(loci) && !StructureElement.Loci.isEmpty(loci) ? { loci } : {};
 }

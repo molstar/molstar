@@ -167,7 +167,7 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
 export async function ensureLookNames(config: object, names: LookNames): Promise<string[]> {
   const registry = Parts.get(config)?.registry;
   if (registry) return registry.names(names);
-  return [...(names.representations ?? []), ...(names.colorThemes ?? [])];
+  return Object.values(names).flat() as string[];
 }
 
 export const Look: BuiltInFeature<LookOptions> = featureWithOptions<LookOptions>(

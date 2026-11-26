@@ -21,7 +21,7 @@ import { MVSRuntimeRegistry } from '@molstar/mvs/registry';
 import type { PluginContext } from '@molstar/plugin/context';
 import { PluginSpec } from '@molstar/plugin/spec';
 import type { RunScope, StructRunOptions } from '../../commands/types.js';
-import { lazyEnginePart } from '../../extensions/registrar.js';
+import { lazyEnginePart } from '../../extensions/lazy-part.js';
 import { cellVersions, madeSince } from '../../load/made.js';
 import { checkFileSize, fileBytes } from '../../load/pipeline.js';
 import { asStep } from '../../load/runs.js';
@@ -34,7 +34,7 @@ import { formatsOf } from '../data-loads/index.js';
 import { ensureLookNames } from '../look/index.js';
 import { securityPartOf } from '../security/index.js';
 import type { MvsRuntimeSlot } from './index.js';
-import { colorThemeNamesOf } from './names.js';
+import { themeNamesOf } from './names.js';
 
 const decoder = new TextDecoder();
 
@@ -156,7 +156,7 @@ export async function loadMvs(
       }
       // the themes it names by `molstar_color_theme_name`, which the runtime leaves to the app: registered through the
       // look before its snapshots are made (plugin › Themes › On demand), else the registry's default draws them
-      await ensureLookNames(config, { colorThemes: colorThemeNamesOf(data) });
+      const missing = await ensureLookNames(config, themeNamesOf(data));
       const before = cellVersions(engine);
       const index = firstIndex(data, args.firstSnapshot);
       const extensions = args.extensions ?? config.mvs.extensions;
@@ -179,7 +179,12 @@ export async function loadMvs(
         throw codedError(code, codeMessage(code, { message: redactText(cell.errorText ?? 'a cell failed') }));
       }
       // the step shown is the whole scene (its refs are the document's, rebuilt in place): all of it is what it made
-      return { ...madeSince(engine, new Set()), skipped: [], issues: [] };
+      // a name it could not register is drawn with the registry's default: said on the load
+      const code = 'struct.mvs.names-missing' as const;
+      const issues = missing.length
+        ? [{ code, severity: 'warning' as const, message: codeMessage(code, { names: missing.join(', ') }) }]
+        : [];
+      return { ...madeSince(engine, new Set()), skipped: [], issues };
     },
     camera,
   );

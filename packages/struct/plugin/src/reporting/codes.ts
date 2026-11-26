@@ -651,7 +651,7 @@ export const SessionCodes = {
   'struct.snapshot.link-failed': {
     class: 'issue',
     message: 'A link to "{key}" runs `{id}`: {message}',
-    when: 'a click on a visual that links (a MolViewSpec label): one of its link commands (run as `link`) failed or was refused',
+    when: "a visual's link command (run as `link`) failed or was refused",
   },
   'struct.snapshot.apply-failed': {
     class: 'issue',
@@ -883,6 +883,11 @@ export const DataCodes = {
     class: 'issue',
     message: 'Opened {name} only: {count} more MolViewSpec files not opened',
     when: '`data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`',
+  },
+  'struct.mvs.names-missing': {
+    class: 'issue',
+    message: 'Drawn with the defaults: this viewer has no {names}',
+    when: 'a MolViewSpec names a theme the plugin cannot register',
   },
   'struct.mvs.invalid': {
     class: 'failed',

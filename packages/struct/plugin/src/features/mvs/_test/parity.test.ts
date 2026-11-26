@@ -18,11 +18,15 @@ import { referenceOn, type StoryId, StoryIds, standInFonts, structOn } from './s
 // those listed in `Known`, each with its reason. Quick: TATA's first step (a theme named by `molstar_color_theme_name`,
 // the canvas's white); medium: every step of every story.
 
-/** Differences kept, by `<story>#<step>`: why each is not Struct*'s to fix here. */
+/**
+ * Differences kept, by `<story>#<step> <path>` (the path as `differences` writes it): why each is not Struct*'s to fix
+ * here.
+ */
 const Known: Readonly<Record<string, string>> = {
-  'audio-example#2':
-    'the story gives two steps the key "interlude": Struct* shows a step by its key (the first of the two), the engine by its id (snapshots: keys are not made unique, a TODO of that feature)',
+  'audio-example#2 !mvs:ac4d092b3b7ac3b5:0.colorTheme.params.value':
+    'the story gives two steps the key "interlude": Struct* shows a step by its key (the first of the two, gray), the engine by its id (violet); snapshots: keys are not made unique, a TODO of that feature',
 };
+const pathOf = (difference: string) => difference.slice(0, difference.indexOf(': Mol*'));
 
 type Drawn = Record<string, unknown>;
 
@@ -51,9 +55,26 @@ function differences(a: unknown, b: unknown, path = '', out: string[] = []): str
   return out;
 }
 
+/**
+ * How many elements the representations draw from (each one's parent structure): every structure a story reads is the
+ * fixture, so a step whose selectors name another entry's chains or residues could select nothing and compare nothing.
+ */
+function selected(engine: PluginContext): number {
+  let n = 0;
+  for (const cell of engine.state.data.cells.values()) {
+    const p = cell.transform.params as { type?: { name?: string }; colorTheme?: unknown } | undefined;
+    if (!p?.type?.name || !p.colorTheme) continue;
+    const parent = engine.state.data.cells.get(cell.transform.parent);
+    n += (parent?.obj?.data as { elementCount?: number } | undefined)?.elementCount ?? 0;
+  }
+  return n;
+}
+
 /** Every difference of what is shown now: the representations, the view's look and the look model's. */
 function compare(ref: PluginContext, q: StructPluginInternals): string[] {
   const out: string[] = [];
+  // the step draws something on the fixture (MolQL's selectors name 1IEP's residues: on 1CBS they select its own)
+  if (!selected(q.host.engine)) out.push('selects nothing on the fixture: Mol* -, Struct* -');
   const a = drawn(ref);
   const b = drawn(q.host.engine);
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) differences(a[k], b[k], k, out);
@@ -92,7 +113,7 @@ async function steps(id: StoryId, only?: number) {
           await q.host.engine.state.setAnimationSnapshot(own, frame);
           await q.settle();
         }
-        const d = compare(ref, q);
+        const d = compare(ref, q).filter((x) => !Known[`${tag} ${pathOf(x)}`]);
         if (d.length)
           found[tag] = [...(found[tag] ?? []), ...d.map((x) => (frame === undefined ? x : `@${frame} ${x}`))];
       }
@@ -101,7 +122,6 @@ async function steps(id: StoryId, only?: number) {
     ref.dispose();
     await q.dispose();
   }
-  for (const [tag, d] of Object.entries(found)) if (Known[tag]) delete found[tag];
   return found;
 }
 
@@ -123,7 +143,8 @@ describe('a MolViewSpec story draws in Struct* as in Mol*', () => {
   }
 
   it('every known difference is still one', { tags: ['medium'] }, async () => {
-    for (const tag of Object.keys(Known)) {
+    for (const key of Object.keys(Known)) {
+      const [tag, path] = key.split(' ');
       const [id, step] = tag.split('#');
       const ref = await referenceOn(id as StoryId);
       const q = await structOn(id as StoryId);
@@ -131,7 +152,7 @@ describe('a MolViewSpec story draws in Struct* as in Mol*', () => {
         await ref.managers.snapshot.applyId(ref.managers.snapshot.state.entries.get(Number(step))!.snapshot.id);
         await q.commands.run('snapshot.apply', { key: q.models.snapshots.steps.value[Number(step)].key });
         await q.settle();
-        expect(compare(ref, q), tag).not.toEqual([]);
+        expect(compare(ref, q).map(pathOf), key).toContain(path);
       } finally {
         ref.dispose();
         await q.dispose();

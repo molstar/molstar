@@ -4,9 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The engine's other color themes by name (plugin › Themes › On demand): what a name a document uses resolves to when
-// it is neither registered nor one of the look's lazy themes (`lazy.ts`). A chunk of its own, loaded by the first such
-// name; each theme a chunk of its own again. Not in the catalog: a theme shown in the pickers is `LazyThemes`'.
+// The engine's other themes by name (plugin › Themes › On demand): what a name a document uses resolves to when it is
+// neither registered nor one of the look's lazy themes (`lazy.ts`): color themes over a structure, size themes, color
+// themes over a volume. Part of the names chunk (`names.ts`); each theme a chunk of its own. Not in the catalog: a
+// theme shown in the pickers is `LazyThemes`'.
 
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 
@@ -75,5 +76,36 @@ export const EngineColorThemes: Readonly<Record<string, Load>> = {
   ),
   'unit-index': color(
     async () => (await import('@molstar/graphics/theme/color/unit-index')).UnitIndexColorThemeProvider,
+  ),
+};
+
+const size =
+  (load: () => Promise<unknown>): Load =>
+  async () => ({ structure: { themes: { size: [(await load()) as never] } } });
+
+/** The engine's size themes beyond those the representations bring (particles' are the particles feature's). */
+export const EngineSizeThemes: Readonly<Record<string, Load>> = {
+  'shape-group': size(
+    async () => (await import('@molstar/graphics/theme/size/shape-group')).ShapeGroupSizeThemeProvider,
+  ),
+  'volume-value': size(
+    async () => (await import('@molstar/graphics/theme/size/volume-value')).VolumeValueSizeThemeProvider,
+  ),
+};
+
+const volumeColor =
+  (load: () => Promise<unknown>): Load =>
+  async () => ({ volume: { themes: { color: [(await load()) as never] } } });
+
+/** The engine's color themes over a volume (a volume representation's), beyond those the volume feature brings. */
+export const EngineVolumeColorThemes: Readonly<Record<string, Load>> = {
+  'volume-value': volumeColor(
+    async () => (await import('@molstar/graphics/theme/color/volume-value')).VolumeValueColorThemeProvider,
+  ),
+  'volume-segment': volumeColor(
+    async () => (await import('@molstar/graphics/theme/color/volume-segment')).VolumeSegmentColorThemeProvider,
+  ),
+  'volume-instance': volumeColor(
+    async () => (await import('@molstar/graphics/theme/color/volume-instance')).VolumeInstanceColorThemeProvider,
   ),
 };

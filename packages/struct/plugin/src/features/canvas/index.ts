@@ -248,9 +248,12 @@ export const CanvasFeature: StructFeature = {
         if (e.kind !== 'settings' || !engine.canvas3d) return;
         const now = model.look(DefaultView).value;
         const read = lookOf(engine.canvas3d.props);
-        const shown = model.shownBackground(DefaultView).value !== undefined;
-        const next = shown ? { ...read, background: { ...read.background, color: now.background.color } } : read;
+        const shown = model.shownBackground(DefaultView).value;
+        // the shown color on the view is the model's own draw; another is the engine's write, drawn over again
+        const own = shown !== undefined && read.background.color === shown;
+        const next = own ? { ...read, background: { ...read.background, color: now.background.color } } : read;
         if (!sameLook(now, next)) model.setLook(DefaultView, next);
+        else if (shown !== undefined && !own) draw();
       }),
     );
     // without the settings feature the device keeps its defaults

@@ -12,7 +12,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
-import type { LazyEnginePart } from '../../extensions/registrar.js';
+import type { LazyEnginePart } from '../../extensions/lazy-part.js';
 import { lazyChunk } from '../../load/made.js';
 import type { LoadMvsArgs, LoadResult, StructFormat } from '../../load/types.js';
 import { optional } from '../../models/scene-edit.js';

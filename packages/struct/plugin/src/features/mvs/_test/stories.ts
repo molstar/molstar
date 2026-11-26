@@ -7,14 +7,9 @@
 // The MolViewSpec example stories (`examples/mvs-stories`) offline, for the parity and click tests: each story's own
 // `buildStory`, every structure it downloads read from one fixture (1CBS: a selector that names another entry's chain
 // selects nothing, the same on both sides), on Struct*'s default spec and on a reference engine composed as Prism is
-// (`DefaultPluginSpec` and the `MolViewSpec` behavior), each with a stand-in canvas whose props the runtime and the
-// look read and write (no GL).
+// (`DefaultPluginSpec` and the `MolViewSpec` behavior), each with the canvas tests' stand-in canvas, whose props the
+// runtime and the look read and write (no GL).
 
-import { BehaviorSubject, State, Subject } from '@molstar/core/reactive';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Camera } from '@molstar/graphics/canvas3d/camera';
-import type { Canvas3D, Canvas3DContext, Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
-import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { MVSData } from '@molstar/mvs';
 import { MolViewSpecBehavior } from '@molstar/mvs/behavior';
@@ -22,10 +17,10 @@ import { loadMVS } from '@molstar/mvs/load';
 import { Stories } from '@molstar/mvs-stories-example/stories';
 import { PluginContext } from '@molstar/plugin/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import type { CanvasHost } from '../../../engine/canvas-host.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { DefaultStructPluginSpec } from '../../../spec-default.js';
 import { fixtureAssets, testStructPlugin } from '../../../testing.js';
+import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 
 export type StoryId = (typeof Stories)[number]['id'];
 export const StoryIds = Stories.map((s) => s.id);
@@ -54,64 +49,6 @@ export function standInFonts(): () => void {
   };
 }
 
-const isGroup = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v) && !('name' in v);
-
-/** A canvas without GL: its props as Canvas3D keeps them (a group merged by item), the rest does nothing. */
-export function standInCanvas(): Canvas3D {
-  const subject = () => new Subject<never>();
-  const resize = { pipe: () => ({ subscribe: () => ({ unsubscribe() {} }) }) };
-  let props = PD.getDefaultValues(Canvas3DParams) as Canvas3DProps;
-  const noop = () => {};
-  return {
-    interaction: { click: subject(), drag: subject(), hover: subject() },
-    input: { resize, keyDown: subject(), keyUp: subject() },
-    xr: { isPresenting: new BehaviorSubject(false), requestFailed: subject() },
-    contextChanged: subject(),
-    outOfMemory: subject(),
-    representationFailed: subject(),
-    wake: subject(),
-    didDraw: new BehaviorSubject(0),
-    isIdle: true,
-    camera: new Camera(),
-    get props() {
-      return props;
-    },
-    setProps(p: Partial<Canvas3DProps>) {
-      const next: Record<string, unknown> = { ...props };
-      for (const [k, v] of Object.entries(p)) {
-        const now = (props as unknown as Record<string, unknown>)[k];
-        next[k] = isGroup(v) && isGroup(now) ? { ...(now as object), ...(v as object) } : v;
-      }
-      props = next as unknown as Canvas3DProps;
-    },
-    add: noop,
-    remove: noop,
-    update: noop,
-    commit: noop,
-    tick: noop,
-    mark: noop,
-    precompile: noop,
-    syncVisibility: noop,
-    requestDraw: noop,
-    requestCameraReset: noop,
-    cancelAnimationFrame: noop,
-    dispose: noop,
-  } as unknown as Canvas3D;
-}
-
-const standInContext = () => ({ dispose() {}, setProps() {} }) as unknown as Canvas3DContext;
-
-/** The stand-in canvas as a view's host. */
-export function standInHost(): CanvasHost {
-  return {
-    kind: 'headless',
-    size: new State<readonly [number, number]>([64, 64]).asReadonly,
-    async create() {
-      return { canvas3d: standInCanvas(), context: standInContext(), dispose() {} };
-    },
-  };
-}
-
 /** Struct*'s default spec with a stand-in view, the story loaded through `data.load-mvs` (its camera kept). */
 export async function structOn(id: StoryId): Promise<StructPluginInternals> {
   const q = (await testStructPlugin({
@@ -120,7 +57,7 @@ export async function structOn(id: StoryId): Promise<StructPluginInternals> {
     fixtures: [Fixture],
   })) as StructPluginInternals;
   // as a viewer does: the view attached, the load started at once
-  await q.attachCanvas(standInHost());
+  await q.attachCanvas(standInCanvasHost().host);
   const r = await q.api.data.loadMvs({ data: offlineStory(id), camera: 'keep' });
   if (!r.ok) throw new Error(r.message);
   await q.settle();
@@ -136,7 +73,9 @@ export async function referenceOn(id: StoryId): Promise<PluginContext> {
     assetManager: fixtureAssets(Fixture),
   });
   await ref.init();
-  ref.attachCanvas3d(standInCanvas(), standInContext());
+  const standIn = standInCanvasHost();
+  const { canvas3d, context } = await standIn.host.create();
+  ref.attachCanvas3d(canvas3d, context);
   await loadMVS(ref, MVSData.fromMVSJ(offlineStory(id)), { keepCamera: true, doNotReportErrors: true });
   return ref;
 }

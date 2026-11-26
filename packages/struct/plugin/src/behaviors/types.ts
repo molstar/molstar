@@ -74,7 +74,7 @@ export interface GestureLink {
 /** A pointer gesture as the behaviors get it, before its event. */
 export interface GestureInput {
   readonly surface: string;
-  /** `click-link`: a click on a visual that links (`link`), never also a `click`. */
+  /** `click-link`: a click on a visual that links (`link`) first; a plain `click` when nothing takes it. */
   readonly gesture: 'click' | 'click-link' | 'dblclick' | 'drag-start' | 'drag' | 'drag-end';
   readonly target?: unknown;
   readonly link?: GestureLink;
