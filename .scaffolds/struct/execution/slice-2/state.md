@@ -15,7 +15,12 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 ## In progress
 
 Started 2026-11-26, each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- PUBLIC (strong), CMDS (strong), FORMS (fast).
+- CMDS (strong): running.
+- PUBLIC (strong): reported (6 commits, items 1–6); the orchestrator's checks green (tsc -b, storybook tsc, lint,
+  format, sizes: minimal +128.4 of +140, 897 struct tests); its review (strong) running. To the author: the tsconfig
+  `files` entry, Snapshots out of the minimal spec, `/session-io` and `/loci` subpaths, `toLoci`'s map shape (drift).
+- FORMS: merged (`da83c50d4`); worktree removed. Correction: the base's `tsc -b` red was stale incremental build info
+  (`fixes.md` amended); `check:workspace`'s unbuilt-`lib/` CSS line stays for the first FIX.
 
 ## Carried from slice-1
 

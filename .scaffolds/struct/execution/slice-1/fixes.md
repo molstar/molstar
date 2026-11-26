@@ -12,7 +12,7 @@ and SHELL lanes):
 - **MolViewSpec stories at phone width** show the structure as a sliver (the text panel takes ~95 %). Kind: look (the
   Storybook's stage, ADAPTER's `RealStage`). Done when: the stage stacks the panel under the canvas below 600 px.
 
-- **Red at the base** (SCRUB, 2026-11-26): `npx tsc -b` fails at `packages/ui/src/components/legend/legend.tsx(64,43)` (TS7053, indexing the CSS module's classes); `pnpm check:workspace` stops on `@molstar/plugin-ui`'s `./*.css` export with no built `lib/*.css` (a build-order or check question). Kind: check. Owner: slice-2's first FIX. Done when: both green on `struct-viewer`.
+- **Red at the base** (SCRUB, 2026-11-26): `pnpm check:workspace` stops on `@molstar/plugin-ui`'s `./*.css` export with no built `lib/*.css` in a fresh worktree (a build-order or check question). Kind: check. Owner: slice-2's first FIX. Done when: green in a fresh worktree. (The `tsc -b` half, `legend.tsx` TS7053, was stale incremental build info: `tsc -b packages/ui --force` is clean; slice-2's orchestrator, 2026-11-26.)
 
 ## Fixed
 
