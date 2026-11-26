@@ -499,11 +499,12 @@ viewer reacts (EC-240).
 - **Without the feature** (the minimal spec: no canvas, no Help) the commands' own keys, undo's mod+Z and redo's
   shift+mod+Z, run through ui's `handleKey` as they are; `input.keyInput` takes none.
 - **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
-  none: `?`, mod+S, mod+O global; B and alt+←, ← →, mod+A, F, R on the canvas), then the behavior's `table` (command id
-  → a key, a list, or `null` for none), itself layered as every behavior's params (plugin › Behaviors › Layers): the
-  composition's (`overrides['core.behavior.keys']`), a host's `update` (held for the run), a person's remap (origin
-  `person`, kept in `settings` under `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one
-  key without restating the rest, and Help's "Change keys" is one `update`.
+  none: `?`, mod+S, mod+O global; B and alt+←, mod+A, F, R on the canvas; the story's ← →, Space, `,` `.` are the
+  snapshots commands' own), then the behavior's `table` (command id → a key, a list, or `null` for none), itself layered
+  as every behavior's params (plugin › Behaviors › Layers): the composition's (`overrides['core.behavior.keys']`), a
+  host's `update` (held for the run), a person's remap (origin `person`, kept in `settings` under
+  `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one key without restating the rest,
+  and Help's "Change keys" is one `update`.
 - **A table entry** is a key, a list of keys or `null` (none); another shape is refused in every layer (an override
   fails creation, an update is `invalid`, a kept layer is dropped with `struct.settings.dropped`) through the behavior's
   `check`, and never breaks the keymap.
@@ -1900,10 +1901,17 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 - **Commands** (`snapshot.*`, all `view`): list edits are saved, not undone; `set-key` renames `#key` and
   `apply-snapshot=` links in every description in the same edit; the last removal restores within
   `config.snapshot.restoreMs` (the plugin's: a headless plugin decides "too late"; a viewer writes its one restore time
-  into it); `clear` asks first. `apply`, `next`, `previous`, `play`, `stop`, `seek` and `play-transition` are viewing
-  and `safe`; `apply`, `next`, `previous` and `seek` declare `replacesData` (plugin › Commands › Effects). A step's
-  on-load commands are read through the link table, judged against the registered commands, run as `link` (a failure
-  `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs.
+  into it); `clear` asks first. `apply`, `next`, `previous`, `play`, `stop`, `toggle-play`, `frame-back`,
+  `frame-forward`, `seek` and `play-transition` are viewing and `safe`; `apply`, `next`, `previous` and `seek` declare
+  `replacesData` (plugin › Commands › Effects). A step's on-load commands are read through the link table, judged
+  against the registered commands, run as `link` (a failure `struct.snapshot.on-load-failed`) and returned (`onLoad`);
+  the engine's `tryExecute` never runs.
+- **The story's keys are its commands' own** (`shortcut`, scope `canvas`; plugin › Keys): ← → `previous`, `next`; Space
+  `toggle-play` (what plays stops; else the story plays, or a one-step story's animation from its time); `,` `.`
+  `frame-back`, `frame-forward` (the animation a `transitionFrameMs` back or forward through `seek`). A key with nothing
+  to do (no animation, no story) is refused and goes on as a `key` event; the keys behavior's table changes them. Why
+  command keys, not a key behavior of the feature's: a nearer scope's key behavior takes its keys before the keymap and
+  is said to shadow it (B-5), and Help lists the keymap.
 - **Playback and transitions step on the clock port** (`StructFeatureContext.clock`), never the host's timers: a step
   shows for its duration (else the list's delay), the list wraps as the engine's does; a transition shows the frame its
   time falls in, from `play-transition`'s `from` (at the end of one that does not loop, the start). **Every transition

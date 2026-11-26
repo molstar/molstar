@@ -24,8 +24,6 @@ export const DefaultKeys: Readonly<Record<string, { readonly keys: readonly stri
   'session.save': { keys: ['mod+s'], scope: 'global' },
   'session.open': { keys: ['mod+o'], scope: 'global' },
   'camera.back': { keys: ['b', 'alt+arrowleft'], scope: 'canvas' },
-  'snapshot.previous': { keys: ['arrowleft'], scope: 'canvas' },
-  'snapshot.next': { keys: ['arrowright'], scope: 'canvas' },
   'selection.all': { keys: ['mod+a'], scope: 'canvas' },
   'camera.frame': { keys: ['f'], scope: 'canvas' },
   'camera.reset': { keys: ['r'], scope: 'canvas' },

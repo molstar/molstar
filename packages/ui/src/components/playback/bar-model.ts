@@ -88,6 +88,8 @@ export interface StoryOptions {
   readonly fps?: number;
   /** The loop is a toggle (default: the step's, a mark). */
   readonly loopToggle?: boolean;
+  /** A step without a clip keeps the clip's part, disabled, while another step has one (`reserve`; default off). */
+  readonly keepClip?: boolean;
   readonly clock?: PlaybackClock;
 }
 
@@ -134,7 +136,7 @@ export class ReferenceStory {
       playing: this.#clipPlaying.asReadonly,
       loop: this.#loop.asReadonly,
       step: new State(1 / (options.fps ?? 30)).asReadonly,
-      reserve: new State(anyClip).asReadonly,
+      reserve: new State(!!options.keepClip && anyClip).asReadonly,
       seek: (t) => this.seek(t),
       play: () => this.playClip(),
       pause: () => this.stop(),

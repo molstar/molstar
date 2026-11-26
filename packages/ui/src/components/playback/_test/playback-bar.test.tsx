@@ -38,7 +38,7 @@ function mount(content: () => Node) {
   return { container, button, bar, scrubber };
 }
 
-const story = (o: { loopToggle?: boolean } = {}) => {
+const story = (o: { loopToggle?: boolean; keepClip?: boolean } = {}) => {
   const s = new ReferenceStory({
     steps: [
       { title: 'Overview' },
@@ -67,11 +67,12 @@ describe('the playback bar', () => {
     const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} />);
     expect(m.bar()?.getAttribute('aria-label')).toBe('Playback');
     expect(m.button('Previous')).toBeNull();
-    expect(m.button('Play the animation')).not.toBeNull();
+    expect(m.button('Play the animation from here')).not.toBeNull();
   });
 
   it('leads with the steps (previous, play, next, where it is), then the clip; presses reach the model', () => {
-    const s = story();
+    // the clip's part kept, so both groups show on the first step (it has none)
+    const s = story({ keepClip: true });
     const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} />);
     const groups = [...m.container.querySelectorAll('[role=group]')].map((g) => g.getAttribute('aria-label'));
     expect(groups).toEqual(['Steps', 'Animation']);
@@ -91,8 +92,15 @@ describe('the playback bar', () => {
     expect(s.sequence.playing.value).toBe(false);
   });
 
-  it('a step without a clip keeps the clip part, disabled with why, while another step has one', () => {
-    const s = story();
+  it('a step without a clip shows nothing of one (the default); kept, the part is disabled with why', () => {
+    const plain = story();
+    const p = mount(() => <PlaybackBar sequence={plain.sequence} clip={plain.clip} foldable />);
+    expect(p.container.querySelector('[aria-label=Animation]')).toBeNull();
+    expect(p.scrubber()).toBeNull();
+    plain.goTo(1);
+    flush();
+    expect(p.button('Show the animation’s scrubber')).not.toBeNull();
+    const s = story({ keepClip: true });
     const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} />);
     const group = m.container.querySelector('[aria-label=Animation]')!;
     expect(group.getAttribute('aria-disabled')).toBe('true');
@@ -115,7 +123,7 @@ describe('the playback bar', () => {
     expect(s.clip.time.value).toBe(0.5);
     expect(input.getAttribute('aria-valuetext')).toBe('0.5 s of 2.0 s');
     expect(m.container.textContent).toContain('0.5 / 2.0 s');
-    m.button('Play the animation')!.click();
+    m.button('Play the animation from here')!.click();
     flush();
     expect(s.clip.playing.value).toBe(true);
     m.button('Pause the animation')!.click();
@@ -210,8 +218,60 @@ describe('the playback bar', () => {
     expect(position.textContent).toContain('Step 2 of 3: Opening');
   });
 
-  it('is axe clean: full and compact, a clip, a disabled clip part, a loop toggle, frames', async () => {
-    const a = story();
+  it('folds the clip behind the animation control: the steps and the control, unfolded by a press, told to the host', () => {
+    const s = story();
+    s.goTo(1);
+    const told: boolean[] = [];
+    const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} foldable onExpand={(e) => told.push(e)} />);
+    expect(m.bar()!.querySelector('[data-grow]')).toBeNull();
+    expect(m.scrubber()).toBeNull();
+    const control = m.button('Show the animation’s scrubber')!;
+    expect(control.getAttribute('aria-expanded')).toBe('false');
+    control.click();
+    flush();
+    expect(told).toEqual([true]);
+    expect(control.getAttribute('aria-expanded')).toBe('true');
+    expect(control.getAttribute('data-tip')).toBe('Hide the animation’s scrubber');
+    expect(m.scrubber()).not.toBeNull();
+    expect(document.getElementById(control.getAttribute('aria-controls')!)?.contains(m.scrubber()!)).toBe(true);
+    // folded while it plays: its progress under the control
+    control.click();
+    flush();
+    s.playClip();
+    flush();
+    expect(m.container.querySelector('[data-playing]')).not.toBeNull();
+  });
+
+  it("the fold follows the host's state; one step has nothing beside it: the part shows, no control", () => {
+    const s = story();
+    s.goTo(1);
+    const expanded = new State(true);
+    const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} foldable expanded={expanded} />);
+    expect(m.scrubber()).not.toBeNull();
+    m.button('Hide the animation’s scrubber')!.click();
+    flush();
+    expect(expanded.value).toBe(false);
+    expect(m.scrubber()).toBeNull();
+    const one = new ReferenceStory({ steps: [{ title: 'Only', clip: 1, autoplay: false }] });
+    stories.push(one);
+    const o = mount(() => <PlaybackBar sequence={one.sequence} clip={one.clip} foldable />);
+    expect(o.button('Show the animation’s scrubber')).toBeNull();
+    expect(o.scrubber()).not.toBeNull();
+  });
+
+  it("the animation's button is a replay glyph, never the story's play", () => {
+    const s = story();
+    s.goTo(1);
+    const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} variant="inline" />);
+    expect(m.bar()!.getAttribute('data-variant')).toBe('inline');
+    const icon = (b: HTMLButtonElement) => b.querySelector('svg')?.outerHTML;
+    expect(icon(m.button('Play the animation from here')!)).not.toBe(icon(m.button('Play')!));
+  });
+
+  it('is axe clean: full and compact, a clip, a disabled clip part, a loop toggle, frames, folded and unfolded', async () => {
+    const f = story();
+    f.goTo(1);
+    const a = story({ keepClip: true });
     const b = story({ loopToggle: true });
     b.goTo(2);
     const frames = new Stepper({ steps: Array.from({ length: 4 }, (_, i) => ({ title: `Model ${i + 1}` })) });
@@ -220,6 +280,8 @@ describe('the playback bar', () => {
         <PlaybackBar sequence={a.sequence} clip={a.clip} />
         <PlaybackBar sequence={b.sequence} clip={b.clip} layout="compact" label="Story" />
         <PlaybackBar sequence={frames} frames label="Trajectory" />
+        <PlaybackBar sequence={f.sequence} clip={f.clip} foldable label="Folded" />
+        <PlaybackBar sequence={f.sequence} clip={f.clip} foldable expanded label="Unfolded" variant="inline" />
       </div>
     ));
     expect(await axeViolations(m.container)).toBe('');

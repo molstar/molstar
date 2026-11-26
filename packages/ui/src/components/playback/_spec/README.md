@@ -84,11 +84,20 @@ story's scenes, a structure's models, a spin) is the app's.
   its button), then the host's `actions`. Why: the step buttons never move under the pointer; what comes and goes is at
   the end.
 - **The clip's button by what a press does** (`clipAction`): Pause while it plays; Replay at the end of one that does
-  not loop (it plays from the start); else Play from where it is. The sequence's play is the stepper's. Two plays, told
-  apart by place and name ("Play", "Play the animation").
+  not loop (it plays from the start); else Play from where it is ("Play the animation from here"). Its glyph is a replay
+  glyph (`rotate-ccw`) for both, never the sequence's ▶: two plays told apart by place, glyph and name.
 - **Shown** (`playbackBarShown`) with more than one step or a clip's part; the sequence's group from two steps. The
-  clip's part shows with a clip, or `reserve` (another step has one): then disabled with why (`labels.noAnimation`), so
-  the bar keeps its width.
+  clip's part shows with a clip; a step without one shows nothing of it, unless `reserve` (a host's choice: another step
+  has one): then disabled with why (`labels.noAnimation`). Why nothing by default: what does not play has no controls;
+  the bar grows from its start, so the step buttons stay put.
+- **The fold** (`foldable`): the clip's part folds behind the animation's control (`film`, a disclosure:
+  `aria-expanded`, `aria-controls` the part; its tooltip says what a press does), so folded the bar is its step controls
+  and that control, as wide as its buttons. `expanded` and `onExpand` as `Expandable`'s `open` and `onToggle` (a `State`
+  is set by the press: the host keeps it). Folded while it plays, a hairline under the control is its progress. With one
+  step there is nothing beside it: the part shows, no control. Why: most steps are read, not rewatched; a bar over a
+  canvas should cover little.
+- **`variant`**: `floating` (default) the pill; `inline` a row in a surface (a card's step row): no surface, no
+  entrance, the row's width.
 - **The loop**: a toggle (pressed) where the model has `setLoop`; else a mark while it loops, never a dead toggle.
 - **The scrubber** offers its value to a frame state that seeks once a frame (dom §3), as a timeline row's; the model's
   `seek` stops what plays (frames: the bar stops the sequence's play first). Its native keys (arrows a `step`, Page a
@@ -102,8 +111,9 @@ story's scenes, a structure's models, a spin) is the app's.
   object size; sizes by custom properties (`--msui-playback-width` 448, `--msui-playback-compact-width` 320,
   `--msui-playback-scrubber-min` 64). It enters with `--msui-enter` (0 under reduced motion: the tokens'); the progress
   is the scrubber's fill, no motion of its own.
-- **`ReferenceStory`**: steps with optional clips (length, loop, autoplay), for stories, tests and a headless host;
-  ticks through the injected clock only while something plays; a scrub or a clip's play stops the story.
+- **`ReferenceStory`**: steps with optional clips (length, loop, autoplay; `keepClip` its `reserve`), for stories, tests
+  and a headless host; ticks through the injected clock only while something plays; a scrub or a clip's play stops the
+  story.
 
 ## Tests
 
@@ -112,4 +122,4 @@ story's scenes, a structure's models, a spin) is the app's.
 `bar-model.test.ts` (Node, fake timers: shown, the clip's button by state, steps and clips, no timer while idle),
 `playback-bar.test.tsx` (jsdom: groups in order, presses and scrubs, disabled with why, loop mark or toggle, layouts,
 frames, axe). Stories: UI › Playback (Stepper, Timeline, Durationless, StepCard, Deck); UI › Playback bar (Full,
-Compact, States, Frames, InStage, InStagePhone).
+Compact, States, Frames, InStage, InStagePhone, Folded, NoAnimation, InCard).

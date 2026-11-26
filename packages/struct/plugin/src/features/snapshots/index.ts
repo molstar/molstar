@@ -6,7 +6,9 @@
 
 // The `snapshots` feature (plugin › Session › Snapshots): `plugin.models.snapshots` and the `snapshot.*` commands. The
 // list's edits (add, retake, remove, restore, move, rename, key, description, duration, transition, clear) are saved,
-// not undone; apply, next, previous, play, stop, seek and a transition are viewing. Each is a `view` run.
+// not undone; apply, next, previous, play, stop, seek and a transition are viewing. Each is a `view` run. The story's
+// keys are its commands' own (`shortcut`, scope `canvas`: plugin › Keys): ← → a step, Space play or pause, `,` `.` the
+// animation a frame; the keys behavior's table changes them as every key.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginState } from '@molstar/plugin/state';
@@ -49,6 +51,11 @@ declare module '../../commands/table.js' {
     'snapshot.previous': Cmd<NoArgs, { onLoad: readonly LinkCommand[] }>;
     'snapshot.play': Cmd<{ restart?: boolean; delayMs?: number }>;
     'snapshot.stop': Cmd<NoArgs>;
+    /** What plays stops; else the story plays, or a one-step story's animation from where it is (Space). */
+    'snapshot.toggle-play': Cmd<NoArgs>;
+    /** The current step's animation a frame (`transitionFrameMs`) back or forward; what plays stops. */
+    'snapshot.frame-back': Cmd<NoArgs>;
+    'snapshot.frame-forward': Cmd<NoArgs>;
     /** `time` (ms) held to the transition's length; what plays stops. */
     'snapshot.seek': Cmd<{ key?: string; time?: number }>;
     /** From `from` (ms; default the start, and the start at the end of one that does not loop). */
@@ -222,11 +229,14 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       return { data: { onLoad: await model.apply(args.key) }, message: `Showing "${args.key}"` };
     },
   };
+  // the story's keys (plugin › Keys): on the canvas, so a field or a panel keeps its own
+  const keyed = (k: string) => ({ shortcut: { key: k }, scope: 'canvas' });
   const step = (
     id: 'snapshot.next' | 'snapshot.previous',
     dir: 1 | -1,
   ): StructCommand<NoArgs, { onLoad: readonly LinkCommand[] }> => ({
     ...view,
+    ...keyed(dir === 1 ? 'ArrowRight' : 'ArrowLeft'),
     id,
     title: dir === 1 ? 'Next step' : 'Previous step',
     safe: true,
@@ -260,6 +270,40 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       return model.stop() ? { message: 'Stopped' } : Unchanged('Nothing plays');
     },
   };
+  const animation = () =>
+    model.transitionDuration.value > 0 ? true : { message: 'No animation in this step', code: 'struct.snapshot.none' };
+  const togglePlay: StructCommand = {
+    ...view,
+    ...keyed(' '),
+    id: 'snapshot.toggle-play',
+    title: 'Play or pause the story',
+    safe: true,
+    when: () => {
+      const has = some();
+      if (has !== true) return has;
+      return model.playing.value || model.transitionPlaying.value || steps().length > 1 ? true : animation();
+    },
+    async run() {
+      if (model.stop()) return { message: 'Stopped' };
+      if (steps().length > 1) return (await model.play()) ? { message: 'Playing' } : Unchanged('Playing already');
+      return (await model.playTransition(undefined, model.transitionTime.value))
+        ? { message: 'Playing the transition' }
+        : Unchanged('No transition');
+    },
+  };
+  const frame = (id: 'snapshot.frame-back' | 'snapshot.frame-forward', dir: 1 | -1): StructCommand => ({
+    ...view,
+    ...keyed(dir === 1 ? '.' : ','),
+    id,
+    title: dir === 1 ? 'Animation forward a frame' : 'Animation back a frame',
+    safe: true,
+    when: animation,
+    async run() {
+      // seek holds the time to the animation's length and stops what plays (the person took over)
+      model.seek(model.transitionTime.value + dir * model.transitionFrameMs.value);
+      return { message: 'Seeked' };
+    },
+  });
   const seek: StructCommand<{ key?: string; time?: number }> = {
     ...view,
     id: 'snapshot.seek',
@@ -304,6 +348,9 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     step('snapshot.previous', -1),
     play,
     stop,
+    togglePlay,
+    frame('snapshot.frame-back', -1),
+    frame('snapshot.frame-forward', 1),
     seek,
     playTransition,
   ];
