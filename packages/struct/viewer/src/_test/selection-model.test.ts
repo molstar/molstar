@@ -18,12 +18,12 @@ import { defaultPlugin, load1cbs } from './fixture.js';
 
 let plugin: StructPlugin;
 const runs: { id: string; args: object }[] = [];
-const run = (id: string, args: object = {}): Promise<StructResult> => {
+const run = (id: string, args: object = {}, options?: { gesture?: string }): Promise<StructResult> => {
   runs.push({ id, args });
   return (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<StructResult> }).run(
     id,
     args,
-    { origin: 'person' },
+    { origin: 'person', ...options },
   );
 };
 let model: SelectionPanelModel;
@@ -206,6 +206,42 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     model.measureOptions.set('distanceUnitLabel', 'nm');
     await plugin.settle();
     expect(runs.at(-1)).toEqual({ id: 'measurement.set-options', args: { values: { distanceUnitLabel: 'nm' } } });
+    await plugin.api.representation.clearLayers({});
+  });
+
+  it('the layer list edits in place through the commands: update with a gesture is one step, move reorders, remove', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await model.applyLayer();
+    await plugin.api.selection.set({ target: 'A:20-25' });
+    model.layerKind.set('transparency');
+    await model.applyLayer();
+    await plugin.api.selection.set({ target: 'A:10-25' });
+    await plugin.settle();
+    const [color, transparency] = model.layers.value;
+    expect([color.kind, transparency.kind]).toEqual(['color', 'transparency']);
+    expect(color.group).toBe(transparency.group);
+    const steps = plugin.models.history.steps.value.length;
+    model.layerList.beginGesture();
+    model.layerList.setAmount(transparency.ref, 0.6);
+    await plugin.settle();
+    model.layerList.setAmount(transparency.ref, 0.8);
+    await plugin.settle();
+    model.layerList.endGesture();
+    expect(runs.filter((r) => r.id === 'representation.update-layer').map((r) => r.args)).toEqual([
+      { ref: transparency.ref, value: 0.6 },
+      { ref: transparency.ref, value: 0.8 },
+    ]);
+    expect(model.layers.value[1].value).toBe(0.8);
+    model.layerList.move(transparency.ref, 0);
+    await plugin.settle();
+    expect(runs.at(-1)).toEqual({ id: 'representation.move-layer', args: { ref: transparency.ref, to: 0 } });
+    expect(model.layers.value.map((l) => l.ref)).toEqual([transparency.ref, color.ref]);
+    // the gesture's two updates and the move: two steps
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+    model.layerList.remove(color.ref);
+    await plugin.settle();
+    expect(model.layers.value.map((l) => l.ref)).toEqual([transparency.ref]);
+    model.layerKind.set('color');
     await plugin.api.representation.clearLayers({});
   });
 

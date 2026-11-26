@@ -73,8 +73,11 @@ export interface StructViewer {
   readonly view: StructView | undefined;
   /** The command menu (viewer › Command menu): `open` at a group (a family's button) or on one command. */
   readonly menu: CommandMenuModel;
-  /** Runs a command by id as the person would (a part's button). */
-  run(id: string, args?: object): Promise<StructResult>;
+  /**
+   * Runs a command by id as the person would (a part's button). `gesture`: the runs of one drag with it are one undo
+   * step (a command that coalesces).
+   */
+  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
   dispose(): Promise<void>;
 }
 
@@ -123,8 +126,8 @@ export async function createStructViewer(
       hoverPlacement: hoverPlacement(spec.hoverLabel),
     });
     undo.push(() => stage.dispose());
-    const run = (id: string, args: object = {}) =>
-      (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
+    const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
+      (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person', ...options });
     const bridge = statusBridge(plugin, {
       showLog: () => void run('view.open', { view: 'core.tab.history' }),
       ...(options.timers ? { timers: options.timers } : {}),
@@ -408,5 +411,5 @@ async function dropFiles(plugin: StructPlugin, files: File[]) {
 
 /** `plugin.commands.run` by an id held as text. */
 interface UntypedRun {
-  run(id: string, args: object, options: { origin: 'person' }): Promise<StructResult>;
+  run(id: string, args: object, options: { origin: 'person'; gesture?: string }): Promise<StructResult>;
 }

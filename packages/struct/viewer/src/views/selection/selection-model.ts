@@ -12,6 +12,7 @@
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import { type LayerItem, LayerListModel } from '@molstar/ui/components/layer-row/layer-list-model';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import {
   type Granularity,
@@ -61,8 +62,8 @@ export interface SuperposeRow {
 
 export interface SelectionHost {
   readonly plugin: StructPlugin;
-  /** A command as the person's (`viewer.run`): its result goes to the status line. */
-  run(id: string, args?: object): Promise<StructResult>;
+  /** A command as the person's (`viewer.run`): its result goes to the status line; a gesture's runs are one step. */
+  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
 }
 
 /** The summary block: what is selected in Mol* words, a line per structure. */
@@ -189,7 +190,9 @@ export class SelectionPanelModel {
   /** The representation types the layer is on (none: every one): every registered type once read (`scene.read-node`). */
   readonly layerOn = new State(new ParamsFormModel(layerOnParams(ShowTypes)));
   /** The style layers on the selection's structures (on every current one with nothing selected). */
-  readonly layers: ReadonlyState<readonly { ref: Ref; kind: string; value: unknown; where: string }[]>;
+  readonly layers: ReadonlyState<readonly LayerItem[]>;
+  /** The layers as a list to edit in place (`@molstar/ui`'s layer row): every change a command (viewer › Selection). */
+  readonly layerList: LayerListModel;
 
   // Show as; Make a component
   readonly showType = new State<string>('ball-and-stick');
@@ -305,7 +308,7 @@ export class SelectionPanelModel {
       this.#off.push(() => x.unsubscribe());
     };
     sub(where, (refs: readonly Ref[]) => layerLists.set(looks ? refs.map((r) => looks.layers(r)) : []));
-    const flat = new State<readonly { ref: Ref; kind: string; value: unknown; where: string }[]>([]);
+    const flat = new State<readonly LayerItem[]>([]);
     let subs: (() => void)[] = [];
     const read = () =>
       flat.set(
@@ -317,6 +320,8 @@ export class SelectionPanelModel {
               value: l.value,
               // the layer's own words (its atoms as an address, plugin › Themes › Layers)
               where: `${label(l.structure)} ${l.where}`,
+              // layers are ordered per structure
+              group: l.structure,
             }),
           ),
         ),
@@ -330,6 +335,12 @@ export class SelectionPanelModel {
       for (const s of subs) s();
     });
     this.layers = flat.asReadonly;
+    this.layerList = new LayerListModel(this.layers, {
+      update: (ref, value, gesture) => void this.#run('representation.update-layer', { ref, value }, gesture),
+      move: (ref, to) => void this.#run('representation.move-layer', { ref, to }),
+      remove: (ref) => void this.removeLayer(ref),
+      clear: () => void this.clearLayers(),
+    });
     this.superposeRows = derive(
       [selection.byStructure, loaded, this.method, this.reference],
       (by, current, method, picked) => {
@@ -420,8 +431,8 @@ export class SelectionPanelModel {
     return this.#label(ref);
   }
 
-  #run(id: string, args: object = {}) {
-    return this.#host.run(id, args);
+  #run(id: string, args: object = {}, gesture?: string) {
+    return this.#host.run(id, args, gesture ? { gesture } : undefined);
   }
 
   // --- The summary ------------------------------------------------------------------------------------------------
