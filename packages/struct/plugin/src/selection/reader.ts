@@ -335,21 +335,32 @@ export class StructTargetReader implements TargetReader {
    */
   snapshot(target: Target): Target {
     const live = this.#live;
+    // the structures the live parts were read in: a node's, the selection's own; undefined once one is unbounded
+    let within: Ref[] | undefined = [];
+    const keep = (refs: readonly Ref[] | 'current' | undefined) => {
+      if (!within) return;
+      if (!Array.isArray(refs)) within = undefined;
+      else for (const r of refs) if (!within.includes(r)) within.push(r);
+    };
     const fix = (a: Address): Address => {
       if ('selection' in a || ('live' in a && a.live === 'selection')) {
         const t = live.selectionTarget?.();
         if (!t || isNothing(t.select)) throw codedError('struct.selection.empty', 'Select something first');
+        keep(t.structures);
         return t.select;
       }
       if ('live' in a) {
         const t = live.focusTarget?.();
         if (!t) throw codedError('struct.focus.none', 'Nothing is focused');
+        keep(t.structures);
         return t.select;
       }
       // a node: its own target now (a structure's all, a component's selection), never its ref, which a rebuild
       // replaces (the stale "No structure or component")
       if ('node' in a) {
         const t = this.#nodeTarget(a.node);
+        const structure = this.#options.scene()?.structureOf(a.node);
+        keep(structure ? [structure] : undefined);
         return t === 'structure' ? { all: true } : t.select;
       }
       if ('combine' in a) return { combine: a.combine, of: a.of.map(fix) };
@@ -358,14 +369,9 @@ export class StructTargetReader implements TargetReader {
     };
     const select = fix(target.select);
     if (select === target.select) return target;
-    if ('node' in target.select && !target.structures) {
-      const structure = this.#options.scene()?.structureOf(target.select.node);
-      return { ...(structure ? { structures: [structure] } : {}), select };
-    }
-    // the selection's own structures, unless the target named them
-    const isLive = 'selection' in target.select || ('live' in target.select && target.select.live === 'selection');
-    const own = isLive ? live.selectionTarget?.().structures : undefined;
-    const structures = target.structures ?? own;
+    // the target's own structures, else those its live parts were read in (a node's, inside a `combine` too), so a
+    // node's selection never reaches the other structures
+    const structures = target.structures ?? (within && within.length ? within : undefined);
     return { ...(structures ? { structures } : {}), select };
   }
 

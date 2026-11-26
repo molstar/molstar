@@ -22,6 +22,18 @@ beforeAll(async () => {
 });
 afterAll(() => p.dispose());
 
+describe('a combine of nodes', () => {
+  it('stores each node’s target and keeps their structures', async () => {
+    await p.run('focus.set', {
+      target: { select: { combine: 'union', of: [{ node: one.polymer }, { address: 'A:10' }] } },
+    });
+    const stored = p.models.focus.state!.target;
+    expect(JSON.stringify(stored)).not.toContain(one.polymer);
+    expect(stored.structures).toEqual([one.structure]);
+    await p.run('focus.clear');
+  });
+});
+
 describe('a focus on a component that goes', () => {
   it('stores the component’s target; reading the focus and focusing again after it went never errs', async () => {
     await p.run('focus.set', { target: `@${one.polymer}` });

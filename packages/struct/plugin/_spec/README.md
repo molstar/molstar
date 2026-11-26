@@ -730,7 +730,10 @@ is an address form: `all`, `selection` (the live selection, read at run time), `
   flattened and sorted; live forms, nodes and bundles kept. `key` is its JSON: equal targets resolve once. `print` gives
   the text back where one exists (a query only in the default language).
 - **Live parts are read when stored** (`snapshot`, EC-279): a component, a named selection, a focus hold what the
-  selection or focus selects then, never a live reference; an empty selection read so is `struct.selection.empty`.
+  selection or focus selects then, never a live reference; an empty selection read so is `struct.selection.empty`. A
+  node, anywhere in the target (inside a `combine` too), is its own target in its structure: unless the target names its
+  structures, the stored one keeps those its live parts were read in (a node's, the selection's or focus's own). Why: a
+  component's selection read alone would reach every current structure.
 - Components compile what the engine reads itself (static keywords, MolScript) to its own types and the rest through the
   reader (`compile`): addresses, other languages, extensions' keywords, `around`.
 - `Loci` never appears on the main entry's types; the plugin's features use the engine's atoms internally.
