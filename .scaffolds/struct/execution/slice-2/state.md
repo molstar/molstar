@@ -9,23 +9,16 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 ## Next
 
-1. SHELL: integrating (merging `struct-viewer`, the canvas-host commit); then its review (strong), the orchestrator's
-   look in a visible pane (the app at `?pdb=1cbs`, light and dark, desktop and phone), merge with the root `lint`
-   script line (`node packages/struct/viewer/_lint/visual-language.mjs`); the viewer's size bound from its first
-   measurement (+117 kB gz over plugin-default; bound about +130).
-2. HOME after SHELL's merge (`briefs/home.md` written). Then FIX (stage A's: `fixes.md`'s open items) and GATE 1.
+1. HOME and FIX (stage A) running; their reports: check, review, look, merge.
+2. GATE 1 after both: the gate's checks on a quiet machine, the medium lane alone, the gaps and the author's open
+   questions (a tool claiming canvas clicks; `scene.pick {node}`; streaming's in-flight abort), a report.
+3. Stage B, wave 3: SCENE, MENU, SELECTION (the slicing plan's B, 2 row).
 
 ## In progress
 
-Started 2026-11-26, each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- SHELL (strong): reported; its dependencies applied (`ccfdefe30`); integrating its canvas-host commit.
-- CMDS: merged (`0bfc24a30`); worktree removed. Minimal +129.7 of +140 kB. Open for the author: `tool.set` for
-  a tool claiming canvas clicks (recommended: SELECTION); `scene.pick {node}` in five mocks (recommended: SCENE's own command).
-- ENGINE2: merged (`2b94d6366`); worktree removed. For the author: streaming's in-flight abort via off and undo
-  (a third engine change; the TODO).
-- PUBLIC: merged (`51980a6e8`); worktree removed. Minimal +128.6 of +140 kB.
-- FORMS: merged (`da83c50d4`); worktree removed. Correction: the base's `tsc -b` red was stale incremental build info
-  (`fixes.md` amended); `check:workspace`'s unbuilt-`lib/` CSS line stays for the first FIX.
+Stage A merged: FORMS (`da83c50d4`), PUBLIC (`51980a6e8`), CMDS (`0bfc24a30`), ENGINE2 (`2b94d6366`), SHELL
+(`90fe383a8`, citations `767de4dcf`). Running, each in `.claude/worktrees/<lane>` on `struct/<lane>`:
+- HOME (fast), FIX stage A (fast, `struct/fix-a`): started 2026-11-26.
 
 ## Carried from slice-1
 
