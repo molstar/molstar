@@ -90,6 +90,11 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **A fold kept open animates when its view comes back** (the author, 2026-11-26, Home's Download file). Kind: look
   (a shared pattern). Owner: HOME-2 (item 5): ui's `Expandable` animates on a toggle only.
 
+- **Measure: a click adds, a measurement is editable** (the author, 2026-11-26, beside Prism's section: "when i add
+  measurement, i should be able to edit it (its properties), not just remove it"; "Maybe we could click the type of
+  measurement and it directly adds it? prism had that already, we should iterate on that"). Kind: design and fidelity.
+  Owner: SELECTION-2 (`briefs/selection-2.md`, items 2 and 3).
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):
