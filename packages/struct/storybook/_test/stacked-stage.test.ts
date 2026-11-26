@@ -6,7 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { mock } from '../src/_stories/support/mock-frame.js';
 import { isStacked, StackBelowPx } from '../src/_stories/support/real-stage.js';
 
 // The stories' stage at phone width: the panel stacks under the canvas below 600 px (the panel's 360 px took ~95 % of a
@@ -24,5 +25,28 @@ describe('the stage stacks its panel under the canvas', () => {
   it('never without a width to stack at, nor before the frame is measured', () => {
     expect(isStacked(375, undefined)).toBe(false);
     expect(isStacked(0, StackBelowPx)).toBe(false);
+  });
+});
+
+describe('the stage observes its frame only while it is in the document', () => {
+  it('observes the frame when stacking is on, and disconnects the observer when the stage is removed', async () => {
+    const log: string[] = [];
+    class Observer {
+      observe() {
+        log.push('observe');
+      }
+      disconnect() {
+        log.push('disconnect');
+      }
+    }
+    vi.stubGlobal('ResizeObserver', Observer);
+    const { RealStage } = await import('../src/_stories/support/real-stage.js');
+    const el = mock(() => RealStage({ stackBelowPx: StackBelowPx }));
+    document.body.append(el);
+    await Promise.resolve();
+    expect(log).toEqual(['observe']);
+    el.remove();
+    await Promise.resolve();
+    expect(log).toEqual(['observe', 'disconnect']);
   });
 });
