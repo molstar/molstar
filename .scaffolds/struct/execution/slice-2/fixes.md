@@ -83,6 +83,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   default label provider for all types of loci?"). No: `pickAtoms` drops every non-atom pick, so the engine's label
   providers never see one (HOVER's followup, now owned). Owner: INTERACT (item 7).
 
+- **Branched entities in the tree, with SNFG symbols** (the author, 2026-11-26: "do we have a good support for
+  'branched' (sugars generally) in the entity tree? Maybe we could even show SFNG icons"). No: the tree has no branched
+  handling. Owner: SCENE-2 (item 4): a ui glyph for an SNFG symbol, the saccharides as leaves.
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):

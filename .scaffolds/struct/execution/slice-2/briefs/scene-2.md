@@ -26,11 +26,22 @@ Scene and Focus and measurements; the plugin's `focus.*`, the focus surroundings
 3. **Entities' leaves**: a polymer entity's leaves are its chains; a ligand's (non-polymer, branched) are its residues
    (one per instance: "HEM 508 | A"); water as one row per chain or a count; label and auth ids both shown where they
    differ ("A [auth B]", v5's form). Proof: tests on a fixture where label and auth differ.
-4. **The tree and the inspector apart** (the author, 2026-11-26: "maybe add border between the scene tree and
+4. **Branched entities with SNFG symbols** (the author, 2026-11-26: "do we have a good support for 'branched' (sugars
+   generally) in the entity tree? Maybe we could even show SFNG icons for these in the tree? i am sure the glycan
+   community would appreciate that"): a branched entity's row names it (its description, else its composition from
+   the saccharides, e.g. "Man3GlcNAc2" where it reads cleanly) and its leaves are its saccharide residues (per instance,
+   label and auth ids as item 3), each with its SNFG symbol as the row's icon: the shape and color from the engine's
+   carbohydrate constants (`SaccharideShape`, `SaccharideColors`, `getSaccharideShape`, divided shapes split as SNFG
+   draws them), drawn as a small inline SVG; an unknown saccharide gets SNFG's unknown symbol. The symbol is a
+   `@molstar/ui` glyph taking a shape and colors (no model import in ui), so the sequence band and the hover label can
+   use it later; the mapping from a residue to its symbol lives in the viewer or the plugin. Its name in the row's
+   tooltip ("β-D-mannose (MAN)"). Proof: tests on a glycosylated fixture (shapes and colors against the engine's
+   map), the icon rendered in jsdom, the layout check.
+5. **The tree and the inspector apart** (the author, 2026-11-26: "maybe add border between the scene tree and
    inspect? and adjust padding accordingly?"): a divider between them (the shell's pattern, as panels' sections),
    the inspector's header on the panel's inset with room above it; a resizable split if the shell has one. Proof:
    jsdom tests; the layout check.
-5. **Specs**: the viewer's `_spec` › Scene; views.md. Proof: the sections.
+6. **Specs**: the viewer's `_spec` › Scene; views.md. Proof: the sections.
 
 **How**: headless first; commands for every action; lazy rows as Entities are; the layout rules; nothing new in the
 minimal spec; code and specs cite spec sections, never `.scaffolds` design files.
