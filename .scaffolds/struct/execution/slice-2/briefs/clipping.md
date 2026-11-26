@@ -1,8 +1,9 @@
 # Lane CLIPPING: Prism's clipping, in Struct*
 
-**Model**: strong (a section, settings and 3D handles over the plugin's cuts). **Base**: `struct-viewer` (`git reset
+**Model**: strong (a section, settings and 3D handles over the plugin's cuts). **Owner**: SELECTION's agent, resumed
+(the Selection panel and `tool.set` are yours; MOVE follows on you). **Base**: `struct-viewer` (`git reset
 --hard struct-viewer` first, then `git log --oneline -1` shows the head commit your launch names, or a later one; stop
-otherwise). Branch `struct/clipping`. Beside you: the lane named at launch.
+otherwise). Branch `struct/clipping`. Beside you: EXPORT (the export view, the rail's Export item, the plugin's export feature).
 
 **Why**: the author's look, 2026-11-26, at the Selection panel's Clipping section (two choices, "Clip to it" and "Keep
 it whole", and Apply): "clipping was also a lot more sophisticated in Prism". Prism's clipping

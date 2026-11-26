@@ -7,7 +7,8 @@
 Slice-2 builds Struct*'s viewer views on the stage-A foundations (PUBLIC, CMDS, FORMS, SHELL, ENGINE2), then stage B's
 view lanes (HOME, SCENE, MENU, FIDELITY, SELECTION, HOVER, LOOKS, LAYERS), a quality pass (QA-LAYOUT, QA-FIDELITY)
 called by the author mid-slice, and the rest. The first slice to run lanes against v5's fidelity, and the first to
-reuse lane agents.
+reuse lane agents: the loop's cost became a design input (which agent, when, in what order, so its context is still
+cached), not only the work's correctness.
 
 Each proposed change is one item the author decides: "Proposed: … Why: … Where: …". Codes: **P** principles, **D** a
 design, **S** a package `_spec`, **C** a check, **L** the next loop file (and `_method/`).
@@ -18,18 +19,23 @@ design, **S** a package `_spec`, **C** a check, **L** the next loop file (and `_
 
 ## B. What this work taught
 
-1. **Related work resumes the agent that built the area.** (L)
+1. **Related work resumes the agent that built the area, while its cache is warm, back to back.** (L)
    - Proposed: a lane for an area someone built goes to that lane's agent, resumed with a new brief, a new worktree
-     and branch, reset to the integration branch first; a fresh agent only for an area nobody built or an owner whose
-     context is too large to steer; reviews stay fresh. The state file keeps the owner map (area → agent).
-   - Why: the author, 2026-11-26: "we are not reusing subagent context effectively enough and rebuilding it too much.
-     we should be able to reuse agent for related functionality to build stuff". Every stage-B lane began fresh and
-     re-read the same designs, specs and v5 sources the lane before it had read (CLIPPING, MOVE, SUPERPOSE after
-     SELECTION and LAYERS built the panel, `tool.set` and the picks list).
-   - Where: `_method/loop.md` (lanes), `_method/state.md` (the owner map); slice-2's `loop.md` › Lanes reuse their
-     owner's context (in force from 2026-11-26).
-   - Amended (the author, 2026-11-26: "preferably schedule related work after each other to keep the cache warm"):
-     the queue runs an owner's lanes back to back, an area's follow-ups right after it.
+     and branch, reset to the integration branch first, **only while warm**: its last turn within the cache's life
+     (about an hour) or its context small. A cold owner with a large context gets a fresh agent briefed from the
+     owner's records (its findings row, report, the files it touched): resending a long history uncached costs more
+     than reading the few files a lane needs. To keep owners warm, the queue runs an owner's lanes back to back and an
+     area's follow-ups right after it. A fresh agent also for an area nobody built or an owner too large to steer;
+     reviews stay fresh. The state file keeps the owner map (area → agent, last active).
+   - Why: the author, 2026-11-26, three steps: "we are not reusing subagent context effectively enough and rebuilding
+     it too much. we should be able to reuse agent for related functionality to build stuff"; "preferably schedule
+     related work after each other to keep the cache warm"; "reusing the agent lane prolly makes sense only if the
+     cache is warm -- otherwise it could actually be worse on token usage". Before it, every stage-B lane began fresh
+     and re-read what the lane before it had read (CLIPPING, MOVE, SUPERPOSE after SELECTION and LAYERS built the
+     panel, `tool.set` and the picks list); after it, INTERACT resumed HOVER's agent hours cold, the case the third
+     step rules out.
+   - Where: `_method/loop.md` (lanes; the queue's order), `_method/state.md` (the owner map with last active);
+     slice-2's `loop.md` › Lanes reuse their owner's context, Related work back to back (in force from 2026-11-26).
 2. **Layout is checked in a browser; jsdom proves structure, not looks.** (C, L, D)
    - Proposed: a view's look items are proven by a layout check in a real browser over every story at two widths and
      both themes (clipped text, overflow, inset alignment, a lone wrapped segment), a gate at every merge; the layout

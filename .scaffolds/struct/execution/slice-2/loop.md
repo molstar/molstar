@@ -13,7 +13,7 @@ what differs or must not be missed is here. Read this file and `state.md` before
 
 ## Rules that bit in slice-1
 
-- **1 lane at a time** (the author, 2026-11-26, after FOCUS and QA-LAYOUT: "let's slow down to just 1 lane after the current batch is done"; before that "2 parallel lanes"): one lane, its review the second agent.
+- **2 lanes at once** (the author, 2026-11-26, the usage limit reset: "we can run two lines again as the limit is reset"; before that 1, and earlier 2): two lanes, each with its review.
 - **Excluded test suites, every run** (the author, 2026-11-25): filtered to the touched folders, never an unfiltered
   `vitest run`, and always
   `--exclude '**/*particle*/**' --exclude '**/*particle*' --exclude 'packages/prism/**'`
@@ -69,7 +69,11 @@ what differs or must not be missed is here. Read this file and `state.md` before
   enough and rebuilding it too much. we should be able to reuse agent for related functionality"): related work goes
   to the agent that built the area, resumed by `SendMessage` with a new brief, a new worktree and branch, and
   `git reset --hard struct-viewer` first; a fresh agent only for an area nobody built or a context grown too large to
-  steer. The owners: Scene, Focus: SCENE; the Selection panel, `tool.set`, clipping, move, the tool chip: SELECTION;
+  steer. **Only while warm** (the author, 2026-11-26: "reusing the agent lane prolly makes sense only if the cache is
+  warm -- otherwise it could actually be worse on token usage"): resume an owner whose last turn is within the cache's
+  life (about an hour) or whose context is small; a cold owner with a large context gets a fresh agent whose brief
+  points at the owner's records (its findings row, report, the files it touched), which is cheaper than re-sending the
+  whole history uncached. The owners: Scene, Focus: SCENE; the Selection panel, `tool.set`, clipping, move, the tool chip: SELECTION;
   Measure's picks, superposition: LAYERS; looks, legends, the canvas card, settings: LOOKS; the shell, the app, the
   single file: SHELL; commands, history, the log: CMDS; Home, the load actions: FIDELITY (QA-FIDELITY's area now);
   hover: HOVER. Reviews stay fresh (a read not anchored on the lane's).

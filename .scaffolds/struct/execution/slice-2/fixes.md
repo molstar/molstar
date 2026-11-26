@@ -48,6 +48,60 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   their registry, `isolate: false`). Owner: EXPORT (LOOKS' agent, first item) for the looks one; the seq one with it,
   as the same kind. Done when: each file restores what it changes; ten full shuffled runs without either.
 
+- **The author's batch, 2026-11-26** (14 screenshots of the app on 1TQN), by lane:
+  - INTERACT (HOVER's agent; the canvas, picking, the toolbar, Show as):
+    - a click on empty canvas posts "'selection' selects nothing" (bug);
+    - Chain granularity still highlights a residue (bug);
+    - the select granularity misses "All instances" (Prism's; v5's);
+    - the toolbar: Interact/Select mode switchable there; minimal: the mode, Reset camera, then More (spin, canvas
+      settings, measure?) ("the spin button dont really like that");
+    - Show as Spacefill draws dots (bug);
+    - "No structure or component '<ref>'" after a scene action (bug, a stale ref).
+  - CLIPPING (SELECTION's agent, with the tool chip): measure between centroids as v5 ("distance always worked between
+    centroids"), no "needs 2 atoms" error; angle and dihedral on the canvas.
+  - SCENE-2 (SCENE's agent): the Focus group "prolly too overcomplicated"; focus from the Entities subtree ("currently
+    doesn't work"); Entities' lowest level a ligand's residues, label and auth ids where they differ.
+  - SETTINGS (LOOKS' agent, after EXPORT): the canvas settings searchable, no heading over a one-item section.
+  - LOOKS-2 (LOOKS' agent, after SETTINGS): Element symbol coloring with carbon colors (v5's); the preset preview for
+    large structures and with the menu over the canvas, telling thumbnails; Styles' and Preset's quick rows first;
+    the light/dark theme switching the canvas background.
+
+- **Home's wells against Prism and v5** (the author, 2026-11-26): descriptions right-aligned?; the Data help without
+  padding ("again!"); "what the hell is that download panel?" (ours pastes data; v5's and Prism's Download is the
+  `Download` transformer: Url, Label, As Response, Decompress); "periodic box ui together with file imports doesn't
+  make sense. how did that get in?" (slice-1's DATA put the box on the trajectory load, `aae1b3c5c`; HOME kept it,
+  `6217cb808`; no one checked it per source against v5). Kind: fidelity and look. Owner: HOME-2 (QA-FIDELITY's agent).
+
+- **The Selection summary's "…" carries too much** (the author, 2026-11-26: "the ... here carries quite a lot of
+  weight...."; it holds Previous selection, History, Named selections, Save as, Select all, Invert, Subtract from every
+  component, Expand to, Around). Kind: design. Owner: SELECTION-2 (SELECTION's agent, after CLIPPING). Done when: the
+  common actions visible on the summary (a short row or chips), the rest grouped where they belong (History and Named
+  as a fold or the summary's own menu), the design amended; tests; looked at in the pane.
+- **No border between Scene's tree and its inspector** (the author, same day). Owner: SCENE-2 (item 4).
+
+- **No hover on volumes, shapes or other loci** (the author, 2026-11-26: "no hover label on volumes. do we have
+  default label provider for all types of loci?"). No: `pickAtoms` drops every non-atom pick, so the engine's label
+  providers never see one (HOVER's followup, now owned). Owner: INTERACT (item 7).
+
+- **Branched entities in the tree, with SNFG symbols** (the author, 2026-11-26: "do we have a good support for
+  'branched' (sugars generally) in the entity tree? Maybe we could even show SFNG icons"). No: the tree has no branched
+  handling. Owner: SCENE-2 (item 4): a ui glyph for an SNFG symbol, the saccharides as leaves.
+
+- **A fold kept open animates when its view comes back** (the author, 2026-11-26, Home's Download file). Kind: look
+  (a shared pattern). Owner: HOME-2 (item 5): ui's `Expandable` animates on a toggle only.
+
+- **Measure: a click adds, a measurement is editable** (the author, 2026-11-26, beside Prism's section: "when i add
+  measurement, i should be able to edit it (its properties), not just remove it"; "Maybe we could click the type of
+  measurement and it directly adds it? prism had that already, we should iterate on that"). Kind: design and fidelity.
+  Owner: SELECTION-2 (`briefs/selection-2.md`, items 2 and 3).
+
+- **A right drag pans and opens the canvas menu** (the author, 2026-11-26). Kind: bug. Owner: INTERACT (item 8): the
+  menu only on a right click within the click slop.
+
+- **origin/master merged (`dcc3dba7c`): `cameraClipping.near` to support** (the author, 2026-11-26: "it adds
+  camera.clipNear, which we will need to support as well"). The canvas card's v5-parity test caught it
+  (`clipping.near` has no row). Owner: EXPORT's agent, one commit cherry-picked onto `struct-viewer`.
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):

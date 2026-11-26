@@ -25,11 +25,16 @@
 - [x] **FOCUS** (`briefs/focus.md`, fast; the author's word, 2026-11-26) Focus as a Scene group, v5's focus options in the inspector
 - [ ] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings
 - [ ] **SUPERPOSE** (`briefs/superpose.md`, fast; the author's word, 2026-11-26) each structure's contribution picked per method, as v5
+- [ ] **INTERACT** (`briefs/interact.md`, strong, HOVER's agent; the author's batch, 2026-11-26) empty-canvas clicks, granularity highlight, All instances, the toolbar's mode and More, Spacefill, stale refs
+- [ ] **HOME-2** (`briefs/home-2.md`, strong, QA-FIDELITY's agent; the author's look, 2026-11-26) Download as v5's, params per source, the help's padding, right-aligned descriptions
+- [ ] **SCENE-2** (`briefs/scene-2.md`, SCENE's agent; the author's batch) a simpler Focus, focus from Entities, Entities' ligand residues and ids
+- [ ] **LOOKS-2** (`briefs/looks-2.md`, LOOKS' agent after SETTINGS; the author's batch) element-symbol carbon colors, the preview at scale, quick rows first, theme ↔ background
+- [ ] **SELECTION-2** (`briefs/selection-2.md`, SELECTION's agent, between CLIPPING and MOVE; the author's look, 2026-11-26) the summary's "…" unloaded; Measure as Prism's (a click adds), measurements editable
 - [ ] **MOVE** (`briefs/move.md`, strong; the author's word, 2026-11-26) Prism's move and v5's transform: handles, section, Reset
 - [ ] **SINGLE** (fast; the author's question, 2026-11-26) a single-file `struct-viewer.js` with every lazy part inlined, built with the app, a Chrome smoke check
 - [x] **LOOKS**
 - [ ] **HIST-LOG**
-- [ ] **SETTINGS** — with a Behaviors section listing every optional behavior with its toggle and params through the plugin's generic behavior commands, the focus surroundings first (the author, 2026-11-26: "add the focus behavior toggle to the settings panel too")
+- [ ] **SETTINGS** — with a Behaviors section listing every optional behavior with its toggle and params through the plugin's generic behavior commands, the focus surroundings first (the author, 2026-11-26: "add the focus behavior toggle to the settings panel too"); the canvas settings searchable, no heading over a one-item section (the author's batch, 2026-11-26: "the canvas settings sucks")
 - [ ] **HELP**
 - [ ] **SNAPSHOTS** (with slice-1's playback bar)
 - [ ] **EXPORT**
