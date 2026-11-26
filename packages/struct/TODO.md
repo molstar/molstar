@@ -72,3 +72,5 @@
 - **One origin sweep test** (slice-1's fold-back B2): every read path and reaction judged with the origin of the run
   that caused it (loads, a file's locations, archives, behaviors' state triggers, streaming, links, replayed lazy
   calls); a lane adding one adds its row. Slice-2's PUBLIC lane.
+- **A viewing override of a step's loop** (SCRUB2): the author, 2026-11-26: "maybe can add it later". The playback
+  bar shows a toggle where its clip model has `setLoop`; the plugin needs `snapshot.set-loop` (viewing, not saved).

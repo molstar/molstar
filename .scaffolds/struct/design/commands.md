@@ -736,7 +736,9 @@ size), result, timing (F-LOG-1). The kept record of runs (F-HIST-6) is deferred;
 | mod+E | `view.open` the image export | global |
 | M | `tool.set` (`measure`) | canvas |
 | B, alt+← | `camera.back` | canvas |
-| ← / → | `snapshot.previous`, `snapshot.next` | canvas |
+| ← / → | `snapshot.previous`, `snapshot.next` (the snapshots feature's) | canvas |
+| Space | `snapshot.toggle-play` (the story, or a one-step story's animation; what plays stops) | canvas |
+| , / . | `snapshot.frame-back`, `snapshot.frame-forward` (the step's animation a frame) | canvas |
 | Escape | the escape ladder (the viewer's): end a tool, then `selection.clear` (with Restore), then `focus.clear`; never the camera | canvas |
 | mod+A | `selection.all` | canvas |
 | F | `camera.frame` (the selection, else everything) | canvas |
