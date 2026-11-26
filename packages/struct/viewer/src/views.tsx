@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The default viewer's parts (views.md): the rail's tabs, the cards and the toolbar's buttons. The panels are
+// The default viewer's parts (viewer › Layout, Stage): the rail's tabs, the cards and the toolbar's buttons. The panels are
 // stand-ins that say what they are until their view lane replaces them in this list (Home, Scene, Selection, …); the
 // toolbar's buttons are the shell's and the stage's own, each a command.
 
@@ -46,7 +46,7 @@ const homeStandIn = domView<StructViewContext>(({ ctx }) => {
   );
 });
 
-/** The picking levels the select button's menu offers (views.md, Stage chrome), each with its icon. */
+/** The picking levels the select button's menu offers (viewer › Stage), each with its icon. */
 const Levels: readonly (readonly [Granularity, string, IconName])[] = [
   ['element', 'Atom', 'pick-atom'],
   ['residue', 'Residue', 'pick-residue'],
@@ -74,7 +74,7 @@ function levelMenu(v: StructViewer): readonly ToolbarMenuRow[] {
 /** The default parts, a fresh list. */
 export function DefaultParts(): PlaceContribution[] {
   return [
-    // the rail: Home at the head, the work, then the app's own at the foot (views.md, The shell)
+    // the rail: Home at the head, the work, then the app's own at the foot (viewer › Layout)
     {
       place: 'rail-tab',
       id: 'core.tab.home',
@@ -144,7 +144,7 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'sliders-horizontal',
       view: standIn('The look of the canvas.'),
     },
-    // the toolbar's pill: mode · camera, expand · canvas settings · more (views.md, Stage chrome)
+    // the toolbar's pill: mode · camera, expand · canvas settings · more (viewer › Stage)
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.mode',

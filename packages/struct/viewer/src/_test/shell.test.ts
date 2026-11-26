@@ -13,7 +13,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
-// The shell (viewer › Layout; views.md, The shell): a test per F-SHELL row, over a real plugin, every move a command.
+// The shell (viewer › Layout): a test per F-SHELL row, over a real plugin, every move a command.
 
 let plugin: StructPlugin;
 beforeAll(async () => {

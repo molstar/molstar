@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The plugin's ports for a browser page (viewer › Ports; composition.md, Ports and options): a clock on animation
+// The plugin's ports for a browser page (viewer › Ports; plugin › Ports): a clock on animation
 // frames and the media port on `HTMLAudioElement`. `domPorts()` gives them as `createStructPlugin`'s options; a host
 // adds its own storage and persistence key (the app's `browserStorage()`).
 

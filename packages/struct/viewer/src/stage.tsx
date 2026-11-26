@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The stage and its chrome (viewer › Stage; views.md, Stage chrome): `@molstar/ui`'s `Stage` over the plugin's models.
+// The stage and its chrome (viewer › Stage): `@molstar/ui`'s `Stage` over the plugin's models.
 // The canvas fills it (the canvas host attaches into `[data-struct-canvas]`); over it only the chrome, in the canvas's
 // ink (F-SHELL-14): the status column at the bottom left (F-SHELL-11), the toolbar's pill at the bottom right once
 // something is loaded, the bottom row's slots, the playback bar in the top-left corner, the hover label, the glass

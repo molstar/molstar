@@ -40,7 +40,7 @@ export const ViewerRoot = 'data-struct-viewer';
 
 /**
  * The viewer's own CSS: layered (`msui.components`, under every unlayered host rule) and scoped to its root. Layout
- * only: the components and tokens draw everything else (visual-language.md).
+ * only: the components and tokens draw everything else (viewer › Visual language).
  */
 export const ViewerCss = `@layer msui.components {
   [${ViewerRoot}] {

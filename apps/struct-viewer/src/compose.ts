@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The composition root (composition.md, The app): the default plugin spec, the page's ports and the default viewer
+// The composition root (viewer › The app): the default plugin spec, the page's ports and the default viewer
 // spec, with the URL's options. The app is a composition, never a place for features: anything it does a host can do
 // with the same calls. Tested headless (`_test/compose.test.ts`).
 

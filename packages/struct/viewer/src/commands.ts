@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The shell's navigation as commands (viewer › Layout; commands.md, `view`): a rail press, Back, ✕, Pop out and Dock
+// The shell's navigation as commands (viewer › Layout): a rail press, Back, ✕, Pop out and Dock
 // run `view.*` for every caller, so a host's own rail, a key and ours do the same. They are the page's: the viewer
 // mounts them on its plugin as an extension (`viewer`) when it is created and removes them with it; a headless plugin
 // has none. Effect `view`: never an undo step.

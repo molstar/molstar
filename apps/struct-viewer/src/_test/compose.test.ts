@@ -11,7 +11,7 @@ import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
 import { appPluginSpec, appPorts, appViewerSpec, composeApp } from '../compose.js';
 import { readUrlOptions } from '../url.js';
 
-// The app's composition (composition.md, The app; F-URL-1): the default plugin and viewer specs, the page's ports with
+// The app's composition (viewer › The app; F-URL-1): the default plugin and viewer specs, the page's ports with
 // the app's persistence key, `?pdb=` loaded after ready as origin `url`; created headless (jsdom), the tests' ports.
 
 describe('the app', () => {

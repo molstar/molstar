@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The app's URL (F-URL-1, F-URL-3; composition.md, The app): what it loads after ready, in a fixed order, as origin
+// The app's URL (F-URL-1, F-URL-3; viewer › The app): what it loads after ready, in a fixed order, as origin
 // `url`, and the UI options. So far `?pdb=` (database ids, comma or space separated) and `?embedded=1`; the other
 // parameters land with their lanes, each in its place in the order.
 

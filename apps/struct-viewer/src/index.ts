@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `@molstar/struct-viewer-app`: the page (composition.md, The app). The composition is `compose.ts`'s, tested
+// `@molstar/struct-viewer-app`: the page (viewer › The app). The composition is `compose.ts`'s, tested
 // headless; this only finds the element and hands the result to the page's console (`window.molstar`).
 
 import './index.html';

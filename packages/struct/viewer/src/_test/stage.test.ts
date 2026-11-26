@@ -15,7 +15,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
-// The stage and its chrome (viewer › Stage; views.md, Stage chrome): a test per row, F-SHELL-11…17.
+// The stage and its chrome (viewer › Stage): a test per row, F-SHELL-11…17.
 
 let plugin: StructPlugin;
 beforeAll(async () => {

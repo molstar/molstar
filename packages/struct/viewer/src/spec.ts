@@ -148,12 +148,12 @@ export interface StructViewerSpec {
   };
 }
 
-/** The stage pane's floating box by default: a square plot at the stage's top right, 12 px in (views.md). */
+/** The stage pane's floating box by default: a square plot at the stage's top right, 12 px in (viewer › Layout). */
 export const DefaultStagePaneBox = { width: 420, height: 480, inset: 12 } as const;
 
 export const DefaultViewerLayout = { compactBelowPx: 720, cornerRowBelowPx: 560 } as const;
 
-/** The default viewer (views.md, Configuration): every built-in part, the rail, cards and pill in their order. */
+/** The default viewer (viewer › Composition): every built-in part, the rail, cards and pill in their order. */
 export function DefaultStructViewerSpec(): StructViewerSpec {
   return {
     layout: { mode: 'auto', ...DefaultViewerLayout },

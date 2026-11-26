@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The canvas on a page (viewer › Ports; plugin-context.md, Lifetime): a canvas filling its container, the graphics
+// The canvas on a page (viewer › Ports › Canvas host; plugin › Lifetime): a canvas filling its container, the graphics
 // context made on the first of the default backends, resized with the container and with the device pixel ratio. What
 // `plugin.attachCanvas` takes in a browser; the viewer's stage gives it its canvas element (`StructViewerOptions`).
 

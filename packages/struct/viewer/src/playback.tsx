@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The playback bar's host pieces (viewer › Stage › Playback; views.md, Playback bar): `@molstar/ui`'s `PlaybackBar`
+// The playback bar's host pieces (viewer › Stage › Playback): `@molstar/ui`'s `PlaybackBar`
 // over `plugin.models.snapshots`, every press a command (`snapshot.previous`, `.next`, `.play`, `.stop`, `.seek`,
 // `.play-transition`). Where it goes (`viewerSpec.playback.place`), the fold kept per viewer in the `layout` store
 // (`settings.set`, never in a session), and reduced motion (a step's animation waits for its play).
@@ -94,7 +94,7 @@ export function storyPlayback(
 }
 
 /**
- * Reduced motion followed (views.md, Playback bar › Motion): under it a step's animation waits for its play, unless
+ * Reduced motion followed (viewer › Stage › Playback): under it a step's animation waits for its play, unless
  * `autoplayReducedMotion`. Follows the media query while the caller's scope lives.
  */
 export function followReducedMotion(plugin: StructPlugin, autoplayReducedMotion = false): void {

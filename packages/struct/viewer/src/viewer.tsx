@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `createStructViewer` (viewer › Composition; composition.md, Creation and disposal, step 6): the shell over a plugin
+// `createStructViewer` (viewer › Composition): the shell over a plugin
 // already made. It resolves the spec's places, registers the tabs, cards and panes with `@molstar/ui`'s shell, mounts
 // the `view.*` commands on the plugin, binds the stage and the status to the plugin's models, keeps the layout and the
 // theme in the `layout` store, renders into `element`, and attaches the canvas when a host gives one. Disposal runs it
@@ -86,7 +86,7 @@ function shellMode(spec: StructViewerSpec) {
 }
 
 /**
- * Mounts the default UI into `element` over `plugin` (views.md, Intent). `spec` defaults to `DefaultStructViewerSpec()`;
+ * Mounts the default UI into `element` over `plugin` (viewer › Composition). `spec` defaults to `DefaultStructViewerSpec()`;
  * a part id nobody contributes fails before anything is made (EC-221).
  */
 export async function createStructViewer(
@@ -296,7 +296,7 @@ export async function createStructViewer(
     const start = spec.layout?.start ?? 'core.tab.home';
     if (!embedded && plugin.models.scene.roots.value.length === 0 && shell.view(start)) shell.show(start);
 
-    // The canvas, before the first load (plugin-context.md, Lifetime).
+    // The canvas, before the first load (viewer › Ports › Canvas host).
     if (options.canvasHost && canvasEl && plugin.views.value.length === 0) {
       view = await plugin.attachCanvas(options.canvasHost(canvasEl));
       const attached = view;

@@ -27,6 +27,10 @@ Every name a host writes is exported from the root (`src/index.ts`): `createStru
 playback pieces, the theme's. It imports the plugin's root and `/default` only (plugin › Names). Why: the viewer is a
 host of the plugin like any other; what it needs that the root lacks is the plugin's to add.
 
+- **Imports**: `@molstar/struct-plugin` (root, `/default`), `@molstar/ui` (any module), `@molstar/core`;
+  `@molstar/graphics` only for the canvas host (Ports › Canvas host); never `@molstar/plugin` (lint). Why: the engine is
+  the plugin's; the page's canvas is the one thing the viewer makes of it.
+
 ## Composition
 
 - **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
@@ -38,8 +42,8 @@ host of the plugin like any other; what it needs that the root lacks is the plug
   an id an override removes is skipped in a list; two parts with one id fail `struct.viewer.duplicate-part`.
 - **A part's view** is a `ViewRenderer<StructViewContext>`: the shell's context with `plugin` and `viewer`. Every view
   reads the plugin's models and runs its commands; none reaches the engine.
-- **Creation** (`createStructViewer(plugin, element, spec?, options?)`, composition.md step 6): resolve the places; the
-  shell, the stage and the status models; the kept layout read; the parts registered with the shell; the `view.*`
+- **Creation** (`createStructViewer(plugin, element, spec?, options?)`, after the plugin is made): resolve the places;
+  the shell, the stage and the status models; the kept layout read; the parts registered with the shell; the `view.*`
   commands mounted on the plugin; the stage bound to the plugin's models; the page rendered into `element` (its root
   `[data-struct-viewer]`, a UI root); Home at start when nothing is loaded and not embedded; the canvas attached when
   `options.canvasHost` is given and the plugin has no view. **Disposal** runs it backwards, writing the pending layout
@@ -87,8 +91,8 @@ host of the plugin like any other; what it needs that the root lacks is the plug
   width. The default pill: Select (its level as a badge and menu), Reset camera (Orient), Expand (Fullscreen, greyed
   with the page's reason), Canvas settings, More: Export.
 - **The bottom row** (`StageModel.row`): the selection bar's and the trajectory chip's slots, the newest nearest the
-  toolbar; none built in yet. `@molstar/ui`'s `StatusChips` are not used: the chips views.md names are these slots. The
-  status line is one, unscoped: the stage is one pane (a pane's status scope comes with split stages).
+  toolbar; none built in yet. `@molstar/ui`'s `StatusChips` are not used: the stage's chips are these slots. The status
+  line is one, unscoped: the stage is one pane (a pane's status scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log), a refusal (a warning), a cancelled run
   ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show. Running root tasks
@@ -106,14 +110,15 @@ key (and its storage, with the settings lane).
 ### Canvas host
 
 `domCanvasHost(container)` (`dom-canvas-host.ts`): what `plugin.attachCanvas` takes on a page; the viewer gives it the
-stage's `[data-struct-canvas]` (`StructViewerOptions.canvasHost`), before the first load (plugin-context.md, Lifetime).
-`create` puts a canvas filling the container, makes the graphics context on the first of the default backends (its own
-asset manager reads only the graphics layer's files; every location a person or a file names goes through the plugin's
-assets port and its read policy), then `Canvas3D`; it resizes with the container (a `ResizeObserver`) and with the
-device pixel ratio (a media query on the current ratio, made again at each change). A create that fails half way
-disposes what it made (the context, the canvas) before it rejects; `dispose` (the plugin's detach) disconnects the
-observer, removes the listener, disposes `Canvas3D` and the context and removes the canvas. Why in the viewer: it is the
-page's, and `@molstar/graphics` is the viewer's only for it (packages.md).
+stage's `[data-struct-canvas]` (`StructViewerOptions.canvasHost`), at creation, before a host loads (plugin › Lifetime
+allows either; at creation the first load draws with no attach after it). `create` puts a canvas filling the container,
+makes the graphics context on the first of the default backends (its own asset manager reads only the graphics layer's
+files; every location a person or a file names goes through the plugin's assets port and its read policy), then
+`Canvas3D`; it resizes with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on the
+current ratio, made again at each change). A create that fails half way disposes what it made (the context, the canvas)
+before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the listener, disposes `Canvas3D`
+and the context and removes the canvas. Why in the viewer: it is the page's, and `@molstar/graphics` is the viewer's
+only for it (Names).
 
 ## Themes
 
@@ -127,6 +132,10 @@ page's, and `@molstar/graphics` is the viewer's only for it (packages.md).
 
 ## Visual language
 
+A view composes `@molstar/ui`'s components and tokens; its own styling is layout only (a display, a gap from a token, a
+fixed region's width), never a control's or a row's look, the accent or a color outside data. Why: one look for every
+Mol\* UI, restyled by the tokens, dark and contrast for free.
+
 ### Lint
 
 `_lint/visual-language.mjs` over the viewer's `src` and the Storybook's built-viewer stories (`_stories/viewer/`; tests
@@ -138,9 +147,9 @@ left out; comments not read): no `<input>`, `<select>`, `<textarea>`, `<button>`
 
 ## The app
 
-`apps/struct-viewer` (composition.md, The app): `compose.ts` is the composition root (`appPluginSpec`:
-`DefaultStructPluginSpec()`; `appPorts`: `domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default
-viewer spec, embedded by `?embedded=1` only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order,
-origin `url`; so far `?pdb=` ids), `index.ts` the page (`window.molstar`). The app holds no feature: what it does, a
-host does with the same calls. Measured at its first build: the start (entry and its static chunks) 4,376,997 B,
-1,360,790 B gzipped; the viewer's own share 19.8 kB minified.
+`apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `DefaultStructPluginSpec()`; `appPorts`:
+`domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec, embedded by `?embedded=1`
+only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order, origin `url`; so far `?pdb=` ids),
+`index.ts` the page (`window.molstar`). The app holds no feature: what it does, a host does with the same calls.
+Measured at its first build: the start (entry and its static chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own
+share 19.8 kB minified.

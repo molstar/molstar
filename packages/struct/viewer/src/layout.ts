@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The kept layout (viewer › Layout; persistence.md): the shell's layout and each stage pane's place (docked or
+// The kept layout (viewer › Layout): the shell's layout and each stage pane's place (docked or
 // floating, and its floating box) in the plugin's `layout` store, written by `settings.set` a moment after the person
 // stops changing it (`viewerSpec.settings.debounceMs`), read back when the viewer is made. Never in a session or a
 // snapshot; an embedded viewer keeps nothing (F-SHELL-10).
