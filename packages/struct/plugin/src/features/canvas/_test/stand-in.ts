@@ -6,6 +6,7 @@
 
 import { BehaviorSubject, State, Subject } from '@molstar/core/reactive';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { InputObserver } from '@molstar/core/util/input/input-observer';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import {
@@ -64,7 +65,10 @@ export function standInCanvasHost(size: readonly [number, number] = [640, 480]) 
     cancelAnimationFrame: () => {},
     dispose: () => {},
   } as unknown as Canvas3D;
+  // the context's input: no element, its settings only (the click slop the bridge gives it)
+  const input = InputObserver.create();
   const context = {
+    input,
     setProps: (p: Record<string, unknown>) => Object.assign(contextProps, p),
     dispose: () => {},
   } as unknown as Canvas3DContext;
@@ -83,5 +87,6 @@ export function standInCanvasHost(size: readonly [number, number] = [640, 480]) 
     },
     contextProps,
     moves,
+    input,
   };
 }

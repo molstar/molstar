@@ -1,0 +1,58 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Framing with no view (plugin › Canvas › Camera, Headless): `camera.frame` writes the pending camera as the engine's
+// focus would, from the bounding spheres of what it frames, on a frame of `config.camera.headlessSize`.
+
+import type { Sphere3D } from '@molstar/core/math/geometry';
+import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
+import { Camera } from '@molstar/graphics/canvas3d/camera';
+import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
+import { Loci } from '@molstar/model/model/loci';
+import type { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject } from '@molstar/plugin/state/objects';
+
+/** The spheres `camera.frame` frames: those of `loci`, else every structure's (not its components', inside it). */
+export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | undefined): Sphere3D[] {
+  const spheres: Sphere3D[] = [];
+  if (loci) {
+    for (const l of loci) {
+      const s = Loci.getBoundingSphere(l);
+      if (s) spheres.push(s);
+    }
+    return spheres;
+  }
+  const cells = engine.state.data.cells;
+  for (const cell of cells.values()) {
+    if (!PluginStateObject.Molecule.Structure.is(cell.obj) || cell.obj.data.elementCount === 0) continue;
+    if (PluginStateObject.Molecule.Structure.is(cells.get(cell.transform.parent)?.obj)) continue;
+    spheres.push(cell.obj.data.boundary.sphere);
+  }
+  return spheres;
+}
+
+/**
+ * The camera that frames `spheres` from `from` (its direction kept) on a `size` frame, `padding` of the radius added
+ * (the engine's focus: `getFocus`); none when there is nothing.
+ */
+export function headlessFrame(
+  from: Partial<Camera.Snapshot>,
+  spheres: readonly Sphere3D[],
+  size: readonly [number, number],
+  padding: number,
+): Partial<Camera.Snapshot> | undefined {
+  if (spheres.length === 0) return;
+  let sphere = spheres[0];
+  if (spheres.length > 1) {
+    const helper = new BoundaryHelper('98');
+    for (const s of spheres) helper.includeSphere(s);
+    helper.finishedIncludeStep();
+    for (const s of spheres) helper.radiusSphere(s);
+    sphere = helper.getSphere();
+  }
+  const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...from }, Viewport.create(0, 0, size[0], size[1]));
+  return camera.getFocus(sphere.center, sphere.radius * (1 + padding));
+}

@@ -180,6 +180,10 @@ with no model of its own; "not used" means nothing of the plugin calls it and no
   rule bans `rxjs` everywhere else in `packages/struct/*`.
 - A bridge unsubscribes on dispose; a test counts live subscriptions after dispose (zero).
 - Engine events that fire during a state update are coalesced to one model write per update.
+- What the plugin gives the engine goes through the bridge or a port, never a patch: the canvas's click slop
+  (`config.interaction.clickSlopPx`, set on the attached canvas's input observer, so canvas clicks and forwarded
+  gestures agree; slice-2 ENGINE2), and the camera volume streaming reads (the camera model, given to the engine's
+  streaming behavior; streaming needs no canvas).
 
 ### Guardrail 5: the replacement list
 
@@ -517,7 +521,9 @@ viewer spec), `options.<port>` (ports, per instance).
   the asset manager (security.md, the replacement list).
 - **Engine changes**, each a lane and an entry in `.v6/plans/breaking-v6-changes.md` where it breaks: attaching a canvas
   after load and detaching it (slice 1); a clock for the animation loop (when canvas.md's animations are built); tiled
-  image export (the export slice, canvas.md); the pending counters settle needs (Settle's table, slice 1).
+  image export (the export slice, canvas.md); the pending counters settle needs (Settle's table, slice 1); the
+  canvas's click slop as a setting and volume streaming over a camera model, its queue dropped when it goes (slice-2,
+  ENGINE2).
 
 ## Tensions
 

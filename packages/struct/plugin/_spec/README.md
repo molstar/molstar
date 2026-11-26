@@ -327,6 +327,9 @@ process-wide parts are plugin › Lifetime's.
   › Loading) for the preset it composes next; the end's write derives it again.
 - **Zero subscriptions after dispose** (`liveSubscriptions`); its streams complete. The canvas's streams are followed
   while a view is attached (`followCanvas`, `unfollowCanvas`).
+- **What it gives the engine**: on each attach, the canvas's click slop from `config.interaction.clickSlopPx` (the
+  engine's input observer's `clickSlop`, plugin › Events › Pointer). Volume streaming's camera is given by its feature
+  (plugin › Volumes › Streaming), not here: it reads a model, no stream.
 
 ## Lifetime
 
@@ -995,7 +998,7 @@ quiescence signal, so each source is listed:
 | the engine's tasks              | `PluginContext.pendingWork` (`TaskManager` counts each run; `runningCount`)                                                                          | `task`          |
 | the engine's commands           | `pendingWork` (`PluginCommandManager` from dispatch to resolve, by id; `inFlight`); named by their place in `PluginCommands` (`engine State.Update`) | `command`       |
 | the focus representation        | `pendingWork` (its update after the focus is set)                                                                                                    | `focus`         |
-| volume streaming                | `pendingWork` (until the last job queued has run)                                                                                                    | `streaming`     |
+| volume streaming                | `pendingWork` (until the last job queued has run, or the stream goes)                                                                                | `streaming`     |
 | scheduled immediates and timers | `pendingWork.schedule`                                                                                                                               | `scheduled`     |
 | the bridge's writes             | collected and not written                                                                                                                            | `bridge`        |
 | a frame (with `frames`)         | the canvas not idle (`Canvas3D.isIdle`) or a state animation; on a manual clock settle steps it a frame (`frameMs`)                                  | `frame`         |
@@ -1228,9 +1231,9 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 | `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                       | commit / view |
 | `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output        |
 
-- Camera moves need a view (`when`); `camera.set` and `camera.snapshot` work on the pending camera headless (plugin ›
-  Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone: projection and
-  field of view are the look's); a `view` other than `main` is `struct.view.not-found`.
+- Camera moves need a view (`when`); `camera.set`, `camera.snapshot` and `camera.frame` work on the pending camera
+  headless (plugin › Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone:
+  projection and field of view are the look's); a `view` other than `main` is `struct.view.not-found`.
 - **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
   `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
   shown: the eye hid what was there, and what is added is what the person wants to see.
@@ -1592,9 +1595,12 @@ the engine's interaction behaviors, their replayed values skipped), and a surfac
 makes the engine's atoms on request; a pointer event's `label` is made when read.
 
 - **A click**: the bindings first (the command started), then `click` with `command` (the first a behavior started) and
-  `count`. A surface that forwards where a press went `down`: a release `config.interaction.clickSlopPx` (4 px; 10 on
-  touch) or more from it is no click. The canvas never forwards `down`: its clicks are the engine's input observer's (a
-  mouse moved under 4 px, a touch at most 4 px, XR 20), so `clickSlopPx` does not reach the canvas.
+  `count`. A surface that forwards where a press went `down` is judged by the engine's rule (`isClickMove`, core's
+  `util/input/click-slop`) with `config.interaction.clickSlopPx` (4 px; 10 on touch): a mouse or pen moved under it, a
+  touch at most it, a touch measured by its `path` when given (else the straight line). The canvas never forwards
+  `down`: its clicks are the engine's input observer's, the same rule, whose slop the bridge sets from `clickSlopPx` on
+  attach (`followCanvas`; XR keeps the engine's 20). Why: one value and one rule for what a click is, wherever the press
+  was.
 - **A double click**: a second click on the same target (by pick at the select level, else by value) within
   `config.events.doubleClickMs` (300), or a surface's `count: 2`. `config.events.doubleClick`: `immediate` (each click
   runs at once, then the double's binding; the event's `command` the first of them) or `wait` (a click waits on the
@@ -1660,8 +1666,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **History**: every finished move keeps the camera it left, `config.camera.historySize` (20) deep, per view;
   `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step.
 - **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
-  the view attached next applies it. Moves that need geometry (`frame`, `reset`, `orient`, `back`) need a view
-  (`struct.view.none`).
+  the view attached next applies it. `camera.frame` frames it as the engine's focus would (the target's spheres, else
+  every top-level structure's; `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so
+  `frame-on-load` frames a headless load and what reads the camera (streaming around it) sees the structure, not the
+  origin. The other moves (`reset`, `orient`, `back`) need a view (`struct.view.none`).
 - **Saved views** (the camera feature's: the model and the `camera-views` level in `index.ts`, `model.ts`; the command a
   lazy one, its code `saved-views.ts`): `camera.save-view { name, view? }` (a `commit`, one step labelled by the name)
   keeps the view's camera (the drawn one, else the pending one) under a trimmed name in `plugin.models.savedViews`, in
@@ -1963,8 +1971,20 @@ density streaming on a structure: off removes its streaming cells; on makes them
   that origin, never as whichever run holds the lane. A person's grant covers the person's stream; a stream set up by a
   `url` origin cannot read past that origin's grant. Why: a run's origin travels with the run, never the lane's
   (Security).
-- **A query in flight or queued at off or dispose** is the engine's to drop (`VolumeStreaming`'s queue): until it ends,
-  its `streaming` pending work holds `settle` (an engine change asked of the author).
+- **Around the camera, headless**: the `camera-target` view reads the camera model of the main view
+  (`plugin.models.camera`, pending with no view; the frame's aspect the view's size, else `config.camera.headlessSize`),
+  given to the engine's behavior (`VolumeStreaming.setCamera`, from the feature's engine chunk), never the canvas:
+  streaming needs no view. Without the camera feature the engine reads its canvas (Mol\* 5.x); no canvas either streams
+  the whole cell. Why: the model is the camera's one owner (plugin › Canvas › Camera), and a headless plugin streams as
+  a viewer does.
+- **A stream that goes drops its queue**: the engine's behavior, unregistered or disposed, drops its queued query,
+  aborts the read in flight and releases its `streaming` pending work at once; a job already past the queue updates
+  nothing, and a read that ended first is neither parsed nor cached. What reaches it: off, an undo or its structure
+  removed unregister it only once the engine's state queue gets to the removal, which waits behind a read in flight (the
+  read is the state update holding it), so through them the read completes and its queued follower is dropped, never
+  aborted; the plugin's dispose does not unregister the data tree's behaviors (the engine's dispose unregisters the
+  behavior tree's only): the stream's read scopes end its reads. The abort is reached by a direct `unregister` or
+  `dispose` of the behavior. Why: a cancellable state queue would be a third engine change (TODO).
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
   behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
   fixture read and see `settle` wait for it.

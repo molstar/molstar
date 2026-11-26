@@ -13,7 +13,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd, NoArgs } from '../../commands/table.js';
-import type { StructCommand } from '../../commands/types.js';
+import type { StructCommand, StructModels } from '../../commands/types.js';
 import { lazyChunk } from '../../load/made.js';
 import type { LoadFile, LoadResult } from '../../load/types.js';
 import { optional } from '../../models/scene-edit.js';
@@ -338,8 +338,13 @@ export const Volume: StructFeature = {
   async init(ctx) {
     const { model, streams } = Parts.get(ctx.config)!;
     // the readers, representations, themes and transforms from their own chunk; the format list read again
-    const { VolumeEngineEntries } = await import('./engine.js');
+    const { VolumeEngineEntries, streamOverCamera } = await import('./engine.js');
     const unregister = VolumeEngineEntries.map((entry) => ctx.engine.register(entry));
+    // streaming around the camera reads the camera model (the camera feature's, when composed), never the canvas
+    const camera = (ctx.models as Partial<StructModels>).camera;
+    const canvasCamera = camera
+      ? streamOverCamera(ctx.engine, camera, () => ctx.views.value[0]?.size.value ?? ctx.config.camera.headlessSize)
+      : undefined;
     formatsOf(ctx.config)?.refresh();
     const sub = ctx.engineData.subscribe((change) => {
       model.update(change);
@@ -349,6 +354,7 @@ export const Volume: StructFeature = {
       sub.unsubscribe();
       // a stream's reads in flight end, its queued ones are refused: nothing reads after the plugin
       streams.dispose();
+      canvasCamera?.();
       for (const u of unregister) u();
       formatsOf(ctx.config)?.refresh();
       model.dispose();
