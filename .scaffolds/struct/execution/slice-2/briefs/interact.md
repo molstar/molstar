@@ -57,6 +57,15 @@ granularity select with its instance option) and v5's toolbar (`packages/plugin/
    the canvas in both cases. Proof: tests through the canvas host (a right drag past the slop opens nothing; a right
    click opens the menu; touch long press).
 
+9. **The command menu closes however focus moved** (the author, 2026-11-26: "it's very hard to close the command
+   menu if it doesn't have focus (Esc doesn't work) and the only two ways to close it are to give it focus back and
+   click ESC or to click to 'open' button again"): as a shared rule for the stage's overlays (ui's commands and
+   stage): Esc closes the topmost open overlay wherever focus is in the viewer (a text field's own Escape first, once),
+   and a press outside it (the canvas, a panel, the toolbar) closes it without acting on what was pressed, except a
+   drag on the canvas, which turns the camera and leaves the menu. One Escape order for the viewer, written down
+   (the tool's drag, then the tool, then the topmost overlay, then a panel), shared with CLIPPING's Esc. Proof: jsdom
+   tests (focus on the canvas, in a panel, in the page; a click outside; a canvas drag).
+
 **How**: fixes fit the architecture (bindings, the bridge, ports, commands); headless first; v5's and Prism's behavior
 as the bar; the layout rules; nothing new in the minimal spec (the row at +139.9 of +145 kB); code and specs cite spec
 sections, never `.scaffolds` design files.

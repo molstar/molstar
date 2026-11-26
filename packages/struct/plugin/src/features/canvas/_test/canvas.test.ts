@@ -100,6 +100,19 @@ describe('canvas.set: the look is the document', () => {
     // the device's own default (5) applied on attach, not kept from the look
     expect(standIn.props.trackball.rotateSpeed).toBe(5);
   });
+
+  it("cameraClipping.near: off reaches the canvas's props as `far` does, the engine's default on", async () => {
+    expect(engineLook().clipping.near).toBe(true);
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    await p.settle();
+    expect(standIn.props.cameraClipping.near).toBe(true);
+    await p.run('canvas.set', { look: { clipping: { near: false } } });
+    expect(standIn.props.cameraClipping).toMatchObject({ near: false, far: true });
+    expect(p.models.canvas.look().value.clipping.near).toBe(false);
+    await p.run('canvas.set', { look: { clipping: { near: true } } });
+    expect(standIn.props.cameraClipping.near).toBe(true);
+  });
 });
 
 describe('the device: a preference, never in the session, never undone', () => {

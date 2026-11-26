@@ -63,6 +63,8 @@ export interface CanvasLook {
   readonly camera: { readonly projection: 'perspective' | 'orthographic'; readonly fov: number };
   readonly clipping: {
     readonly radius: number;
+    /** Off: the near plane stays at the scene's radius (the engine's `cameraClipping.near`, `clipNear`). */
+    readonly near: boolean;
     readonly far: boolean;
     readonly minNear: number;
     readonly radiusFactor: number;
@@ -250,6 +252,7 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
     camera: { projection: p.camera.mode, fov: p.camera.fov },
     clipping: {
       radius: p.cameraClipping.radius,
+      near: p.cameraClipping.near,
       far: p.cameraClipping.far,
       minNear: p.cameraClipping.minNear,
       radiusFactor: p.sceneRadiusFactor,
