@@ -6,51 +6,51 @@
 
 // The the composition design's code: two specs, ports shared by two plugins, a test's composition, a custom UI over the
 // headless plugin, the default viewer with one part replaced, the app as the composition root, and behaviors (a host's
-// added, one replaced by id, one switched off at run time). `../api/index.js` stands for `@molstar/struct-plugin` (and
-// its `/testing` entry) and `@molstar/struct-viewer`.
+// added, one replaced by id, one switched off at run time). Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { domView } from '@molstar/ui/dom';
 import {
-  type AssetManagerProvider,
-  type BehaviorParams,
-  type Bindings,
-  BallAndStickPreset,
-  BcifFormat,
-  browserStorage,
-  Camera,
-  CartoonPreset,
   Core,
-  Security,
-  Settings,
-  Component,
   createStructPlugin,
-  createStructViewer,
-  Data,
   DefaultStructPluginConfig,
   DefaultStructPluginSpec,
-  DefaultStructViewerExtensions,
-  DefaultStructViewerSpec,
-  domCanvasHost,
-  domPorts,
-  fixtureAssets,
   type LazyStructExtension,
-  type Ref,
   lazy,
-  Look,
   MinimalStructPluginSpec,
-  MmcifFormat,
-  Representation,
-  Scene,
-  Structure,
-  type StructBehavior,
   type StructCommand,
   type StructExtension,
   type StructFeature,
   type StructPluginConfigPatch,
   type StructPluginSpec,
+} from '@molstar/struct-plugin';
+import { Security, Settings } from '@molstar/struct-plugin/spec-default';
+import { fixtureAssets } from '@molstar/struct-plugin/testing';
+import { type AssetManagerProvider } from '@molstar/struct-plugin/engine/ports';
+import { type BehaviorParams, type Bindings, type StructBehavior } from '@molstar/struct-plugin/behaviors/types';
+import { Camera } from '@molstar/struct-plugin/features/camera/index';
+import { Component } from '@molstar/struct-plugin/features/component/index';
+import { Data } from '@molstar/struct-plugin/features/data/index';
+import { type Ref } from '@molstar/struct-plugin/models/scene-types';
+import { Look } from '@molstar/struct-plugin/features/look/index';
+import { Representation } from '@molstar/struct-plugin/features/representation/index';
+import { Scene } from '@molstar/struct-plugin/features/scene/index';
+import { Structure } from '@molstar/struct-plugin/features/structure/index';
+import {
+  BallAndStickPreset,
+  BallAndStickRepr,
+  BcifFormat,
+  browserStorage,
+  CartoonPreset,
+  CartoonRepr,
+  createStructViewer,
+  DefaultStructViewerExtensions,
+  DefaultStructViewerSpec,
+  domCanvasHost,
+  domPorts,
+  MmcifFormat,
 } from '../api/index.js';
 
 declare const myCanvasElement: HTMLElement;
@@ -84,11 +84,12 @@ export function MyMinimalSpec(): StructPluginSpec {
       Core, // the target reader with MolScript
       Security, // the read policy: always, right after Core
       Settings, // the settings model: always
-      Data.with({ formats: [MmcifFormat, BcifFormat], sources: ['url', 'data'] }),
+      Data.with({ formats: [MmcifFormat, BcifFormat] }),
       Scene,
-      Structure.with({ presets: [CartoonPreset, BallAndStickPreset] }),
+      Structure,
+      Look.with({ presets: [CartoonPreset, BallAndStickPreset] }),
       Component,
-      Representation.with({ types: ['cartoon', 'ball-and-stick'] }),
+      Representation.with({ types: [CartoonRepr, BallAndStickRepr] }),
       Camera,
     ],
   };
@@ -201,12 +202,12 @@ export async function exampleApp() {
 // `StructCommandTable` and `StructModels` are extended where each area defines its part, with `declare module`, so a
 // package adds its rows without a central list.
 
-declare module '../api/commands.js' {
+declare module '@molstar/struct-plugin/commands/table' {
   interface StructCommandTable {
     'volume.example-slice': { args: { structure: Ref; axis: 'x' | 'y' | 'z' }; result: void };
   }
 }
-declare module '../api/models.js' {
+declare module '@molstar/struct-plugin/commands/types' {
   interface StructModels {
     readonly exampleSlices: ReadonlyState<readonly Ref[]>;
   }
@@ -214,7 +215,7 @@ declare module '../api/models.js' {
 
 // --- Behaviors: a host adding one, replacing one by id, switching one off at run time ------------------------------
 
-declare module '../api/behaviors.js' {
+declare module '@molstar/struct-plugin/behaviors/types' {
   interface StructBehaviorTable {
     'host.behavior.focus-on-load': { target: string };
   }

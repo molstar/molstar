@@ -5,9 +5,9 @@
  */
 
 // The the themes design's code mocks: color by a theme, the palette, a color and a transparency over targets (layers),
-// painted previews headless. `../api/index.js` stands for `@molstar/struct-plugin`.
+// painted previews headless. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
-import type { StructPlugin } from '../api/index.js';
+import { type StructPlugin } from '@molstar/struct-plugin';
 
 export async function exampleThemes(plugin: StructPlugin) {
   // Color by a theme: offered only where it applies; one undo step.

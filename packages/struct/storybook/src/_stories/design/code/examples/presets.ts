@@ -5,17 +5,10 @@
  */
 
 // The the presets design's code mocks: a pure preset, applying it headless, a dry run of what a preset would change, a
-// load with presets and the auto rule's numbers set by the host. `../api/index.js` stands for `@molstar/struct-plugin`.
+// load with presets and the auto rule's numbers set by the host. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
-import {
-  CommonPresetParams,
-  component,
-  createStructPlugin,
-  DefaultStructPluginSpec,
-  repr,
-  type StructPlugin,
-  type StructPreset,
-} from '../api/index.js';
+import { createStructPlugin, DefaultStructPluginSpec, type StructPlugin } from '@molstar/struct-plugin';
+import { CommonPresetParams, component, repr, type StructPreset } from '@molstar/struct-plugin/features/look/presets';
 
 // A feature's preset, pure.
 export const PolymerAndLigand: StructPreset<typeof CommonPresetParams> = {
@@ -27,7 +20,9 @@ export const PolymerAndLigand: StructPreset<typeof CommonPresetParams> = {
   build: (facts, p) => ({
     nodes: [
       component('polymer', 'Polymer', [repr('cartoon', { color: p.theme.global ?? 'chain-id' })]),
-      component('ligand', 'Ligand', [repr('ball-and-stick', { color: 'element-symbol', carbon: p.theme.carbon })]),
+      component('ligand', 'Ligand', [
+        repr('ball-and-stick', { color: 'element-symbol', colorParams: { carbon: p.theme.carbon } }),
+      ]),
       ...(facts.hasCarbohydrates ? [component('branched', 'Carbohydrate', [repr('carbohydrate')])] : []),
     ],
   }),

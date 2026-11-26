@@ -5,9 +5,9 @@
  */
 
 // The the interaction design's code mocks: an extension's label line, hover from a host's list (the same pipeline as a
-// pointer), the picking level for a measuring tool. `../api/index.js` stands for `@molstar/struct-plugin`.
+// pointer), the picking level for a measuring tool. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
-import type { LabelProvider, ResolvedTarget, StructPlugin } from '../api/index.js';
+import { type LabelProvider, type ResolvedTarget, type StructPlugin } from '@molstar/struct-plugin';
 
 declare function issuesAt(target: ResolvedTarget): number;
 declare function chargeAt(target: ResolvedTarget): number | undefined;

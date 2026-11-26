@@ -5,22 +5,16 @@
  */
 
 // The the extensions design's Two entries: an extension's plugin part and its viewer part, a scene row placed by id.
-// `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`; the extension's own names are
-// stand-ins.
+// Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
 import type { ReactiveModel } from '@molstar/core/reactive';
-import type { PlaceContext } from '../api/index.js';
-import {
-  type PluginRegistryEntry,
-  type Ref,
-  type SessionKind,
-  type StructCommand,
-  type StructExtension,
-  type StructExtensionContext,
-  type StructViewerExtension,
-  sceneOtherRow,
-  type V5Translator,
-} from '../api/index.js';
+import { type PlaceContext } from '../api/index.js';
+import { type StructCommand, type StructExtension, type StructExtensionContext } from '@molstar/struct-plugin';
+import { type Ref } from '@molstar/struct-plugin/models/scene-types';
+import { type SessionKind, type V5Translator } from '@molstar/struct-plugin/session/types';
+import { type StructViewerExtension, sceneOtherRow } from '../api/index.js';
+
+type PluginRegistryEntry = NonNullable<NonNullable<StructExtension['engine']>['registry']>[number];
 import type { ViewRenderer } from '@molstar/ui/dom';
 
 interface MembraneModel extends ReactiveModel {

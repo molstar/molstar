@@ -5,23 +5,23 @@
  */
 
 // The the plugin-context design's code mocks: a plugin in Node, then with a canvas; an extension that needs the engine.
-// `../api/index.js` stands for `@molstar/struct-plugin` and `@molstar/struct-viewer`.
+// Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
 import {
   createStructPlugin,
   DefaultStructPluginSpec,
-  domCanvasHost,
   MinimalStructPluginSpec,
-  type MvsLoadingExtension,
-  type PluginRegistryEntry,
   type StructCommand,
   type StructExtension,
-} from '../api/index.js';
+} from '@molstar/struct-plugin';
+import { domCanvasHost } from '../api/index.js';
+
+type PluginRegistryEntry = NonNullable<NonNullable<StructExtension['engine']>['registry']>[number];
 
 declare const canvasElement: HTMLElement;
 declare const MyTransform: PluginRegistryEntry;
 declare const MyProperty: PluginRegistryEntry;
-declare const MyMvsExtension: MvsLoadingExtension;
+declare const MyMvsExtension: PluginRegistryEntry;
 
 export async function examplePluginInNode() {
   // A full plugin in Node: no canvas, everything through commands; the defaults are Node-safe.
@@ -79,7 +79,7 @@ export const MyExtension: StructExtension = {
   engine: { registry: [MyTransform, MyProperty] }, // registered and unregistered by the plugin
   engineHook: ({ registrar }) => {
     // only for what has no declarative form
-    registrar.mvsExtension(MyMvsExtension);
+    registrar.registryEntry(MyMvsExtension);
   },
   commands: (_ctx) =>
     [

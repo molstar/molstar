@@ -11,9 +11,8 @@
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { CommandFieldView, CommandFormView } from '@molstar/ui/components/command-menu/types';
 import type { IconName } from '@molstar/ui/components/icon/icon';
-import type { LabelProvider } from './interaction.js';
-import type { StructPlugin, StructView } from './plugin.js';
-import type { Ref, Target } from './target.js';
+import type { LabelProvider, StructPlugin, StructView, Target } from '@molstar/struct-plugin';
+import type { Ref } from '@molstar/struct-plugin/models/scene-types';
 
 /** What every place's view gets beside its own context. */
 export interface PlaceContext {

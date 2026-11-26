@@ -5,10 +5,10 @@
  */
 
 // The the canvas design's code mocks: the look (committed), the device (a preference), the camera, one image path in the
-// browser and in Node, the export card's dry run, an animation stepped by the clock port. `../api/index.js` stands for
-// `@molstar/struct-plugin` (the clock from its `/testing` entry).
+// browser and in Node, the export card's dry run, an animation stepped by the clock port. Imports are the package's; `../api/index.js` holds only what it lacks (the viewer, `loci`, stock formats).
 
-import { manualClock, type StructPlugin } from '../api/index.js';
+import { type StructPlugin } from '@molstar/struct-plugin';
+import { manualClock } from '@molstar/struct-plugin/testing';
 
 export async function exampleCanvas(plugin: StructPlugin) {
   // The look: committed, one undo step per edit.
