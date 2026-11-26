@@ -305,7 +305,10 @@ export namespace VolumeStreaming {
     listen(changed: () => void): () => void;
   }
 
-  /** The engine's canvas as the camera model: its camera and its frames, whichever canvas is attached when read. */
+  /**
+   * The engine's canvas as the camera model: the camera of the canvas attached when read; `listen` follows the frames of
+   * each canvas attached (`behaviors.canvas3d.attached`), so a canvas attached later, or attached again, is followed.
+   */
   export function canvasCamera(plugin: PluginContext): CameraModel {
     return {
       snapshot: () => plugin.canvas3d?.camera.getSnapshot(),
@@ -316,8 +319,15 @@ export namespace VolumeStreaming {
         return frame.height > 0 ? frame.width / frame.height : 1;
       },
       listen: (changed) => {
-        const sub = plugin.canvas3d?.didDraw?.subscribe(changed);
-        return () => sub?.unsubscribe();
+        let draws: { unsubscribe(): void } | undefined;
+        const attached = plugin.behaviors.canvas3d.attached.subscribe((canvas) => {
+          draws?.unsubscribe();
+          draws = canvas?.didDraw?.subscribe(changed);
+        });
+        return () => {
+          attached.unsubscribe();
+          draws?.unsubscribe();
+        };
       },
     };
   }

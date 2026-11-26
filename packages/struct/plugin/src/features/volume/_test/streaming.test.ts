@@ -14,6 +14,8 @@ import { manualClock } from '../../../engine/ports.js';
 import type { LoadResult } from '../../../load/types.js';
 import { createStructPlugin, type StructPluginInternals } from '../../../plugin.js';
 import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
+import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
+import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { Volume } from '../index.js';
 import { testSecurityDefaults } from '../../../security/policy.js';
 import { fetchData } from '@molstar/core/util/data-source';
@@ -224,6 +226,30 @@ describe('streaming headless: the camera model, no canvas', () => {
     await q.settle({ frames: false });
     const moved = boxReads(assets).at(-1)!;
     expect(moved).not.toBe(first.at(-1));
+  });
+});
+
+describe("the engine's default camera: its canvas", () => {
+  it('follows the frames of a canvas attached after it listens, and of the next one after a detach', async () => {
+    const { q } = await make();
+    const camera = VolumeStreaming.canvasCamera(q.host.engine);
+    let changes = 0;
+    const off = camera.listen(() => changes++);
+    expect(camera.snapshot()).toBeUndefined();
+    expect(changes).toBe(0);
+    for (const round of [1, 2]) {
+      const standIn = standInCanvasHost();
+      const didDraw = standIn.canvas3d.didDraw as unknown as { next(v: number): void };
+      await q.attachCanvas(standIn.host);
+      const attached = changes;
+      didDraw.next(round);
+      expect(changes).toBe(attached + 1);
+      expect(camera.snapshot()).toBeDefined();
+      q.detachCanvas();
+      didDraw.next(round + 10);
+      expect(changes).toBe(attached + 1);
+    }
+    off();
   });
 });
 
