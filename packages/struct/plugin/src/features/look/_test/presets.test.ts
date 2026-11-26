@@ -123,6 +123,13 @@ describe('structure.apply-preset (F-STRUCT-5)', () => {
     expect(pick(3, 99, 33)).toBe('atomic-detail'); // exactly 3
     expect(pick(3, 100, 34)).toBe('atomic-detail'); // 2.94
     expect(pick(1e9, 100, 1)).toBe('atomic-detail');
+    // the fallback is the engine's small branch: carbohydrate symbols on
+    const auto = autoPreset(() => ({ gapRatio: 3, qualityTheme: undefined }));
+    const facts = { ...base, size: 'medium' as const, polymerResidues: 99, polymerGaps: 33 };
+    const small = { ...base, size: 'small' as const };
+    const fallback = auto.choose!(facts, presetValues(auto, facts) as never);
+    expect(fallback).toEqual(auto.choose!(small, presetValues(auto, small) as never));
+    expect((fallback.params as { showCarbohydrateSymbol: boolean }).showCarbohydrateSymbol).toBe(true);
   });
 
   it("the auto rule's gap ratio is configured: no gap is above any ratio", async () => {
