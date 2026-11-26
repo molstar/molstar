@@ -113,6 +113,36 @@ describe('the canvas marks', () => {
     expect(same(last(MarkerAction.Select)?.loci, selected)).toBe(true);
   });
 
+  for (const [what, params] of [
+    // a type change the transformer cannot apply in place: a new representation object
+    ['recreated by an update', { type: { name: 'ball-and-stick', params: {} } }],
+    // the same representation, its geometry rebuilt under the same structure
+    ['rebuilt in place', { type: { name: 'cartoon', params: { sizeFactor: 0.4 } } }],
+  ] as const) {
+    it(`a representation ${what} keeps the selection's marks`, async () => {
+      const cells = p.engine.state.data;
+      const cartoon = [...(cells.tree.children.get(polymer)?.values() ?? [])][0];
+      const before = cells.cells.get(cartoon)!.transform.params;
+      await p.run('selection.set', { target: 'A:30-33' });
+      await p.settle();
+      marks.length = 0;
+      await p.engine
+        .build()
+        .to(cartoon)
+        .update(params as never)
+        .commit();
+      await p.settle();
+      const selected = (p.plugin.targets as StructTargetReader).resolveLoci('A:30-33').loci.get(p.structureRef)!;
+      expect(marks.at(-1)?.[1]).toBe(MarkerAction.Select);
+      expect(same(last(MarkerAction.Select)?.loci, selected)).toBe(true);
+      await p.engine
+        .build()
+        .to(cartoon)
+        .update(before as never)
+        .commit();
+    });
+  }
+
   it('the bridge reads no selection and marks nothing of it: the selection’s reaction does', () => {
     const bridge = readFileSync(fileURLToPath(new URL('../../../engine/bridge.ts', import.meta.url)), 'utf8');
     expect(bridge).not.toMatch(/from '\.\.\/selection\//);

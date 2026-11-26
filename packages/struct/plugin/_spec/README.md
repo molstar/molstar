@@ -335,10 +335,12 @@ process-wide parts are plugin › Lifetime's.
 - **What it gives the engine**: on each attach, the canvas's click slop from `config.interaction.clickSlopPx` (the
   engine's input observer's `clickSlop`, plugin › Events › Pointer), and the canvas as the mark provider of the engine's
   highlight and select managers (removed on detach). It reads no selection and marks nothing itself: it says which
-  representations the engine made (`representations`, a ref each) and the selection's reaction marks them. Why: the
-  engine's canvas behaviors that do it (highlight and select loci) also act on the pointer, which is the plugin's
-  (plugin › Events), so they are not composed; without a provider the hover and the selection mark nothing. Volume
-  streaming's camera is given by its feature (plugin › Volumes › Streaming), not here: it reads a model, no stream.
+  representations the engine made, recreated or rebuilt in place (`representations`, a ref each: a new object has no
+  marks, a rebuilt geometry may lose them; v5's select behavior marked them again) and the selection's reaction marks
+  them. Why: the engine's canvas behaviors that do it (highlight and select loci) also act on the pointer, which is the
+  plugin's (plugin › Events), so they are not composed; without a provider the hover and the selection mark nothing.
+  Volume streaming's camera is given by its feature (plugin › Volumes › Streaming), not here: it reads a model, no
+  stream.
 
 ## Lifetime
 
@@ -1362,9 +1364,9 @@ selections are the saved form.
   atoms printed as before the switch, and drops them past the range limit.
 - **Reactions** (`src/selection/reactions.ts`, each one named trigger and effect): the selection follows its structures;
   its atoms are written to the engine's selection manager and marks once per frame, only the structures that changed and
-  those with a representation the engine made since (the bridge's `representations`: a new object carries no marks),
-  always from the plugin's selection, never the engine's; on a view attached (again) every select mark is cleared and
-  every structure's written (what changed while detached reached no canvas; a settle source while pending); the scene's
+  those with a representation the engine made, recreated or rebuilt since (the bridge's `representations`), always from
+  the plugin's selection, never the engine's; on a view attached (again) every select mark is cleared and every
+  structure's written (what changed while detached reached no canvas; a settle source while pending); the scene's
   current structures follow the selection's and the focus's.
 
 ### Channels

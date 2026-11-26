@@ -120,8 +120,8 @@ export class EngineBridge {
   /** Each snapshot the engine applied (`state.setSnapshot`): what tells a story's step shown from an edit of its list. */
   readonly snapshotApplied: Observable<PluginState.Snapshot> = this._snapshotApplied.asObservable();
   /**
-   * The ref of each representation the engine made: what marks it carries are the plugin's to write again (the
-   * selection's, plugin › Selection › Marks); its fresh object has none.
+   * The ref of each representation the engine made, recreated or updated in place (a geometry rebuilt): what marks it
+   * carries are the plugin's to write again (the selection's, plugin › Selection › Marks).
    */
   readonly representations: Observable<string> = this._representations.asObservable();
 
@@ -153,11 +153,12 @@ export class EngineBridge {
       }),
     );
     this.subs.push(data.events.object.updated.subscribe((e) => this.touch(e.ref)));
-    this.subs.push(
-      data.events.object.created.subscribe((e) => {
-        if (SO.isRepresentation3D(e.obj)) this._representations.next(e.ref);
-      }),
-    );
+    // made, recreated (an update the transformer cannot apply in place) or rebuilt in place: its marks are gone or stale
+    const representation = (e: { ref: string; obj: unknown }) => {
+      if (SO.isRepresentation3D(e.obj as never)) this._representations.next(e.ref);
+    };
+    this.subs.push(data.events.object.created.subscribe(representation));
+    this.subs.push(data.events.object.updated.subscribe(representation));
 
     this.subs.push(
       engine.events.log.subscribe((e) => {
