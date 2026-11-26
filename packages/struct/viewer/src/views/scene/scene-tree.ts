@@ -619,7 +619,7 @@ export class SceneTreeModel {
       case 'chain':
         return this.#has('focus.set') || this.#has('selection.set');
       case 'volume':
-        return this.#has('volume.remove');
+        return this.#has('volume.remove') || this.#has('clipping.add');
       case 'measurement':
         return this.#has('measurement.remove');
       default:
@@ -641,6 +641,11 @@ export class SceneTreeModel {
       run: run('focus.set', { target: `@${n.id}` }),
     };
     const has = (id: string) => this.#has(id);
+    // Clip this…: a plane through what the row draws, active (its editor open in Selection's Clipping, its handles
+    // shown), the selection left as it is
+    const clip: ContextMenuItem[] = has('clipping.add')
+      ? [{ id: 'clip', label: 'Clip this…', icon: 'scissors', run: () => void this.clipThis(n.id) }]
+      : [];
     const target = this.target(row);
     const select: ContextMenuItem[] =
       target && has('selection.set')
@@ -749,6 +754,7 @@ export class SceneTreeModel {
               ]
             : []),
           ...modify,
+          ...clip,
           { id: 'rename', label: 'Rename', icon: 'pencil', run: () => this.renaming.set(n.id) },
           {
             id: 'remove',
@@ -762,15 +768,19 @@ export class SceneTreeModel {
       case 'representation':
         return [
           ...select,
+          ...clip,
           { id: 'remove', label: 'Remove', icon: 'trash-2', run: run('representation.remove', { ref: n.id }) },
         ];
       case 'entity':
       case 'chain':
         return [...(has('focus.set') ? [focus] : []), ...select];
       case 'volume':
-        return has('volume.remove')
-          ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('volume.remove', { ref: n.id }) }]
-          : [];
+        return [
+          ...clip,
+          ...(has('volume.remove')
+            ? [{ id: 'remove', label: 'Remove', icon: 'trash-2' as const, run: run('volume.remove', { ref: n.id }) }]
+            : []),
+        ];
       case 'measurement':
         return has('measurement.remove')
           ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('measurement.remove', { ref: n.id }) }]
@@ -778,6 +788,15 @@ export class SceneTreeModel {
       default:
         return [];
     }
+  }
+
+  /** Clip this…: a plane through what the node draws, made the active cut and shown in Selection's Clipping. */
+  async clipThis(ref: Ref) {
+    const r = await this.host.run('clipping.add', { node: ref });
+    const cut = r.ok ? (r.value as { ref?: Ref } | undefined)?.ref : undefined;
+    if (!cut) return;
+    await this.host.run('tool.set', { tool: 'clip', args: { ref: cut } });
+    await this.host.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
   }
 
   /** A component's new name (`component.rename`); an empty one keeps the old. */

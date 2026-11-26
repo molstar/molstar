@@ -76,7 +76,7 @@ function selectionStory(options: SelectionOptions, notes: readonly string[]): St
 }
 
 const gestures = [
-  'check: Measure a distance: the pill’s ruler (pressed while on) shows the active tool's chip over the canvas ("Measure", "Click two atoms for a distance", Esc, Done); two atom clicks make the distance (one undo step), the selection untouched; Escape or Done ends it and clicks select or focus again.',
+  'check: Measure a distance: the pill’s ruler (pressed while on) shows the active tool’s chip over the canvas ("Measure", "Click two atoms for a distance", Esc, Done); two atom clicks make the distance (one undo step), the selection untouched; Escape or Done ends it and clicks select or focus again.',
   'check: right-click an atom: the atom menu titled by its label (Select, Add to selection, Focus, Show surroundings, Color… with a swatch per color, Show as…, Measure from here, Make a component, Copy address); right-click empty canvas: Reset camera, Back, Select all, Clear selection, Screenshot.',
 ];
 
@@ -112,6 +112,26 @@ export const Measure = selectionStory(
   [
     'check: "2 picked, in the order added" with a row per picked part (its grip: drag it, or the arrows on it, to reorder; Remove); Distance chosen, Add makes it and it is listed with Remove; pick Angle: "An angle needs 3, 2 picked" shows and "Pick 1 more atom" turns primary (its tooltip: Esc stops); it turns the tool on.',
     'check: the kinds strip wraps as an even grid at a narrow panel: one width, the last line on the columns, never "Plane" alone and centred.',
+    ...gestures,
+  ],
+);
+
+/** Clipping: a cut through the ligand's pocket, active (its handles, the clip tool's chip), the ligand kept whole. */
+export const Clipping = selectionStory(
+  {
+    select: 'ligand',
+    then: async (v) => {
+      await v.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+      const r = await v.run('clipping.add', { target: 'selection', keepWhole: true, params: { shape: 'sphere' } });
+      const ref = r.ok ? (r.value as { ref?: string } | undefined)?.ref : undefined;
+      if (ref) await v.run('tool.set', { tool: 'clip', args: { ref } });
+    },
+  },
+  [
+    'check: a sphere cut round the ligand’s pocket, the ligand kept whole ("Kept whole" says its atoms); the row "Sphere 1" with what it cuts, Draw in the scene and Remove; its editor open: the shape strip, Cut away the outside instead, the folds.',
+    'check: the clip tool’s chip over the canvas ("Clip", "Drag a handle to move, turn or size the cut", Esc, Done); the cut’s handles in 3D: drag an arrow (it moves; one undo step on release), a ring (it turns), a knob (it sizes); a click on a handle never selects nor focuses; Esc or Done hides them.',
+    'check: Plane on the strip, then drag its arrow through the protein; Settings › Ghost on shows what the cut removes as a faint tint; Cut by Instance says "whole copies".',
+    'check: + Add with Through narrowed to one type cuts only that type; Scene’s row menu “Clip this…” on the polymer makes a plane, active.',
     ...gestures,
   ],
 );

@@ -166,6 +166,7 @@ describe('cuts (F-CLIP-1)', () => {
         'clipping.show-cut': { ref, on: true },
         'clipping.apply': { ref, representations: [one.cartoon], on: true },
         'clipping.settings': { fadeNormal: true },
+        'clipping.handles': { ref },
       },
       skip,
     });
@@ -234,6 +235,17 @@ describe('the area at Prism’s level (plugin › Tools › Clipping)', () => {
     });
     const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', types: ['cartoon'] })).data!.ref;
     expect((await cuts())[0].representations).toEqual([one.cartoon]);
+    // what it can be on: each a type and a name
+    const can = (
+      await p.run<readonly { ref: string; type: string; label: string }[]>('clipping.representations', {
+        target: 'polymer',
+      })
+    ).data!;
+    expect(can.map((c) => [c.ref, c.type])).toEqual([
+      [one.cartoon, 'cartoon'],
+      [second.ref, 'ball-and-stick'],
+    ]);
+    expect(can[0].label).toMatch(/ of /);
     expect((await p.run('clipping.apply', { ref, representations: [second.ref], on: true })).changed).toBe(true);
     expect((await cuts())[0].representations).toEqual([one.cartoon, second.ref]);
     expect((await p.run('clipping.apply', { ref, representations: [second.ref], on: true })).changed).toBe(false);
@@ -299,7 +311,7 @@ describe('the area at Prism’s level (plugin › Tools › Clipping)', () => {
     expect(p.plugin.models.canvas.look().value.clipping.ghost).toMatchObject({ on: true, params: { alpha: 0.3 } });
     // the ghost's look kept while it is off
     await p.run('clipping.settings', { ghost: false });
-    expect((await p.run<{ ghostOpacity: number }>('clipping.settings', {})).data!.ghostOpacity).toBe(0.3);
+    expect((await p.run<{ ghostOpacity: number }>('clipping.get-settings')).data!.ghostOpacity).toBe(0.3);
     // the ranges are the params' (0.25 to 1)
     await expect(p.run('clipping.settings', { ghostResolution: 2 })).rejects.toMatchObject({ code: 'invalid' });
     await p.run('clipping.settings', { fadeNormal: true });

@@ -1,0 +1,415 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The Selection panel's Clipping section, headless (viewer › Selection › Clipping): the cuts with + Add, one active cut
+// (its editor open, its handles shown: the clip tool on it), each row's shape, what it cuts, drawn in the scene and
+// remove; the editor (the shape, the flip, Cuts through, Kept whole, Position and size, In the scene) and the Settings.
+// Every action is a `clipping.*` command; the cuts, settings and representations are read from the plugin after each
+// step (their `list`, `settings` and `representations` reads).
+
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { ClippableInfo, ClipSettings, CutDrawing, CutInfo, CutShape } from '@molstar/struct-plugin/default';
+
+export interface ClippingHost {
+  readonly plugin: StructPlugin;
+  run(id: string, args?: object): Promise<StructResult>;
+}
+
+export const CutShapeLabels: Readonly<Record<CutShape, string>> = {
+  plane: 'Plane',
+  sphere: 'Sphere',
+  cube: 'Box',
+  cylinder: 'Cylinder',
+  infiniteCone: 'Cone',
+};
+export const CutShapeIcons: Readonly<Record<CutShape, string>> = {
+  plane: 'square',
+  sphere: 'circle',
+  cube: 'box',
+  cylinder: 'cylinder',
+  infiniteCone: 'cone',
+};
+export const CutShapeList = Object.keys(CutShapeLabels) as CutShape[];
+
+/** What a row says it cuts: "Cartoon of Polymer, Ball & Stick of Ligand", or "4 representations" past three. */
+export function cutsWhat(cut: CutInfo, names: ReadonlyMap<Ref, string>): string {
+  const refs = cut.representations;
+  if (refs.length > 3) return `${refs.length} representations`;
+  return refs.map((r) => names.get(r) ?? r).join(', ');
+}
+
+// --- the editor's Position and size -------------------------------------------------------------------------------
+
+const Position = PD.Vec3(Vec3(), {}, { description: 'Its center (Å); a plane goes through it, a cone starts at it' });
+const Direction = (description: string) => PD.Vec3(Vec3.create(0, 1, 0), {}, { description });
+const Length = (label: string) => PD.Numeric(10, { min: 0.1, max: 2000, step: 0.1 }, { label });
+const Twist = PD.Numeric(
+  0,
+  { min: -180, max: 180, step: 1 },
+  { label: 'Twist (°)', description: 'Its turn about its up' },
+);
+
+/** The fields of a shape's Position and size: a box's and an ellipsoid's up, twist and three sizes; a cylinder's axis, twist, two diameters and height. */
+export function cutFormParams(shape: CutShape): PD.Params {
+  switch (shape) {
+    case 'plane':
+      return { position: Position, normal: Direction('It cuts away the side this points to') };
+    case 'sphere':
+      return {
+        position: Position,
+        up: Direction('Its second axis'),
+        twist: Twist,
+        size: PD.Vec3(Vec3.create(10, 10, 10), {}, { label: 'Diameters (Å)' }),
+      };
+    case 'cube':
+      return {
+        position: Position,
+        up: Direction('Its height axis'),
+        twist: Twist,
+        size: PD.Vec3(Vec3.create(10, 10, 10), {}, { label: 'Edges (Å)' }),
+      };
+    case 'cylinder':
+      return {
+        position: Position,
+        axis: Direction('Its axis'),
+        twist: Twist,
+        diameter: Length('Diameter (Å)'),
+        across: Length('Diameter across (Å)'),
+        height: Length('Height (Å)'),
+      };
+    case 'infiniteCone':
+      return {
+        position: Position,
+        axis: Direction('Which way it opens'),
+        angle: PD.Numeric(25, { min: 1, max: 89, step: 1 }, { label: 'Half-angle (°)' }),
+      };
+  }
+}
+
+const round = (v: readonly number[], digits: number) =>
+  Vec3.create(...([0, 1, 2].map((i) => +v[i].toFixed(digits)) as [number, number, number]));
+
+/** A cut as its form shows it (Å to 2 decimals, directions to 3: nothing finer is meant). */
+export function cutFormValues(cut: CutInfo): Record<string, unknown> {
+  const position = round(cut.position, 2);
+  const up = round(cut.normal, 3);
+  const twist = +cut.twist.toFixed(1);
+  const scale = round(cut.scale, 2);
+  switch (cut.shape) {
+    case 'plane':
+      return { position, normal: up };
+    case 'sphere':
+    case 'cube':
+      return { position, up, twist, size: scale };
+    case 'cylinder':
+      return { position, axis: up, twist, diameter: scale[0], across: scale[2], height: scale[1] };
+    case 'infiniteCone':
+      return { position, axis: up, angle: +(cut.angle ?? 25).toFixed(1) };
+  }
+}
+
+/** The changed fields of the form as `clipping.update`'s params (only those: the others as shown are rounded). */
+export function cutUpdate(
+  shape: CutShape,
+  v: Record<string, any>,
+  fields: ReadonlySet<string>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (fields.has('position')) out.position = [...v.position];
+  const direction = shape === 'plane' ? 'normal' : shape === 'sphere' || shape === 'cube' ? 'up' : 'axis';
+  if (fields.has(direction)) out.normal = [...v[direction]];
+  if (fields.has('twist')) out.twist = v.twist;
+  if ((shape === 'sphere' || shape === 'cube') && fields.has('size')) out.scale = [...v.size];
+  if (shape === 'cylinder' && (fields.has('diameter') || fields.has('across') || fields.has('height')))
+    out.scale = [v.diameter, v.height, v.across];
+  if (shape === 'infiniteCone' && fields.has('angle')) out.angle = v.angle;
+  return out;
+}
+
+// --- Settings and In the scene ------------------------------------------------------------------------------------
+
+const ghostOff = (p: { ghost?: boolean }) => !p.ghost;
+export const SettingsFormParams = {
+  variant: PD.Select<'pixel' | 'instance'>(
+    'pixel',
+    [
+      ['pixel', 'Pixel'],
+      ['instance', 'Instance'],
+    ],
+    { label: 'Cut by', description: 'Pixel: through, pixel by pixel; instance: whole copies left out by their center' },
+  ),
+  solidSurface: PD.Boolean(true, { label: 'Solid surface', description: 'A cut surface closed by a cap' }),
+  fadeNormal: PD.Boolean(false, { label: 'Fade arrow', description: "The handles' arrow fades toward the viewer" }),
+  ghost: PD.Boolean(false, { label: 'Ghost', description: 'What the cuts remove shown as a faint ghost' }),
+  ghostColor: PD.Color(0x8c8c8c as never, { label: 'Ghost color', hideIf: ghostOff }),
+  ghostOpacity: PD.Numeric(0.15, { min: 0, max: 1, step: 0.01 }, { label: 'Ghost opacity', hideIf: ghostOff }),
+  ghostEdgeOpacity: PD.Numeric(0.5, { min: 0, max: 1, step: 0.01 }, { label: 'Ghost edges', hideIf: ghostOff }),
+  ghostResolution: PD.Numeric(0.5, { min: 0.25, max: 1, step: 0.25 }, { label: 'Ghost resolution', hideIf: ghostOff }),
+};
+
+export const DrawingFormParams = {
+  walls: PD.Boolean(true, { label: 'Walls' }),
+  wallColor: PD.Color(0x8fb8ec as never, { label: 'Wall color', hideIf: (p: { walls?: boolean }) => !p.walls }),
+  wallOpacity: PD.Numeric(
+    0.15,
+    { min: 0, max: 1, step: 0.01 },
+    { label: 'Wall opacity', hideIf: (p: { walls?: boolean }) => !p.walls },
+  ),
+  edges: PD.Boolean(true, { label: 'Edges' }),
+  edgeColor: PD.Color(0x9db8e0 as never, { label: 'Edge color', hideIf: (p: { edges?: boolean }) => !p.edges }),
+  edgeWidth: PD.Numeric(
+    0,
+    { min: 0, max: 5, step: 0.05 },
+    { label: 'Edge width (Å)', description: '0: in proportion', hideIf: (p: { edges?: boolean }) => !p.edges },
+  ),
+  extent: PD.Numeric(
+    1,
+    { min: 0.25, max: 4, step: 0.05 },
+    { label: 'Extent', description: "How far a plane's disk and a cone reach" },
+  ),
+};
+
+/** "· whole copies" while cuts leave out whole instances. */
+export const settingsMeta = (s: ClipSettings | undefined) => (s?.variant === 'instance' ? 'whole copies' : '');
+
+/** A form whose edits run one command each, one in flight (fields changed meanwhile go in the next, the latest win). */
+function editForm<P extends PD.Params>(
+  params: P,
+  send: (values: PD.Values<P>, fields: ReadonlySet<string>) => Promise<unknown>,
+  reload: () => PD.Values<P> | undefined,
+) {
+  let running = false;
+  let latest: PD.Values<P> | undefined;
+  const fields = new Set<string>();
+  const flush = async () => {
+    running = true;
+    while (latest) {
+      const values = latest;
+      const changed = new Set(fields);
+      latest = undefined;
+      fields.clear();
+      await send(values, changed);
+    }
+    running = false;
+    // as it is now: an edit refused leaves nothing to follow
+    const now = reload();
+    if (now) form.load(now);
+  };
+  const form: ParamsFormModel<P> = new ParamsFormModel(params, reload(), {
+    onChange: (values, name) => {
+      latest = values;
+      fields.add(name);
+      if (!running) void flush();
+    },
+  });
+  return { form, busy: () => running };
+}
+
+export class ClippingSectionModel {
+  readonly #host: ClippingHost;
+  readonly cuts = new State<readonly CutInfo[]>([]);
+  readonly settings = new State<ClipSettings | undefined>(undefined);
+  /** Every representation a cut can be on (the editor's Cuts through), and those the selection is drawn as. */
+  readonly representations = new State<readonly ClippableInfo[]>([]);
+  readonly selectedRepresentations = new State<readonly ClippableInfo[]>([]);
+  /** Add's Through: the types new cuts leave out (a type drawn later comes in). */
+  readonly excluded = new State<readonly string[]>([]);
+  /** Keep the selection whole for new cuts. */
+  readonly keepNew = new State(false);
+  /** The active cut: the clip tool's (its editor open, its handles shown). */
+  readonly active: ReadonlyState<Ref | undefined>;
+  /** The types the selection is drawn as, and those Add cuts. */
+  readonly types: ReadonlyState<readonly string[]>;
+  readonly chosen: ReadonlyState<readonly string[]>;
+  readonly names: ReadonlyState<ReadonlyMap<Ref, string>>;
+  readonly settingsForm: ParamsFormModel<typeof SettingsFormParams>;
+  /** The active cut's Position and size and In the scene forms (made again for another cut or shape). */
+  readonly editor: ReadonlyState<
+    | {
+        readonly cut: Ref;
+        readonly shape: CutShape;
+        readonly form: ParamsFormModel<PD.Params>;
+        readonly drawing: ParamsFormModel<typeof DrawingFormParams>;
+      }
+    | undefined
+  >;
+  readonly #editor = new State<
+    | {
+        cut: Ref;
+        shape: CutShape;
+        form: ParamsFormModel<PD.Params>;
+        drawing: ParamsFormModel<typeof DrawingFormParams>;
+        busy: () => boolean;
+      }
+    | undefined
+  >(undefined);
+
+  constructor(host: ClippingHost) {
+    this.#host = host;
+    const tool = host.plugin.models.tool;
+    this.active = derive(tool, (t) => (t?.id === 'clip' ? (t.args.ref as Ref | undefined) : undefined));
+    this.types = derive(this.selectedRepresentations, (rs) => [...new Set(rs.map((r) => r.type))]);
+    this.chosen = derive([this.types, this.excluded], (ts, ex) => ts.filter((t) => !ex.includes(t)));
+    this.names = derive(this.representations, (rs) => new Map(rs.map((r) => [r.ref, r.label])));
+    this.settingsForm = editForm(
+      SettingsFormParams,
+      (v, fields) =>
+        this.#run('clipping.settings', Object.fromEntries([...fields].map((f) => [f, v[f as keyof typeof v]]))),
+      () => this.settings.value as PD.Values<typeof SettingsFormParams> | undefined,
+    ).form;
+    this.editor = this.#editor;
+    const follow = this.active.subscribe(() => this.#follow());
+    this.#off = () => follow.unsubscribe();
+  }
+
+  readonly #off: () => void;
+  dispose() {
+    this.#off();
+  }
+
+  #run(id: string, args: object = {}) {
+    return this.#host.run(id, args);
+  }
+
+  async #read<T>(id: string, args: object = {}): Promise<T | undefined> {
+    const { plugin } = this.#host;
+    if (!plugin.commands.get(id)) return undefined;
+    const r = await (plugin.commands as unknown as { run(id: string, args: object): Promise<StructResult> }).run(
+      id,
+      args,
+    );
+    return r.ok ? (r.value as T) : undefined;
+  }
+
+  /** Reads the cuts, the settings and what can be cut (after each step: an undo too). */
+  async refresh(): Promise<void> {
+    const cuts = await this.#read<readonly CutInfo[]>('clipping.list');
+    if (!cuts) return;
+    this.cuts.set(cuts);
+    const settings = await this.#read<ClipSettings>('clipping.get-settings');
+    if (settings) {
+      this.settings.set(settings);
+      this.settingsForm.load(settings as never);
+    }
+    this.representations.set((await this.#read<readonly ClippableInfo[]>('clipping.representations')) ?? []);
+    const selected = this.#host.plugin.models.selection.summary.value.count.atoms > 0;
+    this.selectedRepresentations.set(
+      selected
+        ? ((await this.#read<readonly ClippableInfo[]>('clipping.representations', { target: 'selection' })) ?? [])
+        : [],
+    );
+    this.#follow();
+  }
+
+  /** The editor follows the active cut: made for it (its shape), reloaded when the cut changed elsewhere. */
+  #follow() {
+    const ref = this.active.value;
+    const cut = this.cuts.value.find((c) => c.ref === ref);
+    const now = this.#editor.value;
+    if (!cut) {
+      if (now) this.#editor.set(undefined);
+      return;
+    }
+    if (now && now.cut === cut.ref && now.shape === cut.shape) {
+      if (!now.busy()) {
+        now.form.load(cutFormValues(cut) as never);
+        if (cut.drawing) now.drawing.load(cut.drawing as never);
+      }
+      return;
+    }
+    const shape = cut.shape;
+    const current = () => this.cuts.value.find((c) => c.ref === cut.ref);
+    const { form, busy } = editForm(
+      cutFormParams(shape),
+      (v, fields) => this.#run('clipping.update', { ref: cut.ref, params: cutUpdate(shape, v, fields) }),
+      () => {
+        const c = current();
+        return c ? (cutFormValues(c) as never) : undefined;
+      },
+    );
+    const drawing = editForm(
+      DrawingFormParams,
+      (v, fields) =>
+        this.#run('clipping.show-cut', {
+          ref: cut.ref,
+          on: true,
+          options: Object.fromEntries([...fields].map((f) => [f, v[f as keyof typeof v]])) as CutDrawing,
+        }),
+      () => current()?.drawing as never,
+    ).form;
+    this.#editor.set({ cut: cut.ref, shape, form, drawing, busy });
+  }
+
+  /** + Add: a plane through what the selection is drawn as (narrowed by Through), else through everything drawn; it becomes active. */
+  async add(): Promise<StructResult> {
+    const selected = this.#host.plugin.models.selection.summary.value.count.atoms > 0;
+    const all = this.chosen.value.length === this.types.value.length;
+    const r = await this.#run(
+      'clipping.add',
+      selected
+        ? {
+            target: 'selection',
+            ...(all ? {} : { types: this.chosen.value }),
+            ...(this.keepNew.value ? { keepWhole: true } : {}),
+          }
+        : { everything: true },
+    );
+    const ref = r.ok ? (r.value as { ref?: Ref } | undefined)?.ref : undefined;
+    if (ref) await this.open(ref, true);
+    await this.refresh();
+    return r;
+  }
+
+  /** Through: a type in or out of what new cuts cut. */
+  toggleType(type: string) {
+    const ex = this.excluded.value;
+    this.excluded.set(ex.includes(type) ? ex.filter((t) => t !== type) : [...ex, type]);
+  }
+
+  /** A cut's editor opened (it becomes the active cut: the clip tool on it, its handles shown) or closed. */
+  async open(ref: Ref, on: boolean) {
+    if (on) await this.#run('tool.set', { tool: 'clip', args: { ref } });
+    else if (this.active.value === ref) await this.#run('tool.clear');
+    this.#follow();
+  }
+
+  remove = async (ref: Ref) => {
+    // the active cut's tool ends with it
+    if (this.active.value === ref) await this.#run('tool.clear');
+    await this.#run('clipping.remove', { ref });
+    await this.refresh();
+  };
+  draw = async (cut: CutInfo) => {
+    await this.#run('clipping.show-cut', { ref: cut.ref, on: !cut.drawn });
+    await this.refresh();
+  };
+  shape = async (ref: Ref, shape: CutShape) => {
+    await this.#run('clipping.update', { ref, params: { shape } });
+    await this.refresh();
+  };
+  flip = async (cut: CutInfo) => {
+    await this.#run('clipping.update', { ref: cut.ref, params: { invert: !cut.invert } });
+    await this.refresh();
+  };
+  /** Cuts through: a representation on or off (one step; never the last off). */
+  apply = async (ref: Ref, representations: readonly Ref[], on: boolean) => {
+    await this.#run('clipping.apply', { ref, representations, on });
+    await this.refresh();
+  };
+  /** Kept whole: the selection kept whole against the cut, or every atom it keeps cut again. */
+  keep = async (ref: Ref) => {
+    await this.#run('clipping.keep-whole', { ref, on: true, target: 'selection' });
+    await this.refresh();
+  };
+  release = async (ref: Ref) => {
+    await this.#run('clipping.release', { ref });
+    await this.refresh();
+  };
+}

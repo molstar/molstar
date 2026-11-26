@@ -111,6 +111,23 @@ const said = (s: ClipSettingsPatch) =>
     .filter(Boolean)
     .join('; ');
 
+/** `clipping.get-settings`: the settings now (a read: a view refreshing never closes a gesture). */
+export function getSettingsCommand(
+  ctx: StructFeatureContext,
+  model: ClippingModel,
+): StructCommand<object, ClipSettings> {
+  return {
+    id: 'clipping.get-settings',
+    title: 'Read how cuts cut',
+    category: 'Clipping',
+    effect: 'read',
+    safe: true,
+    async run() {
+      return { data: settingsOf(ctx, model), message: 'How the cuts cut' };
+    },
+  };
+}
+
 /** `clipping.settings`: only what is given; no args (or nothing new) answers the settings, `changed: false`. */
 export function settingsCommand(
   ctx: StructFeatureContext,

@@ -445,7 +445,10 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
   - **Measure and label**: the atoms picked, in the order added (F-SEL-12), the kinds enabled by count (distance 2,
     angle 3, dihedral 4, label 1), Add; the measurements made below. A selection of ranges is not measured: "A distance
     needs 2 atoms" (the Measure tool picks atoms on the canvas).
-  - **Clipping**: clip to the selection, or exclude it.
+  - **Clipping**: Prism's (CLIPPING, 2026-11-26): + Add a cut through what the selection is drawn as (Through its
+    types, Keep the selection whole), one active cut with its 3D handles (the clip tool), rows (shape, what it cuts,
+    drawn in the scene, remove), the editor (shape, flip, Cuts through, Kept whole, Position and size, In the scene)
+    and Settings (cut by, solid surface, fade arrow, ghost); Clip this… in Scene's row menus.
   - **Superpose** (two or more structures): the methods, each structure's contribution and reason; the reference is a
     select over the selection's structures, the first by default (`viewerSpec.selection.superposeReference`); past
     five structures the list scrolls inside the section.

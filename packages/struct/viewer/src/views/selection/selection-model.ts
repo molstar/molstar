@@ -24,6 +24,7 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { StructLayerList } from '../looks/layer-list.js';
+import { ClippingSectionModel } from './clipping-model.js';
 
 /** The action sections, in their order (viewer › Selection). */
 export type SelectionSectionId = 'color' | 'show-as' | 'component' | 'measure' | 'clipping' | 'superpose' | 'focus';
@@ -163,12 +164,6 @@ export interface Superposed {
   readonly rmsd: number;
 }
 
-/** A cut as `clipping.list` answers. */
-export interface Cut {
-  readonly ref: Ref;
-  readonly label?: string;
-}
-
 const Empty = 'Select something first';
 
 export class SelectionPanelModel {
@@ -230,8 +225,8 @@ export class SelectionPanelModel {
   readonly measurements: ReadonlyState<readonly { ref: Ref; label: string }[]>;
 
   // Clipping; Superpose
-  readonly clipMode = new State<'clip' | 'keep'>('clip');
-  readonly cuts = new State<readonly Cut[]>([]);
+  /** The Clipping section (its own model: viewer › Selection › Clipping). */
+  readonly clipping: ClippingSectionModel;
   readonly method = new State<SuperposeMethod>('by-chains');
   /** C-alpha (trace) atoms only (v5's "Trace only"; chains, TM-align, database). */
   readonly traceOnly = new State(true);
@@ -248,6 +243,7 @@ export class SelectionPanelModel {
 
   constructor(host: SelectionHost, options: SelectionPanelOptions = {}) {
     this.#host = host;
+    this.clipping = new ClippingSectionModel({ plugin: host.plugin, run: (id, args) => host.run(id, args) });
     const { plugin } = host;
     this.measureOptions = new ParamsFormModel(MeasureOptionParams, undefined, {
       onChange: (next, changed) => void this.#run('measurement.set-options', { values: { [changed]: next[changed] } }),
@@ -327,12 +323,13 @@ export class SelectionPanelModel {
         if (byAtoms(kind) && n < need) return `A ${kind} needs ${need} atoms, ${n} picked`;
         return e ? Empty : undefined;
       }),
-      clipping: derive([empty, this.clipMode, this.cuts], (e, mode, cuts) => {
-        const off = missing(mode === 'clip' ? 'clipping.add' : 'clipping.keep-whole', 'Clipping');
-        if (off) return off;
-        if (e) return Empty;
-        return mode === 'keep' && cuts.length === 0 ? 'Add a cut first' : undefined;
-      }),
+      // + Add cuts what the selection is drawn as, or with nothing selected everything drawn
+      clipping: derive(
+        [empty, this.clipping.types, this.clipping.chosen],
+        (e, types, chosen) =>
+          missing('clipping.add', 'Clipping') ??
+          (!e && types.length > 0 && chosen.length === 0 ? 'Pick a type to cut' : undefined),
+      ),
       superpose: derive([this.structures, this.method, loaded], (refs, method, current) => {
         const off = missing(`superposition.${method}`, 'Superposing');
         if (off) return off;
@@ -396,8 +393,7 @@ export class SelectionPanelModel {
       const r = await (plugin.commands as unknown as Untyped).run(id, {});
       return r.ok ? (r.value as T) : undefined;
     };
-    const cuts = await read<readonly Cut[]>('clipping.list');
-    if (cuts) this.cuts.set(cuts);
+    await this.clipping.refresh();
     const sup = await read<readonly Superposed[]>('superposition.list');
     if (sup) this.superposed.set(sup);
   }
@@ -655,21 +651,6 @@ export class SelectionPanelModel {
   measureOnCanvas = () => this.#run('tool.set', { tool: 'measure', args: { kind: this.measureKind.value } });
   removeMeasurement = (ref: Ref) => this.#run('measurement.remove', { ref });
 
-  /** Clip to the selection (a new cut from its bounds), or keep it whole in the newest cut. */
-  async clip(): Promise<StructResult> {
-    const r =
-      this.clipMode.value === 'clip'
-        ? await this.#run('clipping.add', { target: 'selection' })
-        : await this.#run('clipping.keep-whole', { ref: this.cuts.value.at(-1)!.ref, on: true, target: 'selection' });
-    await this.refresh();
-    return r;
-  }
-
-  removeCut = async (ref: Ref) => {
-    await this.#run('clipping.remove', { ref });
-    await this.refresh();
-  };
-
   /** The structures that take part, the reference first: the selection's (by database: every current one). */
   superposeStructures(): Ref[] {
     return this.superposeRows.value.filter((r) => r.role !== 'out').map((r) => r.ref);
@@ -699,6 +680,7 @@ export class SelectionPanelModel {
   unfocus = () => this.#run('focus.clear');
 
   dispose(): void {
+    this.clipping.dispose();
     for (const off of this.#off.splice(0)) off();
   }
 }

@@ -34,7 +34,13 @@ import type { TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { CameraModel } from '../camera/model.js';
 import { ClipHandles, ClipTool } from './handles.js';
-import { type ClipSettings, ClippingModel, type ClipSettingsPatch, settingsCommand } from './settings.js';
+import {
+  type ClipSettings,
+  ClippingModel,
+  type ClipSettingsPatch,
+  getSettingsCommand,
+  settingsCommand,
+} from './settings.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
 import {
   type Cut,
@@ -97,6 +103,13 @@ export interface CutParams {
   representations?: readonly Ref[];
 }
 
+/** A representation a cut can be on: its ref, its type, its name ("Cartoon of Polymer"). */
+export interface ClippableInfo {
+  ref: Ref;
+  type: string;
+  label: string;
+}
+
 /** How a cut is drawn (the engine's clip volumes shape's options, its tags the cut's). */
 export type CutDrawing = Partial<Omit<ClipVolumesProps, 'tags'>>;
 
@@ -142,6 +155,9 @@ declare module '../../commands/table.js' {
     /** The cut on (or off) these representations, one step; never off the last (remove it instead). */
     'clipping.apply': Cmd<{ ref: Ref; representations: readonly Ref[]; on: boolean }>;
     'clipping.settings': Cmd<ClipSettingsPatch, ClipSettings>;
+    'clipping.get-settings': Cmd<Record<never, never>, ClipSettings>;
+    /** The representations a cut can be on (of the target's structures; none: every one), each its type and name. */
+    'clipping.representations': Cmd<{ target?: TargetInput }, readonly ClippableInfo[]>;
     /** The cut whose handles show (the clip tool's start; none: hidden). A view. */
     'clipping.handles': Cmd<{ ref?: Ref }>;
     'clipping.update': Cmd<{ ref: Ref; params: CutParams }>;
@@ -712,6 +728,31 @@ export function clippingCommands(
     },
   };
 
+  const nameOf = (c: StateObjectCell): string => {
+    const own = c.obj?.label ?? typeOf(c);
+    const parent = state().cells.get(c.transform.parent)?.obj?.label;
+    return parent ? `${own} of ${parent}` : own;
+  };
+
+  const representations: StructCommand<{ target?: TargetInput }, readonly ClippableInfo[]> = {
+    id: 'clipping.representations',
+    title: 'List what can be cut',
+    category: 'Clipping',
+    effect: 'read',
+    safe: true,
+    params: () => ({ target: optional(PD.Value<TargetInput>('selection')) }),
+    check: (args) => targetRefusal(targets, args.target as TargetInput | undefined),
+    async run(args) {
+      let cells = clippableCells(state());
+      if (args.target !== undefined) {
+        const r = targets.resolveLoci(args.target);
+        cells = isEmptyResolution(r) ? [] : underStructures(new Set(r.loci.keys()));
+      }
+      const data = cells.map((c) => ({ ref: c.transform.ref, type: typeOf(c), label: nameOf(c) }));
+      return { data, message: `${data.length} representation${data.length === 1 ? '' : 's'} can be cut` };
+    },
+  };
+
   const handles: StructCommand<{ ref?: Ref }> = {
     id: 'clipping.handles',
     title: 'Show a cut’s handles',
@@ -728,7 +769,21 @@ export function clippingCommands(
     },
   };
 
-  return [add, update, apply, remove, clear, list, keepWhole, release, showCut, settingsCommand(ctx, model), handles];
+  return [
+    add,
+    update,
+    apply,
+    remove,
+    clear,
+    list,
+    keepWhole,
+    release,
+    showCut,
+    settingsCommand(ctx, model),
+    getSettingsCommand(ctx, model),
+    handles,
+    representations,
+  ];
 }
 
 const Models = new WeakMap<object, ClippingModel>();
