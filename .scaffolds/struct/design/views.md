@@ -187,6 +187,9 @@ models; every press a command. Why one: a person learns one control; a host gets
   track goes there; ← → a step (the animation's frame; one model), Page Up / Down a tenth, Home / End the ends. Viewing:
   `snapshot.seek { time }` (`trajectory.set-frame` for frames), no undo step. A hundred thousand frames: a pixel is a
   fraction of the track, the label exact.
+- **Said and told**: the scrubber's tooltip is the step's title (full) or the time and the loop (compact; frames: the
+  frame); its value says "looping" while it loops. The position takes the focus (its tooltip the title) and is a polite
+  live region: "Step 3 of 8: Ligand" on each move.
 - **Keys**: the bar's own (Tab to each part, Space / Enter presses, the scrubber's keys above); no global key yet.
 - **Where**: the stage's bottom row, its middle column (the stage's `chips`), between the status and the toolbar; a
   floating pill as the toolbar is (rounded, raised: visual-language.md B7), its targets a row high (24 px); 448 px wide
@@ -197,7 +200,7 @@ models; every press a command. Why one: a person learns one control; a host gets
   value text and tooltip say them).
 - **Motion**: it enters as what floats does (base, eases out; cut under reduced motion); the progress runs linear (a
   progress); a scrub follows the pointer, never eased. A clip under reduced motion does not autoplay
-  (`viewerSpec.playback.autoplayReducedMotion`); Play still plays it.
+  (`viewerSpec.playback.autoplayReducedMotion`, through the story's `setAutoplay`); Play still plays it.
 - **The trajectory's chip rule stays**: while its frame row is on screen, a chip; otherwise this bar.
 
 Binds `plugin.models.snapshots` (`steps`, `current`, `playing`, `transitionPlaying`, `transitionTime`,
@@ -574,7 +577,8 @@ written runs nothing. Remove is not an undo step (the list keeps its own last re
 Restore" for `viewerSpec.restoreMs`, as every Restore. Clear all is in the command menu only (`snapshot.clear`), never a
 button in the list. In a description a `#key` to no snapshot is inert and muted, and a blocked link carries its reason
 in its tooltip ([markdown.md](markdown.md)). Story card: titled by the current step in its header (one
-title, not "Story" over the step's title), the description rendered with its command links (the engine's dialect, hover
+title, not "Story" over the step's title); a description whose first heading repeats the title (trimmed, case and
+whitespace aside, either a prefix of the other) drops the title and keeps the heading (the author, 2026-11-26), the description rendered with its command links (the engine's dialect, hover
 highlights, inline swatches: [markdown.md](markdown.md)), step and play, the transition scrubber, the audio bar in its
 footer. Binds `plugin.models.snapshots`, `snapshot.*`.
 
@@ -913,6 +917,7 @@ stories for the layout.
 | `viewerSpec.playback.loopToggle` | off: the loop is the story's, a mark | how a step plays is the story author's | on: a viewing override (with `snapshot.set-loop`) |
 | `viewerSpec.playback.autoplayReducedMotion` | off | an animation that starts on its own is motion the person asked to avoid | on |
 | `--msui-playback-width`, `--msui-playback-compact-width`, `--msui-playback-scrubber-min` | 448, 320, 64 px | the scrubber long enough to aim at a tenth of a 2 s animation | any |
+| the bar's narrow steps (its own width; container queries, fixed in the CSS) | under 360 px the time goes; under 280 px the position and the loop mark | the buttons and the scrubber keep their room; the scrubber's value text and tooltip still say them | other steps (a host's CSS) |
 
 ## Rejected alternatives
 

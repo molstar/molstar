@@ -13,6 +13,7 @@
 import { derive } from '@molstar/core/reactive';
 import type { ClipModel, PlaybackSequenceModel } from '@molstar/ui/components/playback/bar-model';
 import { PlaybackBar } from '@molstar/ui/components/playback/playback';
+import { onCleanup } from '@molstar/ui/dom';
 import type { RealPlugin } from './real-plugin.js';
 
 /** The bar's models over the real plugin's story: reads from `plugin.models.snapshots`, runs commands. */
@@ -40,6 +41,8 @@ export function storyPlayback(real: RealPlugin): { sequence: PlaybackSequenceMod
     playing: snaps.transitionPlaying,
     loop: snaps.transitionLoop,
     reserve: derive(snaps.steps, (steps) => steps.some((s) => s.transition)),
+    // ← → one frame of the transition
+    step: derive(snaps.transitionFrameMs, (ms) => ms / 1000),
     seek: (t) => run('snapshot.seek', { time: Math.round(t * 1000) }),
     play: () => run('snapshot.play-transition', { from: snaps.transitionTime.value }),
     pause: () => run('snapshot.stop'),
@@ -47,8 +50,13 @@ export function storyPlayback(real: RealPlugin): { sequence: PlaybackSequenceMod
   return { sequence, clip };
 }
 
-/** The story's bar, for the stage's bottom row. */
+/** The story's bar, for the stage's bottom row. Under reduced motion a step's transition waits for its play. */
 export function StoryPlaybackBar(props: { real: RealPlugin }) {
+  const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+  const follow = () => props.real.plugin.models.snapshots.setAutoplay(!reduce?.matches);
+  follow();
+  reduce?.addEventListener('change', follow);
+  onCleanup(() => reduce?.removeEventListener('change', follow));
   const { sequence, clip } = storyPlayback(props.real);
   return <PlaybackBar sequence={sequence} clip={clip} label="Story" />;
 }

@@ -5,6 +5,7 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PluginCommands } from '@molstar/plugin/commands';
 import { checkConformance } from '../../../commands/conformance.js';
 import type { ManualClock } from '../../../engine/ports.js';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
@@ -211,6 +212,52 @@ describe('the story', () => {
     await p.run('snapshot.stop');
     expect([s.playing.value, s.transitionPlaying.value]).toEqual([false, false]);
     expect(clock.pendingFrames).toBe(0);
+  });
+
+  it("a transition the engine started (a snapshot it applied, as a document's load does) is the model's", async () => {
+    await p.run('snapshot.add', { title: 'a' });
+    await withTransition('t', { autoplay: true });
+    const s = p.models.snapshots;
+    const id = p.engine.managers.snapshot.state.entries.find((e) => e.key === 't')!.snapshot.id;
+    await PluginCommands.State.Snapshots.Apply(p.engine, { id });
+    await new Promise((r) => setTimeout(r, 0));
+    await p.settle();
+    expect(s.current.value).toBe('t');
+    expect(p.engine.managers.animation.isAnimating).toBe(false);
+    expect(s.transitionPlaying.value).toBe(true);
+    clock.step(16);
+    clock.step(40);
+    expect(s.transitionTime.value).toBe(40);
+    await p.run('snapshot.stop');
+    expect(s.transitionPlaying.value).toBe(false);
+    expect(clock.pendingFrames).toBe(0);
+  });
+
+  it('autoplay off (reduced motion): a step shows its transition at the start, waiting for its play', async () => {
+    await p.run('snapshot.add', { title: 'a' });
+    await withTransition('t', { autoplay: true });
+    const s = p.models.snapshots;
+    s.setAutoplay(false);
+    try {
+      await p.run('snapshot.apply', { key: 't' });
+      expect(s.transitionPlaying.value).toBe(false);
+      const id = p.engine.managers.snapshot.state.entries.find((e) => e.key === 't')!.snapshot.id;
+      await PluginCommands.State.Snapshots.Apply(p.engine, { id });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(p.engine.managers.animation.isAnimating).toBe(false);
+      expect(s.transitionPlaying.value).toBe(false);
+      await p.run('snapshot.play-transition');
+      expect(s.transitionPlaying.value).toBe(true);
+    } finally {
+      s.setAutoplay(true);
+      await p.run('snapshot.stop');
+    }
+  });
+
+  it("the current transition's shortest frame is read (a scrubber's step)", async () => {
+    await withTransition('t');
+    await p.run('snapshot.apply', { key: 't' });
+    expect(p.models.snapshots.transitionFrameMs.value).toBe(50);
   });
 
   it('clear asks first; a command needing a step is blocked without one', async () => {

@@ -487,6 +487,23 @@
   min-width: 72px;
 }
 
+/* Said, not shown (the position's words for a screen reader). */
+.barSr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The position takes the keyboard's focus (its tooltip, the step's title). */
+.barPosition:focus-visible {
+  outline: 2px solid var(--msui-focus);
+  outline-offset: -2px;
+  border-radius: var(--msui-radius-sm);
+}
+
 /* The loop while it loops (the story's, read only): a mark in a button's square. */
 .barMark {
   display: inline-flex;

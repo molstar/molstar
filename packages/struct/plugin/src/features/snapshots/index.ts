@@ -320,6 +320,12 @@ export function followEngineList(ctx: StructFeatureContext, model: SnapshotsMode
   return () => sub.unsubscribe();
 }
 
+/** The engine's own transitions (a snapshot it applied that autoplays) taken over by the story (`adoptEngineTransition`). */
+export function adoptEngineTransitions(ctx: StructFeatureContext, model: SnapshotsModel): () => void {
+  const sub = ctx.engineTransitions.subscribe(() => model.adoptEngineTransition());
+  return () => sub.unsubscribe();
+}
+
 export const Snapshots: StructFeature = {
   id: 'snapshots',
   title: 'Snapshots',
@@ -341,9 +347,11 @@ export const Snapshots: StructFeature = {
   init(ctx) {
     const model = Models.get(ctx.config)!;
     const off = followEngineList(ctx, model);
+    const offAdopt = adoptEngineTransitions(ctx, model);
     const offSettle = ctx.settle.add(model.settleSource);
     return () => {
       off();
+      offAdopt();
       offSettle();
       model.dispose();
       Models.delete(ctx.config);

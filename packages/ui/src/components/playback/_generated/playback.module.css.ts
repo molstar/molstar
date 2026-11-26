@@ -13,6 +13,7 @@ export const classes = {
   'barGroup': 'msui-playback-barGroup',
   'barMark': 'msui-playback-barMark',
   'barPosition': 'msui-playback-barPosition',
+  'barSr': 'msui-playback-barSr',
   'barTime': 'msui-playback-barTime',
   'bare': 'msui-playback-bare',
   'card': 'msui-playback-card',
@@ -467,6 +468,21 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
 .msui-playback-barTime {
   min-width: 72px;
+}
+
+.msui-playback-barSr {
+  clip-path: inset(50%);
+  white-space: nowrap;
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
+}
+
+.msui-playback-barPosition:focus-visible {
+  outline: 2px solid var(--msui-focus);
+  outline-offset: -2px;
+  border-radius: var(--msui-radius-sm);
 }
 
 .msui-playback-barMark {

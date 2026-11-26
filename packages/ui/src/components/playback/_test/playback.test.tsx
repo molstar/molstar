@@ -128,12 +128,12 @@ describe('the stepper row', () => {
 });
 
 describe('the step card', () => {
-  it('shows the title and the description without a heading that repeats it', () => {
+  it('drops its title when the first heading repeats it, and keeps the heading', () => {
     const s = new Stepper({ steps: steps(2) });
     const m = mount(() => <StepCard model={s} />);
     expect(m.container.querySelector('section')?.getAttribute('aria-label')).toBe('Steps');
-    expect(m.container.textContent).toContain('Step 1');
-    expect(m.container.querySelector('h1')).toBeNull();
+    expect(m.container.querySelector('h1, h2, h3, h4, h5, h6, [role=heading]')?.textContent).toBe('Step 1');
+    expect(m.container.textContent?.match(/Step 1/g)).toHaveLength(1);
     expect(m.container.textContent).toContain('Text 1');
     s.next();
     flush();

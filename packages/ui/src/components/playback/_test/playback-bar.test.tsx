@@ -174,6 +174,42 @@ describe('the playback bar', () => {
     expect(frames.index.value).toBe(7);
   });
 
+  it('frames: a drag stops what plays (the person took over)', () => {
+    const frames = new Stepper({ steps: Array.from({ length: 10 }, (_, i) => ({ title: `Model ${i + 1}` })) });
+    const m = mount(() => <PlaybackBar sequence={frames} frames />);
+    frames.play();
+    expect(frames.playing.value).toBe(true);
+    scrub(m.scrubber()!, '4');
+    expect(frames.index.value).toBe(4);
+    expect(frames.playing.value).toBe(false);
+    frames.dispose();
+  });
+
+  it('the scrubber tells the step (full), the time and the loop (compact); its value says it loops', () => {
+    const s = story();
+    s.goTo(2);
+    const layout = new State<PlaybackBarLayout>('full');
+    const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} layout={layout} />);
+    const input = m.scrubber()!;
+    expect(input.getAttribute('data-tip')).toBe('Spin');
+    expect(input.getAttribute('aria-valuetext')).toBe('0.0 s of 4.0 s, looping');
+    layout.set('compact');
+    flush();
+    expect(input.getAttribute('data-tip')).toBe('0.0 / 4.0 s, looping');
+  });
+
+  it('the position is focusable (its tip the title) and a polite live region saying the step and its title', () => {
+    const s = story();
+    const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} />);
+    const position = m.container.querySelector<HTMLElement>('[role=status]')!;
+    expect(position.tabIndex).toBe(0);
+    expect(position.getAttribute('data-tip')).toBe('Overview');
+    expect(position.textContent).toContain('Step 1 of 3: Overview');
+    m.button('Next')!.click();
+    flush();
+    expect(position.textContent).toContain('Step 2 of 3: Opening');
+  });
+
   it('is axe clean: full and compact, a clip, a disabled clip part, a loop toggle, frames', async () => {
     const a = story();
     const b = story({ loopToggle: true });

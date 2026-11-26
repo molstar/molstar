@@ -14,6 +14,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Markdown } from '@molstar/ui/components/markdown/markdown';
+import { headingRepeatsTitle } from '@molstar/ui/components/playback/stepper-model';
 import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
 import { Docked } from './docked.js';
 import { DesignNotes } from './mock-frame.js';
@@ -202,9 +203,12 @@ export function StepsPanel(props: { real: RealPlugin }) {
         <Show when={step} fallback={() => <span style="color: var(--msui-text-muted);">No step is shown.</span>}>
           {(s) => (
             <div>
-              <strong data-real="title" style="display: block; margin-bottom: var(--msui-space-2);">
-                {s.title || `#${s.key}`}
-              </strong>
+              {/* a first heading that repeats the title: the title goes, the heading stays */}
+              {headingRepeatsTitle(s.description, s.title) ? null : (
+                <strong data-real="title" style="display: block; margin-bottom: var(--msui-space-2);">
+                  {s.title || `#${s.key}`}
+                </strong>
+              )}
               {Markdown({ source: s.description, onLink })}
             </div>
           )}

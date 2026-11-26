@@ -8,8 +8,8 @@
 // (its owner for now: the MolViewSpec runtime writes it; plugin › Session › Runtime), each step keyed. Its edits are
 // saved, not undone; applying, playing and seeking are viewing. Playback and transitions step on the clock port, never
 // the host's timers. Each reaction is one named function (a trigger and its effect): `followEngineList`,
-// `playbackTick`, `transitionTick`. The current step's transition is read for a playback bar: its time, length and
-// loop (plugin › Session › Snapshots).
+// `adoptEngineTransitions`, `playbackTick`, `transitionTick`. Every transition is the model's, whoever started it; the
+// current step's is read for a playback bar: its time, length, loop and shortest frame (plugin › Session › Snapshots).
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -64,6 +64,11 @@ export class SnapshotsModel {
   readonly #time = new State(0);
   readonly #duration = new State(0);
   readonly #loop = new State(false);
+  readonly #frameMs = new State(0);
+  readonly #autoplay = new State(true);
+  /** The frame callbacks, made once (not a closure a frame). */
+  readonly #onPlaybackFrame = (t: number) => this.playbackTick(t);
+  readonly #onTransitionFrame = (t: number) => this.transitionTick(t);
   readonly #lastRemoved = new State<SnapshotStep | undefined>(undefined);
   #removed: Removed | undefined;
   #cancelFrame: (() => void) | undefined;
@@ -83,6 +88,10 @@ export class SnapshotsModel {
   readonly transitionDuration: ReadonlyState<number> = this.#duration.asReadonly;
   /** The current step's transition loops (the story's: read only). */
   readonly transitionLoop: ReadonlyState<boolean> = this.#loop.asReadonly;
+  /** The current step's transition: its shortest frame (ms; a scrubber's step; 0 without one). */
+  readonly transitionFrameMs: ReadonlyState<number> = this.#frameMs.asReadonly;
+  /** A step's transition that autoplays plays when the step shows (a viewer turns it off under reduced motion). */
+  readonly autoplay: ReadonlyState<boolean> = this.#autoplay.asReadonly;
   readonly lastRemoved: ReadonlyState<SnapshotStep | undefined> = this.#lastRemoved.asReadonly;
 
   constructor(
@@ -126,6 +135,7 @@ export class SnapshotsModel {
     const e = this.#manager.current;
     this.#duration.set(e ? (PluginState.getStateTransitionDuration(e.snapshot) ?? 0) : 0);
     this.#loop.set(!!e?.snapshot.transition?.loop);
+    this.#frameMs.set(e?.snapshot.transition ? PluginState.getMinFrameDuration(e.snapshot) : 0);
     this.#time.set(this.#duration.value > 0 ? (this.#manager.state.currentAnimationTimeMs ?? 0) : 0);
   }
 
@@ -349,7 +359,7 @@ export class SnapshotsModel {
     await this.engine.state.setSnapshot(snapshot as PluginState.Snapshot);
     this.#shownAt = undefined;
     this.sync();
-    if (transition?.autoplay && this.#duration.value > 0) this.#startTransition(0);
+    if (transition?.autoplay && this.#autoplay.value && this.#duration.value > 0) this.#startTransition(0);
     const onLoad = readOnLoad(onLoadMarkdownCommands, this.host.links());
     for (const c of onLoad) {
       const r = await this.host.runLink(c);
@@ -362,6 +372,24 @@ export class SnapshotsModel {
         });
     }
     return onLoad;
+  }
+
+  /** Whether a transition that autoplays plays when its step shows (off: it waits for its play). */
+  setAutoplay(on: boolean) {
+    this.#autoplay.set(on);
+  }
+
+  /**
+   * A transition the engine started on its own timers (a snapshot it applied, outside `apply`, that autoplays): the
+   * story takes it over, so every transition is the model's (time, stop, seek): the engine's stopped, the current
+   * step's played on the clock from the start (unless autoplay is off). The reaction to `adoptEngineTransitions`.
+   */
+  adoptEngineTransition() {
+    const animation = this.engine.managers.animation;
+    if (!animation.isAnimatingStateTransition) return;
+    void animation.stop();
+    this.sync();
+    if (this.#autoplay.value && this.#duration.value > 0 && !this.#transition.value) this.#startTransition(0);
   }
 
   /** The step after (or before) the current one, wrapping as the engine's list does. */
@@ -378,7 +406,7 @@ export class SnapshotsModel {
     this.#playing.set(true);
     this.#playDelay = o.delayMs;
     this.#shownAt = undefined;
-    this.#cancelFrame = this.clock.requestFrame((t) => this.playbackTick(t));
+    this.#cancelFrame = this.clock.requestFrame(this.#onPlaybackFrame);
     return true;
   }
 
@@ -418,7 +446,7 @@ export class SnapshotsModel {
       });
       this.#inFlight = flight;
     }
-    this.#cancelFrame = this.clock.requestFrame((t) => this.playbackTick(t));
+    this.#cancelFrame = this.clock.requestFrame(this.#onPlaybackFrame);
   }
 
   /**
@@ -442,7 +470,7 @@ export class SnapshotsModel {
     this.#transition.set(true);
     this.#transitionStart = undefined;
     this.#transitionFrom = fromMs;
-    this.#cancelTransition = this.clock.requestFrame((t) => this.transitionTick(t));
+    this.#cancelTransition = this.clock.requestFrame(this.#onTransitionFrame);
   }
 
   #stopTransition() {
@@ -465,7 +493,7 @@ export class SnapshotsModel {
       this.#transition.set(false);
       return;
     }
-    this.#cancelTransition = this.clock.requestFrame((t) => this.transitionTick(t));
+    this.#cancelTransition = this.clock.requestFrame(this.#onTransitionFrame);
   }
 
   #show(timeMs: number) {
@@ -481,7 +509,11 @@ export class SnapshotsModel {
   }
 
   stop(): boolean {
-    const was = this.#playing.value || this.#transition.value;
+    const engine = this.engine.managers.animation;
+    // one the engine started that is not adopted yet (it is, at once: belt and braces for `snapshot.stop`)
+    const theirs = engine.isAnimating && engine.isAnimatingStateTransition;
+    if (theirs) void engine.stop();
+    const was = this.#playing.value || this.#transition.value || theirs;
     this.#cancelFrame?.();
     this.#cancelFrame = undefined;
     this.#playing.set(false);

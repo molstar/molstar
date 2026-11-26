@@ -30,6 +30,7 @@ function observers(e: PluginContext) {
     e.events.log,
     e.events.task.progress,
     e.events.task.finished,
+    e.managers.animation.events.updated,
   ];
   return subjects.reduce((n, s) => n + (s as unknown as { observers: unknown[] }).observers.length, 0);
 }
@@ -90,10 +91,11 @@ describe('the engine bridge', () => {
     bridge.log.subscribe({ complete: () => completed++ });
     bridge.errors.subscribe({ complete: () => completed++ });
     bridge.canvas.subscribe({ complete: () => completed++ });
+    bridge.transitions.subscribe({ complete: () => completed++ });
     bridge.dispose();
     expect(bridge.liveSubscriptions).toBe(0);
     expect(observers(engine)).toBe(before);
-    expect(completed).toBe(3);
+    expect(completed).toBe(4);
   });
 
   it("follows the engine's tasks and log", async () => {
