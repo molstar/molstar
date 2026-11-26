@@ -17,7 +17,7 @@
 - [x] **FIDELITY** (`1c417d861`) (`briefs/fidelity.md`, strong; the author's look, 2026-11-26) v5's load actions in full through the plugin's commands and Home; the panel header as one ui pattern
 - [x] **SCENE** (`61aa8fbfb`)
 - [x] **MENU** (`a9cadefd8`)
-- [ ] **SELECTION**
+- [x] **SELECTION** (`29a4d7813`)
 - [ ] **HOVER** (`briefs/hover.md`, strong; the author's look, 2026-11-26) the hover drawn on the canvas; the label's place configurable (v5's bottom right)
 - [ ] **LOOKS**
 - [ ] **HIST-LOG**

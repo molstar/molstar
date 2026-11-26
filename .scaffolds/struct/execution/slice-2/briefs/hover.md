@@ -22,9 +22,10 @@ the channel of highest priority), views.md (Over the canvas; Hover label, F-FOCU
    — a bug: in Interact mode a click focuses, interaction.md): find why the hovered target isn't drawn and why a
    clicked residue's target resolves to nothing in the browser viewer — likely one cause (the canvas pick's loci
    turned into a target that doesn't map onto the scene's structure: a component's or representation's substructure,
-   a stale ref, the granularity), or the scheduler's mark not reaching the engine; fix each at its cause through the
+   a stale ref, the granularity), or the scheduler's mark not reaching the engine; and the selection isn't marked on the canvas either (the
+   orchestrator's look at SELECTION's merge: 8 residues selected, nothing marked), likely the same path; fix each at its cause through the
    bridge and ports. Proof: a test through the
-   engine's highlight state (the marked loci after a hover through the canvas host), and a click on a residue of 1CBS
+   engine's highlight state (the marked loci after a hover through the canvas host), the selection's mark after `selection.set`, and a click on a residue of 1CBS
    that runs the click's command with a target resolving to that residue, headless where the engine allows; the
    orchestrator looks in the pane.
 2. **The label's place, configurable**: a viewer spec option for the hover label: beside the pointer (never under it,
