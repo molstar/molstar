@@ -43,6 +43,9 @@
   "molstar": {
     "entry": "src/index.ts",
     "format": "esm",
-    "filename": "index.js"
+    "filename": "index.js",
+    "budgets": {
+      "index.js": 4850000
+    }
   }
 }

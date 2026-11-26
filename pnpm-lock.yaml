@@ -3900,9 +3900,6 @@ importers:
       '@molstar/graphics':
         specifier: workspace:*
         version: link:../../graphics
-      '@molstar/seqx-viewer':
-        specifier: workspace:*
-        version: link:../../seq/viewer
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../plugin
