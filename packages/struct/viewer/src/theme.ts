@@ -11,6 +11,8 @@
 // unlayered styles win and another Mol* UI on the page is untouched.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { defineElements } from '@molstar/ui/dom';
+import { UiElement } from '@molstar/ui/elements/ui-element';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { type UiTheme, UiThemes } from './spec.js';
@@ -66,4 +68,29 @@ export function defineViewerStyles(): void {
   if (defined) return;
   defined = true;
   defineStyles('struct-viewer', ViewerCss);
+}
+
+/**
+ * Adopts the UI's styles (the viewer's with them) into the document or shadow root it is connected in, and gives them
+ * up when it leaves: a viewer made on a detached element adopts nothing until it is placed. The styles go to the
+ * root's adopted sheets (or the document's head, a shadow root's first child), never into the host's element.
+ */
+class ViewerStyles extends UiElement<never> {
+  static readonly tag = 'struct-viewer-styles';
+  protected render(): null {
+    return null;
+  }
+}
+
+let elementDefined = false;
+
+/** The element that holds the viewer's styles' adoption while it is connected (hidden, empty). */
+export function viewerStylesElement(): HTMLElement {
+  if (!elementDefined && typeof customElements !== 'undefined') {
+    if (!customElements.get(ViewerStyles.tag)) defineElements([ViewerStyles]);
+    elementDefined = true;
+  }
+  const el = document.createElement(ViewerStyles.tag);
+  el.hidden = true;
+  return el;
 }

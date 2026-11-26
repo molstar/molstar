@@ -10,7 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { DefaultStructViewerSpec, nextTheme, UiThemes, ViewerCss, ViewerRoot } from '../index.js';
+import { createStructViewer, DefaultStructViewerSpec, nextTheme, UiThemes, ViewerCss, ViewerRoot } from '../index.js';
 import { defaultPlugin, mountViewer } from './fixture.js';
 
 // UI themes and style isolation (F-THEME-1, F-THEME-2; viewer › Themes).
@@ -91,6 +91,30 @@ describe('style isolation', () => {
       expect(m.el.querySelector(`[${ViewerRoot}]`)!.classList.contains('msui-root')).toBe(true);
     } finally {
       await m.close();
+    }
+  });
+
+  it('a viewer made on a detached element adopts its styles only once placed, never as a <style> in the host', async () => {
+    const el = document.createElement('div');
+    const viewer = await createStructViewer(plugin, el);
+    try {
+      const shadowHost = document.createElement('div');
+      const shadow = shadowHost.attachShadow({ mode: 'open' });
+      const adopted = () => shadow.adoptedStyleSheets?.length ?? 0;
+      const styles = () => [...shadow.children].filter((c) => c.matches('style[data-msui-styles]')).length;
+      document.body.append(shadowHost);
+      expect(adopted() + styles()).toBe(0);
+      shadow.append(el);
+      flush();
+      expect(adopted() + styles()).toBe(1);
+      expect(el.querySelector('style')).toBeNull();
+      el.remove();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(adopted() + styles()).toBe(0);
+      shadowHost.remove();
+    } finally {
+      await viewer.dispose();
     }
   });
 });

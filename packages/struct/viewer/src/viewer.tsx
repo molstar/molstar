@@ -15,7 +15,6 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
 import '@molstar/ui/styles/base';
-import { adoptStyles, releaseStyles, type StyleRoot } from '@molstar/ui/styles/registry';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
@@ -36,7 +35,7 @@ import {
 } from './spec.js';
 import { bindStage, StructStage, toolbarGroups } from './stage.js';
 import { statusBridge } from './status.js';
-import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot } from './theme.js';
+import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot, viewerStylesElement } from './theme.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -269,9 +268,8 @@ export async function createStructViewer(
     undo.push(() => themeSub.unsubscribe());
     element.append(root);
     undo.push(() => root.remove());
-    const styleRoot = root.getRootNode() as StyleRoot;
-    adoptStyles(styleRoot);
-    undo.push(() => releaseStyles(styleRoot));
+    // the styles are adopted where the root is connected, when it is (never a <style> in the host's tree)
+    root.append(viewerStylesElement());
     const unrender = render(
       () => (
         <ShellView
