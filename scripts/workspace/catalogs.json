@@ -38,7 +38,8 @@
     "packages/plugin/ui/src/default-spec.ts",
     "packages/sequences/storybook/src/_stories/support/seqstar-molstar-plugin.ts",
     "packages/prism/viewer/src/sequence/molstar/query.ts",
-    "packages/prism/viewer/src/sources/base.ts"
+    "packages/prism/viewer/src/sources/base.ts",
+    "packages/struct/plugin/src/features/mvs/runtime-part.ts"
   ],
   "pendingDefaultComposition": [],
   "baseEntryPoints": [

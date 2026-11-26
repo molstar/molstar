@@ -14,12 +14,9 @@
 import { Task } from '@molstar/core/task';
 import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { MVSData } from '@molstar/mvs';
-import { MolViewSpec } from '@molstar/mvs/behavior';
 import { loadMVSX } from '@molstar/mvs/components/formats';
 import { loadMVS } from '@molstar/mvs/load';
-import { MVSRuntimeRegistry } from '@molstar/mvs/registry';
 import type { PluginContext } from '@molstar/plugin/context';
-import { PluginSpec } from '@molstar/plugin/spec';
 import type { RunScope, StructRunOptions } from '../../commands/types.js';
 import { lazyEnginePart } from '../../extensions/lazy-part.js';
 import { cellVersions, madeSince } from '../../load/made.js';
@@ -30,6 +27,7 @@ import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import { redactText } from '../../security/text.js';
 import type { StructFeatureContext } from '../../spec.js';
+import { mvsRuntimePart } from './runtime-part.js';
 import { formatsOf } from '../data-loads/index.js';
 import { ensureLookNames } from '../look/index.js';
 import { securityPartOf } from '../security/index.js';
@@ -40,17 +38,12 @@ const decoder = new TextDecoder();
 
 /**
  * What the runtime needs on the engine, at the first load: the representations and themes a document names by
- * (`MVSRuntimeRegistry`: the surfaces, putty, backbone, the `physical` size theme; the ones the plugin has are the same
- * providers, so no conflict) and its engine behavior (its own themes, label representations, ref resolvers), one lazy
+ * (`runtime-part.ts`; the ones the plugin has are the same providers, so no conflict) and its engine behavior (its own themes, label representations, ref resolvers), one lazy
  * engine part (plugin › Engine › Lazy parts). Without the registry a document's sizes fall back and its surfaces are
  * not drawn.
  */
 async function ensureRuntime(engine: PluginContext, slot: MvsRuntimeSlot) {
-  slot.part ??= lazyEnginePart(engine, async () => ({
-    registry: [MVSRuntimeRegistry],
-    // a host's own composition may list the behavior already: then it is that one
-    behaviors: engine.state.hasBehavior(MolViewSpec) ? [] : [PluginSpec.Behavior(MolViewSpec, { autoAttach: false })],
-  }));
+  slot.part ??= lazyEnginePart(engine, async () => mvsRuntimePart(engine));
   await slot.part.ensure();
 }
 
