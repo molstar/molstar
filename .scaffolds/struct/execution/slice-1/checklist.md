@@ -39,7 +39,7 @@
 - [x] **EXAMPLES** (`c2e482a9b`) (`briefs/examples.md`, fast) `code/examples/` against `@molstar/struct-plugin`; the exported `api/` types deleted
 
 - [x] **MDLINKS** (merged `da6adb288`) (`briefs/mdlinks.md`, fast) MolViewSpec's `[[label]](!cmd)` buttons in the markdown (the author, 2026-11-26)
-- [ ] **SCRUB** (`briefs/scrub.md`, strong) the playback bar: design, `@molstar/ui` component, bound in the stories (the author, 2026-11-26)
+- [x] **SCRUB** (merged `7d61a5757`) (`briefs/scrub.md`, strong) the playback bar: design, `@molstar/ui` component, bound in the stories (the author, 2026-11-26)
 
 <!-- Last: use, measure, finalize -->
 - [x] **NOVICE** over the mocks on the real plugin, its bugs reproduced before they are placed (partial; findings, `fixes.md`)
