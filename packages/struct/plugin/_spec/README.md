@@ -310,6 +310,10 @@ process-wide parts are plugin › Lifetime's.
   `struct.compose.engine-conflict`. Each behavior is kept with the parts that list it. A provider conflict is the
   engine's to find at `init()`: `struct.engine.init-failed`, its message as detail. Why: ignored engine parts cost
   startup, and a behavior nobody listed is one nobody tests.
+- **Refused behaviors**: a part listing the engine's highlight-loci or select-loci behavior fails
+  `struct.compose.engine-refused`, naming the hover scheduler or the selection's reaction. Why: they act on every
+  pointer move and click and draw the marks themselves, beside the plugin's one highlight (plugin › Interaction ›
+  Channels) and its selection (plugin › Selection); the canvas is their mark provider through the bridge instead.
 - **The static built-ins are always on**: the engine's `init()` makes the state, representation, camera and misc
   behaviors and the interactivity and label managers in every composition; a spec cannot remove them.
 - **Lazy parts** (`lazyEnginePart`, `src/extensions/lazy-part.ts`, a module of its own: it goes with the chunk that uses
@@ -795,6 +799,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.compose.duplicate-command`       | error     | The command "{id}" is registered by "{a}" and "{b}"                     | creation: a command id twice, naming both owners (EC-12)                                                                       |
 | `struct.compose.feature-failed`          | error     | "{id}" could not be created: {message}                                  | creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)                                       |
 | `struct.compose.engine-conflict`         | error     | Parts '{a}' and '{b}' set the engine's {what} differently               | creation: two parts list one behavior or config item with other values                                                         |
+| `struct.compose.engine-refused`          | error     | Part '{part}' lists the engine's {what}: {why}                          | creation: a part lists an engine behavior the plugin does itself (the canvas highlight and select)                             |
 | `struct.engine.init-failed`              | error     | The engine could not be created                                         | creation: the engine’s `init()` threw (its message as detail)                                                                  |
 | `struct.engine.error`                    | issue     | The engine reported an error                                            | an engine error log line (its message as detail)                                                                               |
 | `struct.engine.cell-failed`              | issue     | A step of the data failed                                               | an engine cell that failed (its error as detail)                                                                               |
@@ -1084,7 +1089,6 @@ whole).
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `config.settle.timeoutMs`, `frames`, `pollMs`, `frameMs`                 | 30,000; true; 4; 1000 / 60 (plugin › Settle)                                                                                                                                 |
 | `config.views.max`, `defaultId`                                          | 1; `'main'`                                                                                                                                                                  |
-| `config.engine.behaviors`                                                | `'features'`                                                                                                                                                                 |
 | `config.history.limit`                                                   | 10 steps keep their checkpoint                                                                                                                                               |
 | `config.history.maxCheckpointBytes`                                      | 200 MB, estimated retained heap                                                                                                                                              |
 | `config.history.applyBudgetMs`                                           | 500                                                                                                                                                                          |

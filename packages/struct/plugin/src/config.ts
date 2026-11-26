@@ -53,10 +53,6 @@ export interface CoreConfig {
     /** 'main'. */
     defaultId: string;
   };
-  engine: {
-    /** The dynamic behaviors the spec's features list. Alternative: the engine's default behaviors. */
-    behaviors: 'features' | 'engine-defaults';
-  };
   history: {
     /** 10 steps keep their checkpoint; an older step is "Too old to undo" (EC-131). */
     limit: number;
@@ -128,7 +124,6 @@ export function CoreConfigDefaults(): CoreConfig {
   return {
     settle: { timeoutMs: 30_000, frames: true, pollMs: 4, frameMs: 1000 / 60 },
     views: { max: 1, defaultId: 'main' },
-    engine: { behaviors: 'features' },
     history: { limit: 10, maxCheckpointBytes: 200_000_000, applyBudgetMs: 500 },
     preview: { maxAtoms: 500_000 },
     commands: { checkEffects: !isProductionMode },

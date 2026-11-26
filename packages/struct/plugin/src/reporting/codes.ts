@@ -101,6 +101,11 @@ export const EngineCodes = {
     message: "Parts '{a}' and '{b}' set the engine's {what} differently",
     when: 'creation: two parts list one behavior or config item with other values',
   },
+  'struct.compose.engine-refused': {
+    class: 'error',
+    message: "Part '{part}' lists the engine's {what}: {why}",
+    when: 'creation: a part lists an engine behavior the plugin does itself (the canvas highlight and select)',
+  },
   'struct.engine.init-failed': {
     class: 'error',
     message: 'The engine could not be created',

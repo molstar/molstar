@@ -488,7 +488,6 @@ viewer spec), `options.<port>` (ports, per instance).
 | `config.settle.frames` | true | a settled view has drawn what it asked for | false (per call) |
 | `config.views.max` | 1 | the engine has one Canvas3D | more once viewports of one scene are built (v6.x) |
 | `config.views.defaultId` | `'main'` | sessions and commands name it when no view is given | a host's id |
-| `config.engine.behaviors` | the dynamic engine behaviors the spec's features list | ignored engine parts cost startup | the engine's default behaviors |
 | `config.history.limit` | 10 steps (confirmed at GATE 1) | a checkpoint holds the engine's tree; ten bound the memory, and bind first (a 10,000-cell checkpoint retains 0.86 MB) | 1–100 |
 | `config.history.maxCheckpointBytes` | 200 MB in all, counted as retained heap, not JSON (confirmed at GATE 1) | checkpoints of a large scene cost with it; 200 MB is about 230 steps at 10,000 cells | a host's |
 | `config.preview.maxAtoms` | 500,000 | a preview past it costs more than it shows | a host's |
