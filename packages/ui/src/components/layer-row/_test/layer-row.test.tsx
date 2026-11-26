@@ -1,0 +1,123 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { State } from '@molstar/core/reactive';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { flush, render } from '../../../dom/index.js';
+import { showPopovers } from '../../../testing/popovers.js';
+import { type LayerItem, LayerListModel } from '../layer-list-model.js';
+import { LayerList } from '../layer-row.js';
+
+let unshow: () => void;
+beforeAll(() => {
+  unshow = showPopovers();
+});
+afterAll(() => unshow());
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+const initial: LayerItem[] = [
+  { ref: 's/l1', kind: 'color', value: 0xedc948, where: '1CBS A:7', group: 's' },
+  { ref: 's/l2', kind: 'transparency', value: 0.4, where: '1CBS A:9', group: 's' },
+  {
+    ref: 's/l3',
+    kind: 'substance',
+    value: { metalness: 0.1, roughness: 0.5, bumpiness: 0 },
+    where: '1CBS',
+    group: 's',
+  },
+];
+
+function setup() {
+  const items = new State<readonly LayerItem[]>(initial);
+  const calls: unknown[][] = [];
+  const model = new LayerListModel(items, {
+    update: (...a) => calls.push(['update', ...a]),
+    move: (...a) => calls.push(['move', ...a]),
+    remove: (...a) => calls.push(['remove', ...a]),
+    clear: () => calls.push(['clear']),
+  });
+  const box = document.createElement('div');
+  document.body.append(box);
+  render(() => <LayerList model={model} />, box);
+  flush();
+  const rows = () => [...box.querySelectorAll<HTMLElement>('[data-layers] > [data-id]')];
+  return { box, items, calls, rows, model };
+}
+
+describe('LayerList', () => {
+  it('a row per layer: the target as the label, the value in words, a drawn swatch for a color', () => {
+    const { rows } = setup();
+    expect(rows().map((r) => r.dataset.id)).toEqual(['s/l1', 's/l2', 's/l3']);
+    const first = rows()[0];
+    expect(first.textContent).toContain('1CBS A:7');
+    expect(first.textContent).toContain('#edc948');
+    const tile = first.querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!;
+    expect(tile.getAttribute('style')).toMatch(/#edc948/);
+    expect(rows()[1].textContent).toContain('transparency 40 %');
+  });
+
+  it('remove is always a button of the row (not hover-only); Clear all with more than one', () => {
+    const { box, calls, rows } = setup();
+    const remove = rows()[1].querySelector<HTMLButtonElement>('button[aria-label=Remove]')!;
+    expect(remove.hasAttribute('data-row-state')).toBe(false);
+    remove.click();
+    const clear = [...box.querySelectorAll('button')].find((b) => b.textContent === 'Clear all')!;
+    clear.click();
+    expect(calls).toEqual([['remove', 's/l2'], ['clear']]);
+  });
+
+  it('a pick in the swatch’s picker updates the layer; the row follows the new value in place', () => {
+    const { items, calls, rows } = setup();
+    const before = rows()[0];
+    before.querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!.click();
+    flush();
+    const picker = document.querySelector<HTMLElement>('[role=dialog]')!;
+    picker.querySelector<HTMLButtonElement>('[aria-label="229, 72, 77"]')!.click();
+    flush();
+    expect(calls.at(-1)).toEqual(['update', 's/l1', 0xe5484d, undefined]);
+    items.set(items.value.map((i) => (i.ref === 's/l1' ? { ...i, value: 0xe5484d } : i)));
+    flush();
+    expect(rows()[0]).toBe(before);
+    expect(rows()[0].textContent).toContain('#e5484d');
+  });
+
+  it('an amount’s slider updates the layer with the amount; a press to a release is one gesture', async () => {
+    const { calls, rows } = setup();
+    const range = rows()[1].querySelector<HTMLInputElement>('input[type=range]')!;
+    expect(range.value).toBe('40');
+    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    range.value = '70';
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+    flush();
+    window.dispatchEvent(new Event('pointerup'));
+    expect(calls.at(-1)?.slice(0, 3)).toEqual(['update', 's/l2', 0.7]);
+    expect(calls.at(-1)?.[3]).toMatch(/^layer-list:/);
+  });
+
+  it('the grip’s arrows move the layer one place; the first and last cannot leave the list', () => {
+    const { calls, rows } = setup();
+    const grip = (i: number) => rows()[i].querySelector<HTMLElement>('[data-grip]')!;
+    grip(1).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    grip(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    expect(calls).toEqual([['move', 's/l2', 0]]);
+  });
+
+  it('a material has an edit button: its popover holds a slider per part', () => {
+    const { calls, rows } = setup();
+    rows()[2].querySelector<HTMLButtonElement>('button[aria-label="Edit material"]')!.click();
+    flush();
+    const sliders = [...document.querySelectorAll<HTMLInputElement>('[popover] input[type=range]')];
+    expect(sliders.map((s) => s.getAttribute('aria-label'))).toEqual(['Metalness', 'Roughness', 'Bumpiness']);
+    expect(sliders[1].value).toBe('50');
+    expect(calls).toEqual([]);
+  });
+});

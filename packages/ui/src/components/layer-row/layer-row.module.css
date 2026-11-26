@@ -1,0 +1,47 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A layer row's grip: a button in the row's trailing actions (layer-row spec §3), shown as `[data-grip]` is (styles
+   §8.5: on the row's hover or focus), a press and drag moves the row, the arrows move it from the keyboard. */
+.grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--msui-icon-slot);
+  height: var(--msui-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--msui-radius-sm);
+  background: none;
+  color: var(--msui-text-muted);
+  cursor: grab;
+  touch-action: none;
+
+  &:focus-visible {
+    outline: var(--msui-picked-ring);
+    outline-offset: var(--msui-picked-offset);
+  }
+}
+
+/* An amount's slider in a row: a short quiet track (the params form's), the row's text keeping the rest. */
+.amount {
+  display: inline-flex;
+  align-items: center;
+  width: calc(24 * var(--msui-unit));
+  min-width: 0;
+}
+
+.amount > input {
+  width: 100%;
+  margin: 0;
+}
+
+/* The material's popover: a row per part, its slider on the trailing column. */
+.material {
+  display: grid;
+  padding-inline: var(--msui-inner);
+}
