@@ -6,6 +6,13 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { type Changes, changesOf, paramAt, parsePath, valueAt, withValueAt } from './params-paths.js';
+
+/** What disables a row: the path that was disabled (the row's own, an ancestor's, '' the whole form's) and why. */
+export interface DisabledBy {
+  readonly path: string;
+  readonly reason: string;
+}
 
 export interface ParamsFormOptions<P extends PD.Params> {
   /** Called with the new values after each change (apply them, or keep them as a draft). */
@@ -28,6 +35,12 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #folds = new Map<string, State<boolean>>();
   readonly #errors = new State<Readonly<Record<string, string>>>({});
   readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
+  readonly #disabled = new State<Readonly<Record<string, string>>>({});
+  readonly #disabledBy = new Map<string, ReadonlyState<DisabledBy | undefined>>();
+  readonly #pages = new State<readonly string[]>([]);
+  #changes?: ReadonlyState<Changes>;
+  readonly #changed = new Map<string, ReadonlyState<boolean>>();
+  readonly #changedCount = new Map<string, ReadonlyState<number>>();
 
   constructor(
     readonly params: P,
@@ -87,6 +100,120 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
         this.options.onChange?.(next, name as keyof P & string);
       }
     }
+  }
+
+  /**
+   * What differs from the params' defaults (computed once a form reads it, again by each edit): the paths of the params
+   * (`group/name`, a mapped case's `mapped:case/name`) and of every row that holds one.
+   */
+  get changes(): ReadonlyState<Changes> {
+    return (this.#changes ??= derive(this.#values, (v) => changesOf(this.params, v, this.#defaults)));
+  }
+
+  /** Whether the row at a path holds a value that differs from the default, told when that flips. Cached per path. */
+  isChanged(path: string): ReadonlyState<boolean> {
+    let changed = this.#changed.get(path);
+    if (!changed) {
+      changed = derive(this.changes, (c) => c.rows.has(path));
+      this.#changed.set(path, changed);
+    }
+    return changed;
+  }
+
+  /** How many params differ from the default under a path ('' for the whole form), told when it changes. Cached. */
+  changedCount(path = ''): ReadonlyState<number> {
+    let count = this.#changedCount.get(path);
+    if (!count) {
+      const prefix = path ? `${path}/` : '';
+      count = derive(this.changes, (c) => {
+        let n = 0;
+        for (const l of c.leaves) if (l === path || l.startsWith(prefix) || l.startsWith(`${path}:`)) n++;
+        return path ? n : c.leaves.length;
+      });
+      this.#changedCount.set(path, count);
+    }
+    return count;
+  }
+
+  /** The param at a path of the form (a row's `group/name`), undefined when it leads nowhere. */
+  param(path: string): PD.Any | undefined {
+    return paramAt(this.params, parsePath(path));
+  }
+
+  /** The value at a path, told when it changes (by identity). */
+  valueOf(path: string): ReadonlyState<unknown> {
+    const steps = parsePath(path);
+    return derive(this.#values, (v) => valueAt(v, steps));
+  }
+
+  /** Sets the value at a path (a group's: all of it), as an edit (`onChange`, with the top-level field). */
+  setAt(path: string, value: unknown): void {
+    const steps = parsePath(path);
+    if (!steps.length) return;
+    const current = this.#values.value;
+    const param = paramAt(this.params, steps);
+    if (!param || PD.isParamEqual(param, valueAt(current, steps), value)) return;
+    const next = withValueAt(current, steps, value);
+    // A path into a case that is not the current one leads nowhere: nothing is written, nothing reported.
+    if (next === current) return;
+    this.#values.set(next);
+    this.options.onChange?.(next, steps[0].name as keyof P & string);
+  }
+
+  /** Puts the value at a path back to its default (a group's: all of it), as an edit (`onChange`). */
+  useDefault(path: string): void {
+    this.setAt(path, valueAt(this.#defaults, parsePath(path)));
+  }
+
+  /**
+   * The groups open as pages, outermost first (EC-251): past two levels of nesting a group is not folded in place but
+   * opens as a page of the form with a way back. Empty while the form shows its own rows.
+   */
+  get pages(): ReadonlyState<readonly string[]> {
+    return this.#pages.asReadonly;
+  }
+
+  /** Opens the group at a path as a page (on top of the open ones). */
+  openPage(path: string): void {
+    if (this.#pages.value.at(-1) !== path) this.#pages.set([...this.#pages.value, path]);
+  }
+
+  /** Back one page (to the form's rows from the first). */
+  back(): void {
+    if (this.#pages.value.length) this.#pages.set(this.#pages.value.slice(0, -1));
+  }
+
+  /**
+   * Disables the form ('' as the path) or a field or group (its path) for a reason, or enables it again (`undefined`
+   * or empty): the form draws its controls disabled and says the reason, readable by assistive tech. Rows under a
+   * disabled group are disabled with it.
+   */
+  disable(path: string, reason: string | undefined): void {
+    const current = this.#disabled.value;
+    if ((current[path] ?? '') === (reason ?? '')) return;
+    const next = { ...current };
+    if (reason) next[path] = reason;
+    else delete next[path];
+    this.#disabled.set(next);
+  }
+
+  /** What disables the row at a path (its own reason, else the nearest ancestor's, else the form's), told when it changes. */
+  disabledBy(path: string): ReadonlyState<DisabledBy | undefined> {
+    let by = this.#disabledBy.get(path);
+    if (!by) {
+      by = derive(
+        this.#disabled,
+        (d): DisabledBy | undefined => {
+          for (let p = path; ; p = p.slice(0, Math.max(p.lastIndexOf('/'), p.lastIndexOf(':')))) {
+            if (d[p]) return { path: p, reason: d[p] };
+            if (!p) return undefined;
+          }
+        },
+        (a, b) => a?.path === b?.path && a?.reason === b?.reason,
+      );
+      this.#disabledBy.set(path, by);
+    }
+    return by;
   }
 
   /**
