@@ -4,13 +4,14 @@
 only what that allows. Code comments cite its sections (`playback §2`). No app's names: what is stepped or played (a
 story's scenes, a structure's models, a spin) is the app's.
 
-| File                | What                                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------------- |
-| `stepper-model.ts`  | `StepperModel` (interface), `Stepper` (reference), `withoutTitle` (§1, §2)                    |
-| `timeline-model.ts` | `TimelineModel`, `timelineKind`, what a row shows and says, `Timeline`, `Durationless` (§1–2) |
-| `clock.ts`          | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                               |
-| `labels.ts`         | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)     |
-| `playback.tsx`      | `PlaybackDeck`, `StepperRow`, `StepCard`, `TimelineRow`, `MuteButton` (§3)                    |
+| File                | What                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `stepper-model.ts`  | `StepperModel` (interface), `Stepper` (reference), `headingRepeatsTitle`, `withoutTitle` (§1–3) |
+| `timeline-model.ts` | `TimelineModel`, `timelineKind`, what a row shows and says, `Timeline`, `Durationless` (§1–2)   |
+| `clock.ts`          | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                 |
+| `labels.ts`         | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)       |
+| `playback.tsx`      | `PlaybackDeck`, `StepperRow`, `StepCard`, `TimelineRow`, `MuteButton` (§3); `PlaybackBar` (§4)  |
+| `bar-model.ts`      | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)   |
 
 ## 1. Three kinds
 
@@ -53,10 +54,12 @@ story's scenes, a structure's models, a spin) is the app's.
 - **`StepperRow`** (from two steps on): a dot a step up to `MaxDots` (7; `aria-current="step"`, each named by its
   title), past it "i / N", a button that opens the titles' list under the row (a filter from 12; a pick goes there and
   closes it; Esc closes it; the focus comes back to the button). Previous, play, next, then `actions` (a `MuteButton`).
-- **`StepCard`**: the title, the stepper's controls from two steps on, the description without a first heading that only
-  repeats the title (`withoutTitle`), in its own scroll; `bare` inside a surface: in a view's body it pads a block's
-  inset (`--msui-inner`), not a card's, so its text starts on the view's text column and its last button ends where the
-  header's ✕ does (styles §8.3).
+- **`StepCard`**: the title, the stepper's controls from two steps on, the description in its own scroll. A first
+  heading that repeats the title (`headingRepeatsTitle`: trimmed, case and whitespace aside, either a prefix of the
+  other) keeps its place and the title goes (its place kept empty). Why: the heading is the author's words in their own
+  type; one of the two is enough; `bare` inside a surface: in a view's body it pads a block's inset (`--msui-inner`),
+  not a card's, so its text starts on the view's text column and its last button ends where the header's ✕ does (styles
+  §8.3).
 - **`TimelineRow`**: timed and counted: where it is ("0.4 / 2.0 s", "3 / 10"), a range scrubber (`aria-valuetext` "1.2 s
   of 4.0 s", "frame 3 of 10": as people count), previous and next frame (counted), play; shown while it has a length
   (counted: more than one frame). The scrubber offers its value to a frame state that seeks once a frame (dom §3; never
@@ -71,8 +74,42 @@ story's scenes, a structure's models, a spin) is the app's.
 - Play is one button whose name says what a press does (Play, Pause). Buttons are sm ghost, muted over content.
 - Not here: a periodic box, or an app's names for what it plays (its `label`, its `labels`).
 
+## 4. The playback bar
+
+- **One bar for what plays over a canvas** (`PlaybackBar`): a sequence (`PlaybackSequenceModel`: a stepper's moves;
+  `Stepper` is one) and, for steps, the current step's clip (`ClipModel`: duration and time in seconds, playing, loop;
+  seek, play, pause). With `frames` the scrubber goes over the sequence instead (a trajectory). Why one: a story, a
+  trajectory and a particle list's frames are learned once.
+- **The sequence's group leads** (previous, play, next, "3 / 8"), then a hairline and the clip's (loop, scrubber, time,
+  its button), then the host's `actions`. Why: the step buttons never move under the pointer; what comes and goes is at
+  the end.
+- **The clip's button by what a press does** (`clipAction`): Pause while it plays; Replay at the end of one that does
+  not loop (it plays from the start); else Play from where it is. The sequence's play is the stepper's. Two plays, told
+  apart by place and name ("Play", "Play the animation").
+- **Shown** (`playbackBarShown`) with more than one step or a clip's part; the sequence's group from two steps. The
+  clip's part shows with a clip, or `reserve` (another step has one): then disabled with why (`labels.noAnimation`), so
+  the bar keeps its width.
+- **The loop**: a toggle (pressed) where the model has `setLoop`; else a mark while it loops, never a dead toggle.
+- **The scrubber** offers its value to a frame state that seeks once a frame (dom §3), as a timeline row's; the model's
+  `seek` stops what plays (frames: the bar stops the sequence's play first). Its native keys (arrows a `step`, Page a
+  tenth, Home, End). Its tooltip: the step's title (full) or the time and the loop (compact; frames: the frame); its
+  value text says "looping" while it loops.
+- **The position** ("3 / 8") takes the keyboard's focus (its tooltip the step's title) and is a polite live region
+  (`role="status"`) saying "Step 3 of 8: title" (`labels.barPositionSaid`): the title by keyboard and screen reader.
+- **Layouts** (`layout`, a value or a state): `full`; `compact` drops the time and the loop mark (the scrubber's value
+  text says them). In its own container: under 360 px the time goes, under 280 px the position and the mark.
+- **A floating pill** (raised, a hairline, the float shadow; styles §6), buttons a row high (24 px targets), icons the
+  object size; sizes by custom properties (`--msui-playback-width` 448, `--msui-playback-compact-width` 320,
+  `--msui-playback-scrubber-min` 64). It enters with `--msui-enter` (0 under reduced motion: the tokens'); the progress
+  is the scrubber's fill, no motion of its own.
+- **`ReferenceStory`**: steps with optional clips (length, loop, autoplay), for stories, tests and a headless host;
+  ticks through the injected clock only while something plays; a scrub or a clip's play stops the story.
+
 ## Tests
 
 `_test/models.test.ts` (Node, fake timers: stepping, the three kinds, what is said, no timer while paused),
-`without-title.test.ts`, `playback.test.tsx` (jsdom: which rows show, presses and scrubs reach the model, axe). Stories:
-UI › Playback (Stepper, Timeline, Durationless, StepCard, Deck).
+`without-title.test.ts`, `playback.test.tsx` (jsdom: which rows show, presses and scrubs reach the model, axe),
+`bar-model.test.ts` (Node, fake timers: shown, the clip's button by state, steps and clips, no timer while idle),
+`playback-bar.test.tsx` (jsdom: groups in order, presses and scrubs, disabled with why, loop mark or toggle, layouts,
+frames, axe). Stories: UI › Playback (Stepper, Timeline, Durationless, StepCard, Deck); UI › Playback bar (Full,
+Compact, States, Frames, InStage, InStagePhone).

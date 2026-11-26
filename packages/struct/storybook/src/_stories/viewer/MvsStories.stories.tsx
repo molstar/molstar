@@ -8,14 +8,16 @@
 
 // The MolViewSpec example stories (`examples/mvs-stories`) on the real Struct* plugin (the author, 2026-11-25): each
 // story's own `buildStory`, loaded with `data.load-mvs` (origin `host`) and stepped with `snapshot.next` and
-// `snapshot.previous`, the step's markdown beside the canvas. Their structures are read from the URLs the stories name,
-// through the read policy (the hosts in `MvsHosts`): the one place the Storybook reaches the network. Their headless
-// twins are not run in tests (`mvs-stories.test.ts` builds them and checks the locations they read).
+// `snapshot.previous`, the step's markdown beside the canvas, the playback bar in the stage's bottom row. Their
+// structures are read from the URLs the stories name, through the read policy (the hosts in `MvsHosts`): the one place
+// the Storybook reaches the network. Their headless twins are not run in tests (`mvs-stories.test.ts` builds them and
+// checks the locations they read).
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { mock } from '../support/mock-frame.js';
 import { MvsHosts, type MvsStoryId, mvsStoryEntries } from '../support/mvs-stories.js';
 import { RealStage, StepsPanel } from '../support/real-stage.js';
+import { StoryPlaybackBar } from '../support/story-playback.js';
 
 const meta: Meta = { title: 'Viewer/MolViewSpec stories', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -40,6 +42,7 @@ function mvsStory(id: MvsStoryId): Story {
         <RealStage
           hosts={MvsHosts}
           panel={(real) => <StepsPanel real={real} />}
+          chips={(real) => <StoryPlaybackBar real={real} />}
           notes={[
             "check: online (the structures come from the network, through the read policy); the story is built by the example's own `buildStory`.",
             ...entry.gaps,
@@ -65,7 +68,7 @@ export const Kinase = mvsStory('kinase');
 export const Tata = mvsStory('tata');
 /** RCSB PDB Molecule of the Month #1. */
 export const MotM1 = mvsStory('motm1');
-/** A molecular animation (transitions: not played yet). */
+/** A molecular animation: each step's transition plays on show and is scrubbed in the playback bar. */
 export const Animation = mvsStory('animation-example');
 /** Audio playback (no player yet). */
 export const Audio = mvsStory('audio-example');
