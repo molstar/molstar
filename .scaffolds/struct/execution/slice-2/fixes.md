@@ -50,6 +50,16 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   is supposed to mean"). Kind: words. Owner: QA-LAYOUT (added). Done when: the button names the action ("Pick atoms
   in 3D…"), Words' rule (a button names what happens next), the viewer's labels swept.
 
+- **The image export is a wider stand-in card, apart from an Export tab** (the author, 2026-11-26, with Prism's
+  Export: "the screenshot tab is wider than the rest.... i think it should be accessible via the 'export' tab on the
+  left like it is in prism and the export tab should have all the options"). Kind: missing feature (Prism's export;
+  the design's Export). Owner: EXPORT (next after the current batch). Done when: one Export view in the panel's width
+  from the rail (Image & animation with the preview and crop, Camera, Session & state, Upload to the state server,
+  Geometry, Models: Prism's sections, v5's export options), the toolbar's camera and mod+E opening it; tests; looked
+  at in the pane.
+- **`pnpm check:layout`** (the author, 2026-11-26: "add the layout check as pnpm check:layout too"). Owner: the
+  orchestrator at QA-LAYOUT's merge (the root manifest).
+
 ## Fixed
 
 QA-FIDELITY (`710961cd3`):
