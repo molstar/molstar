@@ -96,9 +96,16 @@ export function normalizeValue(kind: StyleLayerKind, value: unknown): unknown {
       if (c === undefined) throw bad('a color');
       return c;
     }
+    case 'wiggle':
+      // v5's per-group wiggle from the uncertainty: `{ uncertainty: scale }`, compiled by its part (`LayerValueEntries`)
+      if ((value as { uncertainty?: unknown })?.uncertainty !== undefined) {
+        const u = (value as { uncertainty: unknown }).uncertainty;
+        if (typeof u !== 'number' || !(u >= 0 && u <= 1)) throw bad('an uncertainty scale from 0 to 1');
+        return { uncertainty: u };
+      }
+    // falls through: an amplitude, as a transparency's
     case 'transparency':
     case 'emissive':
-    case 'wiggle':
       if (typeof value !== 'number' || !(value >= 0 && value <= 1)) throw bad('a number from 0 to 1');
       return value;
     case 'substance': {
@@ -113,6 +120,15 @@ export function normalizeValue(kind: StyleLayerKind, value: unknown): unknown {
       return value;
   }
 }
+
+/**
+ * A value a layer kind compiles into several entries over the target's atoms (the uncertainty wiggle: a band per
+ * uncertainty level), registered by the part that brings it (the look menu's), so the minimal plugin carries none of
+ * it; without it such a layer compiles to nothing.
+ */
+export const LayerValueEntries: {
+  [K in StyleLayerKind]?: (value: unknown, loci: StructureElement.Loci) => readonly object[] | undefined;
+} = {};
 
 /** The engine's layer entry of one stored layer over `bundle`. */
 function entryOf(kind: StyleLayerKind, value: unknown, bundle: StructureElement.Bundle): object {
@@ -176,6 +192,7 @@ export function compileLayers(
   const state = engine.state.data;
   const types = new Map<string, ComponentType>();
   const bundles = new Map<string, StructureElement.Bundle>();
+  const manyOf = new Map<string, readonly object[]>();
   let wrote = false;
   for (const { ref: repr, component } of representationCells(engine, structure)) {
     const cell = state.cells.get(repr);
@@ -201,6 +218,13 @@ export function compileLayers(
         }
         // the bundle is resolved on the structure's root: the same for every representation of it
         const key = `${layer.id}`;
+        const value = layer.value;
+        if (typeof value === 'object' && value !== null && kind !== 'substance') {
+          let many = manyOf.get(key);
+          if (!many) manyOf.set(key, (many = LayerValueEntries[kind]?.(value, lociOf(type, source.root)) ?? []));
+          entries.push(...many);
+          continue;
+        }
         let bundle = bundles.get(key);
         if (!bundle) {
           bundle = StructureElement.Bundle.fromLoci(lociOf(type, source.root));

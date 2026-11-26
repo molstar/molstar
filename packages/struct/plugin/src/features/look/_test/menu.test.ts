@@ -9,6 +9,7 @@ import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearScene,
+  exampleCif,
   load1cbs,
   type SceneTestPlugin,
   sceneFeatures,
@@ -20,6 +21,8 @@ import { LookMenu, presetPreviewOf } from '../menu.js';
 import type { PreviewCanvas } from '../preview.js';
 import { previewPort } from '../preview-port.js';
 import { PresetLooks, thumbnailOf } from '../thumbnails.js';
+import { uncertaintyEntries, uncertaintyRange } from '../wiggle.js';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
 
 // The look's menu (plugin › Presets › Menu): the Preset group's rows with pictures, their hover preview, the mode as
 // the group's shared argument, the quick styles, wiggle and every theme of the engine. The full look (the engine's
@@ -183,7 +186,12 @@ describe('wiggle (v5’s Dynamics, Uncertainty, Clear)', () => {
   const animation = async () =>
     (await p.run<{ animation: { wiggleAmplitude: number; wiggleSpeed: number } }>('look.get')).data!.animation;
 
-  it('Dynamics sets the look’s wiggle; Uncertainty bands the B-factors as wiggle layers; Clear takes both', async () => {
+  const wiggleCells = () =>
+    [...p.engine.state.data.cells.values()].filter(
+      (c) => c.transform.transformer.id === 'ms-plugin.wiggle-structure-representation-3d-from-bundle',
+    );
+
+  it('Dynamics sets the look’s wiggle; Uncertainty a wiggle layer of its levels (v5’s); Clear takes both', async () => {
     const before = tree();
     await p.run('representation.wiggle', { mode: 'dynamics' });
     expect(await animation()).toMatchObject({ wiggleSpeed: 7, wiggleAmplitude: 1 });
@@ -191,22 +199,55 @@ describe('wiggle (v5’s Dynamics, Uncertainty, Clear)', () => {
     await p.run('representation.wiggle', { mode: 'uncertainty' });
     expect(p.models.history.steps.value.length).toBe(steps + 1);
     expect((await animation()).wiggleAmplitude).toBe(0);
-    const layers = wiggleLayers();
-    expect(layers.length).toBe(8);
-    expect(layers.every((l) => typeof l.value === 'number' && l.value > 0 && l.value <= 1)).toBe(true);
-    expect(layers.some((l) => l.matches === 'some')).toBe(true);
-    // compiled into the engine's wiggle cells
-    const cells = [...p.engine.state.data.cells.values()].filter(
-      (c) => c.transform.transformer.id === 'ms-plugin.wiggle-structure-representation-3d-from-bundle',
-    );
+    expect(wiggleLayers()).toMatchObject([{ kind: 'wiggle', value: { uncertainty: 1 }, matches: 'some' }]);
+    // compiled into the engine's wiggle cells: one entry per level, as v5's (at most 256)
+    const cells = wiggleCells();
     expect(cells.length).toBeGreaterThan(0);
+    const entries = (cells[0].transform.params as { layers: { value: number }[] }).layers;
+    expect(entries.length).toBeGreaterThan(8);
+    expect(entries.length).toBeLessThanOrEqual(256);
+    expect(Math.max(...entries.map((e) => e.value))).toBe(1);
     await p.run('representation.wiggle', { mode: 'clear' });
     expect(wiggleLayers()).toEqual([]);
     await p.run('history.undo');
-    expect(wiggleLayers().length).toBe(8);
+    expect(wiggleLayers().length).toBe(1);
     await p.run('history.undo');
     await p.run('history.undo');
     expect(tree()).toBe(before);
+  });
+
+  it('on its target’s structures only: Uncertainty on @A leaves B still', async () => {
+    const b = await load1cbs(p.engine, '1cbs-b');
+    await p.run('representation.add-layer', { target: `@${b.structure}`, kind: 'wiggle', value: 0.5 });
+    const bLayers = () => p.models.looks.layers(b.structure).value;
+    const kept = bLayers();
+    await p.run('representation.wiggle', { mode: 'uncertainty', target: `@${one.structure}` });
+    expect(wiggleLayers()).toMatchObject([{ value: { uncertainty: 1 } }]);
+    expect(bLayers()).toEqual(kept);
+    await p.run('representation.wiggle', { mode: 'clear', target: `@${one.structure}` });
+    expect(bLayers()).toEqual(kept);
+  });
+
+  it('a coarse (IHM) structure wiggles by its spheres’ RMSF, normalised on its own', async () => {
+    // the fixture's spheres give no RMSF ('.'): each its own here, so the levels have something to spread
+    const lines = exampleCif('ihm-coarse-8zzh.cif').split('\n');
+    const at = lines.indexOf('_ihm_sphere_obj_site.rmsf');
+    for (let i = at + 2; i < lines.length && /^\d/.test(lines[i]); i++) {
+      const f = lines[i].split(' ');
+      if (f.length === 11 && f[9] === '.')
+        lines[i] = [...f.slice(0, 9), String((Number(f[0]) % 9) + 0.5), f[10]].join(' ');
+    }
+    const ihm = await load1cbs(p.engine, '8zzh', lines.join('\n'));
+    const data = p.models.scene.structureData(ihm.structure)!;
+    const range = uncertaintyRange(data);
+    expect(range.max).toBeGreaterThan(range.min);
+    const loci = StructureElement.Loci.all(data);
+    const entries = uncertaintyEntries({ uncertainty: 0.5 }, loci)! as { value: number }[];
+    expect(entries.length).toBeGreaterThan(1);
+    expect(Math.max(...entries.map((e) => e.value))).toBe(0.5);
+    expect(Math.min(...entries.map((e) => e.value))).toBe(0);
+    await p.run('representation.wiggle', { mode: 'uncertainty', target: `@${ihm.structure}` });
+    expect(p.models.looks.layers(ihm.structure).value).toMatchObject([{ kind: 'wiggle', matches: 'some' }]);
   });
 
   it('a wiggle layer is a style layer kind: a value from 0 to 1', async () => {
@@ -215,6 +256,9 @@ describe('wiggle (v5’s Dynamics, Uncertainty, Clear)', () => {
     ).rejects.toMatchObject({ code: 'struct.layer.bad-value' });
     await p.run('representation.add-layer', { target: 'ligand', kind: 'wiggle', value: 0.5 });
     expect(wiggleLayers()).toMatchObject([{ kind: 'wiggle', value: 0.5 }]);
+    await expect(
+      p.run('representation.add-layer', { target: 'ligand', kind: 'wiggle', value: { uncertainty: 3 } }),
+    ).rejects.toMatchObject({ code: 'struct.layer.bad-value' });
   });
 });
 

@@ -25,7 +25,9 @@ import { type PresetApplyMode, structuresFor } from './apply.js';
 import type { PresetInfo } from './presets-model.js';
 import { type ThemeLegend, themeLegends } from './legends.js';
 import { type PresetPreview, PresetPreviewModel, shownComponents } from './preview.js';
+import { LayerValueEntries } from './layers.js';
 import { failed, QuickStyles, styleCommands } from './styles.js';
+import { uncertaintyEntries } from './wiggle.js';
 import { type PaintedLook, type PaintedPart, PresetLooks, thumbnailOf } from './thumbnails.js';
 
 export type { ThemeLegend } from './legends.js';
@@ -218,6 +220,8 @@ export const LookMenu: StructFeature = {
   commands: (ctx) => styleCommands(ctx),
   init(ctx) {
     const parts = Previews.get(ctx.config)!;
+    // the uncertainty wiggle's levels (v5's), compiled by the layers: a pure function, the same for every plugin
+    LayerValueEntries.wiggle = uncertaintyEntries;
     const lazy = ctx.generated.register(lookRows(ctx, parts.preview));
     const offs = [
       ctx.models.presets.saved.listen(() => lazy.stale()),

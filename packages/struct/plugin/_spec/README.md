@@ -2399,11 +2399,14 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   `default` (lit; the engine's occlusion, shadow and outline: v5's Default), `illustrative` (light ignored, outline and
   occlusion on with v5's params unless on already, shadow off: v5's Illustrative), `stylized` (lit, outline and
   occlusion). Each is the look's `ignoreLight` (`look.set`) and the canvas's effects (`canvas.set`) in one group.
-- **Wiggle** (`representation.wiggle { target?, mode, scale? }`, one step; v5's Procedural Animation): `dynamics` sets
-  the look's animation (speed 7, amplitude 1, frequency 0.2) and removes wiggle layers; `uncertainty` sets the
-  amplitudes to 0 and adds 8 wiggle layers over B-factor bands of the structures' range (queries, so they re-resolve; v5
-  used 256 element buckets), each its band's middle × `scale`; `clear` sets the amplitudes to 0 and removes the wiggle
-  layers. A structure whose atoms share one B-factor gets no bands, and the message says so.
+- **Wiggle** (`representation.wiggle { target?, mode, scale? }`, one step; v5's Procedural Animation), on the target's
+  structures only (each its own layer, the old wiggle layers removed from those structures alone): `dynamics` sets the
+  look's animation (speed 7, amplitude 1, frequency 0.2) and removes the wiggle layers; `uncertainty` sets the
+  amplitudes to 0 and adds a wiggle layer `{ uncertainty: scale }` per structure, compiled as v5's
+  (`features/look/wiggle.ts`): an atom's B-factor, a coarse sphere's RMSF, normalised on the structure's own range, in
+  256 levels, an entry per level over the target's atoms (the compile's `LayerValueEntries`, registered by the look
+  menu: without it such a layer compiles to nothing); `clear` sets the amplitudes to 0 and removes the wiggle layers. A
+  structure with no spread gets none, and the message says so.
 - **Every theme** (`look.load-themes`, read): the engine's other color themes registered (plugin › Themes › On demand)
   and the catalog read again (`themes.refresh()`), so a picker lists v5's whole list.
 

@@ -10,7 +10,6 @@
 // every theme the engine has listed in the catalog (`look.load-themes`, v5's list). The default spec's.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { Changed, optional, Unchanged } from '../../models/scene-edit.js';
@@ -23,6 +22,7 @@ import { structuresFor } from './apply.js';
 import { ensureLookNames } from './index.js';
 import type { LookValues } from './look-defaults.js';
 import type { PaintedLook } from './thumbnails.js';
+import { uncertaintyRange } from './wiggle.js';
 
 export type QuickStyleId = 'default' | 'illustrative' | 'stylized';
 export type WiggleMode = 'dynamics' | 'uncertainty' | 'clear';
@@ -31,7 +31,7 @@ declare module '../../commands/table.js' {
   interface StructCommandTable {
     /** A quick style: the look's lighting and the canvas's outline, occlusion and shadow, one undo step. */
     'structure.apply-style': Cmd<{ style: QuickStyleId }>;
-    /** v5's wiggle: Dynamics, Uncertainty (B-factor bands as wiggle layers), Clear; one undo step. */
+    /** v5's wiggle: Dynamics, Uncertainty (an uncertainty wiggle layer per structure), Clear; one undo step. */
     'representation.wiggle': Cmd<{ target?: TargetInput; mode: WiggleMode; scale?: number }>;
     /** Every color theme the engine has, registered and listed in the catalog (v5's list). */
     'look.load-themes': Cmd<Record<never, never>, { themes: number }>;
@@ -113,30 +113,6 @@ export const QuickStyles: readonly QuickStyle[] = [
   },
 ];
 
-/** Wiggle bands over the B-factor range (v5 used 256 buckets of elements; layers are queries, so a few bands). */
-const WiggleBands = 8;
-
-/** The B-factor range of the structures' atoms; none when every value is the same (no uncertainty to show). */
-function bRange(structures: readonly Structure[]): { min: number; max: number } | undefined {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const s of structures) {
-    for (const unit of s.units) {
-      const B = unit.model.atomicConformation.B_iso_or_equiv;
-      for (let i = 0, n = unit.elements.length; i < n; i++) {
-        const v = B.value(unit.elements[i]);
-        if (v < min) min = v;
-        if (v > max) max = v;
-      }
-    }
-  }
-  return Number.isFinite(min) && max > min ? { min, max } : undefined;
-}
-
-/** A band's query: the atoms whose B-factor is in [lo, hi) (the last band's hi included). */
-const bandQuery = (lo: number, hi: number, last: boolean) =>
-  `(sel.atom.atoms :atom-test (and (>= (atom.B_iso_or_equiv) ${lo}) (${last ? '<=' : '<'} (atom.B_iso_or_equiv) ${hi})))`;
-
 export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
   const look = () => ctx.models.canvas.look().value;
 
@@ -205,10 +181,13 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
         args.mode === 'dynamics'
           ? { ...animation, wiggleSpeed: 7, wiggleAmplitude: 1, wiggleFrequency: 0.2 }
           : { ...animation, wiggleAmplitude: 0, tumbleAmplitude: 0 };
-      const range =
-        args.mode === 'uncertainty'
-          ? bRange(structures.map((s) => ctx.models.scene.structureData(s)!).filter((s) => !!s))
-          : undefined;
+      // v5's: each structure on its own range; one with none (every value the same) gets no wiggle
+      const flat = structures.filter((s) => {
+        const data = ctx.models.scene.structureData(s);
+        if (!data) return true;
+        const r = uncertaintyRange(data.root);
+        return !(r.max > r.min);
+      });
       const label = { dynamics: 'Wiggle: Dynamics', uncertainty: 'Wiggle: Uncertainty', clear: 'Wiggle cleared' }[
         args.mode
       ];
@@ -220,27 +199,24 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
           for (const s of structures)
             for (const l of ctx.models.looks.layers(s).value)
               if (l.kind === 'wiggle') check(await scope.run('representation.remove-layer', { ref: l.ref }));
-          if (!range) return;
-          const scale = args.scale ?? 1;
-          const step = (range.max - range.min) / WiggleBands;
-          for (let i = 0; i < WiggleBands; i++) {
-            const lo = range.min + i * step;
-            const hi = i === WiggleBands - 1 ? range.max : lo + step;
-            const value = Math.min(1, ((i + 0.5) / WiggleBands) * scale);
-            check(
-              await scope.run('representation.add-layer', {
-                target: bandQuery(lo, hi, i === WiggleBands - 1),
-                kind: 'wiggle',
-                value,
-              }),
-            );
+          if (args.mode !== 'uncertainty') return;
+          const value = { uncertainty: args.scale ?? 1 };
+          // each structure its own part: its own layer, never another structure's
+          for (const s of structures) {
+            if (flat.includes(s)) continue;
+            const target = args.target === undefined || isNode(args.target, s) ? `@${s}` : args.target;
+            check(await scope.run('representation.add-layer', { target, kind: 'wiggle', value }));
+            if (target === args.target) break;
           }
         },
         undefined,
         { signal: options.signal ?? signal },
       );
       failed(r);
-      const note = args.mode === 'uncertainty' && !range ? ': every atom has the same B-factor, no bands' : '';
+      const note =
+        args.mode === 'uncertainty' && flat.length
+          ? `: no uncertainty in ${flat.length} structure${flat.length === 1 ? '' : 's'}`
+          : '';
       return { ...Changed(`${label}${note}`), label };
     },
   };
@@ -263,6 +239,9 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
 
   return [applyStyle, wiggle, loadThemes];
 }
+
+/** Whether a target names this structure's node. */
+const isNode = (target: TargetInput, structure: Ref) => target === `@${structure}`;
 
 /** The look's values a `look.get` read. */
 function lookNow(r: { ok: boolean; value?: unknown; message?: string }): LookValues {
