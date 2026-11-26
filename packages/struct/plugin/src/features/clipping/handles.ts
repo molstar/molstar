@@ -70,20 +70,29 @@ export function applyToCut(from: CutObject, handle: Handle, frame: DragFrame, dx
 }
 
 /** A drag's release as `clipping.update`'s params: what changed of position, rotation and scale (a cone's angle its scale). */
-export function dragParams(
-  from: CutObject,
-  next: CutObject,
-): { position?: number[]; rotation?: { axis: number[]; angle: number }; scale?: number[] } {
-  const out: { position?: number[]; rotation?: { axis: number[]; angle: number }; scale?: number[] } = {};
+export function dragParams(from: CutObject, next: CutObject): DragParams {
+  const out: DragParams = {};
   if (!Vec3.exactEquals(from.position, next.position)) out.position = Array.from(next.position);
   if (from.rotation.angle !== next.rotation.angle || !Vec3.exactEquals(from.rotation.axis, next.rotation.axis))
     out.rotation = { axis: Array.from(next.rotation.axis), angle: next.rotation.angle };
-  if (!Vec3.exactEquals(from.scale, next.scale)) out.scale = Array.from(next.scale);
+  // a cone's size is its angle (`clipping.update` reads a cone's `angle`, never its scale)
+  if (!Vec3.exactEquals(from.scale, next.scale)) {
+    if (next.type === 'infiniteCone') out.angle = coneAngle(next.scale);
+    else out.scale = Array.from(next.scale);
+  }
   return out;
 }
 
+/** What a release changes: position, rotation, scale; a cone's angle. */
+export interface DragParams {
+  position?: number[];
+  rotation?: { axis: number[]; angle: number };
+  scale?: number[];
+  angle?: number;
+}
+
 /** A drag's release, committed by the cut's tag (its number may shift); false: not taken (the controller cancels). */
-export type ClipCommit = (ref: string, params: ReturnType<typeof dragParams>) => Promise<boolean>;
+export type ClipCommit = (ref: string, params: DragParams) => Promise<boolean>;
 
 interface Target {
   readonly ref: string;
@@ -205,6 +214,7 @@ export class ClipHandles {
   #controller: GizmoController<CutObject> | undefined;
   #binding: ClipBinding | undefined;
   #canvas: Canvas3D | undefined;
+  #unsubscribe: (() => void) | undefined;
 
   constructor(
     private readonly engine: PluginContext,
@@ -212,7 +222,15 @@ export class ClipHandles {
     private readonly bounds: (cut: Cut) => Sphere3D | undefined,
     private readonly commit: ClipCommit,
     private readonly fadeNormal: ReadonlyState<boolean>,
+    /** Told when a drag starts and ends (Escape cancels a drag first). */
+    private readonly onDragging: (dragging: boolean) => void = () => {},
   ) {}
+
+  /** The drag in progress undone (Escape during a drag: the tool stays on). */
+  cancel() {
+    this.#controller?.cancel();
+    this.onDragging(false);
+  }
 
   /** Whether the handles are drawn (a cut active and a canvas). */
   get shown() {
@@ -228,6 +246,8 @@ export class ClipHandles {
       this.#canvas = canvas;
       this.#binding = new ClipBinding(this.engine, this.commit);
       this.#controller = new GizmoController(canvas, this.#binding, { fadeSlides: this.fadeNormal.value });
+      const sub = this.#controller.dragging.subscribe((key) => this.onDragging(key !== undefined));
+      this.#unsubscribe = () => sub.unsubscribe();
     }
     this.#controller.setFadeSlides(this.fadeNormal.value);
     this.#publish(active);
@@ -247,6 +267,9 @@ export class ClipHandles {
   }
 
   hide() {
+    this.#unsubscribe?.();
+    this.#unsubscribe = undefined;
+    this.onDragging(false);
     this.#controller?.dispose();
     this.#binding?.dispose();
     this.#controller = undefined;
@@ -266,5 +289,7 @@ export const ClipTool: StructTool<{ ref?: string }> = {
   hint: () => 'Drag a handle to move, turn or size the cut',
   start: ({ ref }) => ({ command: 'clipping.handles', args: { ref } }),
   pick: () => undefined,
+  // Escape during a drag cancels the drag only (the tool ends on a second)
+  escape: (_args, models) => (models.clipping.dragging.value ? { command: 'clipping.cancel-drag' } : undefined),
   end: () => ({ command: 'clipping.handles', args: {} }),
 };

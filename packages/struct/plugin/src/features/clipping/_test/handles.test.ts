@@ -138,25 +138,96 @@ describe('the clip tool and a release (plugin › Tools › Clipping, Handles)',
     });
   });
 
-  it('a drag’s release is one `clipping.update` of the cut by its tag: one step, one undo back', async () => {
+  const objectOf = () =>
+    RepresentationClip.get(p.engine.state.data.cells.get(one.cartoon)!.transform.params)!.objects[0];
+
+  it('a drag through the binding (begin, previews, release) is one step: the feature’s commit, one undo back', async () => {
     const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'cube' } })).data!
       .ref;
-    const object = RepresentationClip.get(p.engine.state.data.cells.get(one.cartoon)!.transform.params)!.objects[0];
-    const binding = new ClipBinding(
-      p.engine,
-      async (r, params) => (await p.plugin.commands.run('clipping.update', { ref: r, params })).ok,
-    );
+    const object = objectOf();
+    // the handles' binding with the feature's own commit (what the controller calls on release)
+    const binding = new ClipBinding(p.engine, p.models.clipping.commit);
     const steps = p.models.history.steps.value.length;
     binding.begin(ref, object);
-    const next = applyToCut(object, { kind: 'move' }, frame, 20, 0);
+    let next = object;
+    for (const dx of [4, 12, 20]) {
+      next = binding.apply(object, { kind: 'move' }, frame, dx, 0);
+      await binding.preview(ref, object, next);
+    }
+    // previews are outside the state: no step yet
+    expect(p.models.history.steps.value.length).toBe(steps);
     expect(await binding.commit(ref, object, next)).toBe(true);
-    const moved = RepresentationClip.get(p.engine.state.data.cells.get(one.cartoon)!.transform.params)!.objects[0];
-    expect(moved.position[0]).toBeCloseTo(object.position[0] + 10, 6);
-    expect(moved.tag).toBe(ref);
+    expect(objectOf().position[0]).toBeCloseTo(object.position[0] + 10, 6);
+    expect(objectOf().tag).toBe(ref);
     expect(p.models.history.steps.value.length).toBe(steps + 1);
     await p.run('history.undo');
-    const back = RepresentationClip.get(p.engine.state.data.cells.get(one.cartoon)!.transform.params)!.objects[0];
-    expect(back.position[0]).toBeCloseTo(object.position[0], 6);
+    expect(objectOf().position[0]).toBeCloseTo(object.position[0], 6);
     binding.dispose();
+  });
+
+  it('a cone’s rim dragged is committed (its angle), never lost as Unchanged', async () => {
+    const ref = (
+      await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'infiniteCone', angle: 30 } })
+    ).data!.ref;
+    const object = objectOf();
+    const binding = new ClipBinding(p.engine, p.models.clipping.commit);
+    binding.begin(ref, object);
+    const next = binding.apply(object, { kind: 'custom', id: ConeAngleHandle }, { ...frame, grab: [20, 0] }, 20, 0);
+    expect(await binding.commit(ref, object, next)).toBe(true);
+    expect((await p.run<readonly { angle?: number }[]>('clipping.list')).data![0].angle).toBeCloseTo(
+      (Math.atan(2 * Math.tan(Math.PI / 6)) * 180) / Math.PI,
+      4,
+    );
+    // a release that changes nothing is not taken (the controller puts the cut back)
+    binding.begin(ref, objectOf());
+    expect(await binding.commit(ref, objectOf(), objectOf())).toBe(false);
+    binding.dispose();
+  });
+
+  it('a change under a drag (another edit, an undo) invalidates it', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'cube' } })).data!
+      .ref;
+    const binding = new ClipBinding(p.engine, p.models.clipping.commit);
+    const told: string[] = [];
+    const sub = binding.invalidated.subscribe((k) => told.push(k));
+    binding.begin(ref, objectOf());
+    binding.changed();
+    expect(told).toEqual([]);
+    await p.run('clipping.update', { ref, params: { invert: true } });
+    binding.changed();
+    expect(told).toEqual([ref]);
+    sub.unsubscribe();
+    binding.dispose();
+  });
+
+  it('the clip tool ends with its cut (an undo); a redo leaves it off; a start that fails leaves no tool', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'cube' } })).data!
+      .ref;
+    await p.run('tool.set', { tool: 'clip', args: { ref } });
+    await p.run('history.undo');
+    await p.settle();
+    expect(p.models.tool.value).toBeUndefined();
+    expect(p.models.clipping.active.value).toBeUndefined();
+    await p.run('history.redo');
+    await p.settle();
+    expect((await p.run<readonly unknown[]>('clipping.list')).data).toHaveLength(1);
+    expect(p.models.tool.value).toBeUndefined();
+    await expect(p.run('tool.set', { tool: 'clip', args: { ref: 'clip-gone' } })).rejects.toMatchObject({
+      code: 'struct.clipping.not-found',
+    });
+    expect(p.models.tool.value).toBeUndefined();
+  });
+
+  it('Escape during a drag cancels the drag only; a second ends the tool', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'cube' } })).data!
+      .ref;
+    await p.run('tool.set', { tool: 'clip', args: { ref } });
+    // a drag on (the handles say so: headless, the model's state)
+    (p.models.clipping.dragging as unknown as { set(v: boolean): void }).set(true);
+    expect((await p.run('tool.escape')).message).toBe('Clip: cancelled');
+    expect(p.models.clipping.dragging.value).toBe(false);
+    expect(p.models.tool.value?.id).toBe('clip');
+    await p.run('tool.escape');
+    expect(p.models.tool.value).toBeUndefined();
   });
 });

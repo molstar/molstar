@@ -47,6 +47,12 @@ export class ClippingModel {
   readonly fadeNormal = new State(false);
   /** The active cut: its handles shown (the clip tool's, `clipping.handles`), by its ref. */
   readonly active = new State<string | undefined>(undefined);
+  /** A handle being dragged (Escape cancels it first). */
+  readonly dragging = new State(false);
+  /** A drag's release, as the handles commit it: one `clipping.update` (set by the feature). */
+  commit: (ref: string, params: object) => Promise<boolean> = async () => false;
+  /** The drag in progress undone (set by the feature: the handles'). */
+  cancelDrag: () => void = () => this.dragging.set(false);
   #revision = 0;
   setFadeNormal(on: boolean) {
     if (this.fadeNormal.value === on) return;
@@ -139,6 +145,8 @@ export function settingsCommand(
     title: 'Set how cuts cut',
     category: 'Clipping',
     effect: 'commit',
+    // a slider's drag (a gesture) is one step
+    coalesce: 'clipping.settings',
     params: () => ClipSettingsParams,
     async run(args) {
       const now = settingsOf(ctx, model);

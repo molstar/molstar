@@ -347,4 +347,42 @@ describe('the area at Prism’s level (plugin › Tools › Clipping)', () => {
     expect(drawings()[0].transform.parent).toBe(second.ref);
     expect((await cuts())[0].drawing).toMatchObject({ wallOpacity: 0.4, extent: 2, edges: false });
   });
+
+  it('settings undo: the variant (options and cut representations), the solid surface, the ghost, each one step back', async () => {
+    await p.run('clipping.add', { target: 'polymer' });
+    const options = () => p.engine.managers.structure.component.state.options;
+    const ghost = () => p.plugin.models.canvas.look().value.clipping.ghost.on;
+    for (const [args, read, before] of [
+      [{ variant: 'instance' }, () => [options().clipObjects.variant, clipOf(one.cartoon).variant], ['pixel', 'pixel']],
+      [{ solidSurface: false }, () => options().solidSurface, true],
+      [{ ghost: true }, ghost, false],
+    ] as const) {
+      expect(read()).toEqual(before);
+      const steps = p.plugin.models.history.steps.value.length;
+      await p.run('clipping.settings', args);
+      expect(read()).not.toEqual(before);
+      expect(p.plugin.models.history.steps.value.length).toBe(steps + 1);
+      await p.run('history.undo');
+      expect(read()).toEqual(before);
+    }
+  });
+
+  it('a slider dragged (one gesture) is one step: settings and a drawing coalesce', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer' })).data!.ref;
+    await p.run('clipping.show-cut', { ref, on: true });
+    const steps = p.plugin.models.history.steps.value.length;
+    for (const v of [0.2, 0.3, 0.4]) {
+      await p.plugin.commands.run('clipping.settings', { ghostOpacity: v }, { gesture: 'g1' });
+    }
+    for (const v of [0.2, 0.3, 0.4]) {
+      await p.plugin.commands.run(
+        'clipping.show-cut',
+        { ref, on: true, options: { wallOpacity: v } },
+        { gesture: 'g2' },
+      );
+    }
+    await p.run('clipping.list');
+    await p.run('selection.clear').catch(() => undefined);
+    expect(p.plugin.models.history.steps.value.length).toBe(steps + 2);
+  });
 });

@@ -1500,15 +1500,15 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
   before anything resolves (`invalid`, `field: 'targets'`, `struct.measurement.needs-atoms`).
 - **Tool** (`tool.ts`, `plugin.models.measureTool`: kind, needs, picks): `measurement.start { kind, from? }` (a first
   pick: "Measure from here"; a new start ends the one in progress), `measurement.pick { target }` (exact atoms of one
-  structure, any part: a point at its centroid, as `measurement.add` and v5 measure; a pick that cannot count yet is the
-  tool's status, "1 of 2 picked", never an error), `measurement.cancel`; all `view`, unrecorded, no step. The last pick
-  runs `measurement.add` as the pick runs (a group joined by its signal: inside a group, that group's step; its origin),
-  its own step (an undo removes it); the picks go once it is made, and a failed add fails the pick with its code, the
-  tool keeping the picks before it. A pick of a structure gone is dropped (the tool waits for another). Escape on the
-  canvas scope ends it while it measures (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's
-  ladder). Picks are commands: nothing runs per pointer move. On the canvas it is the `measure` tool (plugin › Tools ›
-  Tool mode): its clicks are its picks. Why commands: a view's own pick (`scene.pick`), a host and a test pick the same
-  way.
+  structure, any part: a point at the centre of its bounding sphere, as `measurement.add` and v5 measure; a pick that
+  cannot count yet is the tool's status, "1 of 2 picked", never an error), `measurement.cancel`; all `view`, unrecorded,
+  no step. The last pick runs `measurement.add` as the pick runs (a group joined by its signal: inside a group, that
+  group's step; its origin), its own step (an undo removes it); the picks go once it is made, and a failed add fails the
+  pick with its code, the tool keeping the picks before it. A pick of a structure gone is dropped (the tool waits for
+  another). Escape on the canvas scope ends it while it measures (`measurement.behavior.tool-keys`; otherwise the key
+  goes on: the viewer's ladder). Picks are commands: nothing runs per pointer move. On the canvas it is the `measure`
+  tool (plugin › Tools › Tool mode): its clicks are its picks. Why commands: a view's own pick (`scene.pick`), a host
+  and a test pick the same way.
 
 ## Tools
 
@@ -1534,17 +1534,18 @@ dispose read `models.tool` as optional, and `measurement` depends on `tools`. Th
 
 - `tool.set { tool?, args? }` turns one on: none named, the last one on (else the first declared), its args the tool's
   last (the M key; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends first
-  (its `end`), then its `start`; a tool no part declares is `struct.tool.unknown` (`data.tools`: those composed).
-  `tool.clear` ends it (nothing on: `changed: false`). `tool.pick { target }` runs its `pick` (no tool on: `blocked`).
-  All `view`, unrecorded, no step; `set` and `pick` declare `queues` (a pick may make what the tool makes: a
-  measurement, its own step). A tool's command runs as the tool's run does (origin, signal: inside a group, the
-  group's); its failure is the run's, with its code, else `struct.tool.failed`.
+  (its `end`), then its `start` (a start that fails leaves no tool on); a tool no part declares is `struct.tool.unknown`
+  (`data.tools`: those composed). `tool.clear` ends it (nothing on: `changed: false`). `tool.pick { target }` runs its
+  `pick` (no tool on: `blocked`). All `view`, unrecorded, no step; `set` and `pick` declare `queues` (a pick may make
+  what the tool makes: a measurement, its own step). A tool's command runs as the tool's run does (origin, signal:
+  inside a group, the group's); its failure is the run's, with its code, else `struct.tool.failed`.
 - **The canvas is the tool's** while it is on (`tools.behavior.canvas`): a canvas click on something runs `tool.pick`
   with its target, whatever the modifiers, and never a double click's (the pointer input counts each click alone); the
   pointer bindings yield every canvas gesture (plugin › Events › Bindings), so a tool's clicks never change the
   selection or the focus (EC-345); a click on nothing does nothing. The target is made at the tool's level
   (`config.interaction.granularity.<granularity>`; the selection's when it names none). Escape on the canvas runs
-  `tool.clear` (the first rung of the viewer's ladder); other surfaces keep their bindings.
+  `tool.escape`: what the tool is doing cancelled first (its `escape`: a drag), else `tool.clear` (the first rung of the
+  viewer's ladder); other surfaces keep their bindings.
 - **The measure tool** (`measure`, the measurement feature's): `tool.set { tool: 'measure', args: { kind } }` (distance
   by default) starts the kind (`measurement.start`); a pick is `measurement.pick`, or after a measurement was made a
   `measurement.start { kind, from }` of the next; picks at `config.interaction.granularity.measure` (element); its modes
@@ -1604,6 +1605,7 @@ engine's own "clip everything" objects are no cuts.
   step never closes a gesture, as a commit would.
 - `.list` (`CutInfo`: ref, its number, label, shape, flip, position, normal, twist, scale, a cone's angle, its
   representations, drawn, the atoms kept); `.remove`, `.clear`.
+- `.settings` and `.show-cut` declare `coalesce`: a slider's drag (a gesture) is one step.
 - `.settings { variant?, solidSurface?, fadeNormal?, ghost?, ghostColor?, ghostOpacity?, ghostEdgeOpacity?, ghostResolution? }`
   answers the settings (`ClipSettings`; nothing new: `changed: false`). The variant (pixel: through, pixel by pixel;
   instance: whole copies left out by their center) is one for the scene: the look's component options and every cut
@@ -1635,10 +1637,13 @@ engine's own "clip everything" objects are no cuts.
   fades toward the viewer only with `fadeNormal`.
 - **The clip tool** (`clip`, plugin › Tools › Tool mode): `tool.set { tool: 'clip', args: { ref } }` makes the cut
   active (`clipping.handles { ref }`, a view: `models.clipping.active`) and shows its handles while it is on; its canvas
-  clicks are its own and do nothing, so a drag's click never focuses nor selects; Esc, Done or another tool hides them.
-  Without a canvas (headless) the tool is on and nothing is drawn; a canvas attached later draws them. A cut removed
-  takes its handles with it. Why a tool: the handles claim the canvas's clicks the way every tool does, and the active
-  tool's chip says so.
+  clicks are its own and do nothing, so a drag's click never focuses nor selects; Esc, Done or another tool hides them;
+  Escape during a drag cancels the drag only (the tool's `escape`: `clipping.cancel-drag`), a second ends the tool. A
+  release that changes nothing (`clipping.update` Unchanged) is not taken: the handles put the cut back; a cone's rim is
+  its `angle`. Without a canvas (headless) the tool is on and nothing is drawn; a canvas attached later draws them. A
+  cut removed (an undo) takes its handles and the clip tool with it (`tool.clear`); a redo leaves the tool off (a tool
+  coming back on its own would claim the canvas unasked). Why a tool: the handles claim the canvas's clicks the way
+  every tool does, and the active tool's chip says so.
 
 ### Superposition
 
