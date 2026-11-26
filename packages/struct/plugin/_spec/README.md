@@ -69,7 +69,8 @@ hover. The settings area of a feature is its id, or its `settingsArea` (the canv
 giving one area fail creation, `struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export`
 (the export's rendering and encoders load with the first image). `volume` and `particles` are the default spec's only
 (their engine parts load from chunks of their own: plugin › Volumes, plugin › Particles). `audio` (plugin › Models ›
-Audio) is the default spec's only, its player a chunk of its own.
+Audio) is the default spec's only, its player a chunk of its own. `snapshots` (the story, its playback and links, plugin
+› Session › Snapshots) is the default spec's only: a minimal host shows no story. Why: the bundle bound (12 kB gzipped).
 
 ### Parts
 

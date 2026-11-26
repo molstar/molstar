@@ -20,7 +20,6 @@ import { Representation } from './features/representation/index.js';
 import { Scene } from './features/scene/index.js';
 import { Security } from './features/security/index.js';
 import { Settings } from './features/settings/index.js';
-import { Snapshots } from './features/snapshots/index.js';
 import { Structure } from './features/structure/index.js';
 import { Session } from './session/index.js';
 import type { StructPluginSpec } from './spec.js';
@@ -42,7 +41,6 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Camera,
       Export,
       Session,
-      Snapshots,
       Look.with({ wrapped: false }),
       DataLoads,
     ],
