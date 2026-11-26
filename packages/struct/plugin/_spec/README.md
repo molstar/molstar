@@ -880,6 +880,9 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.clipping.not-found`              | invalid   | No cut "{ref}"                                                          | a `clipping.*` command of a cut that is not there (the cuts listed in the data)                                                |
 | `struct.clipping.no-representation`      | invalid   | "{ref}" is not a representation that can be cut                         | `clipping.add` with nothing to cut, or a representation that has no clip                                                       |
 | `struct.clipping.no-shape`               | invalid   | No cut shape "{shape}"                                                  | `clipping.add` or `.update` of a shape that is not plane, sphere, cube, cylinder or infiniteCone                               |
+| `struct.clipping.bad-params`             | invalid   | {message}                                                               | a cut's vector not three finite numbers (a size not positive, a direction of length 0), an angle out of range                  |
+| `struct.clipping.full`                   | blocked   | "{ref}" has 16 cuts already: remove one first                           | `clipping.add` or `.apply` on a representation at the engine's 16 clip objects                                                 |
+| `struct.clipping.last-representation`    | blocked   | That is all the cut is on: remove the cut instead                       | `clipping.apply { on: false }` of every representation the cut is on                                                           |
 | `struct.clipping.cannot-keep`            | failed    | Only a cut among the first six keeps atoms whole                        | `clipping.keep-whole` of a cut past the engine's six clipping groups                                                           |
 | `struct.superposition.too-few`           | invalid   | Superposing needs two or more structures                                | a `superposition.*` command with fewer than two structures (or structures with atoms to pair)                                  |
 | `struct.superposition.unusable`          | invalid   | "{label}" cannot be superposed {how}: {why}                             | a structure that cannot contribute to the method (no polymer, not one chain, too few atoms, no mapping, unequal counts)        |
@@ -1499,14 +1502,15 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
   before anything resolves (`invalid`, `field: 'targets'`, `struct.measurement.needs-atoms`).
 - **Tool** (`tool.ts`, `plugin.models.measureTool`: kind, needs, picks): `measurement.start { kind, from? }` (a first
   pick: "Measure from here"; a new start ends the one in progress), `measurement.pick { target }` (exact atoms of one
-  structure; one atom for the geometric kinds, else `struct.measurement.needs-atoms` and the picks kept),
-  `measurement.cancel`; all `view`, unrecorded, no step. The last pick runs `measurement.add` as the pick runs (a group
-  joined by its signal: inside a group, that group's step; its origin), its own step (an undo removes it); the picks go
-  once it is made, and a failed add fails the pick with its code, the tool keeping the picks before it. A pick of a
-  structure gone is dropped (the tool waits for another). Escape on the canvas scope ends it while it measures
-  (`measurement.behavior.tool-keys`; otherwise the key goes on: the viewer's ladder). Picks are commands: nothing runs
-  per pointer move. On the canvas it is the `measure` tool (plugin › Tools › Tool mode): its clicks are its picks. Why
-  commands: a view's own pick (`scene.pick`), a host and a test pick the same way.
+  structure, any part: a point at the centre of its bounding sphere, as `measurement.add` and v5 measure; a pick that
+  cannot count yet is the tool's status, "1 of 2 picked", never an error), `measurement.cancel`; all `view`, unrecorded,
+  no step. The last pick runs `measurement.add` as the pick runs (a group joined by its signal: inside a group, that
+  group's step; its origin), its own step (an undo removes it); the picks go once it is made, and a failed add fails the
+  pick with its code, the tool keeping the picks before it. A pick of a structure gone is dropped (the tool waits for
+  another). Escape on the canvas scope ends it while it measures (`measurement.behavior.tool-keys`; otherwise the key
+  goes on: the viewer's ladder). Picks are commands: nothing runs per pointer move. On the canvas it is the `measure`
+  tool (plugin › Tools › Tool mode): its clicks are its picks. Why commands: a view's own pick (`scene.pick`), a host
+  and a test pick the same way.
 
 ## Tools
 
@@ -1522,32 +1526,37 @@ selector where a ref goes.
 
 A **tool** claims the canvas's clicks while it is on (`src/features/tools/`, the `tools` feature's:
 `plugin.models.tool`, `ActiveTool`: id, title, hint, level, args). A part declares its tools (`StructFeature.tools`,
-`StructTool`: id, title, `hint(args)`, `granularity`, and the commands it runs: `start(args)`, `pick(target, args)`,
-`end(args)`); a lazy extension's are not applied at run time (said, as its labels). Why one feature: one tool at a time
-whoever declares it. Why the default spec's, not the core's: the minimal plugin declares no tool, so it carries none of
-this (the minimal bundle's bound); the pointer input, the bindings and the dispose read `models.tool` as optional, and
-`measurement` depends on `tools`. The `tool.*` runs are a lazy chunk (`tool-runs.ts`, plugin › Commands › Lazy).
+`StructTool`: id, title, `hint(args)`, `status(args)` (what it has so far, live: the active tool's chip), `modes` (an
+arg's values, chosen on the chip: `tool.set` again with that arg), `granularity`, and the commands it runs:
+`start(args)`, `pick(target, args)`, `end(args)`); a lazy extension's are not applied at run time (said, as its labels).
+Why one feature: one tool at a time whoever declares it. Why the default spec's, not the core's: the minimal plugin
+declares no tool, so it carries none of this (the minimal bundle's bound); the pointer input, the bindings and the
+dispose read `models.tool` as optional, and `measurement` depends on `tools`. The `tool.*` runs are a lazy chunk
+(`tool-runs.ts`, plugin › Commands › Lazy).
 
 - `tool.set { tool?, args? }` turns one on: none named, the last one on (else the first declared), its args the tool's
   last (the M key; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends first
-  (its `end`), then its `start`; a tool no part declares is `struct.tool.unknown` (`data.tools`: those composed).
-  `tool.clear` ends it (nothing on: `changed: false`). `tool.pick { target }` runs its `pick` (no tool on: `blocked`).
-  All `view`, unrecorded, no step; `set` and `pick` declare `queues` (a pick may make what the tool makes: a
-  measurement, its own step). A tool's command runs as the tool's run does (origin, signal: inside a group, the
-  group's); its failure is the run's, with its code, else `struct.tool.failed`.
+  (its `end`), then its `start` (a start that fails leaves no tool on); a tool no part declares is `struct.tool.unknown`
+  (`data.tools`: those composed). `tool.clear` ends it (nothing on: `changed: false`). `tool.pick { target }` runs its
+  `pick` (no tool on: `blocked`). All `view`, unrecorded, no step; `set` and `pick` declare `queues` (a pick may make
+  what the tool makes: a measurement, its own step). A tool's command runs as the tool's run does (origin, signal:
+  inside a group, the group's); its failure is the run's, with its code, else `struct.tool.failed`.
 - **The canvas is the tool's** while it is on (`tools.behavior.canvas`): a canvas click on something runs `tool.pick`
   with its target, whatever the modifiers, and never a double click's (the pointer input counts each click alone); the
   pointer bindings yield every canvas gesture (plugin › Events › Bindings), so a tool's clicks never change the
   selection or the focus (EC-345); a click on nothing does nothing. The target is made at the tool's level
   (`config.interaction.granularity.<granularity>`; the selection's when it names none). Escape on the canvas runs
-  `tool.clear` (the first rung of the viewer's ladder); other surfaces keep their bindings.
+  `tool.escape`: what the tool is doing cancelled first (its `escape`: a drag), else `tool.clear` (the first rung of the
+  viewer's ladder); other surfaces keep their bindings.
 - **The measure tool** (`measure`, the measurement feature's): `tool.set { tool: 'measure', args: { kind } }` (distance
   by default) starts the kind (`measurement.start`); a pick is `measurement.pick`, or after a measurement was made a
-  `measurement.start { kind, from }` of the next; picks at `config.interaction.granularity.measure` (element); its end
-  cancels the picks made (`measurement.cancel`); a `measurement.cancel` from elsewhere turns the tool off too.
+  `measurement.start { kind, from }` of the next; picks at `config.interaction.granularity.measure` (element); its modes
+  are its kinds (distance, angle, dihedral, label: the chip's strip and the toolbar's menu, another kind starting
+  again), its picks counting to the kind's need; its end cancels the picks made (`measurement.cancel`); a
+  `measurement.cancel` from elsewhere turns the tool off too.
 - **Origins**: the `tool.*` commands are not `safe`: a link never runs one (a refused run); a person, a host or a script
   (an agent) does. **Disposal**: a tool on ends first (its `end` runs), before the runner stops. Its hint: "Click two
-  atoms for a distance · Escape to end".
+  atoms for a distance"; its `status` the picks so far ("1 of 2 picked").
 
 ### Shapes
 
@@ -1574,16 +1583,69 @@ engine's tree is the record, so a clip set by code or a file lists too. Equal ob
 cut, addressed by its `tag` (`clip-<id>`: the `ref` of every `clipping.*` command; an untagged one is `cut-<n>`). The
 engine's own "clip everything" objects are no cuts.
 
-- `clipping.add { target?, params? }`: placed from the target's bounds (no target: the whole scene) seen from the camera
-  (`config.clipping.placement`); `params`: `shape` (plane, sphere, cube, cylinder, infiniteCone), `invert`, `position`,
-  `direction`, `twist`, `size`, `representations`. The same cut again (within `config.clipping.sameWithin`) returns the
-  existing, `changed: false`.
-- `.update`: a shape change keeps place, direction, twist, size; `representations` is the set the cut is on. `.remove`,
-  `.clear` and `.list` (`CutInfo`).
+- **Shapes**: a plane, a sphere (an ellipsoid: its three sizes the scale's, turned by its rotation; round when placed),
+  a box, a cylinder (elliptic: its diameters the scale's x and z, its height y; round when placed), a cone (round: its
+  half angle alone). Why: the shaders cut so, so a scale set by code or a file cut another volume than was drawn.
+- `clipping.add { target?, node?, everything?, types?, keepWhole?, params? }`: placed from the target's atoms (`node`:
+  the representations under a node, a volume's too; `everything` or no target: every one; `types` narrows them) seen
+  from the camera (`config.clipping.placement`): a sphere or a box around a small target with room, a window toward the
+  viewer into a large one, a plane through the center facing the camera, a cylinder a shaft along the view. The same cut
+  again (within `config.clipping.sameWithin`) returns the existing, `changed: false`. `keepWhole` keeps the target's
+  atoms whole against it (a node or everything: nothing kept, said). A representation at the engine's 16 clip objects is
+  `struct.clipping.full`.
+- `params` (`CutParams`, also `.update`'s, only what is given changes): `shape`, `invert`, `position`, `normal` (turned
+  there by the shortest turn from where the axis points, so the other axes turn little; `direction` its older name),
+  `rotation` (axis and degrees), `twist` (about the axis, after `normal`, measured on the local +X), `scale` (three
+  sizes), `size` (every size at once), `angle` (a cone's, 1–89°), `representations`. Vectors are three finite numbers (a
+  size positive, a direction not of length 0), angles finite: else `struct.clipping.bad-params` with its `field`.
+  Another shape keeps place, direction, twist, the three sizes and the flip; from a plane or a cone it is sized from
+  what it cuts.
+- `.apply { ref, representations, on }`: the cut on or off those representations, one step; never off every one
+  (`struct.clipping.last-representation`: remove it instead). `.update`'s `representations` is the whole set at once.
+- `.representations { target? }` (a read): what a cut can be on, each its ref, type and name ("Cartoon of Polymer"), of
+  the target's structures (none: every one). `.get-settings` (a read) answers the settings: a view refreshing after each
+  step never closes a gesture, as a commit would.
+- `.list` (`CutInfo`: ref, its number, label, shape, flip, position, normal, twist, scale, a cone's angle, its
+  representations, drawn, the atoms kept); `.remove`, `.clear`.
+- `.settings` and `.show-cut` declare `coalesce`: a slider's drag (a gesture) is one step.
+- `.settings { variant?, solidSurface?, fadeNormal?, ghost?, ghostColor?, ghostOpacity?, ghostEdgeOpacity?, ghostResolution? }`
+  answers the settings (`ClipSettings`; nothing new: `changed: false`). The variant (pixel: through, pixel by pixel;
+  instance: whole copies left out by their center) is one for the scene: the look's component options and every cut
+  representation's own clip, which the options leave; a cut written takes it. Why: the engine keeps it per
+  representation, so a per-cut choice would change the other cuts on the same representations. The solid surface is the
+  look's default (a representation with its own keeps it). The ghost (what the cuts remove as a faint tint and its
+  edges) is the canvas look's `clipping.ghost`: its look kept while it is off, with the look's undo and session. The
+  arrow's fade (`fadeNormal`, off: the handles' arrow always drawn) is the area's own state (`models.clipping`): a
+  checkpoint level and the engine's custom state `struct:clipping`, so Undo and a snapshot keep it.
 - `.keep-whole { ref, on, target? }`: the target's atoms are written into the representation's clipping layer with the
   cut's bit (the object's index; the engine has six groups: past them `struct.clipping.cannot-keep`); `.release` clears
   the cut's bit. A removed cut moves the later bits down (`afterRemoval`), so a layer keeps meaning its own cut.
-- `.show-cut` draws the cut as the engine's clip volumes shape under its first representation; it is a `shape` node.
+- `.show-cut { ref, on, options? }` draws the cut as the engine's clip volumes shape (translucent walls and solid edges;
+  `options`: walls, edges, their colors, the walls' opacity, the edges' width, a plane's and a cone's extent 0.25–4×,
+  checked as the shape's params; `CutInfo.drawing`) under its first representation, one drawing a cut (by its tag: drawn
+  again, its options change in place); a `clipping.*` run that takes the cut off that representation draws it again
+  under the next with its options, in the same step (redrawn outside a step, an undo would leave two). It is a `shape`
+  node, never cut.
+
+- **Handles** (`handles.ts`, `handles-geometry.ts`): the active cut's, on the gizmo library
+  (`@molstar/graphics/util/gizmo`): its controller draws, hovers, drags, previews, commits and cancels; the clipping
+  binding makes a cut a pose (position, rotation, scale; a cone's angle its own gesture on its base rim), previews on
+  the live representations outside the state, and commits a release as one `clipping.update` of the cut by its tag with
+  only what the drag changed (`dragParams`): one step, one undo back. What a drag is on changing in the state (an undo,
+  another edit) cancels it. Each handle says what a drag does (move, slide, plane, rotate, roll, turn, scale, faces);
+  the shape's handles at the scene's scale (a box's edges, corners and face knobs; an ellipsoid's sections, tips and
+  octant knobs; a cylinder's rims, side and cap knobs; a cone's base rim), the move and turn handles at 90 CSS pixels,
+  by shape (a plane: its normal's slide, its two rings; a round cylinder and a cone no ring about their axis). The arrow
+  fades toward the viewer only with `fadeNormal`.
+- **The clip tool** (`clip`, plugin › Tools › Tool mode): `tool.set { tool: 'clip', args: { ref } }` makes the cut
+  active (`clipping.handles { ref }`, a view: `models.clipping.active`) and shows its handles while it is on; its canvas
+  clicks are its own and do nothing, so a drag's click never focuses nor selects; Esc, Done or another tool hides them;
+  Escape during a drag cancels the drag only (the tool's `escape`: `clipping.cancel-drag`), a second ends the tool. A
+  release that changes nothing (`clipping.update` Unchanged) is not taken: the handles put the cut back; a cone's rim is
+  its `angle`. Without a canvas (headless) the tool is on and nothing is drawn; a canvas attached later draws them. A
+  cut removed (an undo) takes its handles and the clip tool with it (`tool.clear`); a redo leaves the tool off (a tool
+  coming back on its own would claim the canvas unasked). Why a tool: the handles claim the canvas's clicks the way
+  every tool does, and the active tool's chip says so.
 
 ### Superposition
 

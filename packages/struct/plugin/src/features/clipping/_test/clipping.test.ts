@@ -16,13 +16,14 @@ import {
 } from '../../../models/_test/scene-fixture.js';
 import { Selection } from '../../selection/index.js';
 import { QueryLanguages } from '../../../selection/languages.js';
+import { Tools } from '../../tools/index.js';
 import { Clipping } from '../index.js';
 import type { CutInfo } from '../index.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Clipping] });
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Tools, Clipping] });
 });
 afterAll(() => p.dispose());
 beforeEach(async () => {
@@ -163,9 +164,225 @@ describe('cuts (F-CLIP-1)', () => {
         'clipping.keep-whole': { ref, on: true, target: 'A:10-12' },
         'clipping.release': { ref },
         'clipping.show-cut': { ref, on: true },
+        'clipping.apply': { ref, representations: [one.cartoon], on: true },
+        'clipping.settings': { fadeNormal: true },
+        'clipping.handles': { ref },
       },
       skip,
     });
     expect(findings).toEqual([]);
+  });
+});
+
+describe('the area at Prism’s level (plugin › Tools › Clipping)', () => {
+  const v = (x: ArrayLike<number>) => Array.from(x).map((n) => Math.round(n * 1000) / 1000);
+  const cutObject = () => clipOf(one.cartoon).objects[0];
+
+  it('an ellipsoid and an elliptic cylinder: three sizes; a cone its angle; a plane has none', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'sphere' } })).data!
+      .ref;
+    await p.run('clipping.update', { ref, params: { scale: [10, 20, 30] } });
+    expect(v(cutObject().scale)).toEqual([10, 20, 30]);
+    // another shape keeps the three sizes (a box's edges, a cylinder's diameters and height)
+    await p.run('clipping.update', { ref, params: { shape: 'cylinder' } });
+    expect(v(cutObject().scale)).toEqual([10, 20, 30]);
+    await p.run('clipping.update', { ref, params: { size: 12 } });
+    expect(v(cutObject().scale)).toEqual([12, 20, 12]);
+    await p.run('clipping.update', { ref, params: { shape: 'infiniteCone', angle: 40 } });
+    expect((await cuts())[0].angle).toBeCloseTo(40, 6);
+    await p.run('clipping.update', { ref, params: { shape: 'plane', scale: [5, 5, 5] } });
+    expect(v(cutObject().scale)).toEqual([1, 1, 1]);
+  });
+
+  it('normal turns by the shortest turn, twist after it; rotation sets the whole turn; list reads them back', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'cube' } })).data!
+      .ref;
+    await p.run('clipping.update', { ref, params: { normal: [1, 0, 0], twist: 30 } });
+    let info = (await cuts())[0];
+    expect(v(info.normal)).toEqual([1, 0, 0]);
+    expect(info.twist).toBeCloseTo(30, 4);
+    // a small turn of the axis turns the other axes little (no spin about the axis)
+    await p.run('clipping.update', { ref, params: { normal: [1, 0.05, 0] } });
+    info = (await cuts())[0];
+    expect(Math.abs(info.twist - 30)).toBeLessThan(5);
+    await p.run('clipping.update', { ref, params: { rotation: { axis: [0, 0, 1], angle: 90 } } });
+    expect(v((await cuts())[0].normal)).toEqual([-1, 0, 0]);
+    expect(
+      (await p.run('clipping.update', { ref, params: { rotation: { axis: [0, 0, 1], angle: 90 } } })).changed,
+    ).toBe(false);
+  });
+
+  it('bad vectors, sizes, directions and angles are refused with their field', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer' })).data!.ref;
+    for (const [params, field] of [
+      [{ position: [1, 2] }, 'position'],
+      [{ normal: [0, 0, 0] }, 'normal'],
+      [{ scale: [1, -1, 1] }, 'scale'],
+      [{ twist: Number.NaN }, 'twist'],
+      [{ angle: 95 }, 'angle'],
+      [{ rotation: { axis: [0, 1, 0], angle: Number.POSITIVE_INFINITY } }, 'rotation.angle'],
+    ] as const) {
+      await expect(p.run('clipping.update', { ref, params })).rejects.toMatchObject({
+        code: 'struct.clipping.bad-params',
+        data: { field },
+      });
+    }
+  });
+
+  it('apply: a cut on or off a representation, one step; never off the last', async () => {
+    const second = await p.engine.builders.structure.representation.addRepresentation(one.polymer, {
+      type: 'ball-and-stick',
+    });
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', types: ['cartoon'] })).data!.ref;
+    expect((await cuts())[0].representations).toEqual([one.cartoon]);
+    // what it can be on: each a type and a name
+    const can = (
+      await p.run<readonly { ref: string; type: string; label: string }[]>('clipping.representations', {
+        target: 'polymer',
+      })
+    ).data!;
+    expect(can.map((c) => [c.ref, c.type])).toEqual([
+      [one.cartoon, 'cartoon'],
+      [second.ref, 'ball-and-stick'],
+    ]);
+    expect(can[0].label).toMatch(/ of /);
+    expect((await p.run('clipping.apply', { ref, representations: [second.ref], on: true })).changed).toBe(true);
+    expect((await cuts())[0].representations).toEqual([one.cartoon, second.ref]);
+    expect((await p.run('clipping.apply', { ref, representations: [second.ref], on: true })).changed).toBe(false);
+    await p.run('clipping.apply', { ref, representations: [one.cartoon], on: false });
+    expect((await cuts())[0].representations).toEqual([second.ref]);
+    await expect(p.run('clipping.apply', { ref, representations: [second.ref], on: false })).rejects.toMatchObject({
+      code: 'struct.clipping.last-representation',
+    });
+  });
+
+  it('a representation holds 16 cuts at most: another is refused', async () => {
+    for (let i = 0; i < 16; i++) {
+      await p.run('clipping.add', { target: 'polymer', params: { shape: 'sphere', position: [i * 100, 0, 0] } });
+    }
+    await expect(
+      p.run('clipping.add', { target: 'polymer', params: { shape: 'sphere', position: [-100, 0, 0] } }),
+    ).rejects.toMatchObject({ code: 'struct.clipping.full' });
+  });
+
+  it('add by node, everything, keeping the target whole; a drawing follows its cut off its host', async () => {
+    const byNode = (await p.run<{ ref: string }>('clipping.add', { node: one.polymer, params: { shape: 'sphere' } }))
+      .data!.ref;
+    expect((await cuts()).find((c) => c.ref === byNode)!.representations).toEqual([one.cartoon]);
+    const kept = await p.run<{ ref: string }>('clipping.add', {
+      target: 'A:10-12',
+      keepWhole: true,
+      params: { shape: 'cube' },
+    });
+    expect((await cuts()).find((c) => c.ref === kept.data!.ref)!.kept).toBeGreaterThan(0);
+    await p.run('clipping.clear');
+    const second = await p.engine.builders.structure.representation.addRepresentation(one.polymer, {
+      type: 'ball-and-stick',
+    });
+    const ref = (await p.run<{ ref: string }>('clipping.add', { everything: true })).data!.ref;
+    await p.run('clipping.show-cut', { ref, on: true });
+    const drawingParent = () => {
+      const d = p.engine.state.data.cells.values() as Iterable<{
+        transform: { ref: string; parent: string; tags?: string[] };
+      }>;
+      for (const c of d) if (c.transform.tags?.includes(`clip-volume-${ref}`)) return c.transform.parent;
+      return undefined;
+    };
+    expect(drawingParent()).toBe(one.cartoon);
+    await p.run('clipping.apply', { ref, representations: [one.cartoon], on: false });
+    expect(drawingParent()).toBe(second.ref);
+    expect((await cuts())[0].drawn).toBe(true);
+  });
+
+  it('settings: variant on the options and every cut representation, solid surface, the ghost in the look, the fade undone', async () => {
+    await p.run('clipping.add', { target: 'polymer' });
+    const r = await p.run<{ variant: string }>('clipping.settings', { variant: 'instance', solidSurface: false });
+    expect(r.changed).toBe(true);
+    expect(clipOf(one.cartoon).variant).toBe('instance');
+    expect(p.engine.managers.structure.component.state.options.clipObjects.variant).toBe('instance');
+    expect(p.engine.managers.structure.component.state.options.solidSurface).toBe(false);
+    // a cut written takes the scene's variant
+    await p.run('clipping.add', { target: 'polymer', params: { shape: 'sphere' } });
+    expect(clipOf(one.cartoon).variant).toBe('instance');
+    const same = await p.run('clipping.settings', { variant: 'instance' });
+    expect(same.changed).toBe(false);
+    expect(same.data).toMatchObject({ variant: 'instance', solidSurface: false, ghost: false });
+    await p.run('clipping.settings', { ghost: true, ghostOpacity: 0.3 });
+    expect(p.plugin.models.canvas.look().value.clipping.ghost).toMatchObject({ on: true, params: { alpha: 0.3 } });
+    // the ghost's look kept while it is off
+    await p.run('clipping.settings', { ghost: false });
+    expect((await p.run<{ ghostOpacity: number }>('clipping.get-settings')).data!.ghostOpacity).toBe(0.3);
+    // the ranges are the params' (0.25 to 1)
+    await expect(p.run('clipping.settings', { ghostResolution: 2 })).rejects.toMatchObject({ code: 'invalid' });
+    await p.run('clipping.settings', { fadeNormal: true });
+    expect(p.plugin.models.clipping.fadeNormal.value).toBe(true);
+    await p.run('history.undo');
+    expect(p.plugin.models.clipping.fadeNormal.value).toBe(false);
+    await p.run('clipping.settings', { variant: 'pixel', solidSurface: true });
+  });
+
+  it('drawn in the scene: walls and edges, one drawing a cut, its options changed in place and kept when it moves', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'cube' } })).data!
+      .ref;
+    await p.run('clipping.show-cut', { ref, on: true, options: { wallOpacity: 0.4, edges: false } });
+    const drawings = () =>
+      [...p.engine.state.data.cells.values()].filter((c) => c.transform.tags?.includes(`clip-volume-${ref}`));
+    expect(drawings()).toHaveLength(1);
+    expect((await cuts())[0].drawing).toMatchObject({ walls: true, wallOpacity: 0.4, edges: false });
+    expect((await p.run('clipping.show-cut', { ref, on: true, options: { extent: 2 } })).changed).toBe(true);
+    expect(drawings()).toHaveLength(1);
+    expect((await cuts())[0].drawing).toMatchObject({ wallOpacity: 0.4, extent: 2 });
+    expect((await p.run('clipping.show-cut', { ref, on: true, options: { extent: 2 } })).changed).toBe(false);
+    await expect(p.run('clipping.show-cut', { ref, on: true, options: { extent: 9 } })).rejects.toMatchObject({
+      code: 'struct.clipping.bad-params',
+      data: { field: 'options.extent' },
+    });
+    // moved off its host: drawn again under the next with its options
+    const second = await p.engine.builders.structure.representation.addRepresentation(one.polymer, {
+      type: 'ball-and-stick',
+    });
+    await p.run('clipping.apply', { ref, representations: [second.ref], on: true });
+    await p.run('clipping.apply', { ref, representations: [one.cartoon], on: false });
+    expect(drawings()).toHaveLength(1);
+    expect(drawings()[0].transform.parent).toBe(second.ref);
+    expect((await cuts())[0].drawing).toMatchObject({ wallOpacity: 0.4, extent: 2, edges: false });
+  });
+
+  it('settings undo: the variant (options and cut representations), the solid surface, the ghost, each one step back', async () => {
+    await p.run('clipping.add', { target: 'polymer' });
+    const options = () => p.engine.managers.structure.component.state.options;
+    const ghost = () => p.plugin.models.canvas.look().value.clipping.ghost.on;
+    for (const [args, read, before] of [
+      [{ variant: 'instance' }, () => [options().clipObjects.variant, clipOf(one.cartoon).variant], ['pixel', 'pixel']],
+      [{ solidSurface: false }, () => options().solidSurface, true],
+      [{ ghost: true }, ghost, false],
+    ] as const) {
+      expect(read()).toEqual(before);
+      const steps = p.plugin.models.history.steps.value.length;
+      await p.run('clipping.settings', args);
+      expect(read()).not.toEqual(before);
+      expect(p.plugin.models.history.steps.value.length).toBe(steps + 1);
+      await p.run('history.undo');
+      expect(read()).toEqual(before);
+    }
+  });
+
+  it('a slider dragged (one gesture) is one step: settings and a drawing coalesce', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer' })).data!.ref;
+    await p.run('clipping.show-cut', { ref, on: true });
+    const steps = p.plugin.models.history.steps.value.length;
+    for (const v of [0.2, 0.3, 0.4]) {
+      await p.plugin.commands.run('clipping.settings', { ghostOpacity: v }, { gesture: 'g1' });
+    }
+    for (const v of [0.2, 0.3, 0.4]) {
+      await p.plugin.commands.run(
+        'clipping.show-cut',
+        { ref, on: true, options: { wallOpacity: v } },
+        { gesture: 'g2' },
+      );
+    }
+    await p.run('clipping.list');
+    await p.run('selection.clear').catch(() => undefined);
+    expect(p.plugin.models.history.steps.value.length).toBe(steps + 2);
   });
 });

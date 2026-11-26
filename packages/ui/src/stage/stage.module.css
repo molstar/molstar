@@ -238,3 +238,23 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.hintTitle {
+  font-weight: var(--msui-weight-strong);
+}
+
+.hintStatus {
+  color: var(--msui-text-muted);
+}
+
+/* The Escape key named, as a key cap: it ends the tool as Done does. */
+.hintKey {
+  flex: none;
+  padding: 0 var(--msui-space-1);
+  border-radius: var(--msui-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--msui-line);
+  color: var(--msui-text-muted);
+  font-family: inherit;
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-sm);
+}

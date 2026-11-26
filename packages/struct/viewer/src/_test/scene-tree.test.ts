@@ -177,9 +177,21 @@ describe('the scene tree', () => {
       'modify:union',
       'modify:subtract',
       'modify:intersect',
+      'clip',
       'rename',
       'remove',
     ]);
+    // Clip this…: a plane through what the component draws, active, shown in Selection's Clipping
+    await m.clipThis(comp.id!);
+    await tick();
+    expect(ran.filter((r) => ['clipping.add', 'tool.set', 'view.show-section'].includes(r.id))).toEqual([
+      { id: 'clipping.add', args: { node: comp.id } },
+      { id: 'tool.set', args: { tool: 'clip', args: { ref: expect.stringMatching(/^clip-/) } } },
+      { id: 'view.show-section', args: { view: 'core.tab.selection', section: 'clipping' } },
+    ]);
+    expect(plugin.models.tool.value?.id).toBe('clip');
+    await plugin.api.tool.clear();
+    await plugin.api.clipping.clear();
     m.menu(comp)
       .find((i) => i.id === 'rename')!
       .run();

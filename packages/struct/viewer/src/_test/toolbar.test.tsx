@@ -72,6 +72,8 @@ describe('the pill, minimal', () => {
     // toggles keep their check; a button with a menu is a submenu of its rows
     expect(more[0].pressed).toBeDefined();
     expect(more[2].items?.map((r) => r.label)).toEqual(['Expand viewport', 'Fullscreen']);
+    // Measure holds its kinds (CLIPPING's menu), each the tool on in that kind
+    expect(more[1].items?.map((r) => r.label)).toEqual(['Distance', 'Angle', 'Dihedral', 'Label']);
   });
 
   it('Interact and Select are a switch: each sets its mode, one pressed at a time; the level badge beside Select', async () => {

@@ -22,6 +22,9 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { FocusKey, type FocusOffer, hasFocus, SceneFocus } from './scene-focus.js';
+import { GroupIcons, GroupLabels, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
+
+export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 
 /** The groups under a structure, in their order. */
 export type SceneGroup = 'trajectory' | 'entities' | 'sequence' | 'components' | 'other';
@@ -56,66 +59,6 @@ export interface SceneTreeHost {
   run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
   /** The first children of a long list shown before Show all (default 8, EC-35). */
   readonly showAllAfter?: number;
-}
-
-const Sections: readonly (readonly [SceneSection, string, readonly SceneNodeKind[]])[] = [
-  ['volumes', 'Volumes', ['volume']],
-  ['particles', 'Particles', ['particles']],
-  ['shapes', 'Shapes', ['shape']],
-  ['measurements', 'Measurements', ['measurement']],
-];
-
-export const GroupLabels: Readonly<Record<SceneGroup, string>> = {
-  trajectory: 'Trajectory',
-  entities: 'Entities',
-  sequence: 'Sequence',
-  components: 'Components',
-  other: 'Other',
-};
-export const SectionLabels: Readonly<Record<SceneSection, string>> = {
-  ...(Object.fromEntries(Sections.map(([s, label]) => [s, label])) as Record<SceneSection, string>),
-  focus: 'Focus',
-};
-
-const GroupIcons: Readonly<Record<string, string>> = {
-  trajectory: 'trajectory',
-  entities: 'list',
-  sequence: 'sequence',
-  components: 'layers',
-  other: 'folder-open',
-  volumes: 'volume',
-  particles: 'hexagon',
-  shapes: 'shapes',
-  measurements: 'ruler',
-  focus: 'focus',
-};
-
-/** A node's kind icon (a representation's by its type, read from its label: the engine names it by its type). */
-export function nodeIcon(n: SceneNode | undefined): string {
-  switch (n?.kind) {
-    case 'structure':
-      return 'structure';
-    case 'representation': {
-      const l = n.label.toLowerCase();
-      if (l.includes('cartoon')) return 'cartoon';
-      if (l.includes('ball')) return 'ball-and-stick';
-      if (l.includes('spacefill')) return 'spacefill';
-      return l.includes('surface') ? 'surface' : 'shapes';
-    }
-    case 'entity':
-      return 'pick-entity';
-    case 'chain':
-      return 'pick-chain';
-    case 'volume':
-    case 'volume-representation':
-      return 'volume';
-    case 'measurement':
-      return 'measure-distance';
-    case 'shape':
-      return 'shapes';
-    default:
-      return 'box';
-  }
 }
 
 /** Rows open until the person closes them: a structure, its Components, each component, a section. */
@@ -619,7 +562,7 @@ export class SceneTreeModel {
       case 'chain':
         return this.#has('focus.set') || this.#has('selection.set');
       case 'volume':
-        return this.#has('volume.remove');
+        return this.#has('volume.remove') || this.#has('clipping.add');
       case 'measurement':
         return this.#has('measurement.remove');
       default:
@@ -641,6 +584,11 @@ export class SceneTreeModel {
       run: run('focus.set', { target: `@${n.id}` }),
     };
     const has = (id: string) => this.#has(id);
+    // Clip this…: a plane through what the row draws, active (its editor open in Selection's Clipping, its handles
+    // shown), the selection left as it is
+    const clip: ContextMenuItem[] = has('clipping.add')
+      ? [{ id: 'clip', label: 'Clip this…', icon: 'scissors', run: () => void this.clipThis(n.id) }]
+      : [];
     const target = this.target(row);
     const select: ContextMenuItem[] =
       target && has('selection.set')
@@ -749,6 +697,7 @@ export class SceneTreeModel {
               ]
             : []),
           ...modify,
+          ...clip,
           { id: 'rename', label: 'Rename', icon: 'pencil', run: () => this.renaming.set(n.id) },
           {
             id: 'remove',
@@ -762,15 +711,19 @@ export class SceneTreeModel {
       case 'representation':
         return [
           ...select,
+          ...clip,
           { id: 'remove', label: 'Remove', icon: 'trash-2', run: run('representation.remove', { ref: n.id }) },
         ];
       case 'entity':
       case 'chain':
         return [...(has('focus.set') ? [focus] : []), ...select];
       case 'volume':
-        return has('volume.remove')
-          ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('volume.remove', { ref: n.id }) }]
-          : [];
+        return [
+          ...clip,
+          ...(has('volume.remove')
+            ? [{ id: 'remove', label: 'Remove', icon: 'trash-2' as const, run: run('volume.remove', { ref: n.id }) }]
+            : []),
+        ];
       case 'measurement':
         return has('measurement.remove')
           ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('measurement.remove', { ref: n.id }) }]
@@ -778,6 +731,15 @@ export class SceneTreeModel {
       default:
         return [];
     }
+  }
+
+  /** Clip this…: a plane through what the node draws, made the active cut and shown in Selection's Clipping. */
+  async clipThis(ref: Ref) {
+    const r = await this.host.run('clipping.add', { node: ref });
+    const cut = r.ok ? (r.value as { ref?: Ref } | undefined)?.ref : undefined;
+    if (!cut) return;
+    await this.host.run('tool.set', { tool: 'clip', args: { ref: cut } });
+    await this.host.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
   }
 
   /** A component's new name (`component.rename`); an empty one keeps the old. */

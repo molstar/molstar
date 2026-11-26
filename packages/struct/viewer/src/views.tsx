@@ -198,6 +198,20 @@ export function DefaultParts(): PlaceContribution[] {
         void (v.plugin.models.tool.value?.id === 'measure'
           ? v.run('tool.clear')
           : v.run('tool.set', { tool: 'measure' })),
+      // its kinds (v5's): the tool on in that kind
+      menu: (v) =>
+        (
+          [
+            ['distance', 'Distance'],
+            ['angle', 'Angle'],
+            ['dihedral', 'Dihedral'],
+            ['label', 'Label'],
+          ] as const
+        ).map(([kind, label]) => ({
+          id: `measure:${kind}`,
+          label,
+          run: () => void v.run('tool.set', { tool: 'measure', args: { kind } }),
+        })),
     },
     {
       place: 'canvas-toolbar',

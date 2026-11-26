@@ -166,6 +166,7 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: `tool.pick` needs its target
   await plugin.api.tool.pick({});
   await plugin.api.tool.clear();
+  await plugin.api.tool.escape();
   void plugin.models.tool.value?.hint;
   await plugin.api.representation.hide({ target: 'selection' });
   // @ts-expect-error: `representation.show` needs its target
@@ -595,6 +596,19 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.api.clipping.keepWhole({ ref: 'clip-a' });
   const cuts = await plugin.api.clipping.list();
   if (cuts.ok) void cuts.value?.[0].representations;
+  await plugin.api.clipping.update({ ref: 'clip-a', params: { normal: [0, 0, 1], twist: 10, scale: [4, 6, 8] } });
+  // @ts-expect-error: `clipping.apply` says on or off
+  await plugin.api.clipping.apply({ ref: 'clip-a', representations: ['r'] });
+  const set = await plugin.api.clipping.settings({ variant: 'instance', ghost: true });
+  if (set.ok) void set.value?.ghostOpacity.toFixed();
+  // @ts-expect-error: the variant is pixel or instance
+  await plugin.api.clipping.settings({ variant: 'voxel' });
+  void plugin.models.clipping.fadeNormal.value;
+  const can = await plugin.api.clipping.representations({ target: 'ligand' });
+  if (can.ok) void can.value?.[0].type.length;
+  await plugin.api.clipping.showCut({ ref: 'clip-a', on: true, options: { wallOpacity: 0.3 } });
+  // @ts-expect-error: a drawing's option is the clip volumes shape's
+  await plugin.api.clipping.showCut({ ref: 'clip-a', on: true, options: { glow: 1 } });
   // @ts-expect-error: `move.start` names its node
   await plugin.api.move.start();
   const handles = plugin.models.move.active.value;

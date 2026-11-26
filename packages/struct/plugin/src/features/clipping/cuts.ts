@@ -70,7 +70,8 @@ export function findCuts(state: State, global: readonly CutObject[] = []): Cut[]
 
 // --- the math ---------------------------------------------------------------------------------------------------
 
-const LocalUp = Vec3.create(0, 1, 0);
+/** A cut's local up (+Y): a plane's normal, a box's and a cylinder's axis. */
+export const LocalUp = Vec3.create(0, 1, 0);
 /** An infinite cone opens along its local -Z. */
 const ConeOpening = Vec3.create(0, 0, -1);
 const Across = Vec3.create(1, 0, 0);
@@ -93,10 +94,10 @@ export function rotationTo(from: Vec3, to: Vec3): Clip.Rotation {
   return { axis: Vec3.normalize(axis, axis), angle: (Math.acos(Math.max(-1, Math.min(1, dot))) * 180) / Math.PI };
 }
 
-const quatOf = (r: Clip.Rotation) =>
+export const quatOf = (r: Clip.Rotation) =>
   Quat.setAxisAngle(Quat(), Vec3.normalize(Vec3(), r.axis), (r.angle * Math.PI) / 180);
 
-function rotationOf(q: Quat): Clip.Rotation {
+export function rotationOf(q: Quat): Clip.Rotation {
   const axis = Vec3();
   const rad = Quat.getAxisAngle(axis, q);
   if (!Number.isFinite(rad) || Vec3.magnitude(axis) < 1e-9) return NoTurn();
@@ -107,6 +108,17 @@ function rotationOf(q: Quat): Clip.Rotation {
 export function rotated(rotation: Clip.Rotation, local: Vec3): Vec3 {
   const m = Mat4.fromRotation(Mat4(), (rotation.angle * Math.PI) / 180, rotation.axis);
   return Vec3.transformDirection(Vec3(), local, m);
+}
+
+/**
+ * The rotation turning a cut's axis from where it points onto `to` by the shortest turn, its other axes along
+ * (plugin › Tools › Clipping: a new direction). Continuous as `to` moves; keeping the twist instead would spin a box
+ * about its axis where the axis passes the local one.
+ */
+export function turnedTo(object: Pick<CutObject, 'type' | 'rotation'>, to: Vec3): Clip.Rotation {
+  const turn = quatOf(rotationTo(rotated(object.rotation, shapeAxis(object.type)), to));
+  const q = Quat.multiply(Quat(), turn, quatOf(object.rotation));
+  return rotationOf(Quat.normalize(q, q));
 }
 
 /** A cut's twist (degrees) about its axis, measured on its local +X. */
@@ -129,6 +141,7 @@ export function twisted(shape: string, axis: Vec3, twist: number): Clip.Rotation
 /** A cone's `scale` for its half angle (degrees), and back (the shader's `size.xy`). */
 export const coneScale = (angle: number) =>
   Vec3.create(2 * Math.cos((angle * Math.PI) / 180), 2 * Math.sin((angle * Math.PI) / 180), 1);
+export const coneAngle = (scale: Vec3) => (Math.atan2(scale[1], scale[0]) * 180) / Math.PI;
 
 function exitDistance(from: Vec3, dir: Vec3, sphere: Sphere3D): number {
   const oc = Vec3.sub(Vec3(), from, sphere.center);

@@ -20,7 +20,7 @@ import {
   setStyle,
 } from '../dom/index.js';
 import { Button } from '../components/button/button.js';
-import { Icon } from '../components/icon/icon.js';
+import { Segmented } from '../components/segmented/segmented.js';
 import { onThemeChange } from '../components/logo/theme-change.js';
 import { classes } from './_generated/stage.module.css.js';
 import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
@@ -262,33 +262,70 @@ export function Stage(props: StageProps) {
   return root;
 }
 
-export interface StageHintProps {
-  /** The hint while there is one ("Click two atoms for a distance · Escape to end"); none: nothing shows. */
-  readonly text: ReadonlyState<string | undefined>;
-  /** The end button's action (the tool's end) and its name. */
-  onEnd(): void;
-  readonly endLabel?: string;
+/** The tool on, as its chip says it (the plugin's active tool). */
+export interface StageTool {
+  /** Its name ("Measure", "Clip"). */
+  readonly title: string;
+  /** What to click ("Click two atoms for a distance"). */
+  readonly hint: string;
+  /** What it has so far ("1 of 2 picked"), live; none: nothing to tell. */
+  readonly status?: ReadonlyState<string | undefined>;
+  /** Its modes (the measure tool's kinds), the one on `value`: chosen on the chip (`onMode`). */
+  readonly modes?: {
+    readonly options: readonly { readonly value: string; readonly label: string }[];
+    readonly value: string;
+  };
+}
+
+export interface ToolChipProps {
+  /** The tool on; none: nothing shows. */
+  readonly tool: ReadonlyState<StageTool | undefined>;
+  /** Done: the tool ends, what it made kept (its `tool.clear`); Escape on the canvas does the same. */
+  onDone(): void;
+  /** Another of its modes chosen (the tool again in that mode). */
+  onMode?(value: string): void;
 }
 
 /**
- * A tool's hint over the canvas (stage §3.3), for a stage's `overlays`: a raised pill at the top centre, its text whole
- * (it wraps), and an end button; a polite live region, so a reader hears it change. Only while `text` has one.
+ * The active tool's chip over the canvas (stage §3.3), for a stage's `overlays`, one for every tool (measure, clip,
+ * move): a raised pill at the top centre, its modes (a strip: the measure tool's kinds), its name, what to click and what it has so far (the text whole: it wraps),
+ * the Escape key named, and Done; a polite live region, so a reader hears it change. Only while a tool is on.
  */
-export function StageHint(props: StageHintProps) {
+export function ToolChip(props: ToolChipProps) {
   return (
-    <Show when={derive(props.text, (t) => t !== undefined)}>
-      {() => (
-        <div class={classes.hint} role="status" aria-live="polite" data-stage-hint="">
-          <span class={classes.hintText}>{derive(props.text, (t) => t ?? '')}</span>
-          <Button
-            variant="ghost"
-            size="xs"
-            icon={<Icon name="x" />}
-            title={props.endLabel ?? 'End (Escape)'}
-            onClick={() => props.onEnd()}
-          />
-        </div>
-      )}
+    <Show when={props.tool}>
+      {(tool) => {
+        return (
+          <div class={classes.hint} data-stage-hint="" data-tool-chip="">
+            {tool.modes ? (
+              <Segmented
+                options={tool.modes.options}
+                value={tool.modes.value}
+                onChange={(v) => props.onMode?.(v)}
+                aria-label={`${tool.title} mode`}
+              />
+            ) : null}
+            {/* only its words are the live region: the strip and Done are controls, never read out on a change */}
+            <span class={classes.hintText} role="status" aria-live="polite">
+              <strong class={classes.hintTitle}>{tool.title}</strong> {tool.hint}
+              {tool.status ? (
+                <Show when={tool.status}>{(s) => <span class={classes.hintStatus}> · {s}</span>}</Show>
+              ) : null}
+            </span>
+            <kbd class={classes.hintKey} title="Escape ends it">
+              Esc
+            </kbd>
+            <Button
+              variant="ghost"
+              size="xs"
+              title={`End ${tool.title.toLowerCase()} (Escape)`}
+              onClick={() => props.onDone()}
+            >
+              Done
+            </Button>
+          </div>
+        );
+      }}
     </Show>
   );
 }
