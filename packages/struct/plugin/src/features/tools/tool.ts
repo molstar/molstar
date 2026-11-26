@@ -6,7 +6,7 @@
 
 // Tools (plugin › Tools › Tool mode): a tool claims the canvas's clicks while it is on. A part declares its tools
 // (`StructFeature.tools`); `tool.set { tool?, args? }` turns one on (the one on before ends first; none named: the last
-// one, with its last args), `tool.clear` ends it, Escape on the canvas runs `tool.clear` (`core.behavior.tool`). While
+// one, with its last args), `tool.clear` ends it, Escape on the canvas runs `tool.clear` (`tools.behavior.canvas`). While
 // one is on, a canvas click runs its `pick` with the click's target, made at its level
 // (`config.interaction.granularity.<granularity>`: the pointer input reads it), every modifier included, never a double
 // click; the pointer bindings yield the canvas to it, so a tool's clicks never change the selection (EC-345). Picks are
@@ -79,7 +79,7 @@ declare module '../../commands/table.js' {
 declare module '../../behaviors/types.js' {
   interface StructBehaviorTable {
     /** While a tool is on: a canvas click runs its pick, Escape on the canvas ends it. */
-    'core.behavior.tool': Record<never, never>;
+    'tools.behavior.canvas': Record<never, never>;
   }
 }
 
@@ -148,11 +148,11 @@ export function toolCommands(model: ToolModel, commands: StructCommandManager): 
 }
 
 /**
- * `core.behavior.tool`: while a tool is on, a canvas click on something runs its pick (the pointer bindings yield the
+ * `tools.behavior.canvas`: while a tool is on, a canvas click on something runs its pick (the pointer bindings yield the
  * canvas, plugin › Events › Bindings) and Escape on the canvas runs `tool.clear`; otherwise both go on.
  */
-export const ToolMode: StructBehavior<BehaviorParams<'core.behavior.tool'>> = {
-  id: 'core.behavior.tool',
+export const ToolMode: StructBehavior<BehaviorParams<'tools.behavior.canvas'>> = {
+  id: 'tools.behavior.canvas',
   label: 'Tools claim the canvas',
   description: 'While a tool is on, a click on the canvas is its pick and Escape ends it',
   params: {},

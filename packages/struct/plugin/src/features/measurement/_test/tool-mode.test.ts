@@ -14,8 +14,9 @@ import type { StructCommand } from '../../../commands/types.js';
 import type { StructFeature } from '../../../spec.js';
 import { fakeFont } from '../../../selection/_test/font.js';
 import { atomLoci, click, type PointerTestPlugin, pointerTestPlugin } from '../../hover/_test/pointer-fixture.js';
-import type { StructTool } from '../../core/tool.js';
+import type { StructTool } from '../../tools/tool.js';
 import { Measurement } from '../index.js';
+import { Tools } from '../../tools/index.js';
 
 // A host's tool beside the measure tool: its picks are its own command's; a pick of a residue 1 throws.
 const picked: unknown[] = [];
@@ -59,7 +60,7 @@ const HostTools: StructFeature = {
 let p: PointerTestPlugin;
 beforeAll(async () => {
   fakeFont();
-  p = await pointerTestPlugin({ features: [Measurement, HostTools] });
+  p = await pointerTestPlugin({ features: [Tools, Measurement, HostTools] });
 });
 afterAll(async () => {
   await p.dispose();
@@ -209,7 +210,7 @@ describe('tool mode', () => {
 
 describe('a tool on when the plugin goes', () => {
   it('its end runs', async () => {
-    const q = await pointerTestPlugin({ features: [Measurement, HostTools] });
+    const q = await pointerTestPlugin({ features: [Tools, Measurement, HostTools] });
     await q.run('tool.set', { tool: 'host-marker' });
     ended.length = 0;
     await q.dispose();

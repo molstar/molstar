@@ -59,7 +59,7 @@ together.
 | `StructCodeCatalog`, `codedError`, `isCodedError`, `StructCode`, `StructIssue`, …                                                                                                                                                                    | the codes, errors and the log's entries                                                                                       | `reporting/*`                                               | V, T |
 | `ScenePick`, `ScenePickArgs`, `SavedView`                                                                                                                                                                                                            | what `scene.pick` takes and answers; a named view (`camera.save-view`, `models.savedViews`)                                   | `features/scene/pick.ts`, `features/camera/model.ts`        | T    |
 | `SceneNodeParams`, `sceneDisplayLabels`                                                                                                                                                                                                              | what `scene.read-node` answers; a view's labels of siblings ("1CBS (2)")                                                      | `features/scene/read-node.ts`, `models/scene-labels.ts`     | T, V |
-| `StructTool`, `ActiveTool`, `ToolRun`, `ToolLevel`                                                                                                                                                                                                   | a tool a part declares (`StructFeature.tools`), the one on (`models.tool`), what it runs, its picks' level                    | `features/core/tool.ts`                                     | T    |
+| `StructTool`, `ActiveTool`, `ToolRun`, `ToolLevel`                                                                                                                                                                                                   | a tool a part declares (`StructFeature.tools`), the one on (`models.tool`), what it runs, its picks' level                    | `features/tools/tool.ts`                                    | T    |
 | `LookParams`, `LookValues`                                                                                                                                                                                                                           | the look's params and values (`look.set`; drawn by the one form: Scene's Component options)                                   | `features/look/look-defaults.ts`                            | V, T |
 | `Target`, `TargetInput`, `ResolvedTarget`, `TargetReader`, `LabelProvider`, `StructEvents`, the models' types                                                                                                                                        | targets, labels, events, the areas' models (as exported)                                                                      | `selection/*`, `events/*`, `models/*`                       | T    |
 | **`/default`**                                                                                                                                                                                                                                       |                                                                                                                               |                                                             |      |
@@ -114,25 +114,24 @@ section names its own models as they land.
 
 `core` is always first and never removed (a spec without it, or `overrides.core: null`, fails
 `struct.compose.core-missing`): the plugin makes the context, the commands, the history and the log, and its commands
-are `history.undo`, `history.redo`, `history.go` and the tools' `tool.set`, `tool.clear`, `tool.pick` (plugin › Tools ›
-Tool mode). `DefaultStructPluginSpec()` and `MinimalStructPluginSpec()` list the built-ins as they land (each area adds
-its feature at its merge); each its own module, `spec-default.ts` and `spec-minimal.ts`, beside `spec.ts` (the types and
-helpers, no feature); the root exports the minimal one and its features, `@molstar/struct-plugin/default` the default
-one and every feature (plugin › The plugin › Names). Why: a bundle of the minimal spec never reaches the optional
-features and the code their lazy chunks share. `security` (the read policy's seam over the assets port, the link guard,
-`models.hostsPrompt`) and `settings` (`models.settings`, the stores, `settings.*` and `storage.*`) follow `core` in both
-specs: the read policy and the preferences are always there. A built-in's `assets(ctx)` gives a read seam, made before
-the engine (`StructAssetsContext`: the config, and the log and run scope bound once the runner exists); the seams
-compose in the spec's order over the host's `readSeam`. A built-in's context lists the composed built-ins (`composed`):
-the settings areas are their `settings` params, and every composed part's label lines (`labels`) and tools (`tools`),
-and the pointer input's one hover registration (`input.registerHover`). `hover` (plugin › Interaction) is in the default
-spec only: the minimal one has no hover. The settings area of a feature is its id, or its `settingsArea` (the canvas
-feature's are `device`); two features giving one area fail creation, `struct.compose.duplicate-settings-area`. Both
-specs list `camera`, `canvas` and `export` (the export's rendering and encoders load with the first image). `volume` and
-`particles` are the default spec's only (their engine parts load from chunks of their own: plugin › Volumes, plugin ›
-Particles). `audio` (plugin › Models › Audio) is the default spec's only, its player a chunk of its own. `snapshots`
-(the story, its playback and links, plugin › Session › Snapshots) is the default spec's only: a minimal host shows no
-story. Why: the bundle bound (12 kB gzipped).
+are `history.undo`, `history.redo`, `history.go`. `DefaultStructPluginSpec()` and `MinimalStructPluginSpec()` list the
+built-ins as they land (each area adds its feature at its merge); each its own module, `spec-default.ts` and
+`spec-minimal.ts`, beside `spec.ts` (the types and helpers, no feature); the root exports the minimal one and its
+features, `@molstar/struct-plugin/default` the default one and every feature (plugin › The plugin › Names). Why: a
+bundle of the minimal spec never reaches the optional features and the code their lazy chunks share. `security` (the
+read policy's seam over the assets port, the link guard, `models.hostsPrompt`) and `settings` (`models.settings`, the
+stores, `settings.*` and `storage.*`) follow `core` in both specs: the read policy and the preferences are always there.
+A built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
+run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
+context lists the composed built-ins (`composed`): the settings areas are their `settings` params, and every composed
+part's label lines (`labels`) and tools (`tools`), and the pointer input's one hover registration
+(`input.registerHover`). `hover` (plugin › Interaction) is in the default spec only: the minimal one has no hover. The
+settings area of a feature is its id, or its `settingsArea` (the canvas feature's are `device`); two features giving one
+area fail creation, `struct.compose.duplicate-settings-area`. Both specs list `camera`, `canvas` and `export` (the
+export's rendering and encoders load with the first image). `volume` and `particles` are the default spec's only (their
+engine parts load from chunks of their own: plugin › Volumes, plugin › Particles). `audio` (plugin › Models › Audio) is
+the default spec's only, its player a chunk of its own. `snapshots` (the story, its playback and links, plugin › Session
+› Snapshots) is the default spec's only: a minimal host shows no story. Why: the bundle bound (12 kB gzipped).
 
 ### Parts
 
@@ -267,7 +266,7 @@ behaving differently.
 | `scene.behavior.properties-on-load`         | event `loaded`: each structure the load made; an undo or a redo is no load, a replay (`history.restoring`) is skipped                                 | `structure.compute-properties` (a commit)                                                                                                                                                  | `properties`: none                                       | off |
 | `camera.behavior.frame-on-load`             | event `loaded` that made something and did not set the camera itself (a session, a MolViewSpec file that keeps its own)                               | `camera.frame` (everything)                                                                                                                                                                | `when`: `first-load` (into an empty scene), `every-load` | on  |
 | `core.behavior.pointer-bindings`            | gesture `*`: every surface, before its event                                                                                                          | the table's command for the gesture (plugin › Events › Bindings)                                                                                                                           | `table` (matrix)                                         | on  |
-| `core.behavior.tool`                        | gesture `canvas.click`, key `canvas`, while a tool is on                                                                                              | `tool.pick` with the click's target; Escape: `tool.clear` (plugin › Tools › Tool mode)                                                                                                     | none                                                     | on  |
+| `tools.behavior.canvas`                     | gesture `canvas.click`, key `canvas`, while a tool is on                                                                                              | `tool.pick` with the click's target; Escape: `tool.clear` (plugin › Tools › Tool mode)                                                                                                     | none                                                     | on  |
 | `core.behavior.keys` (the `keys` feature's) | key `*`: every scope, after a nearer key behavior                                                                                                     | the keymap's command for the key in the nearest scope (plugin › Keys)                                                                                                                      | `table`: none (the commands' own keys)                   | on  |
 | `sequence.behavior.follow`                  | event `loaded`: its first structure; state `focus`: the focused structure; skipped while a SeqViewSpec is shown and in a replay (`history.restoring`) | `sequence.show` (view)                                                                                                                                                                     | `focus`: on, `load`: on                                  | on  |
 | `snapshots.behavior.click-links`            | gesture `canvas.click-link`: a plain click in the Interact mode                                                                                       | `snapshot.follow-link`: its `snapshotKey`'s step, else its link commands (each run as `link`)                                                                                              | none                                                     | on  |
@@ -1440,11 +1439,13 @@ selector where a ref goes.
 
 ### Tool mode
 
-A **tool** claims the canvas's clicks while it is on (`src/features/core/tool.ts`, the core's: `plugin.models.tool`,
-`ActiveTool`: id, title, hint, level, args). A part declares its tools (`StructFeature.tools`, `StructTool`: id, title,
-`hint(args)`, `granularity`, and the commands it runs: `start(args)`, `pick(target, args)`, `end(args)`); a lazy
-extension's are not applied at run time (said, as its labels). Why the core's: one tool at a time whoever declares it,
-and the pointer bindings, which are the core's, yield to it.
+A **tool** claims the canvas's clicks while it is on (`src/features/tools/`, the `tools` feature's:
+`plugin.models.tool`, `ActiveTool`: id, title, hint, level, args). A part declares its tools (`StructFeature.tools`,
+`StructTool`: id, title, `hint(args)`, `granularity`, and the commands it runs: `start(args)`, `pick(target, args)`,
+`end(args)`); a lazy extension's are not applied at run time (said, as its labels). Why one feature: one tool at a time
+whoever declares it. Why the default spec's, not the core's: the minimal plugin declares no tool, so it carries none of
+this (the minimal bundle's bound); the pointer input, the bindings and the dispose read `models.tool` as optional, and
+`measurement` depends on `tools`. The `tool.*` runs are a lazy chunk (`tool-runs.ts`, plugin › Commands › Lazy).
 
 - `tool.set { tool?, args? }` turns one on: none named, the last one on (else the first declared), its args the tool's
   last (the M key; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends first
@@ -1453,8 +1454,8 @@ and the pointer bindings, which are the core's, yield to it.
   All `view`, unrecorded, no step; `set` and `pick` declare `queues` (a pick may make what the tool makes: a
   measurement, its own step). A tool's command runs as the tool's run does (origin, signal: inside a group, the
   group's); its failure is the run's, with its code, else `struct.tool.failed`.
-- **The canvas is the tool's** while it is on (`core.behavior.tool`): a canvas click on something runs `tool.pick` with
-  its target, whatever the modifiers, and never a double click's (the pointer input counts each click alone); the
+- **The canvas is the tool's** while it is on (`tools.behavior.canvas`): a canvas click on something runs `tool.pick`
+  with its target, whatever the modifiers, and never a double click's (the pointer input counts each click alone); the
   pointer bindings yield every canvas gesture (plugin › Events › Bindings), so a tool's clicks never change the
   selection or the focus (EC-345); a click on nothing does nothing. The target is made at the tool's level
   (`config.interaction.granularity.<granularity>`; the selection's when it names none). Escape on the canvas runs
@@ -2391,11 +2392,13 @@ creation; `look.get` reads them.
   the layer is made and kept as its expression; the live selection ("Color [selection] [red]", the Selection panel's and
   bar's sentence): each structure holds its own part, never another's (its address when it reads back, else its atoms as
   that structure's expression; EC-274 colors), one layer per structure, one step; an empty selection is
-  `struct.selection.empty`. A structure's layers are kept in order on its cell (`struct:layers:` tag): undo, a
+  `struct.selection.empty`. The conversion is the selection model's (`layerTarget`), so the minimal plugin, which has no
+  selection, never carries it. A structure's layers are kept in order on its cell (`struct:layers:` tag): undo, a
   checkpoint and a session restore them with the tree. `types` (v5's "representations") keeps a layer to representations
   of those types (sorted, once each; none or empty: every type), part of its place. `looks.layers(structure)` lists them
   with their ref (`<structure>/looks/<id>`) and whether the target matches anything (EC-313: one that matches nothing
-  stays, marked) and where it is (`where`: its atoms as an address of a few ranges, else their count; read when asked).
+  stays, marked) and where it is (`where`: its atoms as an address of a few ranges, else their count; read when asked;
+  the address is the selection model's `addressOf`: without the selection, the count).
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,

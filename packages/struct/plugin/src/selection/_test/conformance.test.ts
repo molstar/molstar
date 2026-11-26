@@ -10,6 +10,7 @@ import { checkConformance } from '../../commands/conformance.js';
 import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import { Focus } from '../../features/focus/index.js';
 import { Measurement } from '../../features/measurement/index.js';
+import { Tools } from '../../features/tools/index.js';
 import { Selection } from '../../features/selection/index.js';
 import { QueryLanguages } from '../languages.js';
 import { fakeFont } from './font.js';
@@ -21,7 +22,7 @@ let p: SceneTestPlugin;
 beforeAll(async () => {
   // a font that draws nothing: measurement labels in Node
   fakeFont();
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Measurement] });
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Tools, Measurement] });
   await load1cbs(p.engine);
 });
 afterAll(async () => {

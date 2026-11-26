@@ -18,6 +18,7 @@ import { fakeFont } from './font.js';
 import { componentTarget } from '../../features/component/index.js';
 import { Focus } from '../../features/focus/index.js';
 import { Measurement } from '../../features/measurement/index.js';
+import { Tools } from '../../features/tools/index.js';
 import { Selection } from '../../features/selection/index.js';
 import { QueryLanguages } from '../languages.js';
 
@@ -26,7 +27,7 @@ import { QueryLanguages } from '../languages.js';
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Measurement] });
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Tools, Measurement] });
 });
 afterAll(() => p.dispose());
 beforeEach(async () => {

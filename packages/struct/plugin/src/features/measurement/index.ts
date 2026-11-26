@@ -374,7 +374,7 @@ const Tools = new WeakMap<object, MeasureToolModel>();
 export const Measurement: StructFeature = {
   id: 'measurement',
   title: 'Measurements',
-  depends: ['selection'],
+  depends: ['selection', 'tools'],
   models(ctx) {
     const tool = new MeasureToolModel();
     Tools.set(ctx.config, tool);

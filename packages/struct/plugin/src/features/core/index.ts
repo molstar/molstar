@@ -8,15 +8,14 @@
 // stands for (the context, the commands, the history, the log); its commands are undo, redo and the move to a step,
 // refused with their reason and code (`when`) while there is nothing to move (plugin › History). Its behaviors:
 // `core.behavior.keep-light` (off) keeps the scene for the next visit after each step; `core.behavior.pointer-bindings`
-// runs a gesture's command (plugin › Events › Bindings); `core.behavior.tool` gives the canvas to the tool on (plugin ›
-// Tools › Tool mode). The keys are the `keys` feature's (plugin › Keys).
+// runs a gesture's command (plugin › Events › Bindings). The keys are the `keys` feature's (plugin › Keys), the tools
+// the `tools` feature's (plugin › Tools › Tool mode).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import type { HistoryModel, HistoryRefusal, UndoResult } from '@molstar/ui/history/history-model';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import { PointerBindings } from '../../events/bindings.js';
-import { ToolModel, ToolMode, toolCommands } from './tool.js';
 import type { Checkpoint } from '../../commands/checkpoint.js';
 import type { StructCommand, StructCommandReturn } from '../../commands/types.js';
 import { codedError, type StructCode } from '../../reporting/errors.js';
@@ -132,24 +131,10 @@ export const KeepLight: StructBehavior<BehaviorParams<'core.behavior.keep-light'
   },
 };
 
-const Tools = new WeakMap<object, ToolModel>();
-
-/**
- * Always: context, commands, history, log (the areas add the settings, the session, the target reader), and the tools
- * the parts declare (plugin › Tools › Tool mode).
- */
+/** Always: context, commands, history, log (the areas add the settings, the session, the target reader). */
 export const Core: StructFeature = {
   id: 'core',
   title: 'Core',
-  models(ctx) {
-    const tools = new ToolModel(ctx.tools);
-    Tools.set(ctx.config, tools);
-    return { tool: tools.state.asReadonly };
-  },
-  commands: (ctx) => [...historyCommands(ctx.models.history), ...toolCommands(Tools.get(ctx.config)!, ctx.commands)],
-  behaviors: [KeepLight, PointerBindings, ToolMode],
-  init(ctx) {
-    // the tool on ends with the plugin (its `end` runs before the runner stops: the plugin's dispose)
-    return () => void Tools.delete(ctx.config);
-  },
+  commands: (ctx) => historyCommands(ctx.models.history),
+  behaviors: [KeepLight, PointerBindings],
 };

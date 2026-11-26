@@ -20,7 +20,7 @@ import { codedError } from '../../reporting/errors.js';
 import { bundleTarget } from '../../selection/pick.js';
 import type { Ref, Target, TargetInput } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
-import type { StructTool } from '../core/tool.js';
+import type { StructTool } from '../tools/tool.js';
 import { isEmptyResolution, notFound } from '../selection/index.js';
 
 /** What `measurement.add` and the tool measure. */

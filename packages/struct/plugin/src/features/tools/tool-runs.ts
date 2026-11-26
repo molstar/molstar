@@ -5,7 +5,7 @@
  */
 
 // The tools' runs (plugin › Tools › Tool mode), a chunk of their own: `tool.set`, `tool.clear`, `tool.pick` are stubs in
-// the core (`tool.ts`), their code loaded with the first run (plugin › Commands › Lazy).
+// the tools feature (`tool.ts`), their code loaded with the first run (plugin › Commands › Lazy).
 
 import type { CommandRuns } from '../../commands/lazy.js';
 import type { StructCommandManager } from '../../commands/table.js';

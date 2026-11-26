@@ -33,7 +33,7 @@ import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import type { PointerHooks } from './events/input.js';
 import type { LabelProvider } from './models/hover-labels.js';
-import type { StructTool } from './features/core/tool.js';
+import type { StructTool } from './features/tools/tool.js';
 import type { ExtensionsPort, StructEngineContext } from './extensions/types.js';
 import type { StubSession } from './extensions/session.js';
 import type { StructPreset } from './features/look/presets.js';
