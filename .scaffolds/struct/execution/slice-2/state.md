@@ -12,12 +12,12 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 1 lane at a time once FOCUS and QA-LAYOUT finish (loop.md).
 
-1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; FOCUS merged; QA-LAYOUT in its fix round; new feature lanes wait. After, one at a time, owners back to back (loop.md › Lanes reuse their owner's context; Related
+1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; FOCUS and QA-LAYOUT merged: the quality pass is done. After, one at a time, owners back to back (loop.md › Lanes reuse their owner's context; Related
    work back to back): EXPORT then SETTINGS (LOOKS); CLIPPING (with the tool chip) then MOVE (SELECTION); SUPERPOSE
    (LAYERS, the Selection panel's picks); SINGLE (SHELL); HIST-LOG (CMDS). Agent ids: SCENE ac83607beb11e1b09, SELECTION a0e6d6200f19f508b,
    LAYERS a2f0d4bf14e637c63, SHELL a7a4418ff128ea5e7, CMDS a917ecb8e6270fc42, LOOKS a880d1bdcdf5708b8.
 2. Then HELP and SNAPSHOTS (with G1-7's
-   `models.session.summary`); EXPORT and SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
+   `models.session.summary`); SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
 3. G1-6: the heavy lane and the perf tier alone at a quiet moment (load under 3), before GATE 2. G1-8: stage B's FIX.
 
 ## In progress

@@ -20,7 +20,7 @@
 - [x] **SELECTION** (`29a4d7813`)
 - [x] **HOVER** (`briefs/hover.md`, strong; the author's look, 2026-11-26) the hover drawn on the canvas; the label's place configurable (v5's bottom right)
 - [x] **LAYERS** (`briefs/layers.md`, fast; the author's look, 2026-11-26) an applied layer's row as one ui pattern: its swatch drawn, its value editable, reorder and remove
-- [ ] **QA-LAYOUT** (`briefs/qa-layout.md`, strong; the quality pass, the author, 2026-11-26) layout rules, a Chrome check over every story, the shared fixes
+- [x] **QA-LAYOUT** (`briefs/qa-layout.md`, strong; the quality pass, the author, 2026-11-26) layout rules, a Chrome check over every story, the shared fixes
 - [x] **QA-FIDELITY** (`briefs/qa-fidelity.md`, strong; the quality pass) v5's actions run with their defaults and URLs; the stories' security; Allow once
 - [x] **FOCUS** (`briefs/focus.md`, fast; the author's word, 2026-11-26) Focus as a Scene group, v5's focus options in the inspector
 - [ ] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings

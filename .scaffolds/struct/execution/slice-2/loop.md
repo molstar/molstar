@@ -99,6 +99,9 @@ pnpm format:check
 pnpm check:workspace
 node packages/ui/_measure/sizes.mjs
 node packages/struct/_measure/sizes.mjs
+# the layout gate (QA-LAYOUT, from 2026-11-26): every Struct* story in Chrome, two widths, both themes, RTL (~7 min);
+# run it alone, not beside the quick lane (they compete for the CPU)
+pnpm check:layout
 # the scaffold's, after `git add .scaffolds packages/struct` on the merged tree
 node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/struct
 node .scaffolds/_method/_checks/defaults-designed.ts --instance .scaffolds/struct

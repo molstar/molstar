@@ -21,15 +21,7 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   feature (Prism's move; v5's transform). Owner: MOVE (after CLIPPING, reusing its gizmo binding). Done when: Prism's
   handles and section, v5's transform params, Reset, Move… in Scene's rows; tests; looked at in the pane.
 
-- **Show as's strip cuts its options** (the author, 2026-11-26: "show as also broken. seems like we need better rules
-  for these in general"). Kind: look (rules). Owner: QA-LAYOUT. Done when: the layout rules in the visual-language
-  spec, a Chrome check over every story at two widths and both themes, its findings fixed in shared patterns.
 
-- **A wrapped strip leaves one option alone and centred; picks reorder by arrows only** (the author, 2026-11-26, at
-  Measure after LAYERS: "this should obviously get drag and drop reorder", "the measure is broken too .. with the
-  'plane' position"). Kind: look (rules). Owner: QA-LAYOUT (added). Done when: a strip's overflow rule with a
-  deliberate shape (an even grid or a select), one reorder pattern (grip, drag, keys) for every reorderable list; the
-  check catches a lone centred segment; tests.
 
 - **An active tool shows nothing** (the orchestrator, 2026-11-26, checking the author's "Measure on the canvas"
   report on a fresh Storybook: `tool.set` ran, nothing on the stage says the canvas now measures, nor how to stop).
@@ -42,9 +34,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   set it. Kind: missing feature. Owner: SINGLE (after the quality pass). Done when: `struct-viewer.js`, every lazy part
   inlined, built with the app, checked in Chrome by a smoke page opening it from a file with no other script request.
 
-- **"Measure on the canvas" says where, not what** (the author, 2026-11-26: "i don't know what 'measure on the canvas'
-  is supposed to mean"). Kind: words. Owner: QA-LAYOUT (added). Done when: the button names the action ("Pick atoms
-  in 3D…"), Words' rule (a button names what happens next), the viewer's labels swept.
 
 - **The image export is a wider stand-in card, apart from an Export tab** (the author, 2026-11-26, with Prism's
   Export: "the screenshot tab is wider than the rest.... i think it should be accessible via the 'export' tab on the
@@ -53,8 +42,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   from the rail (Image & animation with the preview and crop, Camera, Session & state, Upload to the state server,
   Geometry, Models: Prism's sections, v5's export options), the toolbar's camera and mod+E opening it; tests; looked
   at in the pane.
-- **`pnpm check:layout`** (the author, 2026-11-26: "add the layout check as pnpm check:layout too"). Owner: the
-  orchestrator at QA-LAYOUT's merge (the root manifest).
 
 - **Two cross-file flakes** (FOCUS's runs, 2026-11-26): looks "Color by's help" fails in full runs and passes alone;
   seq/viewer theme "unchanged theme keeps the version" failed in two shuffled full runs. Kind: test order (files share
@@ -62,6 +49,22 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   as the same kind. Done when: each file restores what it changes; ten full shuffled runs without either.
 
 ## Fixed
+
+QA-LAYOUT (`f01bc700a`):
+
+- **Show as's strip cuts its options** (the author, 2026-11-26: "show as also broken. seems like we need better rules
+  for these in general"). Kind: look (rules). Owner: QA-LAYOUT. Done when: the layout rules in the visual-language
+  spec, a Chrome check over every story at two widths and both themes, its findings fixed in shared patterns.
+- **A wrapped strip leaves one option alone and centred; picks reorder by arrows only** (the author, 2026-11-26, at
+  Measure after LAYERS: "this should obviously get drag and drop reorder", "the measure is broken too .. with the
+  'plane' position"). Kind: look (rules). Owner: QA-LAYOUT (added). Done when: a strip's overflow rule with a
+  deliberate shape (an even grid or a select), one reorder pattern (grip, drag, keys) for every reorderable list; the
+  check catches a lone centred segment; tests.
+- **"Measure on the canvas" says where, not what** (the author, 2026-11-26: "i don't know what 'measure on the canvas'
+  is supposed to mean"). Kind: words. Owner: QA-LAYOUT (added). Done when: the button names the action ("Pick atoms
+  in 3D…"), Words' rule (a button names what happens next), the viewer's labels swept.
+- **`pnpm check:layout`** (the author, 2026-11-26: "add the layout check as pnpm check:layout too"). Owner: the
+  orchestrator at QA-LAYOUT's merge (the root manifest).
 
 FOCUS (`399ac09e3`):
 
