@@ -1,7 +1,7 @@
 # Checklist: slice-2
 
 <!-- Stage 0: the plan -->
-- [ ] GATE 0: `plan.md` agreed, its five questions answered (the author's words in the tick's commit); the briefs written
+- [x] GATE 0: `plan.md` agreed, its five questions answered (the author's words in the tick's commit); the briefs written
 
 <!-- Stage A: the surface and the shell (waves 1–2) -->
 - [ ] **PUBLIC** (`briefs/public.md`, strong) the root's public surface and its names sheet (G-11); stock formats and presets as values, `loci`; the root-only probe (B9); the origin sweep test (B2); examples on the root only; G-6's answer

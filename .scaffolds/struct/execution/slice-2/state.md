@@ -1,22 +1,21 @@
-# State: slice-2   (updated 2026-11-26, by slice-1's orchestrator)
+# State: slice-2   (updated 2026-11-26, by slice-2's orchestrator)
 
 Branch: `struct-viewer`
 
 ## Where it stands
 
-**Not started.** Slice-1 is closed ([its record](../../records/slice-1/2026-11-26-slice-1.md)); its fold-back is
-applied in `_method/` and the principles. This slice runs from another account or session: start cold from
-[loop.md](loop.md).
+**Gate 0 passed** (the author, 2026-11-26: "As recommended"; plan.md's Re-plan line). Wave 1 running. The base's
+red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 ## Next
 
-1. **Gate 0**: the author answers [plan.md](plan.md)'s five questions; apply them (a Re-plan line, the briefs in
-   `briefs/`), one commit.
-2. Wave 1: PUBLIC, CMDS, FORMS ([checklist.md](checklist.md)), each in a worktree the orchestrator made and installed.
+1. Wave 1's reports: check, review, merge each (PUBLIC first: its root and trim; CMDS then merges `struct-viewer` in).
+2. Wave 2: SHELL, HOME, ENGINE2 (two asks: click slop, streaming over the camera model); briefs to write.
 
 ## In progress
 
-Nothing running. No lane worktree left.
+Started 2026-11-26, each in `.claude/worktrees/<lane>` on `struct/<lane>`:
+- PUBLIC (strong), CMDS (strong), FORMS (fast).
 
 ## Carried from slice-1
 
@@ -34,4 +33,4 @@ Nothing running. No lane worktree left.
 
 ## Blockers and open questions
 
-- Gate 0 (the author's).
+- None.

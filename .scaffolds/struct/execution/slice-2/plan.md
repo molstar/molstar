@@ -91,3 +91,13 @@ measured by subpath entry (G-6); the viewer's own bound is set by SHELL's first 
 ## Re-plan
 
 (Dated lines, with the author's word.)
+- 2026-11-26, Gate 0 (the author: "As recommended"): (1) PUBLIC and CMDS before the views; CMDS builds only the
+  commands two or more views need, the rest land with their view; PUBLIC trims the minimal bundle first (G-12), and
+  no lane lands while its row fails. (2) ENGINE2 in wave 2 with two asks: the click slop from config and volume
+  streaming over the camera model with `unregister` dropping its queue (G-8); the `StateBuilder` retry later, when a
+  view needs it. (3) G-6: the root without the default spec (a public-API change, in PUBLIC): the root exports the
+  types, the minimal spec and `createStructPlugin`; the default spec and its features from a `default` subpath; the
+  minimal measure imports the root; recorded in `breaking-v6-changes.md`. (4) Each mock retired with its view; its
+  design-only parts become acceptance lines in the view lane's brief first. (5) slice-3 beside slice-2 once SHELL and
+  PLACES merged, Model Archive and the command language first, inside the three-lane limit. The base's red checks
+  (fixes.md) are green at `85caf75a2` with `lib/` built; a fresh worktree reads past the unbuilt-`lib/` lines.
