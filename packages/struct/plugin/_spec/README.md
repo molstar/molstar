@@ -1442,7 +1442,9 @@ story step keeps the camera and a component instead).
   `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). The same again changes nothing (F-FOCUS-1). The same
   target with other options refocuses without framing, unless it turns `frame` on: why, the inspector's options change
   the drawing, and the camera stays where the person put it (framing again is `camera.frame`). What is stored is what it
-  selects, never the live selection.
+  selects, never the live selection nor a node's ref: a `@<node>` target is stored as the node's own target (a
+  structure's all, a component's selection; `targets.snapshot`). Why: a rebuild replaces a component's ref, and what
+  reads the focus later (`focus.again`, the `focus` target, a layer's live target) said "No structure or component".
 - `add`: the target joined to what is focused (a union of the two), when it is in the focused structure (v5's
   shift-click); in another structure it is focused alone. Why: the engine's focus is one loci, one structure.
 - The focused structure is the current rule's `focused` (plugin › Scene › Current structures).

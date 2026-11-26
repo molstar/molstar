@@ -329,7 +329,8 @@ export class StructTargetReader implements TargetReader {
   }
 
   /**
-   * The target with its live parts read now (EC-279): the selection's `asTarget()`, the focus's target. What a saved
+   * The target with its live parts read now (EC-279): the selection's `asTarget()`, the focus's target, a node's own
+   * target (a structure's all, a component's). What a saved
    * place (a component, a named selection) stores; never a live reference.
    */
   snapshot(target: Target): Target {
@@ -345,12 +346,22 @@ export class StructTargetReader implements TargetReader {
         if (!t) throw codedError('struct.focus.none', 'Nothing is focused');
         return t.select;
       }
+      // a node: its own target now (a structure's all, a component's selection), never its ref, which a rebuild
+      // replaces (the stale "No structure or component")
+      if ('node' in a) {
+        const t = this.#nodeTarget(a.node);
+        return t === 'structure' ? { all: true } : t.select;
+      }
       if ('combine' in a) return { combine: a.combine, of: a.of.map(fix) };
       if ('around' in a) return { ...a, around: fix(a.around) };
       return a;
     };
     const select = fix(target.select);
     if (select === target.select) return target;
+    if ('node' in target.select && !target.structures) {
+      const structure = this.#options.scene()?.structureOf(target.select.node);
+      return { ...(structure ? { structures: [structure] } : {}), select };
+    }
     // the selection's own structures, unless the target named them
     const isLive = 'selection' in target.select || ('live' in target.select && target.select.live === 'selection');
     const own = isLive ? live.selectionTarget?.().structures : undefined;

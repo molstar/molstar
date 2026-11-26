@@ -21,7 +21,7 @@ import { codedError } from '../../reporting/errors.js';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { currentFollowsSelection, focusFollowsStructures } from '../../selection/reactions.js';
-import type { Ref, Target, TargetInput } from '../../selection/types.js';
+import type { Address, Ref, Target, TargetInput } from '../../selection/types.js';
 import { ensureComponents } from '../component/index.js';
 import { type FocusEntry, focusEntries } from './entries.js';
 import { FocusSurroundings, followSurroundings } from './surroundings.js';
@@ -100,6 +100,9 @@ declare module '../../commands/types.js' {
 
 type FocusArgs = { target: TargetInput } & Partial<FocusOptions> & { radius?: number; add?: boolean };
 
+const hasNode = (a: Address): boolean =>
+  'node' in a || ('combine' in a && a.of.some(hasNode)) || ('around' in a && hasNode(a.around));
+
 /** A structure's focus entries (plugin › Focus › Entries). */
 export interface FocusEntries {
   readonly structure: Ref;
@@ -136,8 +139,13 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
       showInteractions: args.showInteractions ?? true,
       frame: args.frame ?? config.focus.frame,
     };
-    // what is focused is stored, never the live selection (focus again reads what was focused)
-    const stored = live ? targets.snapshot({ structures: [structure], select: target.select }) : target;
+    // what is focused is stored, never the live selection nor a node's ref (focus again, and what reads the focus, read
+    // what was focused: a rebuilt component's ref is gone)
+    const stored = live
+      ? targets.snapshot({ structures: [structure], select: target.select })
+      : hasNode(target.select)
+        ? targets.snapshot(target)
+        : target;
     const now = model().state;
     if (
       now &&
