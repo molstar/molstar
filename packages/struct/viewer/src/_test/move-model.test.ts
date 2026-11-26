@@ -10,11 +10,13 @@
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { MoveSectionModel } from '../views/selection/move-model.js';
 import { SelectionPanelModel } from '../views/selection/selection-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
 let plugin: StructPlugin;
 let model: SelectionPanelModel;
+let move: MoveSectionModel;
 const runs: { id: string; args: object }[] = [];
 const run = (id: string, args: object = {}, options?: { gesture?: string }): Promise<StructResult> => {
   runs.push({ id, args });
@@ -30,7 +32,7 @@ beforeAll(async () => {
   await load1cbs(plugin);
   await load1cbs(plugin);
   model = new SelectionPanelModel({ plugin, run });
-  await model.refresh();
+  move = await model.moveSection();
 });
 afterAll(async () => {
   await model.dispose();
@@ -45,7 +47,7 @@ const close = (a: ArrayLike<number>, b: readonly number[]) => b.forEach((x, i) =
 
 describe('Move (viewer › Selection › Panel, Move)', () => {
   it('the models that can be moved; the one shown the selection’s structure, else the first; a pick shows another', async () => {
-    const m = model.move;
+    const m = move;
     expect(m.models.value.map((x) => x.kind)).toEqual(['structure', 'structure']);
     const [a, b] = m.models.value;
     expect(m.shown.value?.ref).toBe(a.ref);
@@ -57,7 +59,7 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
   });
 
   it('the pose as numbers: a position typed is one `move.set`, the form follows; Reset is one `move.reset`', async () => {
-    const m = model.move;
+    const m = move;
     const ref = m.shown.value!.ref;
     const from = Array.from(m.pose.values.value.position);
     const to = Vec3.create(from[0] + 10, from[1], from[2]);
@@ -80,7 +82,7 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
   });
 
   it('a press on the numbers (a drag) is one step', async () => {
-    const m = model.move;
+    const m = move;
     const from = Array.from(m.pose.values.value.position);
     const steps = plugin.models.history.steps.value.length;
     m.beginGesture();

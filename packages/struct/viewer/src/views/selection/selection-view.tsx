@@ -10,7 +10,7 @@
 // then the action sections in order, each with its form and one Apply on the selection, greyed with the reason; the
 // extensions' sections after. All state is `SelectionPanelModel`'s; this only draws it, and every action is a command.
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
@@ -27,8 +27,8 @@ import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/vi
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { ClippingBody } from './clipping-view.js';
+import type { MoveBody as MoveBodyFn } from './move-view.js';
 import { MeasureBody } from './measure-view.js';
-import { MoveBody } from './move-view.js';
 import {
   LayerColors,
   LayerKinds,
@@ -276,6 +276,17 @@ function ColorSection(props: { model: SelectionPanelModel }) {
   );
 }
 
+/** Move's body, its model and view loaded the first time the section opens (their own chunk). */
+function LazyMove(props: { model: SelectionPanelModel }) {
+  type Loaded = { model: Awaited<ReturnType<SelectionPanelModel['moveSection']>>; Body: typeof MoveBodyFn };
+  const loaded = new State<Loaded | undefined>(undefined);
+  void Promise.all([props.model.moveSection(), import('./move-view.js')]).then(([model, { MoveBody }]) =>
+    loaded.set({ model, Body: MoveBody }),
+  );
+  // made in the region's scope once loaded (an element made after an await has no scope)
+  return <Show when={loaded}>{(l) => <l.Body model={l.model} />}</Show>;
+}
+
 /** The panel's sections in order: each its form and Apply. */
 function Sections(props: { model: SelectionPanelModel }) {
   const { model } = props;
@@ -329,7 +340,7 @@ function Sections(props: { model: SelectionPanelModel }) {
         {() => <ClippingBody model={model.clipping} selected={derive(model.summary, (s) => !s.empty)} />}
       </Section>
       <Section model={model} id="move">
-        {() => <MoveBody model={model.move} />}
+        {() => <LazyMove model={model} />}
       </Section>
       <Section
         model={model}

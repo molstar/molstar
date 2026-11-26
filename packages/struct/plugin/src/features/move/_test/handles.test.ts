@@ -21,8 +21,8 @@ import {
 } from '../../../models/_test/scene-fixture.js';
 import { Shape } from '../../shape/index.js';
 import { Tools } from '../../tools/index.js';
-import { HandleScreenSize, handlesFrame } from '../handles.js';
-import { applyToPlacement, Move, MoveBinding, type MovePlacement } from '../index.js';
+import { applyToPlacement, HandleScreenSize, handlesFrame, MoveBinding } from '../handles.js';
+import { Move, type MovePlacement } from '../index.js';
 import type { Placement } from '../pose.js';
 
 const frame: DragFrame = { right: Vec3.create(1, 0, 0), up: Vec3.create(0, 1, 0), perPixel: 0.5 };

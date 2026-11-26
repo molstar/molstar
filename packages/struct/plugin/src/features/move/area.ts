@@ -7,27 +7,16 @@
 // The move area (plugin › Tools › Move): what can be moved and where it is (`move.list`, `move.pose`), set by a pose or
 // v5's matrix (`move.set`), nudged (`move.nudge`), reset to as loaded (`move.reset`). Every write is the model's own
 // transform command (`structure.transform`, `shape.transform`, `volume.transform`, `particles.transform`, through its
-// decorator), run in a group joined by the run's signal: one step, a drag's gesture coalescing them.
+// decorator), run in a group joined by the run's signal: one step, a drag's gesture coalescing them. The definitions
+// here, the runs a lazy chunk (`area-run.ts`).
 
-import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Grid } from '@molstar/model/model/volume/grid';
-import type { Volume as EngineVolume } from '@molstar/model/model/volume/volume';
-import { Particle, type ParticleList } from '@molstar/model/model/particles/particle-list';
-import type { PluginContext } from '@molstar/plugin/context';
-import { TransformParticleList } from '@molstar/plugin/state/transforms/particles/transform';
-import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
-import { VolumeTransform } from '@molstar/plugin/state/transforms/volume/ops';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
-import { decoratorOf } from '../../models/scene-cells.js';
-import { nodeOf, optional, Unchanged } from '../../models/scene-edit.js';
-import type { Ref, SceneNode, SceneNodeKind } from '../../models/scene-types.js';
-import { codedError } from '../../reporting/errors.js';
+import { optional } from '../../models/scene-edit.js';
+import type { Ref, SceneNodeKind } from '../../models/scene-types.js';
 import type { StructFeatureContext } from '../../spec.js';
-import { drawnSphere } from '../clipping/params.js';
-import { shapeMatrix, shapeProviderOf } from '../shape/index.js';
-import { type MovePose, type Placement, placementPose, readPose, turnOf, withPose } from './pose.js';
+import type { MovePose } from './pose.js';
 
 /** The kinds that can be moved, and the commands that write each one's matrix. */
 export const MoveCommands = {
@@ -81,99 +70,7 @@ declare module '../../commands/table.js' {
   }
 }
 
-const Kinds = Object.keys(MoveCommands) as SceneNodeKind[];
-
-/** A volume streamed for a structure: its structure (it moves with it), else none. */
-export function streamedFor(engine: PluginContext, ref: Ref): Ref | undefined {
-  const state = engine.state.data;
-  let streamed = false;
-  for (let at = state.cells.get(ref)?.transform.parent; at; at = state.cells.get(at)?.transform.parent) {
-    const cell = state.cells.get(at);
-    if (!cell) return undefined;
-    if (/volume-streaming/.test(cell.transform.transformer.id)) streamed = true;
-    if (streamed && cell.obj?.type.name === 'Structure') return at;
-    if (at === state.tree.root.ref) break;
-  }
-  return undefined;
-}
-
-const decoratorMatrix = (engine: PluginContext, ref: Ref, transformer: string): Mat4 => {
-  const d = decoratorOf(engine, ref, transformer);
-  const t = d
-    ? (engine.state.data.cells.get(d)?.transform.params as { transform?: MatrixParams } | undefined)?.transform
-    : undefined;
-  return t?.name === 'matrix' ? matrixOf(t) : Mat4.identity();
-};
-
-interface MatrixParams {
-  name: string;
-  params: { data: Mat4; transpose: boolean };
-}
-const matrixOf = (t: MatrixParams) => {
-  const m = Mat4.clone(t.params.data);
-  return t.params.transpose ? Mat4.transpose(m, m) : m;
-};
-
-/** A structure's conformation transform (identity when it is not moved). */
-export function structureMatrix(engine: PluginContext, ref: Ref): Mat4 {
-  const state = engine.state.data;
-  for (const c of state.tree.children.get(ref)?.values() ?? []) {
-    const cell = state.cells.get(c);
-    if (cell?.transform.transformer !== TransformStructureConformation) continue;
-    const t = (cell.transform.params as { transform?: MatrixParams }).transform;
-    if (t?.name === 'matrix') return matrixOf(t);
-  }
-  return Mat4.identity();
-}
-
-/** A model's matrix now (identity when not moved). */
-export function matrixNow(engine: PluginContext, kind: MoveKind, ref: Ref): Mat4 {
-  switch (kind) {
-    case 'structure':
-      return structureMatrix(engine, ref);
-    case 'shape':
-      return shapeMatrix(engine, ref);
-    case 'volume':
-      return decoratorMatrix(engine, ref, `ms-plugin.${VolumeTransform.definition.name}`);
-    case 'particles':
-      return decoratorMatrix(engine, ref, `ms-plugin.${TransformParticleList.definition.name}`);
-  }
-}
-
-/**
- * A model's center as loaded (plugin › Tools › Move, Pose): a structure's boundary, a volume's grid, a list's
- * particles; a shape's known once drawn (its representation's bounds, the matrix taken back). Undefined: not known yet.
- */
-export function centerOf(engine: PluginContext, kind: MoveKind, ref: Ref, matrix: Mat4): Vec3 | undefined {
-  const cell = engine.state.data.cells.get(ref);
-  const data = cell?.obj?.data;
-  switch (kind) {
-    case 'structure': {
-      const s = data as { boundary?: { sphere: { center: Vec3 } } } | undefined;
-      return s?.boundary ? Vec3.clone(s.boundary.sphere.center) : undefined;
-    }
-    case 'volume': {
-      const v = data as EngineVolume | undefined;
-      return v?.grid ? Vec3.clone(Grid.getBoundingSphere(v.grid).center) : undefined;
-    }
-    case 'particles': {
-      const l = data as ParticleList | undefined;
-      return l?.count ? Vec3.clone(Particle.getBoundary(l).sphere.center) : undefined;
-    }
-    case 'shape': {
-      const drawn = cell && drawnSphere([cell]);
-      if (!drawn) return undefined;
-      return Vec3.transformMat4(Vec3(), drawn.center, Mat4.invert(Mat4(), matrix));
-    }
-  }
-}
-
-/** The transform command's args for a kind. */
-function transformArgs(kind: MoveKind, ref: Ref, matrix: Mat4): object {
-  if (kind === 'structure') return { structure: ref, matrix };
-  if (kind === 'shape') return { ref, matrix };
-  return { ref, matrix: Array.from(matrix) };
-}
+export const Kinds = Object.keys(MoveCommands) as SceneNodeKind[];
 
 const isVec = (v: unknown, n = 3) =>
   Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number' && Number.isFinite(x));
@@ -203,75 +100,9 @@ function poseProblem(args: Record<string, unknown>): { message: string; code: st
   return undefined;
 }
 
-/** The node, its kind and placement; refused when it cannot be moved (said why). */
-export function placementOfIn(
-  ctx: StructFeatureContext,
-  ref: Ref,
-): { node: SceneNode; kind: MoveKind; placement: Placement } {
-  const { engine } = ctx;
-  const has = (id: string) => ctx.commands.commands.value.some((c) => c.id === id);
-  const node = nodeOf(ctx.models.scene, ref, Kinds, 'structure, shape, volume or particle list');
-  const kind = node.kind as MoveKind;
-  const notMovable = (reason: string, values: object = {}) =>
-    codedError('struct.move.not-movable', `'${node.label}' cannot be moved: ${reason}`, undefined, undefined, {
-      label: node.label,
-      reason,
-      ...values,
-    });
-  const wanted = MoveCommands[kind].transform;
-  if (!has(wanted)) throw notMovable(`there is no '${wanted}'`, { command: wanted });
-  if (kind === 'volume') {
-    const structure = streamedFor(engine, ref);
-    if (structure) {
-      // streamed density is fetched for the structure in its frame: it moves with it (plugin › Tools › Move)
-      const name = ctx.models.scene.get(structure)?.label ?? structure;
-      throw notMovable(`it is streamed for '${name}': move the structure`, { structure });
-    }
-  }
-  if (kind === 'shape' && !shapeProviderOf(engine, ref)) throw notMovable('it has no provider of its own');
-  if (kind === 'particles' && (engine.state.data.cells.get(ref)?.obj?.data as { pages?: unknown })?.pages) {
-    throw notMovable('its particles are read in tiles as the camera moves');
-  }
-  const matrix = matrixNow(engine, kind, ref);
-  const center = centerOf(engine, kind, ref, matrix);
-  if (!center) throw notMovable('it is not drawn yet');
-  return { node, kind, placement: { matrix, center } };
-}
-
 export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
-  const placementOf = (ref: Ref) => placementOfIn(ctx, ref);
-
-  /** Writes `matrix` through the kind's transform command: one group joined by this run's signal (one step). */
-  const write = async (
-    ref: Ref,
-    kind: MoveKind,
-    label: string,
-    matrix: Mat4,
-    run: { signal: AbortSignal; origin?: string },
-    reset = false,
-  ) => {
-    const id = reset && kind !== 'volume' ? MoveCommands[kind].reset : MoveCommands[kind].transform;
-    const args =
-      reset && kind !== 'volume'
-        ? kind === 'structure'
-          ? { structure: ref }
-          : { ref }
-        : transformArgs(kind, ref, matrix);
-    const r = await ctx.commands.group(
-      reset ? `Reset '${label}'` : `Move '${label}'`,
-      async (scope) => {
-        const o = await (scope as unknown as { run(id: string, a: object): ReturnType<typeof scope.run> }).run(
-          id,
-          args,
-        );
-        if (!o.ok) throw codedError(o.detail?.code ?? 'struct.move.not-movable', o.message);
-        return o;
-      },
-      undefined,
-      { signal: run.signal, ...(run.origin ? { origin: run.origin as never } : {}) },
-    );
-    if (!r.ok) throw codedError(r.detail?.code ?? 'struct.move.not-movable', r.message);
-  };
+  // the runs from their chunk, loaded by the first run
+  const runs = () => import('./area-run.js').then((m) => m.moveRuns(ctx));
 
   const refParam = () => ({ ref: PD.Text('') });
   const vecParam = () => optional(PD.Value<Vec3Input>([0, 0, 0]));
@@ -283,19 +114,7 @@ export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Move',
     effect: 'read',
     safe: true,
-    async run() {
-      const data: MoveInfo[] = [];
-      for (const n of ctx.models.scene.roots.value) {
-        if (!(Kinds as string[]).includes(n.kind)) continue;
-        try {
-          const { kind, placement } = placementOf(n.id);
-          data.push({ ref: n.id, kind, label: n.label, pose: readPose(placement) });
-        } catch {
-          // not movable (streamed, not drawn yet, its command not composed): not listed
-        }
-      }
-      return { data, message: data.length === 1 ? '1 model can be moved' : `${data.length} models can be moved` };
-    },
+    run: async () => (await runs()).list(),
   };
 
   const pose: StructCommand<{ ref: Ref }, MovePlacement> = {
@@ -305,16 +124,7 @@ export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'read',
     safe: true,
     params: refParam,
-    async run(args) {
-      const { node, placement } = placementOf(args.ref);
-      const c = placement.center;
-      const data: MovePlacement = {
-        ...readPose(placement),
-        center: [c[0], c[1], c[2]],
-        matrix: Array.from(placement.matrix),
-      };
-      return { data, message: `'${node.label}' at ${data.position.map((x) => x.toFixed(1)).join(', ')}` };
-    },
+    run: async (args) => (await runs()).pose(args),
   };
 
   const set: StructCommand<MoveSetArgs> = {
@@ -331,22 +141,7 @@ export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
       matrix: optional(PD.Value<readonly number[]>([])),
     }),
     check: (args) => poseProblem(args as Record<string, unknown>),
-    async run(args, _c, signal, options) {
-      const { node, kind, placement } = placementOf(args.ref);
-      let matrix: Mat4;
-      if (args.matrix) matrix = Mat4.fromArray(Mat4(), args.matrix as number[], 0);
-      else {
-        const now = placementPose(placement);
-        const position = args.position
-          ? Vec3.create(args.position[0], args.position[1], args.position[2])
-          : now.position;
-        const rotation = args.rotation ? turnOf(args.rotation.axis, args.rotation.angle) : now.rotation;
-        matrix = withPose(placement, position, rotation);
-      }
-      if (Mat4.areEqual(matrix, placement.matrix, 1e-9)) return Unchanged(`'${node.label}' is already there`);
-      await write(args.ref, kind, node.label, matrix, { signal: options?.signal ?? signal, origin: options?.origin });
-      return { changed: true, undoable: true, message: `Placed '${node.label}'` };
-    },
+    run: async (args, _c, signal, options) => (await runs()).set(args, signal, options),
   };
 
   const nudge: StructCommand<MoveNudgeArgs> = {
@@ -357,21 +152,7 @@ export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
     coalesce: 'move.nudge',
     params: () => ({ ...refParam(), by: vecParam(), turn: turnParam() }),
     check: (args) => poseProblem(args as Record<string, unknown>),
-    async run(args, _c, signal, options) {
-      const { node, kind, placement } = placementOf(args.ref);
-      const now = placementPose(placement);
-      const position = args.by
-        ? Vec3.add(Vec3(), now.position, Vec3.create(args.by[0], args.by[1], args.by[2]))
-        : now.position;
-      // a turn in the scene's axes, about the center as placed now
-      const rotation = args.turn
-        ? Quat.multiply(Quat(), turnOf(args.turn.axis, args.turn.angle), now.rotation)
-        : now.rotation;
-      const matrix = withPose(placement, position, rotation);
-      if (Mat4.areEqual(matrix, placement.matrix, 1e-9)) return Unchanged(`'${node.label}' is already there`);
-      await write(args.ref, kind, node.label, matrix, { signal: options?.signal ?? signal, origin: options?.origin });
-      return { changed: true, undoable: true, message: `Nudged '${node.label}'` };
-    },
+    run: async (args, _c, signal, options) => (await runs()).nudge(args, signal, options),
   };
 
   const reset: StructCommand<{ ref: Ref }> = {
@@ -380,19 +161,7 @@ export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Move',
     effect: 'commit',
     params: refParam,
-    async run(args, _c, signal, options) {
-      const { node, kind, placement } = placementOf(args.ref);
-      if (Mat4.isIdentity(placement.matrix)) return Unchanged(`'${node.label}' is where it was loaded`);
-      await write(
-        args.ref,
-        kind,
-        node.label,
-        Mat4.identity(),
-        { signal: options?.signal ?? signal, origin: options?.origin },
-        true,
-      );
-      return { changed: true, undoable: true, message: `Reset '${node.label}'` };
-    },
+    run: async (args, _c, signal, options) => (await runs()).reset(args, signal, options),
   };
 
   return [list, pose, set, nudge, reset];

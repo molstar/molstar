@@ -24,7 +24,7 @@ import { Shape } from '../../shape/index.js';
 import { Tools } from '../../tools/index.js';
 import { Volume } from '../../volume/index.js';
 import { ccp4Map } from '../../volume/_test/fixtures.js';
-import { streamedFor } from '../area.js';
+import { streamedFor } from '../area-run.js';
 import { Move, type MoveInfo, type MovePlacement } from '../index.js';
 
 let p: SceneTestPlugin;

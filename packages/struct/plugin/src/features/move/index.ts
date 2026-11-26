@@ -17,8 +17,10 @@ import type { StructCommand } from '../../commands/types.js';
 import { Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { centerOf, matrixNow, MoveCommands, type MoveKind, moveAreaCommands, placementOfIn } from './area.js';
-import { MoveHandles, MoveTool } from './handles.js';
+import { MoveCommands, type MoveKind, moveAreaCommands } from './area.js';
+import { matrixNow } from './matrix.js';
+import type { MoveHandles } from './handles.js';
+import type { StructTool } from '../tools/tool.js';
 
 export {
   MoveCommands,
@@ -29,7 +31,6 @@ export {
   type MoveSetArgs,
 } from './area.js';
 export type { MovePose } from './pose.js';
-export { applyToPlacement, MoveBinding, MoveTool } from './handles.js';
 
 export interface MoveTarget {
   readonly ref: Ref;
@@ -96,7 +97,7 @@ export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ ref: PD.Text('') }),
     async run(args) {
       // what can be moved (its command composed, not a streamed volume, a shape drawn): else refused, said why
-      const { node, kind } = placementOfIn(ctx, args.ref);
+      const { node, kind } = (await import('./area-run.js')).placementOfIn(ctx, args.ref);
       if (model().active.value?.ref === args.ref) return Unchanged(`The handles are already on '${node.label}'`);
       model().set({ ref: args.ref, kind, ...MoveCommands[kind] });
       return { changed: true, message: `Moving '${node.label}'` };
@@ -131,6 +132,21 @@ export function moveCommands(ctx: StructFeatureContext): StructCommand[] {
   return [start, end, cancelDrag];
 }
 
+/**
+ * The move tool (`tool.set { tool: 'move', args: { ref } }`, plugin › Tools › Tool mode): the model's handles shown while
+ * it is on (`move.start`); its canvas clicks are its own and do nothing, so dragging a handle never focuses nor
+ * selects. Esc (a drag first), Done or another tool ends it (`move.end`).
+ */
+export const MoveTool: StructTool<{ ref?: string }> = {
+  id: 'move',
+  title: 'Move',
+  hint: () => 'Drag an arrow or a ring to move or turn the model',
+  start: ({ ref }) => ({ command: 'move.start', args: { ref: ref ?? '' } }),
+  pick: () => undefined,
+  escape: (_args, models) => (models.move.dragging.value ? { command: 'move.cancel-drag' } : undefined),
+  end: () => ({ command: 'move.end' }),
+};
+
 export const Move: StructFeature = {
   id: 'move',
   title: 'Move by hand',
@@ -141,9 +157,10 @@ export const Move: StructFeature = {
   init(ctx) {
     const model = ctx.models.move;
     const { engine } = ctx;
+    let centerOf: typeof import('./area-run.js').centerOf | undefined;
     const item = () => {
       const t = model.active.value;
-      if (!t) return undefined;
+      if (!t || !centerOf) return undefined;
       const matrix = matrixNow(engine, t.kind, t.ref);
       const center = centerOf(engine, t.kind, t.ref, matrix);
       const label = ctx.models.scene.get(t.ref)?.label ?? t.ref;
@@ -154,9 +171,25 @@ export const Move: StructFeature = {
       const r = await ctx.commands.run('move.set', { ref, matrix: Array.from(matrix) });
       return r.ok && r.result.changed !== false;
     };
-    const handles = new MoveHandles(engine, item, model.commit, (on) => model.dragging.set(on));
-    model.cancelDrag = () => handles.cancel();
-    const show = () => handles.update();
+    // the handles' code (the gizmo's transform handles) loads the first time a model is active with a canvas: the
+    // start bundle carries none of it (plugin › Tools › Move, Handles)
+    let handles: MoveHandles | undefined;
+    let loading: Promise<void> | undefined;
+    let disposed = false;
+    const show = () => {
+      if (handles) return handles.update();
+      if (!model.active.value || !engine.canvas3d || loading) return;
+      loading = Promise.all([import('./handles.js'), import('./area-run.js')]).then(([{ MoveHandles }, run]) => {
+        if (disposed) return;
+        centerOf = run.centerOf;
+        handles = new MoveHandles(engine, item, model.commit, (on) => model.dragging.set(on));
+        handles.update();
+      });
+    };
+    model.cancelDrag = () => {
+      handles?.cancel();
+      model.dragging.set(false);
+    };
     const subs = [
       model.active.subscribe(show),
       ctx.views.subscribe(show),
@@ -166,12 +199,13 @@ export const Move: StructFeature = {
         if (active && change.removed.includes(active.ref)) {
           model.set(undefined);
           if (ctx.models.tool?.value?.id === 'move') void ctx.commands.run('tool.clear', {});
-        } else handles.changed();
+        } else handles?.changed();
       }),
     ];
     return () => {
+      disposed = true;
       for (const sub of subs) sub.unsubscribe();
-      handles.hide();
+      handles?.hide();
     };
   },
 };

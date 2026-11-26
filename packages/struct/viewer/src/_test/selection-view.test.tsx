@@ -498,7 +498,8 @@ describe('the Move section (viewer › Selection › Panel, Move)', () => {
   it('the model shown with Move by hand (the move tool, pressed), its numbers, Reset and Done; Scene’s Move… opens it', async () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'move' });
-    await settle();
+    // its model and view load the first time it opens (their own chunk)
+    for (let i = 0; i < 20 && !section('move').querySelector('[data-move-form]'); i++) await settle();
     const ref = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
     // one model: no list, its row and its numbers
     expect(section('move').querySelector('[data-move-models]')).toBeNull();

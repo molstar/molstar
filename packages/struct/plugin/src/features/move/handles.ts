@@ -32,7 +32,6 @@ import type { Handle } from '@molstar/graphics/util/gizmo/handle';
 import { transformHandles } from '@molstar/graphics/util/gizmo/transform';
 import type { PluginContext } from '@molstar/plugin/context';
 import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import type { StructTool } from '../tools/tool.js';
 import type { MoveKind } from './area.js';
 import { type Placement, placementPose, withPose } from './pose.js';
 
@@ -265,18 +264,3 @@ export class MoveHandles {
     this.#canvas = undefined;
   }
 }
-
-/**
- * The move tool (`tool.set { tool: 'move', args: { ref } }`, plugin › Tools › Tool mode): the model's handles shown while
- * it is on (`move.start`); its canvas clicks are its own and do nothing, so dragging a handle never focuses nor
- * selects. Esc (a drag first), Done or another tool ends it (`move.end`).
- */
-export const MoveTool: StructTool<{ ref?: string }> = {
-  id: 'move',
-  title: 'Move',
-  hint: () => 'Drag an arrow or a ring to move or turn the model',
-  start: ({ ref }) => (ref ? { command: 'move.start', args: { ref } } : undefined),
-  pick: () => undefined,
-  escape: (_args, models) => (models.move.dragging.value ? { command: 'move.cancel-drag' } : undefined),
-  end: () => ({ command: 'move.end' }),
-};

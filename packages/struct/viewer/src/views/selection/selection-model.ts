@@ -25,7 +25,7 @@ import type {} from '@molstar/struct-plugin/default';
 import { StructLayerList } from '../looks/layer-list.js';
 import { ClippingSectionModel, latestWins } from './clipping-model.js';
 import { MeasureSectionModel } from './measure-model.js';
-import { MoveSectionModel } from './move-model.js';
+import type { MoveSectionModel } from './move-model.js';
 
 /** The action sections, in their order (viewer › Selection). */
 export type SelectionSectionId =
@@ -198,8 +198,10 @@ export class SelectionPanelModel {
   // Clipping; Superpose
   /** The Clipping section (its own model: viewer › Selection › Clipping). */
   readonly clipping: ClippingSectionModel;
-  /** The Move section (its own model: viewer › Selection › Panel, Move). */
-  readonly move: MoveSectionModel;
+  /** The Move section, made the first time it is asked for (its own model and chunk: viewer › Selection › Panel, Move). */
+  #move: Promise<MoveSectionModel> | undefined;
+  /** The Move section made, else none. */
+  #moveMade: MoveSectionModel | undefined;
   readonly method = new State<SuperposeMethod>('by-chains');
   /** C-alpha (trace) atoms only (v5's "Trace only"; chains, TM-align, database). */
   readonly traceOnly = new State(true);
@@ -318,11 +320,6 @@ export class SelectionPanelModel {
     // the cuts and superpositions are read by their `list` commands: again after each step (an undo too)
     const reread = () => void this.refresh();
     this.#off.push(plugin.on('history', reread));
-    this.move = new MoveSectionModel({
-      plugin,
-      run: (id, args, o) => host.run(id, args, o),
-      structures: this.structures,
-    });
     this.measure = new MeasureSectionModel({ plugin, run: (id, args, o) => host.run(id, args, o), label });
   }
 
@@ -341,9 +338,26 @@ export class SelectionPanelModel {
       const r = await (plugin.commands as unknown as Untyped).run(id, {});
       return r.ok ? (r.value as T) : undefined;
     };
-    await Promise.all([this.clipping.refresh(), this.measure.refresh(), this.move.refresh()]);
+    await Promise.all([this.clipping.refresh(), this.measure.refresh(), this.#moveMade?.refresh()]);
     const sup = await read<readonly Superposed[]>('superposition.list');
     if (sup && !this.#disposed) this.superposed.set(sup);
+  }
+
+  /** The Move section's model, loaded and made once (the start bundle carries none of it). */
+  moveSection(): Promise<MoveSectionModel> {
+    this.#move ??= import('./move-model.js').then(async ({ MoveSectionModel }) => {
+      const { plugin } = this.#host;
+      const m = new MoveSectionModel({
+        plugin,
+        run: (id, args, o) => this.#host.run(id, args, o),
+        structures: this.structures,
+      });
+      this.#moveMade = m;
+      if (this.#disposed) await m.dispose();
+      else await m.refresh();
+      return m;
+    });
+    return this.#move;
   }
 
   /** Opens a section (the bar's "Measure…", `view.show-section`); with `oneOpen` the others fold. */
@@ -648,7 +662,7 @@ export class SelectionPanelModel {
     await this.#refresh.idle();
     await this.clipping.dispose();
     await this.measure.dispose();
-    await this.move.dispose();
+    await (this.#moveMade ?? (await this.#move))?.dispose();
   }
 }
 
