@@ -364,11 +364,11 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     Angle, Dihedral, Label, Orientation, Plane), always selectable, the one picked saying why it cannot be added yet in
     a line ("An angle needs 3, 1 picked", EC-90: not greyed, since the canvas tool takes any kind with none picked); the
     kind follows the count; a part is a point at its center (a residue pick measures as v5 does: `measurement.add` takes
-    any part). The measure tool's button (`tool.set`, at the kind) is in the body, named for what happens next ("Pick 1
-    more atom" while the kind needs more, else "Pick atoms to measure"; its tooltip: the clicks on the structure pick
-    atoms, Esc stops), primary while Add is greyed (the next step); Add `measurement.add { kind }`; the options
-    (distance unit, text color: each change one `measurement.set-options`); the measurements made (the scene's) with
-    Remove.
+    any part). The measure tool's button (`tool.set`, at the kind) is in the body, named for what happens next ("Pick 2
+    atoms or parts" with nothing picked, "Pick 1 more atom" while the kind needs more, "part" once a pick is more than
+    one atom, else "Pick atoms or parts to measure"; its tooltip: the clicks on the structure pick atoms, Esc stops),
+    primary while Add is greyed (the next step); Add `measurement.add { kind }`; the options (distance unit, text color:
+    each change one `measurement.set-options`); the measurements made (the scene's) with Remove.
   - **Clipping**: Clip to it (`clipping.add` of the selection) or Keep it whole in the newest cut
     (`clipping.keep-whole`; none: "Add a cut first"); the cuts (`clipping.list`) with Remove.
   - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), C-alpha trace or all atoms
@@ -509,9 +509,9 @@ left out; comments not read): no `<input>`, `<select>`, `<textarea>`, `<button>`
 
 ### Words
 
-A button names what happens next, in the person's words, never where it happens ("Pick 1 more atom", "Switch to Select";
-never "Measure on the canvas"); a tool that takes the next clicks says in its tooltip how it stops. Why: the place is
-not the action (the author: "i don't know what 'measure on the canvas' is supposed to mean").
+A button names what happens next, in the person's words, never where it happens ("Pick 2 atoms or parts", "Pick 1 more
+atom", "Switch to Select"; never "Measure on the canvas"); a tool that takes the next clicks says in its tooltip how it
+stops. Why: the place is not the action (the author: "i don't know what 'measure on the canvas' is supposed to mean").
 
 ### Reordering
 

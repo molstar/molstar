@@ -302,7 +302,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(model.picked.value).toBe(2);
     expect(model.measureKind.value).toBe('distance');
     expect(reason('measure')).toBeUndefined();
-    expect(model.measureNext.value).toBe('Pick atoms to measure');
+    expect(model.measureNext.value).toBe('Pick atoms or parts to measure');
     const r = await model.measure();
     expect(r.ok, r.message).toBe(true);
     await plugin.settle();
@@ -318,6 +318,26 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await model.measureOnCanvas();
     expect(plugin.models.tool.value).toMatchObject({ id: 'measure', args: { kind: 'angle' } });
     await plugin.api.tool.clear();
+    model.measureKind.set('distance');
+  });
+
+  it('the measure button’s words: nothing picked has no "more"; a residue’s pick is a part (Words)', async () => {
+    await plugin.api.selection.clear();
+    expect(model.picked.value).toBe(0);
+    model.measureKind.set('angle');
+    expect(model.measureNext.value).toBe('Pick 3 atoms or parts');
+    await plugin.api.selection.set({ target: 'A:1', granularity: 'residue' });
+    expect(model.picked.value).toBe(1);
+    // the kind follows the count: set it again after each pick
+    model.measureKind.set('angle');
+    expect(model.measureNext.value).toBe('Pick 2 more parts');
+    await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
+    model.measureKind.set('angle');
+    expect(model.measureNext.value).toBe('Pick 1 more part');
+    await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
+    model.measureKind.set('angle');
+    expect(model.measureNext.value).toBe('Pick 2 more atoms');
+    await plugin.api.selection.clear();
     model.measureKind.set('distance');
   });
 

@@ -239,7 +239,7 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(rows()[0].textContent).toContain('1. 1CBS');
     // a kind is never greyed away from the canvas tool: the reason is shown, the canvas is the primary next step
     expect(section('measure').textContent).toContain('A distance needs 2, 1 picked');
-    const canvas = button(section('measure'), 'Pick 1 more atom');
+    const canvas = button(section('measure'), 'Pick 1 more part');
     expect(canvas.className).toMatch(/primary/);
     expect(canvas.dataset.tip ?? canvas.title).toContain('Esc stops');
     await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
@@ -321,13 +321,13 @@ describe('the Selection panel (F-SEL-11)', () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
     await settle();
-    const canvas = button(section('measure'), 'Pick 1 more atom');
+    const canvas = button(section('measure'), 'Pick 1 more part');
     canvas.focus();
     expect(canvas.className).toMatch(/primary/);
     await plugin.api.selection.add({ target: 'A:20', granularity: 'residue' });
     await settle();
     // two picked: a distance can be added, the button is the default one, the very same element, still focused
-    expect(button(section('measure'), 'Pick atoms to measure')).toBe(canvas);
+    expect(button(section('measure'), 'Pick atoms or parts to measure')).toBe(canvas);
     expect(canvas.className).not.toMatch(/primary/);
     expect(document.activeElement).toBe(canvas);
   });

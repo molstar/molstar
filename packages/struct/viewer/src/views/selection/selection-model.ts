@@ -9,6 +9,7 @@
 // (its command on the selection) and why it is greyed. Every action is a command run as the person's; the view only
 // draws this.
 
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -98,6 +99,10 @@ export const MeasureKinds = [
 ] as const;
 export type MeasureKind = (typeof MeasureKinds)[number][0];
 const byAtoms = (k: MeasureKind) => k === 'distance' || k === 'angle' || k === 'dihedral';
+/** How many atoms a pick holds (one: an atom's pick; more: a part, a residue or a chain). */
+const lociSize = (loci: {
+  readonly elements: readonly { readonly indices: Parameters<typeof OrderedSet.size>[0] }[];
+}) => loci.elements.reduce((n, e) => n + OrderedSet.size(e.indices), 0);
 
 /** The superposition methods (plugin › Tools › Superposition), each its command. */
 export const SuperposeMethods = [
@@ -216,8 +221,9 @@ export class SelectionPanelModel {
   /** Why the kind picked cannot be added yet ("An angle needs 3, 1 picked"); none when it can. */
   readonly measureWhy: ReadonlyState<string | undefined>;
   /**
-   * The measure tool's button, named for what happens next (viewer › Visual language, Words): "Pick 1 more atom" while
-   * the kind needs more, else "Pick atoms to measure".
+   * The measure tool's button, named for what happens next (viewer › Visual language, Words): "Pick 2 atoms or parts"
+   * with nothing picked, "Pick 1 more atom" while the kind needs more ("part" once a pick is more than one atom: a
+   * residue, a chain), else "Pick atoms or parts to measure".
    */
   readonly measureNext: ReadonlyState<string>;
   /** The measurements made (the scene's), newest last. */
@@ -292,9 +298,14 @@ export class SelectionPanelModel {
         ? `${kind === 'angle' ? 'An' : 'A'} ${kind} needs ${need}, ${n} picked`
         : undefined;
     });
-    this.measureNext = derive([this.picked, this.measureKind], (n, kind) => {
-      const more = MeasureKinds.find((k) => k[0] === kind)![2] - n;
-      return byAtoms(kind) && more > 0 ? `Pick ${more} more atom${more === 1 ? '' : 's'}` : 'Pick atoms to measure';
+    this.measureNext = derive([selection.additions, this.measureKind], (additions, kind) => {
+      const need = MeasureKinds.find((k) => k[0] === kind)![2];
+      const more = need - additions.length;
+      if (!byAtoms(kind) || more <= 0) return 'Pick atoms or parts to measure';
+      // nothing picked: no "more"; a pick of more than one atom (a residue, a chain) is a part
+      if (additions.length === 0) return `Pick ${need} atoms or parts`;
+      const atoms = selection.additionLoci().every((a) => lociSize(a.loci) === 1);
+      return `Pick ${more} more ${atoms ? 'atom' : 'part'}${more === 1 ? '' : 's'}`;
     });
     const empty = derive(selection.summary, (s) => s.count.atoms === 0);
     // every structure loaded (`scene.current` narrows to the selection's while there is one)
