@@ -986,6 +986,11 @@ export const ExtensionCodes = {
     message: '"{id}" brings parts applied only at creation, left out: {parts}',
     when: 'a lazy or mounted extension with settings, labels, presets or load actions (a warning)',
   },
+  'struct.place.when-threw': {
+    class: 'issue',
+    message: 'The place entry "{id}" is left out: its `when` failed: {message}',
+    when: 'a place entry’s `when` threw: left out, said once (a warning)',
+  },
   'struct.extension.duplicate-format': {
     class: 'error',
     message: 'The format "{name}" is read by "{a}" and "{b}"',
