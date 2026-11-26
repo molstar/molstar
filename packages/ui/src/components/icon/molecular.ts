@@ -70,4 +70,13 @@ export const MolecularIcons = {
     '<circle cx="5" cy="8" r="1.75"/><circle cx="12" cy="8" r="1.75"/><circle cx="19" cy="8" r="1.75"/><circle cx="5" cy="16" r="1.75"/><circle cx="12" cy="16" r="1.75"/><circle cx="19" cy="16" r="1.75"/>',
   /** A whole model: a filled-looking outline. */
   'pick-model': '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3"/>',
+  // The level in every instance: its mark, smaller at the lower left, and a copy's corner behind it at the upper right.
+  /** One atom, in every instance. */
+  'pick-atom-instances': '<circle cx="10" cy="14" r="5"/><path d="M8 4h9a2 2 0 0 1 2 2v9"/>',
+  /** A residue, in every instance. */
+  'pick-residue-instances':
+    '<path d="M10 8.5l4.76 2.75v5.5L10 19.5l-4.76-2.75v-5.5z"/><path d="M8 4h9a2 2 0 0 1 2 2v9"/>',
+  /** A chain, in every instance. */
+  'pick-chain-instances':
+    '<circle cx="4.5" cy="17" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="15.5" cy="17" r="2"/><path d="m6 15.6 2.5-2.2M11.5 13.4l2.5 2.2M8 4h9a2 2 0 0 1 2 2v9"/>',
 } as const;

@@ -45,6 +45,19 @@ describe('the picking level', () => {
     expect(plugin.models.selection.granularity.value).toBe('chain-instances');
     expect(instances[2].pressed!.value).toBe(true);
   });
+
+  it('each instance level has its own icon, and the badge beside Select shows it', async () => {
+    const rows = menuOf('core.toolbar.mode');
+    const icons = rows.map((r) => r.icon);
+    expect(new Set(icons).size).toBe(icons.length);
+    const badge = (part('core.toolbar.mode') as { badge: (v: StructViewer) => ReadonlyState<unknown> }).badge(viewer);
+    for (const level of ['chain', 'chain-instances'] as const) {
+      rows.find((r) => r.id === level)!.run!();
+      await plugin.settle();
+      expect(badge.value).toBe(rows.find((r) => r.id === level)!.icon);
+    }
+    expect(badge.value).toBe('pick-chain-instances');
+  });
 });
 
 describe('the pill, minimal', () => {
