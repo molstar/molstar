@@ -11,15 +11,15 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 2–3 agents at once, two lanes and a short third (loop.md).
 
-1. GATE 1: [gate-1.md](gate-1.md) put to the author (G1-1 … G1-9); the answer applied (briefs, the TODO), the gate's
-   line ticked.
-2. Stage B as G1-9: SCENE and MENU first.
+1. SCENE and MENU running (wave 3); their reports: check, review, look, merge.
+2. Then SELECTION (with G1-1's `tool.set`) and LOOKS; HIST-LOG and SETTINGS; HELP and SNAPSHOTS (with G1-7's
+   `models.session.summary`); EXPORT and SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
+3. G1-6: the heavy lane and the perf tier alone at a quiet moment (load under 3), before GATE 2. G1-8: stage B's FIX.
 
 ## In progress
 
-Stage A merged: FORMS (`da83c50d4`), PUBLIC (`51980a6e8`), CMDS (`0bfc24a30`), ENGINE2 (`2b94d6366`), SHELL
-(`90fe383a8`), FIX (`28f25d29f`), HOME (`913e46207`). Nothing running; no lane worktree. GATE 1's medium lane green
-alone; the heavy lane not read (load 7.5–8.5).
+Stage A merged and GATE 1 answered (G1-5 to `@molstar/ui`, the rest as recommended). Running, each in
+`.claude/worktrees/<lane>` on `struct/<lane>`: SCENE (strong), MENU (strong), started 2026-11-26.
 
 ## Carried from slice-1
 
@@ -37,4 +37,4 @@ alone; the heavy lane not read (load 7.5–8.5).
 
 ## Blockers and open questions
 
-- GATE 1 (the author's): gate-1.md.
+- None.

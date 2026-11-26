@@ -11,7 +11,7 @@
 - [x] **HOME** (`913e46207`) (`briefs/home.md`, fast) Home, its load actions and drop
 - [x] **ENGINE2** (`2b94d6366`) (`briefs/engine2.md`, strong) the engine asks Gate 0 agrees (G2-2): click slop, streaming without a canvas, a state retry; each measured
 - [x] **FIX** (`28f25d29f`) (`briefs/fix.md`) `fixes.md`'s open items (slice-1's three carried) after stage A
-- [ ] GATE 1
+- [x] GATE 1 (`gate-1.md`; the author: G1-5 to a common library, "rest as recommended")
 
 <!-- Stage B: the views (waves 3–6); each deletes its mock at merge -->
 - [ ] **SCENE**

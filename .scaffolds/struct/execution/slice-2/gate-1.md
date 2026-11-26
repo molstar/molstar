@@ -1,5 +1,9 @@
 # GATE 1: stage A (the surface, the commands, the shell)
 
+**Answered** (the author, 2026-11-26): G1-5: "i think let's do this is a common library, because other apps might use
+this in the future." The rest: "rest as recommended". So the lazy command stubs move to `@molstar/ui`'s command
+manager (MENU, which owns ui's commands rows), the plugin using them from there.
+
 Stage A is merged: FORMS, PUBLIC, CMDS, ENGINE2, SHELL, HOME and the fix point (`913e46207`, recorded `97bff0183`).
 **Answer with "as recommended, except G1-n: …"**; "Measured" needs no answer unless a number is wrong.
 
@@ -76,5 +80,5 @@ VOLUME and PARTICLES, STATE-TREE and PLACES; GATE 2 after PLACES; the novice and
 ## Where each answer goes
 
 G1-1 → SELECTION's brief; G1-2 → SCENE's brief and commands.md; G1-3 → `packages/struct/TODO.md` (there); G1-4 → the
-specs (there); G1-5 → the plugin's spec (Commands › lazy stubs); G1-6 → `state.md`'s Next; G1-7 → SNAPSHOTS' brief;
+specs (there); G1-5 → MENU's brief (ui's commands, its `_spec` §4.2); G1-6 → `state.md`'s Next; G1-7 → SNAPSHOTS' brief;
 G1-8 → stage B's FIX brief; G1-9 → `state.md`'s Next and the briefs' waves.
