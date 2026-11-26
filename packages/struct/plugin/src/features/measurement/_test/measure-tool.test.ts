@@ -125,7 +125,7 @@ describe('the measure tool', () => {
     expect(await kinds()).toEqual(['label']);
   });
 
-  it('a pick of a part counts (v5: between centroids): an atom to a residue is a distance, never refused', async () => {
+  it('a pick of a part counts (v5: between bounding-sphere centres): an atom to a residue is a distance, never refused', async () => {
     await p.run('measurement.start', { kind: 'distance', from: 'A:5.CA' });
     const r = await p.run('measurement.pick', { target: 'A:6' });
     expect(r.changed).toBe(true);

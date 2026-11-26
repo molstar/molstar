@@ -95,8 +95,8 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
   const { targets } = ctx;
   const kindParam = () => PD.Select<MeasureKind>('distance', PD.arrayToOptions([...MeasureKinds]));
 
-  /** One pick as exact atoms in one structure: any part, a point at its centroid (v5's: `measurement.add`). */
-  const pickOf = (_kind: MeasureKind, input: TargetInput): Target => {
+  /** One pick as exact atoms in one structure: any part, a point at the centre of its bounding sphere (v5's: `measurement.add`). */
+  const pickOf = (input: TargetInput): Target => {
     const r = targets.resolveLoci(input, { single: true });
     if (isEmptyResolution(r)) notFound(targets, r);
     const [ref, loci] = [...r.loci].find(([, l]) => !StructureElement.Loci.isEmpty(l))!;
@@ -150,7 +150,7 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
         model.state.set(tool);
         return { changed: true, message: `Measuring a ${args.kind}: pick ${label(tool.needs)}${said}` };
       }
-      const pick = pickOf(args.kind, args.from);
+      const pick = pickOf(args.from);
       return add(tool, pick, `Measuring a ${args.kind}${said}`, { signal, options });
     },
   };
@@ -168,7 +168,7 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     async run(args, _c, signal, options) {
       const tool = model.state.value;
       if (!tool) return Unchanged('No measurement is in progress');
-      return add(tool, pickOf(tool.kind, args.target), 'Picked', { signal, options });
+      return add(tool, pickOf(args.target), 'Picked', { signal, options });
     },
   };
 
