@@ -291,6 +291,49 @@ export namespace VolumeStreaming {
 
   export type DefaultChannelParams = { [name in ChannelType]?: Partial<ChannelParams> };
 
+  /**
+   * The camera the `camera-target` view streams around, read when used: its snapshot (position, target, field of view),
+   * its frame's aspect, and when it may have moved. The engine's canvas by default (`canvasCamera`, Mol* 5.x); a host
+   * gives its own camera model (`setCamera`), so streaming needs no canvas.
+   */
+  export interface CameraModel {
+    /** The camera now; none: the `camera-target` view streams the whole cell. */
+    snapshot(): Camera.Snapshot | undefined;
+    /** The width over the height of the frame the field of view spans. */
+    aspect(): number;
+    /** Calls `changed` whenever the camera may have moved, until the returned function. */
+    listen(changed: () => void): () => void;
+  }
+
+  /** The engine's canvas as the camera model: its camera and its frames, whichever canvas is attached when read. */
+  export function canvasCamera(plugin: PluginContext): CameraModel {
+    return {
+      snapshot: () => plugin.canvas3d?.camera.getSnapshot(),
+      aspect: () => {
+        const camera = plugin.canvas3d?.camera;
+        if (!camera) return 1;
+        const frame = Camera.getFrame(Viewport.zero(), camera);
+        return frame.height > 0 ? frame.width / frame.height : 1;
+      },
+      listen: (changed) => {
+        const sub = plugin.canvas3d?.didDraw?.subscribe(changed);
+        return () => sub?.unsubscribe();
+      },
+    };
+  }
+
+  const Cameras = new WeakMap<PluginContext, CameraModel>();
+
+  /** The camera model the streaming behaviors of `plugin` read (`undefined`: back to the canvas's). */
+  export function setCamera(plugin: PluginContext, camera: CameraModel | undefined) {
+    if (camera) Cameras.set(plugin, camera);
+    else Cameras.delete(plugin);
+  }
+
+  export function cameraOf(plugin: PluginContext): CameraModel {
+    return Cameras.get(plugin) ?? canvasCamera(plugin);
+  }
+
   export class Behavior extends PluginBehavior.WithSubscribers<Params> {
     private cache = LRUCache.create<{ data: ChannelsData; asset: Asset.Wrapper }>(25);
     public params: Params = {} as any;
@@ -317,12 +360,16 @@ export namespace VolumeStreaming {
         }
       });
     }
-    private cameraTargetObservable = this.plugin.canvas3d!.didDraw!.pipe(
-      throttleTime(500, undefined, { leading: true, trailing: true }),
-      map(() => this.plugin.canvas3d?.camera.getSnapshot()),
-      distinctUntilChanged((a, b) => this.isCameraTargetSame(a, b)),
-      filter((a) => a !== undefined),
-    ) as Observable<Camera.Snapshot>;
+
+    /** The camera's moves, at most every 500 ms, as snapshots whose target or distance changed. */
+    private cameraTargetChanges(camera: CameraModel): Observable<Camera.Snapshot> {
+      return new Observable<void>((sub) => camera.listen(() => sub.next())).pipe(
+        throttleTime(500, undefined, { leading: true, trailing: true }),
+        map(() => camera.snapshot()),
+        distinctUntilChanged((a, b) => this.isCameraTargetSame(a, b)),
+        filter((a) => a !== undefined),
+      ) as Observable<Camera.Snapshot>;
+    }
     private cameraTargetSubscription?: PluginCommand.Subscription = undefined;
 
     channels: Channels = {};
@@ -537,11 +584,8 @@ export namespace VolumeStreaming {
       const top = Math.tan(0.5 * snapshot.fov) * distance;
       let radius = top;
       // the frame the field of view spans, not just its drawn part
-      const camera = this.plugin.canvas3d?.camera;
-      const viewport = camera && Camera.getFrame(Viewport.zero(), camera);
-      if (viewport && viewport.width > viewport.height) {
-        radius *= viewport.width / viewport.height;
-      }
+      const aspect = cameraOf(this.plugin).aspect();
+      if (aspect > 1) radius *= aspect;
       const relativeRadius =
         this.params.entry.params.view.name === 'camera-target' ? this.params.entry.params.view.params.radius : 0.5;
       radius *= relativeRadius;
@@ -618,14 +662,18 @@ export namespace VolumeStreaming {
           Box3D.expand(box, box, Vec3.create(r, r, r));
           break;
         }
-        case 'camera-target':
+        case 'camera-target': {
+          const camera = cameraOf(this.plugin);
           if (!this.cameraTargetSubscription) {
-            this.cameraTargetSubscription = this.subscribeObservable(this.cameraTargetObservable, (e) =>
+            this.cameraTargetSubscription = this.subscribeObservable(this.cameraTargetChanges(camera), (e) =>
               this.updateCameraTarget(e),
             );
           }
-          box = this.boxFromCameraTarget(this.plugin.canvas3d!.camera.getSnapshot(), true);
+          const snapshot = camera.snapshot();
+          if (snapshot) box = this.boxFromCameraTarget(snapshot, true);
+          else box = this.info.kind === 'x-ray' ? this.data.structure.boundary.box : void 0;
           break;
+        }
         case 'cell':
           box = this.info.kind === 'x-ray' ? this.data.structure.boundary.box : void 0;
           break;

@@ -1896,6 +1896,12 @@ density streaming on a structure: off removes its streaming cells; on makes them
   that origin, never as whichever run holds the lane. A person's grant covers the person's stream; a stream set up by a
   `url` origin cannot read past that origin's grant. Why: a run's origin travels with the run, never the lane's
   (Security).
+- **Around the camera, headless**: the `camera-target` view reads the camera model of the main view
+  (`plugin.models.camera`, pending with no view; the frame's aspect the view's size, else `config.camera.headlessSize`),
+  given to the engine's behavior (`VolumeStreaming.setCamera`, from the feature's engine chunk), never the canvas:
+  streaming needs no view. Without the camera feature the engine reads its canvas (Mol\* 5.x); no canvas either streams
+  the whole cell. Why: the model is the camera's one owner (plugin › Canvas › Camera), and a headless plugin streams as
+  a viewer does.
 - **A query in flight or queued at off or dispose** is the engine's to drop (`VolumeStreaming`'s queue): until it ends,
   its `streaming` pending work holds `settle` (an engine change asked of the author).
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the

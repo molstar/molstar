@@ -13,7 +13,6 @@ import type { DataType } from '@molstar/core/util/data-source';
 import { Zip } from '@molstar/core/util/zip/zip';
 import type { StructOrigin, StructCommand, StructCommandContext } from '../commands/types.js';
 import { manualClock } from '../engine/ports.js';
-import { standInCanvasHost } from '../features/canvas/_test/stand-in.js';
 import { Mvs } from '../features/mvs/index.js';
 import { Snapshots } from '../features/snapshots/index.js';
 import { Volume } from '../features/volume/index.js';
@@ -143,11 +142,6 @@ beforeAll(async () => {
     },
     { assets: () => ({ manager: assets }), clock: manualClock() },
   )) as StructPluginInternals;
-  // streaming follows the canvas's frames: a stand-in canvas, no GPU (the volume tests' own)
-  const canvas3d = standInCanvasHost().canvas3d as unknown as { didDraw: unknown };
-  const Subject = (p.host.engine.behaviors.state.isAnimating as object).constructor as new (v: number) => unknown;
-  canvas3d.didDraw = new Subject(0);
-  (p.host.engine as { canvas3d?: unknown }).canvas3d = canvas3d;
   assets.scope = () => p.runner.scope()?.origin;
   const report = p.log.report.bind(p.log);
   p.log.report = (issue, context) => {

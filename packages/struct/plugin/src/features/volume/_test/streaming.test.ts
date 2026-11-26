@@ -14,7 +14,6 @@ import { manualClock } from '../../../engine/ports.js';
 import type { LoadResult } from '../../../load/types.js';
 import { createStructPlugin, type StructPluginInternals } from '../../../plugin.js';
 import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
-import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { Volume } from '../index.js';
 import { testSecurityDefaults } from '../../../security/policy.js';
 import { fetchData } from '@molstar/core/util/data-source';
@@ -115,12 +114,7 @@ async function make(server: string | null = 'fixture:ds') {
     },
     { assets: () => ({ manager: assets }), clock: manualClock() },
   )) as StructPluginInternals;
-  // the streaming behavior follows the canvas's frames (an rxjs stream, the engine's own kind: made from one of its
-  // subjects' constructor, rxjs being the bridge's only): a stand-in canvas, no GPU
-  const canvas3d = standInCanvasHost().canvas3d as unknown as { didDraw: unknown };
-  const Subject = (p.host.engine.behaviors.state.isAnimating as object).constructor as new (v: number) => unknown;
-  canvas3d.didDraw = new Subject(0);
-  (p.host.engine as { canvas3d?: unknown }).canvas3d = canvas3d;
+  // no canvas: streaming reads the camera model
   return { q: p, assets };
 }
 
@@ -193,6 +187,28 @@ describe('volume.set-streaming', () => {
     const g = (r.value as LoadResult).structures[0];
     const nothing = await gro.q.api.volume.setStreaming({ structure: g });
     expect(nothing).toMatchObject({ ok: false, detail: { code: 'struct.volume.no-density' } });
+  });
+});
+
+describe('streaming headless: the camera model, no canvas', () => {
+  const boxReads = (a: StreamingAssets) => a.reads.filter((u) => u.startsWith('fixture:ds/x-ray/1cbs/box/'));
+
+  it('around the camera: the box follows the camera model, written with no view attached', async () => {
+    const { q, assets } = await make();
+    expect(q.host.engine.canvas3d).toBeUndefined();
+    const structure = await load1cbs(q);
+    expect(await q.api.volume.setStreaming({ structure, view: 'camera-target' })).toMatchObject({ ok: true });
+    await q.settle({ frames: false });
+    const first = boxReads(assets);
+    expect(first.length).toBeGreaterThan(0);
+    // the camera moved (a pending camera, no view): the behavior queries the box around the new target
+    expect(
+      await q.commands.run('camera.set', { camera: { target: [20, 20, 20], position: [20, 20, 80] } }),
+    ).toMatchObject({ ok: true });
+    await until(() => boxReads(assets).length > first.length);
+    await q.settle({ frames: false });
+    const moved = boxReads(assets).at(-1)!;
+    expect(moved).not.toBe(first.at(-1));
   });
 });
 
