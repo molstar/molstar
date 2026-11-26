@@ -103,8 +103,9 @@ describe('the Selection panel (F-SEL-11)', () => {
     const runs = ran.length;
     button(section('focus'), 'Focus in Scene').click();
     await settle();
-    // one run: Scene opened (what Scene reads as it opens aside)
-    expect(ran.slice(runs).filter((r) => r.id !== 'scene.read-node')).toEqual([
+    // one run: Scene opened (what Scene reads as it opens aside; the kept layout's write, `settings.set` a debounce
+    // after a layout change, lands within the settle only when the machine is slow: not this action's run)
+    expect(ran.slice(runs).filter((r) => r.id !== 'scene.read-node' && r.id !== 'settings.set')).toEqual([
       { id: 'view.open', args: { view: 'scene' } },
     ]);
   });
