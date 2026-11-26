@@ -20,6 +20,7 @@ export {
   type ParamEditorMatch,
   ParamsEditors,
 } from './params-editors.js';
+export { NumberField, type NumberFieldProps } from './number-field.js';
 export { parseNumber } from './number-input.js';
 export { type ParamsSearch, type ParamsSearchOptions, searchParams } from './params-search.js';
 

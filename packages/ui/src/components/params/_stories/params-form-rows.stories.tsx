@@ -13,7 +13,9 @@ import { story, ThemePair } from '../../../_stories/support.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { Button } from '../../button/button.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
+import { NumberField } from '../number-field.js';
 import { ParamsEditors, ParamsForm } from '../params-form.js';
+import { state } from '../../../state.js';
 
 /**
  * The params form's rows of slice-2 (FORMS): the editor registry, a param no editor claims, "N changed", the changed
@@ -207,5 +209,34 @@ export const ChoicesWhen = render(() => {
       form={form}
       form_={{ choiceWhen: (path, [value]) => path !== 'theme' || !['pae', 'plddt'].includes(value) }}
     />
+  );
+});
+
+/**
+ * `NumberField`: the form's number field for what is not a params form: here the volume's level in σ, then the same in
+ * map units, where the unit is empty and keeps its place so the field never moves (B9). Type a number, press Enter.
+ */
+export const NumberFieldWithUnit = render(() => {
+  const level = state<number | undefined>(1.5);
+  const sigma = state(true);
+  return (
+    <div style="display: grid; gap: var(--msui-space-3); width: 200px;">
+      <div style="display: flex; align-items: center; gap: var(--msui-space-2);">
+        <span style="flex: none; color: var(--msui-text-muted);">Level</span>
+        <NumberField
+          value={level}
+          min={0}
+          max={6}
+          step={0.05}
+          unit={derive(sigma, (s) => (s ? 'σ' : ''))}
+          aria-label="Iso level"
+          onChange={(v) => level.set(v)}
+        />
+      </div>
+      <Button size="sm" onClick={() => sigma.set(!sigma.value)}>
+        {derive(sigma, (s) => (s ? 'Show map units' : 'Show σ'))}
+      </Button>
+      <pre style={values}>{derive(level, (v) => String(v))}</pre>
+    </div>
   );
 });
