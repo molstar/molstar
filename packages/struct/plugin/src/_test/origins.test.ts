@@ -37,11 +37,15 @@ const Examples = new URL('../../../../../data/examples/', import.meta.url);
 /** Serves `fixture:<name>` from the examples, records every read that got past the policy, serves nothing else. */
 class SweepAssets extends DefaultAssetManager {
   readonly reads: string[] = [];
+  /** The scope each read past the policy ran in (`runner.scope()`: what the policy judged a lane run's engine read by). */
+  readonly scopes: { url: string; origin: string | undefined }[] = [];
+  scope: () => string | undefined = () => undefined;
 
   override resolve<T extends DataType>(asset: Asset, type: T, options?: boolean | AssetManager.ResolveOptions) {
     if (!Asset.isUrl(asset)) return super.resolve(asset, type, options);
     const url = asset.url;
     this.reads.push(url);
+    this.scopes.push({ url, origin: this.scope() });
     // an archive's entries: the engine's own manager serves them
     if (url.startsWith('arcp:')) return super.resolve(asset, type, options);
     if (url.startsWith('fixture:')) {
@@ -105,16 +109,16 @@ const SweepFeature: StructFeature = {
 };
 
 /** A lazy part whose command reads: its first call replays once the part loads. */
-const LazySweep: LazyStructExtension = {
-  id: 'lazy-sweep',
+const lazySweep = (id: string): LazyStructExtension => ({
+  id,
   title: 'Lazy sweep',
-  stub: { commands: [{ id: 'lazy-sweep.read', title: 'Read lazily', category: 'Sweep' }] },
+  stub: { commands: [{ id: `${id}.read`, title: 'Read lazily', category: 'Sweep' }] },
   load: async (): Promise<StructExtension> => ({
-    id: 'lazy-sweep',
+    id,
     title: 'Lazy sweep',
-    commands: () => [readCommand('lazy-sweep.read')],
+    commands: () => [readCommand(`${id}.read`)],
   }),
-};
+});
 
 let p: StructPluginInternals;
 let assets: SweepAssets;
@@ -128,7 +132,7 @@ beforeAll(async () => {
   p = (await createStructPlugin(
     {
       features: [...spec.features, Snapshots, Mvs, Volume, SweepFeature],
-      extensions: [LazySweep],
+      extensions: [lazySweep('lazy-url'), lazySweep('lazy-person')],
       config: {
         security: {
           host: 'test',
@@ -144,6 +148,7 @@ beforeAll(async () => {
   const Subject = (p.host.engine.behaviors.state.isAnimating as object).constructor as new (v: number) => unknown;
   canvas3d.didDraw = new Subject(0);
   (p.host.engine as { canvas3d?: unknown }).canvas3d = canvas3d;
+  assets.scope = () => p.runner.scope()?.origin;
   const report = p.log.report.bind(p.log);
   p.log.report = (issue, context) => {
     if (issue.code === 'struct.security.location-refused') refused.push(issue.source ?? '');
@@ -153,6 +158,7 @@ beforeAll(async () => {
 afterAll(() => p.dispose());
 beforeEach(() => {
   assets.reads.length = 0;
+  assets.scopes.length = 0;
   sweepState.set(0);
 });
 
@@ -219,6 +225,13 @@ describe('every read path and reaction is judged with the origin of the run that
     const cif = new Uint8Array(readFileSync(new URL('1crn.cif', Examples)));
     const own = await zip(mvs('1crn.cif'), { '1crn.cif': cif });
     expect(await judged('arcp:', () => run('data.load-mvs', { data: own }, 'person'))).toBe('read');
+    // read in the file's scope, though a person loaded the archive (a person's own load reads as `person`)
+    const arcp = assets.scopes.filter((r) => r.url.startsWith('arcp:'));
+    expect(arcp.length).toBeGreaterThan(0);
+    expect(new Set(arcp.map((r) => r.origin))).toEqual(new Set(['file']));
+    assets.scopes.length = 0;
+    await run('data.load-url', { url: 'fixture:1crn.cif' }, 'person');
+    expect(assets.scopes.filter((r) => r.url === 'fixture:1crn.cif').map((r) => r.origin)).toEqual(['person']);
     expect(p.models.scene.resolveStructures().refs.length).toBeGreaterThan(0);
     const past = await zip(mvs(Private), {});
     expect(await judged(Private, () => run('data.load-mvs', { data: past }, 'person'))).toBe('refused');
@@ -249,8 +262,11 @@ describe('every read path and reaction is judged with the origin of the run that
   });
 
   it('a lazy part’s call, replayed once it loads: the call’s origin', async () => {
-    expect(await judged(Private, () => run('lazy-sweep.read', {}, 'url'))).toBe('refused');
-    expect(await run('lazy-sweep.read', {}, 'person')).toMatchObject({ ok: true, value: 'read' });
-    expect(await run('lazy-sweep.read', {}, 'url')).toMatchObject({ ok: true, value: 'refused' });
+    // each part's first call is the one replayed: a person's reads, a URL's is refused
+    expect(await run('lazy-person.read', {}, 'person')).toMatchObject({ ok: true, value: 'read' });
+    expect(await run('lazy-url.read', {}, 'url')).toMatchObject({ ok: true, value: 'refused' });
+    // loaded: the calls after are the loaded command's own
+    expect(await run('lazy-person.read', {}, 'url')).toMatchObject({ ok: true, value: 'refused' });
+    expect(await run('lazy-url.read', {}, 'person')).toMatchObject({ ok: true, value: 'read' });
   });
 });
