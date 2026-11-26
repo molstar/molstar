@@ -95,6 +95,9 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   measurement and it directly adds it? prism had that already, we should iterate on that"). Kind: design and fidelity.
   Owner: SELECTION-2 (`briefs/selection-2.md`, items 2 and 3).
 
+- **A right drag pans and opens the canvas menu** (the author, 2026-11-26). Kind: bug. Owner: INTERACT (item 8): the
+  menu only on a right click within the click slop.
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):

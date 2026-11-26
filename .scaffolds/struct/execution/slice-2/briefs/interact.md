@@ -47,6 +47,12 @@ granularity select with its instance option) and v5's toolbar (`packages/plugin/
    non-atom pick does what v5 does (nothing or its own action), never an error. Proof: tests for a volume, a shape
    and a fallback kind.
 
+8. **A right drag pans, it never opens the menu** (the author, 2026-11-26: "right click + drag moves the structure,
+   but also shows the context menu"): the canvas menu opens on a right click within the click slop (`isClickMove`, the
+   one click rule, ENGINE2's `clickSlop`) and on a long press, never after a drag; the browser's own menu suppressed on
+   the canvas in both cases. Proof: tests through the canvas host (a right drag past the slop opens nothing; a right
+   click opens the menu; touch long press).
+
 **How**: fixes fit the architecture (bindings, the bridge, ports, commands); headless first; v5's and Prism's behavior
 as the bar; the layout rules; nothing new in the minimal spec (the row at +139.9 of +145 kB); code and specs cite spec
 sections, never `.scaffolds` design files.
