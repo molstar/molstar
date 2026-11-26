@@ -38,9 +38,19 @@ export const classes = {
   'sharedTitle': 'msui-command-menu-sharedTitle',
   'srOnly': 'msui-command-menu-srOnly',
   'tail': 'msui-command-menu-tail',
+  'through': 'msui-command-menu-through',
 } as const;
 
 defineStyles('components/command-menu/command-menu.module.css', `@layer msui.components {
+.msui-command-menu-scrim.msui-command-menu-through {
+  pointer-events: none;
+  background: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
 .msui-command-menu-scrim {
   z-index: var(--msui-z-dialog);
   padding: 12vh clamp(0px, calc((100% - 560px) / 2), var(--msui-space-4)) var(--msui-space-4);

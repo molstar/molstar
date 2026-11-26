@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { effect, observeResize, onCleanup, rememberFocus, Show, trapTab } from '../../dom/index.js';
+import { deepActiveElement, effect, observeResize, onCleanup, rememberFocus, Show, trapTab } from '../../dom/index.js';
 import { placeWhenLaid } from './place.js';
 import type { CommandInvocation } from '../../commands/invocation.js';
 import { state } from '../../state.js';
@@ -66,8 +66,18 @@ export function CommandMenu(props: CommandMenuProps) {
   });
   onCleanup(() => manager.close());
   const restore = rememberFocus();
+  // what opened it: under `passThrough` the focus may have gone to nothing (a press on the canvas leaves it on the
+  // page's body), and closing gives it back there too (commands §5.1)
+  const opener = deepActiveElement();
   let menu: HTMLElement | undefined;
-  onCleanup(() => restore(menu));
+  onCleanup(() => {
+    const now = deepActiveElement();
+    if (props.passThrough && opener?.isConnected && (!now || now === now.ownerDocument.body)) {
+      opener.focus({ preventScroll: true });
+      return;
+    }
+    restore(menu);
+  });
   const anchored = props.placement === 'anchored' && props.anchor ? props.anchor : undefined;
   // centred on what it commands (`within`: a stage, else the scrim, which fills it), once laid out and at each resize
   const centre = (scrim: HTMLElement) => {
@@ -90,7 +100,7 @@ export function CommandMenu(props: CommandMenuProps) {
   };
   return (
     <div
-      class={classes.scrim}
+      class={props.passThrough ? `${classes.scrim} ${classes.through}` : classes.scrim}
       data-placement={anchored ? 'anchored' : props.within ? 'within' : undefined}
       ref={(scrim: HTMLElement) => {
         // Anchored: under its button, inside the container (commands §5.1).
@@ -108,13 +118,14 @@ export function CommandMenu(props: CommandMenuProps) {
       <div
         class={classes.menu}
         role="dialog"
-        aria-modal="true"
+        // not modal while what is behind stays usable (`passThrough`): no aria-modal, no Tab trap
+        aria-modal={props.passThrough ? undefined : 'true'}
         aria-label="Commands"
         ref={(el) => {
           menu = el;
         }}
         onKeyDown={(e) => {
-          trapTab(e, e.currentTarget);
+          if (!props.passThrough) trapTab(e, e.currentTarget);
           // Escape anywhere in the menu not taken by what has the focus (a select's list) closes it.
           if (e.key !== 'Escape' || e.defaultPrevented) return;
           e.preventDefault();

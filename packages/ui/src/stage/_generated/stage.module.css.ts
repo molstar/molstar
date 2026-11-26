@@ -15,7 +15,10 @@ export const classes = {
   'chips': 'msui-stage-chips',
   'corner': 'msui-stage-corner',
   'hint': 'msui-stage-hint',
+  'hintKey': 'msui-stage-hintKey',
+  'hintStatus': 'msui-stage-hintStatus',
   'hintText': 'msui-stage-hintText',
+  'hintTitle': 'msui-stage-hintTitle',
   'ink': 'msui-stage-ink',
   'lead': 'msui-stage-lead',
   'overlays': 'msui-stage-overlays',
@@ -233,6 +236,25 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 .msui-stage-hintText {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.msui-stage-hintTitle {
+  font-weight: var(--msui-weight-strong);
+}
+
+.msui-stage-hintStatus {
+  color: var(--msui-text-muted);
+}
+
+.msui-stage-hintKey {
+  padding: 0 var(--msui-space-1);
+  border-radius: var(--msui-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--msui-line);
+  color: var(--msui-text-muted);
+  font-family: inherit;
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-sm);
+  flex: none;
 }
 }
 `);

@@ -54,7 +54,10 @@ scene row / band / summary / command ──► Target ────────�
 - **A tool** (`tool.set`, G1-1, SELECTION, 2026-11-26) claims the canvas's clicks while it is on: the bindings yield the
   canvas to it (`core.behavior.tool`), each click on something is its pick (`tool.pick`, at its level, any modifier,
   never a double click), so its clicks never change the selection (EC-345); Escape on the canvas, `tool.clear` or
-  another tool end it, and the bindings act again.
+  another tool end it, and the bindings act again. While one is on, one chip over the canvas says so, the same for
+  every tool (measure, clip, move): its modes (the measure tool's kinds: distance, angle, dihedral, label), its name,
+  what to click, what it has so far, Esc and Done (CLIPPING, 2026-11-26). The measure tool's picks are any part, a
+  point at the centre of its bounding sphere (v5's): a pick never errors for not being one atom.
 - **A plot in a stage pane** (a PAE matrix, a contact map) is a surface like the band: its crosshair is `hover.set`
   with the pair's target, so it lights every surface; a box dragged on it is `highlight.mark` owned by the plot (two
   tones: the aligned and the scored range); a click on a cell selects the pair (`selection.set`, an act with Restore
@@ -181,10 +184,15 @@ Selection is not a channel: it is its own mark (selection.md). Colors (2D surfac
 ### A press or a drag
 
 A press becomes a click only if the pointer moved less than `viewerSpec.interaction.clickSlopPx` (4 px; 10 px on touch)
-before release: past it, it was a rotate or a pan and does nothing to the selection (A5). A right-click (or a long
+before release: past it, it was a rotate or a pan and does nothing to the selection (A5), nor opens a menu: a right
+drag pans and never opens the canvas menu (the author, 2026-11-26: "right click + drag moves the structure, but also
+shows the context menu"); the browser's own menu is suppressed on the canvas. A right-click (or a long
 press on touch) on an atom or residue opens the **atom menu** in both modes (ux-principles.md); on empty canvas, the
 canvas menu (Reset camera, Back, Select all, Clear selection, Hide (or Show) legends, Screenshot). Neither a right-click nor Escape resets the
-camera by itself.
+camera by itself. A left click on empty canvas is v5's (the author, 2026-11-26: "double click on empty space resets
+camera?"): in Interact it resets the camera, in Select it clears the selection (with its Restore; Cmd/Ctrl+click resets
+the camera), and a double click on nothing resets the camera in both modes (`canvas.click-empty@interact`,
+`canvas.dblclick-empty`: `camera.reset`); never an error.
 
 ### Code mocks
 
@@ -235,7 +243,7 @@ the hover and highlight channels, and on touch the label after a press and hold.
 
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
-| `config.interaction.granularity.hover` | residue | what a person reads first | any level |
+| `config.interaction.granularity.hover` | residue; the toolbar's picking level (the selection's) when composed, as v5's one level (the author, 2026-11-26: "even though i select chain granularity, it still only highlights residue") | what a person reads first; the highlight shows what a click takes | any level |
 | `config.interaction.granularity.select` | residue | the unit people select | any level |
 | `config.interaction.granularity.measure` | element | measurements are between atoms | — |
 | `config.interaction.granularity.focus` | residue | focus surroundings are residues | any level |

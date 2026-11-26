@@ -12,7 +12,7 @@
 
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin, Target } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -376,6 +376,45 @@ describe('the Selection panel (F-SEL-11)', () => {
   });
 });
 
+describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', () => {
+  it('+ Add: a cut through the selection, active (its editor open, the clip tool’s chip), its row’s toggles', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+    await settle();
+    button(section('clipping'), 'Add a cut').click();
+    await settle();
+    await settle();
+    expect(ran.find((r) => r.id === 'clipping.add')?.args).toMatchObject({ target: 'selection' });
+    const row = section('clipping').querySelector('[data-cut]') as HTMLElement;
+    expect(row.textContent).toContain('Plane 1');
+    // active: its editor (the shape strip, the flip, the folds), the clip tool's chip over the canvas
+    expect(section('clipping').querySelector('[aria-label="Shape"]')).not.toBeNull();
+    expect(section('clipping').textContent).toContain('Cut away the other side');
+    expect(section('clipping').textContent).toContain('Position and size');
+    const chip = m!.el.querySelector('[data-tool-chip]') as HTMLElement;
+    expect(chip.querySelector('strong')?.textContent).toBe('Clip');
+    // drawn in the scene, then removed
+    button(row, 'Draw it in the scene').click();
+    await settle();
+    await settle();
+    expect(ran.some((r) => r.id === 'clipping.show-cut')).toBe(true);
+    expect(section('clipping').textContent).toContain('Settings');
+    const again = section('clipping').querySelector('[data-cut]') as HTMLElement;
+    button(again, 'Remove the cut').click();
+    await settle();
+    await settle();
+    expect(section('clipping').querySelector('[data-cut]')).toBeNull();
+    // a press on a row's button never opens or closes its editor
+    expect(ran.map((r) => r.id).filter((id) => id.startsWith('tool') || id === 'clipping.remove')).toEqual([
+      'tool.set',
+      'tool.clear',
+      'clipping.remove',
+    ]);
+    expect(plugin.models.tool.value).toBeUndefined();
+  });
+});
+
 describe('the selection bar (F-SEL-10)', () => {
   it('shown while something is selected: its actions run their commands; Clear leaves Restore', async () => {
     await open();
@@ -416,21 +455,42 @@ describe('the selection bar (F-SEL-10)', () => {
 });
 
 describe('the measure tool on the stage (F-MEAS-4)', () => {
-  it('the toolbar’s Measure turns the tool on (pressed), its hint shows with the picks; a press on it ends it', async () => {
+  it('the toolbar’s Measure turns the tool on (pressed), its chip shows with the picks; Done ends it', async () => {
     await open();
     await m!.viewer.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
     await settle();
     const hint = m!.el.querySelector('[data-stage-hint]') as HTMLElement;
     // over the canvas (the stage's overlays), not in the bottom row; its text whole
     expect(hint.closest('[data-msui-stage-row]')).toBeNull();
-    expect(hint.textContent).toContain('Click two atoms for a distance · Escape to end');
+    expect(hint.querySelector('strong')?.textContent).toBe('Measure');
+    expect(hint.textContent).toContain('Click two atoms for a distance');
+    expect(hint.querySelector('kbd')?.textContent).toBe('Esc');
     await plugin.api.tool.pick({ target: 'A:1.CA' });
     await settle();
     expect(hint.textContent).toContain('1 of 2 picked');
-    button(hint, 'End the tool (Escape)').click();
+    // its kinds on the chip: Angle turns the tool on again at that kind, the picks counting to three
+    const angle = [...hint.querySelectorAll<HTMLElement>('[role=radio]')].find((r) => r.textContent === 'Angle')!;
+    angle.click();
+    await settle();
+    expect(plugin.models.tool.value?.args).toMatchObject({ kind: 'angle' });
+    const chip = m!.el.querySelector('[data-stage-hint]') as HTMLElement;
+    expect(chip.textContent).toContain('Click three atoms for an angle');
+    button(chip, 'Done').click();
+    await settle();
+    // the toolbar's Measure menu: its kinds, each the tool on at it
+    const place = m!.viewer.spec.places.find((p) => p.id === 'core.toolbar.measure') as unknown as {
+      menu(v: unknown): { id: string; run(): void }[];
+    };
+    const items = place.menu(m!.viewer);
+    expect(items.map((i) => i.id)).toEqual(['measure:distance', 'measure:angle', 'measure:dihedral', 'measure:label']);
+    items[2].run();
+    await settle();
+    expect(plugin.models.tool.value?.args).toMatchObject({ kind: 'dihedral' });
+    await m!.viewer.run('tool.clear');
     await settle();
     expect(plugin.models.tool.value).toBeUndefined();
     expect(m!.el.querySelector('[data-stage-hint]')).toBeNull();
+    await plugin.api.measurement.cancel().catch(() => undefined);
   });
 });
 
@@ -533,9 +593,10 @@ describe('the fix round: keys, focus, menus once', () => {
     await open();
     await plugin.api.tool.set({ tool: 'measure' });
     await settle();
-    const ruler = button(m!.el, 'Measure (M)');
-    ruler.focus();
-    expect(keydown(ruler, 'Escape').defaultPrevented).toBe(true);
+    // Measure is under More (the minimal pill): a pill button of the toolbar holds the focus
+    const reset = button(m!.el, 'Reset the camera');
+    reset.focus();
+    expect(keydown(reset, 'Escape').defaultPrevented).toBe(true);
     await settle();
     expect(plugin.models.tool.value).toBeUndefined();
   });
@@ -560,6 +621,46 @@ describe('the fix round: keys, focus, menus once', () => {
     chrome.attach(canvas);
     chrome.attach(canvas);
     canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    await settle();
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    closeMenus();
+    chrome.dispose();
+  });
+
+  it('a right drag on the canvas pans and opens no menu; a touch long press opens it', async () => {
+    await open();
+    const chrome = selectionChrome(m!.viewer);
+    const canvas = document.createElement('div');
+    m!.el.append(canvas);
+    chrome.attach(canvas);
+    const press = (type: string, x: number, pointerType = 'mouse') =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, { button: 2, buttons: 2, clientX: x, clientY: 5, pointerType, bubbles: true }),
+      );
+    press('pointerdown', 5);
+    press('pointermove', 80);
+    press('pointerup', 80);
+    const browserMenu = canvas.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 5 }),
+    );
+    await settle();
+    expect(browserMenu).toBe(false);
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(0);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      canvas.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          clientX: 5,
+          clientY: 5,
+          pointerType: 'touch',
+          isPrimary: true,
+          bubbles: true,
+        }),
+      );
+      vi.advanceTimersByTime(600);
+    } finally {
+      vi.useRealTimers();
+    }
     await settle();
     expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
     closeMenus();

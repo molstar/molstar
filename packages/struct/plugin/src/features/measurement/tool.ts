@@ -10,7 +10,7 @@
 // `measurement.add`, one step. The tool is view state, never in the document: no step, no session. Nothing runs per
 // pointer move: picks are commands.
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
@@ -95,18 +95,11 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
   const { targets } = ctx;
   const kindParam = () => PD.Select<MeasureKind>('distance', PD.arrayToOptions([...MeasureKinds]));
 
-  /** One pick as exact atoms in one structure: a single atom for the geometric kinds. */
-  const pickOf = (kind: MeasureKind, input: TargetInput): Target => {
+  /** One pick as exact atoms in one structure: any part, a point at the centre of its bounding sphere (v5's: `measurement.add`). */
+  const pickOf = (input: TargetInput): Target => {
     const r = targets.resolveLoci(input, { single: true });
     if (isEmptyResolution(r)) notFound(targets, r);
     const [ref, loci] = [...r.loci].find(([, l]) => !StructureElement.Loci.isEmpty(l))!;
-    if (byAtoms(kind) && StructureElement.Loci.size(loci) !== 1) {
-      const n = MeasureNeeds[kind];
-      throw codedError('struct.measurement.needs-atoms', `A ${kind} needs ${n} atoms`, undefined, undefined, {
-        kind,
-        n,
-      });
-    }
     return bundleTarget(ref, loci);
   };
 
@@ -157,7 +150,7 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
         model.state.set(tool);
         return { changed: true, message: `Measuring a ${args.kind}: pick ${label(tool.needs)}${said}` };
       }
-      const pick = pickOf(args.kind, args.from);
+      const pick = pickOf(args.from);
       return add(tool, pick, `Measuring a ${args.kind}${said}`, { signal, options });
     },
   };
@@ -175,7 +168,7 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     async run(args, _c, signal, options) {
       const tool = model.state.value;
       if (!tool) return Unchanged('No measurement is in progress');
-      return add(tool, pickOf(tool.kind, args.target), 'Picked', { signal, options });
+      return add(tool, pickOf(args.target), 'Picked', { signal, options });
     },
   };
 
@@ -230,10 +223,23 @@ export const MeasureToolMode: StructTool<{ kind?: MeasureKind }> = {
   id: 'measure',
   title: 'Measure',
   granularity: 'measure',
+  // its kinds on the chip (v5's: distance, angle, dihedral, label); another kind starts again
+  modes: {
+    arg: 'kind',
+    options: [
+      ['distance', 'Distance'],
+      ['angle', 'Angle'],
+      ['dihedral', 'Dihedral'],
+      ['label', 'Label'],
+    ],
+  },
   hint: ({ kind = 'distance' }) =>
     byAtoms(kind)
-      ? `Click ${Atoms[MeasureNeeds[kind]]} for a ${kind} · Escape to end`
-      : `Click what to measure for a ${kind} · Escape to end`,
+      ? `Click ${Atoms[MeasureNeeds[kind]]} for ${kind === 'angle' ? 'an' : 'a'} ${kind}`
+      : `Click what to measure for a ${kind}`,
+  // the picks so far, on the active tool's chip
+  status: (_args, models) =>
+    derive(models.measureTool, (t) => (t?.picks.length ? `${t.picks.length} of ${t.needs} picked` : undefined)),
   start: ({ kind = 'distance' }) => ({ command: 'measurement.start', args: { kind } }),
   pick: (target, { kind = 'distance' }, models) =>
     models.measureTool.value

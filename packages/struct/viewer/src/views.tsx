@@ -46,7 +46,13 @@ const Levels: readonly (readonly [Granularity, string, IconName])[] = [
   ['model', 'Model', 'pick-model'],
   ['operator', 'Operator', 'copy'],
   ['structure', 'Structure', 'box'],
+  // the level in every instance (v5's, Prism's), under the heading "All instances", each with its own badge
+  ['element-instances', 'Atom', 'pick-atom-instances'],
+  ['residue-instances', 'Residue', 'pick-residue-instances'],
+  ['chain-instances', 'Chain', 'pick-chain-instances'],
 ];
+
+const isInstances = (g: Granularity) => g.endsWith('-instances');
 
 const has = (v: StructViewer, id: string) => v.plugin.commands.get(id) !== undefined;
 
@@ -56,6 +62,9 @@ function levelMenu(v: StructViewer): readonly ToolbarMenuRow[] {
     id: level,
     label,
     icon,
+    ...(isInstances(level)
+      ? { group: 'instances', ...(level === 'element-instances' ? { heading: 'All instances' } : {}) }
+      : {}),
     choice: true,
     pressed: derive(granularity, (g) => g === level),
     run: () => void v.run('selection.set-granularity', { level }),
@@ -139,13 +148,25 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'sliders-horizontal',
       view: CanvasCardView,
     },
-    // the toolbar's pill: spin · mode · camera, expand · canvas settings · more (viewer › Stage)
+    // the toolbar's pill, minimal (the author, 2026-11-26): Interact | Select (the level beside it) · Reset camera ·
+    // More: Spin, Measure, Expand, Canvas settings, Export, and the rest (viewer › Stage)
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.interact',
+      label: 'Interact',
+      icon: 'rotate-3d',
+      group: 'mode',
+      command: 'selection.set-mode',
+      pressed: (v) => derive(v.plugin.models.selection.mode, (m) => m === 'interact'),
+      run: (v) => void v.run('selection.set-mode', { mode: 'interact' }),
+    },
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.spin',
       label: 'Spin',
-      icon: 'rotate-3d',
+      icon: 'orbit',
       group: 'spin',
+      where: 'more',
       command: 'camera.spin',
       pressed: (v) =>
         derive(v.plugin.models.settings.device, (d) => (d.animate as { name?: string } | undefined)?.name === 'spin'),
@@ -159,10 +180,7 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'mode',
       command: 'selection.set-mode',
       pressed: (v) => derive(v.plugin.models.selection.mode, (m) => m === 'select'),
-      run: (v) =>
-        void v.run('selection.set-mode', {
-          mode: v.plugin.models.selection.mode.value === 'select' ? 'interact' : 'select',
-        }),
+      run: (v) => void v.run('selection.set-mode', { mode: 'select' }),
       menu: levelMenu,
       badge: (v) =>
         derive(v.plugin.models.selection.granularity, (g) => Levels.find(([l]) => l === g)?.[2] ?? undefined),
@@ -173,6 +191,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Measure (M)',
       icon: 'ruler',
       group: 'mode',
+      where: 'more',
       command: 'measurement.start',
       // the measure tool (plugin › Tools › Tool mode): pressed while on, a press ends it
       pressed: (v) => derive(v.plugin.models.tool, (t) => t?.id === 'measure'),
@@ -180,6 +199,20 @@ export function DefaultParts(): PlaceContribution[] {
         void (v.plugin.models.tool.value?.id === 'measure'
           ? v.run('tool.clear')
           : v.run('tool.set', { tool: 'measure' })),
+      // its kinds (v5's): the tool on in that kind
+      menu: (v) =>
+        (
+          [
+            ['distance', 'Distance'],
+            ['angle', 'Angle'],
+            ['dihedral', 'Dihedral'],
+            ['label', 'Label'],
+          ] as const
+        ).map(([kind, label]) => ({
+          id: `measure:${kind}`,
+          label,
+          run: () => void v.run('tool.set', { tool: 'measure', args: { kind } }),
+        })),
     },
     {
       place: 'canvas-toolbar',
@@ -202,6 +235,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Expand the viewport',
       icon: 'maximize-2',
       group: 'camera',
+      where: 'more',
       command: 'view.expand',
       pressed: (v) => v.shell.expanded,
       run: (v) => void v.run('view.expand'),
@@ -222,17 +256,18 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Canvas settings',
       icon: 'sliders-horizontal',
       group: 'look',
+      where: 'more',
       command: 'view.open',
       run: (v) => void v.run('view.open', { view: 'core.card.canvas' }),
     },
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.export',
-      label: 'Export',
+      label: 'Export image',
       icon: 'download',
       group: 'more',
       command: 'view.export',
-      run: (v) => void v.run('view.export'),
+      run: (v) => void v.run('view.export', { section: 'image' }),
     },
     // the rail's corner: the command menu (viewer › Command menu), mod+K
     {

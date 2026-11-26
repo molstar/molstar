@@ -343,16 +343,27 @@ export class NodeInspector {
       void this.host.run('component.rename', { ref: n.id, label: text });
   }
 
-  /** A new type's params from its defaults, with the values of the params the current type has too. */
+  /**
+   * A new type's params from its defaults, with the values of the params the current type has too and means the same
+   * by: the same default in both (opacity, quality). A param both have with other defaults is the type's own scale
+   * (`sizeFactor`: a cartoon's 0.2, a spacefill's 1): the new type's default, or a spacefill from a cartoon draws dots;
+   * one changed on purpose carries as a ratio to the old type's default (a cartoon's 0.4, twice its own, a spacefill's 2).
+   */
   #carry(name: string): Mapped | undefined {
     const def = this.form?.params.type as PD.Mapped<PD.NamedParams> | undefined;
-    const now = ((this.#inspection.value.params as Values | undefined)?.type as Mapped | undefined)?.params;
+    const current = (this.#inspection.value.params as Values | undefined)?.type as Mapped | undefined;
+    const now = current?.params;
     if (def?.type !== 'mapped' || !now) return undefined;
     const choice = def.map(name);
     if (choice.type !== 'group') return undefined;
+    const was = def.map(current.name);
+    const before = was.type === 'group' ? (PD.getDefaultValues(was.params) as Record<string, unknown>) : {};
     const params = PD.getDefaultValues(choice.params) as Record<string, unknown>;
     for (const k of Object.keys(params)) {
-      if (k in now && choice.params[k].type !== 'group' && choice.params[k].type !== 'mapped') params[k] = now[k];
+      const p = choice.params[k];
+      if (!(k in now) || p.type === 'group' || p.type === 'mapped') continue;
+      if (deepEqual(before[k], params[k])) params[k] = now[k];
+      else if (Scales.has(k) && p.type === 'number') params[k] = scaled(p, now[k], before[k], params[k]);
     }
     return { name, params };
   }
@@ -469,4 +480,14 @@ export class SceneInspectorModel {
     this.#reads++;
     this.#current.value?.dispose();
   }
+}
+
+/** A type's own scale: a value changed on purpose carries as a ratio to the old type's default (EC-249). */
+const Scales = new Set(['sizeFactor']);
+
+function scaled(p: PD.Numeric, now: unknown, before: unknown, dflt: unknown): unknown {
+  if (typeof now !== 'number' || typeof before !== 'number' || typeof dflt !== 'number' || before <= 0) return dflt;
+  if (now === before) return dflt;
+  // within the new type's range
+  return Math.min(p.max ?? Infinity, Math.max(p.min ?? -Infinity, (dflt * now) / before));
 }

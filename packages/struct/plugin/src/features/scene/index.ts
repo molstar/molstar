@@ -268,4 +268,7 @@ const PickLevels: readonly Granularity[] = [
   'model',
   'structure',
   'operator',
+  'element-instances',
+  'residue-instances',
+  'chain-instances',
 ];

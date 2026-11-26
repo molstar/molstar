@@ -17,7 +17,9 @@ import { atomLoci, hover, Leave, type PointerTestPlugin, pointerTestPlugin } fro
 let p: PointerTestPlugin;
 let component: Structure;
 beforeAll(async () => {
-  p = await pointerTestPlugin({ config: { interaction: { granularity: { hover: 'structure' } } } });
+  p = await pointerTestPlugin({
+    config: { interaction: { granularity: { hover: 'structure', select: 'structure' } } },
+  });
   const cells = p.engine.state.data.cells;
   const ref = [...cells.keys()].find((r) => {
     const data = cells.get(r)!.obj?.data as Structure | undefined;

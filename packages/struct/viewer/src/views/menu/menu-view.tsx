@@ -54,6 +54,8 @@ export function CommandMenuLayer(props: { model: CommandMenuModel }) {
             // overlays, so its rect is the stage's
             within={(scrim) => scrim}
             narrowBelow={model.narrowBelow}
+            // the canvas behind stays usable (a drag turns it); the viewer closes the menu on a press outside it
+            passThrough
             {...(at.group !== undefined ? { group: at.group } : {})}
             {...(at.initial ? { initial: at.initial } : {})}
             {...(at.direct ? { direct: true } : {})}

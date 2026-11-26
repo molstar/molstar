@@ -38,6 +38,12 @@ export interface CommandMenuProps {
   /** The width of `within` below which the menu takes all of it. */
   narrowBelow?: number;
   /**
+   * The scrim lets the pointer through (commands §5.1): what is behind stays usable (a canvas turns), and the host
+   * closes the menu on a press outside it (its own rule: a click there does nothing else). Default: the scrim is modal,
+   * a press on it closes the menu.
+   */
+  passThrough?: boolean;
+  /**
    * Where a command lives, for "Open in …" (⌥↵): the host's, over the command's own `view` (a host whose definitions do
    * not carry one: commands §5.3).
    */

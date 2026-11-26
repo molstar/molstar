@@ -103,7 +103,11 @@ export type Granularity =
   | 'entity'
   | 'model'
   | 'structure'
-  | 'operator';
+  | 'operator'
+  /** All instances (v5's, Prism's): the level in every instance (symmetry operator) of the structure. */
+  | 'element-instances'
+  | 'residue-instances'
+  | 'chain-instances';
 
 /** The target reader: `plugin.targets` (plugin › Targets). */
 export interface TargetReader {

@@ -11,6 +11,16 @@
  */
 
 /* Fills its positioned container; what is behind stays visible (previews draw there). */
+/* The pointer through the scrim (`passThrough`): only the menu takes it; the host closes on a press outside. */
+.scrim.through {
+  pointer-events: none;
+  background: transparent;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
 .scrim {
   position: absolute;
   inset: 0;

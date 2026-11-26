@@ -12,7 +12,7 @@
 
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { EveryLoci } from '@molstar/model/model/loci';
+import { EveryLoci, type Loci } from '@molstar/model/model/loci';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Cmd } from '../../commands/table.js';
@@ -23,7 +23,7 @@ import { HighlightModel, type StructHighlightModel } from '../../models/highligh
 import { HoverModel, type StructHoverModel } from '../../models/hover.js';
 import { LabelRegistry } from '../../models/hover-labels.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
-import { engineGranularity } from '../../selection/pick.js';
+import { engineGranularity, pickingLevel } from '../../selection/pick.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
 import type { Target, TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
@@ -155,6 +155,7 @@ export class MarksWriter implements SettleSource {
   scene = 0;
   /** One wrapper for the engine's call: it copies what it keeps. */
   readonly #repr: { loci: StructureElement.Loci; repr?: undefined } = { loci: undefined as never };
+  readonly #other: { loci: Loci; repr?: undefined } = { loci: undefined as never };
   readonly #listeners = new Set<() => void>();
   readonly #offs: (() => void)[];
   readonly flush = () => this.#flush();
@@ -248,6 +249,13 @@ export class MarksWriter implements SettleSource {
     h.clearHighlights(true);
     if (kind === 1) {
       const hover = this.models.hover;
+      const other = hover.engineLoci;
+      if (other) {
+        // not atoms (a volume, a shape): lit as the engine gave it, its own kind's mark
+        this.#other.loci = other;
+        h.highlight(this.#other, false);
+        return;
+      }
       const pick = hover.pick;
       if (!pick) {
         const loci = hover.loci();
@@ -308,7 +316,9 @@ export const Hover: StructFeature = {
       engine: ctx.engine,
       targets: ctx.targets as StructTargetReader,
       labels,
-      granularity: () => config.granularity.hover,
+      // the picking level is one, as v5's: the selection's (the toolbar's) when composed, else the hover's own
+      // (plugin › Interaction › Granularity); read a move, a field read
+      granularity: () => pickingLevel(ctx.models, config.granularity.hover),
       numbering: ctx.config.targets.numbering,
       viewId: ctx.config.views.defaultId,
     });

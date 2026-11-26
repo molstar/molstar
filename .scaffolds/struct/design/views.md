@@ -91,6 +91,10 @@ desktop, something loaded                                         rail (the righ
   left, the bottom ones): not over the legends' corner while they show.
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task
   (F-SHELL-12).
+- **Closing an overlay** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't have focus"):
+  Escape closes the topmost open overlay wherever the focus is in the viewer, in one order: what has the focus (a text
+  field's own Escape), the tool's drag, the tool, the topmost overlay, a panel; a press outside it closes it without
+  acting on what was pressed, except a drag on the canvas, which turns the camera and leaves it.
 
 **Views are entries.** `StructViewerSpec` lists every part in its one list of places (the panels' rail tabs, the
 cards, the toolbar's items, each place's parts), and the rail, the cards and the toolbar by id in `tabs`, `cards` and
@@ -122,10 +126,12 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
 
 - **Toolbar** (F-CANVAS-1, F-CANVAS-2; the author's direction, 2026-11-24: "the more compact toolbar was nice"): one
   compact floating pill at the canvas's bottom right, icon buttons only (32 px, 16 px icons, tooltips), its groups told
-  apart by hairlines: [Spin] [Interact / Select, the picking level as a small badge on the icon's corner (a hexagon for
-  Residue)] | [Camera: Reset, menu: Reset, Orient, Align axes] [Expand, menu: Expand viewport, Fullscreen] |
-  [Illumination and look, Canvas settings] | [More: Export, Measure, XR (where present), features' and extensions'
-  items: Animation, Story, Sequence style]. A button with a menu has a small corner triangle: a press runs it, a
+  apart by hairlines, minimal (the author, 2026-11-26: "the 'canvas settings', and spin i would probably hide behind
+  the ... menu; maybe measure too? to keep it minimal? maybe we just need the interact / select mode, reset camera and
+  then rest under the 'more' menu?"): [Interact | Select, a switch, the picking level as a small badge on Select's
+  corner (a hexagon for Residue)] | [Camera: Reset, menu: Reset, Orient, Align axes] | [More: Spin, Measure, Expand
+  (Expand viewport, Fullscreen), Canvas settings, Export, XR (where present), features' and extensions' items:
+  Animation, Story, Sequence style]. A button with a menu has a small corner triangle: a press runs it, a
   press-and-hold or the triangle opens the menu. The picking level's menu (from the Interact / Select button): Atom,
   Residue, Chain, Entity, Model, Operator, Structure, each with its icon, the current one in the picked state (the
   accent), then the muted heading "All instances" with Atom, Residue, Chain. The pill floats over the canvas, so it is
@@ -445,7 +451,10 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
   - **Measure and label**: the atoms picked, in the order added (F-SEL-12), the kinds enabled by count (distance 2,
     angle 3, dihedral 4, label 1), Add; the measurements made below. A selection of ranges is not measured: "A distance
     needs 2 atoms" (the Measure tool picks atoms on the canvas).
-  - **Clipping**: clip to the selection, or exclude it.
+  - **Clipping**: Prism's (CLIPPING, 2026-11-26): + Add a cut through what the selection is drawn as (Through its
+    types, Keep the selection whole), one active cut with its 3D handles (the clip tool), rows (shape, what it cuts,
+    drawn in the scene, remove), the editor (shape, flip, Cuts through, Kept whole, Position and size, In the scene)
+    and Settings (cut by, solid surface, fade arrow, ghost); Clip this… in Scene's row menus.
   - **Superpose** (two or more structures): the methods, each structure's contribution and reason; the reference is a
     select over the selection's structures, the first by default (`viewerSpec.selection.superposeReference`); past
     five structures the list scrolls inside the section.

@@ -473,7 +473,8 @@ describe('gestures and keys', () => {
       ],
     })) as StructPluginInternals;
     const modifiers = { shift: false, alt: false, control: false, meta: false };
-    const g = { surface: 'canvas', gesture: 'click', modifiers, button: 0 } as const;
+    // Alt: a gesture the pointer bindings leave alone (a click on nothing resets the camera)
+    const g = { surface: 'canvas', gesture: 'click', modifiers: { ...modifiers, alt: true }, button: 0 } as const;
     expect(p.registry.gesture(g)).toEqual(['probe.behavior.a.command', 'probe.behavior.b.command']);
     expect(p.registry.gesture(g)).toHaveLength(2);
     expect(p.registry.gesture({ ...g, surface: 'sequence' })).toEqual(['probe.behavior.a.command']);

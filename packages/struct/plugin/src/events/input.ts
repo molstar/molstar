@@ -10,9 +10,9 @@
 // two clicks, then the double's binding (`config.events.doubleClick`; `wait` times on the clock port and is a settle
 // source while it waits). Hover goes to the one registered hover sink (the hover feature's) when composed.
 
-import type { Loci } from '@molstar/model/model/loci';
+import { isEmptyLoci, type Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import type { KeyInput } from '@molstar/core/util/input/input-observer';
+import { ButtonsType, type KeyInput } from '@molstar/core/util/input/input-observer';
 import { isClickMove } from '@molstar/core/util/input/click-slop';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
@@ -41,6 +41,11 @@ export interface PointerGesture {
   readonly loci?: StructureElement.Loci;
   /** What the picked visual links to (a label's step): its click is a `click-link`. */
   readonly link?: GestureLink;
+  /**
+   * The canvas picked something that is not atoms (a volume, a shape): a click on it is no click on nothing; its
+   * bindings run nothing (v5's), only its link.
+   */
+  readonly other?: boolean;
   readonly modifiers?: ModifierKeys;
   readonly button?: number;
   readonly buttons?: number;
@@ -144,6 +149,8 @@ export class StructInput implements EngineInputSink, PointerHooks {
   readonly #now: PickKey = NoPick();
   #lastTarget: string | undefined;
   #lastAt = -Infinity;
+  /** The command a first click on nothing ran: its double runs it not again (plugin › Events › A double click). */
+  #emptyRan: string | undefined;
   #waiting: { cancel: () => void } | undefined;
 
   constructor(options: StructInputOptions) {
@@ -202,7 +209,24 @@ export class StructInput implements EngineInputSink, PointerHooks {
     this.#sink?.sink.hover(e);
   }
 
+  /**
+   * A host takes the canvas's clicks while `take` says so (plugin › Events › Pointer): an overlay that a press outside
+   * closes (the viewer's command menu) closes on a click on the canvas, and the click does nothing else (no binding, no
+   * event). A drag never is a click: it turns the camera and leaves the overlay. Returns its removal.
+   */
+  takeCanvasClicks(take: () => boolean): () => void {
+    this.#takers.add(take);
+    return () => {
+      this.#takers.delete(take);
+    };
+  }
+
+  readonly #takers = new Set<() => boolean>();
+
   click(e: InteractivityManager.ClickEvent): void {
+    // a right click is the canvas menu's (the viewer's, plugin › Events › Pointer): never a binding's, never a click
+    if (e.button === ButtonsType.Flag.Secondary) return;
+    for (const take of this.#takers) if (take()) return;
     this.gesture({
       surface: 'canvas',
       gesture: 'click',
@@ -304,8 +328,13 @@ export class StructInput implements EngineInputSink, PointerHooks {
       this.#emit('click', g, target, 2, command);
       return { click: true, ...(command ? { command } : {}) };
     }
-    const first = this.#run(g, target, 'click', count);
-    const second = count === 2 ? this.#run(g, target, 'dblclick', 2) : undefined;
+    // on nothing the second click runs only the double's binding, and not the command its first click ran (Interact:
+    // one reset; Select: one clear, then one reset; plugin › Events › A double click)
+    const onNothing = target === undefined && !g.link && !g.other;
+    const first = count === 2 && onNothing ? undefined : this.#run(g, target, 'click', count);
+    if (count === 1) this.#emptyRan = onNothing ? first : undefined;
+    const second =
+      count === 2 ? this.#run(g, target, 'dblclick', 2, onNothing ? this.#emptyRan : undefined) : undefined;
     const command = first ?? second;
     this.#emit('click', g, target, count, command);
     return { click: true, ...(command ? { command } : {}) };
@@ -366,7 +395,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
     return double ? 2 : 1;
   }
 
-  #run(g: PointerGesture, target: Target | undefined, gesture: GestureInput['gesture'], count: 1 | 2) {
+  #run(g: PointerGesture, target: Target | undefined, gesture: GestureInput['gesture'], count: 1 | 2, ran?: string) {
     const input: GestureInput = {
       surface: g.surface,
       gesture,
@@ -375,6 +404,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
       modifiers: g.modifiers ?? NoModifiers,
       button: g.button ?? 0,
       count,
+      ...(ran ? { ran } : {}),
     };
     // a click on a visual that links is a `click-link` first; one nothing takes (Select mode, a modifier, its behavior
     // off) is the plain click it is (plugin › Events › Bindings)
@@ -382,6 +412,8 @@ export class StructInput implements EngineInputSink, PointerHooks {
       const taken = this.#o.registry.gesture({ ...input, gesture: 'click-link', link: g.link })[0];
       if (taken) return taken;
     }
+    // a pick that is not atoms: no command of a click on something runs without its target, nor one on nothing
+    if (g.other && target === undefined) return undefined;
     return this.#o.registry.gesture(input)[0];
   }
 
@@ -421,8 +453,8 @@ function linkOf(repr: unknown): { link?: GestureLink } {
 }
 
 /** The engine's pick as the gesture's atoms: element atoms only (a shape, a volume, nothing: empty space). */
-function lociOf(loci: Loci): { loci?: StructureElement.Loci } {
-  // a bond's two atoms, as the hover's (v5's conversion)
+function lociOf(loci: Loci): { loci?: StructureElement.Loci; other?: true } {
+  // a bond's two atoms, as the hover's (v5's conversion); anything else picked is `other`, never nothing
   const atoms = pickAtoms(loci);
-  return atoms ? { loci: atoms } : {};
+  return atoms ? { loci: atoms } : isEmptyLoci(loci) ? {} : { other: true };
 }

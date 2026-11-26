@@ -125,12 +125,13 @@ describe('the measure tool', () => {
     expect(await kinds()).toEqual(['label']);
   });
 
-  it('a pick that is not one atom is refused and the tool keeps its picks', async () => {
+  it('a pick of a part counts (v5: between bounding-sphere centres): an atom to a residue is a distance, never refused', async () => {
     await p.run('measurement.start', { kind: 'distance', from: 'A:5.CA' });
-    await expect(p.run('measurement.pick', { target: 'A:6' })).rejects.toMatchObject({
-      code: 'struct.measurement.needs-atoms',
-    });
-    expect(tool()?.picks).toHaveLength(1);
+    const r = await p.run('measurement.pick', { target: 'A:6' });
+    expect(r.changed).toBe(true);
+    await p.settle();
+    expect(tool()).toBeUndefined();
+    expect(await kinds()).toEqual(['distance']);
   });
 
   it('a new start cancels the one in progress; Escape on the canvas cancels; no tool: pick is blocked', async () => {
