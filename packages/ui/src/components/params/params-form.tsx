@@ -60,6 +60,11 @@ export function ParamsForm(props: {
    * node's inspector), or none. The row shows its value read-only with "Open where it lives" (EC-248).
    */
   elsewhere?: FormOptions['elsewhere'];
+  /**
+   * Mark each row whose value differs from its default with a button that puts it back (Use default), and head a group's
+   * fold with "N changed" (visual-language B3).
+   */
+  changes?: boolean;
 }) {
   const labels = props.labels ? { ...DefaultParamsFormLabels, ...props.labels } : DefaultParamsFormLabels;
   const options: FormOptions = {
@@ -67,6 +72,7 @@ export function ParamsForm(props: {
     editors: props.editors,
     describe: props.describe,
     elsewhere: props.elsewhere,
+    changes: props.changes,
   };
   const search = props.search;
   // The words the search leaves to the form's rows: folds open while any are left (a scope that took them all: none).

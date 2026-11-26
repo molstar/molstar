@@ -15,6 +15,7 @@ import { ColorListRow, LineGraphRow, Mat4Row, MultiSelectRow, Row } from './extr
 import { type FieldBinding, keyBinding } from './field-binding.js';
 import { helpOf, withHelp } from './help.js';
 import type { ParamsFormLabels } from './labels.js';
+import { ChangedMark } from './params-changed.js';
 import type { ParamEditor, ParamEditorContext } from './params-editors.js';
 import { ColorRow, control, Toggle, Unclaimed } from './params-fields.js';
 import { Collapsible, ExpandButton, PresetsRow, ScriptControl, SelectRow } from './params-folds.js';
@@ -190,6 +191,21 @@ function ParamRow(props: {
       });
     return el;
   };
+  // A row's label with its help, and its changed mark while the form shows them (a group's fold says it in its head).
+  const rowHead = (text: string, id: string) => {
+    const { head, block } = withHelp(text, helpOf(param, binding.value), id, place.labels.about);
+    return {
+      head: place.options.changes ? (
+        <>
+          {head}
+          <ChangedMark place={place} label={text} />
+        </>
+      ) : (
+        head
+      ),
+      block,
+    };
+  };
   // An editor registered for the row (its provider, format or type) draws its control, the row's label and help kept; one
   // that throws or draws nothing leaves the row to its own control (EC-250).
   const formPath = place.path.slice(1);
@@ -197,7 +213,7 @@ function ParamRow(props: {
   const editor = editors?.find({ type: param.type, ...place.options.describe?.(formPath, param) });
   if (editor) {
     const labelId = uniqueId('msui-field');
-    const { head, block } = withHelp(label, helpOf(param, binding.value), labelId, place.labels.about);
+    const { head, block } = rowHead(label, labelId);
     const drawn = drawEditor(editor, { name, path: formPath, label, labelId, param, binding, labels: place.labels });
     if (drawn != null) return withError(wrapper(<Row head={head}>{drawn}</Row>, block), place, labelId);
   }
@@ -219,7 +235,7 @@ function ParamRow(props: {
   // Its help (a description, a legend; for a theme choice, the chosen theme's): a ? after the label, opening under the
   // row. The label's text has an id: the row's control is labelled by it (every field has a name).
   const labelId = uniqueId('msui-field');
-  const { head, block } = withHelp(label, helpOf(param, binding.value), labelId, place.labels.about);
+  const { head, block } = rowHead(label, labelId);
   const wrap = (row: Child) => withError(wrapper(row, block), place, labelId);
   switch (param.type) {
     case 'mapped':
@@ -390,6 +406,10 @@ function GroupControl(props: {
         {fields(param.params, false)}
       </>
     );
+  // What differs from the defaults, in its head, while the form shows changes (a preset's name says it with presets).
+  const changed = place.options.changes
+    ? derive(place.form.changedCount(place.path.slice(1)), (n) => (n ? place.labels.changed(n) : ''))
+    : undefined;
   // A pivot (Mol*'s: a provider's id) is the group's main field: a row of its own, the rest folded under the group.
   const pivot = typeof param.pivot === 'string' && param.params[param.pivot] ? param.pivot : undefined;
   if (pivot && (!presets || !current)) {
@@ -398,7 +418,7 @@ function GroupControl(props: {
       <>
         {fields({ [pivot]: main }, false)}
         {hasRows(rest) ? (
-          <Collapsible title={props.label} state={folded} force={props.force} level={place.level}>
+          <Collapsible title={props.label} state={folded} force={props.force} level={place.level} meta={changed}>
             {() => fields(rest, true)}
           </Collapsible>
         ) : null}
@@ -407,7 +427,7 @@ function GroupControl(props: {
   }
   if (!presets || !current)
     return (
-      <Collapsible title={props.label} state={folded} force={props.force} level={place.level}>
+      <Collapsible title={props.label} state={folded} force={props.force} level={place.level} meta={changed}>
         {() => fields(param.params, true)}
       </Collapsible>
     );

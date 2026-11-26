@@ -9,6 +9,7 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'changedMark': 'msui-params-params-form-changedMark',
   'channels': 'msui-params-params-form-channels',
   'chevron': 'msui-params-params-form-chevron',
   'control': 'msui-params-params-form-control',
@@ -44,7 +45,6 @@ export const classes = {
   'switch': 'msui-params-params-form-switch',
   'textarea': 'msui-params-params-form-textarea',
   'unit': 'msui-params-params-form-unit',
-  'unsupported': 'msui-params-params-form-unsupported',
 } as const;
 
 defineStyles('components/params/params-form.module.css', `@layer msui.components {
@@ -319,11 +319,6 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   font-variant-numeric: tabular-nums;
 }
 
-.msui-params-params-form-unsupported {
-  color: var(--msui-text-subtle);
-  padding-inline-start: var(--msui-control-inset);
-}
-
 .msui-params-params-form-foldHeader {
   --msui-icon-size: var(--msui-icon-sm);
   align-items: center;
@@ -540,6 +535,36 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
 .msui-params-params-form-field [aria-invalid="true"] {
   box-shadow: inset 0 0 0 1px var(--msui-danger);
+}
+
+.msui-params-params-form-changedMark {
+  width: var(--msui-space-3);
+  height: var(--msui-space-3);
+  margin: 0 0 0 var(--msui-space-1);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  display: grid;
+
+  &:before {
+    content: "";
+    width: var(--msui-space-1);
+    height: var(--msui-space-1);
+    background: var(--msui-accent);
+    border-radius: 50%;
+  }
+
+  &:hover:before {
+    background: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+  }
 }
 }
 `);

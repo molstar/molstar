@@ -40,6 +40,11 @@ export interface ParamsFormLabels {
   readonly axis: (label: string | undefined, axis: string) => string;
   /** An interval's end. */
   readonly intervalEnd: (label: string | undefined, end: 'from' | 'to') => string;
+  /** A fold's head: how many of its params differ from their defaults. */
+  readonly changed: (count: number) => string;
+  /** A changed row's mark: puts the row back to its default. */
+  readonly useDefault: string;
+  readonly useDefaultOf: (label: string) => string;
   /** A param no editor claims: its value read-only, and the button to where a command or node edits it (EC-248). */
   readonly openWhereItLives: string;
   readonly openWhereItLivesOf: (label: string) => string;
@@ -69,6 +74,9 @@ export const DefaultParamsFormLabels: ParamsFormLabels = {
   matrixCell: (label, row, column) => `${label}, row ${row}, column ${column}`,
   axis: (label, axis) => (label ? `${label} ${axis}` : axis),
   intervalEnd: (label, end) => `${label ? `${label} ` : ''}${end}`,
+  changed: (n) => `${n} changed`,
+  useDefault: 'Use default',
+  useDefaultOf: (label) => `Use default for ${label}`,
   openWhereItLives: 'Open where it lives',
   openWhereItLivesOf: (label) => `Open where ${label} lives`,
   points: (n) => `${n} points`,

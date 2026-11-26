@@ -6,6 +6,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { type Changes, changesOf, paramAt, parsePath, valueAt, withValueAt } from './params-paths.js';
 
 export interface ParamsFormOptions<P extends PD.Params> {
   /** Called with the new values after each change (apply them, or keep them as a draft). */
@@ -28,6 +29,9 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #folds = new Map<string, State<boolean>>();
   readonly #errors = new State<Readonly<Record<string, string>>>({});
   readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
+  #changes?: ReadonlyState<Changes>;
+  readonly #changed = new Map<string, ReadonlyState<boolean>>();
+  readonly #changedCount = new Map<string, ReadonlyState<number>>();
 
   constructor(
     readonly params: P,
@@ -87,6 +91,52 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
         this.options.onChange?.(next, name as keyof P & string);
       }
     }
+  }
+
+  /**
+   * What differs from the params' defaults (computed once a form reads it, again by each edit): the paths of the params
+   * (`group/name`, a mapped case's `mapped:case/name`) and of every row that holds one.
+   */
+  get changes(): ReadonlyState<Changes> {
+    return (this.#changes ??= derive(this.#values, (v) => changesOf(this.params, v, this.#defaults)));
+  }
+
+  /** Whether the row at a path holds a value that differs from the default, told when that flips. Cached per path. */
+  isChanged(path: string): ReadonlyState<boolean> {
+    let changed = this.#changed.get(path);
+    if (!changed) {
+      changed = derive(this.changes, (c) => c.rows.has(path));
+      this.#changed.set(path, changed);
+    }
+    return changed;
+  }
+
+  /** How many params differ from the default under a path ('' for the whole form), told when it changes. Cached. */
+  changedCount(path = ''): ReadonlyState<number> {
+    let count = this.#changedCount.get(path);
+    if (!count) {
+      const prefix = path ? `${path}/` : '';
+      count = derive(this.changes, (c) => {
+        let n = 0;
+        for (const l of c.leaves) if (l === path || l.startsWith(prefix) || l.startsWith(`${path}:`)) n++;
+        return path ? n : c.leaves.length;
+      });
+      this.#changedCount.set(path, count);
+    }
+    return count;
+  }
+
+  /** Puts the value at a path back to its default (a group's: all of it), as an edit (`onChange`). */
+  useDefault(path: string): void {
+    const steps = parsePath(path);
+    if (!steps.length) return;
+    const current = this.#values.value;
+    const param = paramAt(this.params, steps);
+    const value = valueAt(this.#defaults, steps);
+    if (!param || PD.isParamEqual(param, valueAt(current, steps), value)) return;
+    const next = withValueAt(current, steps, value);
+    this.#values.set(next);
+    this.options.onChange?.(next, steps[0].name as keyof P & string);
   }
 
   /**

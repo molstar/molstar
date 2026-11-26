@@ -106,3 +106,33 @@ export const OpenWhereItLives = render(() => {
     />
   );
 });
+
+const changedParams = {
+  opacity: PD.Numeric(1, { min: 0, max: 1, step: 0.1 }),
+  name: PD.Text('Chain A', { label: 'Name' }),
+  quality: PD.Group(
+    {
+      samples: PD.Numeric(32, { min: 1, max: 256, step: 1 }),
+      bias: PD.Numeric(0.5, { min: 0, max: 1, step: 0.05 }),
+      detail: PD.Group({ level: PD.Numeric(2, { min: 0, max: 4, step: 1 }) }, { isExpanded: true }),
+    },
+    { isExpanded: true },
+  ),
+};
+
+/**
+ * "N changed" and the changed mark (B3, F-LOOK-2; `changes`): Quality's head says how many of its params differ from
+ * their defaults; each changed row has a dot after its label, "Use default" putting it back. Edit a value and watch both.
+ */
+export const Changed = render(() => (
+  <Demo
+    form={
+      new ParamsFormModel(changedParams, {
+        ...PD.getDefaultValues(changedParams),
+        opacity: 0.4,
+        quality: { samples: 64, bias: 0.5, detail: { level: 3 } },
+      })
+    }
+    form_={{ changes: true }}
+  />
+));
