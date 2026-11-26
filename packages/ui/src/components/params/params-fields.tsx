@@ -9,8 +9,7 @@
 import { derive } from '@molstar/core/reactive';
 import { Asset } from '@molstar/core/util/assets';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Child, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
-import { state } from '../../state.js';
+import { type Child, dropTarget, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
 import { Button } from '../button/button.js';
 import { ColorPicker, colorToHex, colorToRgb } from '../color/color-picker.js';
 import { Icon } from '../icon/icon.js';
@@ -61,7 +60,6 @@ function FileControl(props: {
   const l = props.labels;
   const { param, binding, labelId } = props;
   const multiple = param.type === 'file-list';
-  const dragging = state(false);
   const take = (files: readonly File[]) => {
     if (!files.length) return;
     binding.set(multiple ? files.map((f) => Asset.File(f)) : Asset.File(files[0]));
@@ -94,17 +92,6 @@ function FileControl(props: {
         class={classes.filePick}
         aria-labelledby={labelId ? `${labelId} ${labelId}-value` : undefined}
         onClick={() => input.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          dragging.set(true);
-        }}
-        onDragLeave={() => dragging.set(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dragging.set(false);
-          take([...(e.dataTransfer?.files ?? [])]);
-        }}
       >
         {nameField}
       </button>
@@ -124,9 +111,10 @@ function FileControl(props: {
       {input}
     </div>
   ) as HTMLElement;
-  watch([names, dragging], () => {
+  // files dropped on the field are taken (its `data-dragging` while a drag is over); the shell's drop leaves them alone
+  dropTarget(root, { onDrop: take });
+  watch([names], () => {
     const n = names.value;
-    setAttr(root, 'data-dragging', dragging.value);
     setAttr(nameField, 'data-empty', n.length === 0);
     setText(namesText, n.length === 0 ? (multiple ? l.selectFiles : l.selectFile) : l.files(n));
   });

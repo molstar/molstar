@@ -57,6 +57,11 @@ export interface ExpandableProps {
   /** Render the body at once, not on first open. */
   eager?: boolean;
   class?: string;
+  /**
+   * The title never cuts: the trailing text takes the room that is left and ends in an ellipsis (a title that names the
+   * panel, a description after it).
+   */
+  fixedTitle?: boolean;
 }
 
 /**
@@ -136,6 +141,7 @@ export function Expandable(props: ExpandableProps) {
     <section
       class={props.class ? `${classes.expandable} ${props.class}` : classes.expandable}
       data-variant={props.variant ?? 'well'}
+      data-title-fixed={props.fixedTitle ? '' : undefined}
     >
       <div class={classes.head} role="heading" aria-level={String(props.level ?? 3)}>
         <button

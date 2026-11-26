@@ -12,6 +12,7 @@ its sections (`dom §2.2`). The code is the truth for how.
 | `jsx-runtime.ts`, `jsx-types.ts`, `render.ts`, `writes.ts`       | JSX, props, regions, event delegation, `render`; the writes (§4)                                                   |
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
 | `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `workQueue`, `latest`, `drag` (§6)                   |
+| `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
 | `probe.ts`                                                       | `DomProbe`, `DomCounts` (§9)                                                                                       |
 
@@ -143,6 +144,13 @@ its sections (`dom §2.2`). The code is the truth for how.
   `pointercancel`, a lost capture, a move with no button held, a new press, and the scope's pause or end. A capture lost
   with no button held waits 100 ms for its release on the document (Chrome drops the capture just before it). Why: a
   release lost to a window switch leaves no listener and no drag on.
+- **`dropTarget(el, { onDrop, onOver? })`** (`drop-target.ts`): one element that takes the files dropped on it, for the
+  scope's life. Only a drag carrying files counts (`dragHasFiles`, which makes no array: it runs on every drag-over);
+  the element carries `data-dragging` while one is over it or what it holds (entered and left counted); the cursor says
+  copy; a drop calls `onDrop` once with every file and prevents its default, so the shell's whole-area drop leaves it
+  alone, and does not stop it, so the shell clears its overlay; a drop already taken by a target inside it (default
+  prevented) is left to that one. Why: the files are one gesture, and a well that is a drop target must not leave the
+  overlay on. A drag over allocates nothing (`drop-target.quick.ts`).
 
 ## 7. Elements, views, focus
 

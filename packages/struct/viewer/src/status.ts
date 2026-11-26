@@ -24,6 +24,12 @@ export interface StatusBridgeOptions {
 
 const Recorded = new Set(['commit', 'output']);
 
+/** A load's result that left something out because it is loaded already (`skipped`, EC-50). */
+function loadedAlready(value: unknown): string[] {
+  const skipped = (value as { skipped?: readonly { what: string; reason?: string }[] } | undefined)?.skipped;
+  return (skipped ?? []).filter((s) => s.reason === 'loaded already').map((s) => s.what);
+}
+
 /** The status model over the plugin; `dispose` stops listening. */
 export function statusBridge(
   plugin: StructPlugin,
@@ -51,7 +57,22 @@ export function statusBridge(
         status.post(r.message ?? 'Redone', 'info', { actions: [{ label: 'Undo', run: () => run('history.undo') }] });
       } else if (r.message && Recorded.has(effect)) {
         const undo = effect === 'commit' && r.result.changed !== false;
-        status.post(r.message, 'success', undo ? { actions: [{ label: 'Undo', run: () => run('history.undo') }] } : {});
+        // a load that skipped what is loaded already offers a copy of those (EC-50), beside Undo when others committed
+        const skipped = loadedAlready(r.value);
+        const actions = [
+          ...(undo ? [{ label: 'Undo', run: () => run('history.undo') }] : []),
+          ...(skipped.length
+            ? [
+                {
+                  label: 'Load a copy',
+                  // by ids, only the skipped ones; a url load has no ids
+                  run: () =>
+                    run(e.id, { ...e.args, copy: true, ...('ids' in (e.args as object) ? { ids: skipped } : {}) }),
+                },
+              ]
+            : []),
+        ];
+        status.post(r.message, undo ? 'success' : skipped.length ? 'info' : 'success', { actions });
       }
       return;
     }

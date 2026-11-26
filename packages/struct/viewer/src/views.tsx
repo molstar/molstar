@@ -7,17 +7,20 @@
  */
 
 // The default viewer's parts (viewer › Layout, Stage): the rail's tabs, the cards and the toolbar's buttons. The panels are
-// stand-ins that say what they are until their view lane replaces them in this list (Home, Scene, Selection, …); the
+// stand-ins that say what they are until their view lane replaces them in this list (Scene, Selection, …); Home is
+// `views/home/`'s; the
 // toolbar's buttons are the shell's and the stage's own, each a command.
 
 import { derive } from '@molstar/core/reactive';
 import type { IconName } from '@molstar/ui/components/icon/icon';
+import { GlassWordmark } from '@molstar/ui/components/logo/glass-wordmark';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import { domView } from '@molstar/ui/dom';
 import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Granularity } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution, StructViewContext } from './spec.js';
+import { HomeView } from './views/home/home-view.js';
 import type { StructViewer } from './viewer.js';
 
 /** A panel that says what it will hold: replaced by its view lane's part (same id). */
@@ -28,23 +31,6 @@ function standIn(text: string) {
     </ViewStack>
   ));
 }
-
-/**
- * Home's stand-in (HOME builds the real view): what is loaded, never "nothing" while something is, else what to do.
- */
-const homeStandIn = domView<StructViewContext>(({ ctx }) => {
-  const roots = ctx.plugin.models.scene.roots;
-  const text = derive(roots, (r) =>
-    r.length
-      ? `Loaded: ${r.map((n) => n.label).join(', ')}.`
-      : 'Nothing is loaded. Download an entry, open files, or drop them anywhere.',
-  );
-  return (
-    <ViewStack>
-      <ViewEmpty>{text}</ViewEmpty>
-    </ViewStack>
-  );
-});
 
 /** The picking levels the select button's menu offers (viewer › Stage), each with its icon. */
 const Levels: readonly (readonly [Granularity, string, IconName])[] = [
@@ -81,7 +67,8 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Home',
       icon: 'molstar',
       dock: 'head',
-      view: homeStandIn,
+      heading: () => <GlassWordmark />,
+      view: HomeView,
     },
     {
       place: 'rail-tab',

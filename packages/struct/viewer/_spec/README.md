@@ -12,6 +12,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `commands.ts`  | the `view.*` commands, mounted as the `viewer` extension (Layout)                          |
 | `layout.ts`    | `LayoutKeeper`: the kept layout and the panes' places (Layout)                             |
 | `views.tsx`    | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)       |
+| `views/home/`  | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                             |
 | `stage.tsx`    | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                        |
 | `status.ts`    | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage) |
 | `playback.tsx` | the playback bar's host pieces (Stage › Playback)                                          |
@@ -101,6 +102,49 @@ host of the plugin like any other; what it needs that the root lacks is the plug
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`.
+
+## Home
+
+`views/home/` (the `core.tab.home` part): the rail's head. `HomeModel` holds everything, with no DOM (tested in Node);
+the view draws it.
+
+- **The session line** (F-HOME-1): while the scene has roots, one line from `models.scene`: "1CBS · 1,213 atoms", "2
+  structures · N atoms" (atoms from `scene.facts`, left out while a count is pending), "· N more" for roots that are not
+  structures; none when empty (the wells are the empty state). **Clear** beside it runs
+  `session.clear { confirm: true }` as the person's: no dialog, the status line's Undo brings it back. Why: the plugin
+  has no `models.session.summary` yet (its design says it will), so Home reads the scene; the line moves there with it.
+- **The wells** (F-LOAD-9): one per `models.loadActions` entry, in its order, the first open, each titled by its action
+  with its description muted. MolViewSpec and SeqViewSpec are formats of the file wells, not wells. A well's form is a
+  `ParamsFormModel` drawn by `ParamsForm`: its first params, then the form's own groups (Provider, Options), never a
+  sub-fold of Home's. The six built-ins' params are `home-forms.ts` (read from the plugin: the sources of
+  `config.data.entries`, the servers its templates name, the representation presets, the registered formats, the density
+  sources); an extension's action takes its command's own params. A well is made again only when the formats it lists
+  change, keeping what was typed. Extensions' own sections go in the `home-import` slot, under the wells.
+- **Running** a well: the check on what is typed first (`check`): a failure stays at its field (`form.setError`, one
+  line under it, `aria-invalid`), nothing runs and nothing is posted, typing clears it (visual-language B9); then the
+  command as the person's (`origin: 'person'`), the well's button busy. A failed or cancelled load is the status line's
+  (Retry, the hint), the form keeps its values (EC-51). Why: one place for failures, and a field check is about the
+  field.
+- **An entry loaded already** (EC-50): the load skips it and the status line says so with **Load a copy**, which runs
+  the same command with `copy: true` (`statusBridge`: any load result whose `skipped` says "loaded already").
+- **Open files**: the form's `PD.FileList` is the picker and a drop target (`dropTarget`, `@molstar/ui/dom`): choosing
+  or dropping files runs `data.load-files` at once, all of them one call and one step (F-LOAD-4), with the well's
+  Options (format, label, assembly); the field is empty again. A drop on the well takes the files and prevents its
+  default, so the shell's whole-area drop does not load them twice. A file that is not read is the status line's, with
+  the known formats (EC-52). Why at once: choosing is the action; a second Open press is a step for nothing.
+- **Scene after a load** (F-HOME-3): a `loaded` event of origin `person` that made something, while Home is the active
+  tab of its group, opens Scene (`view.open scene`). Not for a no-op, another origin, or when the person went elsewhere.
+- **Home at start** (F-HOME-2): the viewer opens it when nothing is loaded and the layout is not embedded (Composition).
+  The first well's first field takes the focus then, so opening an entry is two steps.
+- **The footer** "Search every command ⌘K" runs the `core.rail.commands` rail item; none composed, no footer.
+- **Look**: every well shows its action's title whole (`Expandable` `fixedTitle`), the description after it muted and
+  ending in an ellipsis when room is short; Clear is a row state (visible whenever it exists, not on hover); the heading
+  is the glass wordmark (`RailTabPart.heading`); Open files' title carries the readable formats as its tooltip. A well
+  the person folded or opened stays so when a well is made again; a well's id includes its action's occurrence.
+- **Load a copy** also when other ids committed: beside Undo, loading only the skipped ids.
+- **The annotation offer** (F-LOAD-12) is not drawn: it waits for slice-3's annotation extensions behind
+  `config.annotations.offer`; no line until then.
+- **Narrow**: the shell's sheet; Home keeps its parts.
 
 ## Ports
 

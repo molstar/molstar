@@ -97,7 +97,7 @@ describe('ParamsForm', () => {
 
     const files = [new File(['a'], '1tqn.cif'), new File(['b'], 'emd_2984.map')];
     const drop = new Event('drop', { bubbles: true, cancelable: true });
-    Object.defineProperty(drop, 'dataTransfer', { value: { files } });
+    Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], files } });
     pick.dispatchEvent(drop);
     await flush();
     expect((form.values.value as any).files.map((f: any) => f.name)).toEqual(['1tqn.cif', 'emd_2984.map']);

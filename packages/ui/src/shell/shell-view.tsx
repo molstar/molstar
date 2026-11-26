@@ -25,6 +25,7 @@ import {
   For,
   frameState,
   Motion,
+  dragHasFiles,
   observeResize,
   on,
   onActive,
@@ -1987,7 +1988,7 @@ function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel
 function FileDrop(props: { onDrop: (files: File[]) => void; label: string; formats?: string }) {
   const over = new State(false);
   let depth = 0;
-  const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  const hasFiles = dragHasFiles;
   const target = () => (anchor.parentElement ?? anchor) as HTMLElement;
   const anchor = (<span hidden />) as HTMLElement;
   queueMicrotask(() => {

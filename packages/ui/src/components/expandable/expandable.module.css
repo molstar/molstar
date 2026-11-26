@@ -73,6 +73,28 @@
   animation-timeline: scroll(self inline);
 }
 
+/* A file drop target (`dropTarget`) with a drag over it, folded or open. */
+.expandable[data-dragging] {
+  outline: 1px dashed var(--msui-line-strong);
+  outline-offset: -1px;
+}
+
+/* `fixedTitle`: the title keeps its text, the trailing text gives way and ends in an ellipsis. */
+[data-title-fixed] .title {
+  flex: none;
+  mask-image: none;
+  animation: none;
+}
+
+[data-title-fixed] .trailing {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-inline-start: var(--msui-space-2);
+}
+
 .trailing {
   flex: none;
   color: var(--msui-text-muted);
