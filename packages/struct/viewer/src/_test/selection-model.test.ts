@@ -218,6 +218,8 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     model.measure.options.set('distanceUnitLabel', 'nm');
     await plugin.settle();
     expect(runs.at(-1)).toEqual({ id: 'measurement.set-options', args: { values: { distanceUnitLabel: 'nm' } } });
+    model.measure.options.set('distanceUnitLabel', '\u212B');
+    await plugin.settle();
     await plugin.api.representation.clearLayers({});
   });
 

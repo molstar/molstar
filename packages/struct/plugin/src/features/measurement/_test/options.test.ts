@@ -39,6 +39,8 @@ beforeEach(async () => {
   await p.settle();
 });
 afterEach(async () => {
+  // every measurement's options back to the manager's defaults (a shuffled order: no test sees another's)
+  await p.run('measurement.set-options', { values: { distanceUnitLabel: '\u212B', textColor: 0 } });
   await clearScene(p.engine);
   await p.settle();
 });
