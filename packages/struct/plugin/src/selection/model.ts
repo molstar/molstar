@@ -315,17 +315,23 @@ export class StructSelectionModel {
   }
 
   /**
-   * A layer's target read from the live selection (plugin › Themes › Layers), else undefined (another target): each
-   * selected structure of the target's (none named, or `current`: every one) holds its own part, as an expression, its
-   * address's when it reads back (`expressionOf`: the layer's compiler), else its atoms' (the engine's loci →
-   * expression); nothing selected there is `struct.selection.empty`.
+   * A layer's target with its live parts read now (plugin › Themes › Layers: a layer keeps what it was). The live
+   * selection: each selected structure of the target's (none named, or `current`: every one) holds its own part
+   * (`per`), as an expression, its address's when it reads back (`expressionOf`: the layer's compiler), else its atoms'
+   * (the engine's loci → expression); nothing selected there is `struct.selection.empty`. Another live part (the
+   * focus's): read by the target reader, as an expression. Why here: the minimal plugin has no live target, and no code
+   * for one.
    */
   layerTarget(
     read: Target,
     expressionOf: (part: Target) => ScriptExpression,
-  ): { structures: Ref[]; target: Target; per: ReadonlyMap<Ref, Target> } | undefined {
+  ): { structures?: Ref[]; target: Target; per?: ReadonlyMap<Ref, Target> } {
     const a = read.select;
-    if (!('selection' in a || ('live' in a && a.live === 'selection'))) return undefined;
+    if (!('selection' in a || ('live' in a && a.live === 'selection'))) {
+      const target = this.#options.targets.snapshot(read);
+      if (target === read || 'bundle' in target.select) return { target };
+      return { target: { ...target, select: { expression: expressionOf(target) } } };
+    }
     const only = read.structures === 'current' ? undefined : read.structures;
     const per = new Map<Ref, Target>();
     for (const ref of this.structures.value) {

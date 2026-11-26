@@ -324,7 +324,7 @@ export interface SelectionParts {
   layerTarget(
     read: Target,
     expressionOf: (part: Target) => ScriptExpression,
-  ): { structures: readonly Ref[]; target: Target; per: ReadonlyMap<Ref, Target> } | undefined;
+  ): { structures?: readonly Ref[]; target: Target; per?: ReadonlyMap<Ref, Target> };
   addressOf(loci: StructureElement.Loci, maxRanges: number): string | undefined;
 }
 
@@ -343,13 +343,9 @@ function layerTarget(
   const live = (ctx.models as { selection?: SelectionParts }).selection?.layerTarget(read, (t) =>
     toExpression(compileTarget(ctx.engine, t.select, (x) => ctx.targets.compile(x))),
   );
-  if (live) return { ...live, ...(scope ? { scope } : {}) };
-  // the focus's live part read now: a layer keeps what it was, compiled by the target reader
-  let target = ctx.targets.snapshot(read);
-  if (target !== read && !('bundle' in target.select)) {
-    const type = compileTarget(ctx.engine, target.select, (x) => ctx.targets.compile(x));
-    target = { ...target, select: { expression: toExpression(type) } };
-  }
+  if (live?.per)
+    return { structures: live.structures!, target: live.target, per: live.per, ...(scope ? { scope } : {}) };
+  const target = live?.target ?? read;
   if ('bundle' in target.select) {
     throw codedError('struct.layer.bad-target', 'A layer holds a query, never atoms: write an element-level query');
   }
@@ -419,7 +415,8 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       throw codedError('struct.scene.not-found', `No component '${args.scope}'`);
     }
     const value = normalizeValue(args.kind, args.value);
-    const { structures, target: shared, scope, per } = layerTarget(ctx, args.target, args.scope);
+    const t = layerTarget(ctx, args.target, args.scope);
+    const { structures, scope } = t;
     // sorted and once each, so the same types are the same place; none (or an empty list) is every type
     const types = args.types?.length ? [...new Set(args.types)].sort() : undefined;
     const refs: Ref[] = [];
