@@ -15,7 +15,7 @@ Pace (the author, 2026-11-26): 2 lanes at once again (the limit reset; loop.md).
 1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; FOCUS and QA-LAYOUT merged: the quality pass is done. EXPORT (LOOKS' agent) and CLIPPING (SELECTION's agent) running. Next, two at a time, bugs first then owners back to back: INTERACT (HOVER's agent) then HOME-2
    (QA-FIDELITY's agent, ade50585325789372) at the first free slots; then SETTINGS (with the canvas settings' search) and LOOKS-2 after EXPORT on LOOKS' agent; SELECTION-2 then
    MOVE after CLIPPING on SELECTION's agent; SCENE-2 (SCENE's agent); SUPERPOSE (LAYERS); SINGLE (SHELL); HIST-LOG (CMDS).
-   HOVER's agent: aa966fd54284e880b. Agent ids: SCENE ac83607beb11e1b09, SELECTION a0e6d6200f19f508b,
+   HOVER's agent: aa966fd54284e880b. Agent ids (last active, 2026-11-26; reuse only while warm): SCENE ac83607beb11e1b09, SELECTION a0e6d6200f19f508b (warm: CLIPPING just done),
    LAYERS a2f0d4bf14e637c63, SHELL a7a4418ff128ea5e7, CMDS a917ecb8e6270fc42, LOOKS a880d1bdcdf5708b8.
 2. Then HELP and SNAPSHOTS (with G1-7's
    `models.session.summary`); SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
