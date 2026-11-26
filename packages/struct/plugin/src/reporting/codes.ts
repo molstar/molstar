@@ -850,6 +850,31 @@ export const CanvasCodes = {
     message: 'No {format} encoder here: use png or rgba',
     when: '`export.image`: no encoder',
   },
+  'struct.export.skipped': {
+    class: 'issue',
+    message: 'Left out {label}: {reason}',
+    when: '`export.models`: a multi-model or coarse structure (v5 left them out)',
+  },
+  'struct.export.nothing': {
+    class: 'failed',
+    message: 'Nothing could be exported: {reasons}',
+    when: '`export.models`: every structure left out',
+  },
+  'struct.session.no-server': {
+    class: 'blocked',
+    message: 'No state server is set (config.session.stateServer)',
+    when: '`session.upload` with no server set',
+  },
+  'struct.session.upload-failed': {
+    class: 'failed',
+    message: 'The state server answered {status}',
+    when: '`session.upload`: the server refused, or the state could not be saved',
+  },
+  'struct.session.not-json': {
+    class: 'invalid',
+    message: 'This state is binary (a large column): save it as a file instead',
+    when: '`session.upload` of a state written as MessagePack (`config.session.encoding`)',
+  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** Loading and trajectories (plugin › Loading). */

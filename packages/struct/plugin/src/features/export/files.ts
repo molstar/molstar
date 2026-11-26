@@ -78,7 +78,8 @@ export function exportFileCommands(ctx: StructFeatureContext): StructCommand[] {
       ),
       selection: optional(PD.Boolean(false)),
     }),
-    when: () => (structureRoots(ctx).length ? true : { message: 'Nothing is loaded', code: 'struct.scene.empty' }),
+    when: () =>
+      structureRoots(ctx).length ? true : { message: 'Nothing is loaded.', code: 'struct.command.nothing-loaded' },
     check: (args) =>
       args.selection && !sourcesOf(ctx, true).length
         ? { message: 'Nothing is selected', code: 'struct.selection.empty', field: 'selection' }
@@ -91,7 +92,11 @@ export function exportFileCommands(ctx: StructFeatureContext): StructCommand[] {
       const out = await modelsFile(SyncRuntimeContext, sourcesOf(ctx, !!args.selection), args.format ?? 'mmcif');
       for (const s of out.skipped)
         ctx.report({ code: 'struct.export.skipped', severity: 'warning', message: `Left out ${s.label}: ${s.reason}` });
-      if (!out.file) throw codedError('struct.export.nothing', 'No structure could be exported');
+      if (!out.file)
+        throw codedError(
+          'struct.export.nothing',
+          `Nothing could be exported: ${out.skipped.map((s) => `${s.label}, ${s.reason}`).join('; ')}`,
+        );
       return { data: out.file, changed: false, message: `Exported ${out.file.name}` };
     },
   };
@@ -107,7 +112,7 @@ export function exportFileCommands(ctx: StructFeatureContext): StructCommand[] {
         ? { message: 'No state server is set (config.session.stateServer)', code: 'struct.session.no-server' }
         : structureRoots(ctx).length
           ? true
-          : { message: 'Nothing is loaded', code: 'struct.scene.empty' },
+          : { message: 'Nothing is loaded.', code: 'struct.command.nothing-loaded' },
     async run(args, _ctx, signal, options) {
       // the state through `session.save`, joined to this run (a lane run composing another, commands §4.6)
       let file: SavedFile | undefined;

@@ -10,6 +10,7 @@ import { unzip } from '@molstar/core/util/zip/zip';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import {
   clearScene,
+  exampleCif,
   load1cbs,
   type SceneTestPlugin,
   sceneFeatures,
@@ -39,7 +40,7 @@ const text = (f: StructFile) => new TextDecoder().decode(f.bytes);
 
 describe('export.models (v5’s model export)', () => {
   it('nothing loaded: blocked with the reason', async () => {
-    await expect(p.run('export.models', {})).rejects.toMatchObject({ code: 'struct.scene.empty' });
+    await expect(p.run('export.models', {})).rejects.toMatchObject({ code: 'struct.command.nothing-loaded' });
   });
 
   it('one structure: an mmCIF file named by its label, its atoms and categories whole', async () => {
@@ -82,6 +83,15 @@ describe('export.models (v5’s model export)', () => {
     expect(rows).toBeGreaterThan(10);
     expect(rows).toBeLessThan(200);
   });
+
+  it('a coarse (IHM) structure is left out with the reason, as v5 did; only it: nothing could be exported', async () => {
+    await load1cbs(p.engine, '8zzh', exampleCif('ihm-coarse-8zzh.cif'));
+    await expect(p.run('export.models', {})).rejects.toMatchObject({ code: 'struct.export.nothing' });
+    expect(p.plugin.issues.value.some((i) => i.code === 'struct.export.skipped')).toBe(true);
+    await load1cbs(p.engine);
+    const file = (await p.run('export.models', {})).data as StructFile;
+    expect(file.name).toBe('1CBS.cif');
+  });
 });
 
 describe('session.upload (v5’s remote states)', () => {
@@ -98,6 +108,20 @@ describe('session.upload (v5’s remote states)', () => {
     expect(url).toBe('https://states.example/api/set?name=My%20view&description=a%20test');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toBeTypeOf('object');
+    // the server refuses: said with its status
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 500 }));
+    await expect(p.run('session.upload', {})).rejects.toMatchObject({ code: 'struct.session.upload-failed' });
+    // a state written as MessagePack is not posted
+    const binary = await sceneTestPlugin({
+      features: [...sceneFeatures(), ExportFiles],
+      config: { session: { stateServer: 'https://states.example', encoding: 'msgpack' } } as never,
+    });
+    try {
+      await load1cbs(binary.engine);
+      await expect(binary.run('session.upload', {})).rejects.toMatchObject({ code: 'struct.session.not-json' });
+    } finally {
+      await binary.dispose();
+    }
     const none = await sceneTestPlugin({ features: [...sceneFeatures(), ExportFiles] });
     try {
       await expect(none.run('session.upload', {})).rejects.toMatchObject({ code: 'struct.session.no-server' });
