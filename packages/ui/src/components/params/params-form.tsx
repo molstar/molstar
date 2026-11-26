@@ -22,7 +22,13 @@ export {
 } from './params-editors.js';
 export { NumberField, type NumberFieldProps } from './number-field.js';
 export { parseNumber } from './number-input.js';
-export { type ParamsSearch, type ParamsSearchOptions, searchParams } from './params-search.js';
+export {
+  formSearch,
+  type ParamsSearch,
+  type ParamsSearchOptions,
+  searchParams,
+  shownRows,
+} from './params-search.js';
 
 /**
  * Several forms of one section on one pair of columns (styles §5, one label column): each `ParamsForm` among its

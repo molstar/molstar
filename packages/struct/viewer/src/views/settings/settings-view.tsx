@@ -1,0 +1,223 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The Settings view (viewer › Settings): a search over everything, then the preferences' groups (Appearance, Camera,
+// Performance, Advanced; the device's marked "This device"), Behaviors by category, extensions' `settings-section`
+// parts, and Storage. While searching, only what matches shows and its sections open. A group of one row draws no
+// heading (styles §8): the row stands alone. A chunk of its own (`settings-tab.ts`).
+
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { Button } from '@molstar/ui/components/button/button';
+import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
+import { ParamsForm, shownRows } from '@molstar/ui/components/params/params-form';
+import { TextInput } from '@molstar/ui/components/text-input/text-input';
+import { type Child, domView, For, onCleanup, Show } from '@molstar/ui/dom';
+import { SectionList } from '@molstar/ui/shell/section-list';
+import { ViewEmpty, ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
+import type { StructViewContext } from '../../spec.js';
+import { type BehaviorGroup, type BehaviorRow, type SettingsFormGroup, SettingsViewModel } from './settings-model.js';
+
+/** A section open by the person, and while searching. */
+function opened(own: boolean, searching: ReadonlyState<boolean>) {
+  const state = new State(own);
+  return { open: derive([state, searching], (o, s) => o || s), onToggle: (o: boolean) => state.set(o) };
+}
+
+function FormGroupSection(props: { model: SettingsViewModel; group: SettingsFormGroup; first: boolean }) {
+  const { model, group } = props;
+  const search = model.groupSearch(group);
+  const hidden = derive(search, (s) => !!s && !s.any);
+  const searching = derive(model.query, (q) => q.trim().length > 0);
+  const form = <ParamsForm form={group.form} search={search} />;
+  const note =
+    group.area === 'device' ? (
+      <p class="msui-muted" data-settings-note="">
+        This device: neither undone nor saved in a session.
+      </p>
+    ) : null;
+  // one row: no heading over it, the row's own label names it
+  if (shownRows(group.form.params, group.form.values.value as Record<string, unknown>) <= 1)
+    return (
+      <div hidden={hidden} data-settings-group={group.id}>
+        {form}
+      </div>
+    );
+  const o = opened(props.first, searching);
+  return (
+    <div hidden={hidden} data-settings-group={group.id}>
+      <Expandable title={group.title} open={o.open} onToggle={o.onToggle}>
+        {() => (
+          <ViewStack>
+            {note}
+            {form}
+          </ViewStack>
+        )}
+      </Expandable>
+    </div>
+  );
+}
+
+function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: BehaviorRow; say(t: string): void }) {
+  const { model, row } = props;
+  const shown = model.behaviorShown(props.group, row);
+  const params = new State<ParamsFormModel | undefined | 'none'>(undefined);
+  const unfolded = new State(false);
+  const unfold = () => {
+    unfolded.set(!unfolded.value);
+    if (params.value === undefined) void model.paramsOf(row.id).then((f) => params.set(f ?? 'none'));
+  };
+  return (
+    <div hidden={derive(shown, (s) => !s)} data-settings-behavior={row.id}>
+      <ParamsForm form={row.switch} />
+      <div class="msui-muted" data-settings-behavior-meta="">
+        {row.runsOn ? `Runs on ${row.runsOn}.` : 'Runs when asked.'}
+        <Show when={derive(row.info, (i) => (i.state === 'failed' ? (i.issue?.message ?? 'It failed') : undefined))}>
+          {(why) => <span data-settings-behavior-failed="">{` Failed: ${why}; switch it on to try again.`}</span>}
+        </Show>
+      </div>
+      <div data-settings-behavior-actions="">
+        <Button size="xs" pressed={unfolded} onClick={unfold}>
+          Options
+        </Button>
+        <Show when={derive(row.info, (i) => model.changed(i))}>
+          {() => (
+            <Button
+              size="xs"
+              onClick={() => void model.reset(row.id).then((r) => props.say(r.ok ? 'Reset' : r.message))}
+            >
+              Reset
+            </Button>
+          )}
+        </Show>
+      </div>
+      <Show when={unfolded}>
+        {() => (
+          <Show when={params} fallback={() => <p class="msui-muted">Reading its options…</p>}>
+            {(form) =>
+              form === 'none' ? (
+                <p class="msui-muted" data-settings-note="">
+                  No options.
+                </p>
+              ) : (
+                <ParamsForm form={form} />
+              )
+            }
+          </Show>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+function Behaviors(props: { model: SettingsViewModel; say(t: string): void }) {
+  const { model } = props;
+  const searching = derive(model.query, (q) => q.trim().length > 0);
+  const o = opened(false, searching);
+  return (
+    <div data-settings-group="behaviors">
+      <Expandable title="Behaviors" open={o.open} onToggle={o.onToggle}>
+        {() => (
+          <ViewStack>
+            <For each={model.behaviors} by={(g) => g.id}>
+              {(group) => (
+                <section data-settings-category={group.id}>
+                  {/* a category of one behavior: no heading, the row names itself */}
+                  {group.rows.length > 1 ? <ViewHeading>{group.title}</ViewHeading> : null}
+                  {group.rows.map((row) => (
+                    <Behavior model={model} group={group} row={row} say={props.say} />
+                  ))}
+                </section>
+              )}
+            </For>
+          </ViewStack>
+        )}
+      </Expandable>
+    </div>
+  );
+}
+
+const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} kB`);
+
+function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
+  const { model } = props;
+  void model.refreshStorage();
+  const searching = derive(model.query, (q) => q.trim().length > 0);
+  const o = opened(false, searching);
+  const row = (r: StoredRow) => (
+    <div class="msui-row" data-settings-stored={`${r.store}${r.id ? `/${r.id}` : ''}`}>
+      <span>{r.id ? `${r.store}: ${r.id}` : r.store}</span>
+      <span class="msui-muted">{size(r.bytes)}</span>
+      <Button size="xs" onClick={() => void model.forget(r).then(props.say)}>
+        Forget
+      </Button>
+    </div>
+  );
+  return (
+    <div hidden={derive(model.storageShown, (s) => !s)} data-settings-group="storage">
+      <Expandable title="Storage" open={o.open} onToggle={o.onToggle}>
+        {() => (
+          <ViewStack>
+            {derive(model.storage, (rows): Child => {
+              if (rows === undefined) return null;
+              if (rows === 'none') return <ViewEmpty>This viewer keeps nothing between visits.</ViewEmpty>;
+              if (!rows.length) return <ViewEmpty>Nothing is kept yet.</ViewEmpty>;
+              return (
+                <>
+                  {rows.map(row)}
+                  <div data-settings-forget-all="">
+                    <Button size="sm" onClick={() => void model.forgetEverything().then((t) => t && props.say(t))}>
+                      {derive(model.confirming, (c) => (c ? 'Forget everything: sure?' : 'Forget everything'))}
+                    </Button>
+                    <Show when={model.confirming}>
+                      {() => (
+                        <Button size="sm" onClick={() => model.confirming.set(false)}>
+                          Keep
+                        </Button>
+                      )}
+                    </Show>
+                  </div>
+                </>
+              );
+            })}
+          </ViewStack>
+        )}
+      </Expandable>
+    </div>
+  );
+}
+
+export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
+  const { plugin, viewer } = ctx;
+  const first = viewer.spec.settings?.behaviorsFirst;
+  const model = new SettingsViewModel(plugin, first ? { behaviorsFirst: first } : {});
+  onCleanup(() => model.dispose());
+  const say = (t: string) => viewer.status.post(t);
+  return (
+    <ViewStack>
+      <ViewToolbar label="Settings">
+        <TextInput
+          search
+          aria-label="Search settings"
+          placeholder="Search settings"
+          value={model.query}
+          onInput={(v: string) => model.query.set(v)}
+        />
+      </ViewToolbar>
+      <ExpandableList>
+        {model.groups.map((g, i) => (
+          <FormGroupSection model={model} group={g} first={i === 0} />
+        ))}
+        <Behaviors model={model} say={say} />
+        <SectionList shell={ctx.shell} slot="settings-section" ctx={ctx} collapsed />
+        <Storage model={model} say={say} />
+      </ExpandableList>
+    </ViewStack>
+  );
+});

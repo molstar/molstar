@@ -594,6 +594,28 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
 - **Ports** (`ExportPorts`): `save(file)` (the page's download), `copyImage(png: Promise<Blob>)`, `copyText` (the
   clipboard where it takes them); a test passes its own.
 
+## Settings
+
+`views/settings/`: the Settings foot tab (`core.tab.settings`), a chunk (`settings-tab.ts`); its model is DOM-free
+(`settings-model.ts`, tested in Node).
+
+- **Search**: one field over everything (ui's `searchParams` per form, a group's title taking its words first; a
+  behavior by its category, label, description and id; Storage by its stores): only what matches shows, its sections
+  open; cleared, the person's own open state returns.
+- **Groups** (preferences, `settings.set`, no undo step): Appearance (`layout`: Theme, Legends), Camera, Performance,
+  Advanced (the device's `DeviceParams` by intent, `DeviceSettingsGroups`, marked "This device": neither undone nor
+  saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one row draws no
+  heading (styles §8): the row stands alone.
+- **Behaviors**: every behavior of `models.behaviors` grouped by category (case-insensitive, capitalized; a category of
+  one behavior draws no heading), `viewerSpec.settings.behaviorsFirst` first (default the focus's surroundings); each
+  its switch (a one-row form: label, description; `behavior.set-enabled`), what it runs on (its triggers), a failed
+  one's reason (its switch tries again), Options folded (`behavior.params` at the first unfold; an edit is
+  `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
+  generic commands.
+- Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
+  Forget everything, which alone asks, inline, once (`storage.clear { confirm }`); without a store, "This viewer keeps
+  nothing between visits".
+
 ## Ports
 
 `domPorts()`: the frame clock and the DOM's media port, as `createStructPlugin`'s options; the app adds its persistence

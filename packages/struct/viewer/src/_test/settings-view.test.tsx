@@ -1,0 +1,105 @@
+/** @vitest-environment jsdom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { flush } from '@molstar/ui/dom';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadSettingsPanel } from '../views/settings/settings-tab.js';
+import { defaultPlugin, microtasks, mountViewer } from './fixture.js';
+
+// The Settings tab in jsdom (viewer › Settings): its sections, the search, Behaviors, Storage.
+
+let plugin: StructPlugin;
+let el: HTMLElement;
+let close: () => Promise<void>;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  ({ el, close } = await mountViewer(plugin));
+});
+afterAll(async () => {
+  await close();
+  await plugin.dispose();
+});
+
+/** The Settings tab open, its chunk mounted. */
+async function openTab() {
+  await loadSettingsPanel();
+  expect((await plugin.commands.run('view.open', { view: 'core.tab.settings' })).ok).toBe(true);
+  await microtasks();
+  await loadSettingsPanel();
+  flush();
+  await plugin.settle();
+  flush();
+}
+
+const section = (id: string) => el.querySelector<HTMLElement>(`[data-settings-group="${id}"]`)!;
+const search = () => el.querySelector<HTMLInputElement>('input[aria-label="Search settings"]')!;
+const type = (text: string) => {
+  const input = search();
+  input.value = text;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  flush();
+};
+
+describe('the Settings tab (viewer › Settings)', () => {
+  it('replaces the stand-in: Appearance, Camera, Performance, Advanced, Behaviors, Storage', async () => {
+    await openTab();
+    expect(el.textContent).not.toContain('Settings.');
+    for (const id of ['appearance', 'camera', 'performance', 'advanced', 'behaviors', 'storage'])
+      expect(section(id), id).toBeTruthy();
+    // the device's groups are marked: neither undone nor saved
+    section('performance').querySelector<HTMLButtonElement>('button')!.click();
+    flush();
+    expect(section('performance').textContent).toContain('This device');
+  });
+
+  it('the search filters by label and description and opens what matches; the rest hides', async () => {
+    await openTab();
+    type('pixel scale');
+    expect(section('performance').hidden).toBe(false);
+    expect(section('appearance').hidden).toBe(true);
+    expect(section('performance').querySelector('[aria-expanded="true"]')).toBeTruthy();
+    type('focus surroundings');
+    expect(
+      section('behaviors')
+        .querySelector('[data-settings-behavior="focus.behavior.surroundings"]')!
+        .hasAttribute('hidden'),
+    ).toBe(false);
+    expect(
+      section('behaviors').querySelector<HTMLElement>('[data-settings-behavior="camera.behavior.frame-on-load"]')!
+        .hidden,
+    ).toBe(true);
+    type('');
+    expect(section('appearance').hidden).toBe(false);
+  });
+
+  it('Behaviors: the focus’s surroundings first; its switch and its options, folded', async () => {
+    await openTab();
+    const behaviors = section('behaviors');
+    behaviors.querySelector<HTMLButtonElement>('button')!.click();
+    flush();
+    const rows = [...behaviors.querySelectorAll<HTMLElement>('[data-settings-behavior]')];
+    expect(rows[0].getAttribute('data-settings-behavior')).toBe('focus.behavior.surroundings');
+    expect(rows[0].textContent).toContain('Draw the focus’s surroundings');
+    const options = [...rows[0].querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Options')!;
+    options.click();
+    for (let i = 0; i < 20 && !rows[0].querySelector('.msui-params-params-form-form ~ *, form'); i++)
+      await microtasks();
+    await plugin.settle();
+    flush();
+    expect(rows[0].textContent).not.toContain('Reading its options');
+  });
+
+  it('Storage: this viewer keeps nothing between visits (no store composed)', async () => {
+    await openTab();
+    section('storage').querySelector<HTMLButtonElement>('button')!.click();
+    for (let i = 0; i < 10; i++) await microtasks();
+    flush();
+    expect(section('storage').textContent).toContain('This viewer keeps nothing between visits.');
+  });
+});

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { labelOf } from './params-place.js';
 
@@ -128,4 +129,33 @@ function searchRow(
   }
   rows.set(path, shown);
   return shown;
+}
+
+/**
+ * A form's search as a state (styles §8, long forms): `searchParams` over its params and current values, again as the
+ * text or the values change, its `scope` (a section's or a group's title) taking its words first. The one pattern a
+ * long form's search field drives: `ParamsForm`'s `search`, and a host's sections reading `any` to show or hide.
+ */
+export function formSearch(
+  form: { readonly params: PD.Params; readonly values: ReadonlyState<Record<string, unknown>> },
+  text: ReadonlyState<string>,
+  scope?: string,
+): ReadonlyState<ParamsSearch | undefined> {
+  return derive([text, form.values], (t, values) =>
+    searchParams(form.params, t, { values, ...(scope !== undefined ? { scope } : {}) }),
+  );
+}
+
+/**
+ * The rows a form shows at its top level (styles §8, no heading over one row): its params that are neither hidden nor a
+ * `hideIf` that holds on `values`. A section or a form of one row draws no heading over it: the row's own label names it.
+ */
+export function shownRows(params: PD.Params, values?: Record<string, unknown>): number {
+  let n = 0;
+  for (const p of Object.values(params)) {
+    if (p.isHidden) continue;
+    if (values && p.hideIf?.(values)) continue;
+    n++;
+  }
+  return n;
 }
