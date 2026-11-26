@@ -32,6 +32,12 @@ import { DataLoads } from './features/data-loads/index.js';
 import { Trajectory } from './features/trajectory/index.js';
 import { Mvs } from './features/mvs/index.js';
 import { Sequence } from './features/sequence/index.js';
+// the tools' features (shapes, clipping, move, superposition, the state tree)
+import { Clipping } from './features/clipping/index.js';
+import { Move } from './features/move/index.js';
+import { Shape } from './features/shape/index.js';
+import { StateTree } from './features/state-tree/index.js';
+import { Superposition } from './features/superposition/index.js';
 import { Volume } from './features/volume/index.js';
 import { Particles } from './features/particles/index.js';
 import type { StructPluginSpec } from './spec.js';
@@ -66,6 +72,10 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Sequence,
       Hover,
       Keys,
+      Shape,
+      Clipping,
+      Superposition,
+      StateTree,
     ],
     extensions: [],
   };
@@ -75,4 +85,6 @@ export { MinimalStructPluginSpec } from './spec-minimal.js';
 export { Core, Focus, Hover, Keys, Measurement, QueryLanguages, Security, Selection, Settings };
 export { DataLoads, Mvs, Trajectory };
 export { Sequence };
+// Move is opt-in (F-MOVE-1): a host adds it beside Shape
+export { Clipping, Move, Shape, StateTree, Superposition };
 export { Particles, Volume };

@@ -21,6 +21,8 @@ import { type InteractionConfig, InteractionConfigDefaults } from './events/conf
 import { type VolumeConfig, VolumeConfigDefaults } from './features/volume/config.js';
 import { type ParticlesConfig, ParticlesConfigDefaults } from './features/particles/config.js';
 import { type SequenceConfig, SequenceConfigDefaults } from './features/sequence/config.js';
+import { type ClippingConfig, ClippingConfigDefaults } from './features/clipping/config.js';
+import { type SuperpositionConfig, SuperpositionConfigDefaults } from './features/superposition/config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
 export type ConfigPatch<T> = {
@@ -110,7 +112,9 @@ export type StructPluginConfig = CoreConfig &
   InteractionConfig &
   VolumeConfig &
   ParticlesConfig &
-  SequenceConfig;
+  SequenceConfig &
+  ClippingConfig &
+  SuperpositionConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -153,6 +157,8 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     volume: volume.volume,
     ...ParticlesConfigDefaults(),
     ...SequenceConfigDefaults(),
+    ...ClippingConfigDefaults(),
+    ...SuperpositionConfigDefaults(),
     // `config.interaction`: the selection's items (click mode, select granularity) and the interaction's, one area
     events: interaction.events,
     interaction: {

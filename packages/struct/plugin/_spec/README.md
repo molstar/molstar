@@ -678,6 +678,23 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
 | `struct.measurement.needs-atoms`         | invalid   | A {kind} needs {n} atoms                                                | points that are not single atoms, or too few added to the selection (F-MEAS-1)                                                 |
 | `struct.measurement.failed`              | failed    | The {kind} could not be made: {reason}                                  | the engine's measurement update failed (a label with no font in Node)                                                          |
+| `struct.move.not-movable`                | invalid   | "{label}" cannot be moved: there is no "{command}"                      | `move.start` of a node whose kind's transform command is not composed (volume, particles)                                      |
+| `struct.shape.not-movable`               | invalid   | "{label}" cannot be moved: it has no provider of its own                | `shape.transform` or `shape.reset-transform` of a shape with no provider (a unit cell)                                         |
+| `struct.shape.no-param`                  | invalid   | "{label}" has no param "{param}"                                        | `shape.update` of a param the representation does not have                                                                     |
+| `struct.clipping.not-found`              | invalid   | No cut "{ref}"                                                          | a `clipping.*` command of a cut that is not there (the cuts listed in the data)                                                |
+| `struct.clipping.no-representation`      | invalid   | "{ref}" is not a representation that can be cut                         | `clipping.add` with nothing to cut, or a representation that has no clip                                                       |
+| `struct.clipping.no-shape`               | invalid   | No cut shape "{shape}"                                                  | `clipping.add` or `.update` of a shape that is not plane, sphere, cube, cylinder or infiniteCone                               |
+| `struct.clipping.cannot-keep`            | failed    | Only a cut among the first six keeps atoms whole                        | `clipping.keep-whole` of a cut past the engine's six clipping groups                                                           |
+| `struct.superposition.too-few`           | invalid   | Superposing needs two or more structures                                | a `superposition.*` command with fewer than two structures (or structures with atoms to pair)                                  |
+| `struct.superposition.unusable`          | invalid   | "{label}" cannot be superposed {how}: {why}                             | a structure that cannot contribute to the method (no polymer, not one chain, too few atoms, no mapping, unequal counts)        |
+| `struct.superposition.failed`            | failed    | The superposition onto "{label}" failed                                 | the engine's algorithm found nothing to pair (no convergence, nothing in common, no shared UniProt entry)                      |
+| `struct.state.bad-selector`              | invalid   | Selector "{selector}": {why} at {at}                                    | a node selector that does not parse (the position and what is expected)                                                        |
+| `struct.state.not-found`                 | invalid   | No node "{ref}"                                                         | a `state.*` command of a ref or selector that names no node                                                                    |
+| `struct.state.ambiguous`                 | invalid   | "{selector}" matches {n} nodes: {list}                                  | a one-node `state.*` command whose selector matches several (the data lists them)                                              |
+| `struct.state.failed-cell`               | failed    | "{label}" failed ({reason}): retry it with force, or remove it          | `state.update` of a failed cell, or an update whose values make the cell fail (it keeps its values)                            |
+| `struct.state.no-path`                   | invalid   | "{label}" has no param "{path}"                                         | `state.update` with a `path` that leads to no param                                                                            |
+| `struct.state.no-transformer`            | invalid   | No transformer "{id}" for this node                                     | `state.apply` of a transformer that is not registered or does not apply to the node (the data lists them)                      |
+| `struct.state.no-action`                 | invalid   | "{action}" does not apply to "{label}"                                  | `state.run-action` of an action the node does not offer (the data lists those it does)                                         |
 | `struct.structure.no-assembly`           | invalid   | "{label}" has no assembly "{id}"                                        | `structure.set-assembly` of an id the model lacks (`data.assemblies`)                                                          |
 | `struct.structure.no-model`              | invalid   | "{label}" has no model {index}                                          | `structure.set-model` past the trajectory                                                                                      |
 | `struct.structure.no-models`             | failed    | "{label}" has one model                                                 | `structure.set-model` of a structure with no trajectory of models                                                              |
@@ -973,6 +990,11 @@ whole).
 | `config.particles.playback.mode`, `secondsPerPass`                       | `'loop'`; 5                                                                                                                 |
 | `config.particles.focusRadius`                                           | 50 Å around one particle                                                                                                    |
 | `config.sequence.syncLimits.hover`, `select`, `residues`                 | Seq\*'s `DefaultSyncLimits` (2,000 runs, 20,000 positions; 20,000 runs, 200,000 positions); 50,000 (plugin › Sequence)      |
+| `config.clipping.variant`                                                | `'pixel'` (what a cut written makes its representations cut by; or `'instance'`)                                            |
+| `config.clipping.placement.minRadius`, `room`, `smallFraction`           | 12 Å; 4 Å; 0.5 of what is drawn (plugin › Tools › Clipping)                                                                 |
+| `config.clipping.placement.coneAngle`, `direction`                       | 25 degrees; toward +Z when no camera is attached                                                                            |
+| `config.clipping.sameWithin`                                             | 0.5 Å (and ~2.5 degrees): the same cut again returns the existing                                                           |
+| `config.superposition.minAtoms`, `sameWithin`                            | 3; 1e-4 (transforms within it are "already so")                                                                             |
 
 `config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
 `config.component.reresolveOnFrame` by trajectory playback; the scene model reads the rest. A behavior's on/off and
@@ -1202,6 +1224,84 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
 - `.set-visibility`, `.remove` (with its atoms' selection cell), `.list` (`ref`, `label`, `kind`), `.set-options`
   (`distanceUnitLabel`, `textColor`), all `commit` but `list` (`read`).
 - An update the engine fails (a label with no font in Node) is `struct.measurement.failed`, never reported as made.
+
+## Tools
+
+The default spec's tool features: `shape`, `clipping`, `superposition`, `state-tree`, and `move` (opt-in: exported, not
+in the default list, a host composes it beside `shape`). None is in the minimal spec (its size bound), and each command
+is in the conformance suite (its own test lists the cases). Amendments to the command table, each a small one the
+features need: `shape.transform` and `shape.reset-transform` (F-MOVE-1 moves a shape: the table had `volume.transform`
+and `particles.transform` only), `clipping.keep-whole { target? }` (the atoms kept: the selection by default),
+`superposition.*` take `targets` (what each structure contributes) and answer a `SuperposeResult`, `state.*` accept a
+selector where a ref goes.
+
+### Shapes
+
+`shape.*` act on the `shape` nodes: a representation of a shape provider (a mesh loaded on its own, MolViewSpec
+primitives) or a structure's unit cell. `set-visibility` is the eye, `update` a shallow merge into the representation's
+params (an unknown key is `struct.shape.no-param`; a drag coalesces), `remove` takes the cell and the plumbing up to the
+first ancestor that holds anything else (a unit cell leaves its model). `transform` and `reset-transform` write the
+engine's `TransformShapeProvider` decorator under the provider, made the first time and updated after (so the
+representations under the provider keep their refs); a shape with no provider (the unit cell) is
+`struct.shape.not-movable`. Why: the engine's own decorator is the record, as a structure's conformation transform.
+
+### Move
+
+`plugin.models.move.active` is the node the handles are on (`MoveTarget`: its `kind` and the commands that write its
+matrix); `move.start { ref }` and `move.end` set it (`view`, `needs: ['page']`: headless they are `blocked`), and a node
+that is removed clears it; a kind whose transform command is not composed (a volume without the volume feature) is
+`struct.move.not-movable`. A drag runs the kind's own command (`structure.transform`, `shape.transform`) with a
+`gesture`: each declares `coalesce`, so the drag is one step and its undo one step back (F-MOVE-1).
+
+### Clipping
+
+A cut is a clip object (`@molstar/core/util/clip`) written into the `clip` params of the representations it cuts; the
+engine's tree is the record, so a clip set by code or a file lists too. Equal objects on several representations are one
+cut, addressed by its `tag` (`clip-<id>`: the `ref` of every `clipping.*` command; an untagged one is `cut-<n>`). The
+engine's own "clip everything" objects are no cuts.
+
+- `clipping.add { target?, params? }`: placed from the target's bounds (no target: the whole scene) seen from the camera
+  (`config.clipping.placement`); `params`: `shape` (plane, sphere, cube, cylinder, infiniteCone), `invert`, `position`,
+  `direction`, `twist`, `size`, `representations`. The same cut again (within `config.clipping.sameWithin`) returns the
+  existing, `changed: false`.
+- `.update`: a shape change keeps place, direction, twist, size; `representations` is the set the cut is on. `.remove`,
+  `.clear` and `.list` (`CutInfo`).
+- `.keep-whole { ref, on, target? }`: the target's atoms are written into the representation's clipping layer with the
+  cut's bit (the object's index; the engine has six groups: past them `struct.clipping.cannot-keep`); `.release` clears
+  the cut's bit. A removed cut moves the later bits down (`afterRemoval`), so a layer keeps meaning its own cut.
+- `.show-cut` draws the cut as the engine's clip volumes shape under its first representation; it is a `shape` node.
+
+### Superposition
+
+Each method superposes structures onto the reference (the first loaded, or `reference`) with the engine's algorithms
+(`alignAndSuperpose`, `tmAlign`, `superposeLigandsByMccs`, the SIFTS mapping, `superpose`) and writes one conformation
+transform per structure in one step, tagged with what it was superposed onto, how and the RMSD (the tree is the record:
+undo, sessions). The positions are the structures as loaded, so the result is the reference's own transform composed
+with it, and the same inputs give the same transform: "already so", `changed: false`. What a structure contributes is
+its `targets` entry, else its selection, else its first polymer chain; why it cannot is `struct.superposition.unusable`
+(no polymer, not one chain, fewer than `config.superposition.minAtoms`, no mapping, unequal counts). `by-database`
+leaves out the structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the structures still
+where a superposition put them; `.remove` puts one (or every) structure back and drops the record.
+
+### State tree
+
+`plugin.models.stateTree` is the engine's whole node tree as rows in tree order (`StateNode`: ref, parent, depth, kind,
+label, transformer, tags, status, error, hidden, collapsed, ghost, children), read on demand and cached by the engine's
+write; `failed` counts failed cells. A selector selects over it: a list by `,`; a space (any ancestor) or `>` (the
+parent, decorators looked through) chain simple selectors; a simple selector is a kind (`structure`, `representation`,
+…, `cell` for plumbing), `*`, `#ref`, `[label|transformer|ref|kind|tag = *= ^= $= value]` (`=` exact, the others
+ignoring case) and `:hidden`, `:visible`, `:failed`, `:decorator`. A malformed one is `struct.state.bad-selector` naming
+where.
+
+`state.get` reads a node with its params and the actions it offers (or every node); `.update { ref, path?, params }`
+writes at the dotted `path` (the value whole there) or merges into the params, coalescing a slider by `ref` + `path`; a
+failed cell is never updated (`struct.state.failed-cell`, the cell keeps its values), and an update whose values make
+the cell fail is put back. `force: true` retries a failed cell and is no step (`changed: false`: a `changed` run is a
+step, and a retry is nothing the person edited; the message says whether it ran or failed again): the cell and what hung
+from it are added again with a new version. `.apply`, `.run-action` (by the action's name), `.remove`. A `ref` is a ref
+or a selector that matches one node: none is `struct.state.not-found`, several `struct.state.ambiguous` listing them in
+`data.matches`. `.set-visibility { selector }` acts on every match as one step. `root` is the tree's root where a node
+is applied to.
 
 ## Interaction
 

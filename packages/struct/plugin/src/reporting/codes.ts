@@ -1048,6 +1048,95 @@ export const CommandSurfaceCodes = {
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
+/** The tools' areas: shapes, clipping, move, superposition, the state tree (plugin › Tools). */
+export const ToolsCodes = {
+  'struct.move.not-movable': {
+    class: 'invalid',
+    message: '"{label}" cannot be moved: there is no "{command}"',
+    when: "`move.start` of a node whose kind's transform command is not composed (volume, particles)",
+  },
+  'struct.shape.not-movable': {
+    class: 'invalid',
+    message: '"{label}" cannot be moved: it has no provider of its own',
+    when: '`shape.transform` or `shape.reset-transform` of a shape with no provider (a unit cell)',
+  },
+  'struct.shape.no-param': {
+    class: 'invalid',
+    message: '"{label}" has no param "{param}"',
+    when: '`shape.update` of a param the representation does not have',
+  },
+  'struct.clipping.not-found': {
+    class: 'invalid',
+    message: 'No cut "{ref}"',
+    when: 'a `clipping.*` command of a cut that is not there (the cuts listed in the data)',
+  },
+  'struct.clipping.no-representation': {
+    class: 'invalid',
+    message: '"{ref}" is not a representation that can be cut',
+    when: '`clipping.add` with nothing to cut, or a representation that has no clip',
+  },
+  'struct.clipping.no-shape': {
+    class: 'invalid',
+    message: 'No cut shape "{shape}"',
+    when: '`clipping.add` or `.update` of a shape that is not plane, sphere, cube, cylinder or infiniteCone',
+  },
+  'struct.clipping.cannot-keep': {
+    class: 'failed',
+    message: 'Only a cut among the first six keeps atoms whole',
+    when: "`clipping.keep-whole` of a cut past the engine's six clipping groups",
+  },
+  'struct.superposition.too-few': {
+    class: 'invalid',
+    message: 'Superposing needs two or more structures',
+    when: 'a `superposition.*` command with fewer than two structures (or structures with atoms to pair)',
+  },
+  'struct.superposition.unusable': {
+    class: 'invalid',
+    message: '"{label}" cannot be superposed {how}: {why}',
+    when: 'a structure that cannot contribute to the method (no polymer, not one chain, too few atoms, no mapping, unequal counts)',
+  },
+  'struct.superposition.failed': {
+    class: 'failed',
+    message: 'The superposition onto "{label}" failed',
+    when: "the engine's algorithm found nothing to pair (no convergence, nothing in common, no shared UniProt entry)",
+  },
+  'struct.state.bad-selector': {
+    class: 'invalid',
+    message: 'Selector "{selector}": {why} at {at}',
+    when: 'a node selector that does not parse (the position and what is expected)',
+  },
+  'struct.state.not-found': {
+    class: 'invalid',
+    message: 'No node "{ref}"',
+    when: 'a `state.*` command of a ref or selector that names no node',
+  },
+  'struct.state.ambiguous': {
+    class: 'invalid',
+    message: '"{selector}" matches {n} nodes: {list}',
+    when: 'a one-node `state.*` command whose selector matches several (the data lists them)',
+  },
+  'struct.state.failed-cell': {
+    class: 'failed',
+    message: '"{label}" failed ({reason}): retry it with force, or remove it',
+    when: '`state.update` of a failed cell, or an update whose values make the cell fail (it keeps its values)',
+  },
+  'struct.state.no-path': {
+    class: 'invalid',
+    message: '"{label}" has no param "{path}"',
+    when: '`state.update` with a `path` that leads to no param',
+  },
+  'struct.state.no-transformer': {
+    class: 'invalid',
+    message: 'No transformer "{id}" for this node',
+    when: '`state.apply` of a transformer that is not registered or does not apply to the node (the data lists them)',
+  },
+  'struct.state.no-action': {
+    class: 'invalid',
+    message: '"{action}" does not apply to "{label}"',
+    when: '`state.run-action` of an action the node does not offer (the data lists those it does)',
+  },
+} as const satisfies Record<StructCode, CodeEntry>;
+
 /** The extension host (plugin › Extensions): a lazy part's load, a mount. */
 export const ExtensionCodes = {
   'struct.extension.failed': {
@@ -1117,6 +1206,7 @@ export const StructCodeCatalog: Readonly<Record<StructCode, CodeEntry>> = {
   ...VolumeCodes,
   ...CommandSurfaceCodes,
   ...ExtensionCodes,
+  ...ToolsCodes,
 };
 
 /** A catalog message with its names filled (`{id}`). */

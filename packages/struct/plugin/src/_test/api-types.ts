@@ -439,4 +439,48 @@ export async function eventProbes(plugin: StructPlugin) {
   // @ts-expect-error: the source is a structure, a SeqViewSpec or none
   const wrong: 'mvs' | undefined = plugin.models.sequence.source.value;
   void wrong;
+  // the tools (plugin › Tools): shapes, clipping
+  // @ts-expect-error: `shape.transform` needs its matrix
+  await plugin.api.shape.transform({ ref: 'a' });
+  // @ts-expect-error: a matrix is a Mat4, not text
+  await plugin.api.shape.transform({ ref: 'a', matrix: 'identity' });
+  // @ts-expect-error: `shape.set-visibility` needs `visible`
+  await plugin.api.shape.setVisibility({ ref: 'a' });
+  const cut = await plugin.api.clipping.add({ target: 'ligand', params: { shape: 'sphere', size: 8 } });
+  if (cut.ok) void cut.value?.ref.length;
+  // @ts-expect-error: a cut's shape is one of the engine's
+  await plugin.api.clipping.add({ params: { shape: 'torus' } });
+  // @ts-expect-error: `clipping.update` names its cut
+  await plugin.api.clipping.update({ params: { invert: true } });
+  // @ts-expect-error: `clipping.keep-whole` says on or off
+  await plugin.api.clipping.keepWhole({ ref: 'clip-a' });
+  const cuts = await plugin.api.clipping.list();
+  if (cuts.ok) void cuts.value?.[0].representations;
+  // @ts-expect-error: `move.start` names its node
+  await plugin.api.move.start();
+  const handles = plugin.models.move.active.value;
+  if (handles) void handles.transform.length;
+  // @ts-expect-error: the model is read-only: no `set` on its state
+  plugin.models.move.active.set(undefined);
+  // superposition (plugin › Tools › Superposition)
+  const sup = await plugin.api.superposition.byChains({ reference: 'a', targets: { b: 'ligand' } });
+  if (sup.ok) void sup.value?.results[0].rmsd.toFixed(2);
+  // @ts-expect-error: `traceOnly` is a boolean
+  await plugin.api.superposition.byTmAlign({ traceOnly: 'yes' });
+  // @ts-expect-error: by atoms takes one target, not a list
+  await plugin.api.superposition.byAtoms({ target: ['A:1', 'A:2'] });
+  const listed = await plugin.api.superposition.list();
+  if (listed.ok) void listed.value?.[0].rmsd;
+  // the state tree (plugin › Tools › State tree)
+  // @ts-expect-error: `state.update` needs its params
+  await plugin.api.state.update({ ref: 'a' });
+  // @ts-expect-error: `force` is a boolean
+  await plugin.api.state.update({ ref: 'a', params: {}, force: 1 });
+  const node = await plugin.api.state.apply({ parent: 'root', transformer: 'ms-plugin.group' });
+  if (node.ok) void node.value?.ref.length;
+  // @ts-expect-error: `state.set-visibility` takes a selector, not a ref list
+  await plugin.api.state.setVisibility({ selector: ['a'], visible: true });
+  void plugin.models.stateTree.select('structure > representation:hidden')[0]?.depth;
+  // @ts-expect-error: the model is read-only: no `nodes` to assign
+  plugin.models.stateTree.nodes = [];
 }
