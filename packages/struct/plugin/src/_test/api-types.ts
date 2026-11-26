@@ -595,6 +595,14 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.api.clipping.keepWhole({ ref: 'clip-a' });
   const cuts = await plugin.api.clipping.list();
   if (cuts.ok) void cuts.value?.[0].representations;
+  await plugin.api.clipping.update({ ref: 'clip-a', params: { normal: [0, 0, 1], twist: 10, scale: [4, 6, 8] } });
+  // @ts-expect-error: `clipping.apply` says on or off
+  await plugin.api.clipping.apply({ ref: 'clip-a', representations: ['r'] });
+  const set = await plugin.api.clipping.settings({ variant: 'instance', ghost: true });
+  if (set.ok) void set.value?.ghostOpacity.toFixed();
+  // @ts-expect-error: the variant is pixel or instance
+  await plugin.api.clipping.settings({ variant: 'voxel' });
+  void plugin.models.clipping.fadeNormal.value;
   // @ts-expect-error: `move.start` names its node
   await plugin.api.move.start();
   const handles = plugin.models.move.active.value;

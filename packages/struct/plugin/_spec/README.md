@@ -880,6 +880,9 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.clipping.not-found`              | invalid   | No cut "{ref}"                                                          | a `clipping.*` command of a cut that is not there (the cuts listed in the data)                                                |
 | `struct.clipping.no-representation`      | invalid   | "{ref}" is not a representation that can be cut                         | `clipping.add` with nothing to cut, or a representation that has no clip                                                       |
 | `struct.clipping.no-shape`               | invalid   | No cut shape "{shape}"                                                  | `clipping.add` or `.update` of a shape that is not plane, sphere, cube, cylinder or infiniteCone                               |
+| `struct.clipping.bad-params`             | invalid   | {message}                                                               | a cut's vector not three finite numbers (a size not positive, a direction of length 0), an angle out of range                  |
+| `struct.clipping.full`                   | blocked   | "{ref}" has 16 cuts already: remove one first                           | `clipping.add` or `.apply` on a representation at the engine's 16 clip objects                                                 |
+| `struct.clipping.last-representation`    | blocked   | That is all the cut is on: remove the cut instead                       | `clipping.apply { on: false }` of every representation the cut is on                                                           |
 | `struct.clipping.cannot-keep`            | failed    | Only a cut among the first six keeps atoms whole                        | `clipping.keep-whole` of a cut past the engine's six clipping groups                                                           |
 | `struct.superposition.too-few`           | invalid   | Superposing needs two or more structures                                | a `superposition.*` command with fewer than two structures (or structures with atoms to pair)                                  |
 | `struct.superposition.unusable`          | invalid   | "{label}" cannot be superposed {how}: {why}                             | a structure that cannot contribute to the method (no polymer, not one chain, too few atoms, no mapping, unequal counts)        |
@@ -1572,16 +1575,42 @@ engine's tree is the record, so a clip set by code or a file lists too. Equal ob
 cut, addressed by its `tag` (`clip-<id>`: the `ref` of every `clipping.*` command; an untagged one is `cut-<n>`). The
 engine's own "clip everything" objects are no cuts.
 
-- `clipping.add { target?, params? }`: placed from the target's bounds (no target: the whole scene) seen from the camera
-  (`config.clipping.placement`); `params`: `shape` (plane, sphere, cube, cylinder, infiniteCone), `invert`, `position`,
-  `direction`, `twist`, `size`, `representations`. The same cut again (within `config.clipping.sameWithin`) returns the
-  existing, `changed: false`.
-- `.update`: a shape change keeps place, direction, twist, size; `representations` is the set the cut is on. `.remove`,
-  `.clear` and `.list` (`CutInfo`).
+- **Shapes**: a plane, a sphere (an ellipsoid: its three sizes the scale's, turned by its rotation; round when placed),
+  a box, a cylinder (elliptic: its diameters the scale's x and z, its height y; round when placed), a cone (round: its
+  half angle alone). Why: the shaders cut so, so a scale set by code or a file cut another volume than was drawn.
+- `clipping.add { target?, node?, everything?, types?, keepWhole?, params? }`: placed from the target's atoms (`node`:
+  the representations under a node, a volume's too; `everything` or no target: every one; `types` narrows them) seen
+  from the camera (`config.clipping.placement`): a sphere or a box around a small target with room, a window toward the
+  viewer into a large one, a plane through the center facing the camera, a cylinder a shaft along the view. The same cut
+  again (within `config.clipping.sameWithin`) returns the existing, `changed: false`. `keepWhole` keeps the target's
+  atoms whole against it (a node or everything: nothing kept, said). A representation at the engine's 16 clip objects is
+  `struct.clipping.full`.
+- `params` (`CutParams`, also `.update`'s, only what is given changes): `shape`, `invert`, `position`, `normal` (turned
+  there by the shortest turn from where the axis points, so the other axes turn little; `direction` its older name),
+  `rotation` (axis and degrees), `twist` (about the axis, after `normal`, measured on the local +X), `scale` (three
+  sizes), `size` (every size at once), `angle` (a cone's, 1–89°), `representations`. Vectors are three finite numbers (a
+  size positive, a direction not of length 0), angles finite: else `struct.clipping.bad-params` with its `field`.
+  Another shape keeps place, direction, twist, the three sizes and the flip; from a plane or a cone it is sized from
+  what it cuts.
+- `.apply { ref, representations, on }`: the cut on or off those representations, one step; never off every one
+  (`struct.clipping.last-representation`: remove it instead). `.update`'s `representations` is the whole set at once.
+- `.list` (`CutInfo`: ref, its number, label, shape, flip, position, normal, twist, scale, a cone's angle, its
+  representations, drawn, the atoms kept); `.remove`, `.clear`.
+- `.settings { variant?, solidSurface?, fadeNormal?, ghost?, ghostColor?, ghostOpacity?, ghostEdgeOpacity?, ghostResolution? }`
+  answers the settings (`ClipSettings`; nothing new: `changed: false`). The variant (pixel: through, pixel by pixel;
+  instance: whole copies left out by their center) is one for the scene: the look's component options and every cut
+  representation's own clip, which the options leave; a cut written takes it. Why: the engine keeps it per
+  representation, so a per-cut choice would change the other cuts on the same representations. The solid surface is the
+  look's default (a representation with its own keeps it). The ghost (what the cuts remove as a faint tint and its
+  edges) is the canvas look's `clipping.ghost`: its look kept while it is off, with the look's undo and session. The
+  arrow's fade (`fadeNormal`, off: the handles' arrow always drawn) is the area's own state (`models.clipping`): a
+  checkpoint level and the engine's custom state `struct:clipping`, so Undo and a snapshot keep it.
 - `.keep-whole { ref, on, target? }`: the target's atoms are written into the representation's clipping layer with the
   cut's bit (the object's index; the engine has six groups: past them `struct.clipping.cannot-keep`); `.release` clears
   the cut's bit. A removed cut moves the later bits down (`afterRemoval`), so a layer keeps meaning its own cut.
-- `.show-cut` draws the cut as the engine's clip volumes shape under its first representation; it is a `shape` node.
+- `.show-cut` draws the cut as the engine's clip volumes shape (walls and edges) under its first representation, one
+  drawing a cut (by its tag); a `clipping.*` run that takes the cut off that representation draws it again under the
+  next, in the same step (redrawn outside a step, an undo would leave two). It is a `shape` node, never cut.
 
 ### Superposition
 

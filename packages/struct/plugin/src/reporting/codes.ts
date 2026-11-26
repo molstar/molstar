@@ -1155,6 +1155,21 @@ export const ToolsCodes = {
     message: 'No cut shape "{shape}"',
     when: '`clipping.add` or `.update` of a shape that is not plane, sphere, cube, cylinder or infiniteCone',
   },
+  'struct.clipping.bad-params': {
+    class: 'invalid',
+    message: '{message}',
+    when: "a cut's vector not three finite numbers (a size not positive, a direction of length 0), an angle out of range",
+  },
+  'struct.clipping.full': {
+    class: 'blocked',
+    message: '"{ref}" has 16 cuts already: remove one first',
+    when: "`clipping.add` or `.apply` on a representation at the engine's 16 clip objects",
+  },
+  'struct.clipping.last-representation': {
+    class: 'blocked',
+    message: 'That is all the cut is on: remove the cut instead',
+    when: '`clipping.apply { on: false }` of every representation the cut is on',
+  },
   'struct.clipping.cannot-keep': {
     class: 'failed',
     message: 'Only a cut among the first six keeps atoms whole',
