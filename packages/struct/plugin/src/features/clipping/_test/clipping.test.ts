@@ -308,4 +308,31 @@ describe('the area at Prism’s level (plugin › Tools › Clipping)', () => {
     expect(p.plugin.models.clipping.fadeNormal.value).toBe(false);
     await p.run('clipping.settings', { variant: 'pixel', solidSurface: true });
   });
+
+  it('drawn in the scene: walls and edges, one drawing a cut, its options changed in place and kept when it moves', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'cube' } })).data!
+      .ref;
+    await p.run('clipping.show-cut', { ref, on: true, options: { wallOpacity: 0.4, edges: false } });
+    const drawings = () =>
+      [...p.engine.state.data.cells.values()].filter((c) => c.transform.tags?.includes(`clip-volume-${ref}`));
+    expect(drawings()).toHaveLength(1);
+    expect((await cuts())[0].drawing).toMatchObject({ walls: true, wallOpacity: 0.4, edges: false });
+    expect((await p.run('clipping.show-cut', { ref, on: true, options: { extent: 2 } })).changed).toBe(true);
+    expect(drawings()).toHaveLength(1);
+    expect((await cuts())[0].drawing).toMatchObject({ wallOpacity: 0.4, extent: 2 });
+    expect((await p.run('clipping.show-cut', { ref, on: true, options: { extent: 2 } })).changed).toBe(false);
+    await expect(p.run('clipping.show-cut', { ref, on: true, options: { extent: 9 } })).rejects.toMatchObject({
+      code: 'struct.clipping.bad-params',
+      data: { field: 'options.extent' },
+    });
+    // moved off its host: drawn again under the next with its options
+    const second = await p.engine.builders.structure.representation.addRepresentation(one.polymer, {
+      type: 'ball-and-stick',
+    });
+    await p.run('clipping.apply', { ref, representations: [second.ref], on: true });
+    await p.run('clipping.apply', { ref, representations: [one.cartoon], on: false });
+    expect(drawings()).toHaveLength(1);
+    expect(drawings()[0].transform.parent).toBe(second.ref);
+    expect((await cuts())[0].drawing).toMatchObject({ wallOpacity: 0.4, extent: 2, edges: false });
+  });
 });

@@ -18,6 +18,7 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
 import {
   ClipVolumesParams,
+  type ClipVolumesProps,
   ClipVolumesShape3D,
   ClipVolumesTag,
   clipVolumeTag,
@@ -25,7 +26,8 @@ import {
 import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
-import { Changed, optional, Unchanged } from '../../models/scene-edit.js';
+import { checkArgs } from '@molstar/ui/commands/validate';
+import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { TargetInput } from '../../selection/types.js';
@@ -95,6 +97,9 @@ export interface CutParams {
   representations?: readonly Ref[];
 }
 
+/** How a cut is drawn (the engine's clip volumes shape's options, its tags the cut's). */
+export type CutDrawing = Partial<Omit<ClipVolumesProps, 'tags'>>;
+
 /** A cut as `clipping.list` answers: its number, shape and place, what it cuts, whether drawn, its atoms kept whole. */
 export interface CutInfo {
   ref: Ref;
@@ -112,6 +117,8 @@ export interface CutInfo {
   angle?: number;
   representations: readonly Ref[];
   drawn: boolean;
+  /** How it is drawn, while it is. */
+  drawing?: Omit<ClipVolumesProps, 'tags'>;
   kept: number;
 }
 
@@ -144,7 +151,8 @@ declare module '../../commands/table.js' {
     /** `target`: the atoms kept whole (default the selection); `on: false` lets them be cut again. */
     'clipping.keep-whole': Cmd<{ ref: Ref; on: boolean; target?: TargetInput }>;
     'clipping.release': Cmd<{ ref: Ref }>;
-    'clipping.show-cut': Cmd<{ ref: Ref; on: boolean }>;
+    /** `options`: how it is drawn (walls, edges, their colors, opacity, width, extent); given while drawn, they change. */
+    'clipping.show-cut': Cmd<{ ref: Ref; on: boolean; options?: CutDrawing }>;
   }
 }
 
@@ -201,12 +209,20 @@ function checkParams(p: CutParams) {
   if (p.angle !== undefined && !(p.angle >= 1 && p.angle <= 89)) throw bad('angle', 'angle takes 1 to 89 degrees');
 }
 
+/** A drawing's options as the params check them (its tags the cut's). */
+const { tags: _tags, ...DrawingParams } = ClipVolumesParams;
+
 /** A cut's drawing under `host`: the engine's clip volumes shape of the cut's objects, by its tag. */
-function draw(b: ReturnType<StructFeatureContext['engine']['build']>, host: Ref, tag: string) {
+function draw(
+  b: ReturnType<StructFeatureContext['engine']['build']>,
+  host: Ref,
+  tag: string,
+  options: CutDrawing = {},
+) {
   b.to(host)
     .apply(
       ClipVolumesShape3D,
-      { ...PD.getDefaultValues(ClipVolumesParams), tags: [tag] },
+      { ...PD.getDefaultValues(ClipVolumesParams), ...options, tags: [tag] },
       { tags: [ClipVolumesTag, clipVolumeTag(tag)] },
     )
     .apply(ShapeRepresentation3D, {}, { tags: [ClipVolumesTag] });
@@ -268,8 +284,9 @@ export function clippingCommands(
     const now = cuts().find((c) => c.ref === before.ref);
     if (!now || (host && now.targets.includes(host))) return;
     const b = engine.build();
+    const kept = state().cells.get(before.drawing)?.transform.params as CutDrawing | undefined;
     if (state().cells.has(before.drawing)) b.delete(before.drawing);
-    draw(b, now.targets[0], before.object.tag);
+    draw(b, now.targets[0], before.object.tag, kept);
     await b.commit();
   };
 
@@ -524,6 +541,11 @@ export function clippingCommands(
     },
   };
 
+  const drawingOf = (ref: Ref) => {
+    const { tags: _, ...options } = cell(ref).transform.params as ClipVolumesProps;
+    return options;
+  };
+
   const keptCount = (cut: Cut) => {
     let n = 0;
     for (const r of cut.targets) {
@@ -563,6 +585,7 @@ export function clippingCommands(
           ...(shape === 'infiniteCone' ? { angle: coneAngle(o.scale) } : {}),
           representations: c.targets,
           drawn: c.drawing !== undefined,
+          ...(c.drawing ? { drawing: drawingOf(c.drawing) } : {}),
           kept: keptCount(c),
         };
       });
@@ -646,26 +669,44 @@ export function clippingCommands(
     },
   };
 
-  const showCut: StructCommand<{ ref: Ref; on: boolean }> = {
+  const showCut: StructCommand<{ ref: Ref; on: boolean; options?: CutDrawing }> = {
     id: 'clipping.show-cut',
     needs: ['loaded-structure'],
     title: 'Draw a cut',
     category: 'Clipping',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ ref: PD.Text(''), on: PD.Boolean(true) }),
+    params: () => ({ ref: PD.Text(''), on: PD.Boolean(true), options: optional(PD.Value<CutDrawing>({})) }),
     async run(args) {
       const cut = cutOf(args.ref);
       const tag = cut.object.tag;
       if (!tag) throw codedError('struct.clipping.not-found', `The cut '${args.ref}' has no tag to draw by`);
+      const options = args.options ?? {};
+      const problem = checkArgs(DrawingParams, options);
+      if (problem) {
+        throw codedError('struct.clipping.bad-params', problem.message, undefined, undefined, {
+          field: `options.${problem.field}`,
+        });
+      }
       if (!args.on) {
         if (!cut.drawing) return Unchanged('The cut is not drawn');
         await engine.build().delete(cut.drawing).commit();
         return Changed('Stopped drawing the cut');
       }
-      if (cut.drawing) return Unchanged('The cut is already drawn');
+      if (cut.drawing) {
+        // drawn: its options change (one drawing a cut)
+        const now = cell(cut.drawing).transform.params as ClipVolumesProps;
+        const next = { ...now, ...options };
+        if (sameValue(now, next)) return Unchanged('The cut is already drawn so');
+        await engine
+          .build()
+          .to(cut.drawing)
+          .update(next as never)
+          .commit();
+        return Changed('Changed how the cut is drawn');
+      }
       const b = engine.build();
-      draw(b, cut.targets[0], tag);
+      draw(b, cut.targets[0], tag, options);
       await b.commit();
       return Changed('Drawing the cut');
     },

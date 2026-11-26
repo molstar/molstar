@@ -1609,9 +1609,12 @@ engine's own "clip everything" objects are no cuts.
 - `.keep-whole { ref, on, target? }`: the target's atoms are written into the representation's clipping layer with the
   cut's bit (the object's index; the engine has six groups: past them `struct.clipping.cannot-keep`); `.release` clears
   the cut's bit. A removed cut moves the later bits down (`afterRemoval`), so a layer keeps meaning its own cut.
-- `.show-cut` draws the cut as the engine's clip volumes shape (walls and edges) under its first representation, one
-  drawing a cut (by its tag); a `clipping.*` run that takes the cut off that representation draws it again under the
-  next, in the same step (redrawn outside a step, an undo would leave two). It is a `shape` node, never cut.
+- `.show-cut { ref, on, options? }` draws the cut as the engine's clip volumes shape (translucent walls and solid edges;
+  `options`: walls, edges, their colors, the walls' opacity, the edges' width, a plane's and a cone's extent 0.25–4×,
+  checked as the shape's params; `CutInfo.drawing`) under its first representation, one drawing a cut (by its tag: drawn
+  again, its options change in place); a `clipping.*` run that takes the cut off that representation draws it again
+  under the next with its options, in the same step (redrawn outside a step, an undo would leave two). It is a `shape`
+  node, never cut.
 
 - **Handles** (`handles.ts`, `handles-geometry.ts`): the active cut's, on the gizmo library
   (`@molstar/graphics/util/gizmo`): its controller draws, hovers, drags, previews, commits and cancels; the clipping
