@@ -52,6 +52,8 @@ declare module '../../commands/table.js' {
     'selection.clear': Cmd<Record<never, never>>;
     /** An addition to another place in the order (the measure points'); the selection is unchanged. */
     'selection.move-addition': Cmd<{ index: number; to: number }>;
+    /** A picked part out of the picks only: the selection is unchanged. */
+    'selection.remove-addition': Cmd<{ index: number }>;
     'selection.previous': Cmd<Record<never, never>, { count: number }>;
     /** An entry of the selection history; Restore is `0`. */
     'selection.restore': Cmd<{ index: number }, { count: number }>;
@@ -222,11 +224,32 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args) {
       const was = model().additions.value;
       if (!model().moveAddition(args.index, args.to)) {
-        throw codedError('struct.selection.no-addition', `No picked part ${args.index + 1} (${was.length} picked)`);
+        throw codedError(
+          'struct.selection.no-addition',
+          Number.isFinite(args.to)
+            ? `No picked part ${args.index + 1} (${was.length} picked)`
+            : `Cannot move picked part ${args.index + 1} to ${args.to}`,
+        );
       }
       return model().additions.value.every((a, i) => a === was[i])
         ? Unchanged('The order is as it was')
         : { changed: true, message: 'Moved a picked part' };
+    },
+  };
+
+  const removeAddition: StructCommand<{ index: number }> = {
+    id: 'selection.remove-addition',
+    title: 'Remove a picked part',
+    category: 'Selection',
+    effect: 'view',
+    safe: true,
+    params: () => ({ index: PD.Numeric(0, { min: 0, step: 1 }) }),
+    async run(args) {
+      const n = model().additions.value.length;
+      if (!model().removeAddition(args.index)) {
+        throw codedError('struct.selection.no-addition', `No picked part ${args.index + 1} (${n} picked)`);
+      }
+      return { changed: true, message: 'Removed a picked part' };
     },
   };
 
@@ -453,6 +476,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     all,
     clear,
     moveAddition,
+    removeAddition,
     previous,
     restore,
     invert,

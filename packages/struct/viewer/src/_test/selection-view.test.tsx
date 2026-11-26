@@ -251,10 +251,21 @@ describe('the Selection panel (F-SEL-11)', () => {
     await settle();
     expect(ran.filter((r) => r.id === 'selection.move-addition').map((r) => r.args)).toEqual([{ index: 2, to: 1 }]);
     expect(labels().map((l) => l?.replace(/^\d+\. /, ''))).toEqual([a, c, b].map((l) => l?.replace(/^\d+\. /, '')));
+    // three picks made it an angle (the kind follows the count): all three; a distance measures the last two
+    expect(rows().map((r) => r.textContent?.includes('measured'))).toEqual([true, true, true]);
+    [...section('measure').querySelectorAll<HTMLElement>('[role=radio]')]
+      .find((b) => b.textContent === 'Distance')!
+      .click();
+    await settle();
+    expect(rows().map((r) => r.textContent?.includes('measured'))).toEqual([false, true, true]);
+    const atoms = plugin.models.selection.summary.value.count.atoms;
     button(rows()[0], 'Remove').click();
     await settle();
-    expect(ran.some((r) => r.id === 'selection.remove')).toBe(true);
+    expect(ran.some((r) => r.id === 'selection.remove-addition')).toBe(true);
+    expect(ran.some((r) => r.id === 'selection.remove')).toBe(false);
     expect(rows()).toHaveLength(2);
+    // out of the picks only: what is selected stays
+    expect(plugin.models.selection.summary.value.count.atoms).toBe(atoms);
     expect(button(rows()[0], 'Move up').hasAttribute('disabled')).toBe(true);
   });
 

@@ -831,7 +831,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.target.unknown-language`         | invalid   | No query language "{language}" is composed                              | a query in a language no composed feature brings                                                                               |
 | `struct.target.ambiguous`                | invalid   | It selects atoms in {count} structures: name one                        | a target meant for one structure resolving in several, on its field                                                            |
 | `struct.selection.empty`                 | invalid   | Select something first                                                  | the live selection read where it is empty: named, made a component, measured (EC-70)                                           |
-| `struct.selection.no-addition`           | invalid   | No picked part {n}                                                      | `selection.move-addition` past the additions                                                                                   |
+| `struct.selection.no-addition`           | invalid   | No picked part {n}                                                      | `selection.move-addition` or `.remove-addition` past the additions                                                                                  |
 | `struct.selection.no-history`            | invalid   | No earlier selection                                                    | `selection.previous` or `.restore` past the history                                                                            |
 | `struct.selection.no-named`              | not-found | No named selection "{name}"                                             | `selection.apply-named` or `.remove-named` of a name not saved                                                                 |
 | `struct.focus.none`                      | invalid   | Nothing is focused                                                      | `focus.keep`, a `focus` target or `focus.again` with nothing to focus                                                          |
@@ -1356,7 +1356,9 @@ selections are the saved form.
   units, or with no pick, it is a plain add. Every pick sets `lastPicked`; a clear unsets it.
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
   bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
-  toggle off or an intersect drops those no longer selected.
+  toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
+  `selection.remove-addition { index }` drops one from the picks only (what is selected stays: v5's history entry
+  removed); both `view`, a place past the list or a `to` that is not finite is `struct.selection.no-addition`.
 - **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
   newest first (`config.selection.historySize`, 10; 0 off); `selection.previous` restores the newest,
   `.restore { index }` any, the current one taking its place.

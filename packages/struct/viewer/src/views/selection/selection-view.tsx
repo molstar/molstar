@@ -231,6 +231,7 @@ function PickedParts(props: { model: SelectionPanelModel }) {
             <ViewRow
               icon="mouse-pointer-click"
               label={derive(part, (p) => `${index + 1}. ${p?.label ?? ''}`)}
+              description={derive(part, (p) => (p?.measured ? 'measured' : ''))}
               trailing={
                 <>
                   <Button

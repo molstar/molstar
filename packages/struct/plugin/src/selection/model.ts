@@ -606,10 +606,21 @@ export class StructSelectionModel {
     this.#additions.set(list.length > limit ? list.slice(list.length - limit) : list);
   }
 
+  /**
+   * An addition out of the picks only (v5's history entry removed): what is selected stays selected. False: no such
+   * place.
+   */
+  removeAddition(index: number): boolean {
+    const list = this.#additions.value;
+    if (!Number.isInteger(index) || index < 0 || index >= list.length) return false;
+    this.#additions.set(list.filter((_, i) => i !== index));
+    return true;
+  }
+
   /** An addition to another place in the order (the measure points': the last ones are measured); false: no such place. */
   moveAddition(index: number, to: number): boolean {
     const list = this.#additions.value;
-    if (!Number.isInteger(index) || index < 0 || index >= list.length) return false;
+    if (!Number.isInteger(index) || index < 0 || index >= list.length || !Number.isFinite(to)) return false;
     const target = Math.max(0, Math.min(list.length - 1, Math.floor(to)));
     if (target === index) return true;
     const next = [...list];

@@ -350,8 +350,8 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
     shown as the type).
   - **Measure and label**: the parts picked (the selection's additions, in the order added, F-SEL-12) as rows, each its
-    words (structure and address), up, down (`selection.move-addition { index, to }`) and Remove (`selection.remove` of
-    its own atoms: it leaves the picks), the last ones measured; the kinds (Distance, Angle, Dihedral, Label,
+    words (structure and address), up, down (`selection.move-addition { index, to }`) and Remove (`selection.remove-addition`: out of the picks only, the selection unchanged), the last ones the
+    kind picked measures (its count, as the engine takes them) marked "measured"; the kinds (Distance, Angle, Dihedral, Label,
     Orientation, Plane), always selectable, the one picked saying why it cannot be added yet in a line ("An angle needs
     3, 1 picked", EC-90: not greyed, since the canvas tool takes any kind with none picked); the kind follows the count;
     a part is a point at its center (a residue pick measures as v5 does: `measurement.add` takes any part). **Measure on

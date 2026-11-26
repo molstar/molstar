@@ -260,8 +260,15 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await model.movePick(2, 0);
     expect(words()).toEqual([c, a, b]);
     expect(runs.at(-1)).toEqual({ id: 'selection.move-addition', args: { index: 2, to: 0 } });
+    // the kind follows the count (3: angle, measuring all three); a distance measures the last two
+    expect(model.pickedParts.value.map((p) => p.measured)).toEqual([true, true, true]);
+    model.measureKind.set('distance');
+    expect(model.pickedParts.value.map((p) => p.measured)).toEqual([false, true, true]);
+    const atoms = plugin.models.selection.summary.value.count.atoms;
     await model.removePick(0);
     expect(words()).toEqual([a, b]);
+    expect(runs.at(-1)).toEqual({ id: 'selection.remove-addition', args: { index: 0 } });
+    expect(plugin.models.selection.summary.value.count.atoms).toBe(atoms);
     model.measureKind.set('distance');
     // two residues, no atoms: the distance between their centers (v5)
     const r = await model.measure();
