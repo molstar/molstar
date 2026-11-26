@@ -26,7 +26,11 @@ Scene and Focus and measurements; the plugin's `focus.*`, the focus surroundings
 3. **Entities' leaves**: a polymer entity's leaves are its chains; a ligand's (non-polymer, branched) are its residues
    (one per instance: "HEM 508 | A"); water as one row per chain or a count; label and auth ids both shown where they
    differ ("A [auth B]", v5's form). Proof: tests on a fixture where label and auth differ.
-4. **Specs**: the viewer's `_spec` › Scene; views.md. Proof: the sections.
+4. **The tree and the inspector apart** (the author, 2026-11-26: "maybe add border between the scene tree and
+   inspect? and adjust padding accordingly?"): a divider between them (the shell's pattern, as panels' sections),
+   the inspector's header on the panel's inset with room above it; a resizable split if the shell has one. Proof:
+   jsdom tests; the layout check.
+5. **Specs**: the viewer's `_spec` › Scene; views.md. Proof: the sections.
 
 **How**: headless first; commands for every action; lazy rows as Entities are; the layout rules; nothing new in the
 minimal spec; code and specs cite spec sections, never `.scaffolds` design files.

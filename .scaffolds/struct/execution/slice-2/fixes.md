@@ -72,6 +72,13 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   make sense. how did that get in?" (slice-1's DATA put the box on the trajectory load, `aae1b3c5c`; HOME kept it,
   `6217cb808`; no one checked it per source against v5). Kind: fidelity and look. Owner: HOME-2 (QA-FIDELITY's agent).
 
+- **The Selection summary's "…" carries too much** (the author, 2026-11-26: "the ... here carries quite a lot of
+  weight...."; it holds Previous selection, History, Named selections, Save as, Select all, Invert, Subtract from every
+  component, Expand to, Around). Kind: design. Owner: SELECTION-2 (SELECTION's agent, after CLIPPING). Done when: the
+  common actions visible on the summary (a short row or chips), the rest grouped where they belong (History and Named
+  as a fold or the summary's own menu), the design amended; tests; looked at in the pane.
+- **No border between Scene's tree and its inspector** (the author, same day). Owner: SCENE-2 (item 4).
+
 ## Fixed
 
 QA-LAYOUT (`f01bc700a`):
