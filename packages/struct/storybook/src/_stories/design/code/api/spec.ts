@@ -165,13 +165,18 @@ export interface StructFeature {
   groups?: readonly CommandGroup[];
   /** A group in `plugin.models.settings`. */
   settings?: PD.Params;
-  /** The levels and node kinds it owns. */
-  session?: { kinds?: readonly SessionKind[]; translate?: readonly V5Translator[] };
+  /**
+   * What it brings to the session: the transformers it builds through (listed: the session language is generated from
+   * them), the node kinds it owns, its v5 translators.
+   */
+  session?: {
+    transformers?: readonly StateTransformer[];
+    kinds?: readonly SessionKind[];
+    translate?: readonly V5Translator[];
+  };
   /** File extensions and sniffers it reads (load, drop). */
   formats?: readonly StructFormat[];
   presets?: readonly StructPreset[];
-  /** The transformers it brings, listed: the session language is generated from them. */
-  transformers?: readonly StateTransformer[];
   targets?: { languages?: readonly QueryLanguageEntry[]; keywords?: readonly TargetKeyword[] };
   /** Hover label lines. */
   labels?: readonly LabelProvider[];
@@ -307,15 +312,17 @@ export interface BuiltInFeature<O extends object = object> extends StructFeature
 
 export declare function DefaultStructPluginSpec(): StructPluginSpec;
 /**
- * Core, Security, Settings, Data, Scene, Structure, Component, Representation, Camera: mmCIF and BinaryCIF, two
- * presets, MolScript targets; no extension, no sequence, no snapshots, no measurements.
+ * Core, Security, Settings, Session, Data, Scene, Structure, Component, Representation, Camera: mmCIF and BinaryCIF,
+ * two presets, MolScript targets; no extension, no sequence, no snapshots, no measurements.
  */
 export declare function MinimalStructPluginSpec(): StructPluginSpec;
 // (`Look.with({ wrapped: false })` stands in the minimal spec's list.)
 
 // The built-in features: each its own export, so a host imports only what it composes.
-/** Always: context, commands, history, log, tasks, the session, the target reader. */
+/** Always: context, commands, history, log, tasks, the target reader. */
 export declare const Core: StructFeature;
+/** After Core: `session.save`, `session.open`, `session.clear`, `plugin.models.session`. */
+export declare const Session: StructFeature;
 /** Always, after Core: the read policy wrapping the assets port, each read judged by its origin. */
 export declare const Security: StructFeature;
 /** Always, after Security: `plugin.models.settings`, the composed features' settings. */

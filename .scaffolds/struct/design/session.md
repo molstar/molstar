@@ -178,7 +178,7 @@ has one) with the current levels.
 - **A key is renamed with its links**: renaming a step's key rewrites every `#old-key` link in the story's
   descriptions in the same edit of the list; a `#key` naming no step is inert and muted (markdown.md).
 - **The list's edits** (add, retake, rename, reorder, remove) are saved, not undone; the last removal has Restore for
-  `viewerSpec.restoreMs` (plugin-context.md, Undo).
+  `config.snapshot.restoreMs`, which the viewer sets from `viewerSpec.restoreMs` (plugin-context.md, Undo).
 
 ### Assets and the archive
 
@@ -355,10 +355,21 @@ Relink).
 | `config.snapshot.include` | data, scene, camera | a step shows a scene from a view; behaviors and sequences rarely differ per step | any set of the levels; changed beside Add |
 | `config.session.stepForm` | patch, full state past half the base's size | small files, stable steps | always full |
 | `config.history.applyBudgetMs` | 500 | a step that takes longer is said, undo stays on | off |
-| `config.session.encoding` | JSON; MessagePack when a column exceeds 64 kB | readable by default | always MessagePack |
+| `config.session.encoding` | `auto`: JSON; MessagePack when a column exceeds 64 kB | readable by default | `json` always; `msgpack` always |
 | `config.session.inlineMaxBytes` | 64 kB | past it, columns and bundles are assets (raw data always is) | a host's |
 | `config.session.keepRequestHeaders` | off | a URL asset's headers and body (a token) never travel in a shared file | on, for a host's private archive |
+| `config.session.fullRatio` | 0.5 | `stepForm`'s "half the base's size", one number a host tunes beside it | any share |
+| `config.snapshot.restoreMs` | 8,000 ms | the last removal's Restore; the viewer sets it from `viewerSpec.restoreMs` (one restore time) | any |
 | `config.session.unsavedInputs` | `'asset'`: a non-serializable input's bytes saved as an asset when at hand | a session that reopens is what Save promises | `'placeholder'`: saved as "not saved", re-supplied on open (a host that must not copy a person's files) |
+
+- **`form` is `auto`, `archive` or `tree`**, never `ask`: the headless plugin asks nothing; a host that asks shows its
+  own dialog and passes the answer to `session.save`.
+- **The restore time is the plugin's** (`config.snapshot.restoreMs`): `snapshot.restore-removed` decides "too late"
+  in a headless plugin, which has no viewer spec; the viewer writes `viewerSpec.restoreMs` into it, so one restore time
+  holds.
+- **`plugin.models.session` is the open's state**: `placeholders` (what the last open could not make, saved back
+  unchanged) and `lastOpen` (its report); Home's summary (formats.md) joins it as `summary` with Home's view. Why: an
+  open needs the first two now; nothing reads a summary before Home.
 
 ## Rejected alternatives
 

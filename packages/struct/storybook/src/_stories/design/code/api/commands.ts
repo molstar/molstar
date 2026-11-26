@@ -315,6 +315,7 @@ export interface StructCommandTable {
   'selection.around': Cmd<{ radius?: number; wholeResidues?: boolean }, { count: number }>;
   'selection.expand': Cmd<{ by?: Granularity }, { count: number }>;
   'selection.set-mode': Cmd<{ mode: 'interact' | 'select' }>;
+  /** `select` first; another gesture joins when its pick reads a level at run time (its level config until then). */
   'selection.set-granularity': Cmd<{
     gesture?: 'hover' | 'select' | 'measure' | 'focus' | 'lasso';
     level: Granularity;

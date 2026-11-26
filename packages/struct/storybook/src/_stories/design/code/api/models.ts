@@ -14,13 +14,13 @@ import type { LogModel } from '@molstar/ui/log/log-model';
 import type { BehaviorsModel } from './behaviors.js';
 import type { AnimationModel, CameraModel, DeviceSettings, ExportModel } from './canvas.js';
 import type { DragEvent, InputState } from './events.js';
-import type { AnnotationsModel, FormatsModel, LoadActionsModel, SessionSummaryModel } from './formats.js';
+import type { AnnotationsModel, FormatsModel, LoadActionsModel } from './formats.js';
 import type { HighlightModel, HoverModel } from './interaction.js';
 import type { AudioModel } from './markdown.js';
 import type { PresetsModel } from './presets.js';
 import type { TasksModel } from './reporting.js';
 import type { CellsModel, ParticlesModel, PropertiesModel, SceneModel, VolumesModel } from './scene.js';
-import type { SnapshotsModel } from './session.js';
+import type { SessionModel, SnapshotsModel } from './session.js';
 import type { FocusModel, Ref, SelectionModel } from './target.js';
 import type { LooksModel, RegistriesModel, ThemesModel } from './themes.js';
 
@@ -74,7 +74,7 @@ export interface StructModels {
   readonly annotations: AnnotationsModel;
   readonly snapshots: SnapshotsModel;
   readonly audio: AudioModel;
-  readonly session: SessionSummaryModel;
+  readonly session: SessionModel;
   /** Undo and redo: `@molstar/ui`'s `HistoryModel`. */
   readonly history: HistoryModel;
   readonly tasks: TasksModel;

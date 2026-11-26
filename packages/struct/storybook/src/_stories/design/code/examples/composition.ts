@@ -24,6 +24,7 @@ import {
   CartoonPreset,
   Core,
   Security,
+  Session,
   Settings,
   Component,
   createStructPlugin,
@@ -84,6 +85,7 @@ export function MyMinimalSpec(): StructPluginSpec {
       Core, // the target reader with MolScript
       Security, // the read policy: always, right after Core
       Settings, // the settings model: always
+      Session, // save, open, clear: the minimal plugin saves a session
       Data.with({ formats: [MmcifFormat, BcifFormat], sources: ['url', 'data'] }),
       Scene,
       Structure.with({ presets: [CartoonPreset, BallAndStickPreset] }),

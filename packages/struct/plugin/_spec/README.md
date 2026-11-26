@@ -969,7 +969,7 @@ whole).
 | `config.session.stepForm`, `fullRatio`                                   | `'patch'`; 0.5 of the base's nodes                                                                                          |
 | `config.session.encoding`, `inlineMaxBytes`                              | `'auto'` (MessagePack past it); 64 kB                                                                                       |
 | `config.session.unsavedInputs`, `keepRequestHeaders`                     | `'asset'` (`'placeholder'`: saved "not saved"); false                                                                       |
-| `config.snapshot.include`, `playDelayMs`, `restoreMs`                    | data, scene, camera; 1,500; 5,000                                                                                           |
+| `config.snapshot.include`, `playDelayMs`, `restoreMs`                    | data, scene, camera; 1,500; 8,000                                                                                           |
 | `config.presets.defaultRepresentation`, `defaultHierarchy`               | `'auto'`; `'default'` (a load's)                                                                                            |
 | `config.presets.auto.sizeThresholds`, `gapRatio`                         | `'engine'`; 3 residues per gap                                                                                              |
 | `config.presets.auto.qualityTheme`, `qualityThemeName`                   | on; `'plddt-confidence'`                                                                                                    |
@@ -1154,7 +1154,8 @@ selections are the saved form.
   (`config.interaction.granularity.select`, `residue`); an empty result is `not-found` and changes nothing (F-SEL-4). An
   operation that changes nothing keeps the same parts (compared by identity): `changed: false`, no history entry. A
   command returns the model's kept atom count, never a count of the selection. `selection.set-granularity` turns Select
-  mode on (F-SEL-2); `selection.set-mode` is the canvas's click mode (`config.interaction.clickMode`, `interact`).
+  mode on (F-SEL-2) and takes the `select` gesture only: another gesture joins when its pick reads a level at run time
+  (hover with the toolbar's level sets), its level `config.interaction.granularity.*` until then; `selection.set-mode` is the canvas's click mode (`config.interaction.clickMode`, `interact`).
 - **Extend** goes from the last pick to the target along the structure's order in one unit, at the granularity; across
   units, or with no pick, it is a plain add. Every pick sets `lastPicked`; a clear unsets it.
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
@@ -1894,7 +1895,8 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   (`struct.session.stale-step`, retake it).
 - **Commands** (`snapshot.*`, all `view`): list edits are saved, not undone; `set-key` renames `#key` and
   `apply-snapshot=` links in every description in the same edit; the last removal restores within
-  `config.snapshot.restoreMs`; `clear` asks first. `apply`, `next`, `previous`, `play`, `stop`, `seek` and
+  `config.snapshot.restoreMs` (the plugin's: a headless plugin decides "too late"; a viewer writes its one restore time
+  into it); `clear` asks first. `apply`, `next`, `previous`, `play`, `stop`, `seek` and
   `play-transition` are viewing and `safe`; `apply`, `next`, `previous` and `seek` declare `replacesData` (plugin ›
   Commands › Effects). A step's on-load commands are read through the link table, judged against the registered
   commands, run as `link` (a failure `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's

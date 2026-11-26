@@ -230,15 +230,17 @@ export interface StructPluginConfig {
   };
   session: {
     /** 'auto': `archive` when a held file exists, else `tree`. */
-    form: 'auto' | 'archive' | 'tree' | 'ask';
+    form: 'auto' | 'archive' | 'tree';
     /** 1 GiB. */
     maxHeldBytes: number;
     /** data, scene, behaviors, sequences, selections (the named ones), camera. */
     include: readonly SessionLevel[];
-    /** 'patch', a full state past half the base's size. */
+    /** 'patch', a full state past `fullRatio` of the base's size. */
     stepForm: 'patch' | 'full';
-    /** 'json'; MessagePack when a column exceeds 64 kB. */
-    encoding: 'json' | 'msgpack';
+    /** 0.5. */
+    fullRatio: number;
+    /** 'auto': JSON; MessagePack when a column exceeds 64 kB. */
+    encoding: 'json' | 'msgpack' | 'auto';
     /** 64 kB: past it, columns and bundles are assets (raw data always is). */
     inlineMaxBytes: number;
     /** 'asset': a non-serializable input's bytes saved as an asset when at hand; 'placeholder': "not saved", re-supplied. */
@@ -251,6 +253,8 @@ export interface StructPluginConfig {
     include: readonly SessionLevel[];
     /** 1,500 ms; per list or per snapshot; per call (`snapshot.play`). */
     playDelayMs: number;
+    /** 8,000 ms: the last removal's Restore; a viewer sets it from `viewerSpec.restoreMs`. */
+    restoreMs: number;
   };
   data: {
     /** PDBe for `pdb`, `emdb`, `map`. */

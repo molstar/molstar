@@ -156,7 +156,7 @@ export interface LoadAction {
 
 export type LoadActionsModel = ReadonlyState<readonly LoadAction[]>;
 
-/** `plugin.models.session`: the current session as data, absent while nothing is loaded. */
+/** `plugin.models.session.summary`: the current session as data, absent while nothing is loaded. */
 export type SessionSummaryModel = ReadonlyState<
   | {
       title: string;

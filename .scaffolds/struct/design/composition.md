@@ -127,12 +127,12 @@ interface StructFeature {
   groups?: CommandGroup[];
   settings?: PD.Params;               // a group in plugin.models.settings
   session?: {                         // the levels and node kinds it owns (session.md)
+    transformers?: StateTransformer[]; // the transformers it brings, listed: the session language is generated from them
     kinds?: SessionKind[];
     translate?: V5Translator[];       // its part of reading v5 sessions
   };
   formats?: StructFormat[];           // file extensions and sniffers it reads (load, drop)
   presets?: StructPreset[];           // hierarchy and representation presets (presets.md)
-  transformers?: StateTransformer[];  // the transformers it brings, listed: the session language is generated from them
   targets?: {                         // what targets it reads (selection.md)
     languages?: QueryLanguageEntry[]; // query languages (MolScript, PyMOL, VMD, Jmol, an extension's); the default and
                                       // the list are selection.md's configuration
@@ -524,7 +524,7 @@ the declarations in `code/api/behaviors.ts`.
 export function DefaultStructPluginSpec(): StructPluginSpec {
   return {
     features: [
-      Core, Data, Scene, Structure, Component, Representation, Look, Annotation, Selection, Focus, Camera,
+      Core, Session, Data, Scene, Structure, Component, Representation, Look, Annotation, Selection, Focus, Camera,
       Measurement, Superposition, Trajectory, Volume, Particles, Shape, StateTree, Clipping, Move, Animation,
       Snapshots, Export, Mvs, LazySequence,
     ],
@@ -539,6 +539,7 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
   return {
     features: [
       Core,                                                   // the target reader with MolScript
+      Session,                                                // save, open, clear: the minimal plugin saves a session
       Data.with({ formats: [MmcifFormat, BcifFormat], sources: ['url', 'data'] }),
       Scene,
       Structure.with({ presets: [CartoonPreset, BallAndStickPreset] }),
@@ -550,6 +551,13 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
 }
 ```
 
+- **`Session` is a feature of its own**, after Core in both specs (Core: the context, commands, history, log, tasks,
+  the target reader): its commands, `models.session` and its lazily loaded save and open are one part a composition
+  names as it names every other, and Core stays the part no plugin can leave out.
+- **A feature's transformers are `session.transformers`**: they are listed only for the session language (each a kind
+  of the `data` level, beside the feature's kinds and v5 translators); registering them in the engine is
+  `engine.registry`'s. Why: one place says what a feature brings to a session, and a top-level list read as engine
+  registration.
 - **`Feature.with(options)`** returns a new feature narrowed by its own options (formats, presets, representation
   types); a feature's options are its PD params, checked.
 - The minimal plugin draws a structure, runs its commands, undoes and saves a session of what it has; a session

@@ -201,7 +201,7 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 | Load trajectory | `data.load-trajectory` | model (file or URL, with its format), coordinates (file or URL, with its format) | periodic boxes file |
 | Download | `data.load-data` | data (text or base64), format | binary, label |
 
-- **The session summary** (`plugin.models.session`): the current session as data, absent while nothing is loaded:
+- **The session summary** (`plugin.models.session.summary`, session.md): the current session as data, absent while nothing is loaded:
   its title, the counts (structures, atoms, volumes) and the line Home shows ("1CBS · 3,624 atoms", "3 structures ·
   12,410 atoms"). Clear (`session.clear`) shows only while it exists; it asks nothing (Undo in the status line).
 - **The annotation offer** (F-LOAD-12, `plugin.models.annotations`): after a person's load, a structure carrying an

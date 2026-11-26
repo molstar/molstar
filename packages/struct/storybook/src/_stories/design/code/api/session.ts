@@ -11,6 +11,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Node, Params } from '@molstar/core/repr/tree';
 import type { SessionLevel } from './config.js';
+import type { SessionSummaryModel } from './formats.js';
 import type { StructIssue } from './reporting.js';
 
 /** A session tree's node: `@molstar/core/repr`'s. */
@@ -52,6 +53,21 @@ export interface SessionOpenReport {
   issues: readonly StructIssue[];
 }
 
+/** What an open could not make: kept and saved back unchanged. */
+export interface SessionPlaceholder {
+  readonly parent: string;
+  readonly node: Node;
+  /** A kind the composition lacks, a held file missing, a read refused. */
+  readonly reason: string;
+}
+
+/** `plugin.models.session`: the open's state; Home's summary joins with Home's view. */
+export interface SessionModel {
+  readonly placeholders: ReadonlyState<readonly SessionPlaceholder[]>;
+  readonly lastOpen: ReadonlyState<SessionOpenReport | undefined>;
+  readonly summary: SessionSummaryModel;
+}
+
 /** A step of the story. */
 export interface SnapshotStep {
   /** Its key: `#key` links between steps. */
@@ -71,7 +87,7 @@ export interface SnapshotsModel {
   readonly steps: ReadonlyState<readonly SnapshotStep[]>;
   readonly current: ReadonlyState<string | undefined>;
   readonly playing: ReadonlyState<boolean>;
-  /** The last removal, for Restore step (`viewerSpec.restoreMs`). */
+  /** The last removal, for Restore step (`config.snapshot.restoreMs`). */
   readonly lastRemoved: ReadonlyState<SnapshotStep | undefined>;
 }
 
