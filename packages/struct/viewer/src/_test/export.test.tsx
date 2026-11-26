@@ -61,13 +61,32 @@ describe('the image’s options (viewer › Export › Image)', () => {
     // switching the unit converts the numbers: the same paper
     m.form.set('unit', 'in');
     expect(m.form.values.value).toMatchObject({ unit: 'in', printWidth: 7.09, printHeight: 4.72 });
-    expect(m.request.value.size).toMatchObject({ unit: 'in', width: 7.09 });
+    expect(m.request.value.size).toMatchObject({ unit: 'in' });
+    expect((m.request.value.size as { width: number }).width).toBeCloseTo(180 / 25.4, 10);
     m.setCrop({ x: 0.5, y: 0, width: 0.5, height: 1 });
     expect(m.request.value.crop).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 });
-    expect(m.output.value).toMatch(/^1064 × 1416 px · PNG$/);
+    expect(m.output.value).toBe('1063 × 1417 px · PNG');
     m.autoCrop.set(true);
     expect(m.request.value.crop).toBe('auto');
     expect(m.output.value).toMatch(/^up to /);
+  });
+
+  it('mm → in → mm keeps the pixels and the numbers: the exact size held, rounded only where shown', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.form.set('resolution', 'print');
+    expect(m.output.value).toBe('2126 × 1417 px · PNG');
+    m.form.set('unit', 'in');
+    expect(m.output.value).toBe('2126 × 1417 px · PNG');
+    // another field's edit does not take the shown (rounded) numbers
+    m.form.set('dpi', 300);
+    expect(m.output.value).toBe('2126 × 1417 px · PNG');
+    m.form.set('unit', 'mm');
+    expect(m.output.value).toBe('2126 × 1417 px · PNG');
+    expect(m.form.values.value).toMatchObject({ printWidth: 180, printHeight: 120 });
+    expect((m.request.value.size as { width: number }).width).toBeCloseTo(180, 10);
+    // a side typed is taken as typed
+    m.form.set('printWidth', 100);
+    expect(m.request.value.size).toMatchObject({ width: 100, unit: 'mm' });
   });
 
   it('Format, quality, Transparent, Axes, Scale, Legend, Name: what reaches export.image', () => {

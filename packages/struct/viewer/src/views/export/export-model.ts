@@ -63,12 +63,17 @@ export interface CropBox {
 const MmPerIn = 25.4;
 const round = (v: number, step: number) => Math.round(v / step) * step;
 
-/** A print size in the other unit: the same paper, its numbers converted (mm to a tenth, in to a hundredth). */
+/** A print size in the other unit: the same paper, exact (rounded only where shown, `shownPrint`). */
 export function convertPrint(p: PrintSize, unit: PrintUnit): PrintSize {
   if (p.unit === unit) return p;
   const k = unit === 'in' ? 1 / MmPerIn : MmPerIn;
-  const step = unit === 'in' ? 0.01 : 0.1;
-  return { ...p, unit, width: +round(p.width * k, step).toFixed(2), height: +round(p.height * k, step).toFixed(2) };
+  return { ...p, unit, width: p.width * k, height: p.height * k };
+}
+
+/** A print size as the form shows it: mm to a tenth, inches to a hundredth. */
+export function shownPrint(p: PrintSize): PrintSize {
+  const step = p.unit === 'in' ? 0.01 : 0.1;
+  return { ...p, width: +round(p.width, step).toFixed(2), height: +round(p.height, step).toFixed(2) };
 }
 
 /** A crop kept inside the frame, at least `min` of it a side. */
@@ -224,10 +229,13 @@ export class ExportImageModel {
     });
   }
 
-  /** The print size's unit: the numbers converted, the paper the same (the form shows them). */
+  /**
+   * The print size's unit: the numbers converted, the paper the same. The exact size is held (`print`), the form shows
+   * it rounded: switching back and forth keeps the pixels.
+   */
   setUnit(unit: PrintUnit) {
     this.print.set(convertPrint(this.print.value, unit));
-    const p = this.print.value;
+    const p = shownPrint(this.print.value);
     this.form.load({ ...this.form.values.value, unit, printWidth: p.width, printHeight: p.height });
   }
 
@@ -235,7 +243,14 @@ export class ExportImageModel {
     if (changed === 'unit') return this.setUnit(v.unit);
     this.resolution.set(v.resolution);
     this.custom.set({ width: v.width, height: v.height });
-    this.print.set({ width: v.printWidth, height: v.printHeight, unit: v.unit, dpi: v.dpi });
+    // the exact size kept unless the person typed a side (the form's numbers are rounded)
+    const was = this.print.value;
+    this.print.set({
+      width: changed === 'printWidth' ? v.printWidth : was.width,
+      height: changed === 'printHeight' ? v.printHeight : was.height,
+      unit: v.unit,
+      dpi: v.dpi,
+    });
     this.format.set(v.format);
     this.quality.set(v.quality);
     this.transparent.set(v.transparent);
