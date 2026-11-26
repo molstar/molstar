@@ -18,7 +18,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { type Child, For, Show } from '@molstar/ui/dom';
-import { ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { CutInfo } from '@molstar/struct-plugin/default';
 import {
   type ClippingSectionModel,
@@ -248,9 +248,7 @@ export function ClippingBody(props: { model: ClippingSectionModel; selected: Rea
   return (
     <>
       <Show when={derive([model.cuts, props.selected], (c, s) => c.length === 0 && !s)}>
-        {() => (
-          <p class="msui-muted">Add cuts what the selection is drawn as; with nothing selected, everything drawn.</p>
-        )}
+        {() => <ViewEmpty>Add cuts what the selection is drawn as; with nothing selected, everything drawn.</ViewEmpty>}
       </Show>
       <AddOptions model={model} selected={props.selected} />
       <div class="msui-list" data-cuts="">
