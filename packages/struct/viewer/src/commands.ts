@@ -30,6 +30,8 @@ declare module '@molstar/struct-plugin' {
     'view.reset-layout': { args: NoArgs; result: void };
     'view.show-tabs': { args: { on?: boolean }; result: void };
     'view.next-theme': { args: NoArgs; result: { theme: UiTheme } };
+    /** The command menu (viewer › Command menu): at a group, on one command, or as it was; open, it closes. */
+    'view.open-commands': { args: { group?: string; command?: string; values?: object }; result: void };
   }
 }
 
@@ -49,6 +51,8 @@ export interface ViewCommandHost {
   /** The default layout, the panes' kept places forgotten. */
   resetLayout(): void;
   nextTheme(): Promise<UiTheme>;
+  /** The command menu: opened (at a group, on one command) or closed; why not, when it cannot open. */
+  menu(request: { group?: string; command?: string; values?: object } | undefined): string | undefined;
 }
 
 const Category = 'View';
@@ -192,6 +196,21 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       async run(args) {
         shell.toggleRail(args.on);
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
+      },
+    }),
+    cmd<{ group?: string; command?: string; values?: object }>({
+      id: 'view.open-commands',
+      title: 'Search commands',
+      category: Category,
+      effect: 'view',
+      icon: 'search',
+      shortcut: { key: 'k', mod: true },
+      // no params: a key or the rail opens it as it is (a toggle); a host's args name where
+      async run(args) {
+        const open = args.group !== undefined || args.command !== undefined;
+        const reason = host.menu(open ? args : undefined);
+        if (reason) throw codedError('struct.viewer.menu-blocked', reason);
+        return {};
       },
     }),
     {

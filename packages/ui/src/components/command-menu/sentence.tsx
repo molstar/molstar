@@ -48,6 +48,8 @@ export function SentenceHead(props: {
   onFocusField(id: string): void;
   onRun(): void;
   onView?: () => void;
+  /** Where it lives ("Export › Image"), with `onView`. */
+  viewTitle?: string;
 }) {
   const { invocation, edit, input } = props;
   const command = invocation.command;
@@ -70,9 +72,9 @@ export function SentenceHead(props: {
         </For>
         {tail}
         <span class={classes.end}>
-          {props.onView && command.view ? (
-            <Button variant="ghost" title={`Open ${command.view.title} (⌥↵)`} onClick={() => props.onView?.()}>
-              {command.view.title}
+          {props.onView && props.viewTitle ? (
+            <Button variant="ghost" title={`Open ${props.viewTitle} (⌥↵)`} onClick={() => props.onView?.()}>
+              {props.viewTitle}
             </Button>
           ) : null}
           <Button variant="primary" class={classes.run} onClick={() => props.onRun()}>

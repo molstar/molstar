@@ -64,7 +64,7 @@ type Address =
 `not-found` with what was searched (commands.md); one that should name one structure and finds several is
 `invalid` on its `target` field: its result's hint and `allowed` name the structures it found, and the target field's completion offers the text once
 per structure (`1CBS · A:12-40`, `4HHB · A:12-40`), so a person picks before running instead of after failing
-(`Mocks/Commands`).
+(`Viewer/Command menu` (the mock retired)).
 
 - **Parse once, resolve per structure**: a query is parsed and compiled when read (errors with their position, never
   run, EC-5); the compiled expression runs per structure.

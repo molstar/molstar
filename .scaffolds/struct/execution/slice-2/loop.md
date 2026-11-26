@@ -51,7 +51,8 @@ what differs or must not be missed is here. Read this file and `state.md` before
   argument is added to the plugin's command; its review compares against v5 field by field; v5's state actions stay
   usable from the state tree (STATE-TREE).
 - **Panel chrome is one pattern** (the author, 2026-11-26): a panel's header (title and close) is centred on the rail's
-  row beside it, in `@molstar/ui`'s shell, used by every view.
+  row beside it, in `@molstar/ui`'s shell, used by every view; a header stays in place while its body scrolls (a
+  panel's, a section's, the inspector's: "the header should stay in place. again a 'common' rule").
 - **Drawn, so looked at**: every view lane is looked at by the orchestrator in a visible pane, light and dark, desktop
   and phone, with real pointer events, against its mock and the UX principles; a screenshot counts only with a second
   after the pointer moved off, or the DOM agreeing.

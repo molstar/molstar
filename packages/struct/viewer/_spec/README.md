@@ -14,6 +14,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `views.tsx`    | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)       |
 | `views/home/`  | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                             |
 | `views/scene/` | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-view.tsx` (Scene)                     |
+| `views/menu/`  | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                          |
 | `stage.tsx`    | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                        |
 | `status.ts`    | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage) |
 | `playback.tsx` | the playback bar's host pieces (Stage › Playback)                                          |
@@ -26,8 +27,10 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 Every name a host writes is exported from the root (`src/index.ts`): `createStructViewer`, `StructViewer`,
 `StructViewerOptions`, `StructViewerSpec`, `DefaultStructViewerSpec`, the parts' types (`RailTabPart`, `CardPart`,
 `StagePanePart`, `ToolbarPart`, `SectionPart`, `PlaceContribution`, `PlaceOrder`, `StructViewContext`), `domPorts`, the
-playback pieces, the theme's. It imports the plugin's root and `/default` only (plugin › Names). Why: the viewer is a
-host of the plugin like any other; what it needs that the root lacks is the plugin's to add.
+playback pieces, the theme's, the menu's (`CommandMenuModel`, `StructViewerMenuSpec`, `MenuPlace`, `MenuRequest`). It
+imports the plugin's root, `/default` and `/commands/menu` (the menu's model, apart so a host without a menu loads none)
+only (plugin › Names). Why: the viewer is a host of the plugin like any other; what it needs that the root lacks is the
+plugin's to add.
 
 - **Imports**: `@molstar/struct-plugin` (root, `/default`), `@molstar/ui` (any module), `@molstar/core`;
   `@molstar/graphics` only for the canvas host (Ports › Canvas host); never `@molstar/plugin` (lint). Why: the engine is
@@ -75,8 +78,8 @@ host of the plugin like any other; what it needs that the root lacks is the plug
   `Segmented` of their names over the body (never a second tab strip), switching keeps the others open, the list emptied
   when none shows. Not a pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
 - **The rail's corner** (`rail-item` parts): an item with `corner` is the rail's last button in the shell's bottom-right
-  corner, kept when the rail runs short: the command menu's place, filled by MENU (`core.rail.commands`); other items
-  sit under the foot (the Theme item's place).
+  corner, kept when the rail runs short: the command menu's place (`core.rail.commands`, Command menu); other items sit
+  under the foot (the Theme item's place).
 - **The kept layout** (`LayoutKeeper`): the shell's `save()` and each pane's place (docked or floating, its box) in the
   plugin's `layout` store, written by `settings.set` 150 ms after the last change; read back at creation (restored
   before the parts register, so they land where the person left them). Embedded keeps nothing (F-SHELL-10). Never in a
@@ -103,6 +106,47 @@ host of the plugin like any other; what it needs that the root lacks is the plug
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`.
+
+## Command menu
+
+`views/menu/`: `@molstar/ui`'s `CommandMenu` (commands §5) over `plugin.commands`. `CommandMenuModel` holds everything,
+with no DOM; `CommandMenuLayer` draws it in the stage's overlays, the menu's view a chunk loaded at the first open
+(`loadCommandMenu`; a failed load closes the menu, the next open tries again). Why: the app's start carries the model
+only (the view measured 42 kB minified).
+
+- **Centred over the stage wherever it is opened from** (F-CMD-1, `viewerSpec.menu.placement`: `centred`; `anchored`
+  opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, its key as caption),
+  mod+K (`view.open-commands`, effect `view`: a key, the rail and a host open it the same way; no args toggles it), a
+  family's button at its group (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence
+  opened from that menu where its params take them, the family's target), a row's menu on one command
+  (`open({ command, values })`: its sentence is the menu, Esc closes it, EC-7). Why the stage: the canvas stays live for
+  previews, and a menu anchored to its button ends up too small.
+- **The plugin's menu model** (`createStructMenu`, plugin › Commands › Menu), made with the viewer and released with it:
+  the formats port (`target`), the groups shown from `viewerSpec.menu.groupMin` (3: a group of fewer lists under its
+  area; a group the plugin does not show opens the menu at the top), the parts' prefixes, the commands' own forms
+  (`viewerSpec.menu.forms`, by command id).
+- **Open where it lives** (F-CMD-6, ⌥↵): `viewerSpec.menu.places` by command id (`{ view, section?, title }`; default
+  `export.image` → the export card), given to the menu as `openIn`; it runs `view.open`. Why the spec's: a Struct\*
+  command's definition holds no view (plugin › Commands).
+- **Its rules are ui's and the plugin's**: Recent, groups, search, the sentence with the target's completions (a
+  `TargetInput` param reads as the `target` format, plugin › Commands), the own form or the Options fold, Run, prefixes,
+  the Select group's shared mode. Nothing loaded: the commands that need a loaded structure greyed "Nothing is loaded."
+  (EC-6, `struct.command.nothing-loaded`); a failed run keeps the sentence with its error, the caret at the field it
+  names (EC-8); a target in two structures, run as typed, fails on its field naming them (`struct.target.ambiguous`).
+- **Own forms** (`views/menu/forms.tsx`, `viewerSpec.menu.forms`' default, `@molstar/ui` commands §5.4): Show as
+  (`representation.set`) with its type strip, Color by (`representation.color-by`) with the plugin's themes by category,
+  each `Choices` two columns narrow and four from 360 px; each draws its field's choices and writes through the
+  invocation. What they replace of v5's controls stays whole: the type's and the theme's every param are the commands'
+  `params` groups, in the Options fold (EC-2).
+- **Opened while open**: the menu goes first, then opens where asked (the view closes the invocation it showed).
+- **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
+  is prevented (mod+S, mod+O, mod+K never reach the browser); a ⌘/Ctrl chord a text field acts on itself (undo, redo,
+  select all, the clipboard) in a text field is the field's, never run on the scene. While the menu is open its keys are
+  its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). The rail's corner item runs
+  `view.open-commands`, as the key does.
+- **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
+  placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
+  stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.
 
 ## Home
 
@@ -204,12 +248,12 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
 
 ### Toolbar
 
-Preset and Styles run `view.open { view: 'commands', context: { group, target? } }` (`preset`, `styles`): the command
-menu at its group, for the picked node's structure (`@<structure>`), or all when none is picked; the menu lane's to
-open. Component options (F-LOOK-1) is the look's params (`LookParams`) as the one form in a popover under the toolbar,
-read by `look.get` and again after any other run while open (an undo), each change one `look.set` with its key. Why
-`LookParams` is exported rather than `look.set` taking a group: a group param fills the keys left out with their
-defaults (the manager's `mergeArgs`), and `look.set` changes only the keys it is given.
+Preset and Styles run `view.open-commands { group, values: { target? } }` (`preset`, `styles`, the look's groups): the
+command menu at its group (Command menu), each sentence opened from it on the picked node's structure (`@<structure>`),
+or all when none is picked. Component options (F-LOOK-1) is the look's params (`LookParams`) as the one form in a
+popover under the toolbar, read by `look.get` and again after any other run while open (an undo), each change one
+`look.set` with its key. Why `LookParams` is exported rather than `look.set` taking a group: a group param fills the
+keys left out with their defaults (the manager's `mergeArgs`), and `look.set` changes only the keys it is given.
 
 ### Inspector
 

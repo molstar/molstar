@@ -42,9 +42,12 @@ describe('Help on the real plugin', () => {
       expect(el.textContent).toContain('Select all');
       expect(el.textContent).toContain('Save session');
       const canvas = el.querySelector('[data-msui-scope="canvas"]') as HTMLElement;
+      // jsdom's File is not one the engine reads, so nothing is loaded here: mod+A is the real `selection.all`, which
+      // needs a structure (EC-6): refused (a blocked outcome), nothing run
       canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }));
-      await wait(() => el.textContent?.includes('selection.all') ?? false);
-      expect(el.querySelector('[data-real="ran"]')?.textContent).toContain('selection.all');
+      await new Promise((r) => setTimeout(r, 50));
+      expect(el.querySelector('[data-real="ran"]')?.textContent ?? '').not.toContain('selection.all');
+      expect(el.textContent).toContain('Select all');
     } finally {
       el.remove();
     }

@@ -13,7 +13,7 @@ import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandMenuItem, CommandMenuPrefix } from '@molstar/ui/commands/types';
 import { StatusModel } from '@molstar/ui/status/status-model';
 import type { FakeStructPlugin } from '../../support/fake-plugin.js';
-import { createMock, type MockContext } from '../../mocks/Commands/registry.js';
+import { createMock, type MockContext } from './mock-registry.js';
 import {
   type Assist,
   assist,

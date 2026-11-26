@@ -14,13 +14,15 @@ import type { CommandInvocation } from '../../commands/invocation.js';
 import type { FieldChoice, FieldChoices } from '../../commands/sentence.js';
 import { For, Show, setAttr, setShown, setText, watch } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
+import { Segmented } from '../segmented/segmented.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
 
 /**
- * One line above the list: the field's error (an alert), else what the assistant is doing or could do, its note, or a
- * format's hint. Hidden when there is nothing to say.
+ * One line above the list: the field's error (an alert; a `not-found` one a warning: the text reads, it names nothing),
+ * else what the assistant is doing or could do, its note, or a format's hint; then the format's second control while
+ * it applies (commands §2.2). Hidden when there is nothing to say.
  */
 export function FieldLine(props: {
   invocation: CommandInvocation<any>;
@@ -47,15 +49,46 @@ export function FieldLine(props: {
     <>
       <Show when={error}>
         {(e) => (
-          <p class={classes.line} data-tone="error" role="alert">
+          <p class={classes.line} data-tone={e.kind === 'not-found' ? 'warning' : 'error'} role="alert">
             {e.message}
             {e.hint ? <span class={classes.lineHint}> {e.hint}</span> : null}
           </p>
         )}
       </Show>
       {line}
+      <Show when={invocation.control}>
+        {(c) => (
+          <div class={classes.control} onMouseDown={(e: MouseEvent) => e.preventDefault()}>
+            <Segmented
+              size="sm"
+              label={c.label}
+              options={c.options.map(([value, label]) => ({ value, label }))}
+              value={derive(invocation.control, (x) => x?.value)}
+              onChange={(v: string) => invocation.setControl(v)}
+            />
+          </div>
+        )}
+      </Show>
     </>
   );
+}
+
+/**
+ * The highlighted choice's explanation (a query read back), under the list, wrapped: what a one-line `detail` cannot
+ * say (commands §5.3). Hidden when it has none.
+ */
+export function Explanation(props: {
+  invocation: CommandInvocation<any>;
+  items: ReadonlyState<readonly FieldChoice[]>;
+}) {
+  const text = derive([props.invocation.state, props.items], (s, items) => items[s.pick]?.explanation ?? '');
+  const node = document.createTextNode('');
+  const el = (<p class={classes.explanation}>{node}</p>) as HTMLElement;
+  watch([text], () => {
+    setText(node, text.value);
+    setShown(el, !!text.value);
+  });
+  return el;
 }
 
 /** A slider's range (a number with min and max): drag sets the value and keeps the field active. */

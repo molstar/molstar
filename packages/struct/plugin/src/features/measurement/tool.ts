@@ -139,6 +139,7 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
 
   const start: StructCommand<{ kind: MeasureKind; from?: TargetInput }> = {
     id: 'measurement.start',
+    needs: ['loaded-structure'],
     title: 'Measure',
     category: 'Measurement',
     effect: 'view',

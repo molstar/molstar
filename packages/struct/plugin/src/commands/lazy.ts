@@ -4,20 +4,39 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Lazy commands (plugin › Commands › Lazy): the feature keeps each command whole but its run (id, title, effect,
-// params, `when`, `check`, `needs`: the one definition), and a chunk loaded at the first run gives the runs by id.
-// Why: a minimal feature's commands that the minimal spec rarely runs cost the bundle their definitions only.
+// Lazy commands (plugin › Commands › Lazy): `@molstar/ui`'s lazy runs (commands §4.2.1) over `StructCommand`, failing
+// with the plugin's codes. Why: a minimal feature's commands that the minimal spec rarely runs cost the bundle their
+// definitions only.
 
-import { lazyChunk } from '../load/made.js';
+import {
+  type CommandRuns as UiCommandRuns,
+  type CommandStub as UiCommandStub,
+  type LazyRunFailure,
+  lazyRuns,
+} from '@molstar/ui/commands/lazy-runs';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
 import type { StructCommand } from './types.js';
 
 /** A command without its run: the definition, all of it, in the feature. */
-export type CommandStub = Omit<StructCommand, 'run'>;
+export type CommandStub = UiCommandStub<StructCommand>;
 
 /** What a chunk gives: each stub's run by its id. */
-export type CommandRuns = Readonly<Record<string, StructCommand['run']>>;
+export type CommandRuns = UiCommandRuns<StructCommand>;
+
+/** A failure as the plugin's code: a load or a missing run `struct.data.chunk-failed`, the plugin gone `disposed`. */
+function structError(failure: LazyRunFailure, info: { readonly id: string; readonly cause?: unknown }): Error {
+  if (failure === 'disposed') return codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed'));
+  const code = 'struct.data.chunk-failed';
+  // `make-failed` too: the chunk's code could not give its runs
+  const message =
+    failure === 'missing-run'
+      ? `it has no run for '${info.id}'`
+      : info.cause instanceof Error
+        ? info.cause.message
+        : String(info.cause);
+  return codedError(code, codeMessage(code, { message }), undefined, info.cause);
+}
 
 /**
  * The stubs with a run each: `load` fetches the chunk once (tried again after a failure), `make` its runs, only while
@@ -30,18 +49,5 @@ export function lazyCommands<M>(
   make: (chunk: M) => CommandRuns,
   alive: () => boolean = () => true,
 ): StructCommand[] {
-  const chunk = lazyChunk(load);
-  let runs: CommandRuns | undefined;
-  const runOf = async (id: string) => {
-    const m = await chunk();
-    if (!alive()) throw codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed'));
-    runs ??= make(m);
-    const run = runs[id];
-    if (!run) {
-      const code = 'struct.data.chunk-failed';
-      throw codedError(code, codeMessage(code, { message: `it has no run for '${id}'` }));
-    }
-    return run;
-  };
-  return stubs.map((s) => ({ ...s, run: async (a, c, signal, o) => (await runOf(s.id))(a, c, signal, o) }));
+  return lazyRuns<StructCommand, M>(stubs, load, make, { alive, error: structError });
 }

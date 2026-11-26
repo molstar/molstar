@@ -50,7 +50,7 @@ describe('createStructViewer', () => {
       // nothing loaded: Home open at start, the glass mark's stage, no toolbar
       expect(viewer.shell.layout.value.rail).toBe(true);
       expect(root.querySelector('[data-msui-stage]')).toBeTruthy();
-      expect(root.querySelector('[role="toolbar"]')).toBeNull();
+      expect(root.querySelector('[data-msui-stage] [role="toolbar"]')).toBeNull();
     } finally {
       await viewer.dispose();
     }

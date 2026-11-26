@@ -13,6 +13,7 @@
 // backwards; a creation that fails half way disposes what it made before it rejects (EC-241).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { chordMatches, isMac } from '@molstar/ui/commands/keys';
 import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
 import '@molstar/ui/styles/base';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
@@ -42,6 +43,8 @@ import {
 import { bindStage, StructStage, toolbarGroups } from './stage.js';
 import { statusBridge } from './status.js';
 import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot, viewerStylesElement } from './theme.js';
+import { CommandMenuModel } from './views/menu/menu-model.js';
+import { CommandMenuLayer } from './views/menu/menu-view.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -66,6 +69,8 @@ export interface StructViewer {
   readonly root: HTMLElement;
   /** The attached view, when a canvas host was given. */
   readonly view: StructView | undefined;
+  /** The command menu (viewer › Command menu): `open` at a group (a family's button) or on one command. */
+  readonly menu: CommandMenuModel;
   /** Runs a command by id as the person would (a part's button). */
   run(id: string, args?: object): Promise<StructResult>;
   dispose(): Promise<void>;
@@ -135,6 +140,14 @@ export async function createStructViewer(
       ...(options.timers ? { timers: options.timers } : {}),
     });
     undo.push(() => keeper.dispose());
+    // The command menu's model: the plugin's menu model (formats, groups from `groupMin`), held while the viewer lives.
+    const menu = new CommandMenuModel(
+      plugin,
+      spec.menu,
+      (v, section) => void run('view.open', { view: v, ...(section ? { section } : {}) }),
+      spec.layout?.cornerRowBelowPx ?? DefaultViewerLayout.cornerRowBelowPx,
+    );
+    undo.push(() => menu.dispose());
     const viewer: StructViewer = {
       plugin,
       spec,
@@ -143,6 +156,7 @@ export async function createStructViewer(
       status: bridge.status,
       theme,
       root,
+      menu,
       get view() {
         return view;
       },
@@ -251,6 +265,14 @@ export async function createStructViewer(
           await setTheme(plugin, t);
           return t;
         },
+        menu(request) {
+          if (!request) {
+            menu.toggle();
+            return undefined;
+          }
+          const r = menu.open(request as Parameters<CommandMenuModel['open']>[0]);
+          return r.ok ? undefined : r.reason;
+        },
       }),
     );
     undo.push(removeExtension);
@@ -272,10 +294,28 @@ export async function createStructViewer(
         canvasRef={(el) => (canvasEl = el)}
         storyOpen={storyOpen}
         row={Row}
+        overlays={<CommandMenuLayer model={menu} />}
       />
     );
     const themeSub = theme.subscribe((t) => root.setAttribute('data-msui-theme', t));
     undo.push(() => themeSub.unsubscribe());
+    // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
+    // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
+    // clipboard). While the menu is open its keys are its own, but the menu's key closes it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (menu.opened.value) {
+        if (isMenuKey(plugin, e)) {
+          e.preventDefault();
+          menu.close();
+        }
+        return;
+      }
+      if (fieldKeepsChord(e)) return;
+      if (plugin.commands.handleKey(e)) e.preventDefault();
+    };
+    root.addEventListener('keydown', onKey);
+    undo.push(() => root.removeEventListener('keydown', onKey));
     element.append(root);
     undo.push(() => root.remove());
     // the styles are adopted where the root is connected, when it is (never a <style> in the host's tree)
@@ -308,6 +348,28 @@ export async function createStructViewer(
     await disposeAll();
     throw e;
   }
+}
+
+/** The chords a text field acts on itself: undo, redo, select all, the clipboard. */
+const FieldChords = new Set(['z', 'y', 'a', 'c', 'v', 'x']);
+
+/** A ⌘/Ctrl chord a text field handles itself, in a text field: left to the field, never run on the scene. */
+function fieldKeepsChord(e: KeyboardEvent): boolean {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || !FieldChords.has(e.key.toLowerCase())) return false;
+  const t = (e.composedPath()[0] ?? e.target) as Element | null;
+  if (!t || typeof (t as HTMLElement).tagName !== 'string') return false;
+  const el = t as HTMLElement;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && !NotTextInputs.has((el as HTMLInputElement).type);
+}
+
+const NotTextInputs = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file']);
+
+/** The menu's own key (`view.open-commands`' chord after the keymap). */
+function isMenuKey(plugin: StructPlugin, e: KeyboardEvent): boolean {
+  const c = plugin.commands.get('view.open-commands');
+  const chord = c ? plugin.commands.shortcut(c) : undefined;
+  return !!chord && chordMatches(chord, e, isMac());
 }
 
 /** No built-in slot in the bottom row yet: the selection bar and the trajectory's chip bring theirs. */

@@ -13,7 +13,7 @@
 import { derive } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { Keys } from '@molstar/ui/components/command-menu/footer';
+import { formatChord } from '@molstar/ui/commands/keys';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
@@ -120,7 +120,8 @@ export const HomeView = domView<StructViewContext>(({ ctx }) => {
               >
                 Search every command
               </Button>
-              <Keys keys={{ key: 'k', mod: true }} />
+              {/* the key as text: the menu's caps (its footer module) stay out of the app's start */}
+              <span>{formatChord({ key: 'k', mod: true })}</span>
             </ViewToolbar>
           </ViewFooter>
         )}

@@ -333,25 +333,11 @@ describe('the stage and its chrome', () => {
     expect(button(win, "Dock in the panel's place")).toBeTruthy();
   });
 
-  it("the rail's corner slot takes a part's item (MENU's command menu), as the rail's last button", async () => {
-    const d = DefaultStructViewerSpec();
-    const m = await mountViewer(plugin, {
-      ...d,
-      places: [
-        ...d.places,
-        {
-          place: 'rail-item',
-          id: 'core.rail.commands',
-          label: 'Commands',
-          icon: 'command',
-          corner: true,
-          caption: '⌘K',
-        },
-      ],
-    });
+  it("the rail's corner slot takes a part's item (the command menu, core.rail.commands), as the rail's last button", async () => {
+    const m = await mountViewer(plugin, DefaultStructViewerSpec());
     close = m.close;
     const labels = [...m.el.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
-    expect(labels.at(-1)).toBe('Commands');
+    expect(labels.at(-1)).toBe('Search commands');
   });
 
   it('a name two views end in is refused naming both', async () => {

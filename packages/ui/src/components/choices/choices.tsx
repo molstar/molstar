@@ -22,6 +22,17 @@ export interface Choice {
   disabled?: boolean | string;
 }
 
+/** A fixed count of columns, or steps by the row's width (`[fromPx, columns]`, ascending). */
+export type ChoiceColumns = number | readonly (readonly [fromPx: number, columns: number])[];
+
+/** The columns for a row this wide: a count as it is; steps, the last one the width reaches (else the first). */
+export function columnsAt(columns: ChoiceColumns, width: number): number {
+  if (typeof columns === 'number') return columns;
+  let n = columns[0]?.[1] ?? 1;
+  for (const [from, c] of columns) if (width >= from) n = c;
+  return n;
+}
+
 export interface ChoicesProps {
   /** What the choices are: in the label column (`--msui-label`), so a `Choices` lines up with a form's rows. */
   label?: string;
@@ -36,9 +47,10 @@ export interface ChoicesProps {
   iconOnly?: boolean;
   /**
    * This many equal columns, wrapping into more rows; by default as many as fit, each at least as wide as the widest
-   * choice (labels are never cut: the row wraps instead).
+   * choice (labels are never cut: the row wraps instead). By width: `[fromPx, columns]` steps, the last whose `fromPx`
+   * the row's width reaches (`[[0, 2], [360, 4]]`: two columns when narrow, four from 360 px).
    */
-  columns?: number;
+  columns?: ChoiceColumns;
   /** The group's accessible name when it has no `label`. */
   'aria-label'?: string;
   class?: string;
@@ -101,6 +113,9 @@ export function Choices(props: ChoicesProps) {
             widest = Math.max(widest, Math.ceil(content.getBoundingClientRect().width + pad));
           }
           if (widest > 0) setStyle(el, '--msui-choices-min', `${widest}px`);
+          // Columns by width: the row's own (its container's) width, at each resize.
+          if (props.columns !== undefined && typeof props.columns !== 'number')
+            setStyle(el, '--msui-choices-columns', String(columnsAt(props.columns, el.clientWidth)));
         });
       }}
       class={classes.row}
@@ -109,7 +124,7 @@ export function Choices(props: ChoicesProps) {
       aria-label={labelId ? undefined : props['aria-label']}
       data-icons={iconOnly ? '' : undefined}
       data-columns={props.columns ? '' : undefined}
-      style={props.columns ? { '--msui-choices-columns': String(props.columns) } : undefined}
+      style={props.columns ? { '--msui-choices-columns': String(columnsAt(props.columns, 0)) } : undefined}
       onKeyDown={single ? (e: KeyboardEvent) => onKey?.(e) : undefined}
     >
       {choices.map(choice)}

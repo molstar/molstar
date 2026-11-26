@@ -298,6 +298,7 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
   const byChains: StructCommand<Chains & { alignSequences?: boolean }, SuperposeResult> = {
     ...common('chains', 'Superpose by chains'),
     id: 'superposition.by-chains',
+    needs: ['loaded-structure'],
     params: () => ({
       ...selectionParams(),
       targets: targetsParam(),
@@ -319,6 +320,7 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
   const byTmAlign: StructCommand<Chains, SuperposeResult> = {
     ...common('tm-align', 'Superpose by TM-align'),
     id: 'superposition.by-tm-align',
+    needs: ['loaded-structure'],
     params: () => ({ ...selectionParams(), targets: targetsParam(), traceOnly: optional(PD.Boolean(true)) }),
     async run(args) {
       const refs = picked(args);
@@ -347,6 +349,7 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
   const byDatabase: StructCommand<Selection & { traceOnly?: boolean }, SuperposeResult> = {
     ...common('db', 'Superpose by UniProt'),
     id: 'superposition.by-database',
+    needs: ['loaded-structure'],
     params: () => ({ ...selectionParams(), traceOnly: optional(PD.Boolean(true)) }),
     async run(args) {
       const mapped = (r: Ref) => !!dataOf(r)?.models.some((m) => SIFTSMapping.Provider.isApplicable(m));
@@ -390,6 +393,7 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
   const byLigands: StructCommand<Selection & { targets?: Readonly<Record<Ref, TargetInput>> }, SuperposeResult> = {
     ...common('ligands', 'Superpose by ligands'),
     id: 'superposition.by-ligands',
+    needs: ['loaded-structure'],
     params: () => ({ ...selectionParams(), targets: targetsParam() }),
     async run(args) {
       const refs = picked(args);
@@ -430,6 +434,7 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
   const byAtoms: StructCommand<{ reference?: Ref; target?: TargetInput }, SuperposeResult> = {
     ...common('atoms', 'Superpose by atoms'),
     id: 'superposition.by-atoms',
+    needs: ['loaded-structure'],
     params: () => ({ reference: optional(PD.Text('')), target: optional(PD.Value<TargetInput>('selection')) }),
     check: (args) => targetRefusal(targets, args.target as TargetInput | undefined),
     async run(args) {
@@ -511,6 +516,7 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
 
   const remove: StructCommand<{ structure?: Ref }> = {
     id: 'superposition.remove',
+    needs: ['loaded-structure'],
     title: 'Remove a superposition',
     category: 'Superposition',
     effect: 'commit',

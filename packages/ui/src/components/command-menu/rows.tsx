@@ -146,7 +146,11 @@ export function CommandRow(
   const c = match.command;
   const title = match.preset ? `${c.title.replace(/…$/, '')} ${match.preset.title}` : c.title;
   const chord = manager.shortcut(c);
-  const meta = match.blocked ?? (props.path.length ? props.path.join(' › ') : props.inGroup ? '' : c.category);
+  // A preset's picture and description over its command's (commands §5.1).
+  const thumbnail = match.preset ? (match.preset.thumbnail ?? c.thumbnail) : c.thumbnail;
+  const description = match.preset ? (match.preset.description ?? c.description) : c.description;
+  const meta =
+    match.blocked ?? (props.path.length ? props.path.join(' › ') : (description ?? (props.inGroup ? '' : c.category)));
   const titleText = document.createElement('span');
   const metaText = document.createTextNode(meta);
   const el = (
@@ -155,10 +159,15 @@ export function CommandRow(
       class={classes.row}
       role="option"
       aria-disabled={match.blocked ? 'true' : undefined}
+      aria-description={description}
+      data-tip={description}
+      data-thumbnail={thumbnail ? '' : undefined}
       onClick={() => props.onPick()}
       onPointerMove={() => props.onHover()}
     >
-      <span class={classes.rowSlot}>{c.icon ? <Icon name={c.icon} /> : null}</span>
+      <span class={classes.rowSlot}>
+        {thumbnail ? <img class={classes.rowThumb} src={thumbnail} alt="" /> : c.icon ? <Icon name={c.icon} /> : null}
+      </span>
       <span class={classes.rowTitle}>
         {titleText}
         {tail ? <span class={classes.tail}>{tail}</span> : null}

@@ -29,7 +29,14 @@ import {
 } from './sentence.js';
 import { readTail } from './tail.js';
 import { refusalOf } from './validate.js';
-import type { CommandArgs, CommandDefinition, CommandFormat, CommandValues } from './types.js';
+import { withControl } from './format.js';
+import type { CommandArgs, CommandDefinition, CommandFormat, CommandValues, FormatControl } from './types.js';
+
+/** The active field's second control (commands §2.2): its format's, for the text as it is, and the value picked. */
+export interface FieldControl extends FormatControl {
+  field: string;
+  value: string;
+}
 
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -57,6 +64,8 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
   readonly range: ReadonlyState<FieldRange | undefined>;
   /** The params the sentence does not hold, their values and what differs (commands §3.4). */
   readonly options: ReadonlyState<InvocationOptions>;
+  /** The active field's second control while its format offers one for the text (commands §2.2). */
+  readonly control: ReadonlyState<FieldControl | undefined>;
 
   constructor(init: InvocationInit<Ctx>) {
     super();
@@ -99,6 +108,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
         action: command.action ?? 'Run',
         values: initial,
         optionValues: {},
+        controls: {},
         ...(field ? { field } : {}),
         text: '',
         pick: -1,
@@ -124,10 +134,30 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     );
     // The active field's own value: a set of another field (or an option) does not list the choices again.
     const sValue = derive([sValues, sField], (values, field) => (field === undefined ? undefined : values[field]));
-    this.choices = derive([sFields, sValue, sField, slice('text'), context], (fields, value, field, text, ctx) => {
-      const f = fields.find((x) => x.id === field);
-      return f ? listChoices(f, text, value, command.fields?.[f.id], this.formatOf(f), ctx) : undefined;
-    });
+    const sControls = slice('controls');
+    this.choices = derive(
+      [sFields, sValue, sField, slice('text'), context, sControls],
+      (fields, value, field, text, ctx) => {
+        const f = fields.find((x) => x.id === field);
+        return f ? listChoices(f, text, value, command.fields?.[f.id], this.formatOf(f), ctx) : undefined;
+      },
+    );
+    this.control = derive(
+      [sFields, sValue, sField, slice('text'), context, sControls],
+      (fields, value, field, text, ctx, controls) => {
+        const f = fields.find((x) => x.id === field);
+        const format = f?.format ? init.formats.get(f.format) : undefined;
+        if (!f || !format?.control) return undefined;
+        let c: FormatControl | undefined;
+        try {
+          c = format.control(text || (typeof value === 'string' ? value : ''), ctx);
+        } catch {
+          c = undefined;
+        }
+        return c ? { ...c, field: f.id, value: controls[f.id] ?? c.default } : undefined;
+      },
+      sameShallow,
+    );
     this.range = derive(
       [sFields, sField],
       (fields, field) => fieldRange(fields.find((x) => x.id === field)),
@@ -265,6 +295,18 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     return true;
   }
 
+  /**
+   * Sets the active field's second control (commands §2.2): the format reads the field's text by it from now on, the
+   * choices listed again. False when not editing or the field has none now.
+   */
+  setControl(value: string): boolean {
+    const c = this.control.value;
+    if (!this.editing() || !c || !c.options.some(([v]) => v === value)) return false;
+    const s = this.#state.value;
+    this.patch({ controls: { ...s.controls, [c.field]: value }, error: undefined, pick: -1 });
+    return true;
+  }
+
   // --- For the subclass ------------------------------------------------------------------------------
 
   protected get fields(): readonly FormFieldView[] {
@@ -275,8 +317,10 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     return id === undefined ? undefined : this.#built.fields.find((f) => f.id === id);
   }
 
+  /** The field's format, with its second control's value as picked (commands §2.2). */
   protected formatOf(f: FormFieldView): CommandFormat<Ctx> | undefined {
-    return f.format ? this.init.formats.get(f.format) : undefined;
+    const format = f.format ? this.init.formats.get(f.format) : undefined;
+    return format && withControl(format, this.#state?.value.controls[f.id]);
   }
 
   protected blockedReason(): string | undefined {

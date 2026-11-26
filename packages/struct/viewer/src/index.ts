@@ -45,3 +45,14 @@ export { statusBridge } from './status.js';
 export { nextTheme, setTheme, themeState, ViewerCss, ViewerRoot } from './theme.js';
 export { createStructViewer, type StructViewer, type StructViewerOptions } from './viewer.js';
 export { DefaultParts } from './views.js';
+export {
+  CommandMenuModel,
+  DefaultMenuPlaces,
+  type MenuOpened,
+  type MenuOpenResult,
+  type MenuPlace,
+  type MenuRequest,
+  type StructViewerMenuSpec,
+} from './views/menu/menu-model.js';
+export { CommandMenuLayer, loadCommandMenu } from './views/menu/menu-view.js';
+export { ColorByForm, DefaultMenuForms, FormColumns, ShowAsForm } from './views/menu/forms.js';

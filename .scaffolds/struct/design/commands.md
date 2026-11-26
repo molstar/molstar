@@ -83,7 +83,7 @@ transaction, a checkpoint, a dry run for pure commands, previews as overlays) is
 
 **The effect decides concurrency**, not each command's `when`: `view`, `transient` and `read` runs go beside a running
 commit (a click, a camera move, a selection during a load); `commit` and `output` runs queue in order (an image never
-shows half a commit); a `history` run is refused while a commit is in flight (EC-130). A command's `when` says only whether it can run at all (`Mocks/Commands`). A `view` command may queue a commit (the measure tool's finishing pick runs `measurement.add`) only when it declares so (`queues: true` on the definition): the commit is its own run and step, never the view run's; conformance fails any other view run that adds a step, and a declared one whose document differs from what its last queued step left, or whose undone steps do not restore it (an amendment, CMDS, 2026-11-26).
+shows half a commit); a `history` run is refused while a commit is in flight (EC-130). A command's `when` says only whether it can run at all (`Viewer/Command menu` (the mock retired)). A `view` command may queue a commit (the measure tool's finishing pick runs `measurement.add`) only when it declares so (`queues: true` on the definition): the commit is its own run and step, never the view run's; conformance fails any other view run that adds a step, and a declared one whose document differs from what its last queued step left, or whose undone steps do not restore it (an amendment, CMDS, 2026-11-26).
 
 ### The commands by area
 
@@ -554,7 +554,7 @@ structure's or another list's playback (one player at a time, F-TRAJ-2's rule).
   picker in the menu and takes `File`s or bytes headless (EC-4).
 - **A choice may carry its own `when`**: the registries answer per structure (a theme that applies to some of the
   target's structures is listed and marked "applies to some"; one that applies to none is absent), so a select's
-  choices are filtered and marked by the target, not only the command (`Mocks/Commands`, `Viewer/Scene` (the mock retired)).
+  choices are filtered and marked by the target, not only the command (`Viewer/Command menu` (the mock retired), `Viewer/Scene` (the mock retired)).
 - **Reshaping**: a param that changes the shape of the others (a representation's type, a theme's name, a mapped
   union's name) is listed in the definition's `reshapes` (param names; not `reshapesScene`, the command's own flag); the invocation rebuilds the params and keeps the values that still fit.
 
@@ -838,7 +838,7 @@ stage (the canvas stays live for previews), 24 px rows, the sentence as tokens a
 Struct\* draws is its own forms (the type grid, the theme list with painted previews, the canvas sections) and the
 field editors (swatches, targets).
 
-**Mock**: `Struct*/Viewer/Design/Mocks/Commands` — the menu browsing (empty, a group, a search), a sentence with a target
+**Mock**: `Struct*/Viewer/Design/Viewer/Command menu` — the menu browsing (empty, a group, a search), a sentence with a target
 (a query explained, a not-found), "Show as" with its tile grid, "Color by" with painted themes, a non-flat command in
 the Options fold (a mapped union and an object list), "Color by" with an extension's theme and its own editor, a
 param no editor claims, a blocked row with its reason, a failure kept open. Fake data, the
