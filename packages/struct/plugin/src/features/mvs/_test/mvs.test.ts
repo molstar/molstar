@@ -145,6 +145,50 @@ describe('data.load-mvs', () => {
   });
 });
 
+describe('a MolViewSpec story stepped', () => {
+  /**
+   * Step 1 shows the ligand as its own component (as Kinase's first step its label: a label's text needs a canvas,
+   * headless), step 2 does not: a step's state replaces the one before.
+   */
+  const stepped = () => {
+    const withLigand = tree('fixture:1cbs_full.bcif', 'bcif');
+    const structure = withLigand.children[0].children[0].children[0] as { children: object[] };
+    structure.children.push({
+      kind: 'component',
+      params: { selector: 'ligand' },
+      children: [{ kind: 'representation', params: { type: 'ball_and_stick' } }],
+    });
+    return JSON.stringify({
+      kind: 'multiple',
+      metadata: Metadata,
+      snapshots: [
+        { root: withLigand, metadata: { key: 'one', title: 'One', description: 'first' } },
+        { root: tree('fixture:1cbs_full.bcif', 'bcif'), metadata: { key: 'two', title: 'Two', description: 'second' } },
+      ],
+    });
+  };
+  const ligands = (q: StructPluginInternals) =>
+    [...q.host.engine.state.data.cells.values()].filter(
+      (c) => c.obj && JSON.stringify(c.transform.params ?? {}).includes('ball-and-stick'),
+    ).length;
+
+  it("snapshot.next shows the next step's scene: step 1's ligand is gone on step 2, back on step 1", async () => {
+    const q = await make();
+    await value(q.api.data.loadMvs({ data: stepped() }));
+    await q.settle();
+    expect(q.models.snapshots.current.value).toBe('one');
+    expect(ligands(q)).toBeGreaterThan(0);
+    await value(q.commands.run('snapshot.next', {}));
+    await q.settle();
+    expect(q.models.snapshots.current.value).toBe('two');
+    expect(ligands(q)).toBe(0);
+    await value(q.commands.run('snapshot.previous', {}));
+    await q.settle();
+    expect(q.models.snapshots.current.value).toBe('one');
+    expect(ligands(q)).toBeGreaterThan(0);
+  });
+});
+
 describe('MolViewSpec reads go through the read policy as the file’s', () => {
   it('a document’s URL reads as `file`: a host only the person may read is refused, nothing made', async () => {
     const q = await make(hosts(false));

@@ -17,7 +17,7 @@ import { Markdown } from '@molstar/ui/components/markdown/markdown';
 import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
 import { Docked } from './docked.js';
 import { DesignNotes } from './mock-frame.js';
-import { createRealPlugin, type RealPlugin, type RealPluginOptions } from './real-plugin.js';
+import { createRealPlugin, followLink, type RealPlugin, type RealPluginOptions } from './real-plugin.js';
 
 /** What a story does once its plugin is there: load, step, set up. A failure is shown on the stage. */
 export type RealSetup = (real: RealPlugin, isGone: () => boolean) => Promise<void>;
@@ -124,7 +124,8 @@ export function RealStage(props: RealStageProps) {
 
 /**
  * The story's steps beside the canvas: the current step's title and its markdown, Previous and Next (`snapshot.previous`,
- * `snapshot.next`, the plugin's own commands), a link `#key` to a step (`snapshot.apply`).
+ * `snapshot.next`, the plugin's own commands), a link `#key` to a step (`snapshot.apply`), a command link `!…` its
+ * commands (`followLink`: the plugin's link table, origin `link`).
  */
 export function StepsPanel(props: { real: RealPlugin }) {
   const { plugin, surface } = props.real;
@@ -133,7 +134,9 @@ export function StepsPanel(props: { real: RealPlugin }) {
   const step = derive([snaps.steps, index], (steps, i) => steps[i]);
   const press = (id: 'snapshot.previous' | 'snapshot.next') => () => void surface.commands.run(id, {});
   const onLink = (href: string) => {
-    if (href.startsWith('#')) void surface.commands.run('snapshot.apply', { key: href.slice(1) });
+    void followLink(plugin, href).then((r) => {
+      if (r.kind === 'blocked') console.warn(`The link ${href} is blocked: ${r.reason}`);
+    });
   };
   return (
     <div style="display: flex; flex-direction: column; min-height: 0; flex: 1;">

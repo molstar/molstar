@@ -286,6 +286,9 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 - **The clock drives the engine's loop** (`EngineLoop`): a frame asked for runs the loop's `tick` at the clock's frame
   time, synchronously, and asks again while the canvas has work or a state animation runs. The engine's own loop (the
   global animation frames) is never started. Why: tests and exports step frames deterministically.
+- **An idle canvas given work asks for a frame**: the attached canvas's `wake` (a state update's representations, a
+  camera move, a resize) and a state animation's start (the bridge's `canvas` events) ask the clock for one. Why: no
+  other frame comes; without it a snapshot step's scene waits for the next settle.
 
 ### Storage
 

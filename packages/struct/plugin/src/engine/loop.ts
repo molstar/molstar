@@ -4,23 +4,34 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { Observable } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
+import type { EngineCanvasEvent } from './bridge.js';
 import type { StructClock } from './ports.js';
 
 /**
  * The clock port driving the engine's animation loop (plugin › Ports): a frame asked for runs the loop's `tick` at the
  * clock's frame time, synchronously (commits drawn in the frame), and asks again while the canvas has work or a state
- * animation runs. The engine's own loop (`animationLoop.start`, the global animation frames) is never started.
+ * animation runs; an idle canvas given work (its `wake`, a state animation started: the bridge's `canvas` events) asks
+ * for one. The engine's own loop (`animationLoop.start`, the global animation frames) is never started.
  */
 export class EngineLoop {
   private cancel: (() => void) | undefined = undefined;
   private disposed = false;
   private ticking: Promise<void> | undefined = undefined;
+  private readonly woken: { unsubscribe(): void } | undefined;
 
   constructor(
     private readonly engine: PluginContext,
     private readonly clock: StructClock,
-  ) {}
+    canvasEvents?: Observable<EngineCanvasEvent>,
+  ) {
+    // work given to an idle canvas between frames (a state update's representations, a camera move, a resize) is drawn
+    // only if a frame is asked for: no other frame comes
+    this.woken = canvasEvents?.subscribe((e) => {
+      if (e.kind === 'wake') this.requestFrame();
+    });
+  }
 
   /** A frame is asked for and has not run. */
   get frameRequested() {
@@ -46,6 +57,7 @@ export class EngineLoop {
 
   dispose() {
     this.disposed = true;
+    this.woken?.unsubscribe();
     this.cancel?.();
     this.cancel = undefined;
   }

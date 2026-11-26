@@ -128,6 +128,50 @@ describe('views: attach after load, detach', () => {
   });
 });
 
+describe('views: frames between settles', () => {
+  const step = async () => {
+    (host.clock as { step(ms: number): void }).step(16);
+    await host.loop.lastTick;
+  };
+
+  it("the canvas's wake asks the clock for a frame, whose tick commits: no settle needed (a step shown by a click)", async () => {
+    const standIn = standInHost();
+    let ticks = 0;
+    (standIn.canvas3d as { tick: () => void }).tick = () => ticks++;
+    const view = await host.views.attach(standIn.host);
+    try {
+      // the attach's own frame
+      await step();
+      expect(host.loop.frameRequested).toBe(false);
+      const before = ticks;
+      // a state update gave the idle canvas work (its representations added, removed): it wakes
+      (standIn.canvas3d.wake as unknown as Subject<void>).next();
+      expect(host.loop.frameRequested).toBe(true);
+      await step();
+      expect(ticks).toBe(before + 1);
+    } finally {
+      view.dispose();
+    }
+    // detached: a wake of the old canvas asks for nothing
+    (standIn.canvas3d.wake as unknown as Subject<void>).next();
+    expect(host.loop.frameRequested).toBe(false);
+  });
+
+  it('a state animation started wakes the loop as the canvas does', async () => {
+    const view = await host.views.attach(standInHost().host);
+    try {
+      await step();
+      expect(host.loop.frameRequested).toBe(false);
+      host.engine.behaviors.state.isAnimating.next(true);
+      expect(host.loop.frameRequested).toBe(true);
+    } finally {
+      host.engine.behaviors.state.isAnimating.next(false);
+      await step();
+      view.dispose();
+    }
+  });
+});
+
 describe('views: a failed attach', () => {
   it('the engine refuses the canvas: struct.view.attach-failed, the canvas disposed, nothing attached', async () => {
     const failing = standInHost({ failAdd: true });

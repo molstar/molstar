@@ -16,6 +16,7 @@ import {
   ServedFixtureAssets,
   fixtureLocation,
   createRealPlugin,
+  followLink,
   storyPolicyDefaults,
   type RealPlugin,
 } from '../src/_stories/support/real-plugin.js';
@@ -59,6 +60,43 @@ describe('the real plugin of the stories', () => {
     expect(real.surface.commands.has('no.such-command')).toBe(false);
     const r = await real.surface.commands.run('no.such-command', {});
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("a step's links", () => {
+  /** Two steps over the 1CBS fixture, keyed `a` and `b`. */
+  const story = () => {
+    const root = {
+      kind: 'root',
+      children: [
+        {
+          kind: 'download',
+          params: { url: fixtureLocation('1cbs_full.bcif') },
+          children: [{ kind: 'parse', params: { format: 'bcif' }, children: [{ kind: 'structure', params: { type: 'model' } }] }],
+        },
+      ],
+    };
+    return JSON.stringify({
+      kind: 'multiple',
+      metadata: { version: '1', timestamp: '2026-01-01T00:00:00Z' },
+      snapshots: ['a', 'b'].map((key) => ({ root, metadata: { key, title: key } })),
+    });
+  };
+
+  it('runs `#key` and a command link `!…` as origin `link`; an unsafe command is blocked, nothing run', async () => {
+    const r = await real.plugin.api.data.loadMvs({ data: story() }, { origin: 'host' });
+    expect(r.ok, r.message).toBe(true);
+    const snaps = real.plugin.models.snapshots;
+    expect(snaps.current.value).toBe('a');
+    expect(await followLink(real.plugin, '!next-snapshot=1')).toEqual({ kind: 'command', ran: ['snapshot.next'] });
+    expect(snaps.current.value).toBe('b');
+    expect(await followLink(real.plugin, '#a')).toEqual({ kind: 'step', ran: ['snapshot.apply'] });
+    expect(snaps.current.value).toBe('a');
+    const start = real.surface.runs.value.length;
+    expect(await followLink(real.plugin, '!cmd=data.clear')).toMatchObject({ kind: 'blocked' });
+    expect(real.surface.runs.value.length).toBe(start);
+    expect(await followLink(real.plugin, 'https://www.rcsb.org')).toEqual({ kind: 'web' });
+    expect(real.surface.runs.value.at(-1)).toMatchObject({ id: 'snapshot.apply', origin: 'link' });
   });
 });
 

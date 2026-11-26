@@ -27,6 +27,7 @@ import {
   type StructView,
 } from '@molstar/struct-plugin';
 import type { CanvasHost } from '@molstar/struct-plugin/engine/canvas-host';
+import { readLink } from '@molstar/struct-plugin/features/snapshots/index';
 import type { AssetManagerProvider, StructClock } from '@molstar/struct-plugin/engine/ports';
 import { type StructSecurityPolicy, testSecurityDefaults } from '@molstar/struct-plugin/security/policy';
 
@@ -301,6 +302,44 @@ export async function createRealPlugin(options: RealPluginOptions = {}): Promise
       await plugin.dispose();
     },
   };
+}
+
+// --- A step's links ---
+
+/** What following a link of a step's markdown did. */
+export type FollowedLink =
+  | { readonly kind: 'step' | 'command'; readonly ran: readonly string[] }
+  | { readonly kind: 'web' | 'none' }
+  | { readonly kind: 'blocked'; readonly reason: string };
+
+/**
+ * A step's link followed, as the viewer's markdown host will (slice 2): read by the plugin's `readLink` (its link table
+ * and the `safe` rule, `config.security.linkCommands`), `#key` a step, `!…` its click commands, run with origin `link`.
+ * Hover (a link's enter and leave) waits for that host: the markdown component reports clicks only.
+ */
+export async function followLink(plugin: StructPlugin, href: string): Promise<FollowedLink> {
+  const read = readLink(href, { commands: plugin.commands, linkCommands: plugin.config.security.linkCommands });
+  const run = (id: string, args: object) =>
+    (plugin.commands as unknown as UntypedLinkRun).run(id, args, { origin: 'link' });
+  if (read.kind === 'snapshot') {
+    await run('snapshot.apply', { key: read.key });
+    return { kind: 'step', ran: ['snapshot.apply'] };
+  }
+  if (read.kind === 'command') {
+    const ran: string[] = [];
+    for (const c of read.events.click ?? []) {
+      await run(c.id, c.args);
+      ran.push(c.id);
+    }
+    return { kind: 'command', ran };
+  }
+  if (read.kind === 'blocked') return { kind: 'blocked', reason: read.reason };
+  return { kind: read.kind === 'web' ? 'web' : 'none' };
+}
+
+/** `plugin.commands.run` by an id a link names, as origin `link`. */
+interface UntypedLinkRun {
+  run(id: string, args: object, options: { origin: 'link' }): ReturnType<StructPlugin['commands']['run']>;
 }
 
 // --- The gaps ---
