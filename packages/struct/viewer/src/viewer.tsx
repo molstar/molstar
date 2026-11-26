@@ -386,8 +386,11 @@ export async function createStructViewer(
       const t = e.target;
       if (e.key !== 'Escape' || e.defaultPrevented || !menu.opened.value) return;
       if (t !== doc.body && t !== doc.documentElement && t !== doc) return;
+      // one press, one rung, in the order (the tool's drag and the tool, then the menu); the engine's window listener
+      // (the canvas's keys, which end a tool too) never sees a press taken here
+      if (!chrome.escape(e)) menu.close();
       e.preventDefault();
-      menu.close();
+      e.stopPropagation();
     };
     doc.addEventListener('keydown', onPageKey);
     undo.push(() => {

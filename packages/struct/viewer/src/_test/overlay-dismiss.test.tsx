@@ -65,6 +65,34 @@ describe('Escape closes the menu wherever the focus is', () => {
   });
 });
 
+describe('Escape on the page with a tool on and the menu open', () => {
+  it('one press one rung: the tool first, then the menu; the engine’s window listener never sees them', async () => {
+    let reached = 0;
+    const onWindow = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') reached++;
+    };
+    window.addEventListener('keydown', onWindow);
+    try {
+      await plugin.api.tool.set({ tool: 'measure' });
+      await plugin.settle();
+      openMenu();
+      document.body.focus();
+      key(document.body, 'Escape');
+      await plugin.settle();
+      flush();
+      expect(plugin.models.tool.value).toBeUndefined();
+      expect(dialog()).toBeTruthy();
+      key(document.body, 'Escape');
+      flush();
+      expect(dialog()).toBeNull();
+      expect(reached).toBe(0);
+    } finally {
+      window.removeEventListener('keydown', onWindow);
+      await plugin.api.tool.clear();
+    }
+  });
+});
+
 describe('a press outside the menu', () => {
   it('on a panel’s button closes it and does nothing else', async () => {
     openMenu();

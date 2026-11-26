@@ -166,9 +166,10 @@ only (the view measured 42 kB minified).
   one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):
   what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it), then the
   tool's drag and the tool (the selection chrome's, EC-345; CLIPPING's drag first), then the topmost overlay (the
-  command menu), then the keymap. **A press outside it** closes it and does nothing else: on the page's chrome (a panel,
-  the toolbar, the rail, its own corner item) the press and its click are held; on the canvas a click is taken by the
-  plugin's `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it turns the camera and
+  command menu), then the keymap; on the page's body too, one press one rung (taken there, the engine's window listener,
+  the canvas's keys, never sees it). **A press outside it** closes it and does nothing else: on the page's chrome (a
+  panel, the toolbar, the rail, its own corner item) the press and its click are held; on the canvas a click is taken by
+  the plugin's `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it turns the camera and
   leaves the menu.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
