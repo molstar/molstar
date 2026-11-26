@@ -1012,7 +1012,7 @@ quiescence signal, so each source is listed:
   under fake timers its timeout message says so.
 - **A paused clock** (`StructClock.paused`, read live: a hidden page, whose animation frames never come) holds no frame:
   settle neither lists nor drives the frame and does not wait for it, so it resolves, and reports
-  `struct.plugin.clock-paused` once per pause (not once per settle). The DOM clock is paused while `document.hidden`.
+  `struct.plugin.clock-paused` once per pause: not once per settle, again only after a settle saw the clock running. The DOM clock is paused while `document.hidden`.
 - An abort is checked before settle resolves, so an aborted signal never reads as settled.
 
 ## Performance
