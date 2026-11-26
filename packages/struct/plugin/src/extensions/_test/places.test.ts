@@ -71,7 +71,8 @@ describe('the places as a model', () => {
     ]);
     expect(ids(model.shown('atom-menu', {}))).toEqual(['stand.atom.fine']);
     expect(ids(model.shown('atom-menu', {}))).toEqual(['stand.atom.fine']);
-    expect(issues).toEqual(['struct.place.when-threw']);
+    expect(issues).toHaveLength(1);
+    expect(issues).toContain('struct.place.when-threw');
   });
 
   it('EC-220: a lazy owner’s entry is its label, a placeholder and Retry; once loaded its own entries replace it', async () => {
