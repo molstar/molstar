@@ -13,7 +13,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { DefaultSpeeds, type TimelineModel } from '@molstar/ui/components/playback/timeline-model';
 import { StatusModel } from '@molstar/ui/status/status-model';
 import { type CommandResult, FakeStructPlugin } from '../../support/fake-plugin.js';
-import { registerLook } from '../Scene/toolbar.js';
+import { registerLook } from '../../support/scene-mock/toolbar.js';
 import {
   type ColorThemeName,
   colorThemeParams,

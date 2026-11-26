@@ -27,9 +27,9 @@ import { type Child, For, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ViewEmpty, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import { Docked } from '../../support/docked.js';
-import type { SceneCtx } from '../Scene/context.js';
-import { Frame } from '../Scene/inspector.js';
-import { SceneToolbar } from '../Scene/toolbar.js';
+import type { SceneCtx } from '../../support/scene-mock/context.js';
+import { Frame } from '../../support/scene-mock/inspector.js';
+import { SceneToolbar } from '../../support/scene-mock/toolbar.js';
 import { big, formatLabel, type ListData, ParticlesMock, type Repr, type TargetData } from './particles-model.js';
 import {
   cellParams,

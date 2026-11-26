@@ -26,7 +26,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ViewEmpty, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import { Eye, Mark } from '../../patterns/scene.js';
 import { View } from '../../patterns/support.js';
-import { reprTypes } from '../../mocks/Scene/data.js';
+import { reprTypes } from '../../support/scene-mock/data.js';
 import { type SceneNode, typeLabel } from '../../support/fake-plugin.js';
 import {
   chainColor,

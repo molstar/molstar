@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Scene view of this mock, in the Scene mock's shape (views.md, Scene; `Mocks/Scene`): the toolbar (Preset, Styles,
+// The Scene view of this mock, in the Scene mock's shape (views.md, Scene; the retired `Mocks/Scene`, now `Viewer/Scene`): the toolbar (Preset, Styles,
 // search, Component options), the tree (each structure with its frame row when it has frames, Entities, Sequence,
 // Components, Other, Focus, Measurements), and the inspector of the picked row under it at a fixed height. The
 // Sequence node (F-SEQ-3) is one row of its structure; its inspector holds every setting of the band (style, letters,
@@ -34,7 +34,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewFrame, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { SceneNode } from '../../support/fake-plugin.js';
-import { lookParams } from '../Scene/toolbar.js';
+import { lookParams } from '../../support/scene-mock/toolbar.js';
 import { chainColor, LetterSwatches, type StructureData } from './sequence-data.js';
 import type { ChainsMode, Letters, PeriodicBox, PlayMode, SequenceMock, Style, Track } from './sequence-model.js';
 
@@ -394,7 +394,7 @@ function sequenceMenu(mock: SequenceMock, structure: string): ContextMenuItem[] 
   ];
 }
 
-/** The menu of the other rows: Focus; the rest is the Scene mock's (`Mocks/Scene`, `Mocks/Presets`). */
+/** The menu of the other rows: Focus; the rest is `Viewer/Scene`'s and `Mocks/Presets`'. */
 function rowMenu(mock: SequenceMock, n: SceneNode): ContextMenuItem[] {
   const elsewhere = 'The Scene mock draws this menu.';
   return [

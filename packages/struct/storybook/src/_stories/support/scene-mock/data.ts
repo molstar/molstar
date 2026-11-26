@@ -4,14 +4,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, State tree, Volume,
+// Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
+//
 // The Scene mock's fake data: representation types and their params, color themes (built in and an extension's) as
 // providers (commands.md, Parameter UI everywhere), and the scenes the stories open. Params are the engine's
 // `ParamDefinition`s, so the one form draws them.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { PlddtBands } from '../../extensions/model-archive/ma-data.js';
-import type { SceneNode } from '../../support/fake-plugin.js';
-import { mesoscaleScene, oneStructureScene, sameNamesScene } from '../../support/fake-plugin.js';
+import type { SceneNode } from '../fake-plugin.js';
+import { mesoscaleScene, oneStructureScene, sameNamesScene } from '../fake-plugin.js';
 
 // --- Representation types (the strip) ---
 

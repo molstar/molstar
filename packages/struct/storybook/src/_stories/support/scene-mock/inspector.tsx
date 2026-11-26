@@ -1,5 +1,8 @@
 /** @jsxImportSource @molstar/ui/dom */
 
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, State tree, Volume,
+// Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
+//
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
@@ -24,8 +27,8 @@ import { type Child, domView, For, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewFrame, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
-import type { SceneNode } from '../../support/fake-plugin.js';
-import { themeLabel, typeLabel } from '../../support/fake-plugin.js';
+import type { SceneNode } from '../fake-plugin.js';
+import { themeLabel, typeLabel } from '../fake-plugin.js';
 import type { SceneCtx } from './context.js';
 import { PlddtBands } from '../../extensions/model-archive/ma-data.js';
 import { reprTypes, themeOf, type ThemeProvider, typeParams } from './data.js';
