@@ -108,25 +108,19 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
       // Replace: the other types go once the type is there, in the same step
       const drop: string[] = [];
       for (const component of refs) {
-        if (args.replace)
-          for (const n of scene().children(component).value)
-            if (
-              n.kind === 'representation' &&
-              (cellOf(engine, n.id).transform.params as ReprParams).type.name !== args.type
-            )
-              drop.push(n.id);
+        const existing = scene()
+          .children(component)
+          .value.filter((n) => {
+            if (n.kind !== 'representation') return false;
+            const same = (cellOf(engine, n.id).transform.params as ReprParams).type.name === args.type;
+            if (!same && args.replace) drop.push(n.id);
+            return same;
+          })[0];
         const data = cellOf(engine, component).obj?.data as Structure | undefined;
         const desired = createStructureRepresentationParams(engine, data, {
           type: args.type as never,
           typeParams: args.params as never,
         }) as unknown as ReprParams;
-        const existing = scene()
-          .children(component)
-          .value.find(
-            (n) =>
-              n.kind === 'representation' &&
-              (cellOf(engine, n.id).transform.params as ReprParams).type.name === args.type,
-          );
         if (existing) {
           const params = cellOf(engine, existing.id).transform.params as ReprParams;
           if (!args.params || sameValue(params.type.params, { ...params.type.params, ...args.params })) continue;
