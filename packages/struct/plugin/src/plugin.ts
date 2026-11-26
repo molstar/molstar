@@ -269,6 +269,7 @@ export async function createStructPlugin(
       ...(spec.finalize ? { finalize: spec.finalize } : {}),
       settle: config.settle,
       views: config.views,
+      clickSlopPx: config.interaction.clickSlopPx,
     });
     undo.push(() => host.dispose());
     const errors = host.bridge.errors.subscribe((e) =>

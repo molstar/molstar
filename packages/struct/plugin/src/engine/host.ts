@@ -6,7 +6,7 @@
 
 import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginSpec } from '@molstar/plugin/spec';
-import { EngineBridge } from './bridge.js';
+import { EngineBridge, type EngineBridgeOptions } from './bridge.js';
 import { EngineLoop } from './loop.js';
 import { type AssetManagerProvider, type AssetReadSeam, assetsPort, manualClock, type StructClock } from './ports.js';
 import {
@@ -50,6 +50,8 @@ export interface EngineHostOptions {
   readonly finalize?: (spec: PluginSpec) => PluginSpec;
   readonly settle?: Partial<SettleConfig>;
   readonly views?: Partial<ViewsConfig>;
+  /** The canvas's click slop (`config.interaction.clickSlopPx`), see `EngineBridgeOptions`. */
+  readonly clickSlopPx?: EngineBridgeOptions['clickSlopPx'];
 }
 
 export async function createEngineHost(options: EngineHostOptions): Promise<EngineHost> {
@@ -60,7 +62,7 @@ export async function createEngineHost(options: EngineHostOptions): Promise<Engi
   const engine = await createEngine(composed.spec);
   const clock = options.clock ?? manualClock();
   const settleConfig = { ...DefaultSettleConfig, ...options.settle };
-  const bridge = new EngineBridge(engine);
+  const bridge = new EngineBridge(engine, options.clickSlopPx ? { clickSlopPx: options.clickSlopPx } : {});
   const loop = new EngineLoop(engine, clock, bridge.canvas);
   const views = new EngineViews(engine, bridge, loop, { ...DefaultViewsConfig, ...options.views });
   const sources = engineSettleSources(engine, bridge, loop, clock, settleConfig);

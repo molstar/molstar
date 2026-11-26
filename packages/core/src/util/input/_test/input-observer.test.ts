@@ -6,7 +6,7 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { InputObserver } from '../input-observer.js';
+import { DefaultClickSlop, InputObserver } from '../input-observer.js';
 
 function setup() {
   const host = document.createElement('div');
@@ -62,5 +62,49 @@ describe('input-observer in a shadow root', () => {
     document.body.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 10, bubbles: true }));
     expect(moves).toEqual([true, false]);
     observer.dispose();
+  });
+});
+
+describe('input-observer click slop', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  /** A press at (10, 10) released 5 px to the right: the clicks it reported. */
+  function press5px(observer: InputObserver, element: Element) {
+    const clicks: number[] = [];
+    observer.click.subscribe((c) => clicks.push(c.x));
+    element.dispatchEvent(new MouseEvent('mousedown', { clientX: 10, clientY: 10, buttons: 1, bubbles: true }));
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 15, clientY: 10, buttons: 1 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 15, clientY: 10, buttons: 0, button: 0 }));
+    return clicks;
+  }
+
+  function element() {
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    return element;
+  }
+
+  it('defaults to Mol* 5.x values', () => {
+    const observer = InputObserver.fromElement(element());
+    expect(observer.clickSlop).toEqual({ pointer: 4, touch: 4, xr: 20 });
+    expect(InputObserver.create().clickSlop).toEqual(DefaultClickSlop);
+    observer.dispose();
+  });
+
+  it('a 5 px move is a click at slop 6 and a drag at 4', () => {
+    const e = element();
+    const wide = InputObserver.fromElement(e, { clickSlop: { pointer: 6 } });
+    expect(press5px(wide, e)).toEqual([15]);
+    wide.dispose();
+
+    const narrow = InputObserver.fromElement(e, { clickSlop: { pointer: 4 } });
+    expect(press5px(narrow, e)).toEqual([]);
+    // set later: the next press reads it
+    narrow.clickSlop = { ...narrow.clickSlop, pointer: 6 };
+    expect(press5px(narrow, e)).toEqual([15]);
+    narrow.dispose();
   });
 });

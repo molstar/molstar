@@ -64,6 +64,14 @@ export interface EngineInputSink {
 
 const NoChange: EngineDataChange = { revision: 0, changed: [], removed: [] };
 
+export interface EngineBridgeOptions {
+  /**
+   * The canvas's click slop (`config.interaction.clickSlopPx`): set on each attached canvas's input, so its clicks and
+   * the forwarded gestures use one value (plugin › Events › Pointer); XR keeps the engine's.
+   */
+  readonly clickSlopPx?: { readonly pointer: number; readonly touch: number };
+}
+
 export class EngineBridge {
   private readonly subs: Subscription[] = [];
   private canvasSubs: Subscription[] = [];
@@ -104,7 +112,10 @@ export class EngineBridge {
   /** Each snapshot the engine applied (`state.setSnapshot`): what tells a story's step shown from an edit of its list. */
   readonly snapshotApplied: Observable<PluginState.Snapshot> = this._snapshotApplied.asObservable();
 
-  constructor(private readonly engine: PluginContext) {
+  constructor(
+    private readonly engine: PluginContext,
+    private readonly options: EngineBridgeOptions = {},
+  ) {
     const data = engine.state.data;
 
     this.subs.push(
@@ -191,11 +202,17 @@ export class EngineBridge {
     return () => this.listeners.delete(fn);
   }
 
-  /** Follows the engine's attached canvas (`PluginContext.attachCanvas3d`) until `unfollowCanvas`. */
+  /**
+   * Follows the engine's attached canvas (`PluginContext.attachCanvas3d`) until `unfollowCanvas`; gives its input the
+   * click slop.
+   */
   followCanvas() {
     this.unfollowCanvas();
     const canvas3d = this.engine.canvas3d;
     if (!canvas3d || this.disposed) return;
+    const input = this.engine.canvas3dContext?.input;
+    const slop = this.options.clickSlopPx;
+    if (input && slop) input.clickSlop = { ...input.clickSlop, pointer: slop.pointer, touch: slop.touch };
     this.canvasSubs.push(
       canvas3d.wake.subscribe(() => {
         this._canvas.next(Wake);
