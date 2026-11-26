@@ -521,7 +521,7 @@ export const SessionCodes = {
   'struct.session.bad-thumbnail': {
     class: 'invalid',
     message: 'A thumbnail is a PNG data URL of at most {maxBytes} bytes',
-    when: '`session.save` with a thumbnail that is not one',
+    when: '`session.save`',
   },
   'struct.session.unknown-level': {
     class: 'invalid',
@@ -858,32 +858,32 @@ export const CanvasCodes = {
   'struct.export.skipped': {
     class: 'issue',
     message: 'Left out {label}: {reason}',
-    when: '`export.models`: a multi-model or coarse structure (v5 left them out)',
+    when: '`export.models`',
   },
   'struct.export.nothing': {
     class: 'failed',
     message: 'Nothing could be exported: {reasons}',
-    when: '`export.models`: every structure left out',
+    when: '`export.models`',
   },
   'struct.session.no-server': {
     class: 'blocked',
     message: 'No state server is set (config.session.stateServer)',
-    when: '`session.upload` with no server set',
+    when: '`session.upload`',
   },
   'struct.session.insecure-server': {
     class: 'blocked',
     message: 'The state server is not https',
-    when: '`session.upload` with a server not on https (a state is never sent in the clear)',
+    when: '`session.upload`',
   },
   'struct.session.upload-failed': {
     class: 'failed',
     message: 'The state server answered {status}',
-    when: '`session.upload`: the server refused, or the state could not be saved',
+    when: '`session.upload`',
   },
   'struct.session.not-json': {
     class: 'invalid',
     message: 'This state is binary (a large column): save it as a file instead',
-    when: '`session.upload` of a state written as MessagePack (`config.session.encoding`)',
+    when: '`session.upload`',
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 

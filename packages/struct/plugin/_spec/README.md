@@ -2019,7 +2019,7 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `StructDryRunTable['export.image']` types it.
 - **`plugin.models.export`** (view state, never saved): `request` (an `ImageRequest` and the output, image or
   animation), `plan` (its resolution, re-resolved when the look or the view's size changes), `preview` (`idle`,
-  `rendering`, `settled`, `stale` after an edit or a re-resolve that changed the plan: EC-195), `queue` (the running
+  `rendering`, `settled`, `stale` after an edit or a re-resolve, the look's or the view's: EC-195), `queue` (the running
   export's tiles done of N, the waiting ones). `edit(patch)` is the Export view's write; the preview's state is the
   viewer's (its preview is the same path).
 - **Files** (the `export-files` feature, default spec only: the minimal one carries none of it):
@@ -2378,9 +2378,10 @@ language, codecs, patches, the archive) is `session/io.ts` (`@molstar/struct-plu
 save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). The `session` feature
 brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks first,
 `struct.session.confirm-required`); `sequences` and `selections` are written by their areas. A save may carry v5's
-`image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at most 1 MB: `struct.session.bad-thumbnail`)
-and `durationMs`, in the root as `thumbnail` and `duration-ms`. v5's `canvas3d` and `interactivity` are the `scene`
-level's; its `canvas3dContext` is not saved (the device is never the session's), nor `animation` (no animation yet).
+`image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at most 1 MB, checked in the save's chunk:
+`struct.session.bad-thumbnail`) and `durationMs`, in the root as `thumbnail` and `duration-ms`. v5's `canvas3d` and
+`interactivity` are the `scene` level's; its `canvas3dContext` is not saved (the device is never the session's), nor
+`animation` (no animation yet).
 
 - **Levels**: a checkpoint level with a `session` descriptor (`CheckpointSession`: its node kind, its items' kind and
   param, the save's include it goes with, ids as refs or not, its value as items and back) is a level of a saved

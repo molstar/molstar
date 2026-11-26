@@ -76,14 +76,13 @@ export class ExportModel {
   }
 
   /**
-   * @internal Resolved again: the look or the view's size changed what the request resolves to; a settled preview of
-   * another plan goes stale (EC-195).
+   * @internal Resolved again: the look or the view's size changed (what the request resolves to, what the preview
+   * shows): a settled preview goes stale (EC-195).
    */
   refresh() {
     if (!this.#edited) return;
-    const before = JSON.stringify(this.#plan.value);
     this.#plan.set(this.resolve(this.#request.value));
-    if (this.#preview.value === 'settled' && JSON.stringify(this.#plan.value) !== before) this.#preview.set('stale');
+    if (this.#preview.value === 'settled') this.#preview.set('stale');
   }
 
   /** @internal The preview's state, written by the viewer's preview (the same path at its side). */
