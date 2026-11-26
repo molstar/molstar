@@ -130,3 +130,21 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
     quick.dispose();
   });
 });
+
+describe('the image’s block is live', () => {
+  it('asked again when a view attaches: “No view is attached” goes without an edit', async () => {
+    const q = await defaultPlugin();
+    try {
+      await load1cbs(q);
+      const m = new ExportImageModel(q, ports);
+      expect(await m.check()).toBe('No view is attached');
+      expect(m.reason.value).toBe('No view is attached');
+      await q.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
+      for (let i = 0; i < 50 && m.reason.value !== undefined; i++) await new Promise((r) => setTimeout(r, 0));
+      expect(m.reason.value).toBeUndefined();
+      m.dispose();
+    } finally {
+      await q.dispose();
+    }
+  });
+});

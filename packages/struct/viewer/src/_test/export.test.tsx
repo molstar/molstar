@@ -188,6 +188,31 @@ describe('the files (viewer › Export › Session & state, Upload, Models)', ()
   });
 });
 
+describe('the footers’ reasons are live (the commands’ context)', () => {
+  it('load, then clear: Models’ Export greys with “Nothing is loaded.” and back, without reopening', async () => {
+    const m = new ExportFilesModel(plugin, ports);
+    const models = m.reasonOf('export.models');
+    expect(models.value).toBeUndefined();
+    await openTab();
+    const section = el.querySelector<HTMLElement>('[data-section="models"]')!;
+    if (!section.querySelector('[data-export-models]')) section.querySelector<HTMLButtonElement>('button')!.click();
+    flush();
+    const exportButton = () => [...section.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Export')!;
+    expect(exportButton().getAttribute('aria-disabled')).not.toBe('true');
+    try {
+      expect((await plugin.commands.run('session.clear', { confirm: true })).ok).toBe(true);
+      expect(models.value).toBe('Nothing is loaded.');
+      flush();
+      expect(exportButton().getAttribute('aria-disabled')).toBe('true');
+    } finally {
+      await load1cbs(plugin);
+    }
+    expect(models.value).toBeUndefined();
+    flush();
+    expect(exportButton().getAttribute('aria-disabled')).not.toBe('true');
+  });
+});
+
 /** The Export tab open (each test opens it: files' tests share their order only by shuffle's chance). */
 async function openTab() {
   await loadExportPanel();

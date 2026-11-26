@@ -279,6 +279,8 @@ export class ExportImageModel {
     const look = (plugin.models as { canvas?: { look(view: string): ReadonlyState<unknown> } }).canvas?.look('main');
     const camera = (plugin.models as { camera?: { view(id: string): ReadonlyState<unknown> } }).camera?.view('main');
     for (const s of [look, camera, exp.plan]) if (s) this.#subs.push(changes(s, () => this.#edited()));
+    // the image's block (no view, the lane busy) asked again when a view attaches or goes, and with the context
+    this.#subs.push(changes(plugin.views, () => void this.check()));
     // Auto-crop claims a box only from a settled preview (EC-195): the render's own content box, as the preview shows it
     this.autoBox = derive([this.autoCrop, exp.preview, this.previewImage], (auto, state, img) =>
       auto && state === 'settled' && img ? this.#contentCrop(img, 0) : undefined,
@@ -555,14 +557,20 @@ export class ExportFilesModel {
     private readonly ports: ExportPorts,
   ) {}
 
-  /** Why a command cannot run now (its `when`), or none; the section's action greys with it. */
+  /** Why a command cannot run now (its `when`, the manager's `describe`), or none. */
   reason(id: string): string | undefined {
-    const c = this.plugin.commands.get(id);
-    if (!c) return 'Not in this viewer';
-    const w = c.when?.(this.plugin.commands.context.value as never) as unknown;
-    if (w === undefined || w === true) return undefined;
-    if (w === false) return 'Not now';
-    return typeof w === 'string' ? w : (w as { message: string }).message;
+    const d = this.plugin.commands.describe(id);
+    if (!d) return 'Not in this viewer';
+    return d.available ? undefined : d.reason;
+  }
+
+  /**
+   * `reason`, live: asked again with each change of what the commands' `when`s read: the commands' context, the scene's
+   * roots (a load, a clear), the views (one attached), the runs (the lane busy). The footer greys by it.
+   */
+  reasonOf(id: string): ReadonlyState<string | undefined> {
+    const { commands, models, views } = this.plugin;
+    return derive([commands.context, models.scene.roots, views, commands.runs] as const, () => this.reason(id));
   }
 
   async #save(r: StructResult<StructFile>): Promise<string> {

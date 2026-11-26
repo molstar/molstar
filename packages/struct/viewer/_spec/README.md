@@ -579,6 +579,9 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
 - **Session & state**: Name, Include (`session.save`'s levels), Save session (`form: 'archive'`) and Save state
   (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**: says it is the geo-export extension's
   (no command here). **Models**: `export.models` (mmCIF or BinaryCIF, the structures or the selection).
+- **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
+  `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
+  Models without reopening; the image's dry run is asked again when a view attaches or goes.
 - **Ports** (`ExportPorts`): `save(file)` (the page's download), `copyImage`, `copyText` (the clipboard where it takes
   them); a test passes its own.
 

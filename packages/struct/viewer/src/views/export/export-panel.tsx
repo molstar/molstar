@@ -303,7 +303,7 @@ function Action(props: {
   secondary?: { label: string; onClick(): void };
   info?: string;
 }) {
-  const reason = new State(props.files.reason(props.command));
+  const reason = props.files.reasonOf(props.command);
   return (
     <ActionFooter
       label={props.label}
