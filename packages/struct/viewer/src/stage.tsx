@@ -1,0 +1,157 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The stage and its chrome (viewer › Stage; views.md, Stage chrome): `@molstar/ui`'s `Stage` over the plugin's models.
+// The canvas fills it (the canvas host attaches into `[data-struct-canvas]`); over it only the chrome, in the canvas's
+// ink (F-SHELL-14): the status column at the bottom left (F-SHELL-11), the toolbar's pill at the bottom right once
+// something is loaded, the bottom row's slots, the playback bar in the top-left corner, the hover label, the glass
+// mark when empty (F-SHELL-13). Pinch and ctrl+wheel zoom the canvas only over it (F-SHELL-15: the stage holds them).
+
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import { type Child, Show } from '@molstar/ui/dom';
+import type { PanePort } from '@molstar/ui/shell/shell-model';
+import { GlassEmptyMark } from '@molstar/ui/stage/glass-empty-mark';
+import { Stage } from '@molstar/ui/stage/stage';
+import type { StageModel } from '@molstar/ui/stage/stage-model';
+import { StageToolbar } from '@molstar/ui/stage/toolbar';
+import { StatusLine } from '@molstar/ui/status/status-line';
+import { lineText, type StructPlugin } from '@molstar/struct-plugin';
+import type {} from '@molstar/struct-plugin/default';
+import { playbackPlace, StoryPlaybackBar } from './playback.js';
+import type { ToolbarPart } from './spec.js';
+import type { StructViewer } from './viewer.js';
+
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+/**
+ * The plugin's state on the stage model: empty while the scene has no root, busy while a task runs, the background
+ * (the shown one over the look's) for the ink, the hover's lines. A hover over the same thing again writes nothing (the
+ * hover path allocates nothing new here).
+ */
+export function bindStage(plugin: StructPlugin, stage: StageModel): () => void {
+  const subs = [
+    plugin.models.scene.roots.subscribe((roots) => stage.setEmpty(roots.length === 0)),
+    plugin.models.tasks.busy.subscribe((b) => stage.setBusy(b)),
+    derive(
+      [plugin.models.canvas.look(), plugin.models.canvas.shownBackground()],
+      (look, shown) => shown ?? look.background.color,
+    ).subscribe((c) => stage.setBackground(hex(c))),
+  ];
+  if ('hover' in plugin.models) {
+    let last = '';
+    subs.push(
+      plugin.models.hover.current.subscribe((h) => {
+        const label = h?.label ?? '';
+        if (label === last) return;
+        last = label;
+        stage.setHover(h ? h.lines.map(lineText) : []);
+      }),
+    );
+  }
+  return () => {
+    for (const s of subs) s.unsubscribe();
+  };
+}
+
+const visibleOf = (v: StructViewer, part: ToolbarPart): boolean | ReadonlyState<boolean> => {
+  if (part.command && v.plugin.commands.get(part.command) === undefined) return false;
+  return part.visible ? part.visible(v) : true;
+};
+
+function itemOf(v: StructViewer, part: ToolbarPart): ToolbarItem {
+  return {
+    id: part.id,
+    icon: part.icon,
+    title: part.label,
+    visible: visibleOf(v, part),
+    ...(part.run ? { run: (anchor: HTMLElement) => part.run!(v, anchor) } : {}),
+    ...(part.menu ? { menu: part.menu(v) } : {}),
+    ...(part.pressed ? { pressed: part.pressed(v) } : {}),
+    ...(part.badge ? { badge: part.badge(v) } : {}),
+  };
+}
+
+/** The pill's blocks by `group`, in the parts' order; `more` (and `where: 'more'`) under one More button. */
+export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): ToolbarGroup[] {
+  const groups = new Map<string, ToolbarItem[]>();
+  const more: ToolbarMenuRow[] = [];
+  for (const p of parts) {
+    // a part whose command is not composed is not made at all (its models may be absent too)
+    if (p.command && v.plugin.commands.get(p.command) === undefined) continue;
+    if (p.group === 'more' || p.where === 'more') {
+      const shown = visibleOf(v, p);
+      if (shown === false) continue;
+      more.push({ id: p.id, label: p.label, icon: p.icon, run: () => p.run?.(v, v.root) });
+      continue;
+    }
+    let g = groups.get(p.group);
+    if (!g) groups.set(p.group, (g = []));
+    g.push(itemOf(v, p));
+  }
+  const out: ToolbarGroup[] = [...groups].map(([id, items]) => ({ id, label: id, items }));
+  if (more.length) {
+    out.push({
+      id: 'more',
+      label: 'More',
+      items: [{ id: 'core.toolbar.more', icon: 'ellipsis', title: 'More', menu: more }],
+    });
+  }
+  return out;
+}
+
+export interface StructStageProps {
+  readonly viewer: StructViewer;
+  readonly stage: StageModel;
+  readonly toolbar: readonly ToolbarGroup[];
+  readonly top: () => Child;
+  readonly pane: PanePort;
+  readonly splash: boolean;
+  readonly openLog: () => void;
+  /** The canvas's element, for the canvas host. */
+  readonly canvasRef: (el: HTMLElement) => void;
+  /** Whether the Story card is open (the playback bar is its step row then, `auto`). */
+  readonly storyOpen: ReadonlyState<boolean>;
+  /** The bottom row's slots by id (the selection bar, a trajectory's chip), shown by `stage.showInRow`. */
+  readonly row: Readonly<Record<string, () => Child>>;
+}
+
+/** The stage over the plugin, with its chrome. */
+export function StructStage(props: StructStageProps) {
+  const { viewer, stage } = props;
+  const { plugin } = viewer;
+  const loaded = derive(stage.empty, (e) => !e);
+  let lead: Child = null;
+  if ('snapshots' in plugin.models) {
+    const snaps = plugin.models.snapshots;
+    const place = viewer.spec.playback?.place;
+    // none for one step with no animation (EC-110); in the corner unless the Story card holds it
+    const shows = derive(
+      [snaps.steps, props.storyOpen],
+      (steps, open) => (steps.length > 1 || steps.some((s) => s.transition)) && playbackPlace(place, open) === 'stage',
+    );
+    lead = (
+      <Show when={shows}>
+        {() => <StoryPlaybackBar plugin={plugin} options={viewer.spec.playback} variant="floating" />}
+      </Show>
+    );
+  }
+  return (
+    <Stage
+      model={stage}
+      emptyMark={props.splash ? GlassEmptyMark : undefined}
+      top={props.top()}
+      canvas={<div data-struct-canvas="" ref={props.canvasRef} />}
+      lead={lead}
+      status={<StatusLine status={viewer.status} onOpenLog={() => props.openLog()} />}
+      corner={<Show when={loaded}>{() => <StageToolbar groups={props.toolbar} stage={stage} />}</Show>}
+      row={props.row}
+      insets={props.pane.insets}
+    />
+  );
+}

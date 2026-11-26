@@ -1,0 +1,139 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The plugin's results and tasks on the stage's status column (F-SHELL-11; viewer › Stage › Status): `@molstar/ui`'s
+// `StatusModel` fed from `plugin.events.command` and `plugin.models.tasks`. Every finished action a person or a host
+// asked for and every failure lands there, never inline: a commit with Undo, an undo with Redo, a failure with Retry
+// and Show (the Log), a cancelled run as "Cancelled …, nothing changed" (not logged). A running task past
+// `config.reporting.tasks.showAfterMs` shows with its progress and Cancel (the run's signal, no `*.cancel` command).
+// What holds the app (an export's tiles) is the busy overlay's (F-SHELL-12).
+
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import type { ShellBusy } from '@molstar/ui/shell/shell-view';
+import { StatusModel, type StatusTask, type StatusTimers } from '@molstar/ui/status/status-model';
+import type { StructPlugin } from '@molstar/struct-plugin';
+
+export interface StatusBridgeOptions {
+  /** Opens the Log at its problems (a failure's Show). */
+  showLog?(): void;
+  readonly timers?: StatusTimers;
+}
+
+const Recorded = new Set(['commit', 'output']);
+
+/** The status model over the plugin; `dispose` stops listening. */
+export function statusBridge(
+  plugin: StructPlugin,
+  options: StatusBridgeOptions = {},
+): { status: StatusModel; busy: ReadonlyState<ShellBusy | undefined>; dispose(): void } {
+  const timers = options.timers ?? {
+    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+    clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
+  };
+  const status = new StatusModel({ timers });
+  const run = (id: string, args: object = {}) =>
+    void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
+
+  const heard = plugin.events.command.subscribe((e) => {
+    // what the plugin does on its own, and the viewer's own navigation, say nothing
+    if (e.id.startsWith('view.')) return;
+    const def = plugin.commands.get(e.id);
+    const title = def?.title ?? e.id;
+    const r = e.result;
+    if (r.ok) {
+      const effect = def?.effect ?? 'commit';
+      if (e.id === 'history.undo') {
+        status.post(r.message ?? 'Undone', 'info', { actions: [{ label: 'Redo', run: () => run('history.redo') }] });
+      } else if (e.id === 'history.redo') {
+        status.post(r.message ?? 'Redone', 'info', { actions: [{ label: 'Undo', run: () => run('history.undo') }] });
+      } else if (r.message && Recorded.has(effect)) {
+        const undo = effect === 'commit' && r.result.changed !== false;
+        status.post(r.message, 'success', undo ? { actions: [{ label: 'Undo', run: () => run('history.undo') }] } : {});
+      }
+      return;
+    }
+    if (r.code === 'aborted') {
+      // said, not logged: nothing happened
+      status.post(`Cancelled ${title.toLowerCase()} · nothing changed`, 'info');
+      return;
+    }
+    const actions = [
+      ...(r.code === 'failed' ? [{ label: 'Retry', run: () => run(e.id, e.args) }] : []),
+      ...(options.showLog ? [{ label: 'Show', run: () => options.showLog?.() }] : []),
+    ];
+    status.post(r.message, r.code === 'blocked' ? 'warning' : 'error', {
+      ...(r.hint ? { detail: r.hint } : {}),
+      actions,
+    });
+  });
+
+  // Tasks: the roots running past the wait, with progress and Cancel.
+  const tasks = plugin.models.tasks;
+  const showAfter = plugin.config.reporting.tasks.showAfterMs;
+  const seen = new Set<string>();
+  let timer: unknown;
+  const mirror = () => {
+    const list = tasks.list.value;
+    const live = new Set(list.map((t) => t.id));
+    for (const id of seen) if (!live.has(id)) seen.delete(id);
+    const shown: StatusTask[] = [];
+    let waiting = false;
+    for (const t of list) {
+      if (t.parent) continue;
+      if (!seen.has(t.id)) {
+        waiting = true;
+        continue;
+      }
+      const p = t.progress;
+      shown.push({
+        id: t.id,
+        label: t.label,
+        ...(p && p !== 'indeterminate' && p.max > 0 ? { progress: p.current / p.max } : {}),
+        ...(t.cancellable ? { abort: () => void tasks.cancel(t.id) } : {}),
+      });
+    }
+    status.setTasks(shown);
+    if (waiting && timer === undefined) {
+      timer = timers.setTimeout(() => {
+        timer = undefined;
+        for (const t of tasks.list.value) seen.add(t.id);
+        mirror();
+      }, showAfter);
+    }
+  };
+  const watched = tasks.list.subscribe(() => {
+    if (showAfter <= 0) for (const t of tasks.list.value) seen.add(t.id);
+    mirror();
+  });
+
+  // What holds the app: an export's tiles (F-SHELL-12), its Cancel the running task's.
+  const busy = derive(plugin.models.export.queue, (q): ShellBusy | undefined => {
+    const r = q.running;
+    if (!r) return undefined;
+    const root = tasks.list.value.find((t) => !t.parent && t.cancellable);
+    return {
+      label: r.label,
+      ...(r.of > 0 ? { progress: r.done / r.of } : {}),
+      ...(root ? { cancel: () => void tasks.cancel(root.id) } : {}),
+    };
+  });
+
+  return {
+    status,
+    busy,
+    dispose() {
+      heard.unsubscribe();
+      watched.unsubscribe();
+      if (timer !== undefined) timers.clearTimeout(timer);
+      status.retire();
+    },
+  };
+}
+
+/** `plugin.commands.run` by an id held as text. */
+interface UntypedRun {
+  run(id: string, args: object, options: { origin: 'person' }): Promise<unknown>;
+}

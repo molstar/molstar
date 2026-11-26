@@ -1,0 +1,201 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The default viewer's parts (views.md): the rail's tabs, the cards and the toolbar's buttons. The panels are
+// stand-ins that say what they are until their view lane replaces them in this list (Home, Scene, Selection, …); the
+// toolbar's buttons are the shell's and the stage's own, each a command.
+
+import { derive } from '@molstar/core/reactive';
+import type { IconName } from '@molstar/ui/components/icon/icon';
+import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import { domView } from '@molstar/ui/dom';
+import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
+import type { Granularity } from '@molstar/struct-plugin';
+import type {} from '@molstar/struct-plugin/default';
+import type { PlaceContribution, StructViewContext } from './spec.js';
+import type { StructViewer } from './viewer.js';
+
+/** A panel that says what it will hold: replaced by its view lane's part (same id). */
+function standIn(text: string) {
+  return domView<StructViewContext>(() => (
+    <ViewStack>
+      <ViewEmpty>{text}</ViewEmpty>
+    </ViewStack>
+  ));
+}
+
+/** The picking levels the select button's menu offers (views.md, Stage chrome), each with its icon. */
+const Levels: readonly (readonly [Granularity, string, IconName])[] = [
+  ['element', 'Atom', 'pick-atom'],
+  ['residue', 'Residue', 'pick-residue'],
+  ['chain', 'Chain', 'pick-chain'],
+  ['entity', 'Entity', 'pick-entity'],
+  ['model', 'Model', 'pick-model'],
+  ['operator', 'Operator', 'copy'],
+  ['structure', 'Structure', 'box'],
+];
+
+const has = (v: StructViewer, id: string) => v.plugin.commands.get(id) !== undefined;
+
+function levelMenu(v: StructViewer): readonly ToolbarMenuRow[] {
+  const granularity = v.plugin.models.selection.granularity;
+  return Levels.map(([level, label, icon]) => ({
+    id: level,
+    label,
+    icon,
+    choice: true,
+    pressed: derive(granularity, (g) => g === level),
+    run: () => void v.run('selection.set-granularity', { level }),
+  }));
+}
+
+/** The default parts, a fresh list. */
+export function DefaultParts(): PlaceContribution[] {
+  return [
+    // the rail: Home at the head, the work, then the app's own at the foot (views.md, The shell)
+    {
+      place: 'rail-tab',
+      id: 'core.tab.home',
+      label: 'Home',
+      icon: 'molstar',
+      dock: 'head',
+      view: standIn('Nothing is loaded. Download an entry, open files, or drop them anywhere.'),
+    },
+    {
+      place: 'rail-tab',
+      id: 'core.tab.scene',
+      label: 'Scene',
+      icon: 'layers',
+      view: standIn('The scene: what is loaded, as a tree.'),
+    },
+    {
+      place: 'rail-tab',
+      id: 'core.tab.selection',
+      label: 'Selection',
+      icon: 'mouse-pointer-click',
+      view: standIn('Nothing is selected. Click an atom, or select by a query.'),
+    },
+    {
+      place: 'rail-tab',
+      id: 'core.tab.snapshots',
+      label: 'Snapshots',
+      icon: 'camera',
+      view: standIn('No snapshots. Add the current scene as one.'),
+    },
+    {
+      place: 'rail-tab',
+      id: 'core.tab.history',
+      label: 'History',
+      icon: 'history',
+      dock: 'foot',
+      view: standIn('Nothing done yet.'),
+    },
+    {
+      place: 'rail-tab',
+      id: 'core.tab.settings',
+      label: 'Settings',
+      icon: 'settings',
+      dock: 'foot',
+      view: standIn('Settings.'),
+    },
+    {
+      place: 'rail-tab',
+      id: 'core.tab.help',
+      label: 'Help',
+      icon: 'circle-help',
+      dock: 'foot',
+      view: standIn('Help.'),
+    },
+    // cards, in the panel's place
+    {
+      place: 'card',
+      id: 'core.card.export',
+      label: 'Export image',
+      icon: 'download',
+      widthPx: 640,
+      view: standIn('Export the image of the canvas.'),
+    },
+    {
+      place: 'card',
+      id: 'core.card.canvas',
+      label: 'Canvas settings',
+      icon: 'sliders-horizontal',
+      view: standIn('The look of the canvas.'),
+    },
+    // the toolbar's pill: mode · camera, expand · canvas settings · more (views.md, Stage chrome)
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.mode',
+      label: 'Select',
+      icon: 'mouse-pointer-click',
+      group: 'mode',
+      command: 'selection.set-mode',
+      pressed: (v) => derive(v.plugin.models.selection.mode, (m) => m === 'select'),
+      run: (v) =>
+        void v.run('selection.set-mode', {
+          mode: v.plugin.models.selection.mode.value === 'select' ? 'interact' : 'select',
+        }),
+      menu: levelMenu,
+      badge: (v) =>
+        derive(v.plugin.models.selection.granularity, (g) => Levels.find(([l]) => l === g)?.[2] ?? undefined),
+    },
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.camera',
+      label: 'Reset the camera',
+      icon: 'refresh-cw',
+      group: 'camera',
+      command: 'camera.reset',
+      run: (v) => void v.run('camera.reset'),
+      menu: (v) => [
+        { id: 'reset', label: 'Reset', icon: 'refresh-cw', run: () => void v.run('camera.reset') },
+        ...(has(v, 'camera.orient')
+          ? [{ id: 'orient', label: 'Orient', icon: 'rotate-3d' as const, run: () => void v.run('camera.orient') }]
+          : []),
+      ],
+    },
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.expand',
+      label: 'Expand the viewport',
+      icon: 'maximize-2',
+      group: 'camera',
+      command: 'view.expand',
+      pressed: (v) => v.shell.expanded,
+      run: (v) => void v.run('view.expand'),
+      menu: (v) => [
+        { id: 'expand', label: 'Expand viewport', icon: 'maximize-2', run: () => void v.run('view.expand') },
+        {
+          id: 'fullscreen',
+          label: 'Fullscreen',
+          icon: 'fullscreen',
+          disabled: v.shell.fullscreenAvailable.value === true ? false : v.shell.fullscreenAvailable.value,
+          run: () => void v.run('view.fullscreen'),
+        },
+      ],
+    },
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.canvas',
+      label: 'Canvas settings',
+      icon: 'sliders-horizontal',
+      group: 'look',
+      command: 'view.open',
+      run: (v) => void v.run('view.open', { view: 'core.card.canvas' }),
+    },
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.export',
+      label: 'Export image',
+      icon: 'download',
+      group: 'more',
+      command: 'view.open',
+      run: (v) => void v.run('view.open', { view: 'core.card.export' }),
+    },
+  ];
+}
