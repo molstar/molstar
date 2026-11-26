@@ -8,6 +8,7 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import { itWithin } from '@molstar/test-harness/timing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkConformance } from '../../../commands/conformance.js';
+import { manualClock } from '../../../engine/ports.js';
 import type { HoverEvent } from '../../../events/types.js';
 import type { HoverState } from '../../../models/hover.js';
 import { escapeHtml, type LabelProvider, LabelRegistry, lineText } from '../../../models/hover-labels.js';
@@ -27,11 +28,24 @@ const Counting: LabelProvider = {
     return { text: 'counted', tone: 'muted' };
   },
 };
-const Extension: StructFeature = { id: 'label-test', title: 'Label test', labels: [Counting] };
+/** A provider that takes `stepMs` of the clock port's time (none: it adds no line). */
+let stepMs = 0;
+const clock = manualClock({ now: 'frame' });
+const Stepping: LabelProvider = {
+  id: 'ext:test.stepping',
+  priority: -20,
+  line: () => {
+    if (!stepMs) return undefined;
+    clock.step(stepMs);
+    return { text: 'stepped' };
+  },
+};
+const Extension: StructFeature = { id: 'label-test', title: 'Label test', labels: [Counting, Stepping] };
 
 let p: PointerTestPlugin;
 beforeAll(async () => {
-  p = await pointerTestPlugin({ features: [Extension] });
+  // the label budget is timed on the clock port: a manual clock's frame time, so a loaded machine drops no line
+  p = await pointerTestPlugin({ features: [Extension], clock });
 });
 afterAll(() => p.dispose());
 afterEach(async () => {
@@ -131,6 +145,19 @@ describe('label lines', () => {
     expect(current()!.label.split('\n')[0]).toMatch(/^[A-Z]{3} 10/);
     await p.run('hover.set', { target: 'A:10.CA' });
     expect(current()!.lines[0].text).toBe('<b>CA</b> <small>C</small>');
+  });
+
+  it("the providers' budget is the clock port's time: past it on the clock, a provider is skipped, then off", async () => {
+    stepMs = 5;
+    try {
+      for (const address of ['A:10', 'A:11', 'A:12']) {
+        await p.run('hover.set', { target: address });
+        expect(current()!.lines.map((l) => l.text)).not.toContain('stepped');
+      }
+      expect(p.plugin.issues.value.some((i) => i.code === 'struct.label.slow')).toBe(true);
+    } finally {
+      stepMs = 0;
+    }
   });
 
   it('`html` lines use only the inline parser’s tags, and the data in them is escaped', async () => {

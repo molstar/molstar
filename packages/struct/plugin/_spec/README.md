@@ -279,7 +279,7 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `assets`  | a new `DefaultAssetManager` per plugin, disposed with it; a host's manager passed through (`disposeWithPlugin: false` kept); wrapped by the read seams (`AssetReadSeam`: the security feature's policy-checking manager) |
 | `storage` | `memoryStorage()`: in memory for the run (`keepsBetweenVisits: false`), values copied in and out as JSON                                                                                                                 |
-| `clock`   | `manualClock()`: `now` is `performance.now()`; frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                                                                 |
+| `clock`   | `manualClock()`: `now` is `performance.now()` (`{ now: 'frame' }`: the frame time); frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                                                                 |
 | `files`   | `bytesFileSink()`: `save` resolves with the file, nothing is written                                                                                                                                                     |
 | `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/plugin-headless` and the native `gl` only when a view attaches                                                                                              |
 
@@ -1370,7 +1370,8 @@ description), `core.structure` (entry, model, operator; muted).
   shown as its text (`lineText`: tags dropped, references decoded). `label` is the lines as text, one a line.
 - **A group's lines merge** into one ("Validation: clash; outlier"), at the first's place, a warning when one is.
 - **Bounded**: lines are made for the hovered target only, when read; a provider past
-  `config.interaction.labels.budgetMs` (2) is skipped for that hover, three in a row and it is off for the session
+  `config.interaction.labels.budgetMs` (2, timed on the clock port's `now`: a test's `manualClock({ now: 'frame' })`
+  times nothing) is skipped for that hover, three in a row and it is off for the session
   (`struct.label.slow`, once); one that throws is left out (`struct.label.threw`, once). A provider marked `core` is
   read at once; a view reads the others after `config.interaction.labels.delayMs.extensions` (120 ms) of rest and cuts
   at `maxLines` (6). The core's take under 0.1 ms for a residue (heavy lane, `features/hover/_test/hover.test.ts`).

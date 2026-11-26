@@ -17,7 +17,7 @@ import { cif1cbs } from '../../engine/_test/fixture.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import type { StructFeature } from '../../spec.js';
 import { MinimalStructPluginSpec } from '../../spec-minimal.js';
-import { testStructPlugin } from '../../testing.js';
+import { type ManualClock, testStructPlugin } from '../../testing.js';
 
 /** The features these tests compose: the minimal spec's (the scene's). */
 export function sceneFeatures(): StructFeature[] {
@@ -37,12 +37,13 @@ export interface SceneTestPlugin {
 }
 
 export async function sceneTestPlugin(
-  options: { features?: readonly StructFeature[]; config?: StructPluginConfigPatch } = {},
+  options: { features?: readonly StructFeature[]; config?: StructPluginConfigPatch; clock?: ManualClock } = {},
 ): Promise<SceneTestPlugin> {
   const plugin = (await testStructPlugin({
     features: [...(options.features ?? sceneFeatures())],
     replace: true,
     ...(options.config ? { config: options.config } : {}),
+    ...(options.clock ? { clock: options.clock } : {}),
   })) as StructPluginInternals;
   return {
     plugin,
