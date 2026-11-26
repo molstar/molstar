@@ -5,7 +5,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'vitest';
 import { pathToFileURL } from 'node:url';
-import { compactExports, expandExports, resolveExport, tsxBehindTsWildcard, tsxExportMessage } from '../exports.mjs';
+import {
+  compactExports,
+  expandExports,
+  resolveExport,
+  sourceOutputs,
+  tsxBehindTsWildcard,
+  tsxExportMessage,
+} from '../exports.mjs';
 
 const moduleEntry = (name, ext = 'ts') => ({
   'molstar-src': `./src/${name}.${ext}`,
@@ -104,6 +111,24 @@ test('wildcard resolution matches Node for exact overrides, nested patterns and 
 test('expansion rejects empty patterns and targets outside the package', () => {
   assert.throws(() => expandExports({ './*': { import: './lib/*.js' } }, ['src/a.ts']), /no matching files/);
   assert.throws(() => expandExports({ './*': '../*.js' }, ['src/a.ts']), /package-local/);
+});
+
+test('an unbuilt lib is read from its sources: a css pattern expands over the scss, and fails with no source', () => {
+  const exports = { './*.css': './lib/*.css' };
+  const sources = ['src/skin/light.scss', 'src/skin/_vars.scss', 'src/index.ts'];
+  const files = [...sources, ...sourceOutputs(sources)];
+  assert.deepEqual(Object.keys(expandExports(exports, files)), ['./skin/light.css']);
+  assert.deepEqual(sourceOutputs(['src/index.ts', 'src/view.tsx', 'src/a.d.ts']), [
+    'lib/index.js',
+    'lib/index.d.ts',
+    'lib/view.js',
+    'lib/view.d.ts',
+  ]);
+  // a pattern no source makes still fails, as before
+  assert.throws(
+    () => expandExports(exports, ['src/index.ts', ...sourceOutputs(['src/index.ts'])]),
+    /no matching files/,
+  );
 });
 
 test('a .tsx under a ./* export to .ts sources is found, with the entry it needs; explicit, private and paired ones are not', () => {

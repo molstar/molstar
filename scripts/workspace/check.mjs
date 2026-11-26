@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { builtinModules } from 'node:module';
 // AST inspection only; builds and declaration checks use the native TypeScript 7 CLI.
 import ts from '@typescript/typescript6';
-import { expandExports, exportTargets, tsxBehindTsWildcard, tsxExportMessage } from './exports.mjs';
+import { expandExports, exportTargets, sourceOutputs, tsxBehindTsWildcard, tsxExportMessage } from './exports.mjs';
 import { importsFrom } from './imports.mjs';
 import { checkImportGraph, isOtherWorkspace } from './import-graph.mjs';
 import { checkMigrationRecords } from './migration-records.mjs';
@@ -94,14 +94,14 @@ function listFiles(dir, collected = []) {
   }
   return collected;
 }
-function validateExport(pkg, key, target) {
+function validateExport(pkg, key, target, fromSource) {
   if (!target.startsWith('./') || target.split('/').includes('..')) {
     errors.push(`${pkg.name}: export ${key} target must stay package-local: ${target}`);
     return;
   }
   const dir = path.join(root, pkg.path);
   const output = path.resolve(dir, target);
-  if (!resolveFile(output) && !(sourceOnly && sourceCounterpart(pkg, target)))
+  if (!resolveFile(output) && !(fromSource && sourceCounterpart(pkg, target)))
     errors.push(`${pkg.name}: export ${key} target does not resolve: ${target}`);
 }
 for (const pkg of publicPackages) {
@@ -117,20 +117,13 @@ for (const pkg of publicPackages) {
       errors.push(`${pkg.name}: public package has no exports map`);
     try {
       const dir = path.join(root, pkg.path);
+      // `lib/` unbuilt (a fresh worktree) reads the sources the build would make it from, as `--source-only` does for
+      // every package; a built `lib/` is read as it is, so a pattern whose outputs are missing still fails
+      const fromSource = sourceOnly || !fs.existsSync(path.join(dir, 'lib'));
       const files = listFiles(path.join(dir, 'src'))
-        .concat(sourceOnly ? [] : listFiles(path.join(dir, 'lib')))
+        .concat(fromSource ? [] : listFiles(path.join(dir, 'lib')))
         .map((file) => path.relative(dir, file).split(path.sep).join('/'));
-      if (sourceOnly)
-        for (const file of [...files]) {
-          if (/^src\/.*\.tsx?$/.test(file) && !file.endsWith('.d.ts')) {
-            const base = file.replace(/^src\//u, 'lib/').replace(/\.tsx?$/u, '');
-            files.push(`${base}.js`, `${base}.d.ts`);
-          } else if (/^src\/.*\.s[ac]ss$/.test(file)) {
-            files.push(file.replace(/^src\//u, 'lib/'));
-            if (!path.basename(file).startsWith('_'))
-              files.push(file.replace(/^src\//u, 'lib/').replace(/\.s[ac]ss$/u, '.css'));
-          }
-        }
+      if (fromSource) files.push(...sourceOutputs(files));
       // A .tsx under a `./*` export to `.ts` sources: said with the entry to add, not as a target that does not resolve.
       const sources = files.filter((file) => file.startsWith('src/')).map((file) => file.slice('src/'.length));
       const tsx = tsxBehindTsWildcard(manifest.exports ?? {}, sources);
@@ -138,7 +131,7 @@ for (const pkg of publicPackages) {
       const reported = new Set(tsx.map((found) => found.key));
       for (const [key, value] of Object.entries(expandExports(manifest.exports ?? {}, files))) {
         if (reported.has(key)) continue;
-        for (const target of exportTargets(value)) validateExport(pkg, key, target);
+        for (const target of exportTargets(value)) validateExport(pkg, key, target, fromSource);
       }
     } catch (error) {
       errors.push(`${pkg.name}: ${error.message}`);
