@@ -38,8 +38,8 @@ export function statusBridge(
     void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
 
   const heard = plugin.events.command.subscribe((e) => {
-    // what the plugin does on its own, and the viewer's own navigation, say nothing
-    if (e.id.startsWith('view.')) return;
+    // the viewer's own navigation succeeds silently (the view it opens says it); its failures show, as every one does
+    if (e.id.startsWith('view.') && e.result.ok) return;
     const def = plugin.commands.get(e.id);
     const title = def?.title ?? e.id;
     const r = e.result;
@@ -110,10 +110,11 @@ export function statusBridge(
   });
 
   // What holds the app: an export's tiles (F-SHELL-12), its Cancel the running task's.
-  const busy = derive(plugin.models.export.queue, (q): ShellBusy | undefined => {
+  // its Cancel follows the task list: the running root task's, whenever one is there
+  const busy = derive([plugin.models.export.queue, tasks.list], (q, list): ShellBusy | undefined => {
     const r = q.running;
     if (!r) return undefined;
-    const root = tasks.list.value.find((t) => !t.parent && t.cancellable);
+    const root = list.find((t) => !t.parent && t.cancellable);
     return {
       label: r.label,
       ...(r.of > 0 ? { progress: r.done / r.of } : {}),

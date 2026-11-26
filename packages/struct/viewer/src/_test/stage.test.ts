@@ -71,6 +71,13 @@ describe('the stage and its chrome', () => {
     await run('data.load-url', { url: 'fixture:missing.cif' });
     expect(status.current.value?.kind).toBe('error');
     expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Retry', 'Show']);
+    // a failed navigation shows too (every failure lands here); a successful one says nothing
+    await run('view.open', { view: 'nope' });
+    expect(status.current.value).toMatchObject({ kind: 'error' });
+    expect(status.current.value?.text).toContain('nope');
+    await run('view.open', { view: 'scene' });
+    expect(status.current.value).toMatchObject({ kind: 'error' });
+    await run('data.load-url', { url: 'fixture:missing.cif' });
     // Show opens the Log (History's tab until the Log lands)
     status.current.value!.actions![1].run();
     await microtasks();
@@ -125,6 +132,12 @@ describe('the stage and its chrome', () => {
     expect(b.busy.value).toMatchObject({ label: 'Rendering tiles', progress: 0.25 });
     b.busy.value?.cancel?.();
     expect(cancel).toHaveBeenCalledWith('run:1');
+    // the task list changes under a running export: Cancel follows it
+    tasks.set([]);
+    expect(b.busy.value?.cancel).toBeUndefined();
+    tasks.set([{ id: 'run:2', label: 'Export image', cancellable: true, started: 0 }]);
+    b.busy.value?.cancel?.();
+    expect(cancel).toHaveBeenLastCalledWith('run:2');
     b.dispose();
   });
 
