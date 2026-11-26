@@ -27,6 +27,7 @@ import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewEmpty, ViewFrame, ViewHeading, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { StatusModel } from '@molstar/ui/status/status-model';
+import { chordOfId } from '@molstar/struct-plugin/features/keys/keymap';
 import type { RealPlugin } from '../../support/real-plugin.js';
 import { RealMockFrame } from '../../support/real-mock.js';
 import { Docked } from '../../support/docked.js';
@@ -105,6 +106,15 @@ export class HelpMock {
     this.query = new State(options.query ?? '');
     // The plugin's own manager: its commands and the keymap it gives (its defaults under the person's remaps).
     this.manager = real.plugin.commands as unknown as CommandManager<Ctx>;
+    // The person's layer starts from the plugin's own table (its keys behavior: a kept remap, a host's update), then
+    // the story's remaps, so a saved table never drops what the plugin already holds.
+    const held = real.plugin.models.behaviors.value.find((b) => b.id === 'core.behavior.keys')?.params as
+      | { table?: Record<string, string | readonly string[] | null> }
+      | undefined;
+    for (const [id, keys] of Object.entries(held?.table ?? {})) {
+      const first = typeof keys === 'string' ? keys : keys?.[0];
+      this.manager.keymap.remap(id, first ? chordOfId(first) : null);
+    }
     for (const [id, chord] of Object.entries(options.remap ?? {})) this.manager.keymap.remap(id, chord);
     if (options.remap) this.saveKeys();
     this.#heard = real.plugin.events.command.subscribe((e) => {
@@ -124,6 +134,7 @@ export class HelpMock {
   }
 
   dispose(): void {
+    this.#disposed = true;
     this.#heard.unsubscribe();
     this.keys.cancel();
     this.manager.keymap.resetAll();
@@ -131,6 +142,8 @@ export class HelpMock {
 
   /** Every command the person ran (a key, a link): its result said as a toast, the last one named on the stage. */
   readonly #heard;
+  #saving: Promise<void> = Promise.resolve();
+  #disposed = false;
 
   /**
    * Keys are kept in the plugin's keys behavior (plugin › Keys): the person's whole user layer as its table, origin
@@ -138,12 +151,24 @@ export class HelpMock {
    * of the behavior first, so a key put back drops out of the table.
    */
   saveKeys(): void {
+    if (this.#disposed) return;
     const user = this.manager.keymap.layers.value.user;
     const table = Object.fromEntries(Object.entries(user).map(([id, c]) => [id, c ? chordId(c) : null]));
     const run = this.real.surface.commands.run;
-    void run('behavior.reset', { id: 'core.behavior.keys' }).then(() =>
-      Object.keys(table).length ? run('behavior.update', { id: 'core.behavior.keys', params: { table } }) : undefined,
-    );
+    // One chain: a later save waits for the earlier one, so two quick remaps never interleave (the last table wins).
+    this.#saving = this.#saving
+      .then(async () => {
+        if (this.#disposed) return;
+        await run('behavior.reset', { id: 'core.behavior.keys' });
+        if (Object.keys(table).length && !this.#disposed)
+          await run('behavior.update', { id: 'core.behavior.keys', params: { table } });
+      })
+      .catch((e) => console.error('Saving the keys failed', e));
+  }
+
+  /** The saves so far (a test waits on it). */
+  get saved(): Promise<void> {
+    return this.#saving;
   }
 }
 

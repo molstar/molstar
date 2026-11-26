@@ -9,7 +9,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
 import { setRealMockPorts } from '../src/_stories/support/real-mock.js';
 import { FixtureNames } from '../src/_stories/support/real-plugin.js';
@@ -33,6 +33,8 @@ const files = storyFiles(mocks);
 
 // A mock on the real plugin makes it after it mounts: the twin gives it the tests' ports and waits for it.
 setRealMockPorts({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+// files share their worker's module registry: the ports go back to none
+afterAll(() => setRealMockPorts({}));
 
 async function made(el: HTMLElement): Promise<void> {
   const waiting = () => el.textContent?.includes('Creating the plugin') ?? false;

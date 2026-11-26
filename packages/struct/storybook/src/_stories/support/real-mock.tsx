@@ -8,7 +8,7 @@
 
 // The frame of a design mock that runs on the real plugin: the reference banner, the mock in a fixed box, the commands
 // the real plugin ran (its `events.command`) and the mock's notes. The plugin is headless (no canvas: the mock's own
-// stage stands in for it), made when the frame mounts and disposed with the story; the mock is built from it once made.
+// stage stands in for it: a mock that needs the canvas is a `RealStage` story, which attaches one), made when the frame mounts and disposed with the story; the mock is built from it once made.
 
 import { derive, State } from '@molstar/core/reactive';
 import { type Child, onCleanup, Show } from '@molstar/ui/dom';

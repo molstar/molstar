@@ -33,7 +33,7 @@ function story(options: HelpMockOptions, notes: readonly string[], height?: stri
 }
 
 export const Keys: Story = story({}, [
-  'check: from the top: Basics (Markdown with command links: Home, Select mode, focus, Undo and Redo run `view.open`, `selection.set-mode`, `focus.set`, `history.undo`, `history.redo`: the strip and a toast), the canvas bindings (mouse and touch, by mode), the keys that work everywhere, then every command with a key. No conflict, so no warning.',
+  'check: from the top: Basics (Markdown with command links: Home, Select mode, focus, Undo and Redo run `view.open`, `selection.set-mode`, `focus.set`, `history.undo`, `history.redo`: the strip and a toast; `view.open` is not a plugin command, so Home answers with a warning toast, the plugin refusing it, while `selection.set-mode` exists), the canvas bindings (mouse and touch, by mode), the keys that work everywhere, then every command with a key. No conflict, so no warning.',
   'check: "Change keys" is a ghost button at the end of the Commands heading; pressing it shows Change on each row and "Give a key to…" with Reset all below, without moving any row.',
 ]);
 
@@ -52,6 +52,7 @@ export const Remap: Story = story({ editing: true, recording: 'camera.back' }, [
   'check: Change keys is on and Previous camera waits for its new key: a key-shaped well in the accent, "Press keys…", focused. Press a chord (⇧M, or ⌘J): it is recorded, the toast says it and a new row Reset appears; Escape cancels and changes nothing; Tab leaves and cancels (a keyboard user is never trapped).',
   'check: press "Give a key to…" and pick "Export image": it waits for a key as a recorder does; choosing a key already in use (try R) says what it now shares ("Export image: R, also used by Reset camera.") and the warning appears at the top.',
   'check: Reset all returns every key at once and says so; pressed twice it says it again.',
+  'check: the Remap changes are deliberate: the stand-in command Measure (`tool.set`) does not exist in the plugin, so `camera.back` waits for its key, and 1CRN is loaded first so the canvas commands are available (a plain key with none able to run goes on as a `key` event and shows nothing).',
   'gap: the recorder is `HelpView`\'s own: nothing says whether a key in `canvas` scope also takes a global key (⌘ chords in a text field are the only keys that fire there); the row shows no scope, so the person cannot tell why ⌥ or a plain letter "does nothing" in a text field.',
 ]);
 

@@ -6,22 +6,27 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
 import { setRealMockPorts } from '../src/_stories/support/real-mock.js';
 import { FixtureNames } from '../src/_stories/support/real-plugin.js';
+import { HelpMock } from '../src/_stories/mocks/Help/help-mock.js';
+import { createRealPlugin } from '../src/_stories/support/real-plugin.js';
 import { Conflict, Keys } from '../src/_stories/mocks/Help/Help.stories.js';
 
 // The Help mock on the real plugin: its keys are the plugin's (the commands' own and the defaults it ships), a key on the
 // canvas stand-in runs the real command, and a remap is kept in the plugin's keys behavior.
 
 setRealMockPorts({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+// files share their worker's module registry: the ports go back to none
+afterAll(() => setRealMockPorts({}));
 
 const ready = async (el: HTMLElement) => {
   for (let i = 0; i < 400 && (el.textContent?.includes('Creating the plugin') ?? true); i++)
     await new Promise((r) => setTimeout(r, 25));
-  // the structure is loaded before the mock is built
-  await new Promise((r) => setTimeout(r, 50));
+  // the mock is built after its structure is loaded: Help is drawn
+  for (let i = 0; i < 200 && !(el.textContent?.includes('Select all') ?? false); i++)
+    await new Promise((r) => setTimeout(r, 25));
 };
 
 const wait = async (until: () => boolean) => {
@@ -55,6 +60,32 @@ describe('Help on the real plugin', () => {
       expect(el.textContent).toContain('is used by');
     } finally {
       el.remove();
+    }
+  });
+
+  it('two quick remaps are saved in order; the second putting a key back leaves the table without it', async () => {
+    const real = await createRealPlugin({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+    const mock = new HelpMock(real, {});
+    try {
+      mock.keys.recorded({ key: 'j', mod: true }, 'camera.back');
+      mock.keys.reset('camera.back');
+      await mock.saved;
+      await real.plugin.settle();
+      const table = (
+        real.plugin.models.behaviors.value.find((b) => b.id === 'core.behavior.keys')?.params as {
+          table?: Record<string, unknown>;
+        }
+      ).table;
+      expect(table?.['camera.back']).toBeUndefined();
+      // and a remap kept in the plugin's table is the person's layer of a mock made after it
+      mock.keys.recorded({ key: 'j', mod: true }, 'camera.back');
+      await mock.saved;
+      mock.dispose();
+      const again = new HelpMock(real, {});
+      expect(again.manager.keymap.isRemapped('camera.back')).toBe(true);
+      again.dispose();
+    } finally {
+      await real.dispose();
     }
   });
 });
