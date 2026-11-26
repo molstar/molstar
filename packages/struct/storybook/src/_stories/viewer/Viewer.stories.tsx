@@ -26,6 +26,14 @@ import { RealRanStrip } from '../support/real-stage.js';
 const meta: Meta = { title: 'Viewer/Viewer', parameters: { layout: 'fullscreen' } };
 export default meta;
 
+/**
+ * The story's box: the size it plays at, never wider than the pane (a 390 px phone in a 375 px pane would clip the
+ * stage's right edge, its toolbar with it).
+ */
+export function viewerHostStyle(options: { width?: string; height?: string }): string {
+  return `width: ${options.width ?? '100%'}; max-width: 100%; height: ${options.height ?? '720px'}; display: flex;`;
+}
+
 function viewerStory(
   options: { empty?: boolean; spec?: StructViewerSpec; width?: string; height?: string },
   notes: readonly string[],
@@ -42,12 +50,7 @@ function viewerStory(
           void viewer?.dispose().then(() => made?.dispose());
           if (!viewer) void made?.dispose();
         });
-        const host = (
-          <div
-            data-real="viewer"
-            style={`width: ${options.width ?? '100%'}; height: ${options.height ?? '720px'}; display: flex;`}
-          />
-        ) as HTMLElement;
+        const host = (<div data-real="viewer" style={viewerHostStyle(options)} />) as HTMLElement;
         queueMicrotask(async () => {
           const r = await createRealPlugin();
           if (gone) return void r.dispose();
