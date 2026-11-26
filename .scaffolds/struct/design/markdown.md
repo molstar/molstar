@@ -152,7 +152,7 @@ with links, unsafe and unknown links). **Precedent**: a story editor's linked de
 | `config.markdown.maxImages` | 32 | a description is a paragraph, not a gallery | any |
 | `config.markdown.maxImageBytes` | 8 MB | one bound for an image read from a file | any |
 | `config.markdown.focusRadius` | 3 Å | a query link's focus when the link gives none (the engine's) | any |
-| `config.markdown.maxAudioBytes` | 32 MB | the bytes are read whole before the port plays them; a narration is minutes | any |
+| `config.markdown.maxAudioBytes` (the core config's `markdown` area) | 32 MB | the bytes are read whole before the port plays them; a narration is minutes | any |
 | `options.media` | none (headless: `audio.*` unsupported); `domPorts()`' `HTMLAudioElement` player | the plugin imports no DOM | a host's player |
 | `audio.behavior.stop-on-step` | off (playing across a snapshot step) | a narration may span steps | on (a step stops it) |
 | `viewerSpec.markdown.maxImageHeight` | 320 px | the text stays readable in a 340 px card | any |

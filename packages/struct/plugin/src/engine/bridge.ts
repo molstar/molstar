@@ -11,6 +11,7 @@
 import { type Observable, type ReadonlyState, State, Subject } from '@molstar/core/reactive';
 import type { KeyInput } from '@molstar/core/util/input/input-observer';
 import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginState } from '@molstar/plugin/state';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
 import { skip, type Subscription } from 'rxjs';
 import { type CodedError, codedError, wrapEngineError } from './errors.js';
@@ -70,7 +71,7 @@ export class EngineBridge {
   private readonly _errors = new Subject<CodedError>();
   private readonly _canvas = new Subject<EngineCanvasEvent>();
   private readonly _transitions = new Subject<void>();
-  private readonly _snapshots = new Subject<void>();
+  private readonly _snapshotApplied = new Subject<PluginState.Snapshot>();
 
   /** Collected while the data tree updates; written as one change when it is done. */
   private changed = new Set<string>();
@@ -94,8 +95,8 @@ export class EngineBridge {
    * once per start, for the story to take over on the plugin's clock (plugin › Session › Snapshots).
    */
   readonly transitions: Observable<void> = this._transitions.asObservable();
-  /** The engine's snapshot list changed (its entries, its current one): what the story follows past the data tree. */
-  readonly snapshots: Observable<void> = this._snapshots.asObservable();
+  /** Each snapshot the engine applied (`state.setSnapshot`): what tells a story's step shown from an edit of its list. */
+  readonly snapshotApplied: Observable<PluginState.Snapshot> = this._snapshotApplied.asObservable();
 
   constructor(private readonly engine: PluginContext) {
     const data = engine.state.data;
@@ -132,7 +133,7 @@ export class EngineBridge {
       }),
     );
 
-    this.subs.push(engine.managers.snapshot.events.changed.subscribe(() => this._snapshots.next()));
+    this.subs.push(engine.state.snapshotApplied.subscribe((s) => this._snapshotApplied.next(s)));
 
     const animation = engine.managers.animation;
     let transitionOn = false;
@@ -253,7 +254,7 @@ export class EngineBridge {
     this._errors.complete();
     this._canvas.complete();
     this._transitions.complete();
-    this._snapshots.complete();
+    this._snapshotApplied.complete();
   }
 
   private touch(ref: string) {

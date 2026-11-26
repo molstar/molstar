@@ -15,25 +15,47 @@ import { Audio } from '../index.js';
 
 interface FakePlayer extends StructMediaPlayer {
   readonly source: StructMediaSource;
+  /** With `deferred`: the pending `play()`s resolved (a browser's start that takes a while). */
+  started(): void;
   readonly calls: string[];
   emit(state: StructMediaState): void;
   disposed: boolean;
 }
 
 /** A media port whose players record their calls; `refuse` makes `play` reject (a host's autoplay rule). */
-function fakeMedia(options: { refuse?: string } = {}) {
+function fakeMedia(options: { refuse?: string; deferred?: boolean } = {}) {
   const players: FakePlayer[] = [];
+  // the `play()` calls so far, and who waits for the nth (a test that acts while the port starts)
+  let plays = 0;
+  const waiting: { n: number; resolve: () => void }[] = [];
+  const played = (n: number) =>
+    new Promise<void>((resolve) => {
+      if (plays >= n) resolve();
+      else waiting.push({ n, resolve });
+    });
   const port: StructMediaPort = {
     open(source) {
       const listeners = new Set<(s: StructMediaState) => void>();
       const calls: string[] = [];
+      let pending: (() => void)[] = [];
       const p: FakePlayer = {
         source,
         calls,
         disposed: false,
         async play() {
           calls.push('play');
+          plays++;
+          for (const w of waiting.filter((x) => x.n <= plays)) {
+            waiting.splice(waiting.indexOf(w), 1);
+            w.resolve();
+          }
           if (options.refuse) throw new Error(options.refuse);
+          if (options.deferred) await new Promise<void>((r) => pending.push(r));
+        },
+        started() {
+          const all = pending;
+          pending = [];
+          for (const r of all) r();
         },
         pause: () => void calls.push('pause'),
         seek: (t) => void calls.push(`seek ${t}`),
@@ -53,7 +75,7 @@ function fakeMedia(options: { refuse?: string } = {}) {
       return p;
     },
   };
-  return { port, players };
+  return { port, players, played };
 }
 
 const Mp3 = 'AudioMOM1_C.mp3';
@@ -236,6 +258,22 @@ describe('audio over a fake media port', () => {
     }
   });
 
+  it("a resolver's malformed data URI: `struct.audio.failed`, never a bare URIError", async () => {
+    const { port, players } = fakeMedia();
+    const p = (await make(port)) as StructPluginInternals;
+    const md = p.host.engine.managers.markdownExtensions;
+    md.registerUriResolver('test-bad', (_, uri) => (uri === 'bad.mp3' ? 'data:audio/mpeg,%E0%A4%A' : undefined));
+    try {
+      const r = await p.api.audio.play({ src: 'bad.mp3' });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.detail?.code).toBe('struct.audio.failed');
+      expect(players).toHaveLength(0);
+      expect(snapshot(p).state).toBe('failed');
+    } finally {
+      md.removeUriResolver('test-bad');
+    }
+  });
+
   it('a pause while the source is read: opened paused', async () => {
     const { port, players } = fakeMedia();
     const p = await make(port);
@@ -278,6 +316,62 @@ describe('audio over a fake media port', () => {
   });
 });
 
+describe("a pause or stop while the port starts playing (the browser's `play()` pending)", () => {
+  /** A run that waits for the port's `play()`: started once the state is `loading` with a player open. */
+  async function starting(media: ReturnType<typeof fakeMedia>, before?: (p: StructPlugin) => Promise<void>) {
+    const p = await make(media.port);
+    await before?.(p);
+    const run = p.api.audio.play({ src: `fixture:${Mp3}` });
+    await media.played(1);
+    expect(snapshot(p).state).toBe('loading');
+    return { p, run };
+  }
+
+  it('a double click (toggle, toggle): paused once the start resolves, never `playing`', async () => {
+    const media = fakeMedia({ deferred: true });
+    const { players } = media;
+    const { p, run } = await starting(media);
+    const second = await p.api.audio.toggle({});
+    expect(second.ok && second.result.changed).toBe(true);
+    players[0].started();
+    await run;
+    expect(snapshot(p).state).toBe('paused');
+    expect(players[0].calls).toEqual(['play', 'pause']);
+  });
+
+  it('a stop mid-start (the stop-on-step behavior on a step shown): idle at the start', async () => {
+    const media = fakeMedia({ deferred: true });
+    const { players } = media;
+    const { p, run } = await starting(media, async (q) => {
+      for (const title of ['one', 'two']) await q.commands.run('snapshot.add', { title });
+      await q.behaviors.setEnabled('audio.behavior.stop-on-step', true);
+    });
+    await p.api.snapshot.apply({ key: 'one' });
+    // the behavior's `audio.stop` runs beside the step
+    await until(p, 'idle');
+    players[0].started();
+    await run;
+    expect(snapshot(p)).toMatchObject({ state: 'idle', time: 0, src: `fixture:${Mp3}` });
+    expect(players[0].calls).toEqual(['play', 'pause', 'seek 0']);
+  });
+
+  it('resuming from paused: a pause before the start resolves keeps it paused', async () => {
+    const media = fakeMedia({ deferred: true });
+    const { players } = media;
+    const { p, run } = await starting(media);
+    players[0].started();
+    await run;
+    await p.api.audio.pause();
+    const resume = p.api.audio.toggle({});
+    await media.played(2);
+    expect(snapshot(p).state).toBe('loading');
+    await p.api.audio.pause();
+    players[0].started();
+    await resume;
+    expect(snapshot(p).state).toBe('paused');
+  });
+});
+
 describe('audio headless', () => {
   it('no media port: every `audio.*` is unsupported, the model untouched', async () => {
     const p = await make();
@@ -309,6 +403,16 @@ describe('audio.behavior.stop-on-step', () => {
     const { p } = await story();
     expect(p.behaviors.enabled('audio.behavior.stop-on-step')).toBe(false);
     await p.api.snapshot.apply({ key: 'two' });
+    await p.settle({ frames: false });
+    expect(snapshot(p).state).toBe('playing');
+  });
+
+  it('on: an edit of the story while it plays (a step added, retaken, moved) stops nothing', async () => {
+    const { p } = await story();
+    await p.behaviors.setEnabled('audio.behavior.stop-on-step', true);
+    await p.commands.run('snapshot.add', { title: 'three' });
+    await p.commands.run('snapshot.retake', { key: 'three' });
+    await p.commands.run('snapshot.move', { key: 'three', to: 0 });
     await p.settle({ frames: false });
     expect(snapshot(p).state).toBe('playing');
   });

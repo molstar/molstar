@@ -33,10 +33,24 @@ describe('the snapshot occurrence', () => {
     ]);
   });
 
-  it("a step the engine shows on its own: once, when its list's current moves", async () => {
+  it('a step the engine shows on its own path: once each, the same step again too', async () => {
     heard.length = 0;
     await p.host.engine.managers.snapshot.applyKey('one');
+    await p.host.engine.managers.snapshot.applyKey('one');
     await p.settle({ frames: false });
-    expect(heard).toEqual([{ kind: 'applied', key: 'one' }]);
+    expect(heard).toEqual([
+      { kind: 'applied', key: 'one' },
+      { kind: 'applied', key: 'one' },
+    ]);
+  });
+
+  it('an edit of the list shows nothing: add, retake, move, rename are no step applied', async () => {
+    heard.length = 0;
+    await p.commands.run('snapshot.add', { title: 'three' });
+    await p.commands.run('snapshot.retake', { key: 'three' });
+    await p.commands.run('snapshot.move', { key: 'three', to: 0 });
+    await p.commands.run('snapshot.rename', { key: 'three', title: 'Three' });
+    await p.settle({ frames: false });
+    expect(heard).toEqual([]);
   });
 });

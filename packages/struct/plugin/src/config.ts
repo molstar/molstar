@@ -19,7 +19,6 @@ import { type CanvasConfig, DefaultCanvasConfig } from './features/canvas/config
 import { type DataConfig, DataConfigDefaults } from './load/config.js';
 import { type InteractionConfig, InteractionConfigDefaults } from './events/config.js';
 import { type VolumeConfig, VolumeConfigDefaults } from './features/volume/config.js';
-import { type MarkdownConfig, MarkdownConfigDefaults } from './features/audio/config.js';
 import { type ParticlesConfig, ParticlesConfigDefaults } from './features/particles/config.js';
 import { type SequenceConfig, SequenceConfigDefaults } from './features/sequence/config.js';
 import { type ClippingConfig, ClippingConfigDefaults } from './features/clipping/config.js';
@@ -78,6 +77,11 @@ export interface CoreConfig {
     /** 8: a chain of behaviors' runs stops this deep from one occurrence (EC-387). */
     maxDepth: number;
   };
+  /** The descriptions' items (plugin › Markdown), whichever feature reads them. */
+  markdown: {
+    /** 32 MB: the largest audio a description's link plays, read whole through the policy (plugin › Models › Audio). */
+    maxAudioBytes: number;
+  };
   reporting: {
     tasks: {
       /** 500. */
@@ -113,7 +117,6 @@ export type StructPluginConfig = CoreConfig &
   InteractionConfig &
   VolumeConfig &
   ParticlesConfig &
-  MarkdownConfig &
   SequenceConfig &
   ClippingConfig &
   SuperpositionConfig;
@@ -130,6 +133,7 @@ export function CoreConfigDefaults(): CoreConfig {
     preview: { maxAtoms: 500_000 },
     commands: { checkEffects: !isProductionMode },
     behaviors: { maxDepth: 8 },
+    markdown: { maxAudioBytes: 32 * 1024 * 1024 },
     reporting: {
       tasks: { showAfterMs: 500 },
       log: { max: 1000, debug: false, mergeRepeats: 'per-run' },
@@ -158,7 +162,6 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     data: { ...data.data, ...volume.data },
     volume: volume.volume,
     ...ParticlesConfigDefaults(),
-    ...MarkdownConfigDefaults(),
     ...SequenceConfigDefaults(),
     ...ClippingConfigDefaults(),
     ...SuperpositionConfigDefaults(),

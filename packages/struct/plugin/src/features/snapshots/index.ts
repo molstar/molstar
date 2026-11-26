@@ -332,9 +332,9 @@ export function followEngineList(ctx: StructFeatureContext, model: SnapshotsMode
   return () => sub.unsubscribe();
 }
 
-/** The engine's list's current step moved (a step it showed on its own): said applied (`noticeApplied`). */
-export function followEngineCurrent(ctx: StructFeatureContext, model: SnapshotsModel): () => void {
-  const sub = ctx.engineSnapshots.subscribe(() => model.noticeApplied());
+/** A step the engine showed on its own path (its keys, a loaded story's first): said applied (`engineApplied`). */
+export function followEngineApplied(ctx: StructFeatureContext, model: SnapshotsModel): () => void {
+  const sub = ctx.engineSnapshotApplied.subscribe((s) => model.engineApplied(s));
   return () => sub.unsubscribe();
 }
 
@@ -369,7 +369,7 @@ export const Snapshots: StructFeature = {
     const model = Models.get(ctx.config)!;
     const off = followEngineList(ctx, model);
     const offAdopt = adoptEngineTransitions(ctx, model);
-    const offCurrent = followEngineCurrent(ctx, model);
+    const offCurrent = followEngineApplied(ctx, model);
     const offSettle = ctx.settle.add(model.settleSource);
     return () => {
       off();

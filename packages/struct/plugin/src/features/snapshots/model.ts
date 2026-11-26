@@ -112,8 +112,6 @@ export class SnapshotsModel {
     },
   };
   #inFlight: Promise<unknown> | undefined;
-  /** The engine's current step as last said applied: a change of it outside `apply` is the engine's own. */
-  #appliedId: string | undefined;
 
   get #manager() {
     return this.engine.managers.snapshot;
@@ -131,21 +129,17 @@ export class SnapshotsModel {
     const steps = m.state.entries.toArray().map((e) => this.#stepOf(e));
     this.#steps.set(steps);
     this.#current.set(m.current?.key);
-    this.noticeApplied();
     this.#readTransition();
   }
 
   /**
-   * A step the engine showed on its own (its keys, a loaded story's first) said applied, once: its list's current moved
-   * outside `apply`. The reaction to `followEngineCurrent`, and part of every `sync`.
+   * A snapshot the engine applied: a step shown on its own path (its keys, a loaded story's first) when it is the current
+   * entry's own snapshot; `apply` applies a copy and says it itself; an edit of the list (an add, a move) applies
+   * nothing. The reaction to `followEngineApplied`.
    */
-  noticeApplied() {
-    const m = this.#manager;
-    const id = m.state.current;
-    if (id === this.#appliedId) return;
-    this.#appliedId = id;
-    const key = m.current?.key;
-    if (id !== undefined && key !== undefined) this.host.applied?.(key);
+  engineApplied(snapshot: PluginState.Snapshot) {
+    const e = this.#manager.current;
+    if (e?.key !== undefined && e.snapshot === snapshot) this.host.applied?.(e.key);
   }
 
   /** The current step's transition as the engine's list holds it: its length, loop and time. */
@@ -370,8 +364,6 @@ export class SnapshotsModel {
   async apply(key: string): Promise<LinkCommand[]> {
     const e = this.entry(key);
     this.#stopTransition();
-    // said applied here, once shown: the list's read in between does not say it again
-    this.#appliedId = e.snapshot.id;
     this.#manager.setCurrent(e.snapshot.id);
     const { onLoadMarkdownCommands, transition, ...rest } = e.snapshot;
     // an autoplaying transition plays on the clock (`transitionTick`), never on the engine's own timers

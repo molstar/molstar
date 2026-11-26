@@ -152,6 +152,13 @@ class PluginState extends PluginComponent {
 
   readonly snapshotParams = this.ev.behavior<PluginState.SnapshotParams>(PluginState.DefaultSnapshotParams);
 
+  /**
+   * Each snapshot `setSnapshot` applied, once its state is set and before its on-load commands: a story's step shown
+   * (the snapshot manager's current entry's own snapshot), an undo, a session. A host tells a step shown from an edit of
+   * the list by it: the list's edits set `current` without applying.
+   */
+  readonly snapshotApplied = this.ev<PluginState.Snapshot>();
+
   setSnapshotParams = (params?: PluginState.SnapshotParams) => {
     this.snapshotParams.next({ ...PluginState.DefaultSnapshotParams, ...params });
   };
@@ -321,6 +328,8 @@ class PluginState extends PluginComponent {
         trajectory: snapshot.camera.transitionStyle === 'animate' ? snapshot.camera.transitionTrajectory : undefined,
       });
     }
+
+    this.snapshotApplied.next(snapshot);
 
     if (
       typeof snapshot?.onLoadMarkdownCommands === 'object' &&

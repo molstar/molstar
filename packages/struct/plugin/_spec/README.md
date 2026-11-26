@@ -114,8 +114,10 @@ run the runner ran: id, args, origin, outcome, duration; a run refused before it
 (`committed` for a step a lane run or a group recorded, a gesture's coalesced runs once when the gesture ends; `undone`,
 `redone`), `loaded` (a load that made something: its origin, whether the scene was empty, whether it set the camera
 itself, what it made, skipped and its issues; plugin › Loading), and `snapshot` (`applied`, its key: a step shown, once
-whichever path showed it: `snapshot.*`, playback, or the engine's own list moving its current step; emitted before the
-step's on-load commands run; plugin › Session › Snapshots). An event object is made only when something hears it.
+whichever path showed it: `snapshot.*`, playback, or the engine applying its list's current entry's own snapshot (its
+keys, a loaded story's first: the bridge's `snapshotApplied`); an edit of the list (an add, a retake, a move) shows
+nothing and is none; emitted before the step's on-load commands run; plugin › Session › Snapshots). An event object is
+made only when something hears it.
 
 - **A feature's occurrence** (`StructFeatureContext.events.emit`, after `wants`): one emitted in a group's run is held
   with the group's; one emitted in any other lane run goes out once that run's step is recorded, heard through its
@@ -331,16 +333,20 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
 - **The media port plays bytes** (`options.media`: `open(source) → { play, pause, seek?, onState, dispose }`, source
   `{ name, bytes, type? }`). The plugin reads them: `src` resolved like an image (the engine's URI resolvers: an `.mvsx`
   entry as a data URI, held already), else read through the policy as origin `file` (the security part's manager,
-  `forScope`), both within `config.markdown.maxAudioBytes` (32 MB; `struct.security.bound-exceeded`). Why: the policy
-  and its bounds judge audio as any file's read; the port imports the DOM, the plugin never does. The engine's audio
-  element is not used.
+  `forScope`), both within `config.markdown.maxAudioBytes` (32 MB, the core config's `markdown` area: the descriptions'
+  items; `struct.security.bound-exceeded`). Why: the policy and its bounds judge audio as any file's read; the port
+  imports the DOM, the plugin never does. The engine's audio element is not used.
+- **A resolver's output is trusted**, not judged by the policy: resolvers are the composition's (the MolViewSpec
+  archive's, an extension's), never a file's; a malformed data URI fails `struct.audio.failed`.
 - **No port, no audio**: every `audio.*` is blocked, `struct.audio.unsupported` (headless, EC-366). A refused or failing
   read fails the run with its code (the policy's issue reported) and leaves `failed`; a player that will not play (a
   browser's autoplay rule) fails `struct.audio.failed`, and an error the player reports later sets `failed`.
-- **The states**: `play` reads (`loading`) then plays; the same `src` resumes, or is `Already playing`. `pause` while
-  loading opens it paused; `stop` pauses and seeks to the start (`idle`, `src` kept), while loading drops the read; the
-  end reached is `idle` at the start; `close` disposes the player and clears `src`. `toggle` with another `src` plays
-  it, else pauses what plays or loads and plays what is open; with nothing open it fails `struct.audio.no-source`.
+- **The states**: `play` reads (`loading`), then starts the port's player (`loading` until its `play()` resolves), then
+  plays; the same `src` resumes the same way, or is `Already playing`. What was asked while it starts wins: a pause
+  leaves it `paused`, a stop `idle` at the start, a close or another source drops it. `pause` while loading opens it
+  paused; `stop` pauses and seeks to the start (`idle`, `src` kept), while loading drops the read; the end reached is
+  `idle` at the start; `close` disposes the player and clears `src`. `toggle` with another `src` plays it, else pauses
+  what plays or loads and plays what is open; with nothing open it fails `struct.audio.no-source`.
 - The player is a lazy chunk (`features/audio/player.ts`), loaded at the first run.
 
 ## Commands
