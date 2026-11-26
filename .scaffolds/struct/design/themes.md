@@ -71,7 +71,7 @@ sample of its residues in sequence order, or of its chains for categorical theme
 
 - **Computed headless**: the theme's color function run over the sample in the plugin (no GPU, no canvas), so a preview
   exists in Node and in a test. The plugin gives colors; the view paints the tiles it shows (the command menu's Color
-  group paints only its visible rows, `Mocks/Commands`).
+  group paints only its visible rows, `Viewer/Command menu` (the mock retired)).
 - **Cached per structure** by its version (its data cell's version), the theme's name, its params' hash and the palette:
   a change to any of them invalidates; `config.themes.preview.cacheSize` entries kept, least recent dropped.
 - **Bounded**: at most `config.themes.preview.maxElements` sampled; painted in idle time within `config.themes.preview.budgetMs` per
@@ -217,7 +217,7 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 └───────────────────────────────────────┘
 ```
 
-**Mock**: `Mocks/Commands` (the Color group with painted tiles, "Applies to some" marked), `Viewer/Scene` (the mock retired) (the inspector's
+**Mock**: `Viewer/Command menu` (the mock retired) (the Color group with painted tiles, "Applies to some" marked), `Viewer/Scene` (the mock retired) (the inspector's
 theme select and the Uniform swatch's picker), `Mocks/Selection` (Color on the selection, the layers list),
 `Extensions/Model Archive` (a theme that applies to some structures). **Precedent**: design tools' document palettes
 and swatches.

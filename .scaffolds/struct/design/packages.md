@@ -83,7 +83,7 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 
 | Addition | Who needs it | Decision |
 |---|---|---|
-| `CommandManager.run(id, args, options: CommandRunOptions)` (`signal`, `dryRun`), concurrency by effect (`view`, `transient`, `read` beside a commit; commits queue) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); `Mocks/Commands`, `Export`, `Home` | built in slice-0 (UI-NOW, `5f5d2a01c`); `dryRun` serves the export card's check |
+| `CommandManager.run(id, args, options: CommandRunOptions)` (`signal`, `dryRun`), concurrency by effect (`view`, `transient`, `read` beside a commit; commits queue) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); `Viewer/Command menu` (the mock retired), `Export`, `Home` | built in slice-0 (UI-NOW, `5f5d2a01c`); `dryRun` serves the export card's check |
 | `CommandManager.group(label, fn({ signal, run }), hooks?, options?)`: runs through its bound `run` pass its lane inline; a group given a running lane run's signal joins it; the checkpoint as hooks (`begin`, `commit`, `rollback`); one outcome; any other nested lane run refused (`blocked`) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); presets and loaders that compose commands | slice-1, its first lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated (its "until a design says…" line replaced) |
 | `CommandResult.changed`; `CommandRunOptions` `origin`, `gesture`, `onProgress`, passed to a command as `run`'s fourth argument | commands.md (Results and errors, Running from a host), security.md (`safe`), reporting.md (progress) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
 | `when` and `check` may return `{ message, code, data? }`, carried as the outcome's `detail` on `blocked` and `invalid` | commands.md (Results and errors: `struct.command.needs-missing`, `struct.target.ambiguous`, `struct.command.confirm-required`) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
@@ -96,7 +96,7 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Viewer/Home` (the mock retired) | built in slice-0 (UI-NOW, `5f5d2a01c`) |
 | params form: disabled, a whole form or a field, with its reason | `Mocks/StateTree`, `Export` | slice-2 (FORMS) |
 | params form: paging past two levels | EC-251; `Viewer/Scene` (the mock retired) | slice-2 (FORMS) |
-| params form: a select's choices with their own `when` (applies to some, absent for none) | themes; `Mocks/Commands`, `Scene` | slice-2 (FORMS) |
+| params form: a select's choices with their own `when` (applies to some, absent for none) | themes; `Viewer/Command menu` (the mock retired), `Scene` | slice-2 (FORMS) |
 | `components/tree` (folds as one block, one chevron, 12 px a level, keys, virtual) | views; the scene panel, the state tree | built; reorder stays `reorderRows` |
 | `ViewRow` `size`, `content`, `plain`, actions on hover, `rowState`, row states | visual-language B6 | built |
 | `ColorTile`, a Uniform swatch opening the picker | `Mocks/Volume`, `Selection` | built |
@@ -117,10 +117,10 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | shell: a floating window's corner placement, kept per pane | `Viewer/Viewer` (the mock retired), `StagePane` | slice-2 (SHELL) |
 | stage: bottom-row slots shared by the selection and trajectory bars | `Viewer/Viewer` (the mock retired) | slice-2 (SHELL) |
 | command menu: a row's thumbnail and description | presets, views; `Mocks/Presets` | slice-2 (MENU) |
-| command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Mocks/Commands` | slice-2 (MENU) |
+| command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Viewer/Command menu` (the mock retired) | slice-2 (MENU) |
 | command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | slice-2 (MENU) |
 | context menu: a title row; per-item picture and description | ux-principles (atom menu); `Mocks/Selection`, `Scene` | slice-2 (SELECTION) |
-| `Choices` columns by width | `Mocks/Commands` | slice-2 (MENU) |
+| `Choices` columns by width | `Viewer/Command menu` (the mock retired) | slice-2 (MENU) |
 | `ActionFooter`: a disabled reason, a tooltip, no apply action | `Mocks/Selection`, `Home`, `Settings` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
 | `SettingsView` meta and footer slots | `Mocks/Settings` | slice-2 (SETTINGS) |
 | Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Mocks/Snapshots` | slice-2 (SNAPSHOTS) |

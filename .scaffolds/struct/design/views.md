@@ -744,7 +744,7 @@ as typed, it fails with a hint naming them. Binds `plugin.commands`. Rules for f
 ```
 
 **Defaults**: nothing loaded: structure commands listed greyed "Nothing is loaded." (EC-6); a failed run keeps the
-sentence with the error (EC-8). Narrow: full width, the form below. **Mock**: `Mocks/Commands` (a flat sentence, its own
+sentence with the error (EC-8). Narrow: full width, the form below. **Mock**: `Viewer/Command menu` (the mock retired) (a flat sentence, its own
 form, non-flat params, a blocked command, a failed run, a prefix).
 
 ### Help (optional)
