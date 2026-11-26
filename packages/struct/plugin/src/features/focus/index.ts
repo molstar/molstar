@@ -131,9 +131,13 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     ) {
       return Unchanged('Already focused');
     }
+    // a refocus of what is focused with other options (its radius, its drawing) leaves the camera where the person put
+    // it, unless it turns framing on (plugin › Focus)
+    const same = !!now && now.structure === structure && targets.key(now.target) === targets.key(stored);
+    const frame = options.frame && (!same || !now!.options.frame);
     model().set({ target: stored, options, structure, version: loci.structure }, (t) => targets.key(t));
     engine.managers.structure.focus.setFromLoci(loci);
-    if (options.frame && engine.canvas3d) engine.managers.camera.focusLoci(loci);
+    if (frame && engine.canvas3d) engine.managers.camera.focusLoci(loci);
     const more = hits.length > 1 ? ` (the first of ${hits.length} structures)` : '';
     return { changed: true, message: `Focused${more}` };
   };
