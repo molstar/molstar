@@ -103,4 +103,14 @@ describe('changes', () => {
     form.useDefault('opacity');
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('writes nothing and reports nothing for a path into a mapped case that is not the current one', () => {
+    const onChange = vi.fn();
+    const form = new ParamsFormModel(params, undefined, { onChange });
+    const before = form.values.value;
+    form.setAt('type:spacefill/scale', 3);
+    form.useDefault('type:spacefill/scale');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(form.values.value).toBe(before);
+  });
 });

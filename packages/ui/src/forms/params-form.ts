@@ -154,6 +154,8 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     const param = paramAt(this.params, steps);
     if (!param || PD.isParamEqual(param, valueAt(current, steps), value)) return;
     const next = withValueAt(current, steps, value);
+    // A path into a case that is not the current one leads nowhere: nothing is written, nothing reported.
+    if (next === current) return;
     this.#values.set(next);
     this.options.onChange?.(next, steps[0].name as keyof P & string);
   }
