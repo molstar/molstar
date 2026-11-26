@@ -127,6 +127,11 @@ export class NodeInspector {
   /** The current type and color theme, and their lists (the type strip's, the swatches'). */
   readonly type: ReadonlyState<string | undefined>;
   readonly theme: ReadonlyState<string | undefined>;
+  /**
+   * The uniform theme's color (`0xRRGGBB`): the Uniform tile's paint and its picker's value; the node's while the theme
+   * is uniform, else the theme's default.
+   */
+  readonly uniform: ReadonlyState<number>;
   readonly types: readonly { value: string; label: string }[];
   readonly swatches = new State<readonly SwatchOption<string>[]>([]);
   readonly #inspection: State<Inspection>;
@@ -161,6 +166,14 @@ export class NodeInspector {
     const values = derive(this.#inspection, (i) => i.params as Values | undefined);
     this.type = derive(values, (v) => (v?.type as Mapped | undefined)?.name);
     this.theme = derive(values, (v) => (v?.colorTheme as Mapped | undefined)?.name);
+    const colorDef = definition?.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
+    const uniformDef = colorDef?.type === 'mapped' ? colorDef.map('uniform') : undefined;
+    const fallback = uniformDef?.type === 'group' ? (uniformDef.params.value?.defaultValue as number) : undefined;
+    this.uniform = derive(values, (v) => {
+      const theme = v?.colorTheme as Mapped | undefined;
+      const own = theme?.name === 'uniform' ? (theme.params as Values | undefined)?.value : undefined;
+      return typeof own === 'number' ? own : (fallback ?? 0xcccccc);
+    });
     const typeDef = definition?.type as PD.Mapped<PD.NamedParams> | undefined;
     const common = host.commonTypes ?? CommonTypes;
     this.types =
@@ -297,6 +310,15 @@ export class NodeInspector {
   /** A color theme from the swatches. */
   setTheme(theme: string) {
     if (theme !== this.theme.value) this.#run('colorTheme.name', theme);
+  }
+
+  /**
+   * The Uniform tile's picker: the color, through the node's update (a drag in the picker one gesture, one undo step;
+   * a pick or an entered value one step). Uniform is picked first (the tile's first press), so its value is set.
+   */
+  setUniform(color: number) {
+    if (this.theme.value === 'uniform') this.#run('colorTheme.params.value', color);
+    else this.#run('colorTheme', { name: 'uniform', params: { value: color } });
   }
 
   /** The eye in the header: a node's, an entity's or chain's (`contents.set-visibility`). */

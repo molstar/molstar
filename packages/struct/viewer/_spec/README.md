@@ -222,8 +222,10 @@ defaults (the manager's `mergeArgs`), and `look.set` changes only the keys it is
   Rename's field) stays while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never a sticky row of Scene's.
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
   ball & stick, spacefill, molecular and gaussian surface) under "Type <current>"; the swatches (the common themes that
-  apply to the structure, `themes.appliesNow`, painted from `themes.preview`; uniform a dot) under "Color <current>";
-  opacity (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A theme runs
+  apply to the structure, `themes.appliesNow`, painted from `themes.preview`; Uniform a dot on its own color,
+  `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its picker, ui's
+  `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color <current>"; opacity
+  (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A theme runs
   `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
   `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
   carries over: the params both types have (opacity, quality, …; EC-249). Its message is a sentence in the person's

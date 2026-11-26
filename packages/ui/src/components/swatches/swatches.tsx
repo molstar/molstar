@@ -50,8 +50,9 @@ export interface SwatchesProps<T> {
   'aria-label'?: string;
   /**
    * The color of the `dot` option (a single color the person sets: Uniform), adjusted in place: its tile is painted
-   * with it, and a press on it (a click, Enter or Space; picked already or not) picks the option and opens `ColorPicker`
-   * in a `Popover` from the tile, over the panel's column; Escape closes it and the focus goes back to the tile.
+   * with it; the first press on it picks the option, a press on it picked (a click, Enter or Space) opens
+   * `ColorPicker` in a `Popover` from the tile, over the panel's column; Escape closes it and the focus goes back to
+   * the tile. Why: picking Uniform is a choice of theme like any tile's; its color is the next step (the author's).
    */
   color?: SwatchColor;
   class?: string;
@@ -82,8 +83,8 @@ export function swatchPaint(o: Pick<SwatchOption<unknown>, 'colors' | 'dot'>): s
  * unit above and below, so it is a header high (32) and a ring never touches the rows around it. With `label`, a
  * caption over it names the picked value in words. A single-select WAI-ARIA radio group (`radioGroup`: one tab stop,
  * the arrows, Home and End move and pick); each tile's name is its tooltip. Use it for the common choices of a longer
- * list (a select in the form keeps every choice). With `color`, the `dot` option's tile opens its color picker
- * (`aria-haspopup="dialog"`), so a single color is set where it is picked (styles §6).
+ * list (a select in the form keeps every choice). With `color`, the `dot` option's tile, picked, opens its color
+ * picker on a press (`aria-haspopup="dialog"`), so a single color is set where it is picked (styles §6).
  */
 export function Swatches<T>(props: SwatchesProps<T>) {
   const { options } = props;
@@ -129,8 +130,10 @@ export function Swatches<T>(props: SwatchesProps<T>) {
             : { background: swatchPaint(o) }
         }
         onClick={() => {
+          // the dot tile: the first press picks it; a press on it picked opens its picker (or closes it)
+          const picked = Object.is(value.value, o.value);
           pick(i);
-          if (sets && !o.disabled) picking.set(picking.value === i ? undefined : i);
+          if (sets && !o.disabled && picked) picking.set(picking.value === i ? undefined : i);
         }}
       />
     ) as HTMLButtonElement;

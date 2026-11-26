@@ -149,6 +149,33 @@ describe('Scene', () => {
     expect(header.textContent).not.toContain('Opacity');
   });
 
+  it('the Uniform tile: painted with its color; the first press picks Uniform, the second opens its picker; a pick is one step', async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const uniform = () => inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!;
+    const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+    await click(uniform());
+    expect(ran.at(-1)).toMatchObject({
+      id: 'representation.update',
+      args: { path: 'colorTheme.name', value: 'uniform' },
+    });
+    expect(dialog()).toBeNull();
+    // the theme's own value (204, 204, 204), never an empty tile
+    expect(uniform().getAttribute('style')).toMatch(/#cccccc/);
+    const steps = plugin.models.history.steps.value.length;
+    await click(uniform());
+    expect(uniform().getAttribute('aria-expanded')).toBe('true');
+    expect(dialog()?.getAttribute('aria-label')).toBe('Uniform');
+    await click(dialog()!.querySelector<HTMLButtonElement>('[aria-label="229, 72, 77"]')!);
+    expect(ran.at(-1)).toMatchObject({
+      id: 'representation.update',
+      args: { path: 'colorTheme.params.value', value: 0xe5484d },
+    });
+    expect(plugin.models.history.steps.value).toHaveLength(steps + 1);
+    expect(uniform().getAttribute('style')).toMatch(/#e5484d/);
+  });
+
   it('F-REPR-1, EC-38: a type from the strip runs representation.update at type.name, in place', async () => {
     await open();
     const repr = nodeOf('representation');

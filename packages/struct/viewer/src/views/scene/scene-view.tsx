@@ -439,6 +439,8 @@ function NodeView(props: {
                 options={options}
                 value={i.theme}
                 onChange={(t) => i.setTheme(t)}
+                // the Uniform tile painted with its color; picked, a press opens its picker (ui's Swatches `color`)
+                color={{ value: i.uniform, onChange: (c) => i.setUniform(c) }}
               />
             </div>
           ) : (
