@@ -39,8 +39,15 @@ import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { compileTarget, componentTarget } from '../component/index.js';
-import { type ComponentType, componentKey, lociOf, type Target, type TargetInput } from '../component/target.js';
-import { readColor, structuresOf, targetOf } from './targets.js';
+import {
+  type ComponentType,
+  componentKey,
+  lociOf,
+  type Target,
+  type TargetInput,
+  toExpression,
+} from '../component/target.js';
+import { readColor, structuresOf } from './targets.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 
 declare module '../../commands/table.js' {
@@ -294,7 +301,14 @@ function layerTarget(
   scope?: Ref,
 ): { structures: readonly Ref[]; target: Target; scope?: Ref } {
   const scene = ctx.models.scene;
-  const target = targetOf(input);
+  // the live parts read now (the selection's sentence, "Color [selection] [red]"): a layer keeps what they were, and
+  // what only the target reader compiles (an address, the selection's) as its expression, as a hide's layer
+  const read = ctx.targets.readInput(input);
+  let target = ctx.targets.snapshot(read);
+  if (target !== read && !('bundle' in target.select)) {
+    const type = compileTarget(ctx.engine, target.select, (a) => ctx.targets.compile(a));
+    target = { ...target, select: { expression: toExpression(type) } };
+  }
   if ('bundle' in target.select) {
     throw codedError('struct.layer.bad-target', 'A layer holds a query, never atoms: write an element-level query');
   }

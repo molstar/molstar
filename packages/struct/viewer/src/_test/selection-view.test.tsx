@@ -1,0 +1,234 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Selection's views over a real plugin and the real shell (viewer › Selection): the panel's summary, hint and sections
+// (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2), the selection bar and Restore (F-SEL-10), the tool's hint and the
+// Measure button (F-MEAS-4), the atom and canvas menus (A5); each entry through its command.
+
+import { flush } from '@molstar/ui/dom';
+import type { StructPlugin, Target } from '@molstar/struct-plugin';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  await load1cbs(plugin);
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+
+type Mounted = Awaited<ReturnType<typeof mountViewer>>;
+let m: Mounted | undefined;
+let ran: { id: string; args: unknown }[] = [];
+let stop: (() => void) | undefined;
+afterEach(async () => {
+  stop?.();
+  await m?.close();
+  m = undefined;
+  ran = [];
+  await plugin.api.tool.clear();
+  await plugin.api.selection.clear();
+  await plugin.api.selection.setMode({ mode: 'interact' });
+  await plugin.settle();
+});
+
+const settle = async () => {
+  await plugin.settle();
+  await microtasks(8);
+};
+
+async function open(options?: Parameters<typeof mountViewer>[2]) {
+  m = await mountViewer(plugin, undefined, options);
+  const sub = plugin.events.command.subscribe((e) => ran.push({ id: e.id, args: e.args }));
+  stop = () => sub.unsubscribe();
+  await m.viewer.run('view.open', { view: 'selection' });
+  await settle();
+  return m;
+}
+
+const panel = () => m!.el.querySelector('[data-msui-view="core.tab.selection"]') as HTMLElement;
+const section = (id: string) => panel().querySelector(`[data-section="${id}"]`) as HTMLElement;
+const buttons = (root: Element) => [...root.querySelectorAll<HTMLButtonElement>('button')];
+const button = (root: Element, text: string) =>
+  buttons(root).find(
+    (b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text || b.dataset.tip === text,
+  )!;
+const bar = () => m!.el.querySelector('[data-selection-bar]') as HTMLElement | null;
+const menuRows = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')];
+const closeMenus = () =>
+  document
+    .querySelector('[role="menu"]')
+    ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+describe('the Selection panel (F-SEL-11)', () => {
+  it('empty in Interact: the hint, Select on the canvas switches the mode and the hint', async () => {
+    await open();
+    expect(panel().textContent).toContain('Clicks on the canvas focus now');
+    button(panel(), 'Select on the canvas').click();
+    await settle();
+    expect(plugin.models.selection.mode.value).toBe('select');
+    expect(panel().textContent).toContain('Click atoms or residues, or type a target');
+  });
+
+  it('the sections in order; nothing selected, each Apply greyed with its reason (EC-70)', async () => {
+    await open();
+    const ids = [...panel().querySelectorAll<HTMLElement>('[data-section]')].map((s) => s.dataset.section);
+    expect(ids).toEqual(['color', 'show-as', 'component', 'measure', 'clipping', 'superpose', 'focus']);
+    const apply = button(section('color'), 'Apply');
+    expect(apply.getAttribute('aria-disabled')).toBe('true');
+    expect(apply.dataset.tip).toBe('Select something first');
+  });
+
+  it('F-REPR-5 selected: the summary, and Color applies `representation.color` on the selection, listed', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await open();
+    expect(panel().querySelector('[data-selection-summary]')?.textContent).toContain('8 residues');
+    button(section('color'), 'Apply').click();
+    await settle();
+    expect(ran.find((r) => r.id === 'representation.color')?.args).toMatchObject({ target: 'selection' });
+    expect(section('color').querySelectorAll('[data-layers] .msui-row').length).toBe(1);
+    await plugin.api.representation.clearLayers({});
+  });
+
+  it('F-MEAS-1 a section asked for opens (`view.show-section`); the others fold', async () => {
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
+    await settle();
+    const header = (id: string) => section(id).querySelector('[aria-expanded]') as HTMLElement;
+    expect(header('measure').getAttribute('aria-expanded')).toBe('true');
+    expect(header('color').getAttribute('aria-expanded')).toBe('false');
+    expect(section('measure').textContent).toContain('0 atoms picked');
+  });
+
+  it('the summary menu (…): its rows; Save as… opens the name row', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    await open();
+    button(panel().querySelector('[data-selection-summary]')!, 'More').click();
+    flush();
+    expect(menuRows().map((r) => r.textContent?.trim())).toEqual(
+      expect.arrayContaining(['Previous selection', 'Named selections', 'Save as…', 'Invert', 'Around']),
+    );
+    menuRows()
+      .find((r) => r.textContent?.includes('Save as'))!
+      .click();
+    await settle();
+    expect(button(panel(), 'Save')).toBeDefined();
+  });
+});
+
+describe('the selection bar (F-SEL-10)', () => {
+  it('shown while something is selected: its actions run their commands; Clear leaves Restore', async () => {
+    await open();
+    expect(bar()).toBeNull();
+    await plugin.api.selection.set({ target: 'ligand' });
+    await settle();
+    expect(bar()).not.toBeNull();
+    button(bar()!, 'Hide').click();
+    await settle();
+    expect(ran.some((r) => r.id === 'representation.hide')).toBe(true);
+    button(bar()!, 'Color').click();
+    await settle();
+    expect(ran.at(-1)).toMatchObject({ id: 'view.show-section', args: { section: 'color' } });
+    button(bar()!, 'Clear the selection').click();
+    await settle();
+    expect(bar()?.textContent).toContain('Selection cleared · Restore');
+    button(bar()!, 'Restore the selection').click();
+    await settle();
+    expect(plugin.models.selection.summary.value.count.atoms).toBeGreaterThan(0);
+    await plugin.api.representation.show({ target: 'ligand' });
+  });
+
+  it('Restore goes after `restoreMs`', async () => {
+    const timers: (() => void)[] = [];
+    const model = new SelectionBarModel({
+      plugin,
+      run: (id, args) => (plugin.commands as never as { run: (i: string, a?: object) => never }).run(id, args),
+      restoreMs: 10,
+      timers: { setTimeout: (fn) => timers.push(fn), clearTimeout() {} },
+    });
+    await plugin.api.selection.set({ target: 'ligand' });
+    await plugin.api.selection.clear();
+    expect(model.state.value).toEqual({ kind: 'restore' });
+    timers.shift()?.();
+    expect(model.state.value).toBeUndefined();
+    model.dispose();
+  });
+});
+
+describe('the measure tool on the stage (F-MEAS-4)', () => {
+  it('the toolbar’s Measure turns the tool on (pressed), its hint shows with the picks; a press on it ends it', async () => {
+    await open();
+    await m!.viewer.run('tool.set', { tool: 'measure' });
+    await settle();
+    const hint = m!.el.querySelector('[data-tool-hint]') as HTMLElement;
+    expect(hint.textContent).toContain('Click two atoms for a distance · Escape to end');
+    await plugin.api.tool.pick({ target: 'A:1.CA' });
+    await settle();
+    expect(hint.textContent).toContain('1 of 2 picked');
+    button(hint, 'End the tool (Escape)').click();
+    await settle();
+    expect(plugin.models.tool.value).toBeUndefined();
+    expect(m!.el.querySelector('[data-tool-hint]')).toBeNull();
+  });
+});
+
+describe('the atom and canvas menus (A5)', () => {
+  const model = () =>
+    new SelectionBarModel({
+      plugin,
+      run: (id, args) => (plugin.commands as never as { run: (i: string, a?: object) => never }).run(id, args),
+    });
+  const target: Target = { select: { address: 'A:12' } } as Target;
+
+  it('the atom menu: its rows in the matrix’s order, each its command; Color… a picture per color', async () => {
+    const b = model();
+    const items = b.atomMenu(target, { atom: { select: { address: 'A:12.CA' } } as Target, copy: () => {} });
+    expect(items.map((i) => i.label)).toEqual([
+      'Select',
+      'Add to selection',
+      'Focus',
+      'Show surroundings',
+      'Color…',
+      'Show as…',
+      'Measure from here',
+      'Make a component',
+      'Copy address',
+    ]);
+    expect(items[4].items?.[0].picture).toEqual({ color: '#e15759' });
+    items[0].run();
+    await settle();
+    expect(plugin.models.selection.summary.value.label).toMatch(/^1 residue \(\d+ atoms\)$/);
+    items[6].run();
+    await settle();
+    expect(plugin.models.tool.value?.id).toBe('measure');
+    expect(plugin.models.measureTool.value?.picks).toHaveLength(1);
+    b.dispose();
+  });
+
+  it('the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Screenshot', async () => {
+    // the viewer's `view.open` takes Screenshot to the export card
+    await open();
+    const b = model();
+    const items = b.canvasMenu();
+    expect(items.map((i) => i.label)).toEqual(['Reset camera', 'Back', 'Select all', 'Clear selection', 'Screenshot']);
+    expect(items[3].disabled).toBe('Nothing is selected');
+    b.dispose();
+  });
+
+  it('a right-click on the canvas with no view opens the canvas menu', async () => {
+    await open();
+    const canvas = m!.el.querySelector('[data-struct-canvas]') as HTMLElement;
+    canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    await settle();
+    expect(menuRows().map((r) => r.textContent?.trim())).toContain('Reset camera');
+    closeMenus();
+  });
+});

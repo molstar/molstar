@@ -18,6 +18,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import type { PlaybackOptions } from './playback.js';
 import { DefaultMenuForms } from './views/menu/forms.js';
 import type { StructViewerMenuSpec } from './views/menu/menu-model.js';
+import type { SelectionPanelOptions } from './views/selection/selection-model.js';
 import type { StructViewer } from './viewer.js';
 import { DefaultParts } from './views.js';
 
@@ -147,6 +148,11 @@ export interface StructViewerSpec {
   readonly playback?: PlaybackOptions;
   /** The command menu (viewer › Command menu): the group minimum, the placement, where commands live, own forms. */
   readonly menu?: StructViewerMenuSpec;
+  /** The Selection panel and bar (viewer › Selection): names in the summary, one section open, Restore's time. */
+  readonly selection?: SelectionPanelOptions & {
+    /** How long "Selection cleared · Restore" stays (ms; `viewerSpec.restoreMs`, 8,000). */
+    readonly restoreMs?: number;
+  };
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
   readonly stagePane?: {
     readonly open?: 'panel' | 'floating';
@@ -180,6 +186,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     toolbar: ['...'],
     playback: { place: 'auto' },
     menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },
+    selection: { namedStructures: 3, oneOpen: true, restoreMs: 8000 },
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
   };
 }

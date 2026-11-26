@@ -1,0 +1,239 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The selection's chrome over the canvas, with no DOM (viewer › Selection › Bar, menus): the selection bar (the
+// summary as a menu, Color, Show as, Hide, Unfocus, Clear), "Selection cleared · Restore" in its place after a clear,
+// the tool's hint while a tool is on, the atom menu and the canvas menu. Every entry runs its command; the views draw.
+
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
+import type {} from '@molstar/struct-plugin/default';
+import { LayerColors, ShowTypes } from './selection-model.js';
+
+/** What the bar shows: the selection's actions, Restore after a clear, or nothing. */
+export type BarState = { readonly kind: 'bar'; readonly label: string } | { readonly kind: 'restore' } | undefined;
+
+export interface SelectionBarHost {
+  readonly plugin: StructPlugin;
+  run(id: string, args?: object): Promise<StructResult>;
+  /** How long Restore stays after a clear (ms; `viewerSpec.restoreMs`). */
+  readonly restoreMs?: number;
+  readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+}
+
+const SelectionView = 'core.tab.selection';
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+export class SelectionBarModel {
+  readonly #host: SelectionBarHost;
+  readonly #restore = new State(false);
+  readonly #off: (() => void)[] = [];
+  #timer: unknown;
+  readonly state: ReadonlyState<BarState>;
+  readonly focused: ReadonlyState<boolean>;
+  /** The tool's hint while one is on (plugin › Tools › Tool mode), with what the measure tool has picked. */
+  readonly toolHint: ReadonlyState<string | undefined>;
+
+  constructor(host: SelectionBarHost) {
+    this.#host = host;
+    const { plugin } = host;
+    const summary = plugin.models.selection.summary;
+    const timers = host.timers ?? {
+      setTimeout: (f, ms) => setTimeout(f, ms),
+      clearTimeout: (id) => clearTimeout(id as never),
+    };
+    let had = summary.value.count.atoms > 0;
+    const s = summary.subscribe((v) => {
+      const has = v.count.atoms > 0;
+      // a clear of a selection: Restore in the bar's place for a while (A5); a new selection ends it
+      if (had && !has && plugin.models.selection.previous.value.length) {
+        this.#restore.set(true);
+        if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
+        this.#timer = timers.setTimeout(() => {
+          this.#timer = undefined;
+          this.#restore.set(false);
+        }, host.restoreMs ?? 8000);
+      } else if (has) this.#restore.set(false);
+      had = has;
+    });
+    this.#off.push(
+      () => s.unsubscribe(),
+      () => {
+        if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
+      },
+    );
+    this.state = derive([summary, this.#restore], (v, restore) =>
+      v.count.atoms > 0 ? { kind: 'bar', label: v.label } : restore ? { kind: 'restore' } : undefined,
+    );
+    this.focused = derive(plugin.models.focus.current, (f) => f !== undefined);
+    const measuring = 'measureTool' in plugin.models ? plugin.models.measureTool : new State(undefined).asReadonly;
+    this.toolHint = derive([plugin.models.tool, measuring], (t, m) => {
+      if (!t) return undefined;
+      if (t.id !== 'measure' || !m?.picks.length) return t.hint;
+      return `${t.hint} · ${m.picks.length} of ${m.needs} picked`;
+    });
+  }
+
+  #run(id: string, args: object = {}) {
+    return this.#host.run(id, args);
+  }
+
+  /** Color: the Selection panel at its Color section (the one exception to the command-menu rule). */
+  color = () => this.#run('view.show-section', { view: SelectionView, section: 'color' });
+  /** Show as: the command menu on `representation.set`, the selection its target. */
+  showAs = () => this.#run('view.open-commands', { command: 'representation.set', values: { target: 'selection' } });
+  hide = () => this.#run('representation.hide', { target: 'selection' });
+  unfocus = () => this.#run('focus.clear');
+  clear = () => this.#run('selection.clear');
+  restore = () => this.#run('selection.previous');
+  endTool = () => this.#run('tool.clear');
+
+  /** The summary's menu on the bar: Focus, then rows that open their section in Selection, then More in Selection. */
+  menu(): ContextMenuItem[] {
+    const section = (id: string, label: string, s: string, icon: ContextMenuItem['icon']): ContextMenuItem => ({
+      id,
+      label,
+      icon,
+      run: () => void this.#run('view.show-section', { view: SelectionView, section: s }),
+    });
+    return [
+      { id: 'focus', label: 'Focus', icon: 'focus', run: () => void this.#run('focus.set', { target: 'selection' }) },
+      section('component', 'Make a component…', 'component', 'layers'),
+      section('measure', 'Measure…', 'measure', 'ruler'),
+      section('clip', 'Clip…', 'clipping', 'scissors'),
+      {
+        id: 'more',
+        label: 'More in Selection',
+        icon: 'mouse-pointer-click',
+        separated: true,
+        run: () => void this.#run('view.open', { view: SelectionView }),
+      },
+    ];
+  }
+
+  /**
+   * The atom menu (right-click on an atom or residue, a long press on touch; ux-principles' matrix): Select, Add to
+   * selection, Focus, Show surroundings, Color…, Show as…, Measure from here (its `atom`: the pick at the measure
+   * level), Make a component, Copy address.
+   */
+  atomMenu(target: Target, options: { atom?: Target; copy?: (text: string) => void } = {}): ContextMenuItem[] {
+    const { atom, copy } = options;
+    const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
+    const run = (id: string, args: object) => () => void this.#run(id, args);
+    const rows: (ContextMenuItem | false)[] = [
+      has('selection.set') && {
+        id: 'select',
+        label: 'Select',
+        icon: 'mouse-pointer-click',
+        run: run('selection.set', { target }),
+      },
+      has('selection.add') && {
+        id: 'add',
+        label: 'Add to selection',
+        icon: 'plus',
+        run: run('selection.add', { target }),
+      },
+      has('focus.set') && { id: 'focus', label: 'Focus', icon: 'focus', run: run('focus.set', { target }) },
+      has('focus.set') && {
+        id: 'surroundings',
+        label: 'Show surroundings',
+        icon: 'locate',
+        run: run('focus.set', { target, frame: false }),
+      },
+      has('representation.color') && {
+        id: 'color',
+        label: 'Color…',
+        icon: 'palette',
+        items: LayerColors.map(([color, label]) => ({
+          id: `c${color}`,
+          label,
+          picture: { color: hex(color) },
+          run: run('representation.color', { target, color }),
+        })),
+        run() {},
+      },
+      has('representation.set') && {
+        id: 'show-as',
+        label: 'Show as…',
+        icon: 'shapes',
+        items: ShowTypes.map(([type, label]) => ({
+          id: type,
+          label,
+          run: run('representation.set', { target, type }),
+        })),
+        run() {},
+      },
+      has('tool.set') &&
+        has('measurement.start') &&
+        atom !== undefined && {
+          id: 'measure',
+          label: 'Measure from here',
+          icon: 'ruler',
+          // the tool on, this its first pick (a distance by default; the tool's own kind once on)
+          run: () =>
+            void this.#run('tool.set', { tool: 'measure' }).then((r) => {
+              if (r.ok) void this.#run('tool.pick', { target: atom });
+            }),
+        },
+      has('component.add') && {
+        id: 'component',
+        label: 'Make a component',
+        icon: 'layers',
+        run: run('component.add', { target }),
+      },
+      {
+        id: 'copy',
+        label: 'Copy address',
+        icon: 'copy',
+        separated: true,
+        ...(copy ? {} : { disabled: 'No clipboard here' }),
+        run: () => copy?.(this.#host.plugin.targets.print(target) ?? ''),
+      },
+    ];
+    return rows.filter((r): r is ContextMenuItem => !!r);
+  }
+
+  /** The canvas menu (right-click on empty canvas): Reset camera, Back, Select all, Clear selection, Screenshot. */
+  canvasMenu(): ContextMenuItem[] {
+    const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
+    const empty = this.#host.plugin.models.selection.summary.value.count.atoms === 0;
+    const run =
+      (id: string, args: object = {}) =>
+      () =>
+        void this.#run(id, args);
+    const rows: (ContextMenuItem | false)[] = [
+      has('camera.reset') && { id: 'reset', label: 'Reset camera', icon: 'refresh-cw', run: run('camera.reset') },
+      has('camera.back') && { id: 'back', label: 'Back', icon: 'undo-2', run: run('camera.back') },
+      has('selection.all') && {
+        id: 'all',
+        label: 'Select all',
+        icon: 'scan',
+        separated: true,
+        run: run('selection.all'),
+      },
+      has('selection.clear') && {
+        id: 'clear',
+        label: 'Clear selection',
+        icon: 'x',
+        ...(empty ? { disabled: 'Nothing is selected' } : {}),
+        run: run('selection.clear'),
+      },
+      has('view.open') && {
+        id: 'screenshot',
+        label: 'Screenshot',
+        icon: 'image',
+        separated: true,
+        run: run('view.open', { view: 'core.card.export' }),
+      },
+    ];
+    return rows.filter((r): r is ContextMenuItem => !!r);
+  }
+
+  dispose(): void {
+    for (const off of this.#off.splice(0)) off();
+  }
+}

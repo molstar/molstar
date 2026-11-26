@@ -1,0 +1,438 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Selection as a rail tab (viewer › Selection): the summary on top (Focus, Clear, its menu), the empty hint by mode,
+// then the action sections in order, each with its form and one Apply on the selection, greyed with the reason; the
+// extensions' sections after. All state is `SelectionPanelModel`'s; this only draws it, and every action is a command.
+
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
+import { Button } from '@molstar/ui/components/button/button';
+import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
+import { Icon } from '@molstar/ui/components/icon/icon';
+import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { Segmented } from '@molstar/ui/components/segmented/segmented';
+import { Swatches } from '@molstar/ui/components/swatches/swatches';
+import { TextInput } from '@molstar/ui/components/text-input/text-input';
+import { type Child, domView, For, onCleanup, Show } from '@molstar/ui/dom';
+import { SectionList } from '@molstar/ui/shell/section-list';
+import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import type { StructResult } from '@molstar/struct-plugin';
+import type { StructViewContext } from '../../spec.js';
+import {
+  LayerColors,
+  LayerKinds,
+  MeasureKinds,
+  SectionTitles,
+  type SelectionPanelModel,
+  SelectionPanelModel as Model,
+  type SelectionSectionId,
+  ShowTypes,
+  SuperposeMethods,
+} from './selection-model.js';
+
+/** Selection's own place in the rail. */
+export const SelectionId = 'core.tab.selection';
+
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+/** The summary block: the count, a line per structure, Focus, Clear and the menu (…); empty, the hint by mode. */
+function Summary(props: { model: SelectionPanelModel }) {
+  const { model } = props;
+  const openMenu = (e: MouseEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, { x: r.left, y: r.bottom }, model.menu());
+  };
+  const menuButton = (
+    <Button variant="ghost" size="xs" icon={<Icon name="ellipsis" />} title="More" onClick={openMenu} />
+  );
+  return (
+    <div data-selection-summary="">
+      <Show when={model.hint}>
+        {(hint) => (
+          <ViewEmpty
+            action={
+              hint.selectOnCanvas ? (
+                <Button icon={<Icon name="mouse-pointer-click" />} onClick={() => void model.selectOnCanvas()}>
+                  Select on the canvas
+                </Button>
+              ) : (
+                menuButton
+              )
+            }
+          >
+            <strong>Nothing selected</strong> {hint.text}
+          </ViewEmpty>
+        )}
+      </Show>
+      <Show when={derive(model.summary, (s) => (s.empty ? undefined : s))}>
+        {(s) => (
+          <div class="msui-list">
+            <ViewRow
+              icon="mouse-pointer-click"
+              label={s.label}
+              trailing={
+                <>
+                  <Button variant="ghost" size="xs" rowState onClick={() => void model.focus()}>
+                    Focus
+                  </Button>
+                  <Button variant="ghost" size="xs" rowState onClick={() => void model.clear()}>
+                    Clear
+                  </Button>
+                  {menuButton}
+                </>
+              }
+            />
+            {s.lines.map((line) => (
+              <ViewRow plain label={line} />
+            ))}
+            {s.more ? <ViewRow plain label={`and ${s.more} more structure${s.more === 1 ? '' : 's'}`} /> : null}
+          </div>
+        )}
+      </Show>
+      <Show when={model.saving}>
+        {(name) => (
+          <ViewToolbar label="Save the selection">
+            <TextInput
+              value={name}
+              aria-label="Name"
+              onInput={(v) => model.saving.set(v)}
+              onSubmit={() => void model.saveAs()}
+            />
+            <Button variant="primary" size="sm" onClick={() => void model.saveAs()}>
+              Save
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => model.saving.set(undefined)}>
+              Cancel
+            </Button>
+          </ViewToolbar>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+/** A section: its title, its form, one Apply on the selection, greyed with the reason (viewer › Selection). */
+function Section(props: {
+  model: SelectionPanelModel;
+  id: SelectionSectionId;
+  label: ReadonlyState<string> | string;
+  apply: () => Promise<StructResult | undefined | void>;
+  trailing?: Child;
+  secondary?: { label: string; onClick(): void };
+  children: () => Child;
+}) {
+  const { model, id } = props;
+  const reason = model.reason[id];
+  const open = derive(model.open, (o) => o === id);
+  const el = (
+    <Expandable
+      title={SectionTitles[id]}
+      open={open}
+      onToggle={(o) => model.open.set(o ? id : model.open.value === id ? undefined : model.open.value)}
+      trailing={props.trailing}
+      footer={() => (
+        <ActionFooter
+          label={props.label}
+          disabled={derive(reason, (r) => r !== undefined)}
+          reason={reason}
+          onApply={() => void props.apply()}
+          {...(props.secondary ? { secondary: props.secondary } : {})}
+        />
+      )}
+    >
+      {() => <ViewStack>{props.children()}</ViewStack>}
+    </Expandable>
+  ) as HTMLElement;
+  el.setAttribute('data-section', id);
+  return el;
+}
+
+const count = (n: ReadonlyState<readonly unknown[]>) =>
+  derive(n, (l) => (l.length ? <span class="msui-muted">{l.length}</span> : null));
+
+/** Color, transparency, glow: the kind's strip, its value, Apply; the layers applied below. */
+function ColorSection(props: { model: SelectionPanelModel }) {
+  const { model } = props;
+  const options = LayerColors.map(([value, label]) => ({ value, label, colors: [hex(value)] }));
+  return (
+    <Section
+      model={model}
+      id="color"
+      label="Apply"
+      apply={() => model.applyLayer()}
+      secondary={{ label: 'Reset', onClick: () => void model.resetLayer() }}
+      trailing={count(model.layers)}
+    >
+      {() => (
+        <>
+          <Segmented
+            options={LayerKinds.map(([value, label]) => ({ value, label }))}
+            value={model.layerKind}
+            aria-label="What to apply"
+          />
+          <Show when={derive(model.layerKind, (k) => k)}>
+            {(kind) =>
+              kind === 'color' ? (
+                <Swatches
+                  options={[...options, { value: -1, label: 'Custom', colors: [hex(model.color.value)], dot: true }]}
+                  value={derive(model.color, (c) => (LayerColors.some(([v]) => v === c) ? c : -1))}
+                  onChange={(v) => v >= 0 && model.color.set(v)}
+                  color={{ value: model.color, onChange: (c) => model.color.set(c) }}
+                  label="Color"
+                  valueLabel={derive(model.color, (c) => LayerColors.find(([v]) => v === c)?.[1] ?? hex(c))}
+                />
+              ) : kind === 'substance' ? (
+                <ParamsForm form={model.material} />
+              ) : (
+                <ParamsForm form={model.amount} />
+              )
+            }
+          </Show>
+          <div class="msui-list" data-layers="">
+            <For each={model.layers} by={(l) => l.ref}>
+              {(l) => (
+                <ViewRow
+                  icon={l.kind === 'color' && typeof l.value === 'number' ? <Swatch color={l.value} /> : 'paintbrush'}
+                  label={l.where}
+                  description={layerWords(l.kind, l.value)}
+                  trailing={
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      icon={<Icon name="x" />}
+                      title="Remove"
+                      onClick={() => void model.removeLayer(l.ref)}
+                    />
+                  }
+                />
+              )}
+            </For>
+            <Show when={derive(model.layers, (l) => l.length > 1)}>
+              {() => (
+                <Button variant="ghost" size="xs" onClick={() => void model.clearLayers()}>
+                  Clear all
+                </Button>
+              )}
+            </Show>
+          </div>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** A layer's color: a data color (visual-language › Lint: a data color is the one inline color). */
+function Swatch(props: { color: number }) {
+  // visual-language-ignore: a layer's own color, data
+  return <span data-swatch="" style={{ background: hex(props.color) }} />;
+}
+
+function layerWords(kind: string, value: unknown): string {
+  if (value === 'clear') return `${kind} reset`;
+  if (kind === 'color' && typeof value === 'number') return hex(value);
+  if (typeof value === 'number') return `${kind} ${Math.round(value * 100)} %`;
+  return kind === 'substance' ? 'material' : kind;
+}
+
+/** The panel's sections in order: each its form and Apply. */
+function Sections(props: { model: SelectionPanelModel }) {
+  const { model } = props;
+  const kinds = derive(model.picked, (n) =>
+    MeasureKinds.map(([value, label, need]) => ({
+      value,
+      label,
+      ...(value === 'distance' || value === 'angle' || value === 'dihedral'
+        ? n < need
+          ? { disabled: `A ${value} needs ${need} atoms, ${n} picked` }
+          : {}
+        : {}),
+    })),
+  );
+  return (
+    <ExpandableList>
+      <ColorSection model={model} />
+      <Section model={model} id="show-as" label="Apply" apply={() => model.showAs()}>
+        {() => (
+          <Segmented
+            options={ShowTypes.map(([value, label]) => ({ value, label }))}
+            value={model.showType}
+            label="Type"
+          />
+        )}
+      </Section>
+      <Section model={model} id="component" label="Add" apply={() => model.addComponent()}>
+        {() => {
+          model.suggestName();
+          return (
+            <>
+              <TextInput value={model.componentName} aria-label="Name" onInput={(v) => model.componentName.set(v)} />
+              <Segmented
+                options={[{ value: 'none', label: 'None' }, ...ShowTypes.map(([value, label]) => ({ value, label }))]}
+                value={model.componentType}
+                label="Show as"
+              />
+            </>
+          );
+        }}
+      </Section>
+      <Section
+        model={model}
+        id="measure"
+        label="Add"
+        apply={() => model.measure()}
+        secondary={{ label: 'Measure on the canvas', onClick: () => void model.measureOnCanvas() }}
+        trailing={count(model.measurements)}
+      >
+        {() => (
+          <>
+            <ViewRow
+              plain
+              label={derive(model.picked, (n) => `${n} atom${n === 1 ? '' : 's'} picked, in the order added`)}
+            />
+            <Show when={kinds}>{(o) => <Segmented options={o} value={model.measureKind} label="Measure" />}</Show>
+            <div class="msui-list" data-measurements="">
+              <For each={model.measurements} by={(m) => m.ref}>
+                {(m) => (
+                  <ViewRow
+                    icon="ruler"
+                    label={m.label}
+                    trailing={
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        icon={<Icon name="x" />}
+                        title="Remove"
+                        onClick={() => void model.removeMeasurement(m.ref)}
+                      />
+                    }
+                  />
+                )}
+              </For>
+            </div>
+          </>
+        )}
+      </Section>
+      <Section model={model} id="clipping" label="Apply" apply={() => model.clip()} trailing={count(model.cuts)}>
+        {() => (
+          <>
+            <Segmented
+              options={[
+                { value: 'clip', label: 'Clip to it' },
+                { value: 'keep', label: 'Keep it whole' },
+              ]}
+              value={model.clipMode}
+              aria-label="Clipping"
+            />
+            <div class="msui-list" data-cuts="">
+              <For each={model.cuts} by={(c) => c.ref}>
+                {(c) => (
+                  <ViewRow
+                    icon="scissors"
+                    label={c.label ?? c.ref}
+                    trailing={
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        icon={<Icon name="x" />}
+                        title="Remove"
+                        onClick={() => void model.removeCut(c.ref)}
+                      />
+                    }
+                  />
+                )}
+              </For>
+            </div>
+          </>
+        )}
+      </Section>
+      <Section
+        model={model}
+        id="superpose"
+        label="Superpose"
+        apply={() => model.superpose()}
+        trailing={count(model.superposed)}
+      >
+        {() => <Superpose model={model} />}
+      </Section>
+      <Section
+        model={model}
+        id="focus"
+        label="Focus"
+        apply={() => model.focus()}
+        secondary={{ label: 'Keep this view', onClick: () => void model.keepView() }}
+      >
+        {() => <ViewRow plain label="Focus the selection: its surroundings shown, the camera on it." />}
+      </Section>
+    </ExpandableList>
+  );
+}
+
+/** Superpose: the method, each structure's contribution (the reference first, a press makes one the reference). */
+function Superpose(props: { model: SelectionPanelModel }) {
+  const { model } = props;
+  const rows = derive([model.structures, model.method, model.reference], () => model.superposeStructures());
+  return (
+    <>
+      <Segmented
+        options={SuperposeMethods.map(([value, label]) => ({ value, label }))}
+        value={model.method}
+        label="Method"
+      />
+      <div class="msui-list" data-superpose="">
+        <For each={rows}>
+          {(ref) => (
+            <ViewRow
+              icon="box"
+              label={model.label(ref)}
+              description={derive(rows, (r) => (r[0] === ref ? 'reference' : 'moves onto it'))}
+              trailing={
+                <Button variant="ghost" size="xs" rowState onClick={() => model.reference.set(ref)}>
+                  Reference
+                </Button>
+              }
+            />
+          )}
+        </For>
+        <For each={model.superposed} by={(s) => s.structure}>
+          {(s) => (
+            <ViewRow
+              icon="superpose"
+              label={model.label(s.structure)}
+              description={`RMSD ${s.rmsd.toFixed(2)} Å`}
+              trailing={
+                <Button variant="ghost" size="xs" onClick={() => void model.unsuperpose(s.structure)}>
+                  Put back
+                </Button>
+              }
+            />
+          )}
+        </For>
+      </div>
+    </>
+  );
+}
+
+/** The default Selection (a `rail-tab` part's view). */
+export const SelectionView = domView<StructViewContext>(({ ctx }) => {
+  const model = new Model({ plugin: ctx.plugin, run: ctx.viewer.run }, ctx.viewer.spec.selection);
+  onCleanup(() => model.dispose());
+  // the bar's Color, "Measure…", "Clip…" open their section here (`view.show-section`)
+  const focus = ctx.focus.subscribe((s) => model.show(s));
+  onCleanup(() => focus.unsubscribe());
+  void model.refresh();
+  return (
+    <ViewStack gap="sections">
+      <Summary model={model} />
+      <Sections model={model} />
+      <SectionList shell={ctx.shell} slot="selection-section" ctx={ctx} collapsed />
+    </ViewStack>
+  );
+});

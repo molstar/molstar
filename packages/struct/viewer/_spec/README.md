@@ -4,23 +4,24 @@
 shell and stage. This spec is the behaviour and its reasons; code comments cite its sections (`viewer › Layout`). The
 code is the truth for how. Its views' sections land with their lanes (Home, Scene, Selection, …).
 
-| File           | What                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| `spec.ts`      | `StructViewerSpec`, the parts' kinds, `DefaultStructViewerSpec` (Composition)              |
-| `places.ts`    | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition)                    |
-| `viewer.tsx`   | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                  |
-| `commands.ts`  | the `view.*` commands, mounted as the `viewer` extension (Layout)                          |
-| `layout.ts`    | `LayoutKeeper`: the kept layout and the panes' places (Layout)                             |
-| `views.tsx`    | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)       |
-| `views/home/`  | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                             |
-| `views/scene/` | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-view.tsx` (Scene)                     |
-| `views/menu/`  | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                          |
-| `stage.tsx`    | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                        |
-| `status.ts`    | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage) |
-| `playback.tsx` | the playback bar's host pieces (Stage › Playback)                                          |
-| `ports.ts`     | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                           |
-| `theme.ts`     | the UI theme, the viewer's CSS (Themes)                                                    |
-| `_lint/`       | the visual language's lint-able subset (Visual language › Lint)                            |
+| File               | What                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.ts`          | `StructViewerSpec`, the parts' kinds, `DefaultStructViewerSpec` (Composition)                                                      |
+| `places.ts`        | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition)                                                            |
+| `viewer.tsx`       | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                          |
+| `commands.ts`      | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                  |
+| `layout.ts`        | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                     |
+| `views.tsx`        | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                               |
+| `views/home/`      | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                     |
+| `views/scene/`     | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-view.tsx` (Scene)                                                             |
+| `views/menu/`      | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                  |
+| `views/selection/` | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection) |
+| `stage.tsx`        | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                |
+| `status.ts`        | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                         |
+| `playback.tsx`     | the playback bar's host pieces (Stage › Playback)                                                                                  |
+| `ports.ts`         | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                   |
+| `theme.ts`         | the UI theme, the viewer's CSS (Themes)                                                                                            |
+| `_lint/`           | the visual language's lint-able subset (Visual language › Lint)                                                                    |
 
 ## Names
 
@@ -93,11 +94,13 @@ plugin's to add.
   allocates nothing new).
 - **The toolbar** (`canvas-toolbar` parts): blocks by `group` in the parts' order, `more` (or `where: 'more'`) under one
   More button; shown once something is loaded; folded to one button below `layout.cornerRowBelowPx` (560) of the stage's
-  width. The default pill: Select (its level as a badge and menu), Reset camera (Orient), Expand (Fullscreen, greyed
-  with the page's reason), Canvas settings, More: Export.
-- **The bottom row** (`StageModel.row`): the selection bar's and the trajectory chip's slots, the newest nearest the
-  toolbar; none built in yet. `@molstar/ui`'s `StatusChips` are not used: the stage's chips are these slots. The status
-  line is one, unscoped: the stage is one pane (a pane's status scope comes with split stages).
+  width. The default pill: Select (its level as a badge and menu), Measure (the measure tool, pressed while on;
+  Selection › Tools), Reset camera (Orient), Expand (Fullscreen, greyed with the page's reason), Canvas settings, More:
+  Export.
+- **The bottom row** (`StageModel.row`): the selection bar's (`selection`) and the tool's hint (`tool`, Selection), the
+  trajectory chip's to come, the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not used: the stage's
+  chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status scope comes with split
+  stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log), a refusal (a warning), a cancelled run
   ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show. Running root tasks
@@ -277,6 +280,76 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
   editor claims shows its value with "Open where it lives" (EC-248), which opens the state tree at the node and path
   (`view.open { view: 'state-tree', context: { node, path } }`), offered only with the state tree's commands.
 - **Contributed sections**: the `inspector-section` slot, the picked node the context's `subject`.
+
+## Selection
+
+`views/selection/` (the `core.tab.selection` part, shown with the selection feature): what is selected on top, then what
+to do with it, each action on the selection as its target. `SelectionPanelModel` and `SelectionBarModel` hold
+everything, with no DOM (tested in Node); the views draw them. Every action is a command run as the person's
+(`viewer.run`): its result and failure are the status line's.
+
+### Panel
+
+- **The summary** (F-SEL-11): the count in Mol\* words ("8 residues", `models.selection.summary`), a line per structure
+  ("1CBS · 8 residues"), the first `viewerSpec.selection.namedStructures` (3) named, "and N more structures" (EC-72);
+  Focus (`focus.set` of the selection), Clear, and its menu (…): Previous selection, History
+  (`selection.restore { index }`), Named selections (each Apply, Remove), Save as… (a name row: `selection.save-named`,
+  the summary as the name to type over), Select all, Invert, Expand to (residue, chain, entity, structure), Around (3,
+  5, 8 Å). Why in a menu: the body stays the actions.
+- **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Select on the canvas**
+  (`selection.set-mode`), Select "Click atoms or residues, or type a target (⌘K)." with the menu.
+- **The sections**, in order, one open at a time (`oneOpen`), each with one Apply (`ActionFooter`) greyed with its
+  reason (EC-70: "Select something first"; a command not composed: "… is not part of this viewer"):
+  - **Color, transparency, glow**: Color | Transparency | Glow | Material (`Segmented`, no caption); Color's swatches (a
+    data palette and a color the person sets in the picker); an amount (0–1) or a material (metalness, roughness,
+    bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
+    `representation.add-layer { kind, value }`; Reset (v5's Reset color, Reset material) the kind's `clear`. Below, the
+    layers of the selection's structures (every current one with nothing selected): swatch, where, value, Remove
+    (`representation.remove-layer`), Clear all (`representation.clear-layers` per structure). A layer keeps what the
+    selection was (plugin › Themes › Layers).
+  - **Show as**: the common types (Scene's strip); `representation.set { target: 'selection', type }`.
+  - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed);
+    `component.add`, then `representation.set` on `@<component>`.
+  - **Measure and label**: the atoms picked (the selection's additions, in the order added, F-SEL-12), the kinds
+    (Distance, Angle, Dihedral, Label, Orientation, Plane; a geometric one greyed with "A distance needs 2 atoms, 1
+    picked", EC-90), the kind following the count; Add `measurement.add { kind }`; **Measure on the canvas** turns the
+    measure tool on at the kind (`tool.set`); the measurements made (the scene's) with Remove.
+  - **Clipping**: Clip to it (`clipping.add` of the selection) or Keep it whole in the newest cut
+    (`clipping.keep-whole`; none: "Add a cut first"); the cuts (`clipping.list`) with Remove.
+  - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), the structures taking part
+    (the selection's; by database every current one), the reference first (the first by default, a row's Reference picks
+    another); fewer than two: "Needs 2 structures with a selection, 1 has one" (EC-93). The results
+    (`superposition.list`, RMSD) with Put back (`superposition.remove`).
+  - **Focus**: Focus, Keep this view (`focus.keep`).
+  - Extensions' sections: the `selection-section` slot.
+- **Read again** (the cuts, the superpositions: their `list` commands) after each step, an undo too (`history` events).
+- **A section asked for** (`view.show-section { view, section }`: the bar's Color, "Measure…", "Clip…") opens, the
+  others fold.
+
+### Bar
+
+The stage's `selection` slot (F-SEL-10): while something is selected, an elevated toolbar: the summary as a menu button
+(its caption the count: Focus, Make a component…, Measure…, Clip… open their section in the panel, More in Selection),
+then Color (the panel at Color: `view.show-section`, the one exception to the command-menu rule), Show as (the command
+menu on `representation.set` with the selection as its target), Hide (`representation.hide`), Unfocus (while focused),
+Clear. A clear of a selection leaves "Selection cleared · Restore" (`selection.previous`) in its place for
+`viewerSpec.selection.restoreMs` (8,000 ms; a new selection ends it).
+
+### Tools
+
+The stage's `tool` slot (F-MEAS-4): while a tool is on (`models.tool`, plugin › Tools › Tool mode), its hint ("Click two
+atoms for a distance · Escape to end", with "1 of 2 picked" while measuring) and a press that ends it (`tool.clear`).
+The pill's Measure turns the measure tool on, pressed while on; a press ends it. The canvas's clicks are the tool's (the
+plugin's: the bindings yield); Escape on the canvas ends it first.
+
+### Menus
+
+A right-click on the canvas (A5) asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
+something, the atom menu, titled by its label (`@molstar/ui`'s context menu `title`): Select, Add to selection, Focus,
+Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…, Measure from here
+(the tool on, its first pick the atom under the pointer, picked again at `element`), Make a component, Copy address
+(`targets.print`, the clipboard where there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear
+selection (greyed when empty), Screenshot (the export card). Each row runs its command.
 
 ## Ports
 
