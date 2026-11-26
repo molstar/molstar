@@ -25,6 +25,7 @@ export {
   type ViewElementClass,
   type ViewElementProps,
 } from './element.js';
+export { type DropTargetOptions, dragHasFiles, dropTarget } from './drop-target.js';
 export { activeElement, eventTarget, isEditable, isInside } from './events.js';
 export {
   deepActiveElement,
