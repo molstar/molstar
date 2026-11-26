@@ -10,14 +10,14 @@
 // story's own `buildStory`, loaded with `data.load-mvs` (origin `host`) and stepped with `snapshot.next` and
 // `snapshot.previous`, the step's markdown beside the canvas (its audio bar in the card's footer), the playback bar
 // where `viewerSpec.playback.place` puts it (`auto`: the steps panel, the Story card's stand-in, is open, so the bar is
-// its step row; `stage`: the stage's top-left corner). Their structures are read from the URLs the stories name,
-// through the read policy (the hosts in `MvsHosts`): the one place the Storybook reaches the network. Their headless
+// its step row; `stage`: the stage's top-left corner). Under 600 px the panel stacks under the canvas
+// (`RealStage`'s `stackBelowPx`). Their structures are read from the URLs the stories name, through the read policy (the hosts in `MvsHosts`): the one place the Storybook reaches the network. Their headless
 // twins are not run in tests (`mvs-stories.test.ts` builds them and checks the locations they read).
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { mock } from '../support/mock-frame.js';
 import { MvsHosts, type MvsStoryId, mvsStoryEntries } from '../support/mvs-stories.js';
-import { RealStage, StepsPanel } from '../support/real-stage.js';
+import { RealStage, StackBelowPx, StepsPanel } from '../support/real-stage.js';
 import { type PlaybackOptions, playbackPlace, StoryPlaybackBar } from '@molstar/struct-viewer';
 
 const meta: Meta = { title: 'Viewer/MolViewSpec stories', parameters: { layout: 'fullscreen' } };
@@ -44,6 +44,7 @@ function mvsStory(id: MvsStoryId, playback: PlaybackOptions & { name?: string } 
       mock(() => (
         <RealStage
           hosts={MvsHosts}
+          stackBelowPx={StackBelowPx}
           panel={(real) => (
             <StepsPanel
               real={real}

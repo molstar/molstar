@@ -221,8 +221,8 @@ export interface AutoRule {
 
 /**
  * `auto`: a rule over facts (plugin › Presets › Auto): small, atomic detail with carbohydrate symbols; medium, atomic
- * detail, or polymer and ligand when polymer gaps are frequent; large, polymer cartoon; huge and gigantic, coarse
- * surface, or level of detail for a mesoscale model. A model with a confidence score is colored by it.
+ * detail, or polymer and ligand when residues per polymer gap exceed the ratio (no gaps: always); large, polymer
+ * cartoon; huge and gigantic, coarse surface, or level of detail for a mesoscale model. A model with a confidence score is colored by it.
  */
 export function autoPreset(rule: () => AutoRule): StructPreset<typeof CommonPresetParams> {
   return {
@@ -245,11 +245,12 @@ export function autoPreset(rule: () => AutoRule): StructPreset<typeof CommonPres
         case 'large':
           return { id: 'polymer-cartoon', params };
         case 'medium':
-          // residues per gap below the ratio: a cartoon breaks too often to read
-          if (facts.polymerGaps > 0 && facts.polymerResidues / facts.polymerGaps < gapRatio) {
+          // the engine's rule (presets/auto.ts): residues per gap above the ratio (infinite with no gap); else it falls
+          // through to the small branch, carbohydrate symbols included
+          if (facts.polymerResidues / facts.polymerGaps > gapRatio) {
             return { id: 'polymer-and-ligand', params };
           }
-          return { id: 'atomic-detail', params: { ...params, showCarbohydrateSymbol: false } };
+          return { id: 'atomic-detail', params: { ...params, showCarbohydrateSymbol: true } };
         default:
           return { id: 'atomic-detail', params: { ...params, showCarbohydrateSymbol: true } };
       }

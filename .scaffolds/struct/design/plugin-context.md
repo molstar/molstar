@@ -316,6 +316,8 @@ interface SettleOptions {
 interface SettleResult { settled: boolean; pending: readonly PendingWork[] }   // what was still running, by kind and label
 ```
 
+A frame is not waited for while the clock is paused (a hidden page draws none): settle resolves without it and reports `struct.plugin.clock-paused` once per pause.
+
 A timeout names what is still pending (a task's label, a lazy part, an engine update, an engine command by name, a scheduled timer).
 
 ### Commands and undo

@@ -16,6 +16,7 @@ import {
 } from '../../../models/_test/scene-fixture.js';
 import { appliedFromTags } from '../../../models/looks.js';
 import { Look } from '../index.js';
+import { autoPreset, presetValues } from '../presets.js';
 
 // Presets on 1CBS (plugin › Presets): the full look (the engine's presets wrapped) beside the minimal spec's scene.
 let p: SceneTestPlugin;
@@ -97,23 +98,51 @@ describe('structure.apply-preset (F-STRUCT-5)', () => {
     expect(labels()).toEqual(['Polymer', 'Polymer (2)']);
   });
 
-  it('auto chooses by the facts: 1CBS is medium with few gaps, atomic detail', async () => {
+  it("auto chooses by the facts: 1CBS is medium with no gap, polymer and ligand (the engine's choice)", async () => {
     const facts = p.models.presets.facts(one.structure);
     expect(facts.size).toBe('medium');
     expect(facts.atoms).toBeGreaterThan(1000);
+    expect(facts.polymerGaps).toBe(0);
     await p.run('structure.apply-preset', { preset: 'auto', mode: 'replace' });
-    expect(labels()).toEqual(['All']);
-    expect(p.models.presets.applied(one.structure).value?.id).toBe('auto');
+    const chosen = labels();
+    expect(chosen).not.toEqual(['All']);
+    await p.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    expect(chosen).toEqual(labels());
   });
 
-  it("the auto rule's gap ratio is configured: a high ratio picks polymer and ligand", async () => {
+  it("the auto rule's ratio: residues per gap above it pick polymer and ligand, at or below it atomic detail", () => {
+    const base = p.models.presets.facts(one.structure);
+    const pick = (gapRatio: number, polymerResidues: number, polymerGaps: number) => {
+      const auto = autoPreset(() => ({ gapRatio, qualityTheme: undefined }));
+      const facts = { ...base, size: 'medium' as const, polymerResidues, polymerGaps };
+      return auto.choose!(facts, presetValues(auto, facts) as never).id;
+    };
+    // the engine: residues / gaps > 3 (core's presets/auto.ts)
+    expect(pick(3, 100, 0)).toBe('polymer-and-ligand'); // infinite
+    expect(pick(3, 100, 33)).toBe('polymer-and-ligand'); // 3.03
+    expect(pick(3, 99, 33)).toBe('atomic-detail'); // exactly 3
+    expect(pick(3, 100, 34)).toBe('atomic-detail'); // 2.94
+    expect(pick(1e9, 100, 1)).toBe('atomic-detail');
+    // the fallback is the engine's small branch: carbohydrate symbols on
+    const auto = autoPreset(() => ({ gapRatio: 3, qualityTheme: undefined }));
+    const facts = { ...base, size: 'medium' as const, polymerResidues: 99, polymerGaps: 33 };
+    const small = { ...base, size: 'small' as const };
+    const fallback = auto.choose!(facts, presetValues(auto, facts) as never);
+    expect(fallback).toEqual(auto.choose!(small, presetValues(auto, small) as never));
+    expect((fallback.params as { showCarbohydrateSymbol: boolean }).showCarbohydrateSymbol).toBe(true);
+  });
+
+  it("the auto rule's gap ratio is configured: no gap is above any ratio", async () => {
     const q = await sceneTestPlugin({ config: { presets: { auto: { gapRatio: 1e9 } } } });
     try {
       const two = await load1cbs(q.engine);
-      // 1CBS has no gap: no ratio to compare, atomic detail
+      // 1CBS has no gap: residues per gap is infinite, above any ratio
       expect(q.models.presets.facts(two.structure).polymerGaps).toBe(0);
       await q.run('structure.apply-preset', { preset: 'auto', mode: 'replace' });
-      expect(q.models.scene.children(two.structure, 'components').value.map((c) => c.label)).toEqual(['All']);
+      const chosen = q.models.scene.children(two.structure, 'components').value.map((c) => c.label);
+      expect(chosen).not.toEqual(['All']);
+      await q.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+      expect(q.models.scene.children(two.structure, 'components').value.map((c) => c.label)).toEqual(chosen);
     } finally {
       await q.dispose();
     }

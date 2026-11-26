@@ -53,6 +53,38 @@ export function expandExports(exports, files) {
   );
 }
 /**
+ * The `lib/` files a build makes from `src/` files (`src/a.ts`: `lib/a.js`, `lib/a.d.ts`; `src/a.scss`: `lib/a.scss`
+ * and, unless a partial (`_a.scss`), `lib/a.css`), for a package whose `lib/` is unbuilt. `files` are package-relative.
+ */
+export function sourceOutputs(files) {
+  const out = [];
+  for (const file of files) {
+    if (/^src\/.*\.tsx?$/.test(file) && !file.endsWith('.d.ts')) {
+      const base = file.replace(/^src\//u, 'lib/').replace(/\.tsx?$/u, '');
+      out.push(`${base}.js`, `${base}.d.ts`);
+    } else if (/^src\/.*\.s[ac]ss$/.test(file)) {
+      out.push(file.replace(/^src\//u, 'lib/'));
+      if (!file.split('/').pop().startsWith('_'))
+        out.push(file.replace(/^src\//u, 'lib/').replace(/\.s[ac]ss$/u, '.css'));
+    }
+  }
+  return out;
+}
+
+/**
+ * The files a package's exports are read against: `src` files and, when `lib/` is built, its files; an unbuilt `lib/`
+ * (or `sourceOnly`) reads the outputs its sources would make; a built one only its style outputs from their sources (a
+ * `tsc` build leaves Sass to a later step), so any other missing output still fails. `libFiles` is undefined unbuilt.
+ */
+export function exportFiles(srcFiles, libFiles, sourceOnly = false) {
+  const fromSource = sourceOnly || libFiles === undefined;
+  const files = [...srcFiles, ...(fromSource ? [] : libFiles)];
+  const outputs = sourceOutputs(files).filter((file) => fromSource || /\.(css|scss)$/.test(file));
+  files.push(...outputs.filter((file) => !files.includes(file)));
+  return files;
+}
+
+/**
  * The `.tsx` sources a `./*` export would publish through its `.ts` source (`molstar-src: ./src/*.ts`): `src/view.tsx`
  * becomes `./view`, whose source `./src/view.ts` is not there, so importing it fails with the source condition. Each
  * needs an entry of its own (`entry`), or `null` when only its package loads it (a view chunk by relative import).
