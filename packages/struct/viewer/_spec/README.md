@@ -1,0 +1,121 @@
+# Struct\* viewer: the specification
+
+`@molstar/struct-viewer` (`packages/struct/viewer`): the default UI over a `StructPlugin`, composed from `@molstar/ui`'s
+shell and stage. This spec is the behaviour and its reasons; code comments cite its sections (`viewer › Layout`). The
+code is the truth for how. Its views' sections land with their lanes (Home, Scene, Selection, …).
+
+| File           | What                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| `spec.ts`      | `StructViewerSpec`, the parts' kinds, `DefaultStructViewerSpec` (Composition)              |
+| `places.ts`    | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition)                    |
+| `viewer.tsx`   | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                  |
+| `commands.ts`  | the `view.*` commands, mounted as the `viewer` extension (Layout)                          |
+| `layout.ts`    | `LayoutKeeper`: the kept layout and the panes' places (Layout)                             |
+| `views.tsx`    | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)       |
+| `stage.tsx`    | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                        |
+| `status.ts`    | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage) |
+| `playback.tsx` | the playback bar's host pieces (Stage › Playback)                                          |
+| `ports.ts`     | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                           |
+| `theme.ts`     | the UI theme, the viewer's CSS (Themes)                                                    |
+| `_lint/`       | the visual language's lint-able subset (Visual language › Lint)                            |
+
+## Names
+
+Every name a host writes is exported from the root (`src/index.ts`): `createStructViewer`, `StructViewer`,
+`StructViewerOptions`, `StructViewerSpec`, `DefaultStructViewerSpec`, the parts' types (`RailTabPart`, `CardPart`,
+`StagePanePart`, `ToolbarPart`, `SectionPart`, `PlaceContribution`, `PlaceOrder`, `StructViewContext`), `domPorts`, the
+playback pieces, the theme's. It imports the plugin's root and `/default` only (plugin › Names). Why: the viewer is a
+host of the plugin like any other; what it needs that the root lacks is the plugin's to add.
+
+## Composition
+
+- **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
+  host's or an extension's), `tabs`, `cards`, `toolbar` (`PlaceOrder`: ids, `'...'` every entry not named, in the
+  places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`,
+  `playback`, `stagePane`. The default is a fresh value.
+- **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
+  fails creation, `struct.viewer.unknown-part` / `unknown-override`, with `data.id` (EC-221), before anything is made;
+  an id an override removes is skipped in a list; two parts with one id fail `struct.viewer.duplicate-part`.
+- **A part's view** is a `ViewRenderer<StructViewContext>`: the shell's context with `plugin` and `viewer`. Every view
+  reads the plugin's models and runs its commands; none reaches the engine.
+- **Creation** (`createStructViewer(plugin, element, spec?, options?)`, composition.md step 6): resolve the places; the
+  shell, the stage and the status models; the kept layout read; the parts registered with the shell; the `view.*`
+  commands mounted on the plugin; the stage bound to the plugin's models; the page rendered into `element` (its root
+  `[data-struct-viewer]`, a UI root); Home at start when nothing is loaded and not embedded; the canvas attached when
+  `options.canvasHost` is given and the plugin has no view. **Disposal** runs it backwards, writing the pending layout
+  first. A creation that fails half way disposes what it made, then rejects (EC-241).
+- **Over any plugin**: a toolbar part whose `command` is not composed is not made; the minimal plugin gets the shell
+  with what it has.
+
+## Layout
+
+- **The shell is `@molstar/ui`'s** (`ShellModel`, `ShellView`): the right group docked beside the stage, the rail its
+  strip (head: Home; strip: the work; foot: History, Settings, Help; the Theme item under the foot), cards in the
+  panel's place, compact below `layout.compactBelowPx` (720) of the viewer's own width, embedded by `layout.mode` only.
+  A tab's `dock` is its part of the rail; its order the `tabs` list's.
+- **Moving between views is a command** (`view.open`, `view.show-section`, `view.back`, `view.close`, `view.pop-out`,
+  `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.next-theme`; effect
+  `view`, never a step). They are the page's: the viewer mounts them on its plugin as the `viewer` extension and removes
+  them with itself, so a headless plugin has none. A view is named by its part id or its last segment (`scene`); an
+  unknown one fails `struct.viewer.unknown-view`. Why: a host's rail, a key and ours do the same.
+- **Stage panes** (`stage-pane` parts, F-SHELL-17): a card in the panel's place (persistent); `view.pop-out` floats it
+  at the stage's top right, `stagePane.floating` (420 × 480, 12 px in), or at the box the person left it; `view.dock`
+  puts it back. Not a pane: `struct.viewer.not-a-pane`.
+- **The kept layout** (`LayoutKeeper`): the shell's `save()` and each pane's place (docked or floating, its box) in the
+  plugin's `layout` store, written by `settings.set` 150 ms after the last change; read back at creation (restored
+  before the parts register, so they land where the person left them). Embedded keeps nothing (F-SHELL-10). Never in a
+  session or a snapshot.
+
+## Stage
+
+- **The stage is `@molstar/ui`'s** (`Stage`, `StageModel`): the canvas (`[data-struct-canvas]`, the canvas host's) and
+  the chrome over it in the canvas's ink. `bindStage`: empty while the scene has no root, busy while a task runs, the
+  background (the shown one over the look's), the hover's lines; the same hover again writes nothing (the hover path
+  allocates nothing new).
+- **The toolbar** (`canvas-toolbar` parts): blocks by `group` in the parts' order, `more` (or `where: 'more'`) under one
+  More button; shown once something is loaded; folded to one button below `layout.cornerRowBelowPx` (560) of the stage's
+  width. The default pill: Select (its level as a badge and menu), Reset camera (Orient), Expand (Fullscreen, greyed
+  with the page's reason), Canvas settings, More: Export.
+- **The bottom row** (`StageModel.row`): the selection bar's and the trajectory chip's slots, the newest nearest the
+  toolbar; none built in yet.
+- **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
+  (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log), a refusal (a warning), a cancelled run
+  ("Cancelled … · nothing changed"); the viewer's own `view.*` say nothing. Running root tasks past
+  `config.reporting.tasks.showAfterMs`, with progress and Cancel (`plugin.models.tasks.cancel`). The busy overlay
+  (F-SHELL-12): the export's tiles, its Cancel the running task's.
+- **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
+  (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
+  (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`.
+
+## Ports
+
+`domPorts()`: the frame clock and the DOM's media port, as `createStructPlugin`'s options; the app adds its persistence
+key (and its storage, with the settings lane). `domCanvasHost` (the canvas on the page) needs `@molstar/graphics` as the
+viewer's dependency (packages.md allows it for the canvas host): not yet.
+
+## Themes
+
+- **The UI theme** (F-THEME-1): `auto`, `light`, `dark`, `blue`, `contrast` (`@molstar/ui`'s tokens) on the root's
+  `data-msui-theme`; the spec's until the person picks one (the rail's Theme menu, `view.next-theme`), then kept in the
+  `layout` store (`theme`). The canvas is not themed: its chrome follows its own color (F-SHELL-14).
+- **Isolation** (F-THEME-2): the viewer's CSS (`ViewerCss`) is in `@molstar/ui`'s cascade layers (`msui.components`),
+  every rule under `[data-struct-viewer]`; registered with the UI's styles and adopted by the root's document or shadow
+  root. Why: a host's unlayered styles win, and another Mol\* UI on the page is untouched.
+
+## Visual language
+
+### Lint
+
+`_lint/visual-language.mjs` over `src` (tests left out; comments not read): no `<input>`, `<select>`, `<textarea>`,
+`<button>` in JSX; no inline style setting `border*`, `background*`, `box-shadow`, `outline*`, `padding*`, `margin*`,
+`font*`, `color`; no `--msui-accent`; no hex, `rgb()` or `hsl()` in an inline style. A line opts out with
+`// visual-language-ignore: <why>` on the line before (a data color). Run by a quick test and by `pnpm lint`.
+
+## The app
+
+`apps/struct-viewer` (composition.md, The app): `compose.ts` is the composition root (`appPluginSpec`:
+`DefaultStructPluginSpec()`; `appPorts`: `domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default
+viewer spec, embedded by `?embedded=1` only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order,
+origin `url`; so far `?pdb=` ids), `index.ts` the page (`window.molstar`). The app holds no feature: what it does, a
+host does with the same calls. Measured at its first build: the start (entry and its static chunks) 4,376,997 B,
+1,360,790 B gzipped; the viewer's own share 19.8 kB minified.
