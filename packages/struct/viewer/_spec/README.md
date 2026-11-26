@@ -532,7 +532,8 @@ rules:
 
 - **L1 one inset** (`inset`): a section's parts start on its header's text column; a block ending on the trailing column
   (a footer's actions) may start past it, never before.
-- **L2 shared columns**: labelled rows on the form's label and value columns (`@molstar/ui`'s subgrid).
+- **L2 shared columns** (`columns`): a section's labelled rows on one value column (a form's subgrid, or several forms
+  in a `FormGroup`); a narrow form, its labels over its values, is its own.
 - **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
   wrapped lines on the first line's columns, the last left on them, never one segment centred alone; past seven choices
   or two-word names, a `Select`.
