@@ -18,6 +18,7 @@ import { type SessionConfig, SessionConfigDefaults } from './session/types.js';
 import { type CanvasConfig, DefaultCanvasConfig } from './features/canvas/config.js';
 import { type DataConfig, DataConfigDefaults } from './load/config.js';
 import { type InteractionConfig, InteractionConfigDefaults } from './events/config.js';
+import { type SequenceConfig, SequenceConfigDefaults } from './features/sequence/config.js';
 
 /** A host's patch over the defaults: every item optional, at any depth; lists and functions replaced whole. */
 export type ConfigPatch<T> = {
@@ -104,7 +105,8 @@ export type StructPluginConfig = CoreConfig &
   LookConfig &
   CanvasConfig &
   DataConfig &
-  InteractionConfig;
+  InteractionConfig &
+  SequenceConfig;
 
 /** What a spec carries: a patch over `DefaultStructPluginConfig()`. */
 export type StructPluginConfigPatch = ConfigPatch<StructPluginConfig>;
@@ -140,6 +142,7 @@ export function DefaultStructPluginConfig(): StructPluginConfig {
     ...DefaultLookConfig(),
     ...DefaultCanvasConfig(),
     ...DataConfigDefaults(),
+    ...SequenceConfigDefaults(),
     // `config.interaction`: the selection's items (click mode, select granularity) and the interaction's, one area
     events: interaction.events,
     interaction: {

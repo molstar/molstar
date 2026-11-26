@@ -14,6 +14,11 @@ built so far: BGZF and tabix in io, language 0.9.0 with assemblies, inline data 
 loaded when used, sections over a source's complex, the genome axis and layouts, values as points, tooltips), on
 extension kinds.
 
+- **The headless entry's view graph** (SEQ, Struct*'s slice 1): `@molstar/seqx-viewer/headless` bundles `viewer.ts`'s
+  graph, its canvas mount included, and the structure link and the frame clock read `@molstar/ui/dom`'s `DomHost` and
+  `dom/frame` (DOM-free: a 16 ms timer without a page). A host that bans `@molstar/ui/dom` (Struct*'s plugin) reaches
+  them through this entry. Next slice: the view graph out of the headless entry (the models and the link into the core),
+  the frame scheduling a port.
 - **GFF's follow-ups** (GG, 2026-11-21): a name hit focuses its range, not its item address (the item waits for its data
   after open); the GFF row is 25.8 kB (the design's 12 kB was low); by region is FR's.
 - **Genome navigators' follow-ups** (GC3, 2026-11-21): bands on the ideogram navigator (GA2, done); the square's cells
