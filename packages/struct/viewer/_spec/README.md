@@ -86,7 +86,9 @@ plugin's to add.
 - **The kept layout** (`LayoutKeeper`): the shell's `save()` and each pane's place (docked or floating, its box) in the
   plugin's `layout` store, written by `settings.set` 150 ms after the last change; read back at creation (restored
   before the parts register, so they land where the person left them). Embedded keeps nothing (F-SHELL-10). Never in a
-  session or a snapshot.
+  session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what waits: no write runs later
+  from its timer, inside another test or after the viewer. Why: the debounce's timer outliving a settle put a
+  `settings.set` into other tests' recorded runs on a slow machine.
 
 ## Stage
 

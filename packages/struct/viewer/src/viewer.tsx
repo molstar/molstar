@@ -80,6 +80,12 @@ export interface StructViewer {
    * with another id, or none, runs (the runner closes the step then): there is no `endGesture`.
    */
   run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  /**
+   * Resolves once the plugin settled and the viewer's own pending writes are written (the kept layout's, debounced:
+   * viewer › Layout), so nothing of the viewer runs later from a timer. For tests and hosts that wait for a quiet viewer.
+   */
+  settle(): Promise<void>;
+  /** Writes what is pending (the kept layout), then disposes: no timer outlives the viewer. */
   dispose(): Promise<void>;
 }
 
@@ -171,6 +177,10 @@ export async function createStructViewer(
         return view;
       },
       run,
+      settle: async () => {
+        await plugin.settle();
+        await keeper.settle();
+      },
       dispose: async () => {
         await keeper.flush();
         await disposeAll();

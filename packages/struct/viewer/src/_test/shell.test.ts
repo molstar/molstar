@@ -139,6 +139,45 @@ describe('the shell', () => {
     expect(m.viewer.spec.cards).not.toContain('core.card.export');
   });
 
+  it("the kept layout's write never outlives a settle or the viewer: settle and dispose write what is pending", async () => {
+    const due = new Map<number, () => void>();
+    let seq = 0;
+    const timers = {
+      setTimeout: (fn: () => void) => (due.set(++seq, fn), seq),
+      clearTimeout: (id: unknown) => void due.delete(id as number),
+    };
+    const writes: unknown[] = [];
+    const sub = plugin.events.command.subscribe((e) => {
+      if (e.id === 'settings.set' && (e.args as { area?: string }).area === 'layout') writes.push(e.args);
+    });
+    try {
+      const m = await mountViewer(plugin, undefined, { timers });
+      close = m.close;
+      // the shared timers hold the status's and the tasks' too: what is left runs no layout write after a settle
+      const fire = () => {
+        const fns = [...due.values()];
+        due.clear();
+        for (const f of fns) f();
+      };
+      await run('view.open', { view: 'export' });
+      expect(writes).toHaveLength(0);
+      await m.viewer.settle();
+      expect(writes).toHaveLength(1);
+      fire();
+      await microtasks();
+      expect(writes).toHaveLength(1);
+      await run('view.open', { view: 'scene' });
+      await m.close();
+      close = undefined;
+      expect(writes).toHaveLength(2);
+      fire();
+      await microtasks();
+      expect(writes).toHaveLength(2);
+    } finally {
+      sub.unsubscribe();
+    }
+  });
+
   it('F-SHELL-7: Escape closes the innermost thing, one per press', async () => {
     const m = await mountViewer(plugin);
     close = m.close;

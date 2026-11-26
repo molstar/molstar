@@ -82,8 +82,10 @@ const newest = <E extends Element = HTMLElement>(selector: string) => {
   return all.length ? all[all.length - 1] : null;
 };
 
+// the viewer's settle: the plugin's, and the kept layout's pending write written now (viewer › Layout), never later
+// from its timer inside another test
 const settle = async () => {
-  await plugin.settle();
+  await (m ? m.viewer.settle() : plugin.settle());
   await microtasks(8);
 };
 
