@@ -114,13 +114,13 @@ export const OneStructure = sceneStory({ loaded: ['1cbs_full.bcif'], picked: 're
   ...common,
 ]);
 
-/** A ligand focused: the Focus group with the focused row picked, its options in the inspector. */
+/** 1CBS focused on REA: the surroundings drawn (`focus.behavior.surroundings`), the Focus group, its inspector. */
 export const Focused = sceneStory({ loaded: ['1cbs_full.bcif'], focused: 'ligand' }, [
-  'check: the Focus group last, beside Measurements: the focused row first (its radius as facts, Keep this view and Unfocus on it), then REA and the polymer chains, each a click that focuses it.',
-  "check: the focused row is picked: the inspector's pinned header names the focus with Frame again, Keep this view and Unfocus; the form below: Surroundings (Å), Show Interactions, Dim Rest, Frame; a radius change refocuses with it.",
-  'check: Unfocus empties the focused row and the inspector; Keep this view adds a "Focus" component under Components.',
-  "gap: the focus's surroundings are not drawn: the engine's focus representation is composed nowhere (plugin › Focus), so v5's look options (target, surroundings, interactions representations, components, exclude target, hydrogens, light, material, clip, interior, animation) wait for that decision.",
-  ...common,
+  "check: the canvas: REA as ball and stick, the residues within 5 Å of it as thinner ball and stick, the rest as before (v5's focus look).",
+  'check: the Focus group last, open: the focused row first (its radius as facts, Keep this view and Unfocus on it), then RETINOIC ACID: REA 200 | A and Chain A, each a click that focuses it (Shift adds).',
+  "check: the focused row is picked: the inspector's pinned header names the focus with Frame again, Keep this view and Unfocus; the form: Surroundings (Å), Show Interactions, Frame; a radius change redraws the surroundings, the camera stays.",
+  "check: below it, Surroundings drawn with Turn off and v5's params (Target, Surroundings, Non-covalent Int., Exclude Target, hydrogens, light, material, clip, interior, animation); Turn off removes the drawing and says so with Turn on.",
+  'check: Show Interactions draws the interactions; Unfocus empties the focused row, the drawing and the inspector; Keep this view adds a "Focus" component under Components.',
 ]);
 
 /** Nothing loaded. */

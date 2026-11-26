@@ -111,6 +111,50 @@ export class FocusOptionsModel {
   }
 }
 
+/** The focus's surroundings behavior (plugin › Focus › Surroundings), by id: Settings lists it too, generically. */
+export const SurroundingsBehavior = 'focus.behavior.surroundings';
+
+/**
+ * The surroundings' drawing in the Focus inspector, through the generic behavior commands Settings uses: on or off
+ * (`behavior.set-enabled`), its params a form over their definitions (`behavior.params`), a change `behavior.update`.
+ * `on` undefined: the composition has no such behavior.
+ */
+export class FocusSurroundingsModel {
+  readonly on: ReadonlyState<boolean | undefined>;
+  readonly form: ParamsFormModel | undefined;
+  readonly #stop: () => void;
+
+  constructor(private readonly host: SceneFocusHost) {
+    const { plugin } = host;
+    const info = derive(plugin.models.behaviors, (list) => list.find((b) => b.id === SurroundingsBehavior));
+    this.on = derive(info, (i) => (i ? i.state === 'on' : undefined));
+    const defs = plugin.behaviors.params(SurroundingsBehavior as never);
+    this.form =
+      defs && info.value
+        ? new ParamsFormModel(defs, info.value.params as never, {
+            onChange: (next, changed) =>
+              void host.run('behavior.update', {
+                id: SurroundingsBehavior,
+                params: { [changed]: (next as Record<string, unknown>)[changed] },
+              }),
+          })
+        : undefined;
+    this.#stop = listen(info, () => {
+      const i = info.value;
+      if (i && this.form) this.form.load(i.params as never);
+    });
+  }
+
+  /** On or off, as Settings switches it (the person's layer, kept). */
+  set(on: boolean) {
+    return this.host.run('behavior.set-enabled', { id: SurroundingsBehavior, on });
+  }
+
+  dispose() {
+    this.#stop();
+  }
+}
+
 /** A command's optional param as the form's: a value always there (the form fills its default). */
 const unwrap = (p: PD.Any): PD.Any => ({ ...p, isOptional: false }) as PD.Any;
 

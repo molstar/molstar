@@ -305,8 +305,12 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   menu with Frame again and, with a view, Unfocus and reset the camera (v5's Reset: `focus.clear`, `camera.reset`).
   Nothing focused any more unpicks it.
 - **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header; the focus's options as the one
-  form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each change a `focus.set`
-  of the same target with the other options kept; the camera stays (plugin › Focus), Frame again frames.
+  form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each change a `focus.set` of the
+  same target with the other options kept; the camera stays (plugin › Focus), Frame again frames. Below it the
+  surroundings' drawing (`focus.behavior.surroundings`, plugin › Focus › Surroundings) through the generic behavior
+  commands Settings uses: on, Turn off and v5's params as a form over `behavior.params`, each change a
+  `behavior.update`; off, said, with Turn on (`behavior.set-enabled`). Why generic: Settings lists the same toggle by
+  its category, and one path keeps the two in step.
 - The Selection panel's Focus section stays the action on the selection (Focus, Keep this view) and opens Scene for the
   options.
 

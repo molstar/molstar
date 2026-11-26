@@ -207,4 +207,25 @@ describe("the stories' read policy", () => {
     expect(storyPolicyDefaults.length).toBe(0);
     expect(storySecurity()).toEqual({ security: { host: 'app', app: story } });
   });
+
+  it("the Focused story's steps: 1CBS focused on REA draws its surroundings (focus.behavior.surroundings, on)", async () => {
+    const plugin = real.plugin;
+    const loaded = await real.loadFixture('1cbs_full.bcif');
+    expect(loaded.message ?? '').toBe('');
+    expect(loaded.ok).toBe(true);
+    await plugin.settle();
+    // the earlier tests' structures are loaded too: this one's
+    const structure = plugin.models.scene.roots.value.filter((n) => n.kind === 'structure').at(-1)!.id;
+    const r = await plugin.commands.run('focus.set', {
+      target: { structures: [structure], select: { keyword: 'ligand' } },
+    });
+    expect(r.message).toMatch(/Focused/);
+    await plugin.settle();
+    const tree = await plugin.commands.run('state.get', {});
+    const nodes = (tree.ok ? (tree.value as { nodes: { tags: string[]; label: string }[] }).nodes : []) ?? [];
+    const tags = nodes.flatMap((n) => n.tags);
+    expect(tags).toEqual(expect.arrayContaining(['structure-focus-target-repr', 'structure-focus-surr-repr']));
+    expect(nodes.some((n) => n.label.includes('[Focus] Surroundings (5 Å)'))).toBe(true);
+    await plugin.commands.run('focus.clear', {});
+  });
 });

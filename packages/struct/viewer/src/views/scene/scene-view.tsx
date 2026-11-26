@@ -31,7 +31,7 @@ import { LookParams, type LookValues, type StructResult } from '@molstar/struct-
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import type { StructureSource } from './scene-source.js';
-import { FocusKey, FocusOptionsModel, type SceneFocusHost } from './scene-focus.js';
+import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 
@@ -685,8 +685,51 @@ function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: S
     >
       <ViewStack gap="sections">
         <ParamsForm form={options.form} units={{ surroundings: 'Å' }} />
+        <FocusSurroundings ctx={props.ctx} run={props.run} />
       </ViewStack>
     </PinnedHeader>
+  );
+}
+
+/**
+ * The surroundings' drawing (viewer › Scene › Focus): on, its switch and v5's params; off, said, with Turn on. Both
+ * through the generic behavior commands Settings uses.
+ */
+function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost['run'] }) {
+  const model = new FocusSurroundingsModel({ plugin: props.ctx.plugin, run: props.run });
+  onCleanup(() => model.dispose());
+  return (
+    <section aria-label="Surroundings" data-focus-surroundings="">
+      <Show when={derive(model.on, (on) => on === true)}>
+        {() => (
+          <ViewStack gap="blocks">
+            <ViewRow
+              plain
+              label="Surroundings drawn"
+              trailing={
+                <Button variant="ghost" size="xs" onClick={() => void model.set(false)}>
+                  Turn off
+                </Button>
+              }
+            />
+            {model.form ? <ParamsForm form={model.form} /> : null}
+          </ViewStack>
+        )}
+      </Show>
+      <Show when={derive(model.on, (on) => on === false)}>
+        {() => (
+          <ViewRow
+            plain
+            label="The surroundings are not drawn: their behavior is off."
+            trailing={
+              <Button variant="ghost" size="xs" onClick={() => void model.set(true)}>
+                Turn on
+              </Button>
+            }
+          />
+        )}
+      </Show>
+    </section>
   );
 }
 

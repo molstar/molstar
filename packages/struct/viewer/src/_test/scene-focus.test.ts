@@ -6,7 +6,13 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { FocusKey, FocusOptionsModel, focusLabel } from '../views/scene/scene-focus.js';
+import {
+  FocusKey,
+  FocusOptionsModel,
+  FocusSurroundingsModel,
+  focusLabel,
+  SurroundingsBehavior,
+} from '../views/scene/scene-focus.js';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
 import { defaultPlugin, ligandsCif, load1cbs } from './fixture.js';
 
@@ -315,5 +321,31 @@ describe("Scene's Focus group's words", () => {
     await tick();
     expect(plugin.models.focus.current.value?.options).toMatchObject({ surroundings: 8, showInteractions: true });
     options.dispose();
+  });
+});
+
+describe("Scene's Focus inspector: the surroundings", () => {
+  it('on: its switch and v5’s params as a form (behavior.update); off: said, Turn on through behavior.set-enabled', async () => {
+    await load1cbs(plugin);
+    await plugin.commands.run('focus.set', { target: 'ligand' });
+    await tick();
+    const s = new FocusSurroundingsModel(host);
+    expect(s.on.value).toBe(true);
+    expect(Object.keys(s.form!.params)).toContain('targetParams');
+    s.form!.setAt('ignoreLight', true);
+    await tick();
+    expect(ran.at(-1)).toMatchObject({ id: 'behavior.update', args: { params: { ignoreLight: true } } });
+    expect(plugin.behaviors.list().find((b) => b.id === SurroundingsBehavior)?.params).toMatchObject({
+      ignoreLight: true,
+    });
+    await s.set(false);
+    await tick();
+    expect(ran.at(-1)).toMatchObject({ id: 'behavior.set-enabled', args: { on: false } });
+    expect(s.on.value).toBe(false);
+    await s.set(true);
+    await tick();
+    expect(s.on.value).toBe(true);
+    await plugin.commands.run('behavior.reset', { id: SurroundingsBehavior });
+    s.dispose();
   });
 });
