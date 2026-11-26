@@ -78,6 +78,9 @@ const Levels: readonly Granularity[] = [
   'model',
   'structure',
   'operator',
+  'element-instances',
+  'residue-instances',
+  'chain-instances',
 ];
 
 /** What a target field's read or resolution refuses with, on its field (EC-5; `struct.target.ambiguous`). */

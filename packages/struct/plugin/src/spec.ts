@@ -63,6 +63,12 @@ export interface StructExtensionContext extends StructCommandContext {
   report(issue: StructIssue, context?: LogContext): void;
   /** The composed configuration. */
   readonly config: StructPluginConfig;
+  /**
+   * The canvas's clicks taken while `take` says so (plugin › Events › Pointer): an overlay a press outside closes (the
+   * viewer's command menu) closes on a click on the canvas, and the click does nothing else; a drag is no click.
+   * Returns its removal.
+   */
+  readonly canvasClicks: { take(take: () => boolean): () => void };
   /** `options.storage` (plugin › Ports): what is kept between visits; in memory by default. */
   readonly storage: StructStorage;
   /** `options.persistKey`: namespaces what is stored. */

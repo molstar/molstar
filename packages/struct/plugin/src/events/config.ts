@@ -14,7 +14,11 @@ export type LabelFormat = 'text' | 'html' | 'markdown';
 export interface InteractionConfig {
   readonly interaction: {
     readonly granularity: {
-      /** What a hover lights and labels. */
+      /**
+       * What a hover lights and labels (and the context menu's pick takes) without a Selection feature; with one, the
+       * picking level is the selection's, one for the hover, the clicks and the menu (v5's; plugin › Interaction ›
+       * Granularity).
+       */
       readonly hover: Granularity;
       /** What a double click focuses. */
       readonly focus: Granularity;

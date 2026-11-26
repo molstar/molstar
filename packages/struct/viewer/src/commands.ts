@@ -57,6 +57,8 @@ export interface ViewCommandHost {
   legends(show?: boolean): Promise<boolean>;
   /** The command menu: opened (at a group, on one command) or closed; why not, when it cannot open. */
   menu(request: { group?: string; command?: string; values?: object } | undefined): string | undefined;
+  /** A click on the canvas: true when it closed an overlay (the command menu) and is to do nothing else. */
+  canvasClick?(): boolean;
 }
 
 const Category = 'View';
@@ -249,5 +251,7 @@ export function viewerExtension(host: ViewCommandHost): StructExtension {
     id: 'viewer',
     title: 'Viewer',
     commands: () => viewCommands(host),
+    // the page's overlays a click on the canvas closes, that click doing nothing else (viewer › Escape)
+    init: (ctx) => (host.canvasClick ? ctx.canvasClicks.take(() => host.canvasClick!()) : undefined),
   };
 }

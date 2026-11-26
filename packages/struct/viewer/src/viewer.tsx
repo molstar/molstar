@@ -289,6 +289,12 @@ export async function createStructViewer(
           const r = menu.open(request as Parameters<CommandMenuModel['open']>[0]);
           return r.ok ? undefined : r.reason;
         },
+        // a click on the canvas while the command menu is open closes it and does nothing else (viewer › Escape)
+        canvasClick() {
+          if (!menu.opened.value) return false;
+          menu.close();
+          return true;
+        },
       }),
     );
     undo.push(removeExtension);
@@ -330,24 +336,74 @@ export async function createStructViewer(
     // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
     // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
     // clipboard). While the menu is open its keys are its own, but the menu's key closes it.
+    // Escape's one order wherever the focus is in the viewer (viewer › Escape): what has the focus first (a text field,
+    // an open menu's own: they prevent it), then the tool's drag and the tool (the chrome's), then the topmost overlay
+    // (the command menu), then the rest of the keymap
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      if (e.key === 'Escape' && chrome.escape(e)) return e.preventDefault();
       if (menu.opened.value) {
-        if (isMenuKey(plugin, e)) {
+        if (e.key === 'Escape' || isMenuKey(plugin, e)) {
           e.preventDefault();
           menu.close();
         }
         return;
       }
       if (fieldKeepsChord(e)) return;
-      // a tool is a rung of Escape's ladder wherever the focus is (inner layers took theirs first: EC-345)
-      if (chrome.escape(e)) return e.preventDefault();
       if (plugin.commands.handleKey(e)) e.preventDefault();
       // the viewer's own keys after the keymap's (M: the measure tool at its last kind)
       else if (chrome.key(e)) e.preventDefault();
     };
     root.addEventListener('keydown', onKey);
     undo.push(() => root.removeEventListener('keydown', onKey));
+    // A press outside the open command menu closes it and does nothing else (viewer › Escape): on the page's chrome (a
+    // panel, the toolbar, the rail) the press and its click are held; on the canvas a click is the plugin's to hold (a
+    // drag is no click: it turns the camera and leaves the menu)
+    let held = false;
+    const isMenu = (t: EventTarget | null) =>
+      t instanceof Element && !!t.closest('[role="dialog"][aria-label="Commands"]');
+    const isCanvas = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-msui-stage-canvas]');
+    const onPress = (e: PointerEvent) => {
+      held = false;
+      if (!menu.opened.value || isMenu(e.target) || isCanvas(e.target)) return;
+      held = true;
+      e.preventDefault();
+      e.stopPropagation();
+      menu.close();
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!held) return;
+      held = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    root.addEventListener('pointerdown', onPress, true);
+    root.addEventListener('click', onClick, true);
+    // focus on nothing (a press on the canvas leaves it on the page's body): Escape is still the viewer's while its
+    // menu is open, and Tab or the menu's key goes back into the menu (it is not modal: viewer › Command menu)
+    const doc = root.ownerDocument;
+    const onPageKey = (e: KeyboardEvent) => {
+      const t = e.target;
+      if (e.defaultPrevented || !menu.opened.value) return;
+      if (t !== doc.body && t !== doc.documentElement && t !== doc) return;
+      if (e.key === 'Tab' || isMenuKey(plugin, e)) {
+        const input = root.querySelector<HTMLElement>('[role="dialog"][aria-label="Commands"] [role="combobox"]');
+        if (!input) return;
+        input.focus();
+      } else if (e.key === 'Escape') {
+        // one press, one rung, in the order (the tool's drag and the tool, then the menu); the engine's window
+        // listener (the canvas's keys, which end a tool too) never sees a press taken here
+        if (!chrome.escape(e)) menu.close();
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    doc.addEventListener('keydown', onPageKey);
+    undo.push(() => {
+      root.removeEventListener('pointerdown', onPress, true);
+      root.removeEventListener('click', onClick, true);
+      doc.removeEventListener('keydown', onPageKey);
+    });
     element.append(root);
     undo.push(() => root.remove());
     // the styles are adopted where the root is connected, when it is (never a <style> in the host's tree)

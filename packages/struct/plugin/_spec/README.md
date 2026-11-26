@@ -730,7 +730,10 @@ is an address form: `all`, `selection` (the live selection, read at run time), `
   flattened and sorted; live forms, nodes and bundles kept. `key` is its JSON: equal targets resolve once. `print` gives
   the text back where one exists (a query only in the default language).
 - **Live parts are read when stored** (`snapshot`, EC-279): a component, a named selection, a focus hold what the
-  selection or focus selects then, never a live reference; an empty selection read so is `struct.selection.empty`.
+  selection or focus selects then, never a live reference; an empty selection read so is `struct.selection.empty`. A
+  node, anywhere in the target (inside a `combine` too), is its own target in its structure: unless the target names its
+  structures, the stored one keeps those its live parts were read in (a node's, the selection's or focus's own). Why: a
+  component's selection read alone would reach every current structure.
 - Components compile what the engine reads itself (static keywords, MolScript) to its own types and the rest through the
   reader (`compile`): addresses, other languages, extensions' keywords, `around`.
 - `Loci` never appears on the main entry's types; the plugin's features use the engine's atoms internally.
@@ -1445,7 +1448,9 @@ story step keeps the camera and a component instead).
   `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). The same again changes nothing (F-FOCUS-1). The same
   target with other options refocuses without framing, unless it turns `frame` on: why, the inspector's options change
   the drawing, and the camera stays where the person put it (framing again is `camera.frame`). What is stored is what it
-  selects, never the live selection.
+  selects, never the live selection nor a node's ref: a `@<node>` target is stored as the node's own target (a
+  structure's all, a component's selection; `targets.snapshot`). Why: a rebuild replaces a component's ref, and what
+  reads the focus later (`focus.again`, the `focus` target, a layer's live target) said "No structure or component".
 - `add`: the target joined to what is focused (a union of the two), when it is in the focused structure (v5's
   shift-click); in another structure it is focused alone. Why: the engine's focus is one loci, one structure.
 - The focused structure is the current rule's `focused` (plugin › Scene › Current structures).
@@ -1692,8 +1697,13 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
   and kept until the next change; the state is told on each change with the same object. A canvas move is compared with
   the current one at the hover level by indices (structure, unit or model, residue or atom index), so a move within the
   residue changes nothing. A bond is keyed by its first bond's two atoms and, once it changed, taken as its atoms (v5's
-  conversion; a click's too); a shape or a volume under the pointer is no hover yet. A pick's target is exact atoms
-  (`bundle`, `structureHash`) of its structure's scene ref.
+  conversion; a click's too). A pick's target is exact atoms (`bundle`, `structureHash`) of its structure's scene ref.
+- **Other picks**: a pick that is not atoms (a volume, an isosurface, a cell, a shape, a particle, any other kind) is
+  the hover's `engineLoci`, as the engine gave it (compared by the engine's equality): no target; lit on the canvas as
+  it is; labelled in the engine's words for any loci (v5's label manager's default, `lociLabel`), its parts a line each,
+  a volume's value at the point under the pointer beside them (in the picked instance's frame; a move over the same loci
+  is a new hover for a volume, its value moved, and nothing for any other kind). A click on one runs no binding (v5's:
+  nothing, or its link), never a click on nothing. Why: the author's "no hover label on volumes".
 - **Order**: the state first, then `current`, then the `hover` channel, then the event (plugin › Events).
 - **One set of lines a hover**: the event and the state share the slot's lines while it holds that hover, so a provider
   runs once a hover, however many read it (the budget counts hovers, not reads).
@@ -1738,8 +1748,15 @@ Selection is not a channel (plugin › Selection).
 
 The level a pick is made a target at, per gesture: `config.interaction.granularity.hover`, `select` (the selection
 model's level when composed, its toolbar's), `focus`, `measure`, `lasso` (residue, residue, residue, element, residue).
-Secondary structure is a residue until the engine has the level. A coarse level the hover compares by its unit or model
-(a move inside it can count as a new target: a label more, never a wrong one).
+**The picking level is one** (v5's): the hover and the canvas's clicks take the selection model's level when composed
+(the toolbar's menu, `selection.set-granularity`), and so does the context menu's pick (`scene.pick` without a
+`granularity`); `granularity.hover` is the hover's (and the menu's) level without a Selection feature. Decided over a
+host switch (`levelSets`): one level, as v5's; a host wanting another hover level composes no Selection or passes
+`granularity`. Why: a chosen Chain that highlights a residue tells the person a click selects a residue. **All
+instances** (`element-instances`, `residue-instances`, `chain-instances`: v5's and Prism's) are the level in every
+instance (symmetry operator) of the structure, the engine's instance levels. Secondary structure is a residue until the
+engine has the level. A coarse level the hover compares by its unit or model (a move inside it can count as a new
+target: a label more, never a wrong one).
 
 - **A pick is of the scene's structure**: the canvas picks what a representation draws, a component's substructure (or
   the structure under its conformation transform); its target names the topmost structure cell (the engine's
@@ -1793,29 +1810,36 @@ listening.
 
 `core.behavior.pointer-bindings` (the core's, on): every gesture on every surface reaches it before its event; its
 params are one table, `<surface>.<gesture>[+<modifiers>][@<mode>]` → a command id, `null` for nothing. Gestures:
-`click`, `dblclick`, `click-empty` (a click on nothing), `click-link` (a click on a visual that links: its props'
-`snapshotKey` or `markdownCommands`, a MolViewSpec label: tried first, so focus does not also take it; a plain `click`
-when nothing takes it: the Select mode, a modifier, its behavior off), `drag`; modifiers `+alt`, `+mod` (Cmd or Ctrl),
-`+shift`, written in that order (a key is made canonical: `ctrl`, `cmd`, `meta` read as `mod`); the mode is the
-selection's (`models.selection.mode`, `config.interaction.clickMode` at start; `interact` without a selection). A
-gesture's binding is the first of: the surface's with the mode, the surface's, `*`'s with the mode, `*`'s. The command
-runs with the gesture's target (`{ target }`; `highlight.mark` with the surface as `owner`; a click on nothing with
-none). The default is the interaction matrix:
+`click`, `dblclick`, `click-empty` and `dblclick-empty` (on nothing: never the command of a click on something, run
+without its target), `click-link` (a click on a visual that links: its props' `snapshotKey` or `markdownCommands`, a
+MolViewSpec label: tried first, so focus does not also take it; a plain `click` when nothing takes it: the Select mode,
+a modifier, its behavior off), `drag`; modifiers `+alt`, `+mod` (Cmd or Ctrl), `+shift`, written in that order (a key is
+made canonical: `ctrl`, `cmd`, `meta` read as `mod`); the mode is the selection's (`models.selection.mode`,
+`config.interaction.clickMode` at start; `interact` without a selection). A gesture's binding is the first of: the
+surface's with the mode, the surface's, `*`'s with the mode, `*`'s. The command runs with the gesture's target
+(`{ target }`; `highlight.mark` with the surface as `owner`; a click on nothing with none). The default is the
+interaction matrix:
 
-| Key                         | Command            |
-| --------------------------- | ------------------ |
-| `canvas.click@interact`     | `focus.set`        |
-| `canvas.click@select`       | `selection.set`    |
-| `canvas.click-empty@select` | `selection.clear`  |
-| `canvas.dblclick`           | `focus.set`        |
-| `*.click+mod`               | `selection.toggle` |
-| `*.click+shift`             | `selection.extend` |
-| `sequence.click`            | `selection.set`    |
-| `sequence.dblclick`         | `focus.set`        |
-| `scene.dblclick`            | `focus.set`        |
-| `pae.click`                 | `selection.set`    |
-| `pae.drag`                  | `highlight.mark`   |
+| Key                             | Command            |
+| ------------------------------- | ------------------ |
+| `canvas.click@interact`         | `focus.set`        |
+| `canvas.click@select`           | `selection.set`    |
+| `canvas.click-empty@interact`   | `camera.reset`     |
+| `canvas.click-empty@select`     | `selection.clear`  |
+| `canvas.click-empty+mod@select` | `camera.reset`     |
+| `canvas.dblclick`               | `focus.set`        |
+| `canvas.dblclick-empty`         | `camera.reset`     |
+| `*.click+mod`                   | `selection.toggle` |
+| `*.click+shift`                 | `selection.extend` |
+| `sequence.click`                | `selection.set`    |
+| `sequence.dblclick`             | `focus.set`        |
+| `scene.dblclick`                | `focus.set`        |
+| `pae.click`                     | `selection.set`    |
+| `pae.drag`                      | `highlight.mark`   |
 
+- **A click on nothing is v5's** (its focus behavior's reset on empty): Interact resets the camera, Select clears the
+  selection (Cmd/Ctrl resets the camera there), a double click resets the camera in both modes. Why: a click on empty
+  canvas never runs a command that needs a target (it said "'selection' selects nothing").
 - **A tool on takes the canvas** (plugin › Tools › Tool mode): the table yields every canvas gesture to it, the other
   surfaces keep theirs.
 - **A binding to a command the composition lacks runs nothing** (kept as `null`: a less specific key never takes the
@@ -1834,6 +1858,13 @@ the engine's interaction behaviors, their replayed values skipped), and a surfac
 (`input.gesture`, `input.keyInput`). Payloads carry the plugin's `Target` (JSON-safe, what commands take); `loci()`
 makes the engine's atoms on request; a pointer event's `label` is made when read.
 
+- **A right click is the canvas menu's** (the viewer's): it runs no binding and goes out as no click. Why: a right click
+  on nothing reset the camera and then opened the menu.
+- **A host takes the canvas's clicks** (`StructExtensionContext.canvasClicks.take(take)`, `input.takeCanvasClicks`):
+  while `take()` says so, a canvas click runs no binding and goes out as no event. Why: an overlay a press outside
+  closes (the viewer's command menu) closes on that click without it also focusing or resetting the camera; a drag is no
+  click, so the camera still turns.
+
 - **A click**: the bindings first (the command started), then `click` with `command` (the first a behavior started) and
   `count`. A surface that forwards where a press went `down` is judged by the engine's rule (`isClickMove`, core's
   `util/input/click-slop`) with `config.interaction.clickSlopPx` (4 px; 10 on touch): a mouse or pen moved under it, a
@@ -1846,7 +1877,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   pick). `config.events.doubleClick`: `immediate` (each click runs at once, then the double's binding; the event's
   `command` the first of them) or `wait` (a click waits on the clock port's frames and runs only if no second follows;
   the second runs the double's only). A waiting click is a settle source: `settle()` waits for it, stepping a manual
-  clock. A surface's own second (`count: 2`) starts no third.
+  clock. A surface's own second (`count: 2`) starts no third. On nothing the second click runs only the double's
+  binding, and not the command its first click ran (`GestureInput.ran`): Interact one reset; Select one clear, then one
+  reset. Why: a reset or a clear run twice is a stutter.
 - **A drag** the canvas did not claim: the bindings' `drag`, then `drag` (`phase`).
 - **A key** (`mod+z` form, its scope): the nearest key behavior takes it (plugin › Behaviors); else `key`.
 - **Hover** goes to the one registered hover sink: the hover feature's, when composed (plugin › Interaction).

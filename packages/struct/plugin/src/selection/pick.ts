@@ -29,7 +29,26 @@ const EngineGranularity: Record<Granularity, Loci.Granularity> = {
   model: 'model',
   structure: 'structure',
   operator: 'operator',
+  'element-instances': 'elementInstances',
+  'residue-instances': 'residueInstances',
+  'chain-instances': 'chainInstances',
 };
+
+/** An instance level's own (its key: a move to another instance of the same is a new target, a label more). */
+const InstanceBase: Partial<Record<Granularity, Granularity>> = {
+  'element-instances': 'element',
+  'residue-instances': 'residue',
+  'chain-instances': 'chain',
+};
+
+/**
+ * The picking level (plugin › Interaction › Granularity): the selection's (the toolbar's) when composed, else
+ * `config.interaction.granularity.hover`; one for the hover, the canvas's clicks and the context menu's pick. A field
+ * read: the hover path calls it a move.
+ */
+export function pickingLevel(models: object, hover: Granularity): Granularity {
+  return (models as { selection?: { granularity: { value: Granularity } } }).selection?.granularity.value ?? hover;
+}
 
 /** The engine's level for a gesture's (secondary structure: a residue). */
 export function engineGranularity(g: Granularity): Loci.Granularity {
@@ -100,7 +119,7 @@ export const NoPick = (): PickKey => ({ structure: undefined, owner: undefined, 
 
 /** The index of `element` of `unit` at `g`, -1 where the level keys by its owner alone. */
 function levelIndex(unit: Unit, element: number, g: Granularity): number {
-  switch (g) {
+  switch (InstanceBase[g] ?? g) {
     case 'element':
       return element;
     case 'residue':

@@ -18,7 +18,7 @@ import type { StructCommand } from '../../commands/types.js';
 import type { HoverModel } from '../../models/hover.js';
 import { Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
-import { pickTarget } from '../../selection/pick.js';
+import { pickingLevel, pickTarget } from '../../selection/pick.js';
 import type { Granularity, Target } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
 
@@ -60,7 +60,11 @@ export function pickRuns(ctx: StructFeatureContext): CommandRuns {
     if (!StructureElement.Loci.is(loci) || StructureElement.Loci.isEmpty(loci)) return nothing;
     // hidden by a transparency (`representation.hide`): the last layer over it says
     if (repr && transparencyAt(repr.state.transparency, loci) >= 1) return nothing;
-    const target = pickTarget(engine, loci, args.granularity ?? config.interaction.granularity.hover);
+    const target = pickTarget(
+      engine,
+      loci,
+      args.granularity ?? pickingLevel(ctx.models, config.interaction.granularity.hover),
+    );
     if (!target) return nothing;
     const hover = (ctx.models as unknown as { hover?: HoverModel }).hover;
     const label = hover?.labelOf(target, 'canvas') ?? '';

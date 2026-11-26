@@ -101,9 +101,13 @@ plugin's to add.
   author's choice, the bottom right by default, the pointer optional.
 - **The toolbar** (`canvas-toolbar` parts): blocks by `group` in the parts' order, `more` (or `where: 'more'`) under one
   More button; shown once something is loaded; folded to one button below `layout.cornerRowBelowPx` (560) of the stage's
-  width. The default pill: Spin (`camera.spin`, pressed while it spins), Select (its level as a badge and menu), Measure
-  (the measure tool, pressed while on; Selection › Tools), Reset camera (Orient), Expand (Fullscreen, greyed with the
-  page's reason), Canvas settings, More: Export.
+  width. The default pill, minimal (the author, 2026-11-26: "maybe we just need the interact / select mode, reset camera
+  and then rest under the 'more' menu"): Interact | Select, a switch (each sets its mode, the one on pressed; Select's
+  level as a badge and menu: Atom to Structure, then the heading All instances with Atom, Residue, Chain, each its own
+  icon), Reset camera (Orient), then More: Spin (pressed while it spins), Measure (a submenu of its kinds: Distance,
+  Angle, Dihedral, Label, each the tool on in that kind; pressed while on; Selection › Tools), Expand (a submenu: Expand
+  viewport, Fullscreen, greyed with the page's reason), Canvas settings, Export. A More row keeps its toggle's check and
+  its menu as a submenu.
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`) and the tool's hint (`tool`, Selection), the
   trajectory chip's to come, the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not used: the stage's
   chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status scope comes with split
@@ -157,6 +161,17 @@ only (the view measured 42 kB minified).
   select all, the clipboard) in a text field is the field's, never run on the scene. While the menu is open its keys are
   its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). The rail's corner item runs
   `view.open-commands`, as the key does.
+- **Closed however the focus moved** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't
+  have focus"): its scrim lets the pointer through (ui's `passThrough`), so the canvas behind stays usable. **Escape's
+  one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):
+  what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it), then the
+  tool's drag and the tool (the selection chrome's, EC-345; CLIPPING's drag first), then the topmost overlay (the
+  command menu), then the keymap; on the page's body too, one press one rung (taken there, the engine's window listener,
+  the canvas's keys, never sees it). **A press outside it** closes it and does nothing else: on the page's chrome (a
+  panel, the toolbar, the rail, its own corner item) the press and its click are held; on the canvas a click is taken by
+  the plugin's `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it turns the camera and
+  leaves the menu. **Not modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's
+  key goes back into its input; closing gives the focus back to what opened it.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
   stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.
@@ -341,8 +356,11 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A theme runs
   `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
   `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
-  carries over: the params both types have (opacity, quality, …; EC-249). Its message is a sentence in the person's
-  terms ("Polymer shown as Ball & Stick", plugin › Commands › Results).
+  carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
+  is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
+  switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed on purpose carries as
+  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2). Its
+  message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results).
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
@@ -468,14 +486,17 @@ the ladder after the inner layers (a menu, a card, the shell's Expand: each prev
 
 ### Menus
 
-A right-click on the canvas (A5), or a press held on touch (`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`),
-listened once a canvas (attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no
-view, none): on something, the atom menu, titled by its label (`@molstar/ui`'s context menu `title`): Select, Add to
-selection, Focus, Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…,
-Measure from here (the atom under the pointer, picked again at `element`: the next pick of the measurement running, its
-kind kept; else the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the
-clipboard where there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when
-empty), Hide legends or Show legends (`view.legends`), Screenshot (the export card). Each row runs its command.
+A right-click on the canvas (A5; `rightClick`, `views/selection/canvas-menu.ts`: a right press within the click slop,
+`config.interaction.clickSlopPx`, the canvas's one click rule; a right drag, a pan, opens nothing; the browser's menu
+suppressed on the canvas either way; `contextmenu` at the press, macOS, waits for the release), or a press held on touch
+(`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`; a touch's `contextmenu` is left to it), listened once a canvas
+(attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
+something, the atom menu, titled by its label (`@molstar/ui`'s context menu `title`): Select, Add to selection, Focus,
+Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…, Measure from here
+(the atom under the pointer, picked again at `element`: the next pick of the measurement running, its kind kept; else
+the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the clipboard where
+there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Hide
+legends or Show legends (`view.legends`), Screenshot (the export card). Each row runs its command.
 
 ## Looks
 

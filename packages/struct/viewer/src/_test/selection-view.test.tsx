@@ -12,7 +12,7 @@
 
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin, Target } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -586,9 +586,10 @@ describe('the fix round: keys, focus, menus once', () => {
     await open();
     await plugin.api.tool.set({ tool: 'measure' });
     await settle();
-    const ruler = button(m!.el, 'Measure (M)');
-    ruler.focus();
-    expect(keydown(ruler, 'Escape').defaultPrevented).toBe(true);
+    // Measure is under More (the minimal pill): a pill button of the toolbar holds the focus
+    const reset = button(m!.el, 'Reset the camera');
+    reset.focus();
+    expect(keydown(reset, 'Escape').defaultPrevented).toBe(true);
     await settle();
     expect(plugin.models.tool.value).toBeUndefined();
   });
@@ -613,6 +614,46 @@ describe('the fix round: keys, focus, menus once', () => {
     chrome.attach(canvas);
     chrome.attach(canvas);
     canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    await settle();
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    closeMenus();
+    chrome.dispose();
+  });
+
+  it('a right drag on the canvas pans and opens no menu; a touch long press opens it', async () => {
+    await open();
+    const chrome = selectionChrome(m!.viewer);
+    const canvas = document.createElement('div');
+    m!.el.append(canvas);
+    chrome.attach(canvas);
+    const press = (type: string, x: number, pointerType = 'mouse') =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, { button: 2, buttons: 2, clientX: x, clientY: 5, pointerType, bubbles: true }),
+      );
+    press('pointerdown', 5);
+    press('pointermove', 80);
+    press('pointerup', 80);
+    const browserMenu = canvas.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 5 }),
+    );
+    await settle();
+    expect(browserMenu).toBe(false);
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(0);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      canvas.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          clientX: 5,
+          clientY: 5,
+          pointerType: 'touch',
+          isPrimary: true,
+          bubbles: true,
+        }),
+      );
+      vi.advanceTimersByTime(600);
+    } finally {
+      vi.useRealTimers();
+    }
     await settle();
     expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
     closeMenus();

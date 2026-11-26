@@ -83,6 +83,8 @@ export interface GestureInput {
   readonly button: number;
   /** 2: the second click of a double click (a `dblclick` follows it). */
   readonly count?: 1 | 2;
+  /** A double click on nothing: the command its first click ran (a binding runs it not again). */
+  readonly ran?: string;
 }
 
 /** A key as the behaviors get it: the chord as text (`mod+z`) and the scope that received it. */

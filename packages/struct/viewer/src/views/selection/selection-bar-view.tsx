@@ -15,6 +15,7 @@ import { derive } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Toolbar, type ToolbarGroup, type ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import { type Child, longPress, Show } from '@molstar/ui/dom';
+import { rightClick } from './canvas-menu.js';
 import { ToolChip } from '@molstar/ui/stage/stage';
 import type { ScenePick, StructResult } from '@molstar/struct-plugin';
 import type { StructViewer } from '../../viewer.js';
@@ -194,15 +195,12 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
           );
         })();
       };
-      const onMenu = (e: MouseEvent) => {
-        e.preventDefault();
-        open({ x: e.clientX, y: e.clientY });
-      };
-      canvas.addEventListener('contextmenu', onMenu);
+      // a right click within the click slop, never a right drag (a pan); the browser's menu suppressed on the canvas
+      const offRight = rightClick(canvas, plugin.config.interaction.clickSlopPx.pointer, open);
       // a press held on touch is the right-click (iOS sends no contextmenu): `@molstar/ui`'s one gesture
       const offPress = longPress(canvas, { onPress: open });
       detach = () => {
-        canvas.removeEventListener('contextmenu', onMenu);
+        offRight();
         offPress();
         detach = () => {};
       };
