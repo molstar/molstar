@@ -407,7 +407,7 @@ export interface StructCommandTable {
   'volume.set-streaming': Cmd<{
     structure: Ref;
     on?: boolean;
-    view?: 'auto' | 'selection' | 'camera-target';
+    view?: 'auto' | 'selection' | 'camera-target' | 'cell';
     radius?: number;
     detail?: number;
     channels?: StreamChannels;
@@ -445,7 +445,7 @@ export interface StructCommandTable {
     occlusion?: boolean;
   }>;
   /** The camera on the list, or on one particle (its index; a nested one by its path). */
-  'particles.focus': Cmd<{ ref: Ref; particle?: number | readonly number[] }>;
+  'particles.focus': Cmd<{ ref: Ref; particle?: number }>;
   'particles.transform': Cmd<{ ref: Ref; matrix: Mat4 }>;
   'particles.reset-transform': Cmd<{ ref: Ref }>;
   'particles.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;

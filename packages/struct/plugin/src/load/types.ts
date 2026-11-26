@@ -26,7 +26,10 @@ export interface StructureLoadOptions {
   readonly models?: 'frames' | 'structures';
   /** Loads again what is loaded already (EC-50). */
   readonly copy?: boolean;
-  /** The format's read params: a particle list's source form (tomograms, pixel size, …; plugin › Particles). */
+}
+
+/** A file's, a URL's or data's load: the format's read params, a particle list's source form (plugin › Particles). */
+export interface ReadParams {
   readonly params?: object;
 }
 
@@ -41,14 +44,14 @@ export interface LoadEntryArgs extends StructureLoadOptions {
   readonly provider?: string;
 }
 
-export interface LoadUrlArgs extends StructureLoadOptions {
+export interface LoadUrlArgs extends StructureLoadOptions, ReadParams {
   readonly url: string;
   /** A format id; default `auto`. */
   readonly format?: string;
   readonly binary?: boolean | 'auto';
 }
 
-export interface LoadDataArgs extends StructureLoadOptions {
+export interface LoadDataArgs extends StructureLoadOptions, ReadParams {
   /** Text, base64 text (`binary: true`) or bytes. */
   readonly data: string | Uint8Array;
   readonly format: string;
@@ -58,7 +61,7 @@ export interface LoadDataArgs extends StructureLoadOptions {
 /** A picked or dropped file: a DOM `File`, or its name and bytes (headless). */
 export type LoadFile = File | { readonly name: string; readonly bytes: Uint8Array };
 
-export interface LoadFilesArgs extends StructureLoadOptions {
+export interface LoadFilesArgs extends StructureLoadOptions, ReadParams {
   readonly files: readonly LoadFile[];
   readonly format?: string;
 }

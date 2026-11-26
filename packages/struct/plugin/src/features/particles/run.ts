@@ -291,8 +291,10 @@ export async function setTiles(
  * One pass of the tiles that follow the camera (the engine's tiles behavior's step, run by the plugin's behavior): a
  * following view behind what the camera picks updated a step. Without a view nothing is picked.
  */
-export async function streamTiles(h: ParticlesHost): Return {
+export async function streamTiles(h: ParticlesHost, args: { view?: string }): Return {
   const { engine } = h.ctx;
+  // the view asked for (the engine has one canvas: its camera is that view's)
+  if (args.view && !h.ctx.views.value.some((v) => v.id === args.view)) return Unchanged(`No view '${args.view}'`);
   const camera = engine.canvas3d?.camera;
   if (!camera) return Unchanged('No view is attached');
   const state = engine.state.data;

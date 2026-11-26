@@ -32,7 +32,7 @@ export type { VolumeInfo } from './model.js';
 /** A volume representation's type, in the commands' words (the engine's `dot` and `segment` are `dots`, `segments`). */
 export type VolumeReprType = 'isosurface' | 'direct-volume' | 'slice' | 'dots' | 'segments';
 
-/** A row-major 4×4 matrix as 16 numbers (the engine's `Mat4` is column-major: `transpose` says which). */
+/** A column-major 4×4 matrix as 16 numbers (Mol*'s `Mat4`: the translation in the 13th to 15th). */
 export type Mat4Input = readonly number[];
 
 /** Streaming's channels by name (`2fo-fc`, `fo-fc(+ve)`, `fo-fc(-ve)`, `em`): on, and a level in σ. */

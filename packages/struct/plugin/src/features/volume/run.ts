@@ -438,7 +438,7 @@ function streamingParams(
   const entry = p.entry.params;
   if (args.view !== undefined) {
     const name = ViewNames[args.view];
-    if (entry.view.name !== name) entry.view = { name, params: { ...defaultsOfView(current, name) } } as never;
+    if (entry.view.name !== name) entry.view = { name, params: { ...defaultsOfView(ctx, name) } } as never;
   }
   const view = entry.view as { name: string; params: { radius?: number } };
   if ((view.name === 'auto' || view.name === 'selection-box') && 'radius' in view.params)
@@ -456,9 +456,9 @@ function streamingParams(
 }
 
 /** A view's params at their defaults (a view switched to). */
-function defaultsOfView(current: VolumeStreaming.Params, name: string): object {
-  void current;
-  return name === 'auto' || name === 'selection-box' ? { radius: 5, bottomLeft: [0, 0, 0], topRight: [0, 0, 0] } : {};
+function defaultsOfView(ctx: StructFeatureContext, name: string): object {
+  const radius = ctx.config.volume.streaming.radius;
+  return name === 'auto' || name === 'selection-box' ? { radius, bottomLeft: [0, 0, 0], topRight: [0, 0, 0] } : {};
 }
 
 export async function setStreaming(

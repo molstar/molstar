@@ -85,8 +85,10 @@ const structureParams = () => ({
   assembly: optional(PD.Text('')),
   models: optional(PD.Select<'frames' | 'structures'>('frames', PD.arrayToOptions(['frames', 'structures'] as const))),
   copy: optional(PD.Boolean(false)),
-  params: optional(PD.Value<object>({})),
 });
+
+/** A format's read params (a particle list's source form): the loads of a file, a URL or data take them. */
+const readParams = () => ({ params: optional(PD.Value<object>({})) });
 
 type Refusal = { message: string; code: string; field: string; allowed?: readonly string[] } | undefined;
 
@@ -174,6 +176,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
           format: optional(PD.Text('auto')),
           binary: optional(PD.Value<boolean | 'auto'>('auto')),
           ...structureParams(),
+          ...readParams(),
         }),
         check: checks<LoadUrlArgs>((args) => (args.url ? undefined : sourceProblem('url', 'a URL to load'))),
       },
@@ -189,6 +192,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
           format: PD.Text(''),
           binary: optional(PD.Boolean(false)),
           ...structureParams(),
+          ...readParams(),
         }),
         check: checks<LoadDataArgs>((args) => (args.data.length ? undefined : sourceProblem('data', 'data to load'))),
       },
@@ -203,6 +207,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
           files: PD.Value<LoadFilesArgs['files']>([]),
           format: optional(PD.Text('auto')),
           ...structureParams(),
+          ...readParams(),
         }),
         check: checks<LoadFilesArgs>((args) =>
           args.files.length ? undefined : sourceProblem('files', 'files to open'),

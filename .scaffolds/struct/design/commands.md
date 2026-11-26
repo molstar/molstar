@@ -400,8 +400,8 @@ interface StructCommandTable {
   'particles.set-tiles': Cmd<{ ref: Ref; follow?: boolean; budget?: number; maxParticles?: number; occlusion?: boolean }>;
   /** Each following list's tiles in the view's camera, within the budget; transient, unrecorded. */
   'particles.stream-tiles': Cmd<{ view?: string }>;
-  /** The camera on the list, or on one particle (its index; a nested one by its path). */
-  'particles.focus': Cmd<{ ref: Ref; particle?: number | readonly number[] }>;
+  /** The camera on the list, or on one particle (its index in the shown list; a nested one's path is not taken: VOLPART, 2026-11-26). */
+  'particles.focus': Cmd<{ ref: Ref; particle?: number }>;
   'particles.transform': Cmd<{ ref: Ref; matrix: Mat4 }>;
   'particles.reset-transform': Cmd<{ ref: Ref }>;
   'particles.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;

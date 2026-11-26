@@ -185,5 +185,7 @@ describe('the list commands', () => {
     // no view attached: nothing to pick
     const r = await p.api.particles.streamTiles({});
     expect(r).toMatchObject({ ok: true, result: { changed: false } });
+    const other = await p.api.particles.streamTiles({ view: 'side' });
+    expect(other).toMatchObject({ ok: true, result: { changed: false, message: "No view 'side'" } });
   });
 });
