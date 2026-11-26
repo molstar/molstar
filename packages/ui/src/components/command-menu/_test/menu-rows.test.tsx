@@ -135,3 +135,40 @@ describe('the list’s rows', () => {
     expect(free.input().getAttribute('placeholder')).toBe('Search commands, or type ? for help');
   });
 });
+
+describe('what closes it (commands §5.1)', () => {
+  const setup = () => {
+    const m = manager([
+      {
+        id: 'look.tint',
+        title: 'Tint',
+        category: 'Look',
+        params: () => ({ color: PD.Text('red') }),
+        defaults: () => ({ color: 'red' }),
+        run: () => ({}),
+      },
+    ]);
+    return { m, t: mount({ manager: m }) };
+  };
+
+  it("its own sentence's done closes it", async () => {
+    const { m, t } = setup();
+    m.open('look.tint');
+    flush();
+    t.key('Enter');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(t.closed()).toBe(1);
+  });
+
+  it('back at the list, the same command run by a host does not close it', async () => {
+    const { m, t } = setup();
+    m.open('look.tint');
+    flush();
+    t.key('Escape');
+    expect(m.active.value).toBeUndefined();
+    expect(await m.run('look.tint', { color: 'blue' })).toMatchObject({ ok: true });
+    flush();
+    expect(t.closed()).toBe(0);
+  });
+});

@@ -7,6 +7,7 @@
  */
 
 import { effect, onCleanup, rememberFocus, Show, trapTab } from '../../dom/index.js';
+import type { CommandInvocation } from '../../commands/invocation.js';
 import { state } from '../../state.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { ListMode } from './list.js';
@@ -47,15 +48,20 @@ export function CommandMenu(props: CommandMenuProps) {
   onCleanup(manager.want());
   // The words the assistant proposed the open sentence from, until it closes.
   const proposed = state<string | undefined>(undefined);
-  // The sentence it showed last: its run's `done` closes the menu; another command's (a key, a host, the run that
-  // opened the menu) does not (commands §5.1).
-  let sentence: unknown;
+  // Its own sentence: the `done` of that invocation's run closes the menu, nothing else's (a key's, a host's, the run
+  // that opened the menu; commands §5.1). Back to the list without a run, it is forgotten (the manager closes the
+  // invocation before it reports, so a run's `done` is matched by its result).
+  let sentence: CommandInvocation<any> | undefined;
   effect(manager.active, (a) => {
-    if (!a) proposed.set(undefined);
-    else sentence = a.command;
+    if (!a) {
+      proposed.set(undefined);
+      if (sentence && sentence.state.value.result === undefined) sentence = undefined;
+    } else sentence = a;
   });
   effect(manager.outcomes, (o) => {
-    if (o.kind === 'done' && o.command === sentence) props.onClose();
+    if (o.kind !== 'done' || !sentence || sentence.state.value.result !== o.result) return;
+    sentence = undefined;
+    props.onClose();
   });
   onCleanup(() => manager.close());
   const restore = rememberFocus();
