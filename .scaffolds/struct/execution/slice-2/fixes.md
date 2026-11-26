@@ -28,6 +28,16 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   Owner: LOOKS (second round). Done when: a `view.legends` command and setting, a legend folds to its title, Hide
   legends in the canvas menu; tests.
 
+- **The Selection panel's sections: paddings and overflows** (the author, 2026-11-26, three screenshots: "broken UI on
+  all"): bodies flush to the card's edge while headers are padded, forms indented apart from their labels, Segmented
+  strips cutting their last option. Kind: look (a shared pattern). Owner: LAYERS (added). Done when: one section-body
+  inset in `@molstar/ui` for header, strips, swatches, forms and footer; Segmented's overflow rule; every section looked
+  at in the pane.
+- **Measure shows a count, not the picks** (the author, 2026-11-26: "'measure' requires selection history for angle,
+  etc ... seems a gap in our designs?"). The design has the history (F-SEL-12, EC-90); the view shows only a count and
+  no reason. Kind: missing feature (v5's Measurements list). Owner: LAYERS (added). Done when: the picks listed in order
+  with remove and reorder, the reason on a greyed kind, residue picks measured as v5 (centroids); tests.
+
 ## Fixed
 
 HOVER (`e96b83180`):
