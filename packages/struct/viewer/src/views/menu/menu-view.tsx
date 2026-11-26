@@ -50,8 +50,9 @@ export function CommandMenuLayer(props: { model: CommandMenuModel }) {
             prefixes={model.prefixes}
             forms={model.forms()}
             openIn={(c) => model.placeOf(c)}
-            // centred on the stage's own rect, its narrow rule (viewer › Command menu)
-            within={(scrim) => scrim.closest('[data-msui-stage]') ?? undefined}
+            // centred on the stage's own rect, its narrow rule (viewer › Command menu): the scrim fills the stage's
+            // overlays, so its rect is the stage's
+            within={(scrim) => scrim}
             narrowBelow={model.narrowBelow}
             {...(at.group !== undefined ? { group: at.group } : {})}
             {...(at.initial ? { initial: at.initial } : {})}

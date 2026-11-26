@@ -7,7 +7,7 @@
  */
 
 import { effect, observeResize, onCleanup, rememberFocus, Show, trapTab } from '../../dom/index.js';
-import { centreOn } from './place.js';
+import { placeWhenLaid } from './place.js';
 import type { CommandInvocation } from '../../commands/invocation.js';
 import { state } from '../../state.js';
 import { classes } from './_generated/command-menu.module.css.js';
@@ -69,17 +69,24 @@ export function CommandMenu(props: CommandMenuProps) {
   let menu: HTMLElement | undefined;
   onCleanup(() => restore(menu));
   const anchored = props.placement === 'anchored' && props.anchor ? props.anchor : undefined;
-  // centred on what it commands (`within`: a stage), followed as that resizes
+  // centred on what it commands (`within`: a stage, else the scrim, which fills it), once laid out and at each resize
   const centre = (scrim: HTMLElement) => {
-    const target = !anchored ? props.within?.(scrim) : undefined;
-    if (!target || !menu) return;
-    const box = centreOn(scrim.getBoundingClientRect(), target.getBoundingClientRect(), {
-      ...(props.narrowBelow !== undefined ? { narrowBelow: props.narrowBelow } : {}),
-    });
-    menu.style.position = 'absolute';
-    menu.style.left = `${box.left}px`;
-    menu.style.top = `${box.top}px`;
-    menu.style.width = `${box.width}px`;
+    if (anchored || !props.within) return;
+    placeWhenLaid(
+      () => ({
+        scrim: scrim.getBoundingClientRect(),
+        target: (props.within?.(scrim) ?? scrim).getBoundingClientRect(),
+      }),
+      (box) => {
+        if (!menu) return;
+        menu.style.position = 'absolute';
+        menu.style.left = `${box.left}px`;
+        menu.style.top = `${box.top}px`;
+        menu.style.width = `${box.width}px`;
+      },
+      (retry) => requestAnimationFrame(retry),
+      props.narrowBelow !== undefined ? { narrowBelow: props.narrowBelow } : {},
+    );
   };
   return (
     <div
@@ -89,8 +96,9 @@ export function CommandMenu(props: CommandMenuProps) {
         // Anchored: under its button, inside the container (commands §5.1).
         if (anchored) queueMicrotask(() => placeUnder(scrim, menu, anchored));
         else if (props.within) {
-          queueMicrotask(() => centre(scrim));
-          observeResize(props.within(scrim), () => centre(scrim));
+          // after layout (the scrim connected, its stage sized); again whenever the scrim (the stage's size) changes
+          requestAnimationFrame(() => centre(scrim));
+          observeResize(scrim, () => centre(scrim));
         }
       }}
       onPointerDown={(e) => {
