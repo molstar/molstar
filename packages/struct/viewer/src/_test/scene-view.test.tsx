@@ -34,10 +34,21 @@ type Mounted = Awaited<ReturnType<typeof mountViewer>>;
 let m: Mounted | undefined;
 let ran: { id: string; args: unknown }[] = [];
 let stop: (() => void) | undefined;
+/** Hosts a test mounted beside the viewer: removed after it, whatever it did. */
+const hosts: HTMLElement[] = [];
+const hostEl = () => {
+  const h = document.createElement('div');
+  document.body.append(h);
+  hosts.push(h);
+  return h;
+};
 afterEach(async () => {
   stop?.();
   await m?.close();
   m = undefined;
+  for (const h of hosts.splice(0)) h.remove();
+  // popovers are portaled to `body`: none outlives its test's viewer (the file shares its document: `isolate: false`)
+  expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(0);
   ran = [];
   await plugin.commands.run('session.clear', { confirm: true });
   await plugin.settle();
@@ -52,6 +63,19 @@ async function open(loaded = true) {
   await settle();
   return m;
 }
+
+/** The newest popover (portaled to `body`), optionally by its label: this test's, as none outlives its own. */
+const popover = (label?: string) => {
+  const all = document.querySelectorAll<HTMLElement>(
+    label ? `[role="dialog"][aria-label="${label}"]` : '[role="dialog"]',
+  );
+  return all.length ? all[all.length - 1] : null;
+};
+/** The newest element matching `selector` in the document (a field in a portaled popover). */
+const newest = <E extends Element = HTMLElement>(selector: string) => {
+  const all = document.querySelectorAll<E>(selector);
+  return all.length ? all[all.length - 1] : null;
+};
 
 const settle = async () => {
   await plugin.settle();
@@ -187,7 +211,7 @@ describe('Scene', () => {
     const repr = nodeOf('representation');
     await pick(repr.id);
     const uniform = () => inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!;
-    const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+    const dialog = () => popover();
     await click(uniform());
     expect(ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
       id: 'representation.update',
@@ -292,7 +316,7 @@ describe('Scene', () => {
   it('F-LOOK-1: Component options is the look as a form in a popover; a change runs look.set with its key', async () => {
     await open();
     await click(button(scene(), 'Component options'));
-    const pop = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Component options"]')!;
+    const pop = popover('Component options')!;
     expect(pop).not.toBeNull();
     const toggle = pop.querySelector<HTMLInputElement>('input[type="checkbox"], [role="switch"]')!;
     toggle.click();
@@ -381,8 +405,8 @@ describe('Scene', () => {
     await pick(comp.id);
     key(rowOfNode(comp.id), 'F2');
     await settle();
-    expect(document.querySelector('[aria-label="Component name"]')).not.toBeNull();
-    key(document.querySelector('[aria-label="Component name"]')!, 'Escape');
+    expect(newest('[aria-label="Component name"]')).not.toBeNull();
+    key(newest('[aria-label="Component name"]')!, 'Escape');
     await settle();
     key(rowOfNode(comp.id), 'Escape');
     await settle();
@@ -410,7 +434,7 @@ describe('Scene', () => {
   it('Component options follows an undo while open', async () => {
     await open();
     await click(button(scene(), 'Component options'));
-    const pop = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Component options"]')!;
+    const pop = () => popover('Component options')!;
     const toggle = () => pop().querySelector<HTMLInputElement>('input[type="checkbox"], [role="switch"]')!;
     const before = toggle().checked ?? toggle().getAttribute('aria-checked');
     toggle().click();
@@ -439,8 +463,7 @@ describe('Scene', () => {
     const form = new ParamsFormModel({
       source: { type: 'node-ref', defaultValue: 'x', label: 'Source' } as unknown as PD.Any,
     });
-    const host = document.createElement('div');
-    document.body.append(host);
+    const host = hostEl();
     const dispose = render(
       () => <ParamsForm form={form} elsewhere={whereItLives({ plugin, viewer: m!.viewer } as never)('node-1')} />,
       host,
@@ -452,7 +475,6 @@ describe('Scene', () => {
       args: { view: 'state-tree', context: { node: 'node-1', path: 'source' } },
     });
     dispose();
-    host.remove();
   });
 
   it('EC-35: 2,000 chains shown in full: a one-node change renders a bounded few, one pointer listener for the rows', async () => {
