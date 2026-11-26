@@ -22,6 +22,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **A Uniform color's swatch draws empty** (the orchestrator, from the author's same screenshot: Color "Uniform",
   value 204, 204, 204, the picked swatch dark and empty). Kind: bug. Owner: FIDELITY. Done when: the quick section's
   swatch for a uniform theme shows its value, with a test.
+- **The Uniform swatch's second press opens no picker** (the author, 2026-11-26: "clicking the uniform color swatch 2nd
+  time should bring up the color selection palette"). Kind: missing feature (ui's `ColorTile` has it; not wired).
+  Owner: FIDELITY. Done when: the second press on a picked Uniform swatch opens the picker, a pick is one undo step,
+  as the swatches' common behaviour; tests.
 
 ## Fixed
 
