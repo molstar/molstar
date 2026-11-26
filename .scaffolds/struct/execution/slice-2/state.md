@@ -10,7 +10,7 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 ## Next
 
 
-Pace (the author, 2026-11-26): 2 lanes at once, a review the short third (loop.md). Resumed after a pause.
+Pace (the author, 2026-11-26): 1 lane at a time once FOCUS and QA-LAYOUT finish (loop.md).
 
 1. The quality pass (the author, 2026-11-26): LOOKS, LAYERS and QA-FIDELITY merged; QA-LAYOUT running, FOCUS (SCENE's agent) beside it; new feature lanes wait. After, each to its owner (loop.md › Lanes reuse their owner's
    context): FOCUS to SCENE; CLIPPING (with the tool chip) then MOVE to SELECTION; SUPERPOSE to LAYERS; SINGLE to

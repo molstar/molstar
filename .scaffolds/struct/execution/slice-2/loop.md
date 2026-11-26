@@ -13,9 +13,7 @@ what differs or must not be missed is here. Read this file and `state.md` before
 
 ## Rules that bit in slice-1
 
-- **2 lanes at once** (the author, 2026-11-26, resuming after a pause: "let's resume, 2 parallel lanes"; before that "2–3
-  agents" to fit the 5h token window): two lanes running, a review or fix round of one of them the short third; every
-  agent counts (the novice too).
+- **1 lane at a time** (the author, 2026-11-26, after FOCUS and QA-LAYOUT: "let's slow down to just 1 lane after the current batch is done"; before that "2 parallel lanes"): one lane, its review the second agent.
 - **Excluded test suites, every run** (the author, 2026-11-25): filtered to the touched folders, never an unfiltered
   `vitest run`, and always
   `--exclude '**/*particle*/**' --exclude '**/*particle*' --exclude 'packages/prism/**'`
