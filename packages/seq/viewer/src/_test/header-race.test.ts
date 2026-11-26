@@ -110,6 +110,8 @@ describe('a click before the late parts land', () => {
 
 describe('the track’s "n filtered" chip', () => {
   it('counts every thinned layer’s rows and clears every layer’s filter in one patch', async () => {
+    // the late parts let in: run first (shuffled), the gate is still shut and the settle would wait for ever
+    gate.open();
     const v = await make();
     await v.settle();
     frames.flush();

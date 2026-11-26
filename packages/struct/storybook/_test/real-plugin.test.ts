@@ -72,7 +72,9 @@ describe("a step's links", () => {
         {
           kind: 'download',
           params: { url: fixtureLocation('1cbs_full.bcif') },
-          children: [{ kind: 'parse', params: { format: 'bcif' }, children: [{ kind: 'structure', params: { type: 'model' } }] }],
+          children: [
+            { kind: 'parse', params: { format: 'bcif' }, children: [{ kind: 'structure', params: { type: 'model' } }] },
+          ],
         },
       ],
     };
@@ -84,19 +86,25 @@ describe("a step's links", () => {
   };
 
   it('runs `#key` and a command link `!…` as origin `link`; an unsafe command is blocked, nothing run', async () => {
-    const r = await real.plugin.api.data.loadMvs({ data: story() }, { origin: 'host' });
-    expect(r.ok, r.message).toBe(true);
-    const snaps = real.plugin.models.snapshots;
-    expect(snaps.current.value).toBe('a');
-    expect(await followLink(real.plugin, '!next-snapshot=1')).toEqual({ kind: 'command', ran: ['snapshot.next'] });
-    expect(snaps.current.value).toBe('b');
-    expect(await followLink(real.plugin, '#a')).toEqual({ kind: 'step', ran: ['snapshot.apply'] });
-    expect(snaps.current.value).toBe('a');
-    const start = real.surface.runs.value.length;
-    expect(await followLink(real.plugin, '!cmd=data.clear')).toMatchObject({ kind: 'blocked' });
-    expect(real.surface.runs.value.length).toBe(start);
-    expect(await followLink(real.plugin, 'https://www.rcsb.org')).toEqual({ kind: 'web' });
-    expect(real.surface.runs.value.at(-1)).toMatchObject({ id: 'snapshot.apply', origin: 'link' });
+    // a plugin of its own: the story's steps would stay in the file's shared one
+    const real = await createRealPlugin({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+    try {
+      const r = await real.plugin.api.data.loadMvs({ data: story() }, { origin: 'host' });
+      expect(r.ok, r.message).toBe(true);
+      const snaps = real.plugin.models.snapshots;
+      expect(snaps.current.value).toBe('a');
+      expect(await followLink(real.plugin, '!next-snapshot=1')).toEqual({ kind: 'command', ran: ['snapshot.next'] });
+      expect(snaps.current.value).toBe('b');
+      expect(await followLink(real.plugin, '#a')).toEqual({ kind: 'step', ran: ['snapshot.apply'] });
+      expect(snaps.current.value).toBe('a');
+      const start = real.surface.runs.value.length;
+      expect(await followLink(real.plugin, '!cmd=data.clear')).toMatchObject({ kind: 'blocked' });
+      expect(real.surface.runs.value.length).toBe(start);
+      expect(await followLink(real.plugin, 'https://www.rcsb.org')).toEqual({ kind: 'web' });
+      expect(real.surface.runs.value.at(-1)).toMatchObject({ id: 'snapshot.apply', origin: 'link' });
+    } finally {
+      await real.dispose();
+    }
   });
 });
 

@@ -27,7 +27,7 @@ const Domains = {
   category: ['activation', 'linker', 'binding', 'linker', 'binding'],
 };
 
-/** The view drawn and settled once a file (the cvd test draws it again last but one; nothing after reads colors). */
+/** The view drawn and settled once a file (the cvd test draws it colour-blind safe, then as it was: tests run shuffled). */
 let kept: ReturnType<typeof draw> | undefined;
 const drawn = () => (kept ??= draw());
 
@@ -99,16 +99,21 @@ describe('colorRuns: the drawn track’s colors', () => {
     const lit = r.runs.reduce((n, x) => n + positionCount(x.target), 0);
     expect(lit).toBe(4 * (Observed[1] - Observed[0]));
     const cvd = await d.frame({ size: Size, settled: true, cvdSafe: true });
-    const field = colorRuns(d.model, d.store, d.layer(3), undefined, { colors: d.renderer.layerColors() });
-    const k = Domains.category.indexOf('binding');
-    const at = (cvd.layout.sections[0].tracks[3].layers[0].lay as { color: Channel }).color;
-    expect(field.runs.map((x) => x.color)).toContain(at.at(datumAt(Domains.start[k], 'ranges', '')));
-    expect(field.runs.map((x) => x.dark)).toContain(
-      d.renderer
-        .layerColors()
-        .channel(d.layer(3), DarkTokens)!
-        .at(datumAt(Domains.start[k], 'ranges', '')),
-    );
+    try {
+      const field = colorRuns(d.model, d.store, d.layer(3), undefined, { colors: d.renderer.layerColors() });
+      const k = Domains.category.indexOf('binding');
+      const at = (cvd.layout.sections[0].tracks[3].layers[0].lay as { color: Channel }).color;
+      expect(field.runs.map((x) => x.color)).toContain(at.at(datumAt(Domains.start[k], 'ranges', '')));
+      expect(field.runs.map((x) => x.dark)).toContain(
+        d.renderer
+          .layerColors()
+          .channel(d.layer(3), DarkTokens)!
+          .at(datumAt(Domains.start[k], 'ranges', '')),
+      );
+    } finally {
+      // the shared view drawn as the other tests read it
+      await d.frame({ size: Size, settled: true });
+    }
   });
 });
 
