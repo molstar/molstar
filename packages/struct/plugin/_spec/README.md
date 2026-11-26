@@ -1925,8 +1925,9 @@ name). Why: the UI, a host and a link load by one path, with one undo step and o
 - **PDB and GRO** are every loading composition's (the minimal's too): `data-loads`' `init` registers them with the
   engine from a chunk of their own (`load/formats.ts`).
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD
-  `.xsc`), one step. Its readers (PSF, PRMTOP, TOP, DCD, XTC, TRR, NetCDF, LAMMPS, XSC) come from a chunk of their own,
-  registered with the engine by `init`, so the minimal composition carries none. `trajectory.set-frame` (viewing that
+  `.xsc`), one step. Its readers (PSF, PRMTOP, TOP, DCD, XTC, TRR, NetCDF, LAMMPS, XSC) and the rest of v5's
+  structure files (CIF core, PDBQT, PQR, XYZ, LAMMPS data, MOL, SDF, MOL2: PubChem's entries are MOL) come from a chunk
+  of their own, registered with the engine by `init`, so the minimal composition carries none. `trajectory.set-frame` (viewing that
   rebuilds the frame's data: `replacesData`), `play`, `stop`, `set-options` (`loop`, `palindrome`, `once`; seconds per
   pass), `get` (read), `set-periodic` (a commit: whole, box, no jumps, off; no box: `struct.trajectory.no-box`).
   Playback steps on the clock port, outside a command, and skips a tick while a lane run or group is open (its frame
