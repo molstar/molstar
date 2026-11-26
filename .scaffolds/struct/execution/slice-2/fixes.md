@@ -4,12 +4,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
-- **An applied layer's row reads as bare text** (the author, 2026-11-26, screenshot of Selection › Color: "1CBS A:7
-  #edc948", no swatch drawn, no way to change it: "the UI for the 'currently selected item' should look well, allow to
-  change the color etc."). Kind: look and missing feature. Owner: LAYERS. Done when: an applied layer's row is one
-  `@molstar/ui` pattern (its color as ui's swatch opening the picker, its value editable through
-  `representation.update-layer`, remove and reorder visible), used by the Selection panel and Styles' layers; tests;
-  looked at in the pane.
 
 - **Focus belongs in Scene** (the author, 2026-11-26, at the Selection panel's Focus section: "the focus should be part
   of the 'scene' ... to have a 'focus' category there"). The design had no Focus panel. Kind: design change (v5's
@@ -21,15 +15,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   Owner: CLIPPING. Done when: Prism's cuts (shapes, editor, settings, ghost, keep whole), 3D handles and drawings in
   Struct*, through the clipping feature's commands; tests; looked at in the pane.
 
-- **The Selection panel's sections: paddings and overflows** (the author, 2026-11-26, three screenshots: "broken UI on
-  all"): bodies flush to the card's edge while headers are padded, forms indented apart from their labels, Segmented
-  strips cutting their last option. Kind: look (a shared pattern). Owner: LAYERS (added). Done when: one section-body
-  inset in `@molstar/ui` for header, strips, swatches, forms and footer; Segmented's overflow rule; every section looked
-  at in the pane.
-- **Measure shows a count, not the picks** (the author, 2026-11-26: "'measure' requires selection history for angle,
-  etc ... seems a gap in our designs?"). The design has the history (F-SEL-12, EC-90); the view shows only a count and
-  no reason. Kind: missing feature (v5's Measurements list). Owner: LAYERS (added). Done when: the picks listed in order
-  with remove and reorder, the reason on a greyed kind, residue picks measured as v5 (centroids); tests.
 
 - **Superpose reads one selection** (the author, 2026-11-26: "the superposition will require multiple selections
   too"). v5 picks per entry: a chain per structure, atom picks paired in order across structures. Kind: missing feature
@@ -51,6 +36,24 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   spec, a Chrome check over every story at two widths and both themes, its findings fixed in shared patterns.
 
 ## Fixed
+
+LAYERS (`55e374283`):
+
+- **An applied layer's row reads as bare text** (the author, 2026-11-26, screenshot of Selection › Color: "1CBS A:7
+  #edc948", no swatch drawn, no way to change it: "the UI for the 'currently selected item' should look well, allow to
+  change the color etc."). Kind: look and missing feature. Owner: LAYERS. Done when: an applied layer's row is one
+  `@molstar/ui` pattern (its color as ui's swatch opening the picker, its value editable through
+  `representation.update-layer`, remove and reorder visible), used by the Selection panel and Styles' layers; tests;
+  looked at in the pane.
+- **The Selection panel's sections: paddings and overflows** (the author, 2026-11-26, three screenshots: "broken UI on
+  all"): bodies flush to the card's edge while headers are padded, forms indented apart from their labels, Segmented
+  strips cutting their last option. Kind: look (a shared pattern). Owner: LAYERS (added). Done when: one section-body
+  inset in `@molstar/ui` for header, strips, swatches, forms and footer; Segmented's overflow rule; every section looked
+  at in the pane.
+- **Measure shows a count, not the picks** (the author, 2026-11-26: "'measure' requires selection history for angle,
+  etc ... seems a gap in our designs?"). The design has the history (F-SEL-12, EC-90); the view shows only a count and
+  no reason. Kind: missing feature (v5's Measurements list). Owner: LAYERS (added). Done when: the picks listed in order
+  with remove and reorder, the reason on a greyed kind, residue picks measured as v5 (centroids); tests.
 
 LOOKS (`e4242e9cc`):
 

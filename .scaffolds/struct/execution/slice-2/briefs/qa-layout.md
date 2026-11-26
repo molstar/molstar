@@ -34,7 +34,8 @@ a menu row's description painted over its label. jsdom has no layout, so every l
    author's cases (Show as's and Measure's strips, Make a component's "Nothing selected", the menu rows' descriptions);
    a fixture page per rule that it catches and one it passes.
 3. **The fixes, as shared patterns**: every break the check finds fixed in the `@molstar/ui` pattern it comes from,
-   never per view; a view-only break fixed in its view with the rule it broke named in the commit. Proof: the check
+   never per view; Styles' layers in the command menu adopt ui's `LayerList` (LAYERS' row, as its report said: a
+   `LayerListModel` over the items, the four commands); a view-only break fixed in its view with the rule it broke named in the commit. Proof: the check
    green over every story at both widths and themes; the list of what was fixed where in your report.
 4. **The gate**: the check's command added to the slice's Checks (name it in your report: the orchestrator adds it to
    loop.md), with its run time.
