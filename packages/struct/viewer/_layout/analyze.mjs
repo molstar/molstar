@@ -314,13 +314,15 @@ export function analyzeLayout(options) {
       if (control.closest(Skip) || !visible(control)) continue;
       const row = control.parentElement;
       const label = row.querySelector(':scope > .msui-params-params-form-label');
-      if (!label) continue;
+      if (!label || control.querySelector('textarea')) continue;
       // a narrow form puts its labels over their values (a switch keeps its row, at the end): its own layout, not this
       // rule's
       const form = control.closest('.msui-params-params-form-form');
       const stacked = [...(form?.querySelectorAll('.msui-params-params-form-row') ?? [])].some((r) => {
         const l = r.querySelector(':scope > .msui-params-params-form-label');
         const c = r.querySelector(':scope > .msui-params-params-form-control');
+        // a field of several lines (a textarea) goes under its label at the full width by design
+        if (c?.querySelector('textarea')) return false;
         return l && c && visible(c) && l.getBoundingClientRect().top + 4 < c.getBoundingClientRect().top;
       });
       if (stacked) {
