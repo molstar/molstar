@@ -60,7 +60,7 @@ describe('scene.pick', () => {
     expect(p.models.history.steps.value.length).toBe(steps);
   });
 
-  it('at the chosen picking level when none is asked: Chain picks the chain (the context menu\'s title and Focus)', async () => {
+  it("at the chosen picking level when none is asked: Chain picks the chain (the context menu's title and Focus)", async () => {
     await p.run('selection.set-granularity', { level: 'chain' });
     try {
       under = { loci: atomLoci(p.structure, 0), visible: true };
