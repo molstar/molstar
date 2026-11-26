@@ -16,7 +16,7 @@ export function frameClock(): NonNullable<StructPluginOptions['clock']> {
     now: () => performance.now(),
     // a hidden page draws no animation frames
     get paused() {
-      return document.hidden;
+      return typeof document !== 'undefined' && document.hidden;
     },
     requestFrame(fn) {
       const id = requestAnimationFrame(fn);
