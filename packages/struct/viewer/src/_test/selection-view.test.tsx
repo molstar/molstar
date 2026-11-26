@@ -100,6 +100,40 @@ describe('the Selection panel (F-SEL-11)', () => {
     await plugin.api.representation.clearLayers({});
   });
 
+  it('the Color section’s Custom tile: a first press picks it, a second opens its picker; picks and Apply, one step', async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await open();
+    const custom = button(section('color'), 'Custom');
+    custom.click();
+    await settle();
+    expect(custom.getAttribute('aria-checked')).toBe('true');
+    expect(custom.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    custom.click();
+    await settle();
+    expect(custom.getAttribute('aria-expanded')).toBe('true');
+    const picker = document.querySelector<HTMLElement>('[role=dialog]')!;
+    expect(picker.getAttribute('aria-label')).toBe('Custom');
+    const steps = plugin.models.history.steps.value.length;
+    // picks set the color to apply (the tile follows), never a step of their own
+    picker.querySelector<HTMLButtonElement>('[aria-label="229, 72, 77"]')!.click();
+    await settle();
+    expect(custom.getAttribute('style')).toMatch(/#e5484d/);
+    expect(plugin.models.history.steps.value.length).toBe(steps);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    button(section('color'), 'Apply').click();
+    await settle();
+    expect(ran.filter((r) => r.id === 'representation.color').map((r) => r.args)).toEqual([
+      expect.objectContaining({ target: 'selection', color: 0xe5484d }),
+    ]);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    // the custom color stays picked: a press on its tile opens the picker again
+    expect(custom.getAttribute('aria-checked')).toBe('true');
+    await plugin.api.representation.clearLayers({});
+  });
+
   it('F-MEAS-1 a section asked for opens (`view.show-section`); the others fold', async () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
