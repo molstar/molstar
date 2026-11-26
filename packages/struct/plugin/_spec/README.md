@@ -1975,11 +1975,14 @@ density streaming on a structure: off removes its streaming cells; on makes them
   streaming needs no view. Without the camera feature the engine reads its canvas (Mol\* 5.x); no canvas either streams
   the whole cell. Why: the model is the camera's one owner (plugin › Canvas › Camera), and a headless plugin streams as
   a viewer does.
-- **A stream that goes drops its queue**: the engine's behavior, unregistered or disposed (off, an undo, its structure
-  removed), drops its queued query, aborts the read in flight and releases its `streaming` pending work at once; a query
-  never runs against removed cells. A read in flight holds the engine's state queue, so off and an undo come after it.
-  At the plugin's dispose the stream's scopes end its reads (the engine's dispose does not unregister the data tree's
-  behaviors).
+- **A stream that goes drops its queue**: the engine's behavior, unregistered or disposed, drops its queued query,
+  aborts the read in flight and releases its `streaming` pending work at once; a job already past the queue updates
+  nothing, and a read that ended first is neither parsed nor cached. What reaches it: off, an undo or its structure
+  removed unregister it only once the engine's state queue gets to the removal, which waits behind a read in flight (the
+  read is the state update holding it), so through them the read completes and its queued follower is dropped, never
+  aborted; the plugin's dispose does not unregister the data tree's behaviors (the engine's dispose unregisters the
+  behavior tree's only): the stream's read scopes end its reads. The abort is reached by a direct `unregister` or
+  `dispose` of the behavior. Why: a cancellable state queue would be a third engine change (TODO).
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
   behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
   fixture read and see `settle` wait for it.
