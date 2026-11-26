@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { DomCounts, flush } from '@molstar/ui/dom';
+import { findView } from '@molstar/ui/shell/layout';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructViewerSpec } from '../index.js';
+import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+// The shell (viewer › Layout; views.md, The shell): a test per F-SHELL row, over a real plugin, every move a command.
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+let close: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await close?.();
+  close = undefined;
+  await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.commands.run('storage.clear', { confirm: true } as never).catch(() => undefined);
+  await plugin.settle();
+});
+
+const run = (id: string, args: object = {}) =>
+  (plugin.commands as unknown as { run(id: string, a: object): Promise<{ ok: boolean }> }).run(id, args);
+const railLabels = (root: Element) =>
+  [...root.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
+
+describe('the shell', () => {
+  it('F-SHELL-1: the canvas fills the main area, panels dock beside it, the chrome comes with what it acts on', async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    const main = m.el.querySelector('[data-msui-shell-main]')!;
+    expect(main.querySelector('[data-struct-canvas]')).toBeTruthy();
+    await run('view.open', { view: 'scene' });
+    flush();
+    // docked, never floating over the canvas
+    expect(m.viewer.shell.layout.value.windows).toHaveLength(0);
+    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')?.window).toBeUndefined();
+    // empty: no toolbar; loaded: the pill
+    expect(main.querySelector('[role="toolbar"]')).toBeNull();
+    await load1cbs(plugin);
+    flush();
+    expect(main.querySelector('[role="toolbar"]')).toBeTruthy();
+  });
+
+  it("F-SHELL-2: one tabbed panel; the open tab's rail button folds it; moving between views is a command", async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    expect((await run('view.open', { view: 'core.tab.scene' })).ok).toBe(true);
+    flush();
+    const group = findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group;
+    expect(group.active).toBe('core.tab.scene');
+    expect(group.collapsed).toBeFalsy();
+    m.el.querySelector<HTMLButtonElement>('nav button[aria-label="Scene"]')!.click();
+    flush();
+    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group.collapsed).toBe(true);
+    // an unknown view is refused with its code
+    const r = await plugin.commands.run('view.open', { view: 'nope' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.unknown-view' } });
+  });
+
+  it('F-SHELL-4: the rail: Home at the head, the work, the foot; they stay with nothing loaded; the theme under them', async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    const labels = railLabels(m.el);
+    expect(labels.slice(0, 4)).toEqual(['Home', 'Scene', 'Selection', 'Snapshots']);
+    const foot = ['History', 'Settings', 'Help'].map((l) => labels.indexOf(l));
+    expect(foot.every((i, k) => i > labels.indexOf('Snapshots') && (k === 0 || i > foot[k - 1]))).toBe(true);
+    expect(labels.indexOf('Theme')).toBeGreaterThan(labels.indexOf('Help'));
+    expect(plugin.models.scene.roots.value).toHaveLength(0);
+  });
+
+  it('F-SHELL-5: hide a tab, ask for it and it shows; reset layout brings every tab back', async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    await run('view.open', { view: 'selection' });
+    m.viewer.shell.close('core.tab.selection');
+    flush();
+    expect(m.viewer.shell.hiddenViews.value).toContain('core.tab.selection');
+    expect(railLabels(m.el)).not.toContain('Selection');
+    await run('view.open', { view: 'selection' });
+    flush();
+    expect(railLabels(m.el)).toContain('Selection');
+    m.viewer.shell.close('core.tab.snapshots');
+    expect((await run('view.reset-layout')).ok).toBe(true);
+    flush();
+    expect(m.viewer.shell.hiddenViews.value).toHaveLength(0);
+  });
+
+  it("F-SHELL-6: a card in the panel's place, its own width; Back to the card it came from; Escape or ✕ to the panel", async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    await run('view.open', { view: 'scene' });
+    await run('view.open', { view: 'export' });
+    await microtasks();
+    expect(m.viewer.shell.card.value?.ref).toBe('core.card.export');
+    expect(m.el.querySelector('[data-card="core.card.export"]')?.getAttribute('style')).toContain('640px');
+    await run('view.open', { view: 'canvas' });
+    await microtasks();
+    expect((await run('view.back')).ok).toBe(true);
+    await microtasks();
+    expect(m.viewer.shell.card.value?.ref).toBe('core.card.export');
+    key(document.body, 'Escape');
+    await microtasks();
+    expect(m.viewer.shell.card.value).toBeUndefined();
+    // the panel is still there under it
+    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')).toBeTruthy();
+  });
+
+  it('F-SHELL-7: Escape closes the innermost thing, one per press', async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    await run('view.expand', { on: true });
+    await run('view.open', { view: 'export' });
+    await microtasks();
+    expect(m.viewer.shell.expanded.value).toBe(true);
+    key(document.body, 'Escape');
+    await microtasks();
+    expect(m.viewer.shell.card.value).toBeUndefined();
+    expect(m.viewer.shell.expanded.value).toBe(true);
+    key(m.el.querySelector('[data-msui-shell-main]')!, 'Escape');
+    await microtasks();
+    expect(m.viewer.shell.expanded.value).toBe(false);
+  });
+
+  it('F-SHELL-8: Expand hides the panels; Fullscreen greyed with the reason where the page cannot', async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    expect((await run('view.expand')).ok).toBe(true);
+    expect(m.viewer.shell.expanded.value).toBe(true);
+    await run('view.expand', { on: false });
+    expect(m.viewer.shell.expanded.value).toBe(false);
+    const available = m.viewer.shell.fullscreenAvailable.value;
+    const r = await plugin.commands.run('view.fullscreen', {});
+    if (available === true) expect(r.ok).toBe(true);
+    else expect(r).toMatchObject({ ok: false, code: 'blocked', message: available });
+  });
+
+  it("F-SHELL-9: compact below 720 px of the viewer's own width (configurable); embedded only by option", async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    m.viewer.shell.setWidth(700);
+    expect(m.viewer.shell.mode.value).toBe('compact');
+    m.viewer.shell.setWidth(900);
+    expect(m.viewer.shell.mode.value).toBe('desktop');
+    await m.close();
+    const n = await mountViewer(plugin, {
+      ...DefaultStructViewerSpec(),
+      layout: { ...DefaultStructViewerSpec().layout, compactBelowPx: 1000 },
+    });
+    close = n.close;
+    n.viewer.shell.setWidth(900);
+    expect(n.viewer.shell.mode.value).toBe('compact');
+    await n.close();
+    const e = await mountViewer(plugin, { ...DefaultStructViewerSpec(), layout: { mode: 'embedded' } });
+    close = e.close;
+    e.viewer.shell.setWidth(300);
+    expect(e.viewer.shell.mode.value).toBe('embedded');
+  });
+
+  it('the kept layout: a hidden tab stays hidden in the next viewer over the plugin; embedded keeps nothing', async () => {
+    const a = await mountViewer(plugin);
+    a.viewer.shell.close('core.tab.snapshots');
+    await a.close();
+    expect((plugin.models.settings.group('layout').value as { shell?: unknown }).shell).toBeDefined();
+    const b = await mountViewer(plugin);
+    expect(b.viewer.shell.hiddenViews.value).toContain('core.tab.snapshots');
+    await b.close();
+    const e = await mountViewer(plugin, { ...DefaultStructViewerSpec(), layout: { mode: 'embedded' } });
+    const before = plugin.models.settings.group('layout').value;
+    e.viewer.shell.show('core.tab.snapshots');
+    await e.close();
+    expect(plugin.models.settings.group('layout').value).toBe(before);
+  });
+
+  it("performance: the default spec's first render in one frame, and nothing more on the next", async () => {
+    const before = DomCounts.render;
+    const m = await mountViewer(plugin);
+    close = m.close;
+    const first = DomCounts.render - before;
+    flush();
+    expect(DomCounts.render - before).toBe(first);
+    expect(m.el.querySelector('nav')).toBeTruthy();
+    expect(m.el.querySelector('[data-msui-stage]')).toBeTruthy();
+  });
+});
