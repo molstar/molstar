@@ -40,7 +40,7 @@
 
 <!-- Last: use, measure, finalize -->
 - [x] **NOVICE** over the mocks on the real plugin, its bugs reproduced before they are placed (partial; findings, `fixes.md`)
-- [ ] **MEASURE** every Measurements row by its command, at full size, alone
+- [x] **MEASURE** every Measurements row by its command, at full size, alone (`064793df2`, findings)
 - [ ] GATE 3: the author plays every mock on the real plugin
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
       the record; `state.md`'s closing line; slice-2's plan
