@@ -25,6 +25,7 @@
     "@molstar/ui": "workspace:*"
   },
   "devDependencies": {
+    "@storybook/addon-docs": "catalog:",
     "@storybook/web-components-vite": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
