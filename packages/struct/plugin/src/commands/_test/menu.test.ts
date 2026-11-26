@@ -93,9 +93,11 @@ afterAll(() => plugin.dispose());
 
 const ctx = () => plugin.commands.context.value;
 // a read through the manager makes the lazy groups (`@molstar/ui` commands §4.2), as the menu's browsing does
+// this file's groups (the composition's own, the look's Preset and Styles, are tested where they are declared)
+const mine = (ids: readonly { id: string }[]) => ids.map((g) => g.id).filter((id) => id.startsWith('menu-test.'));
 const groupIds = () => {
   plugin.commands.children(undefined);
-  return plugin.commands.groups.value.map((g) => g.id);
+  return mine(plugin.commands.groups.value);
 };
 /** The sources of the issues `which` keeps (the issues of creation's open: a repeated one listed once). */
 const said = (which: (code: string) => boolean) =>
@@ -177,7 +179,7 @@ describe('groups, prefixes and forms', () => {
     try {
       expect(await q.commands.run('menu-test.pick', { target: 'all', color: 'blue' })).toMatchObject({ ok: true });
       q.commands.children(undefined);
-      expect(q.commands.groups.value.map((g) => g.id)).toEqual([
+      expect(mine(q.commands.groups.value)).toEqual([
         'menu-test.big',
         'menu-test.inner',
         'menu-test.small',
