@@ -1,0 +1,28 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A row's grip (`ReorderGrip`): a button in the row's trailing actions, shown as `[data-grip]` is (styles §8.5: on the
+   row's hover or focus); a press and drag moves the row, the arrows on it move it from the keyboard. */
+.grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--msui-icon-slot);
+  height: var(--msui-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--msui-radius-sm);
+  background: none;
+  color: var(--msui-text-muted);
+  cursor: grab;
+  touch-action: none;
+
+  &:focus-visible {
+    outline: var(--msui-picked-ring);
+    outline-offset: var(--msui-picked-offset);
+  }
+}

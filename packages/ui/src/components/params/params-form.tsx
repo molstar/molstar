@@ -1,6 +1,6 @@
 /** @jsxImportSource @molstar/ui/dom */ /** * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info. * * @author David Sehnal <david.sehnal@gmail.com> */
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { Show, uniqueId } from '../../dom/index.js';
+import { type Child, Show, uniqueId } from '../../dom/index.js';
 import type { ParamsFormModel } from '../../forms/params-form.js';
 import { classes } from './_generated/params-form.module.css.js';
 import type { FieldBinding } from './field-binding.js';
@@ -23,6 +23,16 @@ export {
 export { NumberField, type NumberFieldProps } from './number-field.js';
 export { parseNumber } from './number-input.js';
 export { type ParamsSearch, type ParamsSearchOptions, searchParams } from './params-search.js';
+
+/**
+ * Several forms of one section on one pair of columns (styles §5, one label column): each `ParamsForm` among its
+ * children a subgrid of the group's label and value columns, so the label column fits the widest label of them all and
+ * every value starts on one column; any other child (a `ViewHeading`, a note) spans both. Use it where a section holds
+ * more than one form (the canvas card's look groups), never a form of its own.
+ */
+export function FormGroup(props: { children: Child }) {
+  return <div class={classes.group}>{props.children}</div>;
+}
 
 /**
  * The form for a `ParamsFormModel`, laid out as the classic UI's (v5 `ParameterControls`), at every level: essentials

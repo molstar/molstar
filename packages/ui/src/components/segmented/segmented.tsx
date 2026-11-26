@@ -10,6 +10,7 @@ import { derive, isState, State } from '@molstar/core/reactive';
 import { type MaybeReactive, toStream, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Caption } from '../caption/caption.js';
+import { evenColumns } from '../choices/even-columns.js';
 import { radioGroup } from '../choices/radio-group.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { classes } from './_generated/segmented.module.css.js';
@@ -60,8 +61,9 @@ export interface SegmentedProps<T> {
  * A segmented picker: one option of a few (a representation's type: cartoon, ball & stick, spacefill, surface), as a
  * row of equal segments in a quiet well (`--msui-surface-sunken`), the chosen one raised in it (a raised segment with a
  * hairline, its icon and text in the accent); with `label`, a caption over it (`Caption`), the label muted, then
- * the chosen option's name strong. Segments share the width equally, each at least as wide as its content (a label is never cut, styles
- * §2): a picker with long text labels needs their room (`Choices` wraps instead). A single-select WAI-ARIA radio group
+ * the chosen option's name strong. Segments are an even grid (styles §5, strips that wrap): one width, the widest
+ * content's (a label is never cut, styles §2), as many on a line as fit and sharing its width; a strip that does not fit
+ * wraps to more lines on the same columns, its last line left on them, never stretched. A single-select WAI-ARIA radio group
  * (`radioGroup`: one tab stop, the arrows, Home and End move and pick), so a change rewrites the two segments it
  * concerns. Use it where the options are few and seen at once, their icons the way they are told apart; `Choices` for a
  * form's row of labelled choices or of actions.
@@ -98,8 +100,11 @@ export function Segmented<T>(props: SegmentedProps<T>) {
         data-tip={reason ?? (iconOnly ? o.label : undefined)}
         onClick={() => pick(i)}
       >
-        {o.icon ? <Icon name={o.icon} /> : null}
-        {iconOnly ? null : o.label}
+        {/* Its content at its own width: what the well measures for its columns (`evenColumns`). */}
+        <span class={classes.content}>
+          {o.icon ? <Icon name={o.icon} /> : null}
+          {iconOnly ? null : o.label}
+        </span>
       </button>
     ) as HTMLButtonElement;
     buttons.push(el);
@@ -108,6 +113,7 @@ export function Segmented<T>(props: SegmentedProps<T>) {
 
   const well = (
     <div
+      ref={(el: HTMLElement) => evenColumns(el, buttons, '--msui-segmented-min')}
       class={classes.well}
       role="radiogroup"
       aria-labelledby={labelId}

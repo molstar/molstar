@@ -38,32 +38,54 @@
   }
 }
 
-/* The well: segments sharing the width equally, each at least its content (a label is never cut, styles §2); a strip
-   that does not fit wraps to a second row instead of overflowing the panel (`Select` is the choice when the options
-   are many). */
+/* The well: segments as an even grid (styles §5, strips that wrap): every segment one width, at least the widest
+   one's content (the script measures it, `evenColumns`: a label is never cut, styles §2), as many on a line as fit,
+   sharing its width; a strip that does not fit wraps to more lines on the same columns, its last line on the first
+   columns, never stretched or centred alone. An icon segment is square at least. */
 .well {
-  display: flex;
-  flex-wrap: wrap;
+  /* Until measured. */
+  --msui-segmented-min: 64px;
+
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(max(var(--msui-segmented-height), var(--msui-segmented-min)), 100%), 1fr)
+    );
   row-gap: var(--msui-space-1);
   padding: var(--msui-segmented-pad);
   border-radius: var(--msui-segmented-radius);
   background: var(--msui-surface-sunken);
   /* An edge where a surface's step does not show (the contrast theme, styles §1). */
   box-shadow: var(--msui-surface-edge);
+
+  &[data-icons] {
+    --msui-segmented-min: var(--msui-segmented-height);
+  }
+
+  /* In a toolbar (one line by its role, its items as wide as their content): every segment on that line, at the
+     measured width; an auto-fit grid has no width to fit there. */
+  :global([role="toolbar"]) > .segmented > & {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: max(var(--msui-segmented-height), var(--msui-segmented-min));
+  }
+}
+
+/* A segment's content at its own width: what the well measures. */
+.content {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--msui-icon-gap);
 }
 
 .segment {
   --msui-icon-size: var(--msui-segmented-icon);
 
-  /* Equal shares of a row, none narrower than its content: the wrapping is decided on that width. */
-  flex: 1 1 0;
-  /* A wrapped last row of one segment would stretch across the strip: at most half (its text still wins, min-width). */
-  max-width: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--msui-icon-gap);
-  min-width: max-content;
+  min-width: 0;
   height: var(--msui-segmented-height);
   padding: 0 var(--msui-control-inset);
   /* Concentric with the well (styles §6). */
@@ -71,9 +93,8 @@
   color: var(--msui-text-muted);
   white-space: nowrap;
 
-  /* Icons only: square at least, the icon centered. */
+  /* Icons only: the icon centered (the well's columns keep it square at least). */
   [data-icons] > & {
-    min-width: var(--msui-segmented-height);
     padding: 0;
   }
 

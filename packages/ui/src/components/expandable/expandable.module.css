@@ -63,7 +63,7 @@
 
 /* One line: cut off, it fades (styles §2: a panel's title is the UI's own, but a host may put a name there). */
 .title {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -95,8 +95,14 @@
   margin-inline-start: var(--msui-space-2);
 }
 
+/* Its meta or description gives way before the title does (styles §2: the label keeps its width first, then the facts
+   fade), cut with an ellipsis and whole in its tooltip (`data-tip-overflow`); never past the header. */
 .trailing {
-  flex: none;
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--msui-text-muted);
   font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-regular);
@@ -131,6 +137,11 @@
   /* A strip the body holds itself (`data-strip`): at the inset, as a form is. */
   & > [data-strip] {
     padding-inline: var(--msui-inner);
+  }
+
+  /* A bare field the body holds itself: its box on the inset, as a strip's well (styles §8.2). */
+  & > :is(input, textarea) {
+    margin-inline: var(--msui-inner);
   }
 
   /* A footer (an `ActionFooter`, a row) is the well's last row: two units under the body's content, a unit over the

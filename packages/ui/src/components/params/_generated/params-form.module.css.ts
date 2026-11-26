@@ -27,6 +27,7 @@ export const classes = {
   'foldHeader': 'msui-params-params-form-foldHeader',
   'form': 'msui-params-params-form-form',
   'formNote': 'msui-params-params-form-formNote',
+  'group': 'msui-params-params-form-group',
   'input': 'msui-params-params-form-input',
   'item': 'msui-params-params-form-item',
   'itemAction': 'msui-params-params-form-itemAction',
@@ -61,6 +62,22 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   display: grid;
   container-type: inline-size;
+}
+
+.msui-params-params-form-group {
+  column-gap: var(--msui-space-3);
+  row-gap: var(--msui-space-1);
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  min-width: 0;
+  display: grid;
+
+  & > * {
+    grid-column: 1 / -1;
+  }
+
+  & > .msui-params-params-form-form {
+    grid-template-columns: subgrid;
+  }
 }
 
 .msui-params-params-form-field, .msui-params-params-form-fields, .msui-params-params-form-fold, .msui-params-params-form-item, .msui-params-params-form-row {

@@ -222,6 +222,12 @@
   & > [data-strip] {
     padding-inline: var(--msui-inner);
   }
+
+  /* A bare field (a `TextInput`, a name to type) is a block as well: its box on the inset, as a strip's well is (styles
+     §8.2); a field that pads its own text against the edge is a `ViewToolbar`'s (a search). */
+  & > :is(input, textarea) {
+    margin-inline: var(--msui-inner);
+  }
 }
 
 /* Tools for the whole view: a row high, its text at the inset (the surface pad is the body's). */
@@ -287,6 +293,17 @@
   min-height: var(--msui-row);
   padding-inline: var(--msui-inner);
   color: var(--msui-danger);
+
+  /* The message takes the room the action leaves and wraps, a long word (a URL) too: the action stays in the view. */
+  & > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & > :not(span, svg) {
+    flex: none;
+  }
 }
 
 .footer {

@@ -102,6 +102,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
 
 .msui-button-iconOnly {
   width: max(var(--msui-button-height), var(--msui-touch-target, 0px));
+  flex: none;
   padding: 0;
 }
 

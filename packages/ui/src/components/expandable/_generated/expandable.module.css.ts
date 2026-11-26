@@ -71,7 +71,7 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   white-space: nowrap;
   min-width: 0;
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  flex: 1;
+  flex: auto;
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
@@ -99,11 +99,15 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
 }
 
 .msui-expandable-trailing {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
   color: var(--msui-text-muted);
   font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-regular);
   line-height: var(--msui-leading-sm);
-  flex: none;
+  flex: 0 1000 auto;
+  overflow: hidden;
 }
 
 .msui-expandable-chevron {
@@ -130,6 +134,10 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
 
   & > [data-strip] {
     padding-inline: var(--msui-inner);
+  }
+
+  & > :is(input, textarea) {
+    margin-inline: var(--msui-inner);
   }
 
   &[data-footer] {

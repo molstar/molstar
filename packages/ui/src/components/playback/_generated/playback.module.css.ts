@@ -245,7 +245,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 .msui-playback-dot {
-  width: var(--msui-space-3);
+  width: var(--msui-icon);
   height: var(--msui-control-height);
   cursor: pointer;
   background: none;

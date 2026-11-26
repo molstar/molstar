@@ -152,8 +152,14 @@ export function Expandable(props: ExpandableProps) {
           ref={(el: HTMLElement) => (header = el)}
           onClick={toggle}
         >
-          <span class={classes.title}>{props.title}</span>
-          {props.trailing != null ? <span class={classes.trailing}>{props.trailing}</span> : null}
+          <span class={classes.title} data-tip-overflow="">
+            {props.title}
+          </span>
+          {props.trailing != null ? (
+            <span class={classes.trailing} data-tip-overflow="">
+              {props.trailing}
+            </span>
+          ) : null}
           <Icon name="chevron-down" class={classes.chevron} />
         </button>
       </div>

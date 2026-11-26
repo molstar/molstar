@@ -7,9 +7,10 @@
  */
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { observeResize, setStyle, uniqueId } from '../../dom/index.js';
+import { setStyle, uniqueId } from '../../dom/index.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { classes } from './_generated/choices.module.css.js';
+import { evenColumns } from './even-columns.js';
 import { radioGroup } from './radio-group.js';
 
 export interface Choice {
@@ -101,23 +102,14 @@ export function Choices(props: ChoicesProps) {
 
   const row = (
     <div
-      ref={(el: HTMLElement) => {
-        // Equal columns at least as wide as the widest choice's content (a UI label is never cut, styles §2): the row's
-        // minimum column, measured from the contents (their intrinsic width: the row's own width does not change it),
-        // when it is first laid out and on each resize after (a font that loads late).
-        observeResize(el, () => {
-          let widest = 0;
-          for (const b of buttons) {
-            const content = b.firstElementChild as HTMLElement;
-            const pad = Number.parseFloat(getComputedStyle(b).paddingInlineStart) * 2;
-            widest = Math.max(widest, Math.ceil(content.getBoundingClientRect().width + pad));
-          }
-          if (widest > 0) setStyle(el, '--msui-choices-min', `${widest}px`);
-          // Columns by width: the row's own (its container's) width, at each resize.
+      ref={(el: HTMLElement) =>
+        // Equal columns at least as wide as the widest choice's content (a UI label is never cut, styles §2), and with
+        // steps, the columns by the row's own width at each resize.
+        evenColumns(el, buttons, '--msui-choices-min', () => {
           if (props.columns !== undefined && typeof props.columns !== 'number')
             setStyle(el, '--msui-choices-columns', String(columnsAt(props.columns, el.clientWidth)));
-        });
-      }}
+        })
+      }
       class={classes.row}
       role={single ? 'radiogroup' : 'group'}
       aria-labelledby={labelId}

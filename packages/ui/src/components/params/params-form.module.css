@@ -22,6 +22,24 @@
   line-height: var(--msui-leading-sm);
 }
 
+/* Forms of one section on one pair of columns (`FormGroup`): the form's own columns, sized by every form's labels; each
+   form a subgrid of them (its padding the inset as before), anything else across both. */
+.group {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  column-gap: var(--msui-space-3);
+  row-gap: var(--msui-space-1);
+  min-width: 0;
+
+  & > * {
+    grid-column: 1 / -1;
+  }
+
+  & > .form {
+    grid-template-columns: subgrid;
+  }
+}
+
 /* The blocks between the form and its rows (a field with what opens under it, a nested level, a fold, an object list's
    item), and the rows: subgrids of the form's two columns, spanning both. */
 .field,
