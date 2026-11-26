@@ -196,6 +196,7 @@ function ColorSection(props: { model: SelectionPanelModel }) {
               )
             }
           </Show>
+          <ParamsForm form={model.layerOn} />
           <div class="msui-list" data-layers="">
             <For each={model.layers} by={(l) => l.ref}>
               {(l) => (
@@ -298,6 +299,7 @@ function Sections(props: { model: SelectionPanelModel }) {
               label={derive(model.picked, (n) => `${n} atom${n === 1 ? '' : 's'} picked, in the order added`)}
             />
             <Show when={kinds}>{(o) => <Segmented options={o} value={model.measureKind} label="Measure" />}</Show>
+            <ParamsForm form={model.measureOptions} />
             <div class="msui-list" data-measurements="">
               <For each={model.measurements} by={(m) => m.ref}>
                 {(m) => (
@@ -386,6 +388,18 @@ function Superpose(props: { model: SelectionPanelModel }) {
         value={model.method}
         label="Method"
       />
+      <Show when={derive(model.method, (m) => m === 'by-chains' || m === 'by-tm-align' || m === 'by-database')}>
+        {() => (
+          <Segmented
+            options={[
+              { value: true, label: 'C-alpha trace' },
+              { value: false, label: 'All atoms' },
+            ]}
+            value={model.traceOnly}
+            label="Atoms"
+          />
+        )}
+      </Show>
       <div class="msui-list" data-superpose="">
         <For each={rows}>
           {(ref) => (

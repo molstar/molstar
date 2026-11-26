@@ -37,7 +37,8 @@ import { ensureComponents, type TargetInput } from '../component/index.js';
 declare module '../../commands/table.js' {
   interface StructCommandTable {
     /** "Show [target] as [type]": the target's component, made if it is not there. */
-    'representation.set': Cmd<{ target: TargetInput; type: string; params?: object }>;
+    /** `label`: the name of the component it makes for the target (none there yet: v5's "component with representation"). */
+    'representation.set': Cmd<{ target: TargetInput; type: string; params?: object; label?: string }>;
     /** The changed path; a slider coalesces to one step by `ref` + `path`. */
     'representation.update': Cmd<{ ref: Ref; path: string; value: unknown }>;
     'representation.remove': Cmd<{ ref: Ref }>;
@@ -64,7 +65,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     return PD.Group(registry.get(type).getParams(engine.representation.structure.themes, data));
   };
 
-  const set: StructCommand<{ target: TargetInput; type: string; params?: object }> = {
+  const set: StructCommand<{ target: TargetInput; type: string; params?: object; label?: string }> = {
     id: 'representation.set',
     needs: ['loaded-structure'],
     title: 'Show as',
@@ -76,13 +77,18 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
       target: PD.Value<TargetInput>(''),
       type: PD.Text('cartoon'),
       params: optional(typeParams(typeof values?.type === 'string' ? values.type : 'cartoon') ?? PD.Value<object>({})),
+      label: optional(PD.Text('')),
     }),
     reshapes: ['type'],
     async run(args) {
       if (!engine.representation.structure.registry.has(args.type)) {
         throw codedError('struct.representation.unknown-type', `No representation type '${args.type}'`);
       }
-      const { refs, added: components } = await ensureComponents(ctx, args.target);
+      const { refs, added: components } = await ensureComponents(
+        ctx,
+        args.target,
+        args.label ? { label: args.label } : {},
+      );
       let added = 0;
       let updated = 0;
       for (const component of refs) {

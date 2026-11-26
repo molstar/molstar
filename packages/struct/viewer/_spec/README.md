@@ -303,23 +303,27 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
   - **Color, transparency, glow**: Color | Transparency | Glow | Material (`Segmented`, no caption); Color's swatches (a
     data palette and a color the person sets in the picker); an amount (0–1) or a material (metalness, roughness,
     bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
-    `representation.add-layer { kind, value }`; Reset (v5's Reset color, Reset material) the kind's `clear`. Below, the
-    layers of the selection's structures (every current one with nothing selected): swatch, where, value, Remove
-    (`representation.remove-layer`), Clear all (`representation.clear-layers` per structure). A layer keeps what the
-    selection was (plugin › Themes › Layers).
+    `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations";
+    none: All); Reset (v5's Reset color, Reset material) the kind's `clear`. Below, the layers of the selection's
+    structures (every current one with nothing selected): swatch, where, value, Remove (`representation.remove-layer`),
+    Clear all (`representation.clear-layers` per structure). A layer keeps what the selection was (plugin › Themes ›
+    Layers).
   - **Show as**: the common types (Scene's strip); `representation.set { target: 'selection', type }`.
-  - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed);
-    `component.add`, then `representation.set` on `@<component>`.
+  - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
+    `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
+    shown as the type).
   - **Measure and label**: the atoms picked (the selection's additions, in the order added, F-SEL-12), the kinds
     (Distance, Angle, Dihedral, Label, Orientation, Plane; a geometric one greyed with "A distance needs 2 atoms, 1
-    picked", EC-90), the kind following the count; Add `measurement.add { kind }`; **Measure on the canvas** turns the
-    measure tool on at the kind (`tool.set`); the measurements made (the scene's) with Remove.
+    picked", EC-90), the kind following the count; Add `measurement.add { kind }`; the options (distance unit, text
+    color: each change one `measurement.set-options`); **Measure on the canvas** turns the measure tool on at the kind
+    (`tool.set`); the measurements made (the scene's) with Remove.
   - **Clipping**: Clip to it (`clipping.add` of the selection) or Keep it whole in the newest cut
     (`clipping.keep-whole`; none: "Add a cut first"); the cuts (`clipping.list`) with Remove.
   - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), the structures taking part
-    (the selection's; by database every current one), the reference first (the first by default, a row's Reference picks
-    another); fewer than two: "Needs 2 structures with a selection, 1 has one" (EC-93). The results
-    (`superposition.list`, RMSD) with Put back (`superposition.remove`).
+    (the selection's; by database every current one), C-alpha trace or all atoms (`traceOnly`, chains, TM-align,
+    database), the reference first (the first by default, a row's Reference picks another); fewer than two: "Needs 2
+    structures with a selection, 1 has one" (EC-93). The results (`superposition.list`, RMSD) with Put back
+    (`superposition.remove`).
   - **Focus**: Focus, Keep this view (`focus.keep`).
   - Extensions' sections: the `selection-section` slot.
 - **Read again** (the cuts, the superpositions: their `list` commands) after each step, an undo too (`history` events).

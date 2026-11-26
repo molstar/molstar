@@ -135,6 +135,12 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.measurement.pick({});
   await plugin.api.measurement.cancel();
   void plugin.models.measureTool.value?.picks.length;
+  await plugin.api.representation.color({ target: 'ligand', color: 'red', types: ['ball-and-stick'] });
+  // @ts-expect-error: a layer's types are a list of type names
+  await plugin.api.representation.addLayer({ target: 'ligand', kind: 'transparency', value: 0.5, types: 'cartoon' });
+  await plugin.api.representation.set({ target: 'ligand', type: 'ball-and-stick', label: 'Ligand' });
+  // @ts-expect-error: the component's label is text
+  await plugin.api.representation.set({ target: 'ligand', type: 'spacefill', label: 1 });
   // Tools (plugin › Tools › Tool mode): the one on claims the canvas's clicks.
   await plugin.api.tool.set({ tool: 'measure', args: { kind: 'angle' } });
   // @ts-expect-error: `tool.set` needs the tool

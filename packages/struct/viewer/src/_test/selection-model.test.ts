@@ -163,13 +163,36 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     model.componentName.set('');
     model.suggestName();
     expect(model.componentName.value).toBe(model.summary.value.label);
+    // another target than Show as's (the same target is the component Show as made: the existing one)
+    await plugin.api.selection.set({ target: 'A:1-5' });
     model.componentName.set('My ligand');
     model.componentType.set('ball-and-stick');
-    expect((await model.addComponent()).ok).toBe(true);
-    expect(runs.map((r) => r.id).slice(-2)).toEqual(['component.add', 'representation.set']);
-    expect(runs.at(-1)?.args).toMatchObject({ target: expect.stringMatching(/^@/), type: 'ball-and-stick' });
+    const steps = plugin.models.history.steps.value.length;
+    const before = (await plugin.api.component.list({})).value?.length ?? 0;
+    const made = await model.addComponent();
+    expect(made.ok, made.message).toBe(true);
+    // one group: the component and its representation, one undo step (v5's "with representation")
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    const listed = await plugin.api.component.list({});
+    expect(listed.ok && listed.value?.map((c) => c.label)).toContain('My ligand');
+    // one component, shown as the type: its representation's type is the one picked
+    expect(listed.value).toHaveLength(before + 1);
+    const ref = listed.value!.find((c) => c.label === 'My ligand')!.ref;
+    expect(plugin.models.scene.children(ref).value.map((n) => n.label)).toEqual([expect.stringMatching(/ball/i)]);
     model.componentName.set('');
     expect(reason('component')).toBe('Name the component');
+  });
+
+  it('v5’s fidelity: a layer on some types only; the measurement options; trace only', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    model.layerOn.set('representations', ['ball-and-stick']);
+    await model.applyLayer();
+    expect(runs.at(-1)?.args).toMatchObject({ types: ['ball-and-stick'] });
+    model.layerOn.set('representations', []);
+    model.measureOptions.set('distanceUnitLabel', 'nm');
+    await plugin.settle();
+    expect(runs.at(-1)).toEqual({ id: 'measurement.set-options', args: { values: { distanceUnitLabel: 'nm' } } });
+    await plugin.api.representation.clearLayers({});
   });
 
   it('F-MEAS-1 Measure: the atoms picked set the kind; Add makes it; listed; Measure on the canvas is the tool', async () => {

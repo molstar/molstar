@@ -25,6 +25,8 @@ export interface StoredLayer {
   /** A color (`0xrrggbb`), an amount (0–1), a material, clipping groups, or `'clear'`. */
   readonly value: unknown;
   readonly scope?: Ref;
+  /** The representation types it is on (v5's "representations"); none: every type. */
+  readonly types?: readonly string[];
 }
 
 /** A layer as the model shows it: its ref (`<structure>/looks/<id>`) and whether its target matches anything. */

@@ -34,6 +34,14 @@ describe('representation.set: show a target as a type (F-REPR-1)', () => {
     expect((await p.run('representation.set', { target: 'ligand', type: 'ball-and-stick' })).changed).toBe(false);
   });
 
+  it('`label` names the component it makes (v5’s component with a representation): one step', async () => {
+    const steps = p.models.history.steps.value.length;
+    await p.run('representation.set', { target: 'A:1-5', type: 'spacefill', label: 'N-terminus' });
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    const made = p.models.scene.children(one.structure, 'components').value.find((c) => c.label === 'N-terminus')!;
+    expect(reprsOf(made.id).map((n) => params(n.id).type.name)).toEqual(['spacefill']);
+  });
+
   it('on a component node adds the type beside its others; given params, updates that type', async () => {
     await p.run('representation.set', { target: `@${one.polymer}`, type: 'spacefill' });
     expect(reprsOf(one.polymer).map((n) => params(n.id).type.name)).toEqual(['cartoon', 'spacefill']);

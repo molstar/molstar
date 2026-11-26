@@ -112,6 +112,19 @@ const MaterialParams = {
   bumpiness: PD.Numeric(0, { min: 0, max: 1, step: 0.01 }),
 };
 const AmountParams = { value: PD.Numeric(0.5, { min: 0, max: 1, step: 0.01 }) };
+/** Which representations a layer is on (v5's "representations"): none picked is every one. */
+const LayerOnParams = {
+  representations: PD.MultiSelect<string>(
+    [],
+    ShowTypes.map(([v, l]) => [v, l] as [string, string]),
+    { emptyValue: 'All' } as never,
+  ),
+};
+/** The measurements' options (`measurement.set-options`, v5's Measurements › Options). */
+const MeasureOptionParams = {
+  distanceUnitLabel: PD.Text('\u212B', { label: 'Distance unit' }),
+  textColor: PD.Color(0x000000 as never, { label: 'Text color' }),
+};
 
 /** Superposition results as `superposition.list` answers. */
 export interface Superposed {
@@ -145,6 +158,8 @@ export class SelectionPanelModel {
   readonly color = new State<number>(LayerColors[4][0]);
   readonly amount = new ParamsFormModel(AmountParams);
   readonly material = new ParamsFormModel(MaterialParams);
+  /** The representation types the layer is on (none: every one). */
+  readonly layerOn = new ParamsFormModel(LayerOnParams);
   /** The style layers on the selection's structures (on every current one with nothing selected). */
   readonly layers: ReadonlyState<readonly { ref: Ref; kind: string; value: unknown; where: string }[]>;
 
@@ -156,6 +171,8 @@ export class SelectionPanelModel {
 
   // Measure and label
   readonly measureKind = new State<MeasureKind>('distance');
+  /** The measurements' options: each change one `measurement.set-options` (a commit). */
+  readonly measureOptions: ParamsFormModel<typeof MeasureOptionParams>;
   /** The atoms picked for a measurement: the selection's additions, in the order added (F-SEL-12). */
   readonly picked: ReadonlyState<number>;
   /** The measurements made (the scene's), newest last. */
@@ -165,6 +182,8 @@ export class SelectionPanelModel {
   readonly clipMode = new State<'clip' | 'keep'>('clip');
   readonly cuts = new State<readonly Cut[]>([]);
   readonly method = new State<SuperposeMethod>('by-chains');
+  /** C-alpha (trace) atoms only (v5's "Trace only"; chains, TM-align, database). */
+  readonly traceOnly = new State(true);
   /** The reference structure picked; none: the first of the selection's (`viewerSpec.selection.superposeReference`). */
   readonly reference = new State<Ref | undefined>(undefined);
   readonly superposed = new State<readonly Superposed[]>([]);
@@ -175,6 +194,9 @@ export class SelectionPanelModel {
   constructor(host: SelectionHost, options: SelectionPanelOptions = {}) {
     this.#host = host;
     const { plugin } = host;
+    this.measureOptions = new ParamsFormModel(MeasureOptionParams, undefined, {
+      onChange: (next, changed) => void this.#run('measurement.set-options', { values: { [changed]: next[changed] } }),
+    });
     const selection = plugin.models.selection;
     const scene = plugin.models.scene;
     const named = options.namedStructures ?? 3;
@@ -417,14 +439,22 @@ export class SelectionPanelModel {
   /** Color: `representation.color` (the bar's sentence); the other kinds `representation.add-layer`. */
   applyLayer(): Promise<StructResult> {
     const kind = this.layerKind.value;
-    if (kind === 'color') return this.#run('representation.color', { target: 'selection', color: this.color.value });
+    const on = this.#types();
+    if (kind === 'color')
+      return this.#run('representation.color', { target: 'selection', color: this.color.value, ...on });
     const value = kind === 'substance' ? this.material.values.value : this.amount.values.value.value;
-    return this.#run('representation.add-layer', { target: 'selection', kind, value });
+    return this.#run('representation.add-layer', { target: 'selection', kind, value, ...on });
   }
 
   /** Resets the kind on the selection (v5's Reset color, Reset material): a `clear` layer. */
   resetLayer(): Promise<StructResult> {
-    return this.#run('representation.add-layer', { target: 'selection', kind: this.layerKind.value, value: 'clear' });
+    const kind = this.layerKind.value;
+    return this.#run('representation.add-layer', { target: 'selection', kind, value: 'clear', ...this.#types() });
+  }
+
+  #types(): { types?: readonly string[] } {
+    const types = this.layerOn.values.value.representations;
+    return types.length ? { types } : {};
   }
 
   removeLayer = (ref: Ref) => this.#run('representation.remove-layer', { ref });
@@ -438,14 +468,15 @@ export class SelectionPanelModel {
 
   showAs = () => this.#run('representation.set', { target: 'selection', type: this.showType.value });
 
-  /** Make a component: `component.add` of the selection, then shown as its type (none: no representation). */
-  async addComponent(): Promise<StructResult> {
+  /**
+   * Make a component: `component.add` of the selection, or with a type `representation.set` with its `label` (the
+   * component it makes named, shown as the type): one step (v5's "Create component of selection with representation").
+   */
+  addComponent(): Promise<StructResult> {
     const label = this.componentName.value.trim();
-    const r = await this.#run('component.add', { target: 'selection', label });
     const type = this.componentType.value;
-    const ref = r.ok ? (r.value as { ref?: Ref } | undefined)?.ref : undefined;
-    if (!ref || type === 'none') return r;
-    return this.#run('representation.set', { target: `@${ref}`, type });
+    if (type === 'none') return this.#run('component.add', { target: 'selection', label });
+    return this.#run('representation.set', { target: 'selection', type, label });
   }
 
   /** A component's name from the selection's words ("8 residues"), typed over freely. */
@@ -487,10 +518,11 @@ export class SelectionPanelModel {
   async superpose(): Promise<StructResult> {
     const structures = this.superposeStructures();
     const method = this.method.value;
+    const trace = method === 'by-chains' || method === 'by-tm-align' || method === 'by-database';
     const args =
       method === 'by-atoms'
         ? { reference: structures[0], target: 'selection' }
-        : { structures, reference: structures[0] };
+        : { structures, reference: structures[0], ...(trace ? { traceOnly: this.traceOnly.value } : {}) };
     const r = await this.#run(`superposition.${method}`, args);
     await this.refresh();
     return r;
