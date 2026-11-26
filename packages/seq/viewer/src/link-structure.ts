@@ -97,6 +97,7 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
   let selectionDue: number | undefined;
   /** While a message from the side is applied: what it moves is not sent back. */
   let inbound = false;
+  let inboundJump: number | undefined;
 
   const model = (): StructureModel => {
     const m = viewer.spec.model.value;
@@ -145,6 +146,8 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
       fn();
     } finally {
       inbound = false;
+      // a jump the side's focus made, told after this returns when it arrived inside a flush: never sent back
+      inboundJump = viewer.view.jumps.value;
     }
   };
 
@@ -195,7 +198,7 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
     offs.push(
       viewer.view.jumps.listen(() => {
         const j = viewer.view.lastJump;
-        if (inbound || !j?.location) return;
+        if (inbound || viewer.view.jumps.value === inboundJump || !j?.location) return;
         if ((j.kind === 'back' || j.kind === 'forward') && !followJumps) return;
         const t = onUnits(j.location, selectLimits);
         if (t) side.focus(t, { durationMs: j.durationMs });
