@@ -1235,16 +1235,16 @@ Every command is desired state (EC-9: the same call twice is `changed: false`) a
 catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.structure.*`, `struct.representation.*` and
 `struct.view.*` rows).
 
-| Feature          | Commands                                                                                                                                                     | Effect        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| `data`           | (the formats' engine entries; loads are the loading area's)                                                                                                  |               |
-| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`, `scene.read-node` (Read a node)                             | commit / read |
-| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties` | commit        |
-| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                      | commit / read |
-| `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                             | commit        |
-| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                          | view / read   |
-| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                       | commit / view |
-| `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                 | output        |
+| Feature          | Commands                                                                                                                                                                                                                       | Effect        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| `data`           | (the formats' engine entries; loads are the loading area's)                                                                                                                                                                    |               |
+| `scene`          | `scene.set-visibility` (a node, or `<structure>/components`: the group's eye), `scene.describe`, `scene.read-node` (Read a node)                                                                                               | commit / read |
+| `structure`      | `structure.set-assembly`, `.set-model`, `.set-symmetry`, `.set-bonds`, `.show-unit-cell`, `.transform`, `.reset-transform`, `.remove`, `.compute-properties`; `.list-properties` (read: v5's Source panel's custom properties) | commit        |
+| `component`      | `component.add`, `.modify`, `.rename`, `.set-visibility`, `.remove`, `.list`; `contents.get`, `contents.set-visibility`                                                                                                        | commit / read |
+| `representation` | `representation.set`, `.update` (a path; a mapped `name` starts from its defaults), `.remove`, `.set-visibility`                                                                                                               | commit        |
+| `camera`         | `camera.frame`, `.reset`, `.back` (its own history, `config.camera.historySize`), `.orient`, `.set-projection`, `.snapshot`, `.set`                                                                                            | view / read   |
+| `canvas`         | `canvas.set` (the look), `canvas.set-shown-background`                                                                                                                                                                         | commit / view |
+| `export`         | `export.image` (a dry run: its `ExportPlan`)                                                                                                                                                                                   | output        |
 
 - Camera moves need a view (`when`); `camera.set`, `camera.snapshot` and `camera.frame` work on the pending camera
   headless (plugin › Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone:

@@ -26,10 +26,11 @@ import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
-import { PinnedHeader, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
+import type { StructureSource } from './scene-source.js';
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 
 /** Scene's own place in the rail. */
@@ -372,6 +373,57 @@ function StructureFacts(props: { ctx: StructViewContext; id: string }) {
   );
 }
 
+/** The words for a custom property's state (its row's description). */
+const PropertyStates: Readonly<Record<string, string>> = {
+  absent: 'Not computed',
+  computing: 'Computing…',
+  ready: 'Computed',
+  failed: 'Failed',
+};
+
+/**
+ * A structure's source (v5's Source panel, viewer › Scene › Inspector › Source): its type (the model, an assembly,
+ * symmetry), the model of several, and its custom properties, each computed on a press.
+ */
+function SourceView(props: { source: StructureSource }) {
+  const { source } = props;
+  return (
+    <ViewStack gap="blocks">
+      <ViewHeading>Source</ViewHeading>
+      {source.type ? <ParamsForm form={source.type} /> : null}
+      <For each={derive(source.model, (m) => (m ? [m] : []))} by={(m) => m}>
+        {(m) => <ParamsForm form={m} />}
+      </For>
+      <Show when={derive(source.properties, (p) => (p.length ? p : undefined))}>
+        {(rows) => (
+          <div class="msui-list" data-scene-properties="">
+            {rows.map((p) => (
+              <ViewRow
+                plain
+                label={p.label}
+                description={PropertyStates[p.state] ?? p.state}
+                trailing={
+                  p.state === 'ready' || p.state === 'computing' ? null : (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      rowState
+                      title={`Compute ${p.label}`}
+                      onClick={() => void source.compute(p.id)}
+                    >
+                      Compute
+                    </Button>
+                  )
+                }
+              />
+            ))}
+          </div>
+        )}
+      </Show>
+    </ViewStack>
+  );
+}
+
 /** One node's inspector: the header, facts, the quick section, the full form, contributed sections. */
 function NodeView(props: {
   i: NodeInspector;
@@ -518,6 +570,7 @@ function NodeView(props: {
     >
       <ViewStack gap="sections">
         {n0.kind === 'structure' ? <StructureFacts ctx={ctx} id={n0.id} /> : null}
+        {i.source ? <SourceView source={i.source} /> : null}
         {edits}
         <SectionList shell={ctx.shell} slot="inspector-section" ctx={sectionCtx} collapsed variant="flat" />
       </ViewStack>

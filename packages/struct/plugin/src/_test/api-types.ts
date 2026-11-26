@@ -235,6 +235,12 @@ export async function probes(plugin: StructPlugin) {
   await plugin.behaviors.setEnabled('scene.behavior.properties-on-laod', true);
   void plugin.models.behaviors.value[0]?.state;
 
+  // A structure's custom properties (v5's Source panel): a read, its rows typed.
+  const props = await plugin.commands.run('structure.list-properties', { structure: 'ref' });
+  if (props.ok) void props.value?.[0]?.state;
+  // @ts-expect-error: `structure.list-properties` needs its structure
+  await plugin.commands.run('structure.list-properties', {});
+
   // Loads (plugin › Loading): typed args, one result shape, exactly one source (EC-244).
   const loaded = await plugin.api.data.loadEntry({ ids: '1cbs', preset: 'auto' });
   if (loaded.ok) void loaded.value?.structures[0];

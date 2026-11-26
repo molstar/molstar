@@ -1,0 +1,163 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { State } from '@molstar/core/reactive';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { SceneInspectorModel } from '../views/scene/scene-inspector.js';
+import { defaultPlugin, load1cbs } from './fixture.js';
+
+// A structure's source controls in Scene's inspector (viewer › Scene › Inspector › Source), headless, a test per
+// control: v5's Source panel's type (the model, an assembly, symmetry), the model of several, the custom properties.
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+
+let model: SceneInspectorModel | undefined;
+let ran: { id: string; args: Record<string, unknown> }[] = [];
+/** The last switch run (the reads after it, `trajectory.get` and `structure.list-properties`, left out). */
+const lastSet = () => ran.filter((x) => !x.id.endsWith('.get') && !x.id.endsWith('list-properties')).at(-1);
+/** What `structure.list-properties` answers in a test (the plugin's own lists the engine's providers: none here). */
+let listed: object[] | undefined;
+const picked = new State<string | undefined>(undefined);
+afterEach(async () => {
+  model?.dispose();
+  model = undefined;
+  ran = [];
+  listed = undefined;
+  picked.set(undefined);
+  await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.settle();
+});
+
+function make() {
+  model = new SceneInspectorModel(
+    {
+      plugin,
+      run: (id, args = {}) => {
+        ran.push({ id, args: args as Record<string, unknown> });
+        if (id === 'structure.list-properties' && listed) return Promise.resolve({ ok: true, value: listed } as never);
+        return (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<never> }).run(id, args, {
+          origin: 'person',
+        });
+      },
+    },
+    picked,
+  );
+  return model;
+}
+
+async function read() {
+  for (let k = 0; k < 4; k++) {
+    await plugin.settle();
+    await model?.reading;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
+
+const structureId = () => plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+const typeOf = (ref: string) =>
+  (
+    (
+      plugin as unknown as { host: { engine: { state: { data: { cells: Map<string, any> } } } } }
+    ).host.engine.state.data.cells.get(ref)?.transform.params as { type: { name: string } }
+  ).type.name;
+
+async function inspectStructure() {
+  const m = make();
+  picked.set(structureId());
+  await read();
+  return m.current.value!.source!;
+}
+
+/** Two models of two atoms each, as an NMR entry's. */
+const TwoModels = [
+  'MODEL        1',
+  'ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N',
+  'ATOM      2  CA  ALA A   1       1.458   0.000   0.000  1.00  0.00           C',
+  'ENDMDL',
+  'MODEL        2',
+  'ATOM      1  N   ALA A   1       0.100   0.000   0.000  1.00  0.00           N',
+  'ATOM      2  CA  ALA A   1       1.558   0.000   0.000  1.00  0.00           C',
+  'ENDMDL',
+  'END',
+].join('\n');
+
+describe("a structure's source (v5's Source panel)", () => {
+  it("the type is the structure's own definition's: the model runs structure.set-assembly, the node follows", async () => {
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    const form = source.type!;
+    const options = (form.params.type as { select: { options: [string, string][] } }).select.options.map((o) => o[0]);
+    expect(options).toEqual(expect.arrayContaining(['model', 'assembly', 'symmetry-mates', 'symmetry']));
+    form.set('type', { name: 'model', params: {} } as never);
+    await read();
+    expect(lastSet()).toMatchObject({ id: 'structure.set-assembly', args: { assembly: 'model' } });
+    expect(typeOf(structureId())).toBe('model');
+    expect((form.values.value.type as { name: string }).name).toBe('model');
+  });
+
+  it('an assembly by its id, the first when none is given: structure.set-assembly', async () => {
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    source.type!.set('type', { name: 'model', params: {} } as never);
+    await read();
+    source.type!.set('type', { name: 'assembly', params: {} } as never);
+    await read();
+    expect(lastSet()).toMatchObject({ id: 'structure.set-assembly', args: { assembly: '1' } });
+    expect(typeOf(structureId())).toBe('assembly');
+  });
+
+  it('symmetry mates with their radius: structure.set-symmetry', async () => {
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    source.type!.set('type', { name: 'symmetry-mates', params: { radius: 3 } } as never);
+    await read();
+    expect(lastSet()).toMatchObject({
+      id: 'structure.set-symmetry',
+      args: { symmetry: 'symmetry-mates', params: { radius: 3 } },
+    });
+    expect(typeOf(structureId())).toBe('symmetry-mates');
+  });
+
+  it('the model of several (1-based): structure.set-model; one model has none', async () => {
+    await load1cbs(plugin);
+    expect((await inspectStructure()).model.value).toBeUndefined();
+    await plugin.commands.run('session.clear', { confirm: true });
+    model?.dispose();
+    const r = await plugin.api.data.loadData(
+      { data: TwoModels, format: 'pdb', hierarchy: 'model' },
+      { origin: 'host' },
+    );
+    if (!r.ok) throw new Error(r.message);
+    await plugin.settle();
+    const source = await inspectStructure();
+    const form = source.model.value!;
+    expect(form.values.value.model).toBe(1);
+    form.set('model', 2 as never);
+    await read();
+    expect(ran.find((x) => x.id === 'structure.set-model')).toMatchObject({ args: { model: 1 } });
+    expect(source.model.value!.values.value.model).toBe(2);
+  });
+
+  it('the custom properties that apply, each computed on a press: structure.compute-properties', async () => {
+    // the engine's providers are an extension's (the plugin's own test lists one): one listed here
+    listed = [{ id: 'test-property', label: 'Test property', state: 'absent' }];
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    expect(ran.some((x) => x.id === 'structure.list-properties')).toBe(true);
+    expect(source.properties.value).toEqual(listed);
+    await source.compute('test-property');
+    expect(ran.find((x) => x.id === 'structure.compute-properties')).toMatchObject({
+      args: { structure: structureId(), properties: ['test-property'] },
+    });
+  });
+});

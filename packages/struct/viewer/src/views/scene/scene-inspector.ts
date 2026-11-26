@@ -17,6 +17,7 @@ import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
+import { StructureSource } from './scene-source.js';
 
 export interface SceneInspectorHost {
   readonly plugin: StructPlugin;
@@ -133,6 +134,8 @@ export class NodeInspector {
    */
   readonly uniform: ReadonlyState<number>;
   readonly types: readonly { value: string; label: string }[];
+  /** A structure's source controls (v5's Source panel: type, model, custom properties); none for another kind. */
+  readonly source: StructureSource | undefined;
   readonly swatches = new State<readonly SwatchOption<string>[]>([]);
   readonly #inspection: State<Inspection>;
   readonly #quick = new State<ParamsFormModel | undefined>(undefined);
@@ -183,6 +186,7 @@ export class NodeInspector {
             .map(([value, label]) => ({ value: value as string, label: label as string }))
         : [];
     this.quick = this.#quick.asReadonly;
+    this.source = first.node.kind === 'structure' && first.definition ? new StructureSource(host, first) : undefined;
     if (this.form) {
       this.#quick.set(this.#quickForm(first));
       void this.#paint();
@@ -259,6 +263,7 @@ export class NodeInspector {
   /** The node was read again (an edit, an undo, another command): the forms follow unless held (EC-42). */
   follow(next: Inspection) {
     this.#inspection.set(next);
+    this.source?.follow(next);
     if (this.#held) {
       this.#pending = true;
       return;
@@ -379,6 +384,7 @@ export class NodeInspector {
 
   dispose() {
     this.#disposed = true;
+    this.source?.dispose();
   }
 }
 

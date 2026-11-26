@@ -1,0 +1,117 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A structure's source controls in Scene's inspector (viewer › Scene › Inspector › Source), headless: v5's Source
+// panel's (`packages/plugin/ui/src/structure/source.tsx`): the structure's type (the model, an assembly, symmetry: its
+// own definition's, read by `scene.read-node`), the model of several, and the custom properties that apply. Each change
+// runs a plugin command as the person's (`structure.set-assembly`, `set-symmetry`, `set-model`,
+// `compute-properties`); the node read again follows.
+
+import { State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import type { Ref, StructResult } from '@molstar/struct-plugin';
+import type { Inspection, SceneInspectorHost } from './scene-inspector.js';
+
+type Mapped = { name: string; params?: Record<string, unknown> };
+
+/** A custom property that applies, with its state on the structure (`structure.list-properties`). */
+export interface SourceProperty {
+  readonly id: string;
+  readonly label: string;
+  readonly state: 'absent' | 'computing' | 'ready' | 'failed';
+}
+
+/** A command's value, or undefined when it failed or is not composed. */
+async function valueOf<T>(r: Promise<StructResult>): Promise<T | undefined> {
+  const out = await r.catch(() => undefined);
+  return out?.ok ? (out.value as T) : undefined;
+}
+
+export class StructureSource {
+  /** The structure's type, its definition's own (v5's `type`: model, assemblies by id, symmetry); none without one. */
+  readonly type: ParamsFormModel | undefined;
+  /** The model of several (1-based, as v5's), none for one model. */
+  readonly model = new State<ParamsFormModel | undefined>(undefined);
+  /** The custom properties that apply. */
+  readonly properties = new State<readonly SourceProperty[]>([]);
+  readonly #ref: Ref;
+  #disposed = false;
+
+  constructor(
+    private readonly host: SceneInspectorHost,
+    first: Inspection,
+  ) {
+    this.#ref = first.node.id;
+    const def = first.definition?.type as PD.Mapped<PD.NamedParams> | undefined;
+    const value = (first.params as { type?: Mapped } | undefined)?.type;
+    this.type =
+      def?.type === 'mapped' && value
+        ? new ParamsFormModel(
+            { type: { ...def, isOptional: undefined, label: 'Type' } as PD.Any },
+            { type: value } as never,
+            { onChange: (next) => this.#setType((next as { type: Mapped }).type) },
+          )
+        : undefined;
+    void this.refresh();
+  }
+
+  /** The node read again (a change made here or elsewhere): the type follows, the model and properties are read. */
+  follow(i: Inspection) {
+    const value = (i.params as { type?: Mapped } | undefined)?.type;
+    if (this.type && value) this.type.load({ type: value } as never);
+    void this.refresh();
+  }
+
+  /** The model of several and the custom properties, read again. */
+  async refresh() {
+    const ref = this.#ref;
+    const [frames, properties] = await Promise.all([
+      valueOf<{ frame: number; frames: number }>(this.host.run('trajectory.get', { structure: ref })),
+      valueOf<readonly SourceProperty[]>(this.host.run('structure.list-properties', { structure: ref })),
+    ]);
+    if (this.#disposed) return;
+    this.properties.set(properties ?? []);
+    const current = this.model.value;
+    if (!frames || frames.frames < 2) this.model.set(undefined);
+    else if (current && (current.params.model as PD.Numeric).max === frames.frames)
+      current.load({ model: frames.frame + 1 } as never);
+    else {
+      const params = { model: PD.Numeric(1, { min: 1, max: frames.frames, step: 1 }, { label: 'Model' }) };
+      this.model.set(
+        new ParamsFormModel(params, { model: frames.frame + 1 } as never, {
+          onChange: (next) => void this.host.run('structure.set-model', { structure: ref, model: next.model - 1 }),
+        }),
+      );
+    }
+  }
+
+  /** v5's type: the model or an assembly (`structure.set-assembly`), else a kind of symmetry (`set-symmetry`). */
+  #setType(type: Mapped) {
+    const structure = this.#ref;
+    if (type.name === 'model') void this.host.run('structure.set-assembly', { structure, assembly: 'model' });
+    else if (type.name === 'assembly') {
+      const def = this.type?.params.type as PD.Mapped<PD.NamedParams>;
+      const asm = def.map('assembly');
+      const idParam = asm.type === 'group' ? (asm.params.id as PD.Any | undefined) : undefined;
+      const first = idParam?.type === 'select' ? (idParam.options[0]?.[0] as string | undefined) : undefined;
+      const id = (type.params?.id as string | undefined) || first;
+      if (id) void this.host.run('structure.set-assembly', { structure, assembly: id });
+    } else void this.host.run('structure.set-symmetry', { structure, symmetry: type.name, params: type.params ?? {} });
+  }
+
+  /** A custom property computed on the structure (v5's "Custom Structure Properties"). */
+  compute(id: string) {
+    return this.host.run('structure.compute-properties', { structure: this.#ref, properties: [id] }).then((r) => {
+      void this.refresh();
+      return r;
+    });
+  }
+
+  dispose() {
+    this.#disposed = true;
+  }
+}

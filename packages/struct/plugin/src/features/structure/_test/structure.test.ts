@@ -131,6 +131,28 @@ describe('structure.compute-properties (F-STRUCT-9)', () => {
   });
 });
 
+describe("structure.list-properties (v5's Source panel)", () => {
+  it('lists the providers that apply with their state; a computed one is ready', async () => {
+    const prop = countingProperty('test-listed');
+    p.engine.customStructureProperties.register(prop.provider, false);
+    try {
+      const before = (await p.run('structure.list-properties', { structure: one.structure })).data as readonly {
+        id: string;
+        state: string;
+      }[];
+      expect(before.find((r) => r.id === 'test-listed')).toMatchObject({ state: 'absent' });
+      await p.run('structure.compute-properties', { structure: one.structure, properties: ['test-listed'] });
+      const after = (await p.run('structure.list-properties', { structure: one.structure })).data as readonly {
+        id: string;
+        state: string;
+      }[];
+      expect(after.find((r) => r.id === 'test-listed')).toMatchObject({ state: 'ready' });
+    } finally {
+      p.engine.customStructureProperties.unregister('test-listed');
+    }
+  });
+});
+
 describe('structure.remove (F-STRUCT-7)', () => {
   it('removes the structure with its plumbing; another loaded stays', async () => {
     const two = await load1cbs(p.engine, 'again');

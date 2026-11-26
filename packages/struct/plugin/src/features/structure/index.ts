@@ -51,6 +51,8 @@ declare module '../../commands/table.js' {
     'structure.reset-transform': Cmd<{ structure: Ref }>;
     'structure.remove': Cmd<{ structure: Ref }>;
     'structure.compute-properties': Cmd<{ structure: Ref; properties: readonly string[] }>;
+    /** v5's custom properties of a structure (its Source panel's): those that apply, with where each is. */
+    'structure.list-properties': Cmd<{ structure: Ref }, readonly StructurePropertyRow[]>;
   }
 }
 
@@ -58,6 +60,13 @@ declare module '../../commands/table.js' {
 export const StructureBonds: PluginRegistryEntry = {
   structure: { bondProviders: [NoComputedBondsProvider, PerUnitBondProvider] },
 };
+
+/** A custom property that applies to a structure, and its state there (`structure.list-properties`). */
+export interface StructurePropertyRow {
+  readonly id: string;
+  readonly label: string;
+  readonly state: 'absent' | 'computing' | 'ready' | 'failed';
+}
 
 type RootParams = { type: { name: string; params?: Record<string, unknown> } };
 
@@ -234,6 +243,28 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  const listProperties: StructCommand<{ structure: Ref }, readonly StructurePropertyRow[]> = {
+    id: 'structure.list-properties',
+    title: 'List custom properties',
+    category: 'Structure',
+    effect: 'read',
+    params: () => ({ structure: PD.Text('') }),
+    async run(args) {
+      structure(args.structure);
+      const data = cellOf(engine, args.structure).obj?.data as Parameters<
+        PluginContext['customStructureProperties']['getParams']
+      >[0];
+      // the engine's providers that apply and are not hidden: v5's Source panel's list (its auto-attach options)
+      const params = engine.customStructureProperties.getParams(data);
+      const options = (params.autoAttach as PD.MultiSelect<string> | undefined)?.options ?? [];
+      const rows = options.map(([id, label]) => {
+        const state = ctx.models.properties.status(args.structure, id).value.state;
+        return { id, label, state: state as StructurePropertyRow['state'] };
+      });
+      return { changed: false, data: rows };
+    },
+  };
+
   const setBonds: StructCommand<{ structure: Ref; provider: string; params?: object }> = {
     id: 'structure.set-bonds',
     title: 'Set bonds',
@@ -312,6 +343,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     resetTransform,
     remove,
     computeProperties,
+    listProperties,
   ];
 }
 
