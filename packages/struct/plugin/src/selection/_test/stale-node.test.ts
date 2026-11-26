@@ -25,10 +25,11 @@ afterAll(() => p.dispose());
 describe('a combine of nodes', () => {
   it('stores each node’s target and keeps their structures', async () => {
     await p.run('focus.set', {
-      target: { select: { combine: 'union', of: [{ node: one.polymer }, { address: 'A:10' }] } },
+      // the structure's node (the polymer's is removed by the test below, in either order)
+      target: { select: { combine: 'intersect', of: [{ node: one.structure }, { address: 'A:10' }] } },
     });
     const stored = p.models.focus.state!.target;
-    expect(JSON.stringify(stored)).not.toContain(one.polymer);
+    expect(stored.select).toEqual({ combine: 'intersect', of: [{ all: true }, { address: 'A:10' }] });
     expect(stored.structures).toEqual([one.structure]);
     await p.run('focus.clear');
   });
