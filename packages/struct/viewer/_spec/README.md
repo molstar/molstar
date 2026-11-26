@@ -13,6 +13,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `layout.ts`    | `LayoutKeeper`: the kept layout and the panes' places (Layout)                             |
 | `views.tsx`    | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)       |
 | `views/home/`  | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                             |
+| `views/scene/` | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-view.tsx` (Scene)                     |
 | `stage.tsx`    | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                        |
 | `status.ts`    | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage) |
 | `playback.tsx` | the playback bar's host pieces (Stage › Playback)                                          |
@@ -145,6 +146,67 @@ the view draws it.
 - **The annotation offer** (F-LOAD-12) is not drawn: it waits for slice-3's annotation extensions behind
   `config.annotations.offer`; no line until then.
 - **Narrow**: the shell's sheet; Home keeps its parts.
+
+## Scene
+
+`views/scene/` (the `core.tab.scene` part, `fill`): the toolbar, the tree, the inspector of the picked row.
+`SceneTreeModel` and `SceneInspectorModel` hold everything, with no DOM (tested in Node); the view draws them. Every
+action is a command run as the person's (`viewer.run`); a view writes no model.
+
+### Tree
+
+- **The rows** (F-SCENE-1): each structure (its facts: "1,213 atoms · 2 chains" from `scene.facts`, nothing while
+  pending) with, in order, Trajectory (when it has several models), Entities (lazy: `children(id, 'entities')` read only
+  when opened, a Loading row until its group is ready, EC-36; entity rows with their chains), Sequence (with the
+  sequence feature: its tracks; its eye `sequence.show` for this structure), Components (each component and its
+  representations), Other (when not empty); then the sections Volumes, Particles, Shapes, Measurements, each when not
+  empty. Open until closed by the person: a structure, Components, each component, a section; the rest closed.
+- **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
+  search too). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
+- **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
+  and makes the rows again once per burst of changes (a microtask), keeping a row whose shape is the same, so its
+  element stays; what a pass did not read is let go.
+- **Labels** are `sceneDisplayLabels` per list (EC-32: "1CBS", "1CBS (2)"), never stored.
+- **A row**: its kind icon, label, facts on the label's line (B6), a Loading mark while pending, the own-look dot (a
+  representation with its own values of the look's defaults, `looks.overrides`), the eye (`scene.set-visibility`; the
+  Components group's `<structure>/components`; an entity's or chain's `contents.set-visibility`), "…" (a node with a
+  menu). A hidden node's row dims. The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a
+  representation: its component's), leaving it `hover.clear`.
+- **Picking** a row runs `scene.inspect { node }` (plugin › Scene › Inspect); the picked row is `models.inspected`'s
+  node. Enter or a double-click runs the node's `opens` when it has one.
+- **Menus** (`menu(row)`, the context menu's items): a structure: Preset › (the representation presets, by group:
+  `structure.apply-preset`), Focus, Reset transform, Remove; a component: Focus, Rename (a field over its row, Enter
+  runs `component.rename`), Remove; a representation, a volume, a measurement: Remove; an entity or chain: Focus.
+- **Search** (F-SCENE-4) takes the toolbar's place: the matches by label in tree order, flat, over every node and the
+  rows a lazy group computed; none: "Nothing matches 'xyz'." with Clear. Escape on an empty field or ✕ closes it.
+- **Empty**: "Nothing loaded. Open Home or drop a file here." with Open Home.
+
+### Toolbar
+
+Preset and Styles run `view.open { view: 'commands', context: { group } }` (`preset`, `styles`): the command menu at its
+group, the menu lane's to open. Component options (F-LOOK-1) is the look's params (`LookParams`) as the one form in a
+popover under the toolbar, read by `look.get`, each change one `look.set` with its key.
+
+### Inspector
+
+- **Fixed height** (320 px) under the tree; the picked node's, else "Pick a row to see it here."; a node that goes
+  closes it (EC-37: `models.inspected` empties). One `NodeInspector` per picked node, made again for another node.
+- **Header**: the node's title (a representation's is its component's, "Polymer"; its type is the caption below, B3),
+  its kind muted, Rename (a component), the eye. A structure shows its facts as plain rows.
+- **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
+  ball & stick, spacefill, molecular and gaussian surface) under "Type <current>"; the swatches (the common themes that
+  apply to the structure, `themes.appliesNow`, painted from `themes.preview`; uniform a dot) under "Color <current>";
+  opacity (%) and size (×) as a small form. A pick runs `representation.update` at `type.name` or `colorTheme.name`;
+  opacity at `type.params.alpha` (÷ 100), size at `type.params.sizeFactor`.
+- **The full form**: a `ParamsFormModel` over the node's own params and definition (`models.inspected`), drawn by
+  `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
+  `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
+  (`changedPath`: the deepest key the values part at, a mapped value's `name`). Only representations have one so far.
+- **Following** (EC-42): a change from elsewhere loads into the forms, sharing what is equal (`keepSame`), so only the
+  changed rows render (the representative: a representation's full form, about 150 controls open at three levels,
+  renders in one frame; an edit renders its one row); while the focus is in the full form the load waits until it
+  leaves. A refused edit loads the node's values back.
+- **Contributed sections**: the `inspector-section` slot, the inspected node the context's `subject`.
 
 ## Ports
 
