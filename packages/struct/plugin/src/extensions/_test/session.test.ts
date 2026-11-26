@@ -123,4 +123,20 @@ describe('session kinds and v5 translators per extension', () => {
     const again = await p.commands.run('session.open', { data: bytes });
     expect(again).toMatchObject({ ok: false, detail: { code: 'struct.session.nothing-made' } });
   });
+
+  it('a session refused by its version loads no lazy chunk', async () => {
+    const text = new TextDecoder().decode(await savedMarker()).replace(/"version":"[^"]*"/, '"version":"99.0"');
+    let loads = 0;
+    const p = await make({
+      extensions: [
+        standStub(async () => {
+          loads++;
+          return standIn(standLog());
+        }),
+      ],
+    });
+    const r = await p.commands.run('session.open', { data: text });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.session.newer' } });
+    expect(loads).toBe(0);
+  });
 });

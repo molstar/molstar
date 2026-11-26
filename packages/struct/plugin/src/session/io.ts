@@ -235,13 +235,6 @@ export async function openSession(
   });
   if ('refused' in read) throw read.refused;
   const { root, held } = read;
-  // the lazy owners of its kinds load first (EC-140); a kind no one owns is a placeholder
-  const kinds = new Set<string>();
-  visitTree(root, (n) => {
-    kinds.add(n.kind);
-  });
-  await part.ensure(kinds);
-  const lang = languageOf(part);
   const bounds = config.security.bounds;
   const deep = checkTree(root, bounds, { children: 'children' });
   if (deep) throw refusal(deep);
@@ -254,6 +247,14 @@ export async function openSession(
       'struct.session.newer',
       `A session of version ${version || 'none'}: this viewer reads ${SessionVersion}`,
     );
+  // then, a session refused by its bounds or version loading nothing, the lazy owners of its kinds load (EC-140); a
+  // kind no one owns is a placeholder
+  const kinds = new Set<string>();
+  visitTree(root, (n) => {
+    kinds.add(n.kind);
+  });
+  await part.ensure(kinds);
+  const lang = languageOf(part);
   // every unknown kind is found before anything changes; any other error refuses the open
   const problems = checkSession(lang, root).filter(
     (i) => i.severity === 'error' && i.code !== 'repr.schema.kind.unknown' && i.code !== 'repr.schema.parent.invalid',
