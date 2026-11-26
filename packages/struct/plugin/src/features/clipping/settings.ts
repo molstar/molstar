@@ -42,9 +42,11 @@ export interface ClipSettings {
 
 export type ClipSettingsPatch = { -readonly [K in keyof ClipSettings]?: ClipSettings[K] };
 
-/** `models.clipping`: the area's own state (the arrow's fade), read by the handles. */
+/** `models.clipping`: the area's own state (the arrow's fade, the active cut), read by the handles. */
 export class ClippingModel {
   readonly fadeNormal = new State(false);
+  /** The active cut: its handles shown (the clip tool's, `clipping.handles`), by its ref. */
+  readonly active = new State<string | undefined>(undefined);
   #revision = 0;
   setFadeNormal(on: boolean) {
     if (this.fadeNormal.value === on) return;

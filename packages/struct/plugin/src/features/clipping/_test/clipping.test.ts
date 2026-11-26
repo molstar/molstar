@@ -16,13 +16,14 @@ import {
 } from '../../../models/_test/scene-fixture.js';
 import { Selection } from '../../selection/index.js';
 import { QueryLanguages } from '../../../selection/languages.js';
+import { Tools } from '../../tools/index.js';
 import { Clipping } from '../index.js';
 import type { CutInfo } from '../index.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Clipping] });
+  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Tools, Clipping] });
 });
 afterAll(() => p.dispose());
 beforeEach(async () => {

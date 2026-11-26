@@ -70,7 +70,8 @@ export function findCuts(state: State, global: readonly CutObject[] = []): Cut[]
 
 // --- the math ---------------------------------------------------------------------------------------------------
 
-const LocalUp = Vec3.create(0, 1, 0);
+/** A cut's local up (+Y): a plane's normal, a box's and a cylinder's axis. */
+export const LocalUp = Vec3.create(0, 1, 0);
 /** An infinite cone opens along its local -Z. */
 const ConeOpening = Vec3.create(0, 0, -1);
 const Across = Vec3.create(1, 0, 0);

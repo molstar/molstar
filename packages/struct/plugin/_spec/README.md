@@ -1613,6 +1613,23 @@ engine's own "clip everything" objects are no cuts.
   drawing a cut (by its tag); a `clipping.*` run that takes the cut off that representation draws it again under the
   next, in the same step (redrawn outside a step, an undo would leave two). It is a `shape` node, never cut.
 
+- **Handles** (`handles.ts`, `handles-geometry.ts`): the active cut's, on the gizmo library
+  (`@molstar/graphics/util/gizmo`): its controller draws, hovers, drags, previews, commits and cancels; the clipping
+  binding makes a cut a pose (position, rotation, scale; a cone's angle its own gesture on its base rim), previews on
+  the live representations outside the state, and commits a release as one `clipping.update` of the cut by its tag with
+  only what the drag changed (`dragParams`): one step, one undo back. What a drag is on changing in the state (an undo,
+  another edit) cancels it. Each handle says what a drag does (move, slide, plane, rotate, roll, turn, scale, faces);
+  the shape's handles at the scene's scale (a box's edges, corners and face knobs; an ellipsoid's sections, tips and
+  octant knobs; a cylinder's rims, side and cap knobs; a cone's base rim), the move and turn handles at 90 CSS pixels,
+  by shape (a plane: its normal's slide, its two rings; a round cylinder and a cone no ring about their axis). The arrow
+  fades toward the viewer only with `fadeNormal`.
+- **The clip tool** (`clip`, plugin › Tools › Tool mode): `tool.set { tool: 'clip', args: { ref } }` makes the cut
+  active (`clipping.handles { ref }`, a view: `models.clipping.active`) and shows its handles while it is on; its canvas
+  clicks are its own and do nothing, so a drag's click never focuses nor selects; Esc, Done or another tool hides them.
+  Without a canvas (headless) the tool is on and nothing is drawn; a canvas attached later draws them. A cut removed
+  takes its handles with it. Why a tool: the handles claim the canvas's clicks the way every tool does, and the active
+  tool's chip says so.
+
 ### Superposition
 
 Each method superposes structures onto the reference (the first loaded, or `reference`) with the engine's algorithms

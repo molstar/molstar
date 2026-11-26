@@ -31,6 +31,7 @@ import { codedError } from '../../reporting/errors.js';
 import type { TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { CameraModel } from '../camera/model.js';
+import { ClipHandles, ClipTool } from './handles.js';
 import { type ClipSettings, ClippingModel, type ClipSettingsPatch, settingsCommand } from './settings.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
 import {
@@ -67,6 +68,7 @@ import {
 export type { ClippingConfig } from './config.js';
 export type { ClipSettings, ClipSettingsPatch } from './settings.js';
 export { ClippingModel } from './settings.js';
+export { applyToCut, ClipTool, cutPose, dragParams } from './handles.js';
 export { ClippingConfigDefaults } from './config.js';
 
 /** What a cut is made or changed by; each part optional on `clipping.update` (only what is given changes). */
@@ -133,6 +135,8 @@ declare module '../../commands/table.js' {
     /** The cut on (or off) these representations, one step; never off the last (remove it instead). */
     'clipping.apply': Cmd<{ ref: Ref; representations: readonly Ref[]; on: boolean }>;
     'clipping.settings': Cmd<ClipSettingsPatch, ClipSettings>;
+    /** The cut whose handles show (the clip tool's start; none: hidden). A view. */
+    'clipping.handles': Cmd<{ ref?: Ref }>;
     'clipping.update': Cmd<{ ref: Ref; params: CutParams }>;
     'clipping.remove': Cmd<{ ref: Ref }>;
     'clipping.clear': Cmd<Record<never, never>>;
@@ -667,7 +671,23 @@ export function clippingCommands(
     },
   };
 
-  return [add, update, apply, remove, clear, list, keepWhole, release, showCut, settingsCommand(ctx, model)];
+  const handles: StructCommand<{ ref?: Ref }> = {
+    id: 'clipping.handles',
+    title: 'Show a cut’s handles',
+    category: 'Clipping',
+    effect: 'view',
+    record: false,
+    params: () => ({ ref: optional(PD.Text('')) }),
+    async run(args) {
+      const ref = args.ref || undefined;
+      if (ref !== undefined) cutOf(ref);
+      if (model.active.value === ref) return Unchanged(ref ? 'Its handles are shown' : 'No handles are shown');
+      model.active.set(ref);
+      return Changed(ref ? 'Showing the cut’s handles' : 'Hid the handles');
+    },
+  };
+
+  return [add, update, apply, remove, clear, list, keepWhole, release, showCut, settingsCommand(ctx, model), handles];
 }
 
 const Models = new WeakMap<object, ClippingModel>();
@@ -685,7 +705,8 @@ const StateKey = 'struct:clipping';
 export const Clipping: StructFeature = {
   id: 'clipping',
   title: 'Clipping',
-  depends: ['selection'],
+  depends: ['selection', 'tools'],
+  tools: [ClipTool],
   models(ctx) {
     const model = new ClippingModel();
     Models.set(ctx.config, model);
@@ -694,7 +715,32 @@ export const Clipping: StructFeature = {
   commands: (ctx) => clippingCommands(ctx, Models.get(ctx.config)!),
   init(ctx) {
     const model = Models.get(ctx.config)!;
+    const engine = ctx.engine;
+    const cuts = () =>
+      findCuts(engine.state.data, engine.managers.structure.component.state.options.clipObjects.objects);
+    const handles = new ClipHandles(
+      engine,
+      cuts,
+      (cut) => drawnSphere(cut.targets.flatMap((r) => engine.state.data.cells.get(r) ?? [])),
+      async (ref, params) => (await ctx.commands.run('clipping.update', { ref, params })).ok,
+      model.fadeNormal,
+    );
+    const show = () => handles.update(model.active.value);
+    const subs = [
+      model.active.subscribe(show),
+      model.fadeNormal.subscribe(show),
+      ctx.views.subscribe(show),
+      ctx.engineData.subscribe(() => {
+        // a cut gone takes its handles with it
+        if (model.active.value && !cuts().some((c) => c.ref === model.active.value)) model.active.set(undefined);
+        else handles.changed(model.active.value);
+      }),
+    ];
     const offs = [
+      () => {
+        for (const s of subs) s.unsubscribe();
+        handles.hide();
+      },
       ctx.checkpoint.add(model.level),
       ctx.engine.state.registerCustomState(StateKey, {
         get: () => model.level.checkpoint(),
