@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Asset } from '@molstar/core/util/assets';
 import type { ReadOrigin } from '@molstar/struct-plugin/security/codes';
-import { judgeRead } from '@molstar/struct-plugin/security/policy';
+import { appSecurityDefaults, judgeRead } from '@molstar/struct-plugin/security/policy';
 import { ccp4Map, fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
 import { FakeStructPlugin } from '../src/_stories/support/fake-plugin.js';
 import {
@@ -18,6 +18,7 @@ import {
   createRealPlugin,
   followLink,
   storyPolicyDefaults,
+  storySecurity,
   type RealPlugin,
 } from '../src/_stories/support/real-plugin.js';
 
@@ -173,8 +174,7 @@ describe("the fake plugin's gaps", () => {
 });
 
 describe("the stories' read policy", () => {
-  const judge = (location: string, origin: ReadOrigin = 'file', hosts?: readonly string[]) =>
-    judgeRead(location, origin, storyPolicyDefaults(hosts));
+  const judge = (location: string, origin: ReadOrigin = 'file') => judgeRead(location, origin, storyPolicyDefaults());
 
   it('refuses a fixture location outside the set (the policy names no host for `fixture:`): the manager fails it', async () => {
     const manager = new ServedFixtureAssets();
@@ -196,10 +196,15 @@ describe("the stories' read policy", () => {
     expect(judge('blob:https://www.ebi.ac.uk/1234').allowed).toBe(false);
   });
 
-  it("with hosts (the MolViewSpec stories'), a file's reads are listed; a person's are not", () => {
-    const hosts = ['www.ebi.ac.uk'];
-    expect(judge('https://www.ebi.ac.uk/x.cif', 'file', hosts).allowed).toBe(true);
-    expect(judge('https://example.org/x.cif', 'file', hosts).allowed).toBe(false);
-    expect(judge('https://example.org/x.cif', 'person', hosts).allowed).toBe(true);
+  it("the app's defaults exactly, plus fixture:: a file's read of an unlisted host is neither asked nor refused", () => {
+    const app = appSecurityDefaults();
+    const story = storyPolicyDefaults();
+    for (const origin of ['person', 'host', 'url', 'file', 'link'] as const)
+      expect(story[origin]).toEqual({ ...app[origin], schemes: [...app[origin].schemes, 'fixture:'] });
+    expect(judge('https://unlisted.example.org/x.cif', 'file')).toMatchObject({ allowed: true });
+    // no story narrows it (the MolViewSpec stories gave a list, and a file's unlisted host was asked)
+    expect(storySecurity.length).toBe(0);
+    expect(storyPolicyDefaults.length).toBe(0);
+    expect(storySecurity()).toEqual({ security: { host: 'app', app: story } });
   });
 });

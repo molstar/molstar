@@ -98,25 +98,22 @@ export const servedAssets: AssetManagerProvider = () => ({ manager: new ServedFi
 // --- The read policy ---
 
 /**
- * The stories' read policy (`config.security`): the app's (plugin › Security › Defaults: any public host for every
- * origin, the private network for `person` and `host` only), plus `fixture:` (the files the Storybook serves). With
- * `hosts`, `url`, `file` and `link` origins read those only, as an embedding that wants a list.
+ * The stories' read policy (`config.security`): the app's exactly (plugin › Security › Defaults: any public host for
+ * every origin, nothing asked, the private network for `person` and `host` only), plus `fixture:` (the files the
+ * Storybook serves).
  */
-export function storyPolicyDefaults(hosts?: readonly string[]) {
+export function storyPolicyDefaults() {
   const base = appSecurityDefaults();
   return Object.fromEntries(
-    Object.entries(base).map(([origin, p]) => {
-      const listed = hosts && origin !== 'person' && origin !== 'host';
-      return [
-        origin,
-        { ...p, schemes: [...p.schemes, 'fixture:'], ...(listed ? { hosts } : {}) } satisfies StructSecurityPolicy,
-      ];
-    }),
+    Object.entries(base).map(([origin, p]) => [
+      origin,
+      { ...p, schemes: [...p.schemes, 'fixture:'] } satisfies StructSecurityPolicy,
+    ]),
   ) as unknown as typeof base;
 }
 
-export function storySecurity(hosts?: readonly string[]): StructPluginConfigPatch {
-  return { security: { host: 'app', app: storyPolicyDefaults(hosts) } };
+export function storySecurity(): StructPluginConfigPatch {
+  return { security: { host: 'app', app: storyPolicyDefaults() } };
 }
 
 // --- The plugin ---
@@ -124,8 +121,6 @@ export function storySecurity(hosts?: readonly string[]): StructPluginConfigPatc
 export interface RealPluginOptions {
   /** The stage the canvas fills; none: no view (the headless twin). */
   readonly stage?: HTMLElement;
-  /** The hosts `url`, `file` and `link` origins may read (the MolViewSpec stories'); none: any public host. */
-  readonly hosts?: readonly string[];
   /** The ports a twin swaps: the tests' fixture assets and manual clock. */
   readonly assets?: AssetManagerProvider;
   readonly clock?: StructClock;
@@ -180,7 +175,7 @@ export async function createRealPlugin(options: RealPluginOptions = {}): Promise
   const base = DefaultStructPluginSpec();
   const spec: StructPluginSpec = {
     ...(options.spec ? options.spec(base) : base),
-    config: storySecurity(options.hosts),
+    config: storySecurity(),
   };
   const plugin = await createStructPlugin(spec, {
     assets: options.assets ?? servedAssets,
